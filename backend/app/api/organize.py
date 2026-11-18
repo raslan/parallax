@@ -46,6 +46,7 @@ from app.services import (
     organize_tags,
     stream_cache,
 )
+from app.services.image_formats import is_heif, render_jpeg
 from app.services.organize_sandbox import (
     DeleteFailed,
     FolderNotEmpty,
@@ -259,6 +260,16 @@ def read_file(path: str, db: Session = Depends(get_db)):
     real = _servable(db, path)
     if kind_of(real) == "other":  # media only: never serve e.g. HTML same-origin
         raise HTTPException(415, "Not a media file")
+    if is_heif(real):  # browsers cannot show HEIC/HEIF: send a JPEG copy, as the image viewer does
+        try:
+            content = render_jpeg(real)
+        except ValueError:
+            raise HTTPException(422, "Could not decode this image") from None
+        return Response(
+            content,
+            media_type="image/jpeg",
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
     # FileResponse handles Range (206) for video/audio seeking.
     return FileResponse(
         real, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
