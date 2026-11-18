@@ -142,9 +142,15 @@ describe("ImageUpscale", () => {
     renderPage();
     fireEvent.click(await screen.findByText("a.HEIC"));
     fireEvent.click(screen.getByText("b.jpg"));
-    expect(await screen.findByText("1 of the selected images will be saved as JPEG")).toBeDefined();
+    expect(
+      await screen.findByText(
+        "1 of the selected images will be saved as JPEG (transparent areas turn white)",
+      ),
+    ).toBeDefined();
     fireEvent.click(screen.getByText("c.avif"));
-    expect(await screen.findByText("2 of the selected images will be saved as JPEG")).toBeDefined();
+    expect(
+      await screen.findByText(/^2 of the selected images will be saved as JPEG/),
+    ).toBeDefined();
   });
 
   it("shows no JPEG notice when every selected image keeps its format", async () => {
@@ -227,6 +233,35 @@ describe("ImageUpscale", () => {
         expect.objectContaining({ replace: true, keep_original: false }),
       ),
     );
+  });
+
+  it("the overwrite confirmation says HEIC originals are deleted and replaced by a JPEG", async () => {
+    vi.mocked(imageApi.listImages).mockResolvedValue({
+      items: [{ ...img(1, "a.HEIC", 1000, 800), extension: ".HEIC" }, img(2, "b.jpg", 400, 300)],
+      total: 2,
+      page: 1,
+      page_size: 10000,
+    } as never);
+    renderPage();
+    fireEvent.click(await screen.findByText("a.HEIC"));
+    fireEvent.click(screen.getByText("b.jpg"));
+    fireEvent.click(screen.getByRole("button", { name: "Overwrite" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Upscale 2/ }));
+    expect(
+      await screen.findByText(
+        /1 of them \(HEIC, HEIF or AVIF\) will be deleted and replaced by a JPEG/,
+      ),
+    ).toBeDefined();
+    expect(upscaleApi.start).not.toHaveBeenCalled();
+  });
+
+  it("plain overwrite confirmation does not mention JPEG conversion", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    fireEvent.click(screen.getByRole("button", { name: "Overwrite" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Upscale 1/ }));
+    expect(await screen.findByText(/permanently overwritten/i)).toBeDefined();
+    expect(screen.queryByText(/replaced by a JPEG/)).toBeNull();
   });
 
   it("cancelling the overwrite confirmation starts nothing", async () => {

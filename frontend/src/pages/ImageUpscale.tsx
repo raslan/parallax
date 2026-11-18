@@ -231,7 +231,11 @@ export function ImageUpscale() {
       !keepOriginal &&
       !(await confirm({
         title: "Replace originals?",
-        description: `${describeSelection(selectedFiles.length, "image", selectedBytes)} will be permanently overwritten by the upscaled copies. Choose "Replace" instead to move them to quarantine.`,
+        description: `${describeSelection(selectedFiles.length, "image", selectedBytes)} will be permanently overwritten by the upscaled copies.${
+          convertedCount > 0
+            ? ` ${convertedCount} of them (HEIC, HEIF or AVIF) will be deleted and replaced by a JPEG with the same name.`
+            : ""
+        } Choose "Replace" instead to move them to quarantine.`,
         confirmText: "Replace",
         destructive: true,
       }))
@@ -506,7 +510,8 @@ export function ImageUpscale() {
             ) : null}
             {convertedCount > 0 && (
               <span className="text-xs text-muted-foreground">
-                {convertedCount} of the selected images will be saved as JPEG
+                {convertedCount} of the selected images will be saved as JPEG (transparent areas
+                turn white)
               </span>
             )}
           </>
