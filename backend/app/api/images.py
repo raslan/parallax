@@ -3,7 +3,7 @@ import os
 import shutil
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import asc, desc, func, nullslast
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.schemas import ImageDetectionRead, ImageRead, ImagesResponse
 from app.services import stats
+from app.services.image_formats import AVIF_EXTENSION, is_heif, render_jpeg
 from app.services.image_quarantine import forget_image_row, move_to_quarantine
 from app.services.image_scanner import get_or_create_image_thumbnail
 
@@ -420,13 +421,29 @@ async def get_thumbnail(image_id: int):
 
 
 @router.get("/{image_id}/full")
-def get_full(image_id: int, db: Session = Depends(get_db)):
-    f = db.get(ImageFile, image_id)
-    if not f:
-        raise HTTPException(404, "Image not found")
-    if not os.path.exists(f.path):
+async def get_full(image_id: int):
+    # No Depends(get_db): a HEIC/HEIF decode is blocking, so read the path, close the
+    # session, then decode with no connection held (same rule as the thumbnail route).
+    db = SessionLocal()
+    try:
+        f = db.get(ImageFile, image_id)
+        if not f:
+            raise HTTPException(404, "Image not found")
+        path = f.path
+    finally:
+        db.close()
+    if not os.path.exists(path):
         raise HTTPException(404, "File not found on disk")
-    return FileResponse(f.path, headers={"Cache-Control": "no-store"})
+    headers = {"Cache-Control": "no-store"}
+    if is_heif(path):
+        try:
+            content = await run_in_threadpool(render_jpeg, path)
+        except ValueError:
+            raise HTTPException(422, "Could not decode this image") from None
+        return Response(content, media_type="image/jpeg", headers=headers)
+    if os.path.splitext(path)[1].lower() == AVIF_EXTENSION:
+        return FileResponse(path, media_type="image/avif", headers=headers)
+    return FileResponse(path, headers=headers)
 
 
 @router.post("/{image_id}/quarantine", status_code=200)
