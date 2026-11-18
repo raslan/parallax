@@ -574,3 +574,58 @@ def test_failed_heic_replace_leaves_original_and_no_jpg(env, monkeypatch):
     assert src.read_bytes() == before
     assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]
     assert _row(env, fid)[0] == str(src)
+
+
+def test_heic_replace_rolls_back_when_quarantining_fails_after_the_jpg_landed(env, monkeypatch):
+    fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    before = src.read_bytes()
+
+    def failing_quarantine(row):
+        raise OSError("quarantine disk full")
+
+    monkeypatch.setattr(up, "move_to_quarantine", failing_quarantine)
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
+
+    assert src.read_bytes() == before
+    assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]  # the new .jpg was taken back out
+    assert _row(env, fid)[0] == str(src)
+    assert _results(env.load_job(job_id))[0]["error"]
+
+
+def test_heic_overwrite_rolls_back_when_deleting_the_original_fails(env, monkeypatch):
+    fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    before = src.read_bytes()
+    real_remove = up.os.remove
+
+    def failing_remove(path, *args, **kw):
+        if str(path) == str(src):
+            raise OSError("read-only filesystem")
+        return real_remove(path, *args, **kw)
+
+    monkeypatch.setattr(up.os, "remove", failing_remove)
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=False)
+
+    assert src.read_bytes() == before
+    assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]
+    assert _row(env, fid)[0] == str(src)
+
+
+def test_replacement_name_is_picked_while_holding_the_apply_lock(env, monkeypatch):
+    fid, _ = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    held = []
+    real = upscale_plan.replacement_path
+
+    def spy(path, *args, **kw):
+        held.append(common.apply_lock.locked())
+        return real(path, *args, **kw)
+
+    monkeypatch.setattr(upscale_plan, "replacement_path", spy)
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
+
+    assert held == [True]

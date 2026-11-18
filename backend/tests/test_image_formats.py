@@ -1,13 +1,15 @@
 """HEIC, HEIF and AVIF in image libraries (RAS-161): scanning, EXIF, thumbnails, pHash."""
 
+import io
 import os
 from datetime import datetime
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageCms
 
 from app.services import image_analyzer, image_scanner, organize_files
 from app.services.image_exif import read_exif
+from app.services.image_formats import render_jpeg
 from tests.image_samples import make_avif, make_exif, make_heic
 
 EXPECTED_DATE = datetime(2026, 10, 2, 9, 25, 33).timestamp()
@@ -88,6 +90,40 @@ def test_corrupt_heic_is_unreadable_not_fatal(tmp_path):
         image_scanner.generate_thumbnail(path, str(tmp_path / "t.jpg"))
     with pytest.raises(Exception):  # noqa: B017
         image_analyzer.get_image_metadata(path)
+
+
+def _jpeg_icc(data: bytes) -> bytes | None:
+    with Image.open(io.BytesIO(data)) as out:
+        return out.info.get("icc_profile")
+
+
+def test_render_jpeg_keeps_an_rgb_profile(tmp_path):
+    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    path = str(tmp_path / "a.png")
+    Image.new("RGB", (8, 8)).save(path, icc_profile=icc)
+    assert _jpeg_icc(render_jpeg(path)) == icc
+
+
+def test_render_jpeg_drops_a_grey_profile_when_converting_to_rgb(tmp_path):
+    grey_icc = bytearray(128)
+    grey_icc[16:20] = b"GRAY"  # only the header's colour-space field matters here
+    path = str(tmp_path / "g.png")
+    Image.new("L", (8, 8)).save(path, icc_profile=bytes(grey_icc))
+    out = render_jpeg(path)
+    assert _jpeg_icc(out) is None
+    with Image.open(io.BytesIO(out)) as img:
+        assert img.mode == "RGB"
+
+
+def test_render_jpeg_releases_its_slot_after_failures(tmp_path):
+    bad = tmp_path / "bad.heic"
+    bad.write_bytes(os.urandom(512))
+    good = str(tmp_path / "ok.heic")
+    make_heic(good)
+    for _ in range(5):  # more failures than slots: a leaked slot would deadlock the next call
+        with pytest.raises(ValueError):
+            render_jpeg(str(bad))
+    assert render_jpeg(good)[:2] == b"\xff\xd8"
 
 
 def test_organize_details_for_heic(tmp_path):

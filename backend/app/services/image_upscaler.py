@@ -151,19 +151,20 @@ class _Device:
             return upscale_runtime.run_tile(tier, "cpu", tile)
 
 
-def _replace_original(src: _Source, tmp: str, keep_original: bool, dest: str | None = None) -> str:
-    """Put the verified temp file at `dest` (default: the original's path); the original goes to
-    `_quarantine/` (restorable, like the video `_originals/`) or, with `keep_original` off, is
-    overwritten.
+def _replace_original(src: _Source, tmp: str, keep_original: bool) -> str:
+    """Put the verified temp file in the original's place; the original goes to `_quarantine/`
+    (restorable, like the video `_originals/`) or, with `keep_original` off, is overwritten.
 
-    `dest` differs from the original's path only for a HEIC/HEIF/AVIF, whose JPEG result takes
-    `<stem>.jpg`: the new file is moved in first, then the original is quarantined or deleted.
+    A HEIC/HEIF/AVIF's JPEG result takes `<stem>.jpg` (never an existing file's name) instead of
+    the original's path: the new file is moved in first, then the original is quarantined or
+    deleted. Returns the path the result ended up at.
 
-    Holds the watcher's apply lock so its reconcile never sees the file and the row disagree. If
-    the swap fails the original is moved back and nothing is committed.
+    Holds the watcher's apply lock so its reconcile never sees the file and the row disagree (the
+    name is also picked under it, so nothing can take it meanwhile). If the swap fails the
+    original is moved back and nothing is committed.
     """
-    dest = dest or src.path
     with apply_lock:
+        dest = upscale_plan.replacement_path(src.path)
         db = SessionLocal()
         try:
             row = db.get(ImageFile, src.id)
@@ -251,9 +252,7 @@ def _upscale_one(
             if check.size != upscale_plan.output_size(w, h, tier.scale, scale, prescale):
                 raise RuntimeError("written file has the wrong dimensions")
         if replace:
-            final = _replace_original(
-                src, tmp, keep_original, upscale_plan.replacement_path(src.path)
-            )
+            final = _replace_original(src, tmp, keep_original)
         else:
             final = upscale_plan.output_path(src.path, scale, prescale=prescale)
             file_props.copy_props(src.path, tmp)  # the copy sorts next to its original
