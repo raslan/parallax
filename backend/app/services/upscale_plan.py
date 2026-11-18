@@ -9,7 +9,14 @@ from collections.abc import Callable
 TILE = 192  # source pixels kept per tile
 PAD = 16  # reflect padding on each side; the model sees TILE + 2 * PAD = 224 px
 MAX_OUTPUT_PIXELS = 150_000_000
-SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+# HEIC/HEIF/AVIF are inputs only: they are read and the result is always a JPEG.
+JPEG_OUTPUT_EXTENSIONS = {".heic", ".heif", ".avif"}
+SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"} | JPEG_OUTPUT_EXTENSIONS
+
+
+def converts_to_jpeg(path: str) -> bool:
+    """True when the upscaled copy of this file is saved as a JPEG (HEIC, HEIF, AVIF inputs)."""
+    return os.path.splitext(path)[1].lower() in JPEG_OUTPUT_EXTENSIONS
 
 
 def plan_tiles(h: int, w: int) -> list[tuple[int, int]]:
@@ -68,10 +75,28 @@ def output_path(
     On collision `_1`, `_2`, … is appended (never overwrites).
     """
     stem, ext = os.path.splitext(src)
+    if converts_to_jpeg(src):
+        ext = ".jpg"
     tag = f"p{prescale}_{scale}x" if prescale < 100 else f"{scale}x"
     candidate = f"{stem}_{tag}{ext}"
     n = 0
     while exists(candidate):
         n += 1
         candidate = f"{stem}_{tag}_{n}{ext}"
+    return candidate
+
+
+def replacement_path(src: str, exists: Callable[[str], bool] = os.path.exists) -> str:
+    """Where Replace/Overwrite puts the new file: the original's own path, except that a
+    HEIC/HEIF/AVIF becomes `<stem>.jpg`. That name is never an existing file (a different photo
+    called `<stem>.jpg` may sit beside it): `_1`, `_2`, … is appended until it is free.
+    """
+    if not converts_to_jpeg(src):
+        return src
+    stem = os.path.splitext(src)[0]
+    candidate = f"{stem}.jpg"
+    n = 0
+    while exists(candidate):
+        n += 1
+        candidate = f"{stem}_{n}.jpg"
     return candidate

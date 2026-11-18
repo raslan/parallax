@@ -177,3 +177,45 @@ def test_webp_alpha_roundtrip(tmp_path):
     assert res.mode == "RGBA" and res.size == (60, 40)
     a = np.array(res)[:, :, 3]
     assert a[20, 5] > 200 and a[20, 55] < 50
+
+
+def test_heic_loads_as_jpeg_converted(tmp_path):
+    from tests.image_samples import make_heic
+
+    p = tmp_path / "a.heic"
+    make_heic(str(p), size=(40, 20))
+    loaded = io.load_image(str(p))
+    assert loaded.fmt == "JPEG" and loaded.converted is True
+    assert loaded.rgb.shape == (20, 40, 3)
+    out = tmp_path / "o.jpg"
+    io.save_image(str(out), loaded.rgb, loaded)
+    assert Image.open(out).format == "JPEG"
+
+
+def test_jpeg_is_not_marked_converted(tmp_path):
+    p = tmp_path / "a.jpg"
+    Image.new("RGB", (8, 8)).save(p)
+    assert io.load_image(str(p)).converted is False
+
+
+def test_avif_alpha_is_flattened_to_white(tmp_path):
+    rgba = np.zeros((20, 30, 4), dtype=np.uint8)
+    rgba[:, :15] = (200, 30, 30, 255)  # left half opaque red, right half fully transparent
+    p = tmp_path / "a.avif"
+    Image.fromarray(rgba, "RGBA").save(p, format="AVIF", quality=100)
+    loaded = io.load_image(str(p))
+    assert loaded.fmt == "JPEG" and loaded.alpha is not None
+    out = tmp_path / "o.jpg"
+    io.save_image(str(out), loaded.rgb, loaded)
+    res = np.array(Image.open(out))
+    assert res.shape == (20, 30, 3)
+    assert res[:, 20:].min() >= 250  # the transparent half is white, not black
+    assert res[10, 3, 0] > 150 and res[10, 3, 1] < 100  # the opaque half is still red
+
+
+def test_multi_frame_heif_is_refused(tmp_path):
+    p = tmp_path / "burst.heic"
+    frames = [Image.new("RGB", (16, 16), c) for c in ((255, 0, 0), (0, 0, 255))]
+    frames[0].save(p, format="HEIF", save_all=True, append_images=frames[1:])
+    with pytest.raises(io.UnsupportedImage, match="animated images are not supported"):
+        io.load_image(str(p))
