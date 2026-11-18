@@ -74,7 +74,7 @@ The review lists every change as before and after, file by file, and says how ea
 - **Music** (MP3, FLAC, Ogg, Opus, M4A) and **MP4-style videos** (MP4, M4V, MOV, 3GP) are written to a copy that then replaces the file, so you need free space about the size of the file. The review shows how much. FLAC, Ogg and Opus keep one text for both the comment and the description, so only **Comment** is shown for them.
 - **Pictures** (JPEG, PNG, WebP, GIF) are rewritten the same way. Parallax writes a change to every place that apps look for it, so the title or description agrees everywhere.
 - **A few older formats** (AVI, FLV, WMV, WMA, WAV, AIFF) can only keep some tags. They are rewritten, and the review warns that other tags may not survive. Some of them do not allow custom tag names.
-- **Anything else**, such as MPEG-TS, MPEG, Ogg video and other picture types, is shown as read-only with the reason.
+- **Anything else**, such as MPEG-TS, MPEG, Ogg video and other picture types, is shown as read-only with the reason. That includes HEIC, HEIF and AVIF pictures: Organize shows their tags but never changes them.
 
 A file that other names are linked to (a hard link) is not rewritten, because that would break the link. While **Redact names** is on, editing is turned off.
 

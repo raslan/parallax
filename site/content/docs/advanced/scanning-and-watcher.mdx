@@ -10,10 +10,15 @@ A library stays correct through two things working together: scans, which you st
 Parallax recognises files by their ending.
 
 - **Video:** mp4, mkv, avi, mov, wmv, flv, webm, m4v, mpg, mpeg, ts, m2ts, mts, vob, 3gp, ogv, rmvb and divx.
-- **Images:** jpg, jpeg, png, gif, bmp, webp, tiff, tif, heic and heif.
+- **Images:** jpg, jpeg, png, gif, webp, heic, heif and avif.
 - **Audio:** mp3, m4a, m4b, aac, opus, ogg, oga, flac, wav, wma, aiff, aif and alac.
 
-Everything else in a library folder is ignored.
+Everything else in a library folder is ignored. That includes the short video clip an iPhone saves next to a Live Photo: an image library only sees the still picture.
+
+A few image details worth knowing:
+
+- **GIF** and a HEIC file that holds several pictures show their first picture only.
+- **Pictures with a date, camera or location** have those read from the photo itself, for HEIC and AVIF as well as JPEG.
 
 ## Always ignored
 
