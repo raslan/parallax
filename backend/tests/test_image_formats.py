@@ -7,7 +7,7 @@ from datetime import datetime
 import pytest
 from PIL import Image, ImageCms
 
-from app.services import image_analyzer, image_scanner, organize_files
+from app.services import image_analyzer, image_formats, image_scanner, organize_files
 from app.services.image_exif import read_exif
 from app.services.image_formats import render_jpeg
 from tests.image_samples import make_avif, make_exif, make_heic
@@ -120,10 +120,22 @@ def test_render_jpeg_releases_its_slot_after_failures(tmp_path):
     bad.write_bytes(os.urandom(512))
     good = str(tmp_path / "ok.heic")
     make_heic(good)
-    for _ in range(5):  # more failures than slots: a leaked slot would deadlock the next call
+    for _ in range(5):
         with pytest.raises(ValueError):
             render_jpeg(str(bad))
     assert render_jpeg(good)[:2] == b"\xff\xd8"
+    # Both slots are free again. A timeout makes a leak fail here instead of hanging the suite.
+    slots = image_formats._render_slots
+    assert slots.acquire(timeout=1) and slots.acquire(timeout=1)
+    slots.release()
+    slots.release()
+
+
+def test_render_jpeg_flattens_transparent_input_to_rgb(tmp_path):
+    path = str(tmp_path / "a.png")
+    Image.new("RGBA", (8, 8), (10, 20, 30, 0)).save(path)
+    with Image.open(io.BytesIO(render_jpeg(path))) as img:
+        assert img.format == "JPEG" and img.mode == "RGB"
 
 
 def test_organize_details_for_heic(tmp_path):

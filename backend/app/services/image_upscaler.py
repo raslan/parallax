@@ -159,9 +159,10 @@ def _replace_original(src: _Source, tmp: str, keep_original: bool) -> str:
     the original's path: the new file is moved in first, then the original is quarantined or
     deleted. Returns the path the result ended up at.
 
-    Holds the watcher's apply lock so its reconcile never sees the file and the row disagree (the
-    name is also picked under it, so nothing can take it meanwhile). If the swap fails the
-    original is moved back and nothing is committed.
+    Holds the watcher's apply lock so its reconcile never sees the file and the row disagree. The
+    name is also picked under it, so nothing else that takes the lock (the watcher, another
+    replace) can claim it first; Organize and outside tools don't take it, and the window is tiny.
+    If the swap fails the original is moved back and nothing is committed.
     """
     with apply_lock:
         dest = upscale_plan.replacement_path(src.path)

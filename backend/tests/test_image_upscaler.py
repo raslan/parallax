@@ -592,6 +592,7 @@ def test_heic_replace_rolls_back_when_quarantining_fails_after_the_jpg_landed(en
     assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]  # the new .jpg was taken back out
     assert _row(env, fid)[0] == str(src)
     assert _results(env.load_job(job_id))[0]["error"]
+    assert not common.apply_lock.locked()  # a failure after picking the name must free the lock
 
 
 def test_heic_overwrite_rolls_back_when_deleting_the_original_fails(env, monkeypatch):
@@ -612,6 +613,7 @@ def test_heic_overwrite_rolls_back_when_deleting_the_original_fails(env, monkeyp
     assert src.read_bytes() == before
     assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]
     assert _row(env, fid)[0] == str(src)
+    assert not common.apply_lock.locked()
 
 
 def test_replacement_name_is_picked_while_holding_the_apply_lock(env, monkeypatch):

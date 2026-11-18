@@ -233,7 +233,7 @@ export function ImageUpscale() {
         title: "Replace originals?",
         description: `${describeSelection(selectedFiles.length, "image", selectedBytes)} will be permanently overwritten by the upscaled copies.${
           convertedCount > 0
-            ? ` ${convertedCount} of them (HEIC, HEIF or AVIF) will be deleted and replaced by a JPEG with the same name.`
+            ? ` ${convertedCount} of them (HEIC, HEIF or AVIF) will be deleted and replaced by a JPEG named after it.`
             : ""
         } Choose "Replace" instead to move them to quarantine.`,
         confirmText: "Replace",
