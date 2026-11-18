@@ -207,6 +207,9 @@ def _refused(reason: str) -> WritePlan:
     return WritePlan(False, None, reason, [], 0, None, False)
 
 
+_READ_ONLY_IMAGE_EXTS = frozenset({".heic", ".heif", ".avif"})
+
+
 @functools.lru_cache(maxsize=1)
 def _exiftool_writable() -> frozenset[str]:
     """Extensions (dotted, lower-case) exiftool can write, asked once per process."""
@@ -224,9 +227,12 @@ def _exiftool_writable() -> frozenset[str]:
 def family_of(path: str) -> Family | None:
     """The writer family for a path's extension, or None when nothing can write it."""
     ext = os.path.splitext(path)[1].lower()
-    if kind_of(os.path.basename(path)) == "image":
-        return "image" if ext in _exiftool_writable() else None
-    return _FAMILY_BY_EXT.get(ext)
+    if kind_of(os.path.basename(path)) != "image":
+        return _FAMILY_BY_EXT.get(ext)
+    # exiftool could write HEIC/HEIF/AVIF; they are read-only by decision (RAS-161)
+    if ext in _READ_ONLY_IMAGE_EXTS:
+        return None
+    return "image" if ext in _exiftool_writable() else None
 
 
 def validate_raw_name(path: str, name: str) -> str | None:

@@ -395,6 +395,22 @@ def test_file_endpoint_supports_range(client, tmp_path):
     assert r.content == bytes(range(10))
 
 
+def test_file_endpoint_serves_heic_as_jpeg_and_avif_raw(client, tmp_path):
+    from tests.image_samples import make_avif, make_heic
+
+    make_heic(str(tmp_path / "a.HEIC"), size=(40, 20))
+    make_avif(str(tmp_path / "a.avif"))
+    (tmp_path / "bad.heic").write_bytes(b"\x00not an image" * 50)
+    _put_root(client, tmp_path)
+    heic = client.get("/api/organize/file", params={"path": str(tmp_path / "a.HEIC")})
+    assert heic.status_code == 200 and heic.headers["content-type"] == "image/jpeg"
+    assert heic.content.startswith(b"\xff\xd8")
+    avif = client.get("/api/organize/file", params={"path": str(tmp_path / "a.avif")})
+    assert avif.status_code == 200 and avif.content == (tmp_path / "a.avif").read_bytes()
+    bad = client.get("/api/organize/file", params={"path": str(tmp_path / "bad.heic")})
+    assert bad.status_code == 422
+
+
 def test_audio_endpoint_only_for_non_native_extension(client, tmp_path):
     (tmp_path / "a.mp3").write_bytes(b"x")
     (tmp_path / "a.wma").write_bytes(b"x")

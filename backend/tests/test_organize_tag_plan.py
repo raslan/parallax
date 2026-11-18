@@ -96,6 +96,18 @@ def test_plan_image_exiftool_cannot_write_is_read_only_with_its_reason(tmp_path,
     assert out.reason and "png" in out.reason.lower()
 
 
+@pytest.mark.parametrize("name", ["a.heic", "A.HEIC", "a.heif", "a.avif"])
+def test_plan_heic_heif_avif_are_read_only(tmp_path, monkeypatch, name):
+    # exiftool lists these as writable; Organize still never writes into them (RAS-161).
+    monkeypatch.setattr(plan, "_exiftool_writable", lambda: {".heic", ".heif", ".avif", ".jpg"})
+    p = tmp_path / name
+    p.write_bytes(b"not a real image, only the extension matters here")
+    out = plan.plan_one(str(p))
+    assert out.writable is False and out.how is None
+    ext = name.rsplit(".", 1)[-1].upper()
+    assert out.reason == f"Parallax can't write tags into {ext} files."
+
+
 @pytest.mark.parametrize(
     ("name", "fields", "raw_ok"),
     [

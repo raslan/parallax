@@ -37,7 +37,7 @@ def test_skip_reason_cap_boundary():
     assert plan.skip_reason("/a/p.png", 15000, 10001, 1) is not None
 
 
-@pytest.mark.parametrize("name", ["/a/p.gif", "/a/p.heic", "/a/p.bmp", "/a/p"])
+@pytest.mark.parametrize("name", ["/a/p.gif", "/a/p.bmp", "/a/p"])
 def test_skip_reason_extension(name):
     assert plan.skip_reason(name, 10, 10, 2) == "format not supported"
 
@@ -108,3 +108,26 @@ def test_output_path_prescale_tag():
     )
     # 100 means "not pre-scaled": the plain name
     assert plan.output_path("/a/p.jpg", 2, exists=lambda _: False, prescale=100) == "/a/p_2x.jpg"
+
+
+def test_heic_heif_avif_are_supported_any_case():
+    for name in ("IMG.HEIC", "a.heif", "b.AVIF"):
+        assert plan.skip_reason(f"/x/{name}", 100, 100, 4) is None
+
+
+def test_converts_to_jpeg_only_for_the_three():
+    assert all(plan.converts_to_jpeg(p) for p in ("/x/a.HEIC", "/x/a.heif", "/x/a.avif"))
+    assert not any(plan.converts_to_jpeg(p) for p in ("/x/a.jpg", "/x/a.png", "/x/a.webp"))
+
+
+def test_output_path_for_heic_is_jpg():
+    assert plan.output_path("/x/a.HEIC", 4, exists=lambda _: False) == "/x/a_4x.jpg"
+    taken = {"/x/a_4x.jpg"}
+    assert plan.output_path("/x/a.HEIC", 4, exists=taken.__contains__) == "/x/a_4x_1.jpg"
+
+
+def test_replacement_path_avoids_an_existing_jpg():
+    taken = {"/x/IMG_1.jpg"}
+    assert plan.replacement_path("/x/IMG_1.HEIC", taken.__contains__) == "/x/IMG_1_1.jpg"
+    assert plan.replacement_path("/x/IMG_2.HEIC", taken.__contains__) == "/x/IMG_2.jpg"
+    assert plan.replacement_path("/x/b.jpg", lambda _: True) == "/x/b.jpg"

@@ -37,6 +37,7 @@ import {
 } from "@/components/FileSelectGrid";
 import { Button } from "@/components/ui/button";
 import { describeSelection, formatSize, sumSizeOf } from "@/lib/format";
+import { countConvertedToJpeg } from "@/lib/imageFormats";
 import { exceedsCap, outputDims } from "@/lib/upscale";
 import { PageTitle } from "@/components/PageTitle";
 
@@ -160,6 +161,7 @@ export function ImageUpscale() {
     [filteredFiles, selected],
   );
   const selectedBytes = sumSizeOf(selectedFiles, selected);
+  const convertedCount = countConvertedToJpeg(selectedFiles);
 
   // The largest selected image decides the "→ W×H" line and the 150 MP guard.
   const largest = useMemo(
@@ -229,7 +231,11 @@ export function ImageUpscale() {
       !keepOriginal &&
       !(await confirm({
         title: "Replace originals?",
-        description: `${describeSelection(selectedFiles.length, "image", selectedBytes)} will be permanently overwritten by the upscaled copies. Choose "Replace" instead to move them to quarantine.`,
+        description: `${describeSelection(selectedFiles.length, "image", selectedBytes)} will be permanently overwritten by the upscaled copies.${
+          convertedCount > 0
+            ? ` ${convertedCount} of them (HEIC, HEIF or AVIF) will be deleted and replaced by a JPEG named after it.`
+            : ""
+        } Choose "Replace" instead to move them to quarantine.`,
         confirmText: "Replace",
         destructive: true,
       }))
@@ -489,18 +495,26 @@ export function ImageUpscale() {
         bytes={selectedBytes}
         onClear={selectNone}
         summary={
-          overCap ? (
-            <span className="text-sm text-orange-400">Too large — pick a smaller size</span>
-          ) : out ? (
-            <span className="flex items-center gap-2 text-sm">
-              <span aria-hidden className="text-muted-foreground">
-                →
+          <>
+            {overCap ? (
+              <span className="text-sm text-orange-400">Too large — pick a smaller size</span>
+            ) : out ? (
+              <span className="flex items-center gap-2 text-sm">
+                <span aria-hidden className="text-muted-foreground">
+                  →
+                </span>
+                <span className="tabular-nums">
+                  {out.w}×{out.h}
+                </span>
               </span>
-              <span className="tabular-nums">
-                {out.w}×{out.h}
+            ) : null}
+            {convertedCount > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {convertedCount} of the selected images will be saved as JPEG (transparent areas
+                turn white)
               </span>
-            </span>
-          ) : undefined
+            )}
+          </>
         }
       >
         <Button

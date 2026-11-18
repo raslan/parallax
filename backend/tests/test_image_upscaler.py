@@ -496,3 +496,138 @@ def test_replace_uses_the_prescaled_size_too(env):
         job_id, [fid], "fast", 2, False, prescale=50, replace=True, keep_original=True
     )
     assert Image.open(src).size == (400, 300)
+
+
+# ------------------------------------------------------------- HEIC / HEIF / AVIF inputs
+
+
+def test_heic_keep_both_writes_a_jpg_next_to_it(env):
+    fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    before = src.read_bytes()
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False)
+
+    assert env.load_job(job_id).status == JobStatus.COMPLETED
+    out = env.dir / "IMG_1_2x.jpg"
+    assert Image.open(out).format == "JPEG" and Image.open(out).size == (80, 60)
+    assert src.read_bytes() == before
+    assert _results(env.load_job(job_id))[0]["output"] == str(out)
+
+
+def test_heic_replace_puts_a_jpg_at_the_stem_and_quarantines_the_original(env):
+    fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
+
+    assert env.load_job(job_id).status == JobStatus.COMPLETED
+    new = env.dir / "IMG_1.jpg"
+    assert Image.open(new).format == "JPEG" and Image.open(new).size == (80, 60)
+    q = env.dir / "_quarantine" / "IMG_1.HEIC"
+    assert q.exists() and not src.exists()
+    assert _row(env, fid) == (str(q), "quarantined", "IMG_1.HEIC")
+    assert _results(env.load_job(job_id))[0]["output"] == str(new)
+    assert env.applied and str(new) in env.applied[0][2]
+    assert not [f for f in os.listdir(env.dir) if f.startswith(".compressing")]
+
+
+def test_replace_never_overwrites_an_existing_jpg(env):
+    fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    other = env.dir / "IMG_1.jpg"
+    other.write_bytes(b"a different photo")
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
+
+    assert other.read_bytes() == b"a different photo"
+    assert Image.open(env.dir / "IMG_1_1.jpg").size == (80, 60)
+    assert _results(env.load_job(job_id))[0]["output"] == str(env.dir / "IMG_1_1.jpg")
+
+
+def test_heic_overwrite_removes_the_original_and_forgets_its_row(env):
+    fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=False)
+
+    assert sorted(os.listdir(env.dir)) == ["IMG_1.jpg"]
+    assert Image.open(env.dir / "IMG_1.jpg").size == (80, 60)
+    assert _row(env, fid) is None
+
+
+def test_failed_heic_replace_leaves_original_and_no_jpg(env, monkeypatch):
+    fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    before = src.read_bytes()
+    real_move = up.shutil.move
+
+    def failing_move(a, b, *args, **kw):
+        if os.path.basename(str(a)).startswith(".compressing"):
+            raise OSError("disk full")
+        return real_move(a, b, *args, **kw)
+
+    monkeypatch.setattr(up.shutil, "move", failing_move)
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
+
+    assert src.read_bytes() == before
+    assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]
+    assert _row(env, fid)[0] == str(src)
+
+
+def test_heic_replace_rolls_back_when_quarantining_fails_after_the_jpg_landed(env, monkeypatch):
+    fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    before = src.read_bytes()
+
+    def failing_quarantine(row):
+        raise OSError("quarantine disk full")
+
+    monkeypatch.setattr(up, "move_to_quarantine", failing_quarantine)
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
+
+    assert src.read_bytes() == before
+    assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]  # the new .jpg was taken back out
+    assert _row(env, fid)[0] == str(src)
+    assert _results(env.load_job(job_id))[0]["error"]
+    assert not common.apply_lock.locked()  # a failure after picking the name must free the lock
+
+
+def test_heic_overwrite_rolls_back_when_deleting_the_original_fails(env, monkeypatch):
+    fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    before = src.read_bytes()
+    real_remove = up.os.remove
+
+    def failing_remove(path, *args, **kw):
+        if str(path) == str(src):
+            raise OSError("read-only filesystem")
+        return real_remove(path, *args, **kw)
+
+    monkeypatch.setattr(up.os, "remove", failing_remove)
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=False)
+
+    assert src.read_bytes() == before
+    assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]
+    assert _row(env, fid)[0] == str(src)
+    assert not common.apply_lock.locked()
+
+
+def test_replacement_name_is_picked_while_holding_the_apply_lock(env, monkeypatch):
+    fid, _ = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
+    held = []
+    real = upscale_plan.replacement_path
+
+    def spy(path, *args, **kw):
+        held.append(common.apply_lock.locked())
+        return real(path, *args, **kw)
+
+    monkeypatch.setattr(upscale_plan, "replacement_path", spy)
+    job_id = env.new_job()
+
+    up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
+
+    assert held == [True]

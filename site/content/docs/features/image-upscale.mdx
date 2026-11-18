@@ -16,6 +16,15 @@ By default your original is not touched. The new picture is saved next to it wit
 
 The bar at the bottom tells you how big the largest picture will become. Very large results (over 150 megapixels) are skipped, and Parallax lists any it skipped and why.
 
+## HEIC, HEIF and AVIF pictures
+
+Upscale can read HEIC and HEIF (iPhone) and AVIF pictures, but it always saves the result as a **JPEG**. Parallax does not write HEIC or AVIF files. When you select any of these, the bar at the bottom says how many will be saved as JPEG, for example "2 of the selected images will be saved as JPEG (transparent areas turn white)", before you click **Upscale**.
+
+- With **Keep both**, `IMG_1.HEIC` gives you `IMG_1_4x.jpg` next to it, and the original is not touched.
+- With **Replace** or **Overwrite**, the new picture is `IMG_1.jpg`. If a different picture called `IMG_1.jpg` is already there, the new one is called `IMG_1_1.jpg` instead, so nothing is ever overwritten by accident. With **Overwrite**, the confirmation tells you how many of the pictures are HEIC, HEIF or AVIF, because those are deleted and a JPEG named after each one (as described above) appears in their place.
+- A picture with see-through parts (some AVIF files) is saved with a white background, because JPEG has no transparency.
+- A HEIC file that holds several pictures is skipped with a note, the same as an animated image.
+
 ## Settings
 
 <Shot id="features/image-upscale/options" />

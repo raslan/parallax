@@ -5,14 +5,14 @@ subprocess so the CUDA/ROCm context is fully destroyed on idle, freeing VRAM.
 Non-GPU helpers (metadata, phash, cosine_similarity) run in-process.
 """
 
-import json
 import os
-import struct
 
 import imagehash
 import numpy as np
-from PIL import ExifTags, Image
+from PIL import Image
 
+from app.services import image_formats  # noqa: F401  (registers HEIC/HEIF with Pillow)
+from app.services.image_exif import read_exif
 from app.services.worker_common import WorkerPool
 
 _pool = WorkerPool(idle_timeout=120)  # seconds
@@ -62,35 +62,14 @@ def get_image_metadata(path: str) -> dict:
         img.seek(0)
     width, height = img.size
     size = os.path.getsize(path)
-    exif_date = None
-    exif_gps = None
-    exif_camera = None
-    try:
-        raw = img._getexif()
-        if raw:
-            tags = {ExifTags.TAGS.get(k, k): v for k, v in raw.items()}
-            dt_str = tags.get("DateTimeOriginal") or tags.get("DateTime")
-            if dt_str:
-                from datetime import datetime
-
-                dt = datetime.strptime(dt_str, "%Y:%m:%d %H:%M:%S")
-                exif_date = dt.timestamp()
-            make = tags.get("Make", "")
-            model_name = tags.get("Model", "")
-            if make or model_name:
-                exif_camera = f"{make} {model_name}".strip()
-            gps = tags.get("GPSInfo")
-            if gps:
-                exif_gps = json.dumps({"raw": str(gps)})
-    except (AttributeError, ValueError, KeyError, TypeError, struct.error):
-        pass
+    exif = read_exif(img)
     return {
         "width": width,
         "height": height,
         "size": size,
-        "exif_date": exif_date,
-        "exif_gps": exif_gps,
-        "exif_camera": exif_camera,
+        "exif_date": exif.date,
+        "exif_gps": exif.gps,
+        "exif_camera": exif.camera,
     }
 
 

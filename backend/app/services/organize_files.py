@@ -23,7 +23,14 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
 from app.config import DATA_DIR
-from app.services import audio_scanner, image_scanner, organize_scan, scanner, stats
+from app.services import (  # noqa: F401  (image_formats registers HEIC/HEIF with Pillow)
+    audio_scanner,
+    image_formats,
+    image_scanner,
+    organize_scan,
+    scanner,
+    stats,
+)
 from app.services.organize_sandbox import (
     DeleteFailed,
     FolderNotEmpty,
