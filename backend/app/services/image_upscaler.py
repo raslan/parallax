@@ -21,7 +21,13 @@ from PIL import Image
 from app.database import SessionLocal
 from app.models.image import ImageFile
 from app.models.job import Job, JobStatus
-from app.services import file_props, fs_watcher, upscale_plan, upscale_runtime
+from app.services import (  # noqa: F401  (image_formats registers HEIC/HEIF with Pillow)
+    file_props,
+    fs_watcher,
+    image_formats,
+    upscale_plan,
+    upscale_runtime,
+)
 from app.services.common import (
     apply_lock,
     arm_cancel,

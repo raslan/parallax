@@ -327,6 +327,18 @@
       "show": { "app": true, "site": true }
     },
     {
+      "id": "pillow-heif",
+      "group": "libraries",
+      "name": "pillow-heif",
+      "description": "Reads HEIC and HEIF photos, such as those from an iPhone. Ships libheif, libde265, x265 and libaom inside its Python wheel.",
+      "author": "Pillow-Heif contributors",
+      "licence": "GPL-2.0 (binary wheel); libheif and libde265 LGPL-3.0, x265 GPL-2.0, libaom BSD-3-Clause",
+      "licence_url": "https://github.com/bigcat88/pillow_heif/blob/master/LICENSES_bundled.txt",
+      "url": "https://github.com/bigcat88/pillow_heif",
+      "how": "installed",
+      "show": { "app": true, "site": true }
+    },
+    {
       "id": "interface-libraries",
       "group": "libraries",
       "name": "Interface libraries",

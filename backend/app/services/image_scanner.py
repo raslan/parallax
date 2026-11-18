@@ -1,19 +1,18 @@
 import concurrent.futures as _cf
 import contextlib
-import json
 import os
 import queue as _queue
-import struct
 import threading
 
 import imagehash
 import numpy as np
-from PIL import ExifTags, Image
+from PIL import Image
 
 from app.database import DATA_DIR, SessionLocal
 from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
+from app.services import image_formats  # noqa: F401  (registers HEIC/HEIF with Pillow)
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -23,13 +22,14 @@ from app.services.common import (
     now,
     should_cancel,
 )
+from app.services.image_exif import read_exif
 from app.services.thumbnail_common import (
     IMAGE_THUMB_SEMAPHORE,
     THUMBNAIL_GEN_LIMIT,
     get_or_create,
 )
 
-SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif", ".avif"}
 THUMBNAIL_DIR = os.path.join(DATA_DIR, "image-thumbnails")
 THUMBNAIL_SIZE = (400, 400)
 
@@ -66,25 +66,7 @@ def _load_image_for_scan(
                 img.seek(0)
             orig_w, orig_h = img.size  # header-only for most formats
 
-            exif_date = exif_gps = exif_camera = None
-            try:
-                raw_exif = img._getexif()
-                if raw_exif:
-                    tags = {ExifTags.TAGS.get(k, k): v for k, v in raw_exif.items()}
-                    dt_str = tags.get("DateTimeOriginal") or tags.get("DateTime")
-                    if dt_str:
-                        from datetime import datetime
-
-                        exif_date = datetime.strptime(dt_str, "%Y:%m:%d %H:%M:%S").timestamp()
-                    make = tags.get("Make", "")
-                    model_name = tags.get("Model", "")
-                    if make or model_name:
-                        exif_camera = f"{make} {model_name}".strip()
-                    gps = tags.get("GPSInfo")
-                    if gps:
-                        exif_gps = json.dumps({"raw": str(gps)})
-            except (AttributeError, ValueError, KeyError, TypeError, struct.error):
-                pass
+            exif = read_exif(img)
 
             arr = None
             if decode:
@@ -99,9 +81,9 @@ def _load_image_for_scan(
             "width": orig_w,
             "height": orig_h,
             "size": file_size,
-            "exif_date": exif_date,
-            "exif_gps": exif_gps,
-            "exif_camera": exif_camera,
+            "exif_date": exif.date,
+            "exif_gps": exif.gps,
+            "exif_camera": exif.camera,
             "file_mtime": os.path.getmtime(path),
         }, arr
     except Exception:
