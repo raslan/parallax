@@ -44,6 +44,8 @@ export const qk = {
   images: (params?: unknown) =>
     params === undefined ? (["images"] as const) : (["images", params] as const),
   imageQuarantined: () => ["images", "quarantined"] as const,
+  imageLiveClips: (ids: number[]) =>
+    ["images", "live-clips", [...ids].sort((a, b) => a - b)] as const,
   upscaleTiers: () => ["image-upscale", "tiers"] as const,
   credits: () => ["credits"] as const,
   imageDuplicates: (libraryId: number, params?: unknown) =>

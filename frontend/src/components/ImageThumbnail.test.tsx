@@ -20,6 +20,13 @@ describe("ImageThumbnail", () => {
     expect(img.className).not.toContain("opacity-0");
   });
 
+  it("shows a LIVE badge only for a Live Photo", () => {
+    const { rerender } = render(<ImageThumbnail imageId={7} alt="cat.png" />);
+    expect(screen.queryByText("LIVE")).toBeNull();
+    rerender(<ImageThumbnail imageId={7} alt="cat.png" live />);
+    expect(screen.getByText("LIVE").getAttribute("title")).toBe("Live Photo");
+  });
+
   it("drops the <img> and keeps the placeholder on error", () => {
     render(<ImageThumbnail imageId={7} alt="cat.png" />);
     fireEvent.error(screen.getByAltText("cat.png"));
