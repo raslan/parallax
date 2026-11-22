@@ -238,3 +238,69 @@ def test_live_clips_holds_no_session_during_exiftool(
     monkeypatch.setattr(images_api.live_photo, "find_clips", spy)
     assert client.post("/api/images/live-clips", json={"ids": [a]}).status_code == 200
     assert open_during == [0]
+
+
+def _fail_on(monkeypatch, target, attr, name):
+    """Make `target.attr` raise OSError when its first argument is a file called `name`."""
+    real = getattr(target, attr)
+
+    def wrapper(src, *a, **k):
+        if os.path.basename(str(src)) == name:
+            raise OSError("drive vanished")
+        return real(src, *a, **k)
+
+    monkeypatch.setattr(target, attr, wrapper)
+
+
+def _three(make):
+    return [make(f"p{i}.jpg", 10 * (i + 1)) for i in range(3)]
+
+
+def test_bulk_quarantine_keeps_going_and_commits_on_failure(
+    client, make, exif, calls, tmp_path, monkeypatch
+):
+    from app.services import image_quarantine
+
+    ids = _three(make)
+    _fail_on(monkeypatch, image_quarantine.shutil, "move", "p1.jpg")
+    r = client.post("/api/images/quarantine-bulk", json={"ids": ids})
+    assert r.status_code == 500
+    assert "p1.jpg" in r.json()["detail"]
+    assert sorted(os.listdir(tmp_path / "_quarantine")) == ["p0.jpg", "p2.jpg"]
+    assert (tmp_path / "p1.jpg").exists()
+    assert calls == [("removal", "image", 2, 40)]
+    listed = client.get("/api/images/quarantined").json()
+    assert sorted(i["filename"] for i in listed["items"] if i["id"] in ids) == ["p0.jpg", "p2.jpg"]
+
+
+def test_bulk_restore_keeps_going_and_commits_on_failure(
+    client, make, exif, calls, tmp_path, monkeypatch
+):
+    from app.services import image_quarantine
+
+    ids = _three(make)
+    client.post("/api/images/quarantine-bulk", json={"ids": ids})
+    calls.clear()
+    _fail_on(monkeypatch, image_quarantine.shutil, "move", "p1.jpg")
+    r = client.post("/api/images/restore-bulk", json={"ids": ids})
+    assert r.status_code == 500
+    assert "p1.jpg" in r.json()["detail"]
+    assert (tmp_path / "p0.jpg").exists() and (tmp_path / "p2.jpg").exists()
+    assert os.listdir(tmp_path / "_quarantine") == ["p1.jpg"]
+    assert calls == [("restore", "image", 10, None), ("restore", "image", 30, None)]
+    listed = client.get("/api/images/quarantined").json()
+    assert [i["filename"] for i in listed["items"] if i["id"] in ids] == ["p1.jpg"]
+
+
+def test_bulk_delete_keeps_going_and_commits_on_failure(
+    client, make, exif, calls, tmp_path, monkeypatch
+):
+    ids = _three(make)
+    _fail_on(monkeypatch, os, "remove", "p1.jpg")
+    r = client.post("/api/images/delete-bulk", json={"ids": ids})
+    assert r.status_code == 500
+    assert "p1.jpg" in r.json()["detail"]
+    assert os.listdir(tmp_path) == ["p1.jpg"]
+    assert calls == [("removal", "image", 2, 40)]
+    rest = client.get("/api/images", params={"page_size": 10}).json()
+    assert [i["filename"] for i in rest["items"] if i["id"] in ids] == ["p1.jpg"]
