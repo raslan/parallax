@@ -225,6 +225,14 @@ def test_the_walk_skips_temp_files_originals_hidden_files_and_other_types(tmp_pa
     assert scanner._find_video_files(str(root)) == [keep]
 
 
+def test_video_scan_ignores_quarantine_folder(tmp_path):
+    root = tmp_path / "lib"
+    keep = _touch(root / "a.mov")
+    _touch(root / "_quarantine/b.mov")
+
+    assert scanner._find_video_files(str(root)) == [keep]
+
+
 def test_the_walk_of_a_missing_folder_is_empty(tmp_path):
     assert scanner._find_video_files(str(tmp_path / "nope")) == []
 
