@@ -33,16 +33,24 @@ _run = run
 CHUNK = 200
 
 
-def _read_ids(paths: list[str]) -> dict[str, str]:
+def _read_ids(groups: list[list[str]]) -> dict[str, str]:
     """``{path: ContentIdentifier}`` for the paths exiftool found one in.
 
-    Read in chunks of ``CHUNK`` paths, one exiftool process (and one timeout) each, so a big
-    selection cannot hit the timeout or the argv limit as a whole. A chunk that fails only
-    loses its own paths.
+    ``groups`` holds, per (folder, stem), everything the pairing decision needs: the photo(s),
+    their same-stem siblings and the clip. Groups are packed whole into chunks of about
+    ``CHUNK`` paths (a group is never split; one bigger than ``CHUNK`` gets a chunk of its
+    own), one exiftool process and timeout each, so a big selection cannot hit the timeout or
+    the argv limit as a whole. A chunk that fails loses all of its groups, never part of one.
     """
     ids: dict[str, str] = {}
-    for start in range(0, len(paths), CHUNK):
-        ids.update(_read_chunk(paths[start : start + CHUNK]))
+    chunk: list[str] = []
+    for group in groups:
+        if chunk and len(chunk) + len(group) > CHUNK:
+            ids.update(_read_chunk(chunk))
+            chunk = []
+        chunk.extend(group)
+    if chunk:
+        ids.update(_read_chunk(chunk))
     return ids
 
 
@@ -93,10 +101,11 @@ def find_clips(image_paths: Sequence[str]) -> dict[str, ClipInfo]:
 
     if not candidates:
         return {}
-    to_read: set[str] = set()
+    groups: dict[tuple[str, str], set[str]] = {}
     for photo, (clip, siblings) in candidates.items():
-        to_read.update((photo, clip, *siblings))
-    ids = _read_ids(sorted(to_read))
+        key = (os.path.dirname(photo), os.path.splitext(os.path.basename(photo))[0].lower())
+        groups.setdefault(key, set()).update((photo, clip, *siblings))
+    ids = _read_ids([sorted(paths) for _, paths in sorted(groups.items())])
 
     result: dict[str, ClipInfo] = {}
     for photo, (clip, siblings) in candidates.items():

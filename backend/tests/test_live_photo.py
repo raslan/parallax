@@ -173,3 +173,42 @@ def test_a_failing_chunk_does_not_discard_the_others(tmp_path, monkeypatch):
     found = live_photo.find_clips(photos)
     assert 0 < len(found) < len(photos)
     assert len(seen) == 3
+
+
+def _group_at_boundary(tmp_path):
+    """99 plain pairs (198 paths) then a heic + jpg + mov group that would straddle the 200 mark."""
+    others, ids = _many(tmp_path, 99)
+    folder = tmp_path / "z_group"
+    folder.mkdir()
+    heic = _touch(folder, "IMG_9.HEIC")
+    jpg = _touch(folder, "IMG_9.JPG")
+    _touch(folder, "IMG_9.MOV")
+    ids.update({"IMG_9.HEIC": "S", "IMG_9.JPG": "S", "IMG_9.MOV": "S"})
+    return others, heic, jpg, ids
+
+
+def test_a_group_is_never_split_across_chunks(tmp_path, monkeypatch):
+    others, heic, jpg, ids = _group_at_boundary(tmp_path)
+    calls: list = []
+    _fake_exiftool(monkeypatch, ids, calls)
+    found = live_photo.find_clips([*others, heic, jpg])
+    assert found[heic].shared and found[jpg].shared
+    group_calls = [c for c in calls if any(a.endswith("IMG_9.HEIC") for a in c)]
+    assert len(group_calls) == 1
+    assert all(any(a.endswith(n) for a in group_calls[0]) for n in ("IMG_9.JPG", "IMG_9.MOV"))
+
+
+def test_a_failed_chunk_never_yields_an_unshared_clip_for_its_group(tmp_path, monkeypatch):
+    others, heic, jpg, ids = _group_at_boundary(tmp_path)
+    _fake_exiftool(monkeypatch, ids)
+    good = live_photo._run
+
+    def flaky(cmd):
+        # Fail the chunk holding the group (and only that one).
+        return None if any(a.endswith("IMG_9.JPG") for a in cmd) else good(cmd)
+
+    monkeypatch.setattr(live_photo, "_run", flaky)
+    # Only the heic is a candidate, so a split would have left its jpg sibling unread.
+    found = live_photo.find_clips([*others, heic])
+    assert heic not in found
+    assert set(others) <= set(found)
