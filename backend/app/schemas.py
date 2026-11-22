@@ -224,6 +224,20 @@ class ImagesResponse(BaseModel):
     page_size: int
 
 
+class LiveClipsRequest(BaseModel):
+    ids: list[int] = Field(max_length=500)
+
+
+class LiveClip(BaseModel):
+    clip_name: str
+    clip_size: int
+    shared: bool
+
+
+class LiveClipsResponse(BaseModel):
+    clips: dict[int, LiveClip]
+
+
 class ImageScanRequest(BaseModel):
     run_phash: bool = True
     run_nudenet: bool = True

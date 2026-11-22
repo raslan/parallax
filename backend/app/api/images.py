@@ -12,7 +12,14 @@ from app.database import DATA_DIR, SessionLocal, get_db
 from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
-from app.schemas import ImageDetectionRead, ImageRead, ImagesResponse
+from app.schemas import (
+    ImageDetectionRead,
+    ImageRead,
+    ImagesResponse,
+    LiveClip,
+    LiveClipsRequest,
+    LiveClipsResponse,
+)
 from app.services import live_photo, stats
 from app.services.image_formats import AVIF_EXTENSION, is_heif, render_jpeg
 from app.services.image_quarantine import (
@@ -352,6 +359,41 @@ def _clips_for(db: Session, ids: list[int], wanted) -> dict[str, ClipInfo]:
 def _moving(clip: ClipInfo | None) -> ClipInfo | None:
     """A shared clip (a sibling photo still uses it) never moves with a photo."""
     return None if clip is None or clip.shared else clip
+
+
+@router.post(
+    "/live-clips",
+    response_model=LiveClipsResponse,
+    summary="Find the Live Photo clips paired with images",
+)
+async def live_clips(body: LiveClipsRequest):
+    """Which of the given images are Live Photos, and the short video clip each one carries.
+
+    Send up to 500 image ids. The answer maps an id to the clip's file name, its size in bytes
+    and whether another photo in the same folder shares that clip. Images without a clip, and
+    ids that do not exist, are left out.
+    """
+    # No Depends(get_db): finding clips runs exiftool, which blocks. Read the paths from a
+    # short-lived session, close it, then look with no connection held.
+    db = SessionLocal()
+    try:
+        paths: dict[str, int] = {}
+        for image_id in body.ids:
+            f = db.get(ImageFile, image_id)
+            if f:
+                paths[f.path] = image_id
+    finally:
+        db.close()
+
+    found = await run_in_threadpool(live_photo.find_clips, list(paths)) if paths else {}
+    return LiveClipsResponse(
+        clips={
+            paths[path]: LiveClip(
+                clip_name=os.path.basename(c.path), clip_size=c.size, shared=c.shared
+            )
+            for path, c in found.items()
+        }
+    )
 
 
 @router.post("/quarantine-bulk", status_code=200)

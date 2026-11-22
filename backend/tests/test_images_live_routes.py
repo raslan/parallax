@@ -2,7 +2,7 @@ import json
 import os
 
 import pytest
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.api import images as images_api
 from app.models.image import ImageFile
@@ -169,3 +169,72 @@ def test_shared_clip_stays_when_one_sibling_is_quarantined(client, make, exif, c
     assert client.post(f"/api/images/{a}/quarantine").status_code == 200
     assert (tmp_path / "IMG_1.MOV").exists()
     assert calls == [("removal", "image", 1, 10)]
+
+
+@pytest.fixture
+def lookup_session(engine, monkeypatch):
+    """The route's own SessionLocal, pointed at the test database and tracking open sessions."""
+    open_sessions: list = []
+
+    class Tracked(Session):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            open_sessions.append(self)
+
+        def close(self):
+            super().close()
+            open_sessions.remove(self)
+
+    monkeypatch.setattr(images_api, "SessionLocal", sessionmaker(bind=engine, class_=Tracked))
+    return open_sessions
+
+
+def test_live_clips_lists_only_images_with_a_clip(client, make, exif, lookup_session):
+    _paired(exif, "IMG_1")
+    a = make("IMG_1.HEIC", 10, 100)
+    b = make("IMG_2.HEIC", 10)
+    r = client.post("/api/images/live-clips", json={"ids": [a, b, 99999]})
+    assert r.status_code == 200
+    assert r.json() == {
+        "clips": {str(a): {"clip_name": "IMG_1.MOV", "clip_size": 100, "shared": False}}
+    }
+
+
+def test_live_clips_flags_a_shared_clip(client, make, exif, lookup_session):
+    exif["ids"].update({"IMG_1.HEIC": "S", "IMG_1.JPG": "S", "IMG_1.MOV": "S"})
+    a = make("IMG_1.HEIC", 10, 100)
+    make("IMG_1.JPG", 5)
+    r = client.post("/api/images/live-clips", json={"ids": [a]})
+    assert r.json()["clips"][str(a)]["shared"] is True
+
+
+def test_live_clips_empty_list(client, exif, lookup_session):
+    r = client.post("/api/images/live-clips", json={"ids": []})
+    assert r.json() == {"clips": {}}
+    assert exif["runs"] == 0
+
+
+def test_live_clips_rejects_more_than_500_ids(client, exif, lookup_session):
+    assert client.post("/api/images/live-clips", json={"ids": list(range(501))}).status_code == 422
+    assert client.post("/api/images/live-clips", json={"ids": list(range(500))}).status_code == 200
+
+
+def test_live_clips_requires_sign_in(anon_client):
+    assert anon_client.post("/api/images/live-clips", json={"ids": []}).status_code == 401
+
+
+def test_live_clips_holds_no_session_during_exiftool(
+    client, make, exif, lookup_session, monkeypatch
+):
+    _paired(exif, "IMG_1")
+    a = make("IMG_1.HEIC", 10, 100)
+    real = live_photo.find_clips
+    open_during = []
+
+    def spy(paths):
+        open_during.append(len(lookup_session))
+        return real(paths)
+
+    monkeypatch.setattr(images_api.live_photo, "find_clips", spy)
+    assert client.post("/api/images/live-clips", json={"ids": [a]}).status_code == 200
+    assert open_during == [0]
