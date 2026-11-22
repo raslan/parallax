@@ -1,6 +1,5 @@
 import asyncio
 import os
-import shutil
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
@@ -14,10 +13,17 @@ from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.schemas import ImageDetectionRead, ImageRead, ImagesResponse
-from app.services import stats
+from app.services import live_photo, stats
 from app.services.image_formats import AVIF_EXTENSION, is_heif, render_jpeg
-from app.services.image_quarantine import forget_image_row, move_to_quarantine
+from app.services.image_quarantine import (
+    RestoreConflict,
+    delete_image_files,
+    forget_image_row,
+    move_to_quarantine,
+    restore_from_quarantine,
+)
 from app.services.image_scanner import get_or_create_image_thumbnail
+from app.services.live_photo import ClipInfo
 
 
 class BulkQuarantineRequest(BaseModel):
@@ -328,8 +334,29 @@ async def scan_image_content_endpoint(
     return {"job_id": job.id, "missing": missing}
 
 
+def _clips_for(db: Session, ids: list[int], wanted) -> dict[str, ClipInfo]:
+    """Paired Live Photo clips of the rows `wanted(row)` accepts, in one exiftool call.
+
+    Ends the read transaction before the (blocking) exiftool call, so no connection is held
+    across it; the caller then mutates and commits.
+    """
+    paths: list[str] = []
+    for image_id in ids:
+        f = db.get(ImageFile, image_id)
+        if f and wanted(f) and os.path.exists(f.path):
+            paths.append(f.path)
+    db.rollback()
+    return live_photo.find_clips(paths) if paths else {}
+
+
+def _moving(clip: ClipInfo | None) -> ClipInfo | None:
+    """A shared clip (a sibling photo still uses it) never moves with a photo."""
+    return None if clip is None or clip.shared else clip
+
+
 @router.post("/quarantine-bulk", status_code=200)
 def quarantine_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
+    clips = _clips_for(db, body.ids, lambda f: f.status != ImageStatus.QUARANTINED)
     moved = moved_bytes = 0
     for image_id in body.ids:
         f = db.get(ImageFile, image_id)
@@ -337,9 +364,10 @@ def quarantine_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
             continue
         if not os.path.exists(f.path):
             continue
-        move_to_quarantine(f)
+        clip = _moving(clips.get(f.path))
+        move_to_quarantine(f, clip)
         moved += 1
-        moved_bytes += f.size or 0
+        moved_bytes += (f.size or 0) + (clip.size if clip else 0)
     db.commit()
     # Quarantine is the image twin of `_originals/`: credited when the file leaves the library.
     stats.record_removal("image", moved, moved_bytes)
@@ -348,21 +376,20 @@ def quarantine_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
 
 @router.post("/restore-bulk", status_code=200)
 def restore_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
+    clips = _clips_for(db, body.ids, lambda f: f.status == ImageStatus.QUARANTINED)
     restored = 0
     sizes: list[int] = []
     for image_id in body.ids:
         f = db.get(ImageFile, image_id)
         if not f or f.status != ImageStatus.QUARANTINED:
             continue
-        original_dir = os.path.dirname(os.path.dirname(f.path))  # up from _quarantine/
-        dest = os.path.join(original_dir, f.filename)
-        if os.path.exists(dest):
+        size = f.size or 0
+        try:
+            _, clip_bytes = restore_from_quarantine(f, _moving(clips.get(f.path)))
+        except RestoreConflict:
             continue
-        shutil.move(f.path, dest)
-        f.path = dest
-        f.status = ImageStatus.SCANNED
         restored += 1
-        sizes.append(f.size or 0)
+        sizes.append(size + clip_bytes)
     db.commit()
     for size in sizes:
         stats.record_restore("image", size, None)
@@ -371,18 +398,21 @@ def restore_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
 
 @router.post("/delete-bulk", status_code=200)
 def delete_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
+    clips = _clips_for(db, body.ids, lambda f: True)
     deleted = removed_files = removed_bytes = 0
     for image_id in body.ids:
         f = db.get(ImageFile, image_id)
         if not f:
             continue
         parent_dir = os.path.dirname(f.path)
-        if os.path.exists(f.path):
-            # A quarantined image was already credited when it was quarantined.
-            if f.status != ImageStatus.QUARANTINED:
-                removed_files += 1
-                removed_bytes += f.size or 0
-            os.remove(f.path)
+        on_disk = os.path.exists(f.path)
+        size = f.size or 0
+        quarantined = f.status == ImageStatus.QUARANTINED
+        clip_bytes = delete_image_files(f, clips.get(f.path))
+        # A quarantined image (and its clip) was already credited when it was quarantined.
+        if on_disk and not quarantined:
+            removed_files += 1
+            removed_bytes += size + clip_bytes
         thumb = os.path.join(THUMBNAIL_DIR, f"{image_id}.jpg")
         if os.path.exists(thumb):
             os.remove(thumb)
@@ -456,8 +486,10 @@ def quarantine_image(image_id: int, db: Session = Depends(get_db)):
     if not os.path.exists(f.path):
         raise HTTPException(404, "File not found on disk")
 
-    move_to_quarantine(f)
-    size = f.size or 0
+    db.rollback()  # no connection held across exiftool
+    clip = _moving(live_photo.find_clip(f.path))
+    move_to_quarantine(f, clip)
+    size = (f.size or 0) + (clip.size if clip else 0)
     db.commit()
     stats.record_removal("image", 1, size)
     return {"message": "Quarantined"}
@@ -471,17 +503,15 @@ def restore_image(image_id: int, db: Session = Depends(get_db)):
     if f.status != ImageStatus.QUARANTINED:
         raise HTTPException(409, "Image is not quarantined")
 
-    original_dir = os.path.dirname(os.path.dirname(f.path))  # up from _quarantine/
-    dest = os.path.join(original_dir, f.filename)
-    if os.path.exists(dest):
+    db.rollback()  # no connection held across exiftool
+    clip = _moving(live_photo.find_clip(f.path))
+    try:
+        _, clip_bytes = restore_from_quarantine(f, clip)
+    except RestoreConflict as e:
         raise HTTPException(
-            409, f"A file named {f.filename} already exists at the original location"
-        )
-
-    shutil.move(f.path, dest)
-    f.path = dest
-    f.status = ImageStatus.SCANNED
-    size = f.size or 0
+            409, f"A file named {e.name} already exists at the original location"
+        ) from None
+    size = (f.size or 0) + clip_bytes
     db.commit()
     stats.record_restore("image", size, None)
     return {"message": "Restored"}
@@ -493,11 +523,14 @@ def delete_image(image_id: int, db: Session = Depends(get_db)):
     if not f:
         raise HTTPException(404, "Image not found")
     parent_dir = os.path.dirname(f.path)
-    size = 0
-    if os.path.exists(f.path):
-        # A quarantined image was already credited when it was quarantined.
-        size = 0 if f.status == ImageStatus.QUARANTINED else (f.size or 0)
-        os.remove(f.path)
+    on_disk = os.path.exists(f.path)
+    db.rollback()  # no connection held across exiftool
+    clip = live_photo.find_clip(f.path) if on_disk else None
+    # A quarantined image (and its clip) was already credited when it was quarantined.
+    credit = on_disk and f.status != ImageStatus.QUARANTINED
+    size = f.size or 0
+    clip_bytes = delete_image_files(f, clip)
+    size = size + clip_bytes if credit else 0
     forget_image_row(db, f)
     db.commit()
     if size:
