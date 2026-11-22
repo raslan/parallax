@@ -38,6 +38,9 @@ The options on the right:
 - **Output directory** is where this download goes. Click **Change** to pick a folder.
 - **Download subtitles** also fetches subtitle files, and you choose which languages.
 - **Group by uploader** puts each download in a folder named after whoever uploaded it.
+- **Embed metadata** writes the title, uploader, date and description into the file, which tools like [Identify](/docs/tools/identify) can read. It is on by default. Untick it if a download fails, or if you would rather the file did not carry those details.
+- **Embed chapters** writes the video's chapter markers into the file so players can jump between them. It is on by default.
+- **Fix disguised segments** is for streams that dress up their pieces as pictures, which can leave clicks, drops or glitches in the sound. It needs the address of the playlist (it ends in `.m3u8`). Parallax then fetches the stream itself, tidies each piece, and hands the clean result to the downloader. While it is on, only the **Referer** is sent to the site: the cookies you pasted and **Impersonate browser** are not used, so a stream that needs them will not download this way. It also does not work with streams that use byte ranges or low latency. It is off unless you turn it on.
 
 Under **Advanced** there are options for harder cases. **Impersonate browser** makes requests look like a normal browser, which some sites need. There are also settings for sites that slow a download down part way through, a field for a referring address, and a box for extra options if you know what you are doing.
 

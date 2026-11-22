@@ -3,7 +3,7 @@
   "info": {
     "title": "Parallax API",
     "description": "The HTTP API behind the Parallax web app. Everything the app does in the browser goes through these routes, all under `/api`.",
-    "version": "4.1.0"
+    "version": "4.2.0"
   },
   "paths": {
     "/api/health": {
@@ -8684,6 +8684,21 @@
           "group_by_uploader": {
             "type": "boolean",
             "title": "Group By Uploader",
+            "default": false
+          },
+          "embed_metadata": {
+            "type": "boolean",
+            "title": "Embed Metadata",
+            "default": true
+          },
+          "embed_chapters": {
+            "type": "boolean",
+            "title": "Embed Chapters",
+            "default": true
+          },
+          "unmask_segments": {
+            "type": "boolean",
+            "title": "Unmask Segments",
             "default": false
           }
         },

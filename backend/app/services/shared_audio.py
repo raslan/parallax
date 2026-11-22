@@ -17,7 +17,9 @@ import concurrent.futures as cf
 import json
 import logging
 import os
+import re
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
@@ -138,6 +140,76 @@ def cached_fingerprint(
         except OSError:
             pass
     return Fingerprint(frames)
+
+
+_CACHE_NAME = re.compile(r"^(?:(?P<kind>[a-z]+)-)?(?P<id>\d+)-\d+-(?P<mtime>\d+)\.npy$")
+# A temp file this young may belong to a write in progress.
+_TMP_MIN_AGE_S = 3600
+
+
+def prune_cache(live_ids: dict[str, set[int]], *, cache_dir: str | None = None) -> int:
+    """Delete fingerprint cache files nothing can use any more; returns how many went.
+
+    Removed: entries whose file id is no longer in the library (`live_ids` maps a kind,
+    "video" or "audio", to its ids), older versions of a file that changed (only the newest
+    mtime per kind and id survives), and temp files left by an interrupted write. Never raises.
+    """
+    folder = cache_dir or CACHE_DIR
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0
+    newest: dict[tuple[str, int], int] = {}
+    entries: list[tuple[str, str, int, int]] = []
+    for name in names:
+        m = _CACHE_NAME.match(name)
+        if not m:
+            continue
+        kind, fid, mtime = m["kind"] or "video", int(m["id"]), int(m["mtime"])
+        entries.append((name, kind, fid, mtime))
+        newest[(kind, fid)] = max(newest.get((kind, fid), 0), mtime)
+    doomed = [
+        name
+        for name, kind, fid, mtime in entries
+        if kind in live_ids and (fid not in live_ids[kind] or mtime < newest[(kind, fid)])
+    ]
+    cutoff = time.time() - _TMP_MIN_AGE_S
+    for name in names:
+        if name.endswith(".tmp.npy"):
+            try:
+                if os.path.getmtime(os.path.join(folder, name)) < cutoff:
+                    doomed.append(name)
+            except OSError:
+                pass
+    removed = 0
+    for name in doomed:
+        try:
+            os.remove(os.path.join(folder, name))
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def prune_cache_from_db() -> int:
+    """`prune_cache` against the current video and audio libraries. Never raises."""
+    from app.database import SessionLocal
+    from app.models.audio_file import AudioFile
+    from app.models.file import File
+
+    try:
+        db = SessionLocal()
+        try:
+            live = {
+                "video": {fid for (fid,) in db.query(File.id).all()},
+                "audio": {fid for (fid,) in db.query(AudioFile.id).all()},
+            }
+        finally:
+            db.close()
+        return prune_cache(live)
+    except Exception:  # noqa: BLE001 - housekeeping must never fail a job or the startup
+        logger.exception("could not prune the audio fingerprint cache")
+        return 0
 
 
 def compute_shared_audio(

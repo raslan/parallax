@@ -13,6 +13,7 @@ from app.services.shared_audio import (
     compute_shared_audio,
     describe_plan,
     measured_settings,
+    prune_cache_from_db,
     write_shared_audio,
 )
 
@@ -381,6 +382,7 @@ def find_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
                 # values for every file are replaced, never mixed with this run's.
                 write_shared_audio(db, File.__table__, File.library_id == library_id, shared)
                 db.commit()
+                prune_cache_from_db()
 
         _finish(db, job, cancelled=was_cancelled)
     except Exception as e:

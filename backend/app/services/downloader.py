@@ -7,6 +7,7 @@ responsive.
 
 import asyncio
 import json
+import logging
 import os
 import re
 import select
@@ -14,6 +15,8 @@ import shlex
 import signal
 import subprocess
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from app.config import DATA_DIR
@@ -38,10 +41,13 @@ from app.services.download_common import (
 from app.services.download_common import (
     format_sort as _format_sort,
 )
+from app.services.hls_unmask import UnmaskServer
 
 # ---------------------------------------------------------------------------
 # Module-level state
 # ---------------------------------------------------------------------------
+
+logger = logging.getLogger(__name__)
 
 _STALL_TIMEOUT = 300  # seconds of zero stdout output before a subprocess is considered hung
 _pg = ProcessGroup()
@@ -91,6 +97,23 @@ def install_ytdlp(channel: str = "stable") -> None:
 # ---------------------------------------------------------------------------
 
 
+def referer_value(referer: str | None, url: str) -> str | None:
+    """The Referer header an options value stands for, or None for no header.
+
+    "auto" = this download's own URL, "origin" = its scheme://host/, anything
+    else is sent literally.
+    """
+    referer = (referer or "").strip()
+    if not referer:
+        return None
+    if referer.lower() == "auto":
+        return url
+    if referer.lower() == "origin":
+        parts = urlsplit(url)
+        return f"{parts.scheme}://{parts.netloc}/"
+    return referer
+
+
 def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     """Build yt-dlp command list from options dict.
 
@@ -106,6 +129,8 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
       impersonate: str
       concurrent_fragments: int — parallel fragment downloads per file (1-64, default 4)
       group_by_uploader: bool — nest each file in an %(uploader)s/ subfolder
+      embed_metadata / embed_chapters: bool — write the tags / chapter markers into the
+                     file (both default True, also when the key is missing)
       referer: str — Referer header; "auto" = this download's own URL, "origin" = its
                      scheme://host/, anything else = sent literally
       throttled_rate: str — re-extract a fresh connection if speed drops below this (e.g. "100K")
@@ -132,11 +157,15 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     cmd: list[str] = [_ytdlp_bin() or "yt-dlp"]
 
     # Always-on flags
-    cmd += ["--progress", "--newline", "--no-warnings", "--concurrent-fragments", str(frags)]
-    # Embed upload date / title / description / chapters as container tags so
-    # downstream tools (e.g. Identify's custom-show mode) can sort by real upload
-    # date and players get chapter markers.
-    cmd += ["--embed-metadata", "--embed-chapters"]
+    cmd += ["--progress", "--newline", "--concurrent-fragments", str(frags)]
+    # Embed upload date / title / description as container tags so downstream tools
+    # (e.g. Identify's custom-show mode) can sort by real upload date, and chapters so
+    # players get chapter markers. Both are on unless the row says otherwise; a row
+    # saved before the options existed has no key and keeps embedding.
+    if options.get("embed_metadata", True):
+        cmd.append("--embed-metadata")
+    if options.get("embed_chapters", True):
+        cmd.append("--embed-chapters")
 
     # Output template. The filename is always `%(title)s` so yt-dlp sanitises it
     # (`/` → ⧸, `\` → ⧹, control chars stripped) — a raw title with a slash must
@@ -180,14 +209,8 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
         cmd += ["--impersonate", impersonate]
 
     # Anti-throttle knobs (all no-ops when blank)
-    if referer:
-        if referer.lower() == "auto":
-            cmd += ["--referer", url]
-        elif referer.lower() == "origin":
-            parts = urlsplit(url)
-            cmd += ["--referer", f"{parts.scheme}://{parts.netloc}/"]
-        else:
-            cmd += ["--referer", referer]
+    if referer_header := referer_value(referer, url):
+        cmd += ["--referer", referer_header]
     if throttled_rate:
         cmd += ["--throttled-rate", throttled_rate]
 
@@ -361,6 +384,41 @@ def _parse_progress(line: str) -> tuple[float, str, str] | None:
     return None
 
 
+def _log_output(download_id: int, line: str) -> None:
+    """Send one non-progress yt-dlp output line to the server log.
+
+    Downloads are not queue jobs and keep output only for a failed row, so this
+    is the one place a warning on a successful run (e.g. a skipped fragment) is
+    visible. WARNING/ERROR lines log at that level, the rest at INFO.
+    """
+    level = logging.WARNING if line.startswith(("WARNING", "ERROR")) else logging.INFO
+    logger.log(level, "yt-dlp download %s: %s", download_id, line)
+
+
+# Error text that marks a permanent failure: retrying cannot help.
+_NO_RETRY_PATTERNS = (
+    "video unavailable",
+    "private video",
+    "has been removed",
+    "not found",
+    "does not exist",
+    "no such file",
+    "unable to extract",
+    "unsupported url",
+)
+
+
+def _is_permanent_failure(lines: list[str]) -> bool:
+    """True when an ERROR line of yt-dlp's output names a permanent failure.
+
+    Only ERROR lines are read: yt-dlp's warnings (for example "ffmpeg not found")
+    share the output but say nothing about whether a transient failure is worth
+    retrying.
+    """
+    errors = " ".join(line.lower() for line in lines if line.lstrip().startswith("ERROR"))
+    return any(pattern in errors for pattern in _NO_RETRY_PATTERNS)
+
+
 def _hhmmss_to_seconds(ts: str) -> float:
     """Convert HH:MM:SS.ss or MM:SS or raw seconds string to float seconds."""
     try:
@@ -482,10 +540,50 @@ def _cleanup_part_files(output_dir: str, title: str | None = None) -> None:
 # ---------------------------------------------------------------------------
 
 
+@dataclass
+class PreparedStream:
+    """What yt-dlp is pointed at for one download."""
+
+    url: str
+    server: UnmaskServer | None = None  # running loopback server; the caller stops it
+
+
+def prepare_stream(
+    download_id: int,
+    url: str,
+    options: dict,
+    make_server: Callable[[str, dict[str, str]], UnmaskServer] = UnmaskServer,
+) -> PreparedStream:
+    """Apply the segment fix to a download's URL, when the user asked for it.
+
+    ``unmask_segments`` serves the playlist through a loopback server that cuts the
+    junk bytes some sites put in front of each segment, and points yt-dlp at that
+    server. It starts a server the caller must stop. An address that is not a
+    playlist (.m3u8) is left alone. The option is never switched on for the user.
+
+    Changes ``options`` in place: yt-dlp talks to the local server, so the Referer
+    the site needs moves to the server's own requests and is cleared for yt-dlp.
+    """
+    if not options.get("unmask_segments"):
+        return PreparedStream(url)
+    if ".m3u8" not in urlsplit(url).path.lower():
+        logger.info(
+            "download %s: the segment fix needs a playlist (.m3u8) address; ignored", download_id
+        )
+        return PreparedStream(url)
+    headers = {}
+    if referer := referer_value(options.get("referer"), url):
+        headers["Referer"] = referer
+    server = make_server(url, headers)
+    options["referer"] = ""
+    return PreparedStream(server.start(), server)
+
+
 def _run_download_sync(download_id: int) -> None:
     """Blocking download worker. Intended to be called via asyncio.to_thread."""
     download: Download | None = None
     cookies_tmp: str | None = None
+    unmask_server: UnmaskServer | None = None
     db = SessionLocal()
     try:
         download = db.get(Download, download_id)
@@ -505,12 +603,19 @@ def _run_download_sync(download_id: int) -> None:
         if cookies_tmp:
             options["cookies_file"] = cookies_tmp
 
+        # Segment fix (opt-in): serve the playlist through the loopback server that
+        # strips junk bytes off segments. The row keeps the address the user pasted;
+        # only this run uses the local one.
+        prepared = prepare_stream(download_id, download.url, options)
+        unmask_server = prepared.server
+        stream_url = prepared.url
+
         # Prefetch metadata (best-effort — don't fail if this errors)
         try:
             meta_cmd = [_ytdlp_bin() or "yt-dlp", "--dump-json", "--no-playlist"]
             if cookies_tmp and os.path.isfile(cookies_tmp):
                 meta_cmd += ["--cookies", cookies_tmp]
-            meta_cmd.append(download.url)
+            meta_cmd.append(stream_url)
             meta_result = subprocess.run(meta_cmd, capture_output=True, text=True, timeout=30)
             if meta_result.returncode == 0 and meta_result.stdout.strip():
                 meta = json.loads(meta_result.stdout.strip().splitlines()[0])
@@ -546,7 +651,7 @@ def _run_download_sync(download_id: int) -> None:
             if suffix:
                 options["_output_title_suffix"] = suffix
         try:
-            cmd = build_ytdlp_cmd(download.url, download.output_dir, options)
+            cmd = build_ytdlp_cmd(stream_url, download.output_dir, options)
         except Exception as exc:
             download.status = DownloadStatus.FAILED
             download.error = f"Failed to build yt-dlp command: {exc}"
@@ -564,17 +669,6 @@ def _run_download_sync(download_id: int) -> None:
 
         _MAX_ATTEMPTS = 3
         _RETRY_DELAYS = [5, 15, 30]  # seconds between attempts
-        # Error patterns that indicate a permanent failure — don't retry these
-        _NO_RETRY_PATTERNS = [
-            "video unavailable",
-            "private video",
-            "has been removed",
-            "not found",
-            "does not exist",
-            "no such file",
-            "unable to extract",
-            "unsupported url",
-        ]
 
         ytdlp_version = get_ytdlp_info().get("version") or "unknown"
         last_error: str = ""
@@ -655,6 +749,8 @@ def _run_download_sync(download_id: int) -> None:
                         last_pct = -1.0  # new stream (video/audio/merge) — percent resets to 0
 
                     parsed = _parse_progress(line)
+                    if not parsed and line.strip() and not _FFMPEG_TIME_RE.search(line):
+                        _log_output(download_id, line)
                     if parsed:
                         pct, speed, eta = parsed
                         if pct - last_pct >= 1.0:
@@ -695,9 +791,10 @@ def _run_download_sync(download_id: int) -> None:
             tail = "\n".join(line for line in output_lines[-20:] if line.strip())
             last_error = f"[yt-dlp {ytdlp_version}] exited with code {proc.returncode}\n\n{tail}"
 
-            # Don't retry permanent errors
-            tail_lower = tail.lower()
-            if any(pat in tail_lower for pat in _NO_RETRY_PATTERNS):
+            # Don't retry permanent errors. Only ERROR lines count: yt-dlp's warnings
+            # (for example "ffmpeg not found") also reach the tail and say nothing about
+            # whether a transient failure is worth retrying.
+            if _is_permanent_failure(output_lines[-20:]):
                 break
 
         # Determine final status
@@ -731,6 +828,11 @@ def _run_download_sync(download_id: int) -> None:
                 pass
     finally:
         db.close()
+        if unmask_server is not None:
+            try:
+                unmask_server.stop()
+            except Exception:  # noqa: BLE001 - never let cleanup mask the download's own result
+                logger.exception("download %s: could not stop the segment server", download_id)
         if cookies_tmp and os.path.exists(cookies_tmp):
             try:
                 os.remove(cookies_tmp)

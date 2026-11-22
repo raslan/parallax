@@ -38,4 +38,7 @@ export interface DownloadRequest {
   throttled_rate?: string;
   cookies?: string;
   group_by_uploader?: boolean;
+  embed_metadata?: boolean;
+  embed_chapters?: boolean;
+  unmask_segments?: boolean;
 }
