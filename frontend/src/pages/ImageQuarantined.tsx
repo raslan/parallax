@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { imageApi, qk } from "@/lib/api";
 import { useLiveClips } from "@/hooks/useLiveClips";
-import { countGoingClips, liveClipNote } from "@/lib/liveClips";
+import { countGoingClips, liveClipConfirmNote } from "@/lib/liveClips";
 import type { ImageFile } from "@/types/image";
 import { formatSize, describeSelection } from "@/lib/format";
 import { StatPanel } from "@/components/StatPanel";
@@ -36,9 +36,9 @@ function LibraryGroup({
   const [busyIds, setBusyIds] = useState<Set<number>>(new Set());
 
   const totalSize = entries.reduce((s, e) => s + e.size, 0);
-  const liveClips = useLiveClips(entries.map((e) => e.id));
+  const { clips: liveClips, ready: liveReady } = useLiveClips(entries.map((e) => e.id));
   const withNote = (text: string, ids: number[]) => {
-    const note = liveClipNote(countGoingClips(ids, liveClips));
+    const note = liveClipConfirmNote(countGoingClips(ids, liveClips), liveReady);
     return note ? `${text} ${note}` : text;
   };
   const allIds = entries.map((e) => e.id);

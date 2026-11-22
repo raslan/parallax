@@ -178,9 +178,13 @@ export function Images() {
   }
 
   const visibleImages = filterByFilename(images, search);
-  const visibleIds = visibleImages.map((i) => i.id);
-  useSelectionOrder(setOrder, visibleIds);
-  const liveClips = useLiveClips(visibleIds);
+  useSelectionOrder(
+    setOrder,
+    visibleImages.map((i) => i.id),
+  );
+  // Keyed on every loaded image, not the search-filtered ones, so typing in
+  // the search box never changes the lookup (no refetch, no badge flicker).
+  const { clips: liveClips } = useLiveClips(images.map((i) => i.id));
 
   return (
     <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">

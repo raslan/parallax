@@ -28,23 +28,40 @@ afterEach(() => {
 });
 
 describe("useLiveClips", () => {
-  it("is empty while loading, then returns the map", async () => {
+  it("is empty and not ready while loading, then returns the map", async () => {
     liveClips.mockResolvedValue({ clips: { 2: clip } });
     const { result } = setup([3, 2]);
-    expect(result.current).toEqual({});
-    await waitFor(() => expect(result.current).toEqual({ 2: clip }));
+    expect(result.current).toEqual({ clips: {}, ready: false });
+    await waitFor(() => expect(result.current).toEqual({ clips: { 2: clip }, ready: true }));
   });
 
-  it("stays empty on error", async () => {
+  it("stays empty and not ready on error", async () => {
     liveClips.mockRejectedValue(new Error("boom"));
     const { result } = setup([1]);
     await waitFor(() => expect(liveClips).toHaveBeenCalled());
-    expect(result.current).toEqual({});
+    expect(result.current).toEqual({ clips: {}, ready: false });
   });
 
-  it("requests nothing for no ids", () => {
-    setup([]);
+  it("requests nothing for no ids and is ready", () => {
+    const { result } = setup([]);
     expect(liveClips).not.toHaveBeenCalled();
+    expect(result.current).toEqual({ clips: {}, ready: true });
+  });
+
+  it("does not re-request when the same ids arrive in another order", async () => {
+    liveClips.mockResolvedValue({ clips: { 2: clip } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result, rerender } = renderHook(({ ids }) => useLiveClips(ids), {
+      wrapper,
+      initialProps: { ids: [1, 2, 3] },
+    });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    rerender({ ids: [3, 1, 2] });
+    expect(liveClips).toHaveBeenCalledTimes(1);
+    expect(result.current.clips).toEqual({ 2: clip });
   });
 
   it("requests in chunks of at most 500 ids", async () => {
@@ -53,7 +70,7 @@ describe("useLiveClips", () => {
     }));
     const ids = Array.from({ length: 1201 }, (_, i) => i + 1);
     const { result } = setup(ids);
-    await waitFor(() => expect(Object.keys(result.current)).toEqual(["600", "1200"]));
+    await waitFor(() => expect(Object.keys(result.current.clips)).toEqual(["600", "1200"]));
     expect(liveClips.mock.calls.map(([c]) => c.length)).toEqual([500, 500, 201]);
   });
 });

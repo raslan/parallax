@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { countGoingClips, liveClipNote } from "./liveClips";
+import { countGoingClips, liveClipConfirmNote, liveClipNote } from "./liveClips";
+
+describe("liveClipConfirmNote", () => {
+  it("warns without a count when the lookup is not ready", () => {
+    expect(liveClipConfirmNote(0, false)).toBe("Any Live Photo clips beside these go with them.");
+    expect(liveClipConfirmNote(2, false)).toBe("Any Live Photo clips beside these go with them.");
+  });
+  it("uses the counted note when ready", () => {
+    expect(liveClipConfirmNote(2, true)).toBe(liveClipNote(2));
+  });
+  it("is empty when ready and none", () => {
+    expect(liveClipConfirmNote(0, true)).toBe("");
+  });
+});
 
 describe("countGoingClips", () => {
   it("counts only unshared clips among the given ids", () => {
