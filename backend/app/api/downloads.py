@@ -44,6 +44,9 @@ class DownloadRequest(BaseModel):
     throttled_rate: str = ""  # re-extract if speed drops below this (e.g. "100K")
     cookies: str = ""  # Netscape cookie text, ephemeral
     group_by_uploader: bool = False  # nest each file in an %(uploader)s/ subfolder
+    embed_metadata: bool = True  # write title, uploader, date and description into the file
+    embed_chapters: bool = True  # write chapter markers into the file
+    unmask_segments: bool = False  # strip junk bytes some sites put in front of each segment
 
 
 def _serialize(d: Download) -> dict:
@@ -99,13 +102,21 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
         "throttled_rate": req.throttled_rate,
         "cookies": req.cookies,
         "group_by_uploader": req.group_by_uploader,
+        "embed_metadata": req.embed_metadata,
+        "embed_chapters": req.embed_chapters,
+        "unmask_segments": req.unmask_segments,
     }
 
     created_ids: list[int] = []
 
-    playlist_results = await asyncio.gather(
-        *[asyncio.to_thread(fetch_playlist_info, url) for url in req.urls]
-    )
+    # A bare stream playlist (the segment fix) is never a video-site playlist, so the
+    # playlist probe, a whole extra yt-dlp run, is skipped.
+    probe_playlists = not req.unmask_segments
+
+    async def probe(url: str):
+        return await asyncio.to_thread(fetch_playlist_info, url) if probe_playlists else None
+
+    playlist_results = await asyncio.gather(*[probe(url) for url in req.urls])
 
     # Per-output-dir set of already-claimed (sanitized) filenames, seeded from disk
     # once per directory then updated in-memory as entries are assigned below — so

@@ -1,6 +1,16 @@
 import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
-import { Folder, FolderTree, Globe, Music, Subtitles, Video } from "lucide-react";
+import {
+  Bookmark,
+  Eraser,
+  Folder,
+  FolderTree,
+  Globe,
+  Music,
+  Subtitles,
+  Tag,
+  Video,
+} from "lucide-react";
 import { DirPicker } from "@/components/DirPicker";
 import {
   Select,
@@ -251,6 +261,64 @@ export function OptionsPanel({
           <span className="text-xs text-foreground flex items-center gap-1.5">
             <FolderTree className="h-3.5 w-3.5 text-muted-foreground/60" />
             Group by uploader
+          </span>
+        </label>
+      </div>
+
+      {/* Tags and chapter markers written into the file — on unless unticked */}
+      <div className="space-y-1.5">
+        <label className="flex items-start gap-2 cursor-pointer">
+          <Checkbox
+            className="mt-0.5"
+            checked={opts.embedMetadata}
+            onCheckedChange={(c) => set("embedMetadata", c === true)}
+          />
+          <span className="space-y-0.5">
+            <span className="text-xs text-foreground flex items-center gap-1.5">
+              <Tag className="h-3.5 w-3.5 text-muted-foreground/60" />
+              Embed metadata
+            </span>
+            <span className="block text-3xs text-muted-foreground/60">
+              Writes the title, uploader, date and description into the file. Untick if a download
+              fails or you do not want the source details kept in the file.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 cursor-pointer">
+          <Checkbox
+            className="mt-0.5"
+            checked={opts.embedChapters}
+            onCheckedChange={(c) => set("embedChapters", c === true)}
+          />
+          <span className="space-y-0.5">
+            <span className="text-xs text-foreground flex items-center gap-1.5">
+              <Bookmark className="h-3.5 w-3.5 text-muted-foreground/60" />
+              Embed chapters
+            </span>
+            <span className="block text-3xs text-muted-foreground/60">
+              Writes chapter markers into the file so players can jump between them.
+            </span>
+          </span>
+        </label>
+      </div>
+
+      {/* Stream whose pieces are dressed up as images — off unless the user turns it on */}
+      <div className="space-y-1.5">
+        <label className="flex items-start gap-2 cursor-pointer">
+          <Checkbox
+            className="mt-0.5"
+            checked={opts.unmaskSegments}
+            onCheckedChange={(c) => set("unmaskSegments", c === true)}
+          />
+          <span className="space-y-0.5">
+            <span className="text-xs text-foreground flex items-center gap-1.5">
+              <Eraser className="h-3.5 w-3.5 text-muted-foreground/60" />
+              Fix disguised segments
+            </span>
+            <span className="block text-3xs text-muted-foreground/60">
+              For a stream address (ending in .m3u8) whose pieces are dressed up as images, which
+              leaves glitches in the audio.
+            </span>
           </span>
         </label>
       </div>

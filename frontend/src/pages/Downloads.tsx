@@ -99,6 +99,9 @@ export function Downloads() {
       throttledRateValue: loadThrottledRate().value,
       throttledRateUnit: loadThrottledRate().unit,
       groupByUploader: false,
+      embedMetadata: true,
+      embedChapters: true,
+      unmaskSegments: false,
     },
   });
   // Persist cookies to sessionStorage
@@ -177,6 +180,9 @@ export function Downloads() {
             : undefined,
           cookies: activeCookies || undefined,
           group_by_uploader: opts.groupByUploader || undefined,
+          embed_metadata: opts.embedMetadata,
+          embed_chapters: opts.embedChapters,
+          unmask_segments: opts.unmaskSegments || undefined,
         };
         await api.enqueueDownloads(body);
         setUrlInput("");

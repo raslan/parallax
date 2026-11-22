@@ -28,6 +28,9 @@ export const downloadOptionsSchema = z.object({
     .default(""),
   throttledRateUnit: z.enum(["K", "M", "G"]).default("M"),
   groupByUploader: z.boolean().default(false), // nest each file in an uploader/ subfolder
+  embedMetadata: z.boolean().default(true), // write title, uploader, date and description into the file
+  embedChapters: z.boolean().default(true), // write chapter markers into the file
+  unmaskSegments: z.boolean().default(false), // strip junk bytes some sites put in front of each segment
 });
 
 export type DownloadOptions = z.infer<typeof downloadOptionsSchema>;
