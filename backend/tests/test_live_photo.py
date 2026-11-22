@@ -1,7 +1,10 @@
 import json
 import os
+import subprocess
 
-from app.services import live_photo
+import pytest
+
+from app.services import exiftool_run, live_photo
 
 
 def _touch(folder, name, data=b"x"):
@@ -95,9 +98,39 @@ def test_exiftool_failure_returns_empty(tmp_path, monkeypatch):
     assert live_photo.find_clips([photo]) == {}
 
 
+def _raise(exc):
+    def run(*args, **kwargs):
+        raise exc
+
+    return run
+
+
+def _stdout(text):
+    return lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, stdout=text, stderr="")
+
+
+@pytest.mark.parametrize(
+    "fake",
+    [
+        _raise(FileNotFoundError("exiftool")),
+        _raise(subprocess.TimeoutExpired("exiftool", 20)),
+        _stdout(""),
+        _stdout("  \n"),
+        _stdout("not json"),
+        _stdout("{}"),
+    ],
+    ids=["missing", "timeout", "empty", "whitespace", "not-json", "empty-object"],
+)
+def test_real_runner_failures_return_empty(tmp_path, monkeypatch, fake):
+    photo = _touch(tmp_path, "IMG_1.HEIC")
+    _touch(tmp_path, "IMG_1.MOV")
+    monkeypatch.setattr(exiftool_run.subprocess, "run", fake)
+    assert live_photo.find_clips([photo]) == {}
+    assert live_photo.find_clip(photo) is None
+
+
 def test_one_exiftool_call_for_many_photos(tmp_path, monkeypatch):
     photos = []
-    ids = {}
     for folder in ("a", "b", "c"):
         (tmp_path / folder).mkdir()
         photos.append(_touch(tmp_path / folder, "IMG_1.HEIC"))
