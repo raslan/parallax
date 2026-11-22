@@ -30,8 +30,23 @@ _arg = arg
 _run = run
 
 
+CHUNK = 200
+
+
 def _read_ids(paths: list[str]) -> dict[str, str]:
-    """``{path: ContentIdentifier}`` for the paths exiftool found one in, from ONE process."""
+    """``{path: ContentIdentifier}`` for the paths exiftool found one in.
+
+    Read in chunks of ``CHUNK`` paths, one exiftool process (and one timeout) each, so a big
+    selection cannot hit the timeout or the argv limit as a whole. A chunk that fails only
+    loses its own paths.
+    """
+    ids: dict[str, str] = {}
+    for start in range(0, len(paths), CHUNK):
+        ids.update(_read_chunk(paths[start : start + CHUNK]))
+    return ids
+
+
+def _read_chunk(paths: list[str]) -> dict[str, str]:
     out = _run(["exiftool", "-j", "-G1", "-ContentIdentifier", "--", *(_arg(p) for p in paths)])
     if out is None:
         return {}

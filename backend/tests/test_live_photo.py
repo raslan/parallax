@@ -129,14 +129,47 @@ def test_real_runner_failures_return_empty(tmp_path, monkeypatch, fake):
     assert live_photo.find_clip(photo) is None
 
 
-def test_one_exiftool_call_for_many_photos(tmp_path, monkeypatch):
+def _many(tmp_path, n):
+    """n paired photos spread one per folder; returns (photos, ids)."""
     photos = []
-    for folder in ("a", "b", "c"):
-        (tmp_path / folder).mkdir()
-        photos.append(_touch(tmp_path / folder, "IMG_1.HEIC"))
-        _touch(tmp_path / folder, "IMG_1.MOV")
-    ids = {"IMG_1.HEIC": "A", "IMG_1.MOV": "A"}
+    for i in range(n):
+        folder = tmp_path / f"f{i}"
+        folder.mkdir()
+        photos.append(_touch(folder, "IMG_1.HEIC"))
+        _touch(folder, "IMG_1.MOV")
+    return photos, {"IMG_1.HEIC": "A", "IMG_1.MOV": "A"}
+
+
+def test_exiftool_reads_are_chunked_by_200_paths(tmp_path, monkeypatch):
+    photos, ids = _many(tmp_path, 225)  # 450 candidate paths: photo + clip each
     calls: list = []
     _fake_exiftool(monkeypatch, ids, calls)
     assert set(live_photo.find_clips(photos)) == set(photos)
-    assert len(calls) == 1
+    assert len(calls) == 3
+
+
+@pytest.mark.parametrize(("photos_n", "expected_calls"), [(100, 1), (101, 2)])
+def test_chunk_boundary_is_200_paths(tmp_path, monkeypatch, photos_n, expected_calls):
+    photos, ids = _many(tmp_path, photos_n)  # 200 / 202 paths
+    calls: list = []
+    _fake_exiftool(monkeypatch, ids, calls)
+    live_photo.find_clips(photos)
+    assert len(calls) == expected_calls
+
+
+def test_a_failing_chunk_does_not_discard_the_others(tmp_path, monkeypatch):
+    photos, ids = _many(tmp_path, 225)
+    calls: list = []
+    _fake_exiftool(monkeypatch, ids, calls)
+    good = live_photo._run
+
+    seen = []
+
+    def flaky(cmd):
+        seen.append(cmd)
+        return None if len(seen) == 2 else good(cmd)  # the second chunk fails
+
+    monkeypatch.setattr(live_photo, "_run", flaky)
+    found = live_photo.find_clips(photos)
+    assert 0 < len(found) < len(photos)
+    assert len(seen) == 3
