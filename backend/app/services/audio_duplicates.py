@@ -17,6 +17,7 @@ from app.services.shared_audio import (
     compute_shared_audio,
     describe_plan,
     measured_settings,
+    prune_cache_from_db,
     write_shared_audio,
 )
 
@@ -131,6 +132,7 @@ def find_audio_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
                 )
                 job.processed_files = len(shared)
                 db.commit()
+                prune_cache_from_db()
     except Exception as exc:  # noqa: BLE001
         logger.exception("audio duplicate scan crashed: %s", exc)
         clear_cancel(job_id)
