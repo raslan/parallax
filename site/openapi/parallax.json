@@ -4068,6 +4068,46 @@
         }
       }
     },
+    "/api/images/live-clips": {
+      "post": {
+        "tags": ["images"],
+        "summary": "Find the Live Photo clips paired with images",
+        "description": "Which of the given images are Live Photos, and the short video clip each one carries.\n\nSend up to 500 image ids. The answer maps an id to the clip's file name, its size in bytes\nand whether another photo in the same folder shares that clip. Images without a clip, and\nids that do not exist, are left out.",
+        "operationId": "live_clips_api_images_live_clips_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveClipsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveClipsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/images/quarantine-bulk": {
       "post": {
         "tags": ["images"],
@@ -10045,6 +10085,54 @@
         "type": "object",
         "title": "LibraryUpdate"
       },
+      "LiveClip": {
+        "properties": {
+          "clip_name": {
+            "type": "string",
+            "title": "Clip Name"
+          },
+          "clip_size": {
+            "type": "integer",
+            "title": "Clip Size"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared"
+          }
+        },
+        "type": "object",
+        "required": ["clip_name", "clip_size", "shared"],
+        "title": "LiveClip"
+      },
+      "LiveClipsRequest": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": ["ids"],
+        "title": "LiveClipsRequest"
+      },
+      "LiveClipsResponse": {
+        "properties": {
+          "clips": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LiveClip"
+            },
+            "type": "object",
+            "title": "Clips"
+          }
+        },
+        "type": "object",
+        "required": ["clips"],
+        "title": "LiveClipsResponse"
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -13063,7 +13151,7 @@
     },
     {
       "name": "images",
-      "description": "Browse images, content detections, duplicates and the quarantine."
+      "description": "Browse images, content detections, duplicates, the quarantine and the Live Photo clips paired with photos."
     },
     {
       "name": "image-upscale",
