@@ -86,16 +86,6 @@ def output_path(
     return candidate
 
 
-def replacement_path(src: str, exists: Callable[[str], bool] = os.path.exists) -> str:
-    """Where Replace/Overwrite puts the new file: the original's own path, except that a
-    HEIC/HEIF/AVIF becomes `<stem>.jpg`. That name is never an existing file (a different photo
-    called `<stem>.jpg` may sit beside it): `_1`, `_2`, … is appended until it is free.
-    """
-    if not converts_to_jpeg(src):
-        return src
-    return free_path(os.path.splitext(src)[0], ".jpg", exists)
-
-
 def free_path(stem: str, ext: str, exists: Callable[[str], bool] = os.path.exists) -> str:
     """The first of `<stem><ext>`, `<stem>_1<ext>`, `<stem>_2<ext>`, … that does not exist."""
     candidate = f"{stem}{ext}"
@@ -104,3 +94,13 @@ def free_path(stem: str, ext: str, exists: Callable[[str], bool] = os.path.exist
         n += 1
         candidate = f"{stem}_{n}{ext}"
     return candidate
+
+
+def replacement_path(src: str, exists: Callable[[str], bool] = os.path.exists) -> str:
+    """Where Replace/Overwrite puts the new file: the original's own path, except that a
+    HEIC/HEIF/AVIF becomes `<stem>.jpg`. That name is never an existing file (a different photo
+    called `<stem>.jpg` may sit beside it): `_1`, `_2`, … is appended until it is free.
+    """
+    if not converts_to_jpeg(src):
+        return src
+    return free_path(os.path.splitext(src)[0], ".jpg", exists)

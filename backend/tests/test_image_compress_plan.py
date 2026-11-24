@@ -28,6 +28,17 @@ def test_capped_size_matches_video_area_ratio(size, cap):
     nw, nh = plan.capped_size(w, h, cap)
     ratio = compressor._resolution_scale_factor(w, h, cap)
     assert nw * nh / (w * h) == pytest.approx(ratio, rel=0.01)
+    if cap and min(w, h) > cap:
+        assert min(nw, nh) == cap  # the cap applied: the short side is exactly the cap
+    else:
+        assert (nw, nh) == (w, h) and ratio == 1.0
+
+
+def test_capped_size_area_ratio_is_not_one_when_the_cap_applies():
+    nw, nh = plan.capped_size(4000, 3000, 1080)
+    ratio = compressor._resolution_scale_factor(4000, 3000, 1080)
+    assert ratio == pytest.approx((1080 / 3000) ** 2)
+    assert nw * nh / (4000 * 3000) == pytest.approx(ratio, rel=0.01)
 
 
 @pytest.mark.parametrize(
@@ -84,6 +95,13 @@ def test_result_path_collisions():
     assert plan.result_path("/x/a.heic", "same", taken.__contains__) == "/x/a_2.jpg"
 
 
+def test_result_path_for_a_name_without_an_extension():
+    assert plan.output_extension("/x/README", "png") == ".png"
+    assert plan.output_extension("/x/README", "same") == ""
+    assert plan.result_path("/x/README", "png", lambda p: False) == "/x/README.png"
+    assert plan.result_path("/x/README", "png", lambda p: p == "/x/README.png") == "/x/README_1.png"
+
+
 def test_free_path_shared_with_upscale():
     assert upscale_plan.free_path("/x/a", ".jpg", lambda p: p == "/x/a.jpg") == "/x/a_1.jpg"
 
@@ -127,7 +145,8 @@ def test_skip_reason():
     assert plan.skip_reason("/x/a.gif") == "format not supported"
     assert plan.skip_reason("/x/a.JPG") is None
     assert plan.skip_reason("/x/a.avif") is None
+    assert plan.skip_reason("README") == "format not supported"  # no extension
 
 
-def test_jpeg_input_extensions_reused():
-    assert plan.JPEG_INPUT_EXTENSIONS is upscale_plan.JPEG_OUTPUT_EXTENSIONS
+def test_converted_input_extensions_reused():
+    assert plan.CONVERTED_INPUT_EXTENSIONS is upscale_plan.JPEG_OUTPUT_EXTENSIONS

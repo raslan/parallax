@@ -14,7 +14,7 @@ from app.services.upscale_plan import (
 
 OUTPUT_FORMATS = ("same", "jpeg", "webp", "png")
 # HEIC/HEIF/AVIF are inputs only; with "same" they are saved as JPEG.
-JPEG_INPUT_EXTENSIONS = JPEG_OUTPUT_EXTENSIONS
+CONVERTED_INPUT_EXTENSIONS = JPEG_OUTPUT_EXTENSIONS
 _FORMAT_EXTENSION = {"jpeg": ".jpg", "webp": ".webp", "png": ".png"}
 _JPEG_EXTENSIONS = {".jpg", ".jpeg"}
 
@@ -30,7 +30,7 @@ def output_extension(src_path: str, fmt: str) -> str:
         return ext  # already a JPEG: never rename it
     if fmt in _FORMAT_EXTENSION:
         return _FORMAT_EXTENSION[fmt]
-    return ".jpg" if ext in JPEG_INPUT_EXTENSIONS else ext
+    return ".jpg" if ext in CONVERTED_INPUT_EXTENSIONS else ext
 
 
 def result_path(src_path: str, fmt: str, exists: Callable[[str], bool] = os.path.exists) -> str:
