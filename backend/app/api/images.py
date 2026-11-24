@@ -472,6 +472,8 @@ def delete_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
         if not f:
             continue
         parent_dir = os.path.dirname(f.path)
+        # A photo already gone from disk gets no clip lookup (`_clips_for` skips it), so a
+        # clip left beside it stays put: it cannot be proven paired, which fails safe.
         on_disk = os.path.exists(f.path)
         size = f.size or 0
         quarantined = f.status == ImageStatus.QUARANTINED
@@ -564,8 +566,9 @@ def quarantine_image(image_id: int, db: Session = Depends(get_db)):
     if not os.path.exists(f.path):
         raise HTTPException(404, "File not found on disk")
 
-    db.rollback()  # no connection held across exiftool
-    clip = _moving(live_photo.find_clip(f.path))
+    path = f.path  # read before the rollback expires `f`
+    db.rollback()  # ends the read transaction: no connection is held across exiftool
+    clip = _moving(live_photo.find_clip(path))
     move_to_quarantine(f, clip)
     size = (f.size or 0) + (clip.size if clip else 0)
     db.commit()
@@ -581,8 +584,9 @@ def restore_image(image_id: int, db: Session = Depends(get_db)):
     if f.status != ImageStatus.QUARANTINED:
         raise HTTPException(409, "Image is not quarantined")
 
-    db.rollback()  # no connection held across exiftool
-    clip = _moving(live_photo.find_clip(f.path))
+    path = f.path  # read before the rollback expires `f`
+    db.rollback()  # ends the read transaction: no connection is held across exiftool
+    clip = _moving(live_photo.find_clip(path))
     try:
         _, clip_bytes = restore_from_quarantine(f, clip)
     except RestoreConflict as e:
@@ -600,13 +604,15 @@ def delete_image(image_id: int, db: Session = Depends(get_db)):
     f = db.get(ImageFile, image_id)
     if not f:
         raise HTTPException(404, "Image not found")
-    parent_dir = os.path.dirname(f.path)
-    on_disk = os.path.exists(f.path)
-    db.rollback()  # no connection held across exiftool
-    clip = live_photo.find_clip(f.path) if on_disk else None
-    # A quarantined image (and its clip) was already credited when it was quarantined.
+    path = f.path
+    parent_dir = os.path.dirname(path)
+    on_disk = os.path.exists(path)
+    # Everything the route needs from the row, read before the rollback expires it.
     credit = on_disk and f.status != ImageStatus.QUARANTINED
     size = f.size or 0
+    db.rollback()  # ends the read transaction: no connection is held across exiftool
+    # A quarantined image (and its clip) was already credited when it was quarantined.
+    clip = live_photo.find_clip(path) if on_disk else None
     clip_bytes = delete_image_files(f, clip)
     size = size + clip_bytes if credit else 0
     forget_image_row(db, f)

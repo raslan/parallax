@@ -323,3 +323,90 @@ def test_bulk_delete_survives_a_thumbnail_that_will_not_go(
     assert calls == [("removal", "image", 3, 60)]
     rest = client.get("/api/images", params={"page_size": 10}).json()
     assert [i for i in rest["items"] if i["id"] in ids] == []
+
+
+def _shared(exif, make):
+    exif["ids"].update({"IMG_1.HEIC": "S", "IMG_1.JPG": "S", "IMG_1.MOV": "S"})
+    heic = make("IMG_1.HEIC", 10, 100)
+    jpg = make("IMG_1.JPG", 5)
+    return heic, jpg
+
+
+def test_delete_route_leaves_a_shared_clip(client, make, exif, calls, tmp_path):
+    heic, _ = _shared(exif, make)
+    assert client.delete(f"/api/images/{heic}").status_code == 204
+    assert sorted(os.listdir(tmp_path)) == ["IMG_1.JPG", "IMG_1.MOV"]
+    assert calls == [("removal", "image", 1, 10)]
+
+
+def test_restore_route_leaves_a_shared_clip(client, make, exif, calls, tmp_path):
+    heic, _ = _shared(exif, make)
+    client.post(f"/api/images/{heic}/quarantine")
+    calls.clear()
+    assert client.post(f"/api/images/{heic}/restore").status_code == 200
+    assert sorted(os.listdir(tmp_path)) == ["IMG_1.HEIC", "IMG_1.JPG", "IMG_1.MOV", "_quarantine"]
+    assert os.listdir(tmp_path / "_quarantine") == []
+    assert calls == [("restore", "image", 10, None)]
+
+
+def test_delete_route_with_exiftool_failure_leaves_the_clip(client, make, exif, calls, tmp_path):
+    _paired(exif, "IMG_1")
+    exif["fail"] = True
+    a = make("IMG_1.HEIC", 10, 100)
+    assert client.delete(f"/api/images/{a}").status_code == 204
+    assert os.listdir(tmp_path) == ["IMG_1.MOV"]
+    assert calls == [("removal", "image", 1, 10)]
+
+
+def test_bulk_routes_with_exiftool_failure_leave_the_clips(client, make, exif, calls, tmp_path):
+    _paired(exif, "IMG_1", "IMG_2")
+    exif["fail"] = True
+    a = make("IMG_1.HEIC", 10, 100)
+    b = make("IMG_2.HEIC", 20, 200)
+    r = client.post("/api/images/quarantine-bulk", json={"ids": [a]})
+    assert r.json() == {"moved": 1}
+    assert sorted(os.listdir(tmp_path / "_quarantine")) == ["IMG_1.HEIC"]
+    assert (tmp_path / "IMG_1.MOV").exists()
+    assert calls == [("removal", "image", 1, 10)]
+    r = client.post("/api/images/delete-bulk", json={"ids": [b]})
+    assert r.json() == {"deleted": 1}
+    assert not (tmp_path / "IMG_2.HEIC").exists() and (tmp_path / "IMG_2.MOV").exists()
+    assert calls[-1] == ("removal", "image", 1, 20)
+
+
+def test_bulk_restore_conflict_still_restores_the_others(client, make, exif, calls, tmp_path):
+    _paired(exif, "IMG_1")
+    live = make("IMG_1.HEIC", 10, 100)
+    plain = make("plain.jpg", 7)
+    client.post("/api/images/quarantine-bulk", json={"ids": [live, plain]})
+    (tmp_path / "IMG_1.MOV").write_bytes(b"other")
+    calls.clear()
+    r = client.post("/api/images/restore-bulk", json={"ids": [live, plain]})
+    assert r.status_code == 200
+    assert r.json() == {"restored": 1}
+    assert (tmp_path / "plain.jpg").exists()
+    assert sorted(os.listdir(tmp_path / "_quarantine")) == ["IMG_1.HEIC", "IMG_1.MOV"]
+    assert calls == [("restore", "image", 7, None)]
+
+
+def test_renamed_stem_quarantined_pair_restores_under_its_original_names(
+    client, make, exif, calls, tmp_path
+):
+    _paired(exif, "IMG_1")
+    first = make("IMG_1.HEIC", 10, 100)
+    client.post(f"/api/images/{first}/quarantine")
+    second = make("IMG_1.HEIC", 20, 200)  # same names again: the second pair gets renamed
+    client.post(f"/api/images/{second}/quarantine")
+    renamed = f"IMG_1_{second}"
+    assert sorted(os.listdir(tmp_path / "_quarantine")) == sorted(
+        ["IMG_1.HEIC", "IMG_1.MOV", f"{renamed}.HEIC", f"{renamed}.MOV"]
+    )
+    exif["ids"].update({f"{renamed}.HEIC": "R", f"{renamed}.MOV": "R"})
+    calls.clear()
+    assert client.post(f"/api/images/{second}/restore").status_code == 200
+    assert sorted(p for p in os.listdir(tmp_path) if p != "_quarantine") == [
+        "IMG_1.HEIC",
+        "IMG_1.MOV",
+    ]
+    assert (tmp_path / "IMG_1.MOV").stat().st_size == 200
+    assert calls == [("restore", "image", 220, None)]
