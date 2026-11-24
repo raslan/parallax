@@ -37,6 +37,10 @@ class ResizableSemaphore:
         diff = new_limit - self._limit
         self._limit = new_limit
         if diff > 0:
+            # Cancel not-yet-applied shrinks first, or the limit overshoots.
+            cancel = min(diff, self._pending_shrink)
+            self._pending_shrink -= cancel
+            diff -= cancel
             for _ in range(diff):
                 self._sem.release()
         elif diff < 0:

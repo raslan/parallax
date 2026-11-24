@@ -12,10 +12,16 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from app.services.download_common import ResizableSemaphore
+
 _queue: asyncio.Queue | None = None
 _pending: set[int] = set()
-_semaphore: asyncio.Semaphore | None = None
+_semaphore: ResizableSemaphore | None = None
 _executor: ThreadPoolExecutor | None = None
+# The semaphore is the only concurrency limit. The pool is sized for the highest
+# value the setting allows (le=32 in api/settings.py) and never replaced, so a
+# resize can't strand running jobs on an old pool or starve new ones.
+_EXECUTOR_THREADS = 32
 _max_concurrent: int = 1
 _loop: asyncio.AbstractEventLoop | None = None
 logger = logging.getLogger(__name__)
@@ -32,15 +38,25 @@ def init_queue(max_concurrent: int = 1) -> None:
     """Call once at startup (before start_worker) with the saved setting."""
     global _max_concurrent, _semaphore, _executor
     _max_concurrent = max_concurrent
-    _semaphore = asyncio.Semaphore(max_concurrent)
-    _executor = ThreadPoolExecutor(max_workers=max_concurrent, thread_name_prefix="job-worker")
+    _semaphore = ResizableSemaphore(max_concurrent)
+    _executor = ThreadPoolExecutor(max_workers=_EXECUTOR_THREADS, thread_name_prefix="job-worker")
 
 
 def update_max_concurrent(n: int) -> None:
-    """Apply a new concurrency limit at runtime. Affects jobs that haven't started yet."""
-    global _max_concurrent, _executor
+    """Apply a new concurrency limit at runtime.
+
+    Growing lets queued jobs start at once; shrinking never interrupts a running
+    job, the extra slots just aren't reused as they finish. Safe to call from any
+    thread (the settings route runs in the threadpool)."""
+    global _max_concurrent
     _max_concurrent = n
-    _executor = ThreadPoolExecutor(max_workers=n, thread_name_prefix="job-worker")
+    sem = _semaphore
+    if sem is None:
+        return  # init_queue will pick up _max_concurrent
+    if _loop is not None and _loop.is_running():
+        _loop.call_soon_threadsafe(sem.resize, n)
+    else:
+        sem.resize(n)
 
 
 async def enqueue(job_id: int | None, fn: Callable, *args: Any) -> None:
