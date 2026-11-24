@@ -344,17 +344,30 @@ async def scan_image_content_endpoint(
     return {"job_id": job.id, "missing": missing}
 
 
+_ID_CHUNK = 500  # ids per IN query, well under SQLite's variable limit
+
+
+def _paths_for(db: Session, ids: list[int], wanted=lambda f: True) -> dict[str, int]:
+    """`{path: id}` of the existing rows among `ids` that `wanted(row)` accepts.
+
+    One `IN` query per 500 ids; ids that do not exist are left out.
+    """
+    paths: dict[str, int] = {}
+    for start in range(0, len(ids), _ID_CHUNK):
+        rows = db.query(ImageFile).filter(ImageFile.id.in_(ids[start : start + _ID_CHUNK])).all()
+        for f in rows:
+            if wanted(f):
+                paths[f.path] = f.id
+    return paths
+
+
 def _clips_for(db: Session, ids: list[int], wanted) -> dict[str, ClipInfo]:
     """Paired Live Photo clips of the rows `wanted(row)` accepts, in chunked exiftool calls.
 
     Ends the read transaction before the (blocking) exiftool call, so no connection is held
     across it; the caller then mutates and commits.
     """
-    paths: list[str] = []
-    for image_id in ids:
-        f = db.get(ImageFile, image_id)
-        if f and wanted(f) and os.path.exists(f.path):
-            paths.append(f.path)
+    paths = list(_paths_for(db, ids, lambda f: wanted(f) and os.path.exists(f.path)))
     db.rollback()
     return live_photo.find_clips(paths) if paths else {}
 
@@ -390,11 +403,7 @@ async def live_clips(body: LiveClipsRequest):
     # short-lived session, close it, then look with no connection held.
     db = SessionLocal()
     try:
-        paths: dict[str, int] = {}
-        for image_id in body.ids:
-            f = db.get(ImageFile, image_id)
-            if f:
-                paths[f.path] = image_id
+        paths = _paths_for(db, body.ids)
     finally:
         db.close()
 

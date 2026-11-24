@@ -410,3 +410,30 @@ def test_renamed_stem_quarantined_pair_restores_under_its_original_names(
     ]
     assert (tmp_path / "IMG_1.MOV").stat().st_size == 200
     assert calls == [("restore", "image", 220, None)]
+
+
+def test_live_clips_uses_one_query_per_500_ids(client, make, exif, lookup_session, engine):
+    from sqlalchemy import event
+
+    _paired(exif, "IMG_1")
+    ids = [make("IMG_1.HEIC", 10, 100)] + [make(f"p{i}.jpg", 1) for i in range(4)]
+    selects: list[str] = []
+
+    def count(conn, cursor, statement, *a):
+        if statement.lstrip().upper().startswith("SELECT") and "FROM images" in statement:
+            selects.append(statement)
+
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        r = client.post("/api/images/live-clips", json={"ids": ids})
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert list(r.json()["clips"]) == [str(ids[0])]
+    assert len(selects) == 1
+
+
+def test_live_clips_openapi_fields_are_described(client):
+    spec = client.get("/openapi.json").json()["components"]["schemas"]
+    for name in ("LiveClipsRequest", "LiveClip", "LiveClipsResponse"):
+        for field, prop in spec[name]["properties"].items():
+            assert prop.get("description"), f"{name}.{field}"
