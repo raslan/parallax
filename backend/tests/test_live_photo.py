@@ -212,3 +212,90 @@ def test_a_failed_chunk_never_yields_an_unshared_clip_for_its_group(tmp_path, mo
     found = live_photo.find_clips([*others, heic])
     assert heic not in found
     assert set(others) <= set(found)
+
+
+def _fake_groups(monkeypatch, entries_by_name):
+    """Fake the runner with explicit per-file key dicts: basename -> {"Group:Tag": value}."""
+
+    def run(cmd):
+        out = []
+        for arg in cmd[cmd.index("--") + 1 :]:
+            out.append({"SourceFile": arg, **entries_by_name.get(os.path.basename(arg), {})})
+        return json.dumps(out)
+
+    monkeypatch.setattr(live_photo, "_run", run)
+
+
+def test_exiftool_is_asked_for_grouped_keys(tmp_path, monkeypatch):
+    photo = _touch(tmp_path, "IMG_1.HEIC")
+    _touch(tmp_path, "IMG_1.MOV")
+    calls: list = []
+    _fake_exiftool(monkeypatch, {"IMG_1.HEIC": "A", "IMG_1.MOV": "A"}, calls)
+    live_photo.find_clips([photo])
+    assert "-G1" in calls[0] and "-ContentIdentifier" in calls[0]
+
+
+def test_wrong_group_identifier_does_not_pair(tmp_path, monkeypatch):
+    photo = _touch(tmp_path, "IMG_1.HEIC")
+    _touch(tmp_path, "IMG_1.MOV")
+    # Same value but in the wrong groups (clip under QuickTime, photo under XMP): not a pairing.
+    _fake_groups(
+        monkeypatch,
+        {
+            "IMG_1.HEIC": {"XMP-apple:ContentIdentifier": "A"},
+            "IMG_1.MOV": {"QuickTime:ContentIdentifier": "A"},
+        },
+    )
+    assert live_photo.find_clips([photo]) == {}
+    # A clip identifier under the photo's group (or the reverse) is not accepted either.
+    _fake_groups(
+        monkeypatch,
+        {
+            "IMG_1.HEIC": {"Keys:ContentIdentifier": "A"},
+            "IMG_1.MOV": {"Apple:ContentIdentifier": "A"},
+        },
+    )
+    assert live_photo.find_clips([photo]) == {}
+
+
+def test_identifier_compares_case_insensitively_and_trimmed(tmp_path, monkeypatch):
+    photo = _touch(tmp_path, "IMG_1.HEIC")
+    clip = _touch(tmp_path, "IMG_1.MOV")
+    _fake_groups(
+        monkeypatch,
+        {
+            "IMG_1.HEIC": {"Apple:ContentIdentifier": "ABCD-EF01"},
+            "IMG_1.MOV": {"Keys:ContentIdentifier": " abcd-ef01 \n"},
+        },
+    )
+    assert live_photo.find_clips([photo])[photo].path == clip
+
+
+def test_two_clips_differing_only_by_case_are_ambiguous(tmp_path, monkeypatch):
+    names = set(os.listdir(tmp_path))
+    photo = _touch(tmp_path, "IMG_1.HEIC")
+    _touch(tmp_path, "IMG_1.MOV")
+    _touch(tmp_path, "img_1.mov")
+    if len(set(os.listdir(tmp_path)) - names) < 3:
+        pytest.skip("case-insensitive filesystem")
+    _fake_exiftool(monkeypatch, {"IMG_1.HEIC": "A", "IMG_1.MOV": "A", "img_1.mov": "A"})
+    assert live_photo.find_clips([photo]) == {}
+
+
+def test_symlinked_clip_is_not_a_clip(tmp_path, monkeypatch):
+    photo = _touch(tmp_path, "IMG_1.HEIC")
+    elsewhere = tmp_path / "real"
+    elsewhere.mkdir()
+    target = _touch(elsewhere, "other.mov")
+    os.symlink(target, tmp_path / "IMG_1.MOV")
+    _fake_exiftool(monkeypatch, {"IMG_1.HEIC": "A", "IMG_1.MOV": "A"})
+    assert live_photo.find_clips([photo]) == {}
+
+
+def test_real_runner_survives_undecodable_output():
+    import sys
+
+    out = exiftool_run.run(
+        [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'a\\xffb')"]
+    )
+    assert out == "a�b"

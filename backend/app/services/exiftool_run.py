@@ -15,7 +15,10 @@ def arg(path: str) -> str:
 
 def run(cmd: list[str]) -> str | None:
     try:
-        done = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S, check=False)
+        # errors="replace": a tag value that is not valid UTF-8 must not raise out of the read.
+        done = subprocess.run(
+            cmd, capture_output=True, text=True, errors="replace", timeout=TIMEOUT_S, check=False
+        )
     except (OSError, subprocess.SubprocessError):
         logger.warning("%s could not run", cmd[0])
         return None
