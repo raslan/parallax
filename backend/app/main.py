@@ -25,6 +25,7 @@ from app.api.galleries import router as galleries_router
 from app.api.hardware import router as hardware_router
 from app.api.health import router as health_router
 from app.api.identify import router as identify_router
+from app.api.image_compress import router as image_compress_router
 from app.api.image_libraries import router as image_libraries_router
 from app.api.image_upscale import router as image_upscale_router
 from app.api.images import router as images_router
@@ -413,6 +414,7 @@ _OPENAPI_TAGS = [
         ),
     },
     {"name": "image-upscale", "description": "Make larger or sharper copies of images."},
+    {"name": "image-compress", "description": "Shrink images and estimate the savings."},
     {
         "name": "jobs",
         "description": "Background jobs: list, inspect logs, cancel, and a live event stream.",
@@ -492,6 +494,7 @@ app.include_router(hardware_router, prefix="/api")
 app.include_router(compress_router, prefix="/api", tags=["compress"])
 app.include_router(audio_compress_router, prefix="/api", tags=["audio-compress"])
 app.include_router(image_upscale_router, prefix="/api")
+app.include_router(image_compress_router, prefix="/api")
 app.include_router(audio_toolbox_router, prefix="/api")
 app.include_router(downloads_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")

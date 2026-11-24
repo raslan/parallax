@@ -624,3 +624,41 @@ class UpscaleTierRead(BaseModel):
 class UpscaleTiersResponse(BaseModel):
     tiers: list[UpscaleTierRead]
     gpu_available: bool
+
+
+# --- Image compress --------------------------------------------------------
+
+
+class ImageCompressEstimateRequest(BaseModel):
+    file_ids: list[int] = Field(description="Images to estimate; must not be empty.")
+    format: Literal["same", "jpeg", "webp", "png"] = Field(
+        description="Output format; `same` keeps JPEG, WebP and PNG as they are."
+    )
+    quality: int = Field(ge=1, le=100, description="Encoder quality, 1 to 100.")
+    max_resolution: int | None = Field(
+        None, ge=1, description="Cap on the short side in pixels, or null for no cap."
+    )
+    strip_metadata: bool = Field(
+        False, description="Drop EXIF and XMP, keeping the colour profile."
+    )
+
+
+class ImageCompressSample(BaseModel):
+    id: int = Field(description="Image ID that was encoded.")
+    group: str = Field(description="Input format group (lowercase extension, jpg and heic merged).")
+    size_in: int = Field(description="Original size in bytes.")
+    size_out: int = Field(description="Size in bytes of the in-memory result.")
+
+
+class ImageCompressGroupEstimate(BaseModel):
+    sampled: int = Field(description="Files of this group that were encoded successfully.")
+    files: int = Field(description="Files of this group in the selection.")
+    size_in: int = Field(description="Original bytes of the sampled files only.")
+    size_out: int = Field(description="Result bytes of the sampled files only.")
+    estimated: bool = Field(description="True when there are enough samples to extrapolate.")
+
+
+class ImageCompressEstimateResponse(BaseModel):
+    samples: list[ImageCompressSample]
+    groups: dict[str, ImageCompressGroupEstimate]
+    budget_exhausted: bool = Field(description="True when sampling stopped at the time budget.")
