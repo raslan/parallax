@@ -679,7 +679,11 @@ class ImageCompressStartRequest(BaseModel):
         False, description="Drop EXIF and XMP, keeping the colour profile."
     )
     keep_original: bool = Field(
-        True, description="Keep the original in the originals folder instead of deleting it."
+        True,
+        description=(
+            "Move the original to `_quarantine/` (restorable from Quarantined) "
+            "instead of overwriting it."
+        ),
     )
     live_photos: Literal["keep_clip", "skip", "remove_motion"] = Field(
         "keep_clip",
