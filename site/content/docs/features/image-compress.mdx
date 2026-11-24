@@ -1,0 +1,74 @@
+---
+title: Compress (Image)
+description: Make your pictures smaller, or a lower resolution, and turn HEIC and AVIF into JPEG.
+---
+
+Compress makes your pictures take less space. You choose a format, a quality and, if you like, a maximum size, and Parallax saves a smaller version of each picture you select. It is also the way to turn HEIC and AVIF pictures into ordinary JPEGs. It is found under **Images → Compress**, and it works like [Compress for videos](/docs/features/compress).
+
+The page shows a savings preview before you start, so you can try different settings first without changing anything.
+
+## Using it
+
+1. Open **Images → Compress** and pick a library.
+2. Select the pictures you want. The **Smart select** button offers quick picks such as pictures over 5 MB.
+3. Click the bar showing the current choice (it starts as **Same format · quality 80**) to open **Compression settings**.
+4. Click **Compress** in the bar at the bottom.
+
+## Settings
+
+**Format** is what the new pictures are saved as.
+
+- **Same format** keeps JPEG as JPEG, WebP as WebP and PNG as PNG.
+- **JPEG**, **WebP** and **PNG** convert every selected picture to that format.
+
+**Quality** is a slider from 1 (smallest) to 100 (best). Lower means a smaller file and more visible loss. It is hidden for PNG, which is always lossless. A WebP result is always lossy at the chosen quality, even when the picture started as a PNG.
+
+**Max resolution** is optional. If you pick 1080p, any picture whose shorter side is bigger than that is scaled down to fit, and smaller pictures are left alone. Tall phone photos are handled correctly too. Leave it on **Original** to only reduce file size.
+
+**Strip metadata** is off by default. Turn it on to remove the camera details and the location from the picture (EXIF and GPS). The colour profile is kept, because it affects how colours look and has nothing to do with privacy. Pictures are also turned the right way up before saving, so a stripped picture is not shown sideways.
+
+## Keep originals
+
+**Keep originals** is the switch next to the library picker. It is on by default.
+
+- **On:** the original is moved to a `_quarantine` folder and the new picture takes its place. You can bring the original back any time from **Images → Quarantined**, see [Quarantined images](/docs/features/originals#quarantined-images). This is different from video Compress, which uses `_originals`. Pictures have no Originals page.
+- **Off:** the original is replaced and cannot be recovered.
+
+If a different picture already has the new name (for example `IMG_1.HEIC` next to an unrelated `IMG_1.jpg`), the new picture is called `IMG_1_1.jpg` instead. Nothing is ever overwritten by accident. The new picture keeps the original's dates and permissions.
+
+## The savings preview
+
+The preview is not a formula. Parallax really compresses a handful of your selected pictures in memory (a few from each kind of file, about 16 at most), measures the result, and uses the numbers to estimate the rest. The settings panel shows the library size, the size of your selection, the estimated size afterwards and the estimated saving, and says how many sample pictures it used. It is an estimate, so the real size can differ.
+
+- Each picture shows a small badge such as **-45%** once a preview exists. A red **+12%** means the picture would get bigger.
+- JPEG and HEIC compress very differently, so each kind is estimated on its own. A kind with too few pictures to judge is listed as not estimated.
+- Very large pictures are not used as samples, to keep the preview fast.
+
+A result can come out bigger than the original. This happens often when a HEIC or AVIF picture becomes a JPEG. Parallax does not skip those files or ask you to confirm: you chose the settings, so the picture is saved and kept either way. The preview and the badges show you the growth beforehand, in red, and an orange note appears when the estimate says the files would grow.
+
+## HEIC, HEIF and AVIF pictures
+
+Parallax can read HEIC and HEIF (iPhone) and AVIF pictures, but it never writes them. They always come out as **JPEG**, **WebP** or **PNG**. With **Same format** they become JPEG. The bar at the bottom tells you how many of the selected pictures will be saved as JPEG before you click **Compress**.
+
+- A picture with see-through parts is saved with a white background when the result is JPEG.
+- A HEIC file that holds several pictures is skipped with a note, the same as an animated image.
+
+## Live Photos
+
+A Live Photo is a picture with a short video clip beside it. When your selection includes any, a prompt asks what to do with the clips:
+
+- **Keep the clip** is the default. The photo is compressed and the clip stays beside it, still working as a Live Photo. The clip is never re-encoded or changed. This only works when the result is a JPEG and **Strip metadata** is off, because the link between a photo and its clip is stored in the photo's metadata. With WebP, PNG or **Strip metadata** on, the choice is greyed out and the prompt says why.
+- **Skip Live Photos** leaves them as they are and lists them as skipped.
+- **Remove the motion** compresses the photo and removes the clip. The clip follows **Keep originals**: it moves to `_quarantine` with the original, or is deleted when that switch is off. In that case Parallax asks you to confirm first, since the clips are lost for good. A clip that another picture in the folder also uses is never moved or deleted, and the result says so.
+
+A Live Photo whose new picture would need a different name is skipped with a note, so it never loses its clip.
+
+## What else to know
+
+- Pictures that are in quarantine, animated, or that cannot be read are skipped, and Parallax lists each one with the reason.
+- You can cancel while it runs. Pictures already finished stay finished.
+- The space you save is added to the totals on the [Home](/docs/general-concepts/home) page.
+- More than one Compress job can be queued at once. How many run together is set by **Concurrent jobs** in **Settings → General**.
+- The new pictures show up in the library straight away. They are not checked for duplicates or by [Content Review](/docs/features/content-review) until the next scan of the library.
+
+See [How Compress works](/docs/advanced/how-compress-works) for the technical details.

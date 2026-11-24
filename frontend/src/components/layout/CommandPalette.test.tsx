@@ -43,8 +43,8 @@ describe("CommandPalette", () => {
 
   it("lists pages from every section plus Jobs, Settings and themes", () => {
     renderPalette();
-    // Compress exists in both the Videos and Audio sections.
-    expect(screen.getAllByText("Compress")).toHaveLength(2);
+    // Compress exists in the Videos, Images and Audio sections.
+    expect(screen.getAllByText("Compress")).toHaveLength(3);
     expect(screen.getByText("Content Review")).toBeDefined();
     expect(screen.getByText("Downloads")).toBeDefined();
     expect(screen.getByText("Jobs")).toBeDefined();

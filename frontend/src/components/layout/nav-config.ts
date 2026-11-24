@@ -52,6 +52,7 @@ export const SECTIONS: Section[] = [
       { to: "/image-libraries", icon: Library, label: "Libraries" },
       { to: "/images", icon: Images, label: "Images" },
       { to: "/image-duplicates", icon: Copy, label: "Duplicates" },
+      { to: "/image-compress", icon: Minimize2, label: "Compress" },
       { to: "/image-upscale", icon: Maximize2, label: "Upscale" },
       { to: "/content-review", icon: ShieldAlert, label: "Content Review" },
       { to: "/image-quarantined", icon: FolderX, label: "Quarantined" },

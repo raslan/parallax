@@ -123,6 +123,12 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     title: "Pictures and subtitles",
     features: [
       {
+        href: "/docs/features/image-compress",
+        title: "Compress (Image)",
+        summary: "Make pictures smaller, or turn HEIC and AVIF into JPEG.",
+        landing: "compress images",
+      },
+      {
         href: "/docs/features/image-upscale",
         title: "Upscale",
         summary: "Make a bigger, sharper copy of a picture.",
@@ -211,6 +217,7 @@ const LANDING_EXTRAS: { phrase: string; href: string }[] = [
 const LANDING_ORDER = [
   "/docs/tools/subtitles",
   "/docs/features/image-upscale",
+  "/docs/features/image-compress",
   "/docs/features/toolbox",
   "/docs/features/splice",
   "/docs/features/originals",
