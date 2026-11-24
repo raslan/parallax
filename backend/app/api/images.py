@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -36,6 +37,8 @@ from app.services.live_photo import ClipInfo
 class BulkQuarantineRequest(BaseModel):
     ids: list[int]
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/images", tags=["images"])
 
@@ -484,8 +487,12 @@ def delete_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
             removed_files += 1
             removed_bytes += size + clip_bytes
         thumb = os.path.join(THUMBNAIL_DIR, f"{image_id}.jpg")
-        if os.path.exists(thumb):
-            os.remove(thumb)
+        try:
+            if os.path.exists(thumb):
+                os.remove(thumb)
+        except OSError:
+            # The photo is already gone: a stuck thumbnail must not abort the route or the commit.
+            logger.warning("Could not remove thumbnail %s", thumb)
         db.query(ImageDetection).filter(ImageDetection.image_id == image_id).delete()
         db.delete(f)
         deleted += 1

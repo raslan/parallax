@@ -304,3 +304,22 @@ def test_bulk_delete_keeps_going_and_commits_on_failure(
     assert calls == [("removal", "image", 2, 40)]
     rest = client.get("/api/images", params={"page_size": 10}).json()
     assert [i["filename"] for i in rest["items"] if i["id"] in ids] == ["p1.jpg"]
+
+
+def test_bulk_delete_survives_a_thumbnail_that_will_not_go(
+    client, make, exif, calls, tmp_path, monkeypatch
+):
+    ids = _three(make)
+    thumbs = tmp_path / "thumbs"
+    thumbs.mkdir()
+    monkeypatch.setattr(images_api, "THUMBNAIL_DIR", str(thumbs))
+    for i in ids:
+        (thumbs / f"{i}.jpg").write_bytes(b"t")
+    _fail_on(monkeypatch, os, "remove", f"{ids[1]}.jpg")
+    r = client.post("/api/images/delete-bulk", json={"ids": ids})
+    assert r.status_code == 200
+    assert r.json() == {"deleted": 3}
+    assert [p for p in os.listdir(tmp_path) if p != "thumbs"] == []
+    assert calls == [("removal", "image", 3, 60)]
+    rest = client.get("/api/images", params={"page_size": 10}).json()
+    assert [i for i in rest["items"] if i["id"] in ids] == []
