@@ -93,4 +93,44 @@ export default [
     },
     crop: { rect: { x: 832, y: 0, width: 608, height: 490 } },
   },
+  {
+    id: "features/image-compress/options",
+    kind: "still",
+    route: "/image-compress",
+    alt: "The image Compress settings: Format, a Quality slider, Max resolution, a Strip metadata switch, and the estimated size and saving for the selected pictures.",
+    waitFor: [/Make images smaller/, /\d+ images/],
+    setup: async (page) => {
+      await page.getByRole("button", { name: "All", exact: true }).click();
+      await page
+        .getByRole("button", { name: /same format/i })
+        .first()
+        .click();
+      await page.getByText("Strip metadata").first().waitFor({ timeout: 10000 });
+      await page
+        .getByText(/Estimated from \d+ sample/)
+        .first()
+        .waitFor({ timeout: 30000 });
+    },
+    crop: { rect: { x: 832, y: 0, width: 608, height: 810 } },
+  },
+  {
+    id: "features/image-compress/page",
+    kind: "still",
+    route: "/image-compress",
+    alt: "The image Compress page with three pictures selected, and the bar at the bottom showing the estimated size, the saving and the Compress button.",
+    waitFor: [/Make images smaller/, /\d+ images/],
+    setup: async (page) => {
+      const cards = page.locator("main img");
+      await cards.nth(0).click();
+      await cards.nth(1).click();
+      await cards.nth(2).click();
+      await page
+        .getByText(/3 selected/)
+        .first()
+        .waitFor({ timeout: 10000 });
+      await page.getByTestId("estimate-spinner").waitFor({ state: "detached", timeout: 30000 });
+    },
+    crop: { rect: { x: 240, y: 80, width: 1184, height: 800 } },
+    budgetKB: 220,
+  },
 ];

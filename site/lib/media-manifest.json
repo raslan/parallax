@@ -2828,5 +2828,27 @@
     "height": 416,
     "bytes": 40664,
     "quality": 90
+  },
+  "features/image-compress/options": {
+    "id": "features/image-compress/options",
+    "kind": "still",
+    "alt": "The image Compress settings: Format, a Quality slider, Max resolution, a Strip metadata switch, and the estimated size and saving for the selected pictures.",
+    "route": "/image-compress",
+    "src": "features/image-compress/options.webp",
+    "width": 608,
+    "height": 810,
+    "bytes": 65558,
+    "quality": 90
+  },
+  "features/image-compress/page": {
+    "id": "features/image-compress/page",
+    "kind": "still",
+    "alt": "The image Compress page with three pictures selected, and the bar at the bottom showing the estimated size, the saving and the Compress button.",
+    "route": "/image-compress",
+    "src": "features/image-compress/page.webp",
+    "width": 1184,
+    "height": 800,
+    "bytes": 215126,
+    "quality": 75
   }
 }
