@@ -25,9 +25,11 @@ def _ext(path: str) -> str:
 
 def output_extension(src_path: str, fmt: str) -> str:
     """Extension of the compressed file. `same` keeps JPEG/PNG/WebP as they are (lowercased)."""
+    ext = _ext(src_path)
+    if fmt == "jpeg" and ext in _JPEG_EXTENSIONS:
+        return ext  # already a JPEG: never rename it
     if fmt in _FORMAT_EXTENSION:
         return _FORMAT_EXTENSION[fmt]
-    ext = _ext(src_path)
     return ".jpg" if ext in JPEG_INPUT_EXTENSIONS else ext
 
 

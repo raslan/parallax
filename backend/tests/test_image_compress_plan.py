@@ -42,10 +42,19 @@ def test_capped_size_matches_video_area_ratio(size, cap):
         ("a.heic", "same", ".jpg"),
         ("a.HEIF", "same", ".jpg"),
         ("a.avif", "same", ".jpg"),
+        # an already-JPEG source keeps its own (lowercased) extension when jpeg is chosen
+        ("a.jpeg", "jpeg", ".jpeg"),
+        ("a.JPEG", "jpeg", ".jpeg"),
+        ("a.JPG", "jpeg", ".jpg"),
         *[
             (f"a{e}", fmt, out)
-            for e in (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif")
+            for e in (".png", ".webp", ".heic", ".heif", ".avif")
             for fmt, out in (("jpeg", ".jpg"), ("webp", ".webp"), ("png", ".png"))
+        ],
+        *[
+            (f"a{e}", fmt, out)
+            for e in (".jpg", ".jpeg")
+            for fmt, out in (("webp", ".webp"), ("png", ".png"))
         ],
     ],
 )
@@ -61,6 +70,7 @@ def test_result_path_unchanged_extension_is_source():
     assert plan.result_path("/x/a.jpg", "same", lambda p: True) == "/x/a.jpg"
     assert plan.result_path("/x/a.jpeg", "same", lambda p: True) == "/x/a.jpeg"
     assert plan.result_path("/x/a.JPG", "jpeg", lambda p: True) == "/x/a.JPG"
+    assert plan.result_path("/x/a.jpeg", "jpeg", lambda p: True) == "/x/a.jpeg"
 
 
 def test_result_path_free_name():
