@@ -24,6 +24,7 @@ const TYPE_LABEL: Record<string, string> = {
   toolbox_fix: "Toolbox fix",
   splice_merge: "Splice",
   image_upscale: "Image Upscale",
+  image_compress: "Image Compress",
   thumbnail_warm: "Generating thumbnails",
   // Stat-only kind: files removed by Cleanup, duplicates or image delete (no queue job).
   delete: "Cleanup",
