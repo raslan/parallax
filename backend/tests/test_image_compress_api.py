@@ -1,4 +1,5 @@
 import json
+import types
 
 import pytest
 from sqlalchemy.orm import sessionmaker
@@ -12,20 +13,21 @@ from app.services.live_photo import ClipInfo
 
 
 @pytest.fixture(autouse=True)
-def _fakes(monkeypatch):
-    enqueued = []
-    clips = {}
+def fakes(monkeypatch):
+    """Replaces the queue and the Live Photo lookup; records `enqueued` calls, `clips` is the
+    path -> ClipInfo table the fake lookup answers from."""
+    rec = types.SimpleNamespace(enqueued=[], clips={})
 
     async def fake_enqueue(job_id, fn, *args):
-        enqueued.append((job_id, fn, args))
+        rec.enqueued.append((job_id, fn, args))
 
     monkeypatch.setattr(api, "enqueue", fake_enqueue)
     monkeypatch.setattr(
-        api.live_photo, "find_clips", lambda paths: {p: clips[p] for p in paths if p in clips}
+        api.live_photo,
+        "find_clips",
+        lambda paths: {p: rec.clips[p] for p in paths if p in rec.clips},
     )
-    api._enqueued = enqueued
-    api._clips = clips
-    yield
+    return rec
 
 
 @pytest.fixture
@@ -51,20 +53,17 @@ def seeded(engine, tmp_path):
         db.commit()
         return row.id, str(p)
 
-    class S:
-        pass
-
-    s = S()
-    s.lib, s.other = lib.id, other.id
+    s = types.SimpleNamespace(lib=lib.id, other=other.id)
     s.a, s.a_path = add(lib, "a.jpg")
     s.b, s.b_path = add(lib, "b.png")
     s.gif, _ = add(lib, "c.gif")
     s.quar, _ = add(lib, "q.jpg", ImageStatus.QUARANTINED)
     s.foreign, _ = add(other, "e.jpg")
     yield s
-    db.query(Job).filter(Job.type == JobType.IMAGE_COMPRESS).delete()
-    db.query(ImageFile).delete()
-    db.query(ImageLibrary).delete()
+    mine = [s.lib, s.other]  # only what this fixture and its requests created
+    db.query(Job).filter(Job.library_id.in_(mine)).delete()
+    db.query(ImageFile).filter(ImageFile.library_id.in_(mine)).delete()
+    db.query(ImageLibrary).filter(ImageLibrary.id.in_(mine)).delete()
     db.commit()
     db.close()
 
@@ -96,11 +95,11 @@ def test_different_libraries_is_422(client, seeded):
     assert r.json()["detail"] == "All files must be in the same library"
 
 
-def test_everything_skipped_is_422(client, seeded):
+def test_everything_skipped_is_422(client, seeded, fakes):
     r = _post(client, [seeded.quar, seeded.gif])
     assert r.status_code == 422
     assert r.json()["detail"] == "None of the selected images can be compressed"
-    assert api._enqueued == []
+    assert fakes.enqueued == []
 
 
 def test_skipped_list_and_job_row(client, seeded, engine):
@@ -141,11 +140,11 @@ def test_skipped_list_and_job_row(client, seeded, engine):
         seeded_db.close()
 
 
-def test_enqueue_gets_runner_and_runnable_ids(client, seeded):
+def test_enqueue_gets_runner_and_runnable_ids(client, seeded, fakes):
     r = _post(client, [seeded.a, seeded.quar, seeded.b], quality=60, max_resolution=1000)
     assert r.status_code == 200
     job_id = r.json()["job_id"]
-    assert api._enqueued == [
+    assert fakes.enqueued == [
         (
             job_id,
             run_image_compress_job,
@@ -162,24 +161,36 @@ def test_two_starts_both_succeed(client, seeded):
     assert first.json()["job_id"] != second.json()["job_id"]
 
 
-def test_keep_clip_with_strip_on_live_photo_is_422(client, seeded):
-    api._clips[seeded.a_path] = ClipInfo(path="/x.mov", size=1, shared=False)
+def _live(fakes, path):
+    fakes.clips[path] = ClipInfo(path="/x.mov", size=1, shared=False)
+
+
+def test_keep_clip_with_strip_on_live_photo_is_422(client, seeded, fakes):
+    _live(fakes, seeded.a_path)
     r = _post(client, [seeded.a, seeded.b], strip_metadata=True)
     assert r.status_code == 422
     assert "Keeping the clip" in r.json()["detail"]
-    assert api._enqueued == []
+    assert fakes.enqueued == []
 
 
-def test_keep_clip_with_webp_on_live_photo_is_422(client, seeded):
-    api._clips[seeded.a_path] = ClipInfo(path="/x.mov", size=1, shared=False)
+def test_keep_clip_with_webp_on_live_photo_is_422(client, seeded, fakes):
+    _live(fakes, seeded.a_path)
     r = _post(client, [seeded.a], format="webp")
     assert r.status_code == 422
     assert "Keeping the clip" in r.json()["detail"]
 
 
-def test_keep_clip_with_png_on_live_photo_is_422(client, seeded):
-    api._clips[seeded.a_path] = ClipInfo(path="/x.mov", size=1, shared=False)
+def test_keep_clip_with_png_on_live_photo_is_422(client, seeded, fakes):
+    _live(fakes, seeded.a_path)
     assert _post(client, [seeded.a], format="png").status_code == 422
+
+
+def test_keep_clip_with_a_png_source_and_same_format_is_422(client, seeded, fakes):
+    _live(fakes, seeded.b_path)  # b.png stays a PNG with "same": it cannot carry the identifier
+    r = _post(client, [seeded.b], format="same")
+    assert r.status_code == 422
+    assert "Keeping the clip" in r.json()["detail"]
+    assert fakes.enqueued == []
 
 
 def test_same_requests_without_live_photo_are_fine(client, seeded):
@@ -187,13 +198,13 @@ def test_same_requests_without_live_photo_are_fine(client, seeded):
     assert _post(client, [seeded.a], format="webp").status_code == 200
 
 
-def test_keep_clip_with_jpeg_and_metadata_on_live_photo_is_fine(client, seeded):
-    api._clips[seeded.a_path] = ClipInfo(path="/x.mov", size=1, shared=False)
+def test_keep_clip_with_jpeg_and_metadata_on_live_photo_is_fine(client, seeded, fakes):
+    _live(fakes, seeded.a_path)
     assert _post(client, [seeded.a]).status_code == 200
 
 
-def test_other_live_photo_options_allow_strip_and_webp(client, seeded):
-    api._clips[seeded.a_path] = ClipInfo(path="/x.mov", size=1, shared=False)
+def test_other_live_photo_options_allow_strip_and_webp(client, seeded, fakes):
+    _live(fakes, seeded.a_path)
     for opt in ("skip", "remove_motion"):
         r = _post(client, [seeded.a], strip_metadata=True, format="webp", live_photos=opt)
         assert r.status_code == 200

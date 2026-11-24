@@ -121,6 +121,8 @@ async def start_image_compress(req: ImageCompressStartRequest, db: Session = Dep
                 "Choose another Live Photo option or change the format.",
             )
 
+    # `db` was closed above on purpose (no pooled connection held across the filesystem and
+    # exiftool work); the session is reused here and SQLAlchemy reopens it on first use.
     job = Job(
         type=JobType.IMAGE_COMPRESS,
         status=JobStatus.PENDING,
