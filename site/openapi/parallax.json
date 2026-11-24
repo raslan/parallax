@@ -10089,15 +10089,18 @@
         "properties": {
           "clip_name": {
             "type": "string",
-            "title": "Clip Name"
+            "title": "Clip Name",
+            "description": "File name of the paired clip, beside the photo"
           },
           "clip_size": {
             "type": "integer",
-            "title": "Clip Size"
+            "title": "Clip Size",
+            "description": "Size of the clip in bytes"
           },
           "shared": {
             "type": "boolean",
-            "title": "Shared"
+            "title": "Shared",
+            "description": "Another photo in the folder uses this clip, so it stays when this one goes"
           }
         },
         "type": "object",
@@ -10112,7 +10115,8 @@
             },
             "type": "array",
             "maxItems": 500,
-            "title": "Ids"
+            "title": "Ids",
+            "description": "Image ids to look up, at most 500"
           }
         },
         "type": "object",
@@ -10126,7 +10130,8 @@
               "$ref": "#/components/schemas/LiveClip"
             },
             "type": "object",
-            "title": "Clips"
+            "title": "Clips",
+            "description": "The paired clip of each image that has one, keyed by image id"
           }
         },
         "type": "object",
