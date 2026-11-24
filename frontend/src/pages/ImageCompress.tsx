@@ -171,21 +171,31 @@ export function ImageCompress() {
   });
 
   // ── Savings estimate: a debounced sample encode on the server ─────────────────
+  // Everything the dock shows and the job starts on is the selection the search leaves visible.
+  const visible = useMemo(() => (files ? filterByFilename(files, search) : null), [files, search]);
+  const selectedFiles = useMemo(
+    () => (visible ?? []).filter((f) => selected.has(f.id)),
+    [visible, selected],
+  );
   const estimateIds = useMemo(() => {
     if (!files) return [];
-    return selected.size > 0
-      ? files.filter((f) => selected.has(f.id)).map((f) => f.id)
+    return selectedFiles.length > 0
+      ? selectedFiles.map((f) => f.id)
       : spread(
           files.map((f) => f.id),
           LIBRARY_SAMPLE_IDS,
         );
-  }, [files, selected]);
+  }, [files, selectedFiles]);
   const estimateParams = useMemo(
     () => ({ ids: estimateIds, format, quality, cap: maxShortSide, strip }),
     [estimateIds, format, quality, maxShortSide, strip],
   );
   const settled = useDebouncedValue(estimateParams, ESTIMATE_DEBOUNCE_MS);
-  const { data: estimate, isFetching: estimating } = useQuery({
+  const {
+    data: estimate,
+    isFetching: estimating,
+    isPlaceholderData,
+  } = useQuery({
     queryKey: qk.imageCompressEstimate(
       settled.ids,
       settled.format,
@@ -206,6 +216,8 @@ export function ImageCompress() {
   });
   // The settings changed but the debounced call has not gone out yet: still "estimating".
   const pending = estimateParams !== settled && estimateIds.length > 0;
+  // The numbers on screen still belong to the previous selection or settings.
+  const stale = pending || isPlaceholderData;
 
   // ── List ──────────────────────────────────────────────────────────────────────
   const sorted = useMemo(() => {
@@ -223,20 +235,17 @@ export function ImageCompress() {
           return ratio(b) - ratio(a);
       }
     });
-    return filterByFilename(applySortDir(list, sortDir as SortDir), search);
-  }, [files, sortKey, sortDir, search, estimate]);
+    const order = new Map(applySortDir(list, sortDir as SortDir).map((f, i) => [f.id, i]));
+    return (visible ?? []).slice().sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  }, [files, visible, sortKey, sortDir, estimate]);
   const orderedIds = useMemo(() => (sorted ?? []).map((f) => f.id), [sorted]);
   useSelectionOrder(setOrder, orderedIds);
 
-  const selectedFiles = useMemo(
-    () => (sorted ?? []).filter((f) => selected.has(f.id)),
-    [sorted, selected],
-  );
   const selectedBytes = sumSizeOf(selectedFiles, selected);
   const libraryBytes = useMemo(() => (files ?? []).reduce((s, f) => s + f.size, 0), [files]);
   const totals = useMemo(
-    () => aggregateEstimate(files ?? [], estimate ?? null, selected),
-    [files, estimate, selected],
+    () => aggregateEstimate(files ?? [], estimate ?? null, new Set(selectedFiles.map((f) => f.id))),
+    [files, estimate, selectedFiles],
   );
   const sampleCount = estimate ? estimate.samples.length : null;
 
@@ -292,7 +301,9 @@ export function ImageCompress() {
   }, [sorted, estimate, selected, setSelected, format, maxShortSide, resolutions, maxResolution]);
 
   // ── Live Photos ───────────────────────────────────────────────────────────────
-  const { clips } = useLiveClips(useMemo(() => [...selected], [selected]));
+  const { clips, ready: liveReady } = useLiveClips(
+    useMemo(() => selectedFiles.map((f) => f.id), [selectedFiles]),
+  );
   const livePhotos = selectedFiles.filter((f) => clips[f.id]);
   const keepClipAllowed = livePhotos.every((f) => liveKeepClipAllowed(f.extension, format, strip));
   const keepClipReason = keepClipAllowed
@@ -302,6 +313,8 @@ export function ImageCompress() {
       : "Keeping the clip needs a JPEG result. WebP and PNG photos no longer match their clip.";
   const liveChoice: ImageCompressLivePhotos =
     livePref === "keep_clip" && !keepClipAllowed ? "skip" : livePref;
+  // A stale choice never rides along when no selected image is a Live Photo.
+  const sendChoice: ImageCompressLivePhotos = livePhotos.length === 0 ? "keep_clip" : liveChoice;
 
   // ── Job ───────────────────────────────────────────────────────────────────────
   const {
@@ -336,7 +349,7 @@ export function ImageCompress() {
         max_resolution: maxShortSide,
         strip_metadata: strip,
         keep_original: keepOriginal,
-        live_photos: liveChoice,
+        live_photos: sendChoice,
       }),
     onSuccess: (res) => {
       setSkipped(res.skipped);
@@ -346,14 +359,18 @@ export function ImageCompress() {
 
   const handleStart = async () => {
     // Removing the motion without keeping originals deletes the clips for good: the only confirm.
+    // Always asked in that case; the lookup only decides whether the wording can carry a count.
     const doomed = livePhotos.filter((f) => !clips[f.id]?.shared).length;
+    const description =
+      liveReady && doomed > 0
+        ? `The motion clip${doomed !== 1 ? "s" : ""} of ${doomed} Live Photo${doomed !== 1 ? "s" : ""} will be permanently deleted.`
+        : "Any Live Photo clips beside these will be permanently deleted.";
     if (
-      liveChoice === "remove_motion" &&
+      sendChoice === "remove_motion" &&
       !keepOriginal &&
-      doomed > 0 &&
       !(await confirm({
         title: "Delete the motion clips?",
-        description: `The motion clip${doomed !== 1 ? "s" : ""} of ${doomed} Live Photo${doomed !== 1 ? "s" : ""} will be permanently deleted.`,
+        description,
         confirmText: "Delete and compress",
         destructive: true,
       }))
@@ -418,6 +435,7 @@ export function ImageCompress() {
         library={totals.library}
         sampleCount={sampleCount}
         estimating={estimating || pending}
+        stale={stale}
       />
 
       {(isRunning || isDone) && jobId != null && (
@@ -695,7 +713,8 @@ export function ImageCompress() {
         <Button
           size="sm"
           onClick={() => void handleStart()}
-          disabled={isRunning || start.isPending || selectedFiles.length === 0}
+          disabled={isRunning || start.isPending || selectedFiles.length === 0 || !liveReady}
+          title={!liveReady ? "Checking the selection for Live Photos" : undefined}
         >
           {start.isPending ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />

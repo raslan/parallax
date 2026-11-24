@@ -49,6 +49,7 @@ export function ImageCompressPanel({
   library,
   sampleCount,
   estimating,
+  stale,
 }: {
   libraries: Pick<Library, "id" | "name" | "path">[];
   libraryId: number | null;
@@ -76,6 +77,8 @@ export function ImageCompressPanel({
   /** Samples the last estimate used; null until one has arrived. */
   sampleCount: number | null;
   estimating: boolean;
+  /** The shown estimate is for an earlier selection or settings; its sample text is held back. */
+  stale: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const stripId = useId();
@@ -289,13 +292,14 @@ export function ImageCompressPanel({
                         aria-label="Estimating"
                       />
                     )}
-                    {sampleCount !== null &&
-                      `Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
+                    {stale
+                      ? "Estimating…"
+                      : sampleCount !== null &&
+                        `Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
                   </p>
-                  {sampleCount !== null && totals.notEstimated.length > 0 && (
+                  {!stale && sampleCount !== null && totals.notEstimated.length > 0 && (
                     <p className="text-2xs text-muted-foreground/70">
-                      Not estimated: {totals.notEstimated.map((g) => g.toUpperCase()).join(", ")}{" "}
-                      (too few samples)
+                      Not estimated: {totals.notEstimated.map((g) => g.toUpperCase()).join(", ")}
                     </p>
                   )}
                 </div>

@@ -44,6 +44,7 @@ function setup(over: Partial<React.ComponentProps<typeof ImageCompressPanel>> = 
     library: empty,
     sampleCount: null,
     estimating: false,
+    stale: false,
     ...over,
   };
   render(<ImageCompressPanel {...props} />);
@@ -99,8 +100,23 @@ describe("ImageCompressPanel", () => {
     setup({ library, sampleCount: 7 });
     open();
     expect(screen.getByText("Estimated from 7 sample images, real size can differ")).toBeDefined();
-    expect(screen.getByText(/Not estimated: HEIC/)).toBeDefined();
+    // No reason is claimed: the service also leaves groups out when its time budget runs out.
+    expect(screen.getByText("Not estimated: HEIC")).toBeDefined();
     expect(screen.getByText(/50% reduction/)).toBeDefined();
+  });
+
+  it("holds back the sample count and the not-estimated line while the estimate is stale", () => {
+    const library: CompressTotals = {
+      sizeIn: 3000,
+      sizeOut: 1500,
+      groups: [],
+      notEstimated: ["heic"],
+    };
+    setup({ library, sampleCount: 7, stale: true, estimating: true });
+    open();
+    expect(screen.queryByText(/Estimated from 7 sample images/)).toBeNull();
+    expect(screen.queryByText(/Not estimated/)).toBeNull();
+    expect(screen.getByText("Estimating…", { selector: "p" })).toBeDefined();
   });
 
   it("warns in orange when the files would grow", () => {

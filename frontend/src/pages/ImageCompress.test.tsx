@@ -113,6 +113,13 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/** Clicks Compress once the Live Photo lookup for the selection has answered. */
+const clickCompress = async () => {
+  const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
+  await waitFor(() => expect(btn.disabled).toBe(false));
+  fireEvent.click(btn);
+};
+
 const openSettings = () =>
   fireEvent.click(screen.getByRole("button", { name: /Compression settings/ }));
 
@@ -120,7 +127,7 @@ describe("ImageCompress", () => {
   it("starts the job with the chosen options and asks for no confirmation", async () => {
     renderPage();
     fireEvent.click(await screen.findByText("a.jpg"));
-    fireEvent.click(await screen.findByRole("button", { name: /^Compress$/ }));
+    await clickCompress();
     await waitFor(() =>
       expect(imageCompressApi.start).toHaveBeenCalledWith({
         file_ids: [1],
@@ -246,8 +253,47 @@ describe("ImageCompress", () => {
     renderPage();
     await screen.findByText("a.jpg");
     openSettings();
-    expect(await screen.findByText(/Not estimated: HEIC/)).toBeDefined();
+    expect(await screen.findByText("Not estimated: HEIC")).toBeDefined();
     expect(screen.getByText("Estimated from 1 sample image, real size can differ")).toBeDefined();
+  });
+
+  it("hides the sample count and the not-estimated line while the new selection's estimate is pending", async () => {
+    mockImages([img(1, "a.jpg", ".jpg", 3000), img(2, "b.heic", ".heic", 1000)]);
+    vi.mocked(imageCompressApi.estimate).mockImplementation(((body: { file_ids: number[] }) =>
+      body.file_ids.length === 1
+        ? Promise.resolve({
+            samples: [{ id: 1, group: "jpg", size_in: 1, size_out: 1 }],
+            groups: { jpg: jpgGroup },
+            budget_exhausted: false,
+          })
+        : new Promise(() => {})) as never);
+    renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    await screen.findAllByText("-50%");
+    fireEvent.click(screen.getByText("b.heic"));
+    openSettings();
+    expect(screen.getByText("Estimating…", { selector: "p" })).toBeDefined();
+    expect(screen.queryByText(/Estimated from/)).toBeNull();
+    expect(screen.queryByText(/Not estimated/)).toBeNull();
+  });
+
+  it("estimates and starts on the visible selection only when the search hides a selected image", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    fireEvent.click(screen.getByText("b.png"));
+    fireEvent.change(screen.getByPlaceholderText("Search images…"), { target: { value: "b.png" } });
+    await waitFor(() =>
+      expect(imageCompressApi.estimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ file_ids: [2] }),
+      ),
+    );
+    expect(await screen.findByText(/1 selected/)).toBeDefined();
+    await clickCompress();
+    await waitFor(() =>
+      expect(imageCompressApi.start).toHaveBeenCalledWith(
+        expect.objectContaining({ file_ids: [2] }),
+      ),
+    );
   });
 
   describe("Live Photos", () => {
@@ -319,6 +365,56 @@ describe("ImageCompress", () => {
       );
     });
 
+    it("disables Compress while the Live Photo lookup is pending", async () => {
+      vi.mocked(imageApi.liveClips).mockReturnValue(new Promise(() => {}));
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
+      expect(btn.disabled).toBe(true);
+      fireEvent.click(btn);
+      expect(imageCompressApi.start).not.toHaveBeenCalled();
+    });
+
+    it("never starts remove-motion without the confirm when the lookup fails", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await screen.findByRole("group", { name: "Live Photos" });
+      fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
+      fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
+      vi.mocked(imageApi.liveClips).mockRejectedValue(new Error("boom"));
+      fireEvent.click(screen.getByText("b.png"));
+      const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
+      await waitFor(() => expect(imageApi.liveClips).toHaveBeenCalledTimes(2));
+      fireEvent.click(btn);
+      expect(imageCompressApi.start).not.toHaveBeenCalled();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(btn.disabled).toBe(true);
+    });
+
+    it("sends the default choice, and no confirm, when no selected image is a Live Photo", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await screen.findByRole("group", { name: "Live Photos" });
+      fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
+      fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
+      fireEvent.click(screen.getByText("a.jpg"));
+      fireEvent.click(screen.getByText("b.png"));
+      const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
+      await waitFor(() => expect(btn.disabled).toBe(false));
+      expect(screen.queryByRole("group", { name: "Live Photos" })).toBeNull();
+      fireEvent.click(btn);
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({
+            file_ids: [2],
+            live_photos: "keep_clip",
+            keep_original: false,
+          }),
+        ),
+      );
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
     it("does not confirm removing the motion while originals are kept", async () => {
       renderPage();
       fireEvent.click(await screen.findByText("a.jpg"));
@@ -337,7 +433,7 @@ describe("ImageCompress", () => {
     });
     renderPage();
     fireEvent.click(await screen.findByText("b.png"));
-    fireEvent.click(await screen.findByRole("button", { name: /^Compress$/ }));
+    await clickCompress();
     expect(await screen.findByText("1 image was skipped")).toBeDefined();
     expect(screen.getByText(/animated images are not compressed/)).toBeDefined();
   });
