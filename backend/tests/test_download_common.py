@@ -144,6 +144,44 @@ def test_collision_suffix_returns_counter_not_title(tmp_path):
     assert _collision_suffix(str(tmp_path), "AC/DC – Live") == " (2)"
 
 
+def test_concurrent_same_title_downloads_get_distinct_names(tmp_path):
+    from app.services.downloader import _reserve_collision_suffix
+
+    # Nothing is on disk yet for either download (both just started).
+    s1, rel1 = _reserve_collision_suffix(str(tmp_path), "index")
+    s2, rel2 = _reserve_collision_suffix(str(tmp_path), "index")
+    s3, rel3 = _reserve_collision_suffix(str(tmp_path), "index")
+    assert (s1, s2, s3) == ("", " (1)", " (2)")
+    rel2()  # a finished download frees its name
+    s4, rel4 = _reserve_collision_suffix(str(tmp_path), "index")
+    assert s4 == " (1)"
+    for rel in (rel1, rel3, rel4):
+        rel()
+
+
+def test_cleanup_only_touches_own_suffixed_files(tmp_path):
+    from app.services.downloader import _cleanup_part_files
+
+    mine = ["index (1).mp4.part", "index (1).mp4.ytdl", "index (1).mp4.part-Frag3"]
+    theirs = ["index.mp4.part", "index.mp4.ytdl", "index.mp4.part-Frag3", "index (2).mp4.part"]
+    for name in mine + theirs:
+        (tmp_path / name).write_bytes(b"x")
+
+    _cleanup_part_files(str(tmp_path), "index (1)")
+
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(theirs)
+
+
+def test_retry_options_drops_resolved_suffix():
+    import json
+
+    from app.services.downloader import USED_SUFFIX_KEY, retry_options
+
+    out = json.loads(retry_options(json.dumps({USED_SUFFIX_KEY: " (1)", "referer": "x"})))
+    assert out == {"referer": "x"}
+    assert retry_options('{"a": 1}') == '{"a": 1}'
+
+
 def test_build_ytdlp_cmd_always_embeds_chapters():
     from app.services.downloader import build_ytdlp_cmd
 

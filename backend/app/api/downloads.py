@@ -18,7 +18,9 @@ from app.services.downloader import (
     get_ytdlp_info,
     install_ytdlp,
     list_impersonate_targets,
+    output_stem,
     resolve_collision_suffix,
+    retry_options,
     run_download,
     sanitize_collision_name,
     unique_playlist_dir,
@@ -216,7 +218,7 @@ async def retry_all_failed(db: Session = Depends(get_db)):
             title=old.title,
             output_dir=old.output_dir,
             status=DownloadStatus.PENDING,
-            options=old.options,
+            options=retry_options(old.options),
             source_url=old.source_url,
             playlist_id=old.playlist_id,
             playlist_title=old.playlist_title,
@@ -254,7 +256,7 @@ async def retry_one(download_id: int, db: Session = Depends(get_db)):
         title=old.title,
         output_dir=old.output_dir,
         status=DownloadStatus.PENDING,
-        options=old.options,
+        options=retry_options(old.options),
         source_url=old.source_url,
         playlist_id=old.playlist_id,
         playlist_title=old.playlist_title,
@@ -283,7 +285,7 @@ def clear_downloads(req: ClearDownloadsRequest, db: Session = Depends(get_db)):
 
     rows = db.query(Download).filter(Download.status.in_(statuses)).all()
     for d in rows:
-        _cleanup_part_files(d.output_dir, d.title)
+        _cleanup_part_files(d.output_dir, output_stem(d))
         db.delete(d)
 
     db.commit()
@@ -301,7 +303,7 @@ def stop_all_downloads(db: Session = Depends(get_db)):
 
     for d in active:
         cancel_download(d.id)
-        _cleanup_part_files(d.output_dir, d.title)
+        _cleanup_part_files(d.output_dir, output_stem(d))
         db.delete(d)
 
     db.commit()
@@ -418,7 +420,7 @@ def cancel_download_route(
     # Always sweep .part/.ytdl leftovers, not just for active downloads — a
     # failed download can leave partial files behind with nothing else to
     # clean them up, so "remove from list" should mean no trace on disk.
-    _cleanup_part_files(download.output_dir, download.title)
+    _cleanup_part_files(download.output_dir, output_stem(download))
 
     # Optionally delete the file on disk
     if delete_file and download.output_path and os.path.isfile(download.output_path):

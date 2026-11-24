@@ -14,6 +14,7 @@ import select
 import shlex
 import signal
 import subprocess
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -503,13 +504,83 @@ def _collision_suffix(output_dir: str, title: str | None) -> str:
     return resolve_collision_suffix(names, title)
 
 
+# Names claimed by downloads running right now, per folder. A download that has only
+# just started has written nothing to disk, so the directory listing alone cannot see
+# it: two simultaneous downloads titled "index" (every .m3u8) both chose `index.mp4` and
+# overwrote each other's `.part-Frag*` files.
+_reserved_lock = threading.Lock()
+_reserved_names: dict[str, set[str]] = {}
+
+
+def _reserve_collision_suffix(output_dir: str, title: str | None) -> tuple[str, Callable[[], None]]:
+    """Like `_collision_suffix`, but also avoids names other running downloads hold,
+    and claims the chosen name. Returns (suffix, release); call release when done."""
+    if not title or not output_dir:
+        return "", lambda: None
+    key = os.path.abspath(output_dir)
+    with _reserved_lock:
+        reserved = _reserved_names.setdefault(key, set())
+        on_disk: set[str] = set()
+        if os.path.isdir(output_dir):
+            try:
+                on_disk = {
+                    sanitize_collision_name(f)
+                    for f in os.listdir(output_dir)
+                    if not f.endswith(".part") and not f.endswith(".ytdl")
+                }
+            except OSError:
+                pass
+        suffix = resolve_collision_suffix(on_disk | {r + "." for r in reserved}, title)
+        claimed = sanitize_collision_name(f"{title}{suffix}")
+        reserved.add(claimed)
+
+    def release() -> None:
+        with _reserved_lock:
+            names = _reserved_names.get(key)
+            if names is not None:
+                names.discard(claimed)
+                if not names:
+                    _reserved_names.pop(key, None)
+
+    return suffix, release
+
+
 # ---------------------------------------------------------------------------
 # Part-file cleanup
 # ---------------------------------------------------------------------------
 
 
+USED_SUFFIX_KEY = "_used_title_suffix"
+_FRAG_PART = re.compile(r"\.part-Frag\d+$")
+
+
+def output_stem(download: Download) -> str | None:
+    """The title plus the ` (N)` suffix this download's files carry on disk."""
+    if not download.title:
+        return None
+    try:
+        opts = json.loads(download.options or "{}")
+    except ValueError:
+        opts = {}
+    return download.title + (opts.get("_output_title_suffix") or opts.get(USED_SUFFIX_KEY) or "")
+
+
+def retry_options(options_json: str | None) -> str | None:
+    """A retry's options: the name the old run resolved is dropped, so the retry picks a
+    fresh one (and reserves it) instead of reusing a stale suffix."""
+    try:
+        opts = json.loads(options_json or "{}")
+    except ValueError:
+        return options_json
+    if USED_SUFFIX_KEY not in opts:
+        return options_json
+    opts.pop(USED_SUFFIX_KEY)
+    return json.dumps(opts)
+
+
 def _cleanup_part_files(output_dir: str, title: str | None = None) -> None:
-    """Delete yt-dlp temp files (.part, .ytdl) belonging to this download."""
+    """Delete yt-dlp temp files (.part, .ytdl, .part-FragN) belonging to this download.
+    Pass `output_stem(download)` so a ` (N)` download leaves its same-titled siblings alone."""
     import unicodedata
 
     if not output_dir or not os.path.isdir(output_dir):
@@ -521,11 +592,14 @@ def _cleanup_part_files(output_dir: str, title: str | None = None) -> None:
     )
     try:
         for fname in os.listdir(output_dir):
-            if not (fname.endswith(".part") or fname.endswith(".ytdl")):
+            if not (fname.endswith((".part", ".ytdl")) or _FRAG_PART.search(fname)):
                 continue
             if prefix:
-                rest = unicodedata.normalize("NFC", fname)[len(prefix) :]
-                if not (rest.startswith(".") or rest.startswith(" [")):
+                name = unicodedata.normalize("NFC", fname)
+                rest = name[len(prefix) :]
+                if not name.startswith(prefix) or not (
+                    rest.startswith(".") or rest.startswith(" [")
+                ):
                     continue
             try:
                 os.remove(os.path.join(output_dir, fname))
@@ -584,6 +658,7 @@ def _run_download_sync(download_id: int) -> None:
     download: Download | None = None
     cookies_tmp: str | None = None
     unmask_server: UnmaskServer | None = None
+    release_names: list[Callable[[], None]] = []
     db = SessionLocal()
     try:
         download = db.get(Download, download_id)
@@ -647,9 +722,17 @@ def _run_download_sync(download_id: int) -> None:
         if "_output_title_suffix" in options:
             suffix = options["_output_title_suffix"]
         else:
-            suffix = _collision_suffix(download.output_dir, download.title)
+            suffix, release_name = _reserve_collision_suffix(download.output_dir, download.title)
+            release_names.append(release_name)
             if suffix:
                 options["_output_title_suffix"] = suffix
+                # Remember the name this run used so cleanup (cancel, fail, delete)
+                # targets its own files and not another download's with the same title.
+                # A separate key: Retry strips it, so a retry resolves a fresh name.
+                row_options = json.loads(download.options or "{}")
+                row_options[USED_SUFFIX_KEY] = suffix
+                download.options = json.dumps(row_options)
+                db.commit()
         try:
             cmd = build_ytdlp_cmd(stream_url, download.output_dir, options)
         except Exception as exc:
@@ -808,12 +891,12 @@ def _run_download_sync(download_id: int) -> None:
             _pg.discard(download_id)
             download.status = DownloadStatus.CANCELLED
             download.finished_at = now()
-            _cleanup_part_files(download.output_dir, download.title)
+            _cleanup_part_files(download.output_dir, output_stem(download))
         else:
             download.status = DownloadStatus.FAILED
             download.error = last_error
             download.finished_at = now()
-            _cleanup_part_files(download.output_dir, download.title)
+            _cleanup_part_files(download.output_dir, output_stem(download))
 
         db.commit()
 
@@ -828,6 +911,8 @@ def _run_download_sync(download_id: int) -> None:
                 pass
     finally:
         db.close()
+        for release_name in release_names:
+            release_name()
         if unmask_server is not None:
             try:
                 unmask_server.stop()
