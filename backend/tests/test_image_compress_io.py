@@ -189,6 +189,106 @@ def test_live_photo_identifier_survives_jpeg(tmp_path):
     assert _cid(str(out)) == want
 
 
+def test_unknown_format_is_refused(tmp_path):
+    src = tmp_path / "a.jpg"
+    _noisy().save(src)
+    with pytest.raises(UnsupportedImage, match="unknown format"):
+        cio.encode_image(str(src), str(tmp_path / "o.tmp"), "gif", 80, None, False)
+    with pytest.raises(UnsupportedImage, match="unknown format"):
+        cio.encode_to_bytes(str(src), "gif", 80, None, False)
+
+
+def test_failed_encode_removes_the_partial_file(tmp_path, monkeypatch):
+    src = tmp_path / "a.jpg"
+    _noisy().save(src)
+    out = tmp_path / "o.tmp"
+
+    def failing_save(self, dest, *args, **kwargs):
+        with open(dest, "wb") as f:
+            f.write(b"partial")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Image.Image, "save", failing_save)
+    with pytest.raises(UnsupportedImage, match="could not encode"):
+        cio.encode_image(str(src), str(out), "jpeg", 80, None, False)
+    assert not out.exists()
+
+
+def test_resize_with_alpha_resizes_the_alpha_plane_too(tmp_path):
+    src = tmp_path / "a.png"
+    img = Image.new("RGBA", (200, 100), (255, 0, 0, 255))
+    img.paste((0, 255, 0, 0), (0, 0, 100, 100))  # left half fully transparent
+    img.save(src)
+    out = tmp_path / "o.tmp"
+    assert cio.encode_image(str(src), str(out), "png", 80, 50, False) == (100, 50)
+    with Image.open(out) as im:
+        assert im.format == "PNG" and im.mode == "RGBA" and im.size == (100, 50)
+        assert im.getpixel((10, 25))[3] == 0
+        assert im.getpixel((90, 25))[3] == 255
+
+
+def test_icc_is_kept_with_strip_off_and_for_webp_and_png(tmp_path):
+    src = tmp_path / "g.jpg"
+    icc = _profile()
+    Image.new("RGB", (30, 30), (1, 2, 3)).save(src, icc_profile=icc)
+    for fmt in ("jpeg", "webp", "png"):
+        out = tmp_path / f"o_{fmt}.tmp"
+        cio.encode_image(str(src), str(out), fmt, 80, None, False)
+        with Image.open(out) as im:
+            assert im.info.get("icc_profile") == icc, fmt
+
+
+@pytest.mark.parametrize(
+    "mode,colour", [("P", 3), ("LA", (100, 50)), ("1", 1), ("L", 90), ("RGBA", (1, 2, 3, 200))]
+)
+def test_supported_input_modes_load(tmp_path, mode, colour):
+    src = tmp_path / "a.png"
+    Image.new(mode, (16, 16), colour).save(src)
+    out = tmp_path / "o.tmp"
+    assert cio.encode_image(str(src), str(out), "png", 80, None, False) == (16, 16)
+    assert _kind(out) == "PNG"
+
+
+def test_cmyk_is_refused_by_the_loader(tmp_path):
+    src = tmp_path / "c.jpg"
+    Image.new("CMYK", (16, 16), (0, 0, 0, 0)).save(src)
+    with pytest.raises(UnsupportedImage, match="unsupported image mode CMYK"):
+        cio.encode_image(str(src), str(tmp_path / "o.tmp"), "jpeg", 80, None, False)
+
+
+def test_16_bit_grayscale_is_refused_by_the_loader(tmp_path):
+    np = pytest.importorskip("numpy")
+    src = tmp_path / "s.png"
+    Image.fromarray(np.full((16, 16), 1000, dtype=np.uint16)).save(src)
+    with pytest.raises(UnsupportedImage, match="unsupported image mode"):
+        cio.encode_image(str(src), str(tmp_path / "o.tmp"), "jpeg", 80, None, False)
+
+
+def test_partial_alpha_png_to_jpeg_blends_onto_white(tmp_path):
+    src = tmp_path / "a.png"
+    Image.new("RGBA", (20, 20), (0, 0, 0, 128)).save(src)  # half-transparent black
+    out = tmp_path / "o.tmp"
+    cio.encode_image(str(src), str(out), "jpeg", 95, None, False)
+    with Image.open(out) as im:
+        r, g, b = im.getpixel((10, 10))
+    assert 100 < r < 160 and 100 < g < 160 and 100 < b < 160  # a grey blend, not black or white
+
+
+def test_strip_removes_makernote_and_camera_exif(tmp_path):
+    heic = os.path.join(_SAMPLES, "ordinary.HEIC")
+    if not os.path.exists(heic):
+        pytest.skip("ordinary.HEIC sample missing")
+    out = tmp_path / "o.jpg"
+    cio.encode_image(heic, str(out), "jpeg", 85, None, True)
+    with Image.open(out) as im:
+        assert "exif" not in im.info
+    if shutil.which("exiftool"):
+        tags = exiftool_run.run(
+            ["exiftool", "-s", "-G1", "-Make", "-Apple:all", "-MakerNotes:all", str(out)]
+        )
+        assert not (tags or "").strip()
+
+
 def test_plain_jpeg_keeps_camera_fields(tmp_path):
     exiftool = shutil.which("exiftool")
     cands = []

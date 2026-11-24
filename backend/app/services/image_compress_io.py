@@ -3,9 +3,15 @@
 `encode_image` writes the result to a temp path; `encode_to_bytes` encodes into memory for the
 estimator. Both go through `_encode`. Loading reuses `upscale_image_io.load_image` (orientation
 baked in, alpha handled, EXIF and ICC carried, animated images refused).
+
+The image is rebuilt from its pixels, so XMP is never carried (not even with Strip metadata
+off); only EXIF (unless stripped) and the ICC profile survive. `encode_image` removes a partial
+file it left at `tmp` when the encode fails (best effort), so the caller need not.
 """
 
+import contextlib
 import io
+import os
 
 from PIL import Image
 
@@ -17,7 +23,11 @@ _PIL_FORMAT = {"jpeg": "JPEG", "webp": "WEBP", "png": "PNG"}
 
 def _target(fmt: str, loaded: LoadedImage) -> str:
     """Pillow format name; "same" follows the source (HEIC/HEIF/AVIF already load as JPEG)."""
-    return loaded.fmt if fmt == "same" else _PIL_FORMAT.get(fmt, loaded.fmt)
+    if fmt == "same":
+        return loaded.fmt
+    if fmt not in _PIL_FORMAT:
+        raise UnsupportedImage("unknown format")
+    return _PIL_FORMAT[fmt]
 
 
 def _build(loaded: LoadedImage, target: str, max_resolution: int | None) -> Image.Image:
@@ -63,9 +73,12 @@ def _encode(
         else:
             kwargs.update(optimize=True, compress_level=9)
         img.save(dest, format=target, **kwargs)
-    except UnsupportedImage:
-        raise
     except Exception as exc:  # encoder failure must not crash the batch
+        if isinstance(dest, str):  # best effort: never leave a partial file at the temp path
+            with contextlib.suppress(OSError):
+                os.remove(dest)
+        if isinstance(exc, UnsupportedImage):
+            raise
         raise UnsupportedImage("could not encode image") from exc
     return img.size
 
@@ -78,7 +91,11 @@ def encode_image(
     max_resolution: int | None,
     strip_metadata: bool,
 ) -> tuple[int, int]:
-    """Write the compressed image to `tmp` and return its (w, h)."""
+    """Write the compressed image to `tmp` and return its (w, h).
+
+    Raises `UnsupportedImage` when the file can't be read or encoded, or `fmt` is unknown; any
+    partial file at `tmp` is removed first (best effort, an `OSError` is ignored).
+    """
     return _encode(src_path, tmp, fmt, quality, max_resolution, strip_metadata)
 
 
