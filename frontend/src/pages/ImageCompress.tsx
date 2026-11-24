@@ -88,6 +88,18 @@ const TONE_CLASS = {
   flat: "text-muted-foreground/60",
 };
 
+interface EstimateParams {
+  ids: number[];
+  format: ImageCompressFormat;
+  quality: number;
+  cap: number | null;
+  strip: boolean;
+}
+
+/** A stable string for a set of estimate parameters (the query key, so id order does not matter). */
+const estimateParamsKey = (p: EstimateParams) =>
+  JSON.stringify(qk.imageCompressEstimate(p.ids, p.format, p.quality, p.cap, p.strip));
+
 /** `count` ids spread evenly over `ids` (all of them when there are fewer). */
 function spread(ids: number[], count: number): number[] {
   if (ids.length <= count) return ids;
@@ -186,7 +198,7 @@ export function ImageCompress() {
           LIBRARY_SAMPLE_IDS,
         );
   }, [files, selectedFiles]);
-  const estimateParams = useMemo(
+  const estimateParams = useMemo<EstimateParams>(
     () => ({ ids: estimateIds, format, quality, cap: maxShortSide, strip }),
     [estimateIds, format, quality, maxShortSide, strip],
   );
@@ -203,26 +215,35 @@ export function ImageCompress() {
       settled.cap,
       settled.strip,
     ),
-    queryFn: () =>
-      imageCompressApi.estimate({
-        file_ids: settled.ids,
-        format: settled.format,
-        quality: settled.quality,
-        max_resolution: settled.cap,
-        strip_metadata: settled.strip,
-      }),
+    // The signal lets a superseded request be aborted instead of running on in the server.
+    queryFn: ({ signal }) =>
+      imageCompressApi.estimate(
+        {
+          file_ids: settled.ids,
+          format: settled.format,
+          quality: settled.quality,
+          max_resolution: settled.cap,
+          strip_metadata: settled.strip,
+        },
+        signal,
+      ),
     enabled: settled.ids.length > 0,
     placeholderData: keepPreviousData,
   });
-  // The settings changed but the debounced call has not gone out yet: still "estimating".
-  const pending = estimateParams !== settled && estimateIds.length > 0;
+  // The settings changed but the debounced call has not gone out yet: still "estimating". Compared
+  // by value, so a refetch of the files that leaves the ids alone does not flash the spinner.
+  const wantedKey = useMemo(() => estimateParamsKey(estimateParams), [estimateParams]);
+  const settledKey = useMemo(() => estimateParamsKey(settled), [settled]);
+  const pending = wantedKey !== settledKey && estimateIds.length > 0;
   // The numbers on screen still belong to the previous selection or settings.
   const stale = pending || isPlaceholderData;
 
   // ── List ──────────────────────────────────────────────────────────────────────
-  const sorted = useMemo(() => {
+  // Only the Savings sort reads the estimate, so the other sorts keep their order across answers.
+  const savingsEstimate = sortKey === "savings" ? estimate : undefined;
+  const order = useMemo(() => {
     if (!files) return null;
-    const ratio = (f: ImageFile) => groupRatio(estimate, f.extension) ?? 2;
+    const ratio = (f: ImageFile) => groupRatio(savingsEstimate, f.extension) ?? 2;
     const list = [...files].sort((a, b) => {
       switch (sortKey) {
         case "filename":
@@ -235,9 +256,14 @@ export function ImageCompress() {
           return ratio(b) - ratio(a);
       }
     });
-    const order = new Map(applySortDir(list, sortDir as SortDir).map((f, i) => [f.id, i]));
-    return (visible ?? []).slice().sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-  }, [files, visible, sortKey, sortDir, estimate]);
+    return new Map(applySortDir(list, sortDir as SortDir).map((f, i) => [f.id, i]));
+  }, [files, sortKey, sortDir, savingsEstimate]);
+  // A search only filters; it reuses the order map instead of sorting every file again.
+  const sorted = useMemo(
+    () =>
+      visible && order ? visible.slice().sort((a, b) => order.get(a.id)! - order.get(b.id)!) : null,
+    [visible, order],
+  );
   const orderedIds = useMemo(() => (sorted ?? []).map((f) => f.id), [sorted]);
   useSelectionOrder(setOrder, orderedIds);
 
@@ -301,9 +327,9 @@ export function ImageCompress() {
   }, [sorted, estimate, selected, setSelected, format, maxShortSide, resolutions, maxResolution]);
 
   // ── Live Photos ───────────────────────────────────────────────────────────────
-  const { clips, ready: liveReady } = useLiveClips(
-    useMemo(() => selectedFiles.map((f) => f.id), [selectedFiles]),
-  );
+  const selectedIds = useMemo(() => selectedFiles.map((f) => f.id), [selectedFiles]);
+  // `ready`: every lookup answered. `settled`: none is still pending, though one may have failed.
+  const { clips, ready: liveReady, settled: liveSettled } = useLiveClips(selectedIds);
   const livePhotos = selectedFiles.filter((f) => clips[f.id]);
   const keepClipAllowed = livePhotos.every((f) => liveKeepClipAllowed(f.extension, format, strip));
   const needsJpeg = livePhotos.some((f) => !liveKeepClipAllowed(f.extension, format, false));
@@ -314,10 +340,27 @@ export function ImageCompress() {
       : strip
         ? "Keeping the clip is not possible while Strip metadata is on, because the photo would no longer match its clip."
         : "Keeping the clip needs a JPEG result. WebP and PNG photos no longer match their clip.";
+  // The fallback is saved, not recomputed: once "Keep the clip" had to give way the choice stays on
+  // "skip" (and the prompt says so) until the user picks again, even if Strip goes off later.
+  const [fellBack, setFellBack] = useState(false);
+  useEffect(() => {
+    if (livePref === "keep_clip" && !keepClipAllowed) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLivePref("skip");
+      setFellBack(true);
+    }
+  }, [livePref, keepClipAllowed]);
+  const changeLivePref = (v: ImageCompressLivePhotos) => {
+    setLivePref(v);
+    setFellBack(false);
+  };
+  // No frame between the change and the effect may show or send "keep clip" as allowed.
   const liveChoice: ImageCompressLivePhotos =
     livePref === "keep_clip" && !keepClipAllowed ? "skip" : livePref;
-  // A stale choice never rides along when no selected image is a Live Photo.
-  const sendChoice: ImageCompressLivePhotos = livePhotos.length === 0 ? "keep_clip" : liveChoice;
+  // A stale choice never rides along when the lookup answered and no selected image is a Live Photo.
+  // After a failed lookup nothing is known, so the choice goes as made and the server decides.
+  const sendChoice: ImageCompressLivePhotos =
+    liveReady && livePhotos.length === 0 ? "keep_clip" : liveChoice;
 
   // ── Job ───────────────────────────────────────────────────────────────────────
   const {
@@ -694,7 +737,11 @@ export function ImageCompress() {
               </span>
             )}
             {(estimating || pending) && (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden />
+              <Loader2
+                data-testid="estimate-spinner"
+                className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                aria-hidden
+              />
             )}
             {convertedCount > 0 && (
               <span className="text-xs text-muted-foreground">
@@ -706,9 +753,9 @@ export function ImageCompress() {
               <LivePhotoPrompt
                 count={livePhotos.length}
                 value={liveChoice}
-                onChange={setLivePref}
+                onChange={changeLivePref}
                 keepClipDisabledReason={keepClipReason}
-                fellBack={livePref === "keep_clip" && !keepClipAllowed}
+                fellBack={fellBack}
               />
             )}
           </>
@@ -717,8 +764,8 @@ export function ImageCompress() {
         <Button
           size="sm"
           onClick={() => void handleStart()}
-          disabled={isRunning || start.isPending || selectedFiles.length === 0 || !liveReady}
-          title={!liveReady ? "Checking the selection for Live Photos" : undefined}
+          disabled={isRunning || start.isPending || selectedFiles.length === 0 || !liveSettled}
+          title={!liveSettled ? "Checking for Live Photos…" : undefined}
         >
           {start.isPending ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />

@@ -43,7 +43,7 @@ class ResizeObserverStub {
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
-import { api, compressApi, imageApi, imageCompressApi } from "@/lib/api";
+import { api, compressApi, imageApi, imageCompressApi, qk } from "@/lib/api";
 import { ImageCompress } from "./ImageCompress";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -232,20 +232,92 @@ describe("ImageCompress", () => {
     renderPage();
     await screen.findByText("a.jpg");
     await waitFor(() =>
-      expect(imageCompressApi.estimate).toHaveBeenCalledWith({
-        file_ids: [1, 2],
-        format: "same",
-        quality: 80,
-        max_resolution: null,
-        strip_metadata: false,
-      }),
+      expect(imageCompressApi.estimate).toHaveBeenCalledWith(
+        {
+          file_ids: [1, 2],
+          format: "same",
+          quality: 80,
+          max_resolution: null,
+          strip_metadata: false,
+        },
+        expect.anything(),
+      ),
     );
     fireEvent.click(screen.getByText("a.jpg"));
     await waitFor(() =>
       expect(imageCompressApi.estimate).toHaveBeenLastCalledWith(
         expect.objectContaining({ file_ids: [1] }),
+        expect.anything(),
       ),
     );
+  });
+
+  it("aborts the superseded estimate request when the selection changes", async () => {
+    const signals: AbortSignal[] = [];
+    vi.mocked(imageCompressApi.estimate).mockImplementation(((
+      _body: unknown,
+      signal: AbortSignal,
+    ) => {
+      signals.push(signal);
+      return new Promise(() => {});
+    }) as never);
+    renderPage();
+    await screen.findByText("a.jpg");
+    await waitFor(() => expect(signals).toHaveLength(1));
+    fireEvent.click(screen.getByText("a.jpg"));
+    await waitFor(() => expect(signals).toHaveLength(2));
+    expect(signals[0]!.aborted).toBe(true);
+    expect(signals[1]!.aborted).toBe(false);
+  });
+
+  it("does not flash the estimating spinner when a refetch brings the same files", async () => {
+    vi.mocked(imageCompressApi.estimate).mockResolvedValue({
+      samples: [{ id: 1, group: "jpg", size_in: 1, size_out: 1 }],
+      groups: { jpg: jpgGroup },
+      budget_exhausted: false,
+    });
+    const { qc } = renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    await screen.findAllByText("-50%");
+    await waitFor(() => expect(screen.queryByTestId("estimate-spinner")).toBeNull());
+    const listCalls = vi.mocked(imageApi.listImages).mock.calls.length;
+    // A changed size (same ids) defeats structural sharing, so the files list is a new array.
+    mockImages([img(1, "a.jpg", ".jpg", 3 * MB + 1), img(2, "b.png", ".png", 6 * MB)]);
+    await qc.invalidateQueries({ queryKey: qk.images() });
+    expect(vi.mocked(imageApi.listImages).mock.calls.length).toBeGreaterThan(listCalls);
+    await new Promise((r) => setTimeout(r, 100)); // let the new files list render, inside the debounce
+    expect(screen.queryByTestId("estimate-spinner")).toBeNull();
+    // Hold past the debounce: the same key means no new request and still no spinner.
+    const estimateCalls = vi.mocked(imageCompressApi.estimate).mock.calls.length;
+    await new Promise((r) => setTimeout(r, 500));
+    expect(screen.queryByTestId("estimate-spinner")).toBeNull();
+    expect(vi.mocked(imageCompressApi.estimate).mock.calls.length).toBe(estimateCalls);
+  });
+
+  it("never shows a superseded answer as the new selection's estimate", async () => {
+    const pendingByLength = new Map<number, (v: unknown) => void>();
+    vi.mocked(imageCompressApi.estimate).mockImplementation(((body: { file_ids: number[] }) =>
+      body.file_ids.length === 2
+        ? new Promise(() => {})
+        : new Promise((r) => pendingByLength.set(body.file_ids[0]!, r))) as never);
+    renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    await waitFor(() => expect(pendingByLength.has(1)).toBe(true));
+    fireEvent.click(screen.getByText("b.png")); // selection becomes [1, 2] while [1] is in flight
+    await waitFor(() =>
+      expect(imageCompressApi.estimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ file_ids: [1, 2] }),
+        expect.anything(),
+      ),
+    );
+    pendingByLength.get(1)!({
+      samples: [{ id: 1, group: "jpg", size_in: 1, size_out: 1 }],
+      groups: { jpg: jpgGroup },
+      budget_exhausted: false,
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryAllByTestId("savings-badge")).toHaveLength(0);
+    expect(screen.queryByText(/→/)).toBeNull();
   });
 
   it("lists groups the service could not estimate", async () => {
@@ -293,6 +365,7 @@ describe("ImageCompress", () => {
     await waitFor(() =>
       expect(imageCompressApi.estimate).toHaveBeenLastCalledWith(
         expect.objectContaining({ file_ids: [2] }),
+        expect.anything(),
       ),
     );
     expect(await screen.findByText(/1 selected/)).toBeDefined();
@@ -391,24 +464,91 @@ describe("ImageCompress", () => {
       fireEvent.click(await screen.findByText("a.jpg"));
       const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
       expect(btn.disabled).toBe(true);
+      expect(btn.title).toBe("Checking for Live Photos…");
       fireEvent.click(btn);
       expect(imageCompressApi.start).not.toHaveBeenCalled();
     });
 
-    it("never starts remove-motion without the confirm when the lookup fails", async () => {
+    it("enables Compress once every chunk of a 500+ selection has settled", async () => {
+      // Ids 1..520 fall in two id ranges of 500: 1-499 and 500-520.
+      mockImages(Array.from({ length: 520 }, (_, i) => img(i + 1, `p${i + 1}.jpg`, ".jpg", 1000)));
+      let release!: () => void;
+      vi.mocked(imageApi.liveClips).mockImplementation(((ids: number[]) =>
+        ids.includes(520)
+          ? new Promise((r) => {
+              release = () => r({ clips: {} });
+            })
+          : Promise.resolve({ clips: {} })) as never);
       renderPage();
+      await screen.findByText("p1.jpg");
+      fireEvent.click(screen.getByRole("button", { name: "All" }));
+      const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
+      await waitFor(() => expect(imageApi.liveClips).toHaveBeenCalledTimes(2));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(btn.disabled).toBe(true); // one chunk answered, one still loading
+      release();
+      await waitFor(() => expect(btn.disabled).toBe(false));
+    }, 20000); // renders 520 cards, slow when the whole suite runs in parallel
+
+    it("keeps the count-free confirm for remove-motion when the lookup failed", async () => {
+      const { qc } = renderPage();
       fireEvent.click(await screen.findByText("a.jpg"));
       await screen.findByRole("group", { name: "Live Photos" });
       fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
       fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
       vi.mocked(imageApi.liveClips).mockRejectedValue(new Error("boom"));
       fireEvent.click(screen.getByText("b.png"));
+      // Really settled-and-failed, not still pending.
+      await waitFor(() =>
+        expect(qc.getQueryState(qk.imageLiveClips([1, 2]))?.status).toBe("error"),
+      );
       const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
-      await waitFor(() => expect(imageApi.liveClips).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(btn.disabled).toBe(false));
       fireEvent.click(btn);
+      const dialog = await screen.findByRole("alertdialog");
+      expect(
+        within(dialog).getByText("Any Live Photo clips beside these will be permanently deleted."),
+      ).toBeDefined();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
       expect(imageCompressApi.start).not.toHaveBeenCalled();
-      expect(screen.queryByRole("alertdialog")).toBeNull();
-      expect(btn.disabled).toBe(true);
+      fireEvent.click(btn);
+      fireEvent.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", {
+          name: /Delete and compress/,
+        }),
+      );
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ keep_original: false, live_photos: "remove_motion" }),
+        ),
+      );
+    });
+
+    it("keeps the Skip fallback after Strip goes off again, and says it switched", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await screen.findByRole("group", { name: "Live Photos" });
+      openSettings();
+      const strip = screen.getByRole("switch", { name: "Strip metadata" });
+      fireEvent.click(strip);
+      await screen.findByText(/Switched to Skip Live Photos/);
+      fireEvent.click(strip);
+      const keep = (await screen.findByRole("button", {
+        name: /Keep the clip/,
+      })) as HTMLButtonElement;
+      expect(keep.disabled).toBe(false);
+      expect(keep.getAttribute("aria-pressed")).toBe("false");
+      expect(
+        screen.getByRole("button", { name: /Skip Live Photos/ }).getAttribute("aria-pressed"),
+      ).toBe("true");
+      expect(screen.getByText(/Switched to Skip Live Photos/)).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ live_photos: "skip", strip_metadata: false }),
+        ),
+      );
     });
 
     it("sends the default choice, and no confirm, when no selected image is a Live Photo", async () => {

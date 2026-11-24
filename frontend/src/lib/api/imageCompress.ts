@@ -7,10 +7,12 @@ import type {
 } from "@/types/imageCompress";
 
 export const imageCompressApi = {
-  estimate: (body: ImageCompressEstimateRequest) =>
+  /** `signal` aborts the request, so a superseded estimate stops costing the server work. */
+  estimate: (body: ImageCompressEstimateRequest, signal?: AbortSignal) =>
     req<ImageCompressEstimateResponse>("/image-compress/estimate", {
       method: "POST",
       body: JSON.stringify(body),
+      signal,
     }),
 
   start: (body: ImageCompressStartRequest) =>
