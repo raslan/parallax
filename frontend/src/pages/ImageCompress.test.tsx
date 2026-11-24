@@ -228,6 +228,20 @@ describe("ImageCompress", () => {
     expect(grow.className).toContain("text-red-400");
   });
 
+  it("shows a flat selection estimate as a plain 0%, not a red +0%", async () => {
+    vi.mocked(imageCompressApi.estimate).mockResolvedValue({
+      samples: [{ id: 1, group: "jpg", size_in: 1, size_out: 1 }],
+      groups: { jpg: { sampled: 3, files: 3, size_in: 3000, size_out: 3000, estimated: true } },
+      budget_exhausted: false,
+    });
+    renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    const badge = await screen.findByText("0%");
+    expect(screen.queryByText("+0%")).toBeNull();
+    expect(badge.className).not.toContain("text-red-400");
+    expect(badge.className).not.toContain("text-green-400");
+  });
+
   it("estimates the library sample when nothing is selected and the selection when something is", async () => {
     renderPage();
     await screen.findByText("a.jpg");

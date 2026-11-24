@@ -727,11 +727,12 @@ export function ImageCompress() {
                     variant="secondary"
                     className={cn(
                       "font-mono text-xs",
-                      selPct > 0 ? "text-green-400 bg-green-400/10" : "text-red-400 bg-red-400/10",
+                      selPct > 0 && "text-green-400 bg-green-400/10",
+                      selPct < 0 && "text-red-400 bg-red-400/10",
                     )}
                   >
                     <TrendingDown className="h-3 w-3 mr-1" />
-                    {selPct > 0 ? `-${selPct}%` : `+${Math.abs(selPct)}%`}
+                    {selPct > 0 ? `-${selPct}%` : selPct < 0 ? `+${Math.abs(selPct)}%` : "0%"}
                   </Badge>
                 </Tip>
               </span>
