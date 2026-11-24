@@ -581,7 +581,7 @@ def test_heic_replace_rolls_back_when_quarantining_fails_after_the_jpg_landed(en
     fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
     before = src.read_bytes()
 
-    def failing_quarantine(row):
+    def failing_quarantine(row, clip=None):
         raise OSError("quarantine disk full")
 
     monkeypatch.setattr(image_replace, "move_to_quarantine", failing_quarantine)

@@ -64,7 +64,12 @@ def replace_original(
                         shutil.move(quarantined_to, src_path)
                         if clip is not None:  # the clip sits beside the photo, under its stem
                             stem = os.path.splitext(quarantined_to)[0]
-                            shutil.move(stem + os.path.splitext(clip.path)[1], clip.path)
+                            try:
+                                shutil.move(stem + os.path.splitext(clip.path)[1], clip.path)
+                            except OSError:
+                                logger.warning(
+                                    "Could not put the clip %s back", clip.path, exc_info=True
+                                )
                     raise
             else:
                 shutil.move(tmp, dest)

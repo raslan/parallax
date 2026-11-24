@@ -214,6 +214,27 @@ def test_a_swap_failure_puts_photo_and_clip_back(env, monkeypatch):
     assert not common.apply_lock.locked()
 
 
+def test_a_failed_clip_move_back_does_not_hide_the_swap_error(env, monkeypatch, caplog):
+    fid, path = env.add("a.jpg")
+    clip = _clip(env)
+    tmp = env.tmp_file()
+    q_clip = str(env.dir / "_quarantine" / "a.mov")
+    real_move = shutil.move
+
+    def failing(a, b, *args, **kw):
+        if str(a) == tmp:
+            raise OSError("disk full")
+        if str(a) == q_clip:
+            raise OSError("clip stuck")
+        return real_move(a, b, *args, **kw)
+
+    monkeypatch.setattr(image_replace.shutil, "move", failing)
+    with caplog.at_level("WARNING"), pytest.raises(OSError, match="disk full"):
+        replace_original(fid, path, tmp, same, True, clip)
+    assert "Could not put the clip" in caplog.text
+    assert open(path, "rb").read() == b"original"
+
+
 def test_a_clip_that_cannot_be_quarantined_leaves_everything_in_place(env, monkeypatch):
     fid, path = env.add("IMG_1.HEIC")
     clip = _clip(env, "IMG_1.MOV")
