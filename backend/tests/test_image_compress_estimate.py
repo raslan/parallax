@@ -1,4 +1,5 @@
 import pytest
+from PIL import Image
 from sqlalchemy.orm import sessionmaker
 
 from app.api import image_compress as api
@@ -162,8 +163,81 @@ def seeded(engine, tmp_path, monkeypatch):
         db.add(row)
         db.commit()
         ids.append(row.id)
+    lib_id = lib.id
     db.close()
-    return ids
+    yield ids
+    db = factory()
+    db.query(ImageFile).filter(ImageFile.library_id == lib_id).delete()
+    db.query(ImageLibrary).filter(ImageLibrary.id == lib_id).delete()
+    db.commit()
+    db.close()
+
+
+def _real_images(tmp_path):
+    jpg, png = tmp_path / "r.jpg", tmp_path / "r.png"
+    Image.effect_noise((64, 48), 40).convert("RGB").save(jpg)
+    Image.new("RGB", (32, 32), (200, 10, 10)).save(png)
+    return jpg, png
+
+
+def test_estimate_real_images_unmocked(tmp_path):
+    jpg, png = _real_images(tmp_path)
+    rows = [(1, str(jpg), jpg.stat().st_size), (2, str(png), png.stat().st_size)]
+    out = run(rows)
+    assert set(out["groups"]) == {"jpg", "png"}
+    assert all(s["size_out"] > 0 for s in out["samples"])
+    assert len(out["samples"]) == 2
+    assert out["groups"]["jpg"]["estimated"] and out["groups"]["png"]["estimated"]
+
+
+def test_real_pixel_cap_skips_without_attempt(tmp_path, monkeypatch):
+    jpg, png = _real_images(tmp_path)  # 64x48 = 3072 px, 32x32 = 1024 px
+    monkeypatch.setattr(est, "MAX_SAMPLE_PIXELS", 2000)
+    calls = []
+    real = est.encode_to_bytes
+    monkeypatch.setattr(est, "encode_to_bytes", lambda *a: calls.append(a[0]) or real(*a))
+    rows = [(1, str(jpg), 10), (2, str(png), 10)]
+    out = run(rows)
+    assert calls == [str(png)]
+    assert out["groups"]["jpg"]["sampled"] == 0 and not out["groups"]["jpg"]["estimated"]
+    assert out["groups"]["png"]["sampled"] == 1
+
+
+def test_route_real_images_unmocked(client, engine, tmp_path, monkeypatch):
+    factory = sessionmaker(bind=engine)
+    monkeypatch.setattr(api, "SessionLocal", factory)
+    jpg, png = _real_images(tmp_path)
+    db = factory()
+    lib = ImageLibrary(name="R", path=str(tmp_path))
+    db.add(lib)
+    db.commit()
+    ids = []
+    for p in (jpg, png):
+        row = ImageFile(
+            library_id=lib.id,
+            path=str(p),
+            filename=p.name,
+            extension=p.suffix,
+            size=p.stat().st_size,
+            status=ImageStatus.SCANNED,
+        )
+        db.add(row)
+        db.commit()
+        ids.append(row.id)
+    lib_id = lib.id
+    db.close()
+    try:
+        r = client.post("/api/image-compress/estimate", json={**BODY, "file_ids": ids})
+        assert r.status_code == 200
+        data = r.json()
+        assert {s["group"] for s in data["samples"]} == {"jpg", "png"}
+        assert all(s["size_out"] > 0 for s in data["samples"])
+    finally:
+        db = factory()
+        db.query(ImageFile).filter(ImageFile.library_id == lib_id).delete()
+        db.query(ImageLibrary).filter(ImageLibrary.id == lib_id).delete()
+        db.commit()
+        db.close()
 
 
 BODY = {"format": "same", "quality": 80, "max_resolution": None, "strip_metadata": False}
