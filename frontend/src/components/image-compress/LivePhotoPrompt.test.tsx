@@ -52,8 +52,30 @@ describe("LivePhotoPrompt", () => {
     expect(screen.getByText(/Not available while Strip metadata is on/)).toBeDefined();
   });
 
+  it("ties the disabled reason, and the option's hint, to the disabled option", () => {
+    setup({ value: "skip", keepClipDisabledReason: "Needs a JPEG result." });
+    const keep = screen.getByRole("button", { name: /Keep the clip/ });
+    const note = document.getElementById(keep.getAttribute("aria-describedby") ?? "");
+    expect(note?.textContent).toContain("Needs a JPEG result.");
+    expect(note?.textContent).toContain("the clip stays beside it, still a Live Photo");
+  });
+
+  it("has no description on keep clip while it is allowed", () => {
+    setup();
+    expect(
+      screen.getByRole("button", { name: /Keep the clip/ }).getAttribute("aria-describedby"),
+    ).toBeNull();
+  });
+
   it("says so when it fell back to skip", () => {
     setup({ value: "skip", keepClipDisabledReason: "Only JPEG results.", fellBack: true });
     expect(screen.getByText(/Switched to Skip Live Photos/)).toBeDefined();
+  });
+
+  it("keeps saying so after the reason is gone, because the choice stays on skip", () => {
+    setup({ value: "skip", keepClipDisabledReason: null, fellBack: true });
+    expect(screen.getByText(/Switched to Skip Live Photos/)).toBeDefined();
+    const keep = screen.getByRole("button", { name: /Keep the clip/ }) as HTMLButtonElement;
+    expect(keep.disabled).toBe(false);
   });
 });

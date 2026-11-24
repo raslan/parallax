@@ -306,11 +306,14 @@ export function ImageCompress() {
   );
   const livePhotos = selectedFiles.filter((f) => clips[f.id]);
   const keepClipAllowed = livePhotos.every((f) => liveKeepClipAllowed(f.extension, format, strip));
+  const needsJpeg = livePhotos.some((f) => !liveKeepClipAllowed(f.extension, format, false));
   const keepClipReason = keepClipAllowed
     ? null
-    : strip
-      ? "Keeping the clip is not possible while Strip metadata is on, because the photo would no longer match its clip."
-      : "Keeping the clip needs a JPEG result. WebP and PNG photos no longer match their clip.";
+    : strip && needsJpeg
+      ? "Keeping the clip is not possible while Strip metadata is on, and it needs a JPEG result because WebP and PNG photos no longer match their clip."
+      : strip
+        ? "Keeping the clip is not possible while Strip metadata is on, because the photo would no longer match its clip."
+        : "Keeping the clip needs a JPEG result. WebP and PNG photos no longer match their clip.";
   const liveChoice: ImageCompressLivePhotos =
     livePref === "keep_clip" && !keepClipAllowed ? "skip" : livePref;
   // A stale choice never rides along when no selected image is a Live Photo.
@@ -536,6 +539,7 @@ export function ImageCompress() {
                       badge={
                         badge && (
                           <span
+                            data-testid="savings-badge"
                             className={cn(
                               "text-3xs font-semibold px-1.5 py-0.5 rounded bg-black/60 font-mono",
                               TONE_CLASS[badge.tone],

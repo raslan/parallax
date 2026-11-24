@@ -46,6 +46,7 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 import { api, compressApi, imageApi, imageCompressApi } from "@/lib/api";
 import { ImageCompress } from "./ImageCompress";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 const img = (id: number, name: string, extension: string, size: number, w = 4000, h = 3000) => ({
   id,
@@ -72,12 +73,18 @@ function mockImages(items: ReturnType<typeof img>[]) {
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return { qc, ...renderUi(qc) };
+}
+
+function renderUi(qc: QueryClient) {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-        <ConfirmProvider>
-          <ImageCompress />
-        </ConfirmProvider>
+        <TooltipProvider>
+          <ConfirmProvider>
+            <ImageCompress />
+          </ConfirmProvider>
+        </TooltipProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -174,7 +181,7 @@ describe("ImageCompress", () => {
     expect(await screen.findByText(/2 of the selected images will be saved as JPEG/)).toBeDefined();
     openSettings();
     fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
-    expect(screen.getByText(/3? ?of the selected images will be saved as WebP/)).toBeDefined();
+    expect(screen.getByText("2 of the selected images will be saved as WebP")).toBeDefined();
   });
 
   it("offers the smart selections for the format, the cap and big files", async () => {
@@ -202,7 +209,7 @@ describe("ImageCompress", () => {
     );
     renderPage();
     await screen.findByText("a.jpg");
-    expect(screen.queryByText(/%$/)).toBeNull();
+    expect(screen.queryAllByTestId("savings-badge")).toHaveLength(0);
     await waitFor(() => expect(imageCompressApi.estimate).toHaveBeenCalled());
     resolve({
       samples: Array.from({ length: 6 }, (_, i) => ({
@@ -215,6 +222,7 @@ describe("ImageCompress", () => {
       budget_exhausted: false,
     });
     const good = await screen.findByText("-50%");
+    expect(screen.getAllByTestId("savings-badge")).toHaveLength(2);
     expect(good.className).toContain("text-green-400");
     const grow = screen.getByText("+30%");
     expect(grow.className).toContain("text-red-400");
@@ -342,6 +350,18 @@ describe("ImageCompress", () => {
       })) as HTMLButtonElement;
       expect(keep.disabled).toBe(true);
       expect(screen.getByText(/needs a JPEG result/)).toBeDefined();
+    });
+
+    it("gives both reasons in one sentence when Strip is on and the result is WebP", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await screen.findByRole("group", { name: "Live Photos" });
+      openSettings();
+      fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
+      fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
+      const keep = await screen.findByRole("button", { name: /Keep the clip/ });
+      const note = document.getElementById(keep.getAttribute("aria-describedby") ?? "");
+      expect(note?.textContent).toMatch(/Strip metadata is on, and it needs a JPEG result/);
     });
 
     it("asks exactly one confirmation to remove the motion without keeping originals", async () => {
