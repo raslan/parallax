@@ -56,6 +56,21 @@ def _set_job(job_id: int, **fields) -> None:
         db.close()
 
 
+_NAME_TAKEN = "a file with that name already exists"
+
+
+class _NameTaken(RuntimeError):
+    """A Live Photo's result would need a renamed stem; the swap is refused untouched."""
+
+
+def _progress(job_id: int, **fields) -> None:
+    """A progress write must never lose the batch record: log and carry on."""
+    try:
+        _set_job(job_id, **fields)
+    except Exception:
+        logger.warning("could not write progress for job %s", job_id, exc_info=True)
+
+
 def _same_stem(a: str, b: str) -> bool:
     return os.path.splitext(a)[0] == os.path.splitext(b)[0]
 
@@ -93,7 +108,7 @@ def _compress_one(
             return result
         if not _same_stem(image_compress_plan.result_path(src.path, fmt), src.path):
             # A renamed stem would cut the photo off from its clip.
-            result["skipped"] = "a file with that name already exists"
+            result["skipped"] = _NAME_TAKEN
             return result
 
     ext = image_compress_plan.output_extension(src.path, fmt)
@@ -105,13 +120,17 @@ def _compress_one(
         if size_out <= 0:
             raise RuntimeError("the written file is empty")
         move_clip = clip if live_photos == "remove_motion" else None
+        paired = clip is not None  # keep_clip / remove_motion: the stem must not change
+
+        def choose_dest(p: str) -> str:
+            # Runs under the apply lock, so the name cannot change after this check.
+            dest = image_compress_plan.result_path(p, fmt)
+            if paired and not _same_stem(dest, p):
+                raise _NameTaken(_NAME_TAKEN)
+            return dest
+
         final = image_replace.replace_original(
-            src.id,
-            src.path,
-            tmp,
-            lambda p: image_compress_plan.result_path(p, fmt),
-            keep_original,
-            move_clip,
+            src.id, src.path, tmp, choose_dest, keep_original, move_clip
         )
         result["output"] = final
         if move_clip is not None:
@@ -121,7 +140,7 @@ def _compress_one(
                 result["clip"] = "quarantined" if keep_original else "deleted"
         with contextlib.suppress(Exception):
             stats.note_bytes(job_id, size_in, size_out, 0)
-    except UnsupportedImage as exc:
+    except (UnsupportedImage, _NameTaken) as exc:
         result["skipped"] = str(exc)
     except Exception as exc:
         logger.warning("compress of %s failed", src.path, exc_info=True)
@@ -173,7 +192,7 @@ def run_image_compress_job(
                 if should_cancel(job_id):
                     cancelled = True
                     break
-                _set_job(job_id, current_file=os.path.basename(s.path))
+                _progress(job_id, current_file=os.path.basename(s.path))
                 results.append(
                     _compress_one(
                         s,
@@ -187,7 +206,7 @@ def run_image_compress_job(
                         live_photos,
                     )
                 )
-                _set_job(
+                _progress(
                     job_id,
                     processed_files=len(results),
                     progress=min(len(results) / len(sources) * 100.0, 99.0),

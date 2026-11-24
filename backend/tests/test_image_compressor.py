@@ -283,3 +283,46 @@ def test_a_failed_photo_swap_leaves_the_clip_where_it_was(env, monkeypatch):
     assert job.status == JobStatus.FAILED and c.exists() and p.exists()
     assert _results(job)[0]["clip"] is None
     _no_temp(env.dir)
+
+
+def test_a_failing_progress_write_keeps_the_batch_record(env, monkeypatch):
+    fid, p = env.add("a.jpg")
+    real = image_compressor._set_job
+
+    def flaky(job_id, **fields):
+        if "processed_files" in fields and "status" not in fields:
+            raise RuntimeError("database is locked")
+        return real(job_id, **fields)
+
+    monkeypatch.setattr(image_compressor, "_set_job", flaky)
+    job = env.run([fid])
+    assert job.status == JobStatus.COMPLETED
+    assert _results(job)[0]["output"] == str(p)
+    assert (env.dir / "_quarantine" / "a.jpg").exists()
+    assert env.applied
+
+
+def test_the_name_taking_between_check_and_swap_refuses_the_swap(env, monkeypatch):
+    fid, p = env.add("a.png", fmt="PNG")
+    c = env.clip(p)
+    before = p.read_bytes()
+    plan = image_compressor.image_compress_plan
+    real, calls = plan.result_path, []
+
+    def racing(path, fmt, *a):
+        out = real(path, fmt, *a)
+        calls.append(out)
+        if len(calls) == 1:  # the cheap pre-check passed; now the name gets taken
+            (env.dir / "a.jpg").write_bytes(b"neighbour")
+        return out
+
+    monkeypatch.setattr(plan, "result_path", racing)
+    job = env.run([fid], fmt="jpeg", live="keep_clip")
+    res = _results(job)[0]
+    assert len(calls) >= 2
+    assert res["output"] is None and res["skipped"] == "a file with that name already exists"
+    assert p.read_bytes() == before and c.exists()
+    assert (env.dir / "a.jpg").read_bytes() == b"neighbour"
+    assert not (env.dir / "a_1.jpg").exists() and not (env.dir / "_quarantine").exists()
+    assert env.row(fid)[1] != ImageStatus.QUARANTINED
+    _no_temp(env.dir)
