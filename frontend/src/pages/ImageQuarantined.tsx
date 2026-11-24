@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { GridSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { LiveBadge } from "@/components/LiveBadge";
 import { imageApi, qk } from "@/lib/api";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { countGoingClips, liveClipConfirmNote } from "@/lib/liveClips";
@@ -194,15 +194,7 @@ function LibraryGroup({
                       <p className="text-sm truncate" title={img.path}>
                         {img.filename}
                       </p>
-                      {img.id in liveClips && (
-                        <Badge
-                          variant="secondary"
-                          title="Live Photo"
-                          className="shrink-0 px-1.5 py-0 text-3xs tracking-wide"
-                        >
-                          LIVE
-                        </Badge>
-                      )}
+                      {img.id in liveClips && <LiveBadge className="shrink-0" />}
                     </div>
                     <p className="text-xs text-muted-foreground font-mono truncate mt-0.5">
                       {img.path}

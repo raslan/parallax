@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
 import { imageApi } from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
+import { LiveBadge } from "@/components/LiveBadge";
 import { cn } from "@/lib/utils";
 
 /**
@@ -49,15 +49,7 @@ export function ImageThumbnail({
           <ImageOff className={iconClassName} />
         </div>
       )}
-      {live && (
-        <Badge
-          variant="secondary"
-          title="Live Photo"
-          className="absolute top-1.5 right-1.5 px-1.5 py-0 text-3xs tracking-wide"
-        >
-          LIVE
-        </Badge>
-      )}
+      {live && <LiveBadge className="absolute top-1.5 right-1.5" />}
     </>
   );
 }

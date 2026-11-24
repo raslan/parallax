@@ -37,8 +37,10 @@ describe("useLiveClips", () => {
 
   it("stays empty and not ready on error", async () => {
     liveClips.mockRejectedValue(new Error("boom"));
-    const { result } = setup([1]);
+    const { result, client } = setup([1]);
     await waitFor(() => expect(liveClips).toHaveBeenCalled());
+    // The rejection settles after the call; wait for the query to reach error.
+    await waitFor(() => expect(client.getQueryCache().getAll()[0]?.state.status).toBe("error"));
     expect(result.current).toEqual({ clips: {}, ready: false });
   });
 
@@ -64,14 +66,39 @@ describe("useLiveClips", () => {
     expect(result.current.clips).toEqual({ 2: clip });
   });
 
-  it("requests in chunks of at most 500 ids", async () => {
+  it("requests per id range of 500, never more than 500 ids", async () => {
     liveClips.mockImplementation(async (ids) => ({
       clips: Object.fromEntries(ids.filter((i) => i % 600 === 0).map((i) => [i, clip])),
     }));
     const ids = Array.from({ length: 1201 }, (_, i) => i + 1);
     const { result } = setup(ids);
     await waitFor(() => expect(Object.keys(result.current.clips)).toEqual(["600", "1200"]));
-    expect(liveClips.mock.calls.map(([c]) => c.length)).toEqual([500, 500, 201]);
+    // Ranges 0-499 (1..499), 500-999 and 1000-1499 (1000..1201).
+    expect(liveClips.mock.calls.map(([c]) => c.length)).toEqual([499, 500, 202]);
+  });
+
+  it("dedupes repeated ids", async () => {
+    liveClips.mockResolvedValue({ clips: {} });
+    const { result } = setup([2, 1, 2, 1]);
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(liveClips.mock.calls).toEqual([[[1, 2]]]);
+  });
+
+  it("refetches only the range of an added id", async () => {
+    liveClips.mockResolvedValue({ clips: {} });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result, rerender } = renderHook(({ ids }) => useLiveClips(ids), {
+      wrapper,
+      initialProps: { ids: [1, 2, 600, 601] },
+    });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(liveClips).toHaveBeenCalledTimes(2);
+    rerender({ ids: [1, 2, 3, 600, 601] });
+    await waitFor(() => expect(liveClips).toHaveBeenCalledTimes(3));
+    expect(liveClips.mock.calls[2]).toEqual([[1, 2, 3]]);
   });
 });
 
