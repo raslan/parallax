@@ -288,6 +288,87 @@ def test_a_clip_that_could_not_be_deleted_is_reported_truthfully(env, monkeypatc
     assert _results(job)[0]["output"] == str(p) and _results(job)[0]["clip"] == "delete failed"
 
 
+def test_a_clip_that_left_is_credited_on_the_removal_side(env):
+    fid, p = env.add("a.jpg")
+    env.clip(p)
+    before = p.stat().st_size
+    env.run([fid], live="remove_motion", keep=True)
+    _, b_in, b_out, _ = env.credits[0]
+    assert b_in == before + 4 and b_out == p.stat().st_size
+    # restoring from Quarantined refunds the original plus its clip, so the clip nets to zero
+    refund = before + 4
+    assert b_in - refund == 0 and b_out == p.stat().st_size
+
+
+def test_a_deleted_clip_is_credited_too(env):
+    fid, p = env.add("a.jpg")
+    env.clip(p)
+    before = p.stat().st_size
+    env.run([fid], live="remove_motion", keep=False)
+    assert env.credits[0][1] == before + 4
+
+
+def test_a_clip_that_stayed_adds_nothing(env, monkeypatch):
+    # shared clip, kept clip and skipped Live Photo: the photo's bytes only
+    fid, p = env.add("a.jpg")
+    env.clip(p, shared=True)
+    before = p.stat().st_size
+    env.run([fid], live="remove_motion", keep=False)
+    fid2, p2 = env.add("b.jpg")
+    env.clip(p2)
+    before2 = p2.stat().st_size
+    env.run([fid2], live="keep_clip")
+    assert [c[1] for c in env.credits] == [before, before2]
+    # a clip that could not be deleted
+    fid3, p3 = env.add("c.jpg")
+    c3 = env.clip(p3)
+    before3 = p3.stat().st_size
+    real_remove = os.remove
+
+    def failing(path, *a, **kw):
+        if str(path) == str(c3):
+            raise OSError("read-only")
+        return real_remove(path, *a, **kw)
+
+    monkeypatch.setattr(image_replace.os, "remove", failing)
+    env.run([fid3], live="remove_motion", keep=False)
+    assert env.credits[-1][1] == before3
+
+
+def test_an_encode_error_is_an_error_and_all_failing_is_failed(env, monkeypatch):
+    a, ap = env.add("a.jpg")
+    before = ap.read_bytes()
+
+    def full(*args, **kw):
+        raise image_compress_io.EncodeError("could not encode image: OSError")
+
+    monkeypatch.setattr(image_compressor.image_compress_io, "encode_image", full)
+    job = env.run([a])
+    res = _results(job)[0]
+    assert job.status == JobStatus.FAILED
+    assert res["error"] and res["skipped"] is None
+    assert ap.read_bytes() == before
+    _no_temp(env.dir)
+
+
+def test_a_written_file_with_wrong_dimensions_is_an_error(env, monkeypatch):
+    a, ap = env.add("a.jpg")
+    before = ap.read_bytes()
+    real = image_compress_io.encode_image
+
+    def lying(*args, **kw):
+        real(*args, **kw)
+        return (1, 1)
+
+    monkeypatch.setattr(image_compressor.image_compress_io, "encode_image", lying)
+    job = env.run([a])
+    res = _results(job)[0]
+    assert job.status == JobStatus.FAILED
+    assert "dimensions" in res["error"] and res["output"] is None
+    assert ap.read_bytes() == before and not env.credits
+    _no_temp(env.dir)
+
+
 @pytest.mark.parametrize(
     ("fmt", "strip"), [("jpeg", True), ("webp", False), ("png", False), ("same", True)]
 )

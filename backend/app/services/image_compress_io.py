@@ -18,6 +18,14 @@ from PIL import Image
 from app.services.image_compress_plan import capped_size
 from app.services.upscale_image_io import LoadedImage, UnsupportedImage, load_image
 
+
+class EncodeError(Exception):
+    """Building or writing the result failed (a full disk, an encoder fault): an error, not a skip.
+
+    Unreadable, unsupported or animated inputs stay `UnsupportedImage`.
+    """
+
+
 _PIL_FORMAT = {"jpeg": "JPEG", "webp": "WEBP", "png": "PNG"}
 
 
@@ -79,7 +87,7 @@ def _encode(
                 os.remove(dest)
         if isinstance(exc, UnsupportedImage):
             raise
-        raise UnsupportedImage("could not encode image") from exc
+        raise EncodeError(f"could not encode image: {type(exc).__name__}") from exc
     return img.size
 
 
@@ -93,8 +101,8 @@ def encode_image(
 ) -> tuple[int, int]:
     """Write the compressed image to `tmp` and return its (w, h).
 
-    Raises `UnsupportedImage` when the file can't be read or encoded, or `fmt` is unknown; any
-    partial file at `tmp` is removed first (best effort, an `OSError` is ignored).
+    Raises `UnsupportedImage` when the file can't be read or `fmt` is unknown, and `EncodeError`
+    when writing fails; any partial file at `tmp` is removed first (best effort).
     """
     return _encode(src_path, tmp, fmt, quality, max_resolution, strip_metadata)
 

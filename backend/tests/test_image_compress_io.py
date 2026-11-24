@@ -209,9 +209,11 @@ def test_failed_encode_removes_the_partial_file(tmp_path, monkeypatch):
         raise OSError("disk full")
 
     monkeypatch.setattr(Image.Image, "save", failing_save)
-    with pytest.raises(UnsupportedImage, match="could not encode"):
+    with pytest.raises(cio.EncodeError, match="could not encode"):
         cio.encode_image(str(src), str(out), "jpeg", 80, None, False)
     assert not out.exists()
+    with pytest.raises(cio.EncodeError):
+        cio.encode_to_bytes(str(src), "jpeg", 80, None, False)
 
 
 def test_resize_with_alpha_resizes_the_alpha_plane_too(tmp_path):

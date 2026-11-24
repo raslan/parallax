@@ -8,6 +8,7 @@ from app.api import image_compress as api
 from app.models.image import ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.services import image_compress_estimate as est
+from app.services.image_compress_io import EncodeError
 from app.services.upscale_image_io import UnsupportedImage
 
 
@@ -75,6 +76,16 @@ def test_large_group_needs_three_usable_samples(monkeypatch):
     g = out["groups"]["jpg"]
     assert g["sampled"] == 2
     assert g["estimated"] is False
+
+
+def test_encode_error_is_not_a_usable_sample(monkeypatch):
+    def encode(path, *a):
+        raise EncodeError("could not encode image")
+
+    monkeypatch.setattr(est, "encode_to_bytes", encode)
+    monkeypatch.setattr(est, "_pixels", lambda path: None)
+    g = run(rows_of("png", [1, 2]))["groups"]["png"]
+    assert (g["sampled"], g["estimated"]) == (0, False)
 
 
 def test_failing_encode_is_not_a_usable_sample(monkeypatch):

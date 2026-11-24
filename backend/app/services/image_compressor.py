@@ -11,6 +11,8 @@ import logging
 import os
 from dataclasses import dataclass
 
+from PIL import Image
+
 from app.database import SessionLocal
 from app.models.image import ImageFile, ImageStatus
 from app.models.job import Job, JobStatus
@@ -115,10 +117,15 @@ def _compress_one(
     tmp = temp_sibling_path(src.path, ext, "compressing")
     try:
         size_in = os.path.getsize(src.path)
-        image_compress_io.encode_image(src.path, tmp, fmt, quality, max_resolution, strip_metadata)
+        dims = image_compress_io.encode_image(
+            src.path, tmp, fmt, quality, max_resolution, strip_metadata
+        )
         size_out = os.path.getsize(tmp)
         if size_out <= 0:
             raise RuntimeError("the written file is empty")
+        with Image.open(tmp) as check:  # the written file must be the size the encoder reported
+            if check.size != tuple(dims):
+                raise RuntimeError("written file has the wrong dimensions")
         move_clip = clip if live_photos == "remove_motion" else None
         paired = clip is not None  # keep_clip / remove_motion: the stem must not change
 
@@ -140,8 +147,10 @@ def _compress_one(
                 result["clip"] = "quarantined"
             else:  # the helper only logs a failed delete, so look at the disk
                 result["clip"] = "delete failed" if os.path.exists(move_clip.path) else "deleted"
+        # A clip that really left the library is refunded on restore, so count it going out.
+        clip_left = move_clip is not None and result.get("clip") in ("quarantined", "deleted")
         with contextlib.suppress(Exception):
-            stats.note_bytes(job_id, size_in, size_out, 0)
+            stats.note_bytes(job_id, size_in + (move_clip.size if clip_left else 0), size_out, 0)
     except (UnsupportedImage, _NameTaken) as exc:
         result["skipped"] = str(exc)
     except Exception as exc:
