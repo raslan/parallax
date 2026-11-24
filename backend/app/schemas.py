@@ -662,3 +662,41 @@ class ImageCompressEstimateResponse(BaseModel):
     samples: list[ImageCompressSample]
     groups: dict[str, ImageCompressGroupEstimate]
     budget_exhausted: bool = Field(description="True when sampling stopped at the time budget.")
+
+
+class ImageCompressStartRequest(BaseModel):
+    file_ids: list[int] = Field(
+        description="Images to compress; all in one library, must not be empty."
+    )
+    format: Literal["same", "jpeg", "webp", "png"] = Field(
+        description="Output format; `same` keeps JPEG, WebP and PNG as they are."
+    )
+    quality: int = Field(ge=1, le=100, description="Encoder quality, 1 to 100.")
+    max_resolution: int | None = Field(
+        None, ge=1, description="Cap on the short side in pixels, or null for no cap."
+    )
+    strip_metadata: bool = Field(
+        False, description="Drop EXIF and XMP, keeping the colour profile."
+    )
+    keep_original: bool = Field(
+        True, description="Keep the original in the originals folder instead of deleting it."
+    )
+    live_photos: Literal["keep_clip", "skip", "remove_motion"] = Field(
+        "keep_clip",
+        description=(
+            "What to do with a Live Photo: keep its clip (needs a JPEG result with metadata "
+            "kept), skip the photo, or remove the motion part."
+        ),
+    )
+
+
+class ImageCompressSkipped(BaseModel):
+    id: int = Field(description="Image ID that will not be compressed.")
+    reason: str = Field(description="Plain-English reason it was left out.")
+
+
+class ImageCompressStartResponse(BaseModel):
+    job_id: int = Field(description="The queued compress job.")
+    skipped: list[ImageCompressSkipped] = Field(
+        description="Images left out before the job started."
+    )
