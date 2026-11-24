@@ -4,6 +4,7 @@ Used by the Images API (quarantine / delete) and by image Upscale's "replace ori
 file move and the row bookkeeping live in one place. Callers own the DB commit and any stats.
 """
 
+import logging
 import os
 import shutil
 
@@ -12,6 +13,8 @@ from sqlalchemy.orm import Session
 from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.services import image_scanner
 from app.services.live_photo import ClipInfo
+
+logger = logging.getLogger(__name__)
 
 
 def _free_name(directory: str, filename: str, image_id: int) -> str:
@@ -41,6 +44,26 @@ def _free_stem(directory: str, stem: str, exts: tuple[str, ...], image_id: int) 
     return candidate
 
 
+def _move_pair(
+    photo_src: str, photo_dest: str, clip_src: str | None, clip_dest: str | None
+) -> None:
+    """Move the photo, then its clip; if the clip move fails put the photo back and re-raise.
+
+    A failing put-back is logged and never replaces the original error.
+    """
+    shutil.move(photo_src, photo_dest)
+    if clip_src is None or clip_dest is None:
+        return
+    try:
+        shutil.move(clip_src, clip_dest)
+    except Exception:
+        try:
+            shutil.move(photo_dest, photo_src)
+        except Exception:
+            logger.exception("Could not put %s back after its clip failed to move", photo_src)
+        raise
+
+
 def move_to_quarantine(f: ImageFile, clip: ClipInfo | None = None) -> str:
     """Move the file into `<its folder>/_quarantine/` and mark the row quarantined.
 
@@ -59,14 +82,10 @@ def move_to_quarantine(f: ImageFile, clip: ClipInfo | None = None) -> str:
         dest = os.path.join(q_dir, stem + ext)
     else:
         dest = os.path.join(q_dir, _free_name(q_dir, os.path.basename(f.path), f.id))
-    old_path = f.path
-    shutil.move(old_path, dest)
     if moving_clip:
-        try:
-            shutil.move(clip.path, os.path.join(q_dir, stem + clip_ext))
-        except Exception:
-            shutil.move(dest, old_path)
-            raise
+        _move_pair(f.path, dest, clip.path, os.path.join(q_dir, stem + clip_ext))
+    else:
+        _move_pair(f.path, dest, None, None)
     f.path = dest
     f.status = ImageStatus.QUARANTINED
     return dest
@@ -90,14 +109,7 @@ def restore_from_quarantine(f: ImageFile, clip: ClipInfo | None = None) -> tuple
     for target in targets:
         if os.path.exists(target):
             raise RestoreConflict(os.path.basename(target))
-    old_path = f.path
-    shutil.move(old_path, dest)
-    if clip is not None:
-        try:
-            shutil.move(clip.path, clip_dest)
-        except Exception:
-            shutil.move(dest, old_path)
-            raise
+    _move_pair(f.path, dest, clip.path if clip is not None else None, clip_dest if clip else None)
     f.path = dest
     f.status = ImageStatus.SCANNED
     return dest, clip.size if clip is not None else 0

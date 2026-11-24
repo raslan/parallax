@@ -179,3 +179,80 @@ def test_delete_leaves_shared_clip(db, row, tmp_path):
 def test_delete_without_clip_or_photo(db, row, tmp_path):
     os.remove(row.path)
     assert iq.delete_image_files(row, None) == 0
+
+
+def _fail_move_of(monkeypatch, *names):
+    """Make shutil.move raise OSError when the source's basename is one of `names`."""
+    real_move = shutil.move
+
+    def flaky(src, dst):
+        if os.path.basename(str(src)) in names:
+            raise OSError(f"boom {os.path.basename(str(src))}")
+        return real_move(src, dst)
+
+    monkeypatch.setattr(shutil, "move", flaky)
+
+
+def test_failing_rollback_does_not_mask_the_original_error(db, row, tmp_path, monkeypatch, caplog):
+    clip = _clip(tmp_path / "a.mov")
+    real_move = shutil.move
+
+    def flaky(src, dst):
+        if str(src) == clip.path:
+            raise OSError("clip boom")
+        if os.path.dirname(str(src)).endswith("_quarantine"):  # the put-back of the photo
+            raise OSError("rollback boom")
+        return real_move(src, dst)
+
+    monkeypatch.setattr(shutil, "move", flaky)
+    with pytest.raises(OSError, match="clip boom"):
+        iq.move_to_quarantine(row, clip)
+    assert "Could not put" in caplog.text
+
+
+def test_restore_puts_photo_back_when_the_clip_move_fails(db, row, tmp_path, monkeypatch):
+    _clip(tmp_path / "a.mov")
+    iq.move_to_quarantine(row, ClipInfo(str(tmp_path / "a.mov"), 4, False))
+    q_clip = ClipInfo(str(tmp_path / "_quarantine" / "a.mov"), 4, False)
+    quarantined_path = row.path
+    _fail_move_of(monkeypatch, "a.mov")
+    with pytest.raises(OSError, match="boom a.mov"):
+        iq.restore_from_quarantine(row, q_clip)
+    assert (tmp_path / "_quarantine" / "a.jpg").exists()
+    assert (tmp_path / "_quarantine" / "a.mov").exists()
+    assert not (tmp_path / "a.jpg").exists()
+    assert row.path == quarantined_path and row.status == ImageStatus.QUARANTINED
+
+
+def test_case_differing_stem_round_trips(db, row, tmp_path):
+    photo = tmp_path / "IMG_1.HEIC"
+    photo.write_bytes(b"heic")
+    row.path, row.filename = str(photo), "IMG_1.HEIC"
+    (tmp_path / "a.jpg").unlink()
+    clip = _clip(tmp_path / "img_1.MOV")
+    iq.move_to_quarantine(row, clip)
+    q = tmp_path / "_quarantine"
+    assert sorted(os.listdir(q)) == ["IMG_1.HEIC", "IMG_1.MOV"]
+    _, clip_bytes = iq.restore_from_quarantine(row, ClipInfo(str(q / "IMG_1.MOV"), 4, False))
+    assert clip_bytes == 4
+    assert sorted(p for p in os.listdir(tmp_path) if p != "_quarantine") == [
+        "IMG_1.HEIC",
+        "IMG_1.MOV",
+    ]
+
+
+def test_quarantine_with_a_clip_that_vanished_puts_the_photo_back(db, row, tmp_path):
+    ghost = ClipInfo(str(tmp_path / "a.mov"), 4, False)  # never created
+    with pytest.raises(OSError):
+        iq.move_to_quarantine(row, ghost)
+    assert (tmp_path / "a.jpg").read_bytes() == b"orig"
+    assert row.path == str(tmp_path / "a.jpg") and row.status != ImageStatus.QUARANTINED
+
+
+def test_restore_with_a_clip_that_vanished_puts_the_photo_back(db, row, tmp_path):
+    iq.move_to_quarantine(row)
+    ghost = ClipInfo(str(tmp_path / "_quarantine" / "a.mov"), 4, False)
+    with pytest.raises(OSError):
+        iq.restore_from_quarantine(row, ghost)
+    assert (tmp_path / "_quarantine" / "a.jpg").exists() and not (tmp_path / "a.jpg").exists()
+    assert row.status == ImageStatus.QUARANTINED
