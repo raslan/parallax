@@ -62,6 +62,12 @@ describe("ImageCompressPanel", () => {
     expect(screen.getByText(/_quarantine\//)).toBeDefined();
   });
 
+  it("says Restore only works when the new file has a different name", () => {
+    setup();
+    expect(screen.getByText(/different name/)).toBeDefined();
+    expect(screen.getByText(/Restore will not overwrite it/)).toBeDefined();
+  });
+
   it("summarises the settings on the trigger bar", () => {
     setup({ format: "jpeg", maxResolution: "1080p" });
     expect(screen.getByText("JPEG")).toBeDefined();

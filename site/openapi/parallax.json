@@ -9724,7 +9724,7 @@
           "strip_metadata": {
             "type": "boolean",
             "title": "Strip Metadata",
-            "description": "Drop EXIF and XMP, keeping the colour profile.",
+            "description": "Drop EXIF, keeping the colour profile. XMP is never kept.",
             "default": false
           }
         },
@@ -9873,13 +9873,13 @@
           "strip_metadata": {
             "type": "boolean",
             "title": "Strip Metadata",
-            "description": "Drop EXIF and XMP, keeping the colour profile.",
+            "description": "Drop EXIF, keeping the colour profile. XMP is never kept.",
             "default": false
           },
           "keep_original": {
             "type": "boolean",
             "title": "Keep Original",
-            "description": "Move the original to `_quarantine/` (restorable from Quarantined) instead of overwriting it.",
+            "description": "Move the original to `_quarantine/` instead of overwriting it. It can be restored from Quarantined when the new file has a different name (for example HEIC to JPEG). If the new file keeps the original's name, rename or delete it first, because Restore will not overwrite it.",
             "default": true
           },
           "live_photos": {

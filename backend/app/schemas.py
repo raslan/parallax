@@ -639,7 +639,7 @@ class ImageCompressEstimateRequest(BaseModel):
         None, ge=1, description="Cap on the short side in pixels, or null for no cap."
     )
     strip_metadata: bool = Field(
-        False, description="Drop EXIF and XMP, keeping the colour profile."
+        False, description="Drop EXIF, keeping the colour profile. XMP is never kept."
     )
 
 
@@ -676,13 +676,15 @@ class ImageCompressStartRequest(BaseModel):
         None, ge=1, description="Cap on the short side in pixels, or null for no cap."
     )
     strip_metadata: bool = Field(
-        False, description="Drop EXIF and XMP, keeping the colour profile."
+        False, description="Drop EXIF, keeping the colour profile. XMP is never kept."
     )
     keep_original: bool = Field(
         True,
         description=(
-            "Move the original to `_quarantine/` (restorable from Quarantined) "
-            "instead of overwriting it."
+            "Move the original to `_quarantine/` instead of overwriting it. It can be "
+            "restored from Quarantined when the new file has a different name (for example "
+            "HEIC to JPEG). If the new file keeps the original's name, rename or delete it "
+            "first, because Restore will not overwrite it."
         ),
     )
     live_photos: Literal["keep_clip", "skip", "remove_motion"] = Field(

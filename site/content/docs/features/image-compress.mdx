@@ -29,13 +29,13 @@ The page shows a savings preview before you start, so you can try different sett
 
 **Max resolution** is optional. If you pick 1080p, any picture whose shorter side is bigger than that is scaled down to fit, and smaller pictures are left alone. Tall phone photos are handled correctly too. Leave it on **Original** to only reduce file size.
 
-**Strip metadata** is off by default. Turn it on to remove the camera details and the location from the picture (EXIF and GPS). The colour profile is kept, because it affects how colours look and has nothing to do with privacy. Pictures are also turned the right way up before saving, so a stripped picture is not shown sideways.
+**Strip metadata** is off by default. Turn it on to remove the camera details and the location from the picture (EXIF and GPS). XMP data such as star ratings and edit history is never kept. The colour profile is kept, because it affects how colours look and has nothing to do with privacy. Pictures are also turned the right way up before saving, so a stripped picture is not shown sideways.
 
 ## Keep originals
 
 **Keep originals** is the switch next to the library picker. It is on by default.
 
-- **On:** the original is moved to a `_quarantine` folder and the new picture takes its place. You can bring the original back any time from **Images → Quarantined**, see [Quarantined images](/docs/features/originals#quarantined-images). This is different from video Compress, which uses `_originals`. Pictures have no Originals page.
+- **On:** the original is moved to a `_quarantine` folder and the new picture takes its place. You can restore the original from **Images → Quarantined** when the new picture has a different name, for example when HEIC becomes JPEG. If the new picture keeps the original's name (JPEG to JPEG, or **Same format**), rename or delete it first, because Restore never overwrites a file. See [Quarantined images](/docs/features/originals#quarantined-images). This is different from video Compress, which uses `_originals`. Pictures have no Originals page.
 - **Off:** the original is replaced and cannot be recovered.
 
 If a different picture already has the new name (for example `IMG_1.HEIC` next to an unrelated `IMG_1.jpg`), the new picture is called `IMG_1_1.jpg` instead. Nothing is ever overwritten by accident. The new picture keeps the original's dates and permissions.
