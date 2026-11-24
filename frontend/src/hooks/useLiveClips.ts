@@ -13,6 +13,8 @@ export function useLiveClips(ids: number[]): {
   clips: Record<number, LiveClip>;
   /** Every chunk answered successfully; false while loading or after a failure. */
   ready: boolean;
+  /** No chunk is still loading: each one either answered or failed. */
+  settled: boolean;
 } {
   // Bucket by id range, not position, so adding or removing one id only
   // changes the one chunk it falls in. A range of CHUNK ids holds at most CHUNK
@@ -36,6 +38,7 @@ export function useLiveClips(ids: number[]): {
         LiveClip
       >,
       ready: results.every((r) => r.isSuccess),
+      settled: results.every((r) => !r.isPending),
     }),
   });
 }
