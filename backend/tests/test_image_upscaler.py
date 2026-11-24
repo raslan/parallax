@@ -13,7 +13,7 @@ from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.models.stats import StatEvent
-from app.services import common, stats, upscale_plan
+from app.services import common, image_replace, stats, upscale_plan
 from app.services import image_upscaler as up
 from app.services import upscale_runtime as runtime
 from app.services.upscale_models import get_tier
@@ -89,6 +89,7 @@ def test_upscale_array_counts_tiles_and_cancels():
 def env(engine, tmp_path, monkeypatch):
     Session = sessionmaker(bind=engine)
     monkeypatch.setattr(up, "SessionLocal", Session)
+    monkeypatch.setattr(image_replace, "SessionLocal", Session)
     monkeypatch.setattr(stats, "SessionLocal", Session)
     monkeypatch.setattr(runtime, "run_tile", fake_tile)
     monkeypatch.setattr(runtime, "choose_device", lambda force_cpu: "cpu")
@@ -583,7 +584,7 @@ def test_heic_replace_rolls_back_when_quarantining_fails_after_the_jpg_landed(en
     def failing_quarantine(row):
         raise OSError("quarantine disk full")
 
-    monkeypatch.setattr(up, "move_to_quarantine", failing_quarantine)
+    monkeypatch.setattr(image_replace, "move_to_quarantine", failing_quarantine)
     job_id = env.new_job()
 
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)

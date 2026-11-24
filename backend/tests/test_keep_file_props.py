@@ -10,16 +10,15 @@ import os
 import shutil
 import stat
 import subprocess
-from types import SimpleNamespace
 
 import pytest
 
 from app.services import audio_compressor as ac
 from app.services import audio_toolbox as at
 from app.services import compressor as c
-from app.services import image_upscaler as iu
 from app.services import subtitle_sync as ss
 from app.services import toolbox as tb
+from app.services.image_replace import replace_original
 
 OLD_NS = 1_500_000_000_123_456_789
 OLD_MODE = 0o640
@@ -99,8 +98,7 @@ def test_upscale_replace_keeps_the_original_dates_and_mode(fs_db, tmp_path):
     original = _age(tmp_path / "photo.jpg")
     new = tmp_path / ".compressing-photo.jpg"
     new.write_bytes(b"upscaled")
-    source = SimpleNamespace(id=1, path=original)
-    iu._replace_original(source, str(new), False)
+    replace_original(1, original, str(new), lambda p: p, False)
     assert open(original, "rb").read() == b"upscaled"
     _kept(original)
 
