@@ -1,0 +1,234 @@
+"""Image Compress job runner: the queue job body for the Image Compress page.
+
+Per file: encode to a temp sibling, verify it, then hand it to `image_replace.replace_original`
+(quarantine or overwrite the original, Live Photo clip following its photo). Never holds a DB
+session across encoding or file IO.
+"""
+
+import contextlib
+import json
+import logging
+import os
+from dataclasses import dataclass
+
+from app.database import SessionLocal
+from app.models.image import ImageFile, ImageStatus
+from app.models.job import Job, JobStatus
+from app.services import (
+    fs_watcher,
+    image_compress_io,
+    image_compress_plan,
+    image_replace,
+    live_photo,
+    stats,
+)
+from app.services.common import (
+    arm_cancel,
+    clear_cancel,
+    fail_job,
+    now,
+    should_cancel,
+    temp_sibling_path,
+)
+from app.services.live_photo import ClipInfo
+from app.services.upscale_image_io import UnsupportedImage
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class _Source:
+    id: int
+    path: str
+    library_id: int
+    status: str
+
+
+def _set_job(job_id: int, **fields) -> None:
+    db = SessionLocal()
+    try:
+        job = db.get(Job, job_id)
+        if job is not None:
+            for k, v in fields.items():
+                setattr(job, k, v)
+            db.commit()
+    finally:
+        db.close()
+
+
+def _same_stem(a: str, b: str) -> bool:
+    return os.path.splitext(a)[0] == os.path.splitext(b)[0]
+
+
+def _compress_one(
+    src: _Source,
+    clip: ClipInfo | None,
+    job_id: int,
+    fmt: str,
+    quality: int,
+    max_resolution: int | None,
+    strip_metadata: bool,
+    keep_original: bool,
+    live_photos: str,
+) -> dict:
+    result = {"id": src.id, "output": None, "skipped": None, "error": None, "clip": None}
+    if src.status == ImageStatus.QUARANTINED:
+        result["skipped"] = "image is quarantined"
+        return result
+    if not os.path.isfile(src.path):
+        result["skipped"] = "source file no longer exists"
+        return result
+    reason = image_compress_plan.skip_reason(src.path)
+    if reason:
+        result["skipped"] = reason
+        return result
+    if clip is not None:
+        if live_photos == "skip":
+            result["skipped"] = "Live Photo skipped"
+            return result
+        if live_photos == "keep_clip" and not image_compress_plan.live_keep_clip_allowed(
+            src.path, fmt, strip_metadata
+        ):
+            result["skipped"] = "a Live Photo keeps its clip only as a JPEG with metadata kept"
+            return result
+        if not _same_stem(image_compress_plan.result_path(src.path, fmt), src.path):
+            # A renamed stem would cut the photo off from its clip.
+            result["skipped"] = "a file with that name already exists"
+            return result
+
+    ext = image_compress_plan.output_extension(src.path, fmt)
+    tmp = temp_sibling_path(src.path, ext, "compressing")
+    try:
+        size_in = os.path.getsize(src.path)
+        image_compress_io.encode_image(src.path, tmp, fmt, quality, max_resolution, strip_metadata)
+        size_out = os.path.getsize(tmp)
+        if size_out <= 0:
+            raise RuntimeError("the written file is empty")
+        move_clip = clip if live_photos == "remove_motion" else None
+        final = image_replace.replace_original(
+            src.id,
+            src.path,
+            tmp,
+            lambda p: image_compress_plan.result_path(p, fmt),
+            keep_original,
+            move_clip,
+        )
+        result["output"] = final
+        if move_clip is not None:
+            if move_clip.shared:
+                result["clip"] = "shared clip kept"
+            else:
+                result["clip"] = "quarantined" if keep_original else "deleted"
+        with contextlib.suppress(Exception):
+            stats.note_bytes(job_id, size_in, size_out, 0)
+    except UnsupportedImage as exc:
+        result["skipped"] = str(exc)
+    except Exception as exc:
+        logger.warning("compress of %s failed", src.path, exc_info=True)
+        result["error"] = f"{type(exc).__name__}: {exc}"[:300]
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+    return result
+
+
+def run_image_compress_job(
+    job_id: int,
+    file_ids: list[int],
+    fmt: str,
+    quality: int,
+    max_resolution: int | None,
+    strip_metadata: bool,
+    keep_original: bool,
+    live_photos: str,
+) -> None:
+    try:
+        db = SessionLocal()
+        try:
+            job = db.get(Job, job_id)
+            if job is None:
+                return
+            job.status = JobStatus.RUNNING
+            job.started_at = now()
+            rows = {
+                r.id: _Source(r.id, r.path, r.library_id, r.status)
+                for r in db.query(ImageFile).filter(ImageFile.id.in_(file_ids)).all()
+            }
+            sources = [rows[i] for i in file_ids if i in rows]
+            job.total_files = len(sources)
+            existing = json.loads(job.settings) if job.settings else {}
+            db.commit()
+        finally:
+            db.close()
+
+        # One exiftool pass for the whole job, with no DB session held (it never raises).
+        runnable = [s.path for s in sources if s.status != ImageStatus.QUARANTINED]
+        clips = live_photo.find_clips(runnable) if runnable else {}
+
+        arm_cancel(job_id)
+        results: list[dict] = []
+        cancelled = False
+        try:
+            for s in sources:
+                if should_cancel(job_id):
+                    cancelled = True
+                    break
+                _set_job(job_id, current_file=os.path.basename(s.path))
+                results.append(
+                    _compress_one(
+                        s,
+                        clips.get(s.path),
+                        job_id,
+                        fmt,
+                        quality,
+                        max_resolution,
+                        strip_metadata,
+                        keep_original,
+                        live_photos,
+                    )
+                )
+                _set_job(
+                    job_id,
+                    processed_files=len(results),
+                    progress=min(len(results) / len(sources) * 100.0, 99.0),
+                )
+        finally:
+            clear_cancel(job_id)
+
+        ok = [r for r in results if r["output"]]
+        if ok:
+            # Best-effort, once per batch: makes the new files appear now, not after the debounce.
+            with contextlib.suppress(Exception):
+                fs_watcher._apply(
+                    "image", sources[0].library_id, frozenset(r["output"] for r in ok)
+                )
+        failed = [r for r in results if r["error"]]
+        if cancelled:
+            status = JobStatus.CANCELLED
+        elif failed and not ok:
+            status = JobStatus.FAILED
+        else:
+            status = JobStatus.COMPLETED
+        existing["results"] = results
+        fields = dict(
+            status=status,
+            finished_at=now(),
+            current_file=None,
+            processed_files=len(results),
+            settings=json.dumps(existing),
+        )
+        if status != JobStatus.CANCELLED:
+            fields["progress"] = 100.0
+        bad = [r for r in results if not r["output"]]
+        if bad and not cancelled:
+            reasons = "; ".join((r["error"] or r["skipped"] or "failed") for r in bad[:3])
+            fields["error"] = f"{len(bad)} file(s) not compressed: {reasons}"[:512]
+        _set_job(job_id, **fields)
+    except Exception as exc:
+        logger.exception("image compress job %s crashed", job_id)
+        clear_cancel(job_id)
+        db = SessionLocal()
+        try:
+            fail_job(db, db.get(Job, job_id), exc)
+        finally:
+            db.close()

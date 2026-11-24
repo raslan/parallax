@@ -27,6 +27,7 @@ class JobType:
     AUDIO_DUPLICATES = "audio_duplicates"
     SPLICE_MERGE = "splice_merge"
     IMAGE_UPSCALE = "image_upscale"
+    IMAGE_COMPRESS = "image_compress"
     PACK_DOWNLOAD = "pack_download"
     SUBTITLE_TRANSLATE = "subtitle_translate"
     SUBTITLE_GENERATE = "subtitle_generate"
@@ -49,6 +50,7 @@ IMAGE_LIBRARY_JOB_TYPES = (
     JobType.IMAGE_DUPLICATES,
     JobType.IMAGE_CONTENT_SCAN,
     JobType.IMAGE_UPSCALE,
+    JobType.IMAGE_COMPRESS,
     JobType.THUMBNAIL_WARM,
 )
 # Everything that is neither audio nor image-only is a video-library job (scan, compress,
