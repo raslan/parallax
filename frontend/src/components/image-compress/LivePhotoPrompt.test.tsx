@@ -57,7 +57,21 @@ describe("LivePhotoPrompt", () => {
     const keep = screen.getByRole("button", { name: /Keep the clip/ });
     const note = document.getElementById(keep.getAttribute("aria-describedby") ?? "");
     expect(note?.textContent).toContain("Needs a JPEG result.");
-    expect(note?.textContent).toContain("the clip stays beside it, still a Live Photo");
+  });
+
+  it("describes only the active choice after falling back to skip", () => {
+    setup({ value: "skip", keepClipDisabledReason: "Only JPEG results.", fellBack: true });
+    expect(screen.getByText(/left exactly as they are and are not compressed/)).toBeDefined();
+    expect(screen.queryByText(/still a Live Photo/)).toBeNull();
+  });
+
+  it("describes keep clip and remove motion when active", () => {
+    setup();
+    expect(screen.getByText(/still a Live Photo/)).toBeDefined();
+    cleanup();
+    setup({ value: "remove_motion" });
+    expect(screen.queryByText(/still a Live Photo/)).toBeNull();
+    expect(screen.getByText(/its clip is moved with the original/)).toBeDefined();
   });
 
   it("has no description on keep clip while it is allowed", () => {

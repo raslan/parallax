@@ -3,6 +3,14 @@ import { RadioToggle } from "@/components/RadioToggle";
 import type { ImageCompressLivePhotos } from "@/types/imageCompress";
 
 const KEEP_CLIP_HINT = "The photo is compressed and the clip stays beside it, still a Live Photo";
+const SKIP_HINT = "Live Photos are left exactly as they are and are not compressed";
+const REMOVE_MOTION_HINT =
+  "The photo is compressed and its clip is moved with the original (or deleted when originals are not kept)";
+const ACTIVE_HINT: Record<ImageCompressLivePhotos, string> = {
+  keep_clip: KEEP_CLIP_HINT,
+  skip: SKIP_HINT,
+  remove_motion: REMOVE_MOTION_HINT,
+};
 
 /**
  * What to do with the motion clip of each selected Live Photo. Props-in / callbacks-out: the page
@@ -45,20 +53,21 @@ export function LivePhotoPrompt({
             // A disabled button takes no pointer or focus, so its hint moves into the note below.
             hint: disabled ? undefined : KEEP_CLIP_HINT,
           },
-          { id: "skip", label: "Skip Live Photos", hint: "Live Photos are left as they are" },
+          { id: "skip", label: "Skip Live Photos", hint: SKIP_HINT },
           {
             id: "remove_motion",
             label: "Remove the motion",
-            hint: "The photo is compressed and its clip is moved with the original (or deleted when originals are not kept)",
+            hint: REMOVE_MOTION_HINT,
           },
         ]}
       />
       {(disabled || fellBack) && (
         <span id={noteId} className="text-2xs text-muted-foreground/70">
           {fellBack ? "Switched to Skip Live Photos. " : ""}
-          {disabled ? `${keepClipDisabledReason} ${KEEP_CLIP_HINT}.` : ""}
+          {disabled ? keepClipDisabledReason : ""}
         </span>
       )}
+      <span className="text-2xs text-muted-foreground/70">{ACTIVE_HINT[value]}.</span>
     </div>
   );
 }
