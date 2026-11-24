@@ -9,6 +9,8 @@
  * invalidation.
  */
 
+import type { ImageCompressFormat } from "@/types/imageCompress";
+
 export const qk = {
   // ── auth (who is signed in; drives AuthGate) ──
   auth: () => ["auth"] as const,
@@ -48,7 +50,7 @@ export const qk = {
     ["images", "live-clips", [...ids].sort((a, b) => a - b)] as const,
   imageCompressEstimate: (
     fileIds: number[],
-    format: string,
+    format: ImageCompressFormat,
     quality: number,
     maxResolution: number | null,
     strip: boolean,

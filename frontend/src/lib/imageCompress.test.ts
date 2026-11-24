@@ -150,6 +150,23 @@ describe("aggregateEstimate", () => {
     expect(library.groups.find((g) => g.group === "heic")?.sizeOut).toBeNull();
   });
 
+  it("treats an estimated group with no sampled input bytes as not estimated", () => {
+    const zero: ImageCompressEstimateResponse = {
+      samples: [],
+      groups: { jpg: { sampled: 1, files: 2, size_in: 0, size_out: 0, estimated: true } },
+      budget_exhausted: false,
+    };
+    const { selection } = aggregateEstimate(files, zero, new Set([1]));
+    expect(selection.notEstimated).toEqual(["jpg"]);
+    expect(selection.sizeIn).toBe(0);
+    expect(selection.groups[0]).toMatchObject({ estimated: false, sizeOut: null });
+  });
+
+  it("gives zero totals for an empty selection even with an estimate", () => {
+    const { selection } = aggregateEstimate(files, estimate, new Set());
+    expect(selection).toEqual({ sizeIn: 0, sizeOut: 0, groups: [], notEstimated: [] });
+  });
+
   it("handles a missing estimate", () => {
     const { selection } = aggregateEstimate(files, null, new Set([1]));
     expect(selection.notEstimated).toEqual(["jpg"]);

@@ -14,7 +14,7 @@ export const FORMAT_LABEL: Record<ImageCompressFormat, string> = {
 const FORMAT_EXTENSION = { jpeg: ".jpg", webp: ".webp", png: ".png" } as const;
 const JPEG_EXTENSIONS = new Set([".jpg", ".jpeg"]);
 // HEIC, HEIF and AVIF are inputs only; with "same" they are saved as JPEG.
-const JPEG_INPUT_EXTENSIONS = new Set([".heic", ".heif", ".avif"]);
+const CONVERTED_INPUT_EXTENSIONS = new Set([".heic", ".heif", ".avif"]);
 
 /** Lowercase with a leading dot, so ".JPG", "JPG" and "jpg" all compare equal. */
 function normalizeExtension(extension: string): string {
@@ -27,7 +27,7 @@ export function outputExtension(extension: string, format: ImageCompressFormat):
   const ext = normalizeExtension(extension);
   if (format === "jpeg" && JPEG_EXTENSIONS.has(ext)) return ext; // already a JPEG: never rename it
   if (format !== "same") return FORMAT_EXTENSION[format];
-  return JPEG_INPUT_EXTENSIONS.has(ext) ? ".jpg" : ext;
+  return CONVERTED_INPUT_EXTENSIONS.has(ext) ? ".jpg" : ext;
 }
 
 /** Size after capping the short side at `cap`; unchanged when it already fits. Exact, aspect kept. */
