@@ -10,6 +10,7 @@ import type { ImageFile } from "@/types/image";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
+import { useLiveClips } from "@/hooks/useLiveClips";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
@@ -42,7 +43,9 @@ function ImageCard({
   onToggle,
   onQuarantine,
   onOpen,
+  live,
 }: {
+  live: boolean;
   img: ImageFile;
   selectionMode: boolean;
   selected: boolean;
@@ -74,6 +77,7 @@ function ImageCard({
             scannedAt={img.scanned_at}
             alt={img.filename}
             imgClassName="object-cover"
+            live={live}
           />
         </div>
 
@@ -178,6 +182,9 @@ export function Images() {
     setOrder,
     visibleImages.map((i) => i.id),
   );
+  // Keyed on every loaded image, not the search-filtered ones, so typing in
+  // the search box never changes the lookup (no refetch, no badge flicker).
+  const { clips: liveClips } = useLiveClips(images.map((i) => i.id));
 
   return (
     <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
@@ -291,6 +298,7 @@ export function Images() {
               <ImageCard
                 img={img}
                 selectionMode={selectionMode}
+                live={img.id in liveClips}
                 selected={selectedIds.has(img.id)}
                 onToggle={() => toggleId(img.id)}
                 onQuarantine={() => quarantineOne(img.id)}

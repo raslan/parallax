@@ -407,7 +407,10 @@ _OPENAPI_TAGS = [
     {"name": "image-libraries", "description": "Image libraries: add, scan and remove."},
     {
         "name": "images",
-        "description": "Browse images, content detections, duplicates and the quarantine.",
+        "description": (
+            "Browse images, content detections, duplicates, the quarantine "
+            "and the Live Photo clips paired with photos."
+        ),
     },
     {"name": "image-upscale", "description": "Make larger or sharper copies of images."},
     {

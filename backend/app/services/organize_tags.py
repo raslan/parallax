@@ -8,15 +8,12 @@ Callers must have sandboxed ``paths`` already. Blocking: call via a threadpool.
 """
 
 import json
-import logging
 import os
 import stat
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
+from app.services.exiftool_run import arg, run
 from app.services.organize_sandbox import is_hidden, kind_of
-
-logger = logging.getLogger(__name__)
 
 TAG_FIELDS: tuple[str, ...] = (
     "title",
@@ -35,8 +32,6 @@ TAG_FIELDS: tuple[str, ...] = (
 
 #: Longest value (in characters) returned in a batch; a longer one is cut and flagged.
 VALUE_CAP = 500
-
-_TIMEOUT_S = 20
 
 # ffprobe already maps each container's own names (ID3 TIT2, MP4 ©nam / desc / ldes,
 # Vorbis TITLE) to these, so reading only needs the lower-case aliases.
@@ -135,19 +130,8 @@ def fields_from_exiftool(
     return fields, raw, truncated
 
 
-def _arg(path: str) -> str:
-    """A path safe to hand to a tool as an argument (never read as an option)."""
-    return path if path.startswith("/") else f"./{path}"
-
-
-def _run(cmd: list[str]) -> str | None:
-    try:
-        done = subprocess.run(cmd, capture_output=True, text=True, timeout=_TIMEOUT_S, check=False)
-    except (OSError, subprocess.SubprocessError):
-        logger.warning("%s could not run", cmd[0])
-        return None
-    # exiftool exits 1 for a warning it still printed JSON for; only no output is failure.
-    return done.stdout if done.stdout.strip() else None
+_arg = arg
+_run = run
 
 
 def _stream_line(stream: dict) -> str:

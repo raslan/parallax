@@ -35,6 +35,20 @@ Images do not use `_originals`. When you set a picture aside from [Content Revie
 
 The page works the same way: restore a picture to put it back in its library, or delete it permanently. Deleting from here cannot be undone.
 
+### Live Photos
+
+An iPhone Live Photo is a picture with a short video clip saved right beside it. When Parallax finds the pair, the picture gets a **LIVE** badge on the **Images** page and on this page. To be sure a clip really belongs to a picture, Parallax checks that they share the same name and the same ID that Apple saves inside both files. A video that only has a similar name is never treated as a clip.
+
+The clip stays with its picture:
+
+- **Quarantine** moves the clip into the `_quarantine` folder together with the picture.
+- **Restore** and **Restore all** put both back.
+- **Delete** and **Delete all** remove both for good. The confirmation tells you how many clips go along with the pictures.
+
+If a restore finds that a file with the same name is already in the original folder, it puts back neither the picture nor the clip. Restoring one picture tells you which name is taken, and **Restore all** leaves that picture in quarantine and carries on with the rest. Move or rename the other file and try again. If two pictures share one clip, the clip stays where it is, so the other picture keeps it.
+
+Parallax never edits or re-encodes the clip, because that would break the link Apple's apps use to play it with the picture. [Upscale](/docs/features/image-upscale) leaves the clip alone too.
+
 ## Leaving them alone
 
 Parallax ignores `_originals` and `_quarantine` folders when it scans, so backups never show up as extra files in your library or get compressed again.

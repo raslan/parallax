@@ -13,6 +13,7 @@ from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
 from app.models.settings import get_setting
 from app.services.common import (
+    EXCLUDED_DIRS,
     arm_cancel,
     clear_cancel,
     fail_job,
@@ -403,7 +404,7 @@ def rescan_file(db, file_obj: File) -> None:
 def _find_video_files(library_path: str) -> list[str]:
     paths = []
     for root, dirs, files in os.walk(library_path):
-        dirs[:] = [d for d in dirs if d != "_originals"]
+        dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS]
         for name in files:
             if is_ignored_media_name(name):
                 continue

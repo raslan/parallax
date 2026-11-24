@@ -1,5 +1,5 @@
 import { req } from "./client";
-import type { ImageLibrary, ImagesResponse, ImageScanRequest } from "@/types/image";
+import type { ImageLibrary, ImagesResponse, ImageScanRequest, LiveClip } from "@/types/image";
 
 export const imageApi = {
   listLibraries: () => req<ImageLibrary[]>("/image-libraries"),
@@ -75,6 +75,12 @@ export const imageApi = {
 
   restoreBulk: (ids: number[]) =>
     req<{ restored: number }>("/images/restore-bulk", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    }),
+
+  liveClips: (ids: number[]) =>
+    req<{ clips: Record<number, LiveClip> }>("/images/live-clips", {
       method: "POST",
       body: JSON.stringify({ ids }),
     }),

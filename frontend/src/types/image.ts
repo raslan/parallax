@@ -36,6 +36,12 @@ export interface ImageFile {
   detections: ImageDetection[];
 }
 
+export interface LiveClip {
+  clip_name: string;
+  clip_size: number;
+  shared: boolean;
+}
+
 export interface ImagesResponse {
   items: ImageFile[];
   total: number;

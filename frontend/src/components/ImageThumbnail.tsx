@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
 import { imageApi } from "@/lib/api";
+import { LiveBadge } from "@/components/LiveBadge";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,12 +19,15 @@ export function ImageThumbnail({
   alt,
   imgClassName,
   iconClassName = "h-8 w-8 text-muted-foreground/40",
+  live = false,
 }: {
   imageId: number;
   scannedAt?: string | null;
   alt: string;
   imgClassName?: string;
   iconClassName?: string;
+  /** Show a LIVE badge: the image is a Live Photo with a paired clip. */
+  live?: boolean;
 }) {
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
@@ -45,6 +49,7 @@ export function ImageThumbnail({
           <ImageOff className={iconClassName} />
         </div>
       )}
+      {live && <LiveBadge className="absolute top-1.5 right-1.5" />}
     </>
   );
 }

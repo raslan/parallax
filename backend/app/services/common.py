@@ -8,6 +8,9 @@ from datetime import UTC, datetime
 
 from app.config import SCRATCH_DIR
 
+# Folders inside a library that scans and the watcher never index.
+EXCLUDED_DIRS: tuple[str, ...] = ("_originals", "_quarantine")
+
 
 def is_ignored_media_name(name: str) -> bool:
     """True for filenames that a library walk must never pick up as media.

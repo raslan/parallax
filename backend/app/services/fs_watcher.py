@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.services.audio_scanner import AUDIO_EXTENSIONS
-from app.services.common import apply_lock, scan_active
+from app.services.common import EXCLUDED_DIRS, apply_lock, scan_active
 from app.services.image_scanner import SUPPORTED_EXTENSIONS as _IMAGE_EXTS
 from app.services.scanner import VIDEO_EXTENSIONS as _VIDEO_EXTS
 
@@ -633,8 +633,9 @@ class _Handler:
 
     def _is_relevant(self, path: str) -> bool:
         norm = path.replace("\\", "/")
-        if "/_originals/" in norm or norm.endswith("/_originals"):
-            return False
+        for d in EXCLUDED_DIRS:
+            if f"/{d}/" in norm or norm.endswith(f"/{d}"):
+                return False
         name = os.path.basename(norm)
         if name.startswith(".") or ".compressing" in name or ".transcoding" in name:
             return False

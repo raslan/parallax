@@ -45,6 +45,29 @@ def test_quarantine_credits_and_restore_refunds(client, image_ids, calls):
     assert calls == [("restore", "image", 10, None), ("restore", "image", 10, None)]
 
 
+def test_clip_bytes_are_credited_with_the_photo_and_refunded_exactly(
+    client, image_ids, calls, monkeypatch, tmp_path
+):
+    from app.services import live_photo
+
+    a, _ = image_ids
+    clip = tmp_path / "a.mov"
+    clip.write_bytes(b"m" * 90)
+    paired = live_photo.ClipInfo(str(clip), 90, False)
+    monkeypatch.setattr(live_photo, "find_clip", lambda p: paired)
+    monkeypatch.setattr(live_photo, "find_clips", lambda ps: {p: paired for p in ps})
+
+    assert client.post(f"/api/images/{a}/quarantine").status_code == 200
+    quarantined_clip = tmp_path / "_quarantine" / "a.mov"
+    assert quarantined_clip.exists()
+    monkeypatch.setattr(
+        live_photo, "find_clip", lambda p: live_photo.ClipInfo(str(quarantined_clip), 90, False)
+    )
+    assert client.post(f"/api/images/{a}/restore").status_code == 200
+    # File count stays one per photo; bytes are photo + clip, and the refund mirrors the credit.
+    assert calls == [("removal", "image", 1, 100), ("restore", "image", 100, None)]
+
+
 def test_deleting_a_quarantined_image_does_not_credit_twice(client, image_ids, calls):
     a, b = image_ids
     client.post("/api/images/quarantine-bulk", json={"ids": [a, b]})

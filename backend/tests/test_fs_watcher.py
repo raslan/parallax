@@ -100,6 +100,15 @@ def test_created_and_modified_are_recorded(monkeypatch):
     assert state.changed == {"/media/vid/a.mp4"}
 
 
+def test_watcher_ignores_quarantine_paths():
+    h = fs_watcher._Handler(1, kind="video")
+    assert h._is_relevant("/media/vid/x.mov")
+    assert not h._is_relevant("/media/vid/_quarantine/x.mov")
+    assert not h._is_relevant("/media/vid/_quarantine")
+    assert not h._is_relevant("/media/vid/_originals/x.mov")
+    assert not h._is_relevant("/media/vid/_originals")
+
+
 def test_delete_and_move_recorded(monkeypatch):
     state = _dispatch_and_drain(
         monkeypatch,

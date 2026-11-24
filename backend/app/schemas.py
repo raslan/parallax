@@ -224,6 +224,24 @@ class ImagesResponse(BaseModel):
     page_size: int
 
 
+class LiveClipsRequest(BaseModel):
+    ids: list[int] = Field(max_length=500, description="Image ids to look up, at most 500")
+
+
+class LiveClip(BaseModel):
+    clip_name: str = Field(description="File name of the paired clip, beside the photo")
+    clip_size: int = Field(description="Size of the clip in bytes")
+    shared: bool = Field(
+        description="Another photo in the folder uses this clip, so it stays when this one goes"
+    )
+
+
+class LiveClipsResponse(BaseModel):
+    clips: dict[int, LiveClip] = Field(
+        description="The paired clip of each image that has one, keyed by image id"
+    )
+
+
 class ImageScanRequest(BaseModel):
     run_phash: bool = True
     run_nudenet: bool = True

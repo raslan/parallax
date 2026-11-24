@@ -6,7 +6,10 @@ import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { GridSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
+import { LiveBadge } from "@/components/LiveBadge";
 import { imageApi, qk } from "@/lib/api";
+import { useLiveClips } from "@/hooks/useLiveClips";
+import { countGoingClips, liveClipConfirmNote } from "@/lib/liveClips";
 import type { ImageFile } from "@/types/image";
 import { formatSize, describeSelection } from "@/lib/format";
 import { StatPanel } from "@/components/StatPanel";
@@ -33,6 +36,12 @@ function LibraryGroup({
   const [busyIds, setBusyIds] = useState<Set<number>>(new Set());
 
   const totalSize = entries.reduce((s, e) => s + e.size, 0);
+  const { clips: liveClips, ready: liveReady } = useLiveClips(entries.map((e) => e.id));
+  const withNote = (text: string, ids: number[]) => {
+    const note = liveClipConfirmNote(countGoingClips(ids, liveClips), liveReady);
+    return note ? `${text} ${note}` : text;
+  };
+  const allIds = entries.map((e) => e.id);
 
   const setIdBusy = (id: number, busy: boolean) => {
     setBusyIds((prev) => {
@@ -62,7 +71,9 @@ function LibraryGroup({
     if (
       !(await confirm({
         title: "Delete image?",
-        description: `Permanently delete "${img.filename}"? This cannot be undone.`,
+        description: withNote(`Permanently delete "${img.filename}"? This cannot be undone.`, [
+          img.id,
+        ]),
         confirmText: "Delete",
         destructive: true,
       }))
@@ -83,7 +94,10 @@ function LibraryGroup({
     if (
       !(await confirm({
         title: "Restore all images?",
-        description: `Restore all ${describeSelection(entries.length, "image", totalSize)} in "${libraryName}" to their library?`,
+        description: withNote(
+          `Restore all ${describeSelection(entries.length, "image", totalSize)} in "${libraryName}" to their library?`,
+          allIds,
+        ),
         confirmText: "Restore all",
       }))
     )
@@ -101,7 +115,10 @@ function LibraryGroup({
     if (
       !(await confirm({
         title: "Delete all images?",
-        description: `Permanently delete all ${describeSelection(entries.length, "image", totalSize)} in "${libraryName}"? This cannot be undone.`,
+        description: withNote(
+          `Permanently delete all ${describeSelection(entries.length, "image", totalSize)} in "${libraryName}"? This cannot be undone.`,
+          allIds,
+        ),
         confirmText: "Delete all",
         destructive: true,
       }))
@@ -173,9 +190,12 @@ function LibraryGroup({
               return (
                 <div key={img.id} className="flex items-center gap-4 px-5 py-3">
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm truncate" title={img.path}>
-                      {img.filename}
-                    </p>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <p className="text-sm truncate" title={img.path}>
+                        {img.filename}
+                      </p>
+                      {img.id in liveClips && <LiveBadge className="shrink-0" />}
+                    </div>
                     <p className="text-xs text-muted-foreground font-mono truncate mt-0.5">
                       {img.path}
                     </p>
