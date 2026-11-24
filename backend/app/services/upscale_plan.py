@@ -93,10 +93,14 @@ def replacement_path(src: str, exists: Callable[[str], bool] = os.path.exists) -
     """
     if not converts_to_jpeg(src):
         return src
-    stem = os.path.splitext(src)[0]
-    candidate = f"{stem}.jpg"
+    return free_path(os.path.splitext(src)[0], ".jpg", exists)
+
+
+def free_path(stem: str, ext: str, exists: Callable[[str], bool] = os.path.exists) -> str:
+    """The first of `<stem><ext>`, `<stem>_1<ext>`, `<stem>_2<ext>`, … that does not exist."""
+    candidate = f"{stem}{ext}"
     n = 0
     while exists(candidate):
         n += 1
-        candidate = f"{stem}_{n}.jpg"
+        candidate = f"{stem}_{n}{ext}"
     return candidate
