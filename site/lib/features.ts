@@ -60,6 +60,12 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         landing: "shrink music too",
       },
       {
+        href: "/docs/features/image-compress",
+        title: "Compress (Image)",
+        summary: "Make pictures smaller, or turn HEIC and AVIF into JPEG.",
+        landing: "compress images",
+      },
+      {
         href: "/docs/features/duplicates",
         title: "Duplicates",
         summary:
@@ -122,12 +128,6 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     id: "pictures-and-subtitles",
     title: "Pictures and subtitles",
     features: [
-      {
-        href: "/docs/features/image-compress",
-        title: "Compress (Image)",
-        summary: "Make pictures smaller, or turn HEIC and AVIF into JPEG.",
-        landing: "compress images",
-      },
       {
         href: "/docs/features/image-upscale",
         title: "Upscale",

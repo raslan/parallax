@@ -62,7 +62,7 @@ That is a simple model of how encoders behave, which is why the page says an est
 
 ## Images
 
-[Image Compress](/docs/features/image-compress) uses Pillow, not ffmpeg, so it needs no extra tools.
+[Image Compress](/docs/features/image-compress) does not use ffmpeg: Pillow does the encoding. Pairing a Live Photo with its clip reads the photo's identifiers with exiftool.
 
 - Each picture is decoded with its rotation applied to the pixels, resized if its short side is over the cap (the same rule as video, with Lanczos resampling and exact sizes), and encoded to a temporary file with `.compressing` in its name. JPEG is progressive and optimised, WebP uses encoder method 6, PNG uses the highest deflate level. The ICC colour profile is kept, and EXIF and XMP are dropped only with **Strip metadata**.
 - The swap is the same one Image Upscale uses. It runs under one lock: the new file is moved in first, then the original goes to `_quarantine` (or is deleted), and any failure puts the original back and changes nothing. There is no check on the new size and no automatic skip, so a result that grew is kept.
