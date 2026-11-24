@@ -24,6 +24,20 @@ from app.services.image_compressor import run_image_compress_job
 router = APIRouter(prefix="/image-compress", tags=["image-compress"])
 
 
+def _estimate_existing(
+    candidates: list[tuple[int, str, int]],
+    fmt: str,
+    quality: int,
+    max_resolution: int | None,
+    strip_metadata: bool,
+) -> dict:
+    """Runs in the threadpool: the `isfile` stats and the encoding both block."""
+    rows = [(i, p, s) for i, p, s in candidates if os.path.isfile(p)]
+    return estimator.estimate(
+        rows, fmt, quality, max_resolution, strip_metadata, time_budget=estimator.TIME_BUDGET_S
+    )
+
+
 @router.post(
     "/estimate",
     response_model=ImageCompressEstimateResponse,
@@ -46,17 +60,14 @@ async def estimate_savings(req: ImageCompressEstimateRequest):
         candidates = [(r.id, r.path, r.size) for r in found if r.status != ImageStatus.QUARANTINED]
     finally:
         db.close()
-    rows = [(i, p, s) for i, p, s in candidates if os.path.isfile(p)]
-    result = await run_in_threadpool(
-        estimator.estimate,
-        rows,
+    return await run_in_threadpool(
+        _estimate_existing,
+        candidates,
         req.format,
         req.quality,
         req.max_resolution,
         req.strip_metadata,
-        time_budget=estimator.TIME_BUDGET_S,
     )
-    return result
 
 
 @router.post(

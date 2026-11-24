@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 from PIL import Image
 from sqlalchemy.orm import sessionmaker
@@ -207,37 +209,39 @@ def test_route_real_images_unmocked(client, engine, tmp_path, monkeypatch):
     factory = sessionmaker(bind=engine)
     monkeypatch.setattr(api, "SessionLocal", factory)
     jpg, png = _real_images(tmp_path)
-    db = factory()
-    lib = ImageLibrary(name="R", path=str(tmp_path))
-    db.add(lib)
-    db.commit()
-    ids = []
-    for p in (jpg, png):
-        row = ImageFile(
-            library_id=lib.id,
-            path=str(p),
-            filename=p.name,
-            extension=p.suffix,
-            size=p.stat().st_size,
-            status=ImageStatus.SCANNED,
-        )
-        db.add(row)
-        db.commit()
-        ids.append(row.id)
-    lib_id = lib.id
-    db.close()
+    lib_id = None
     try:
+        db = factory()
+        lib = ImageLibrary(name="R", path=str(tmp_path))
+        db.add(lib)
+        db.commit()
+        lib_id = lib.id
+        ids = []
+        for p in (jpg, png):
+            row = ImageFile(
+                library_id=lib_id,
+                path=str(p),
+                filename=p.name,
+                extension=p.suffix,
+                size=p.stat().st_size,
+                status=ImageStatus.SCANNED,
+            )
+            db.add(row)
+            db.commit()
+            ids.append(row.id)
+        db.close()
         r = client.post("/api/image-compress/estimate", json={**BODY, "file_ids": ids})
         assert r.status_code == 200
         data = r.json()
         assert {s["group"] for s in data["samples"]} == {"jpg", "png"}
         assert all(s["size_out"] > 0 for s in data["samples"])
     finally:
-        db = factory()
-        db.query(ImageFile).filter(ImageFile.library_id == lib_id).delete()
-        db.query(ImageLibrary).filter(ImageLibrary.id == lib_id).delete()
-        db.commit()
-        db.close()
+        if lib_id is not None:
+            db = factory()
+            db.query(ImageFile).filter(ImageFile.library_id == lib_id).delete()
+            db.query(ImageLibrary).filter(ImageLibrary.id == lib_id).delete()
+            db.commit()
+            db.close()
 
 
 BODY = {"format": "same", "quality": 80, "max_resolution": None, "strip_metadata": False}
@@ -289,6 +293,35 @@ def test_route_closes_session_before_encoding(client, seeded, monkeypatch):
     r = client.post("/api/image-compress/estimate", json={**BODY, "file_ids": seeded})
     assert r.status_code == 200
     assert state["seen_open"] == 0
+
+
+def test_route_stats_files_off_the_event_loop(client, seeded, monkeypatch):
+    threads = {}
+    real_isfile = api.os.path.isfile
+    real_session = api.SessionLocal
+
+    class Loop:  # the route's own session calls run on the event loop's thread
+        def __init__(self):
+            self.s = real_session()
+
+        def __getattr__(self, name):
+            return getattr(self.s, name)
+
+        def close(self):
+            threads["loop"] = threading.get_ident()
+            self.s.close()
+
+    def isfile(p):
+        threads["isfile"] = threading.get_ident()
+        return real_isfile(p)
+
+    monkeypatch.setattr(api, "SessionLocal", Loop)
+    monkeypatch.setattr(api.os.path, "isfile", isfile)
+    monkeypatch.setattr(est, "encode_to_bytes", lambda *a: (4, (1, 1)))
+    monkeypatch.setattr(est, "_pixels", lambda path: None)
+    r = client.post("/api/image-compress/estimate", json={**BODY, "file_ids": seeded})
+    assert r.status_code == 200
+    assert threads["isfile"] != threads["loop"]
 
 
 def test_route_requires_auth(anon_client):
