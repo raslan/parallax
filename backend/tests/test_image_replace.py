@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import types
 
 import pytest
 
@@ -46,12 +47,7 @@ def env(fs_db, tmp_path, monkeypatch):
             r = db.get(ImageFile, image_id)
             return None if r is None else (r.path, r.status)
 
-    class Env:
-        pass
-
-    e = Env()
-    e.dir, e.add, e.tmp_file, e.row = tmp_path, add, tmp_file, row
-    return e
+    return types.SimpleNamespace(dir=tmp_path, add=add, tmp_file=tmp_file, row=row)
 
 
 def same(p):
@@ -183,6 +179,19 @@ def test_a_failed_clip_delete_is_logged_not_raised(env, monkeypatch, caplog):
     assert "Could not delete the clip" in caplog.text
     assert open(path, "rb").read() == b"new"
     assert env.row(fid) is None
+
+
+def test_clip_is_deleted_when_the_row_is_gone_and_originals_are_not_kept(env):
+    fid, path = env.add("a.jpg")
+    clip = _clip(env)
+    with image_replace.SessionLocal() as db:  # the photo already left the library
+        db.delete(db.get(ImageFile, fid))
+        db.commit()
+    assert env.row(fid) is None
+    assert replace_original(fid, path, env.tmp_file(), same, False, clip) == path
+    assert open(path, "rb").read() == b"new"
+    assert not os.path.exists(clip.path)
+    assert not (env.dir / "_quarantine").exists()
 
 
 @pytest.mark.parametrize("keep", [True, False])
