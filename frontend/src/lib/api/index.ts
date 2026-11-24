@@ -46,6 +46,5 @@ export { audioCompressApi } from "./audioCompress";
 export { audioToolboxApi } from "./audioToolbox";
 export { audioOriginalsApi } from "./audioOriginals";
 export { upscaleApi } from "./upscale";
-/** @public Used by the Image Compress page (Task 8); remove this tag then. */
 export { imageCompressApi } from "./imageCompress";
 export { creditsApi } from "./credits";

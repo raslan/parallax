@@ -1,5 +1,5 @@
 export type ImageCompressFormat = "same" | "jpeg" | "webp" | "png";
-type ImageCompressLivePhotos = "keep_clip" | "skip" | "remove_motion";
+export type ImageCompressLivePhotos = "keep_clip" | "skip" | "remove_motion";
 
 export interface ImageCompressEstimateRequest {
   file_ids: number[];

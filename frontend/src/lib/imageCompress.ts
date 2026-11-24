@@ -3,6 +3,14 @@ import type { ImageCompressEstimateResponse, ImageCompressFormat } from "@/types
 // The first four helpers mirror backend/app/services/image_compress_plan.py and must stay equal
 // to it (lib/imageCompress.test.ts carries the backend's cases).
 
+/** Labels of the Format control and of the "not {format}" quick selection. */
+export const FORMAT_LABEL: Record<ImageCompressFormat, string> = {
+  same: "Same format",
+  jpeg: "JPEG",
+  webp: "WebP",
+  png: "PNG",
+};
+
 const FORMAT_EXTENSION = { jpeg: ".jpg", webp: ".webp", png: ".png" } as const;
 const JPEG_EXTENSIONS = new Set([".jpg", ".jpeg"]);
 // HEIC, HEIF and AVIF are inputs only; with "same" they are saved as JPEG.

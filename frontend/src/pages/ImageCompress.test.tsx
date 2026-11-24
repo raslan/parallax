@@ -1,0 +1,364 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return {
+    ...actual,
+    api: { ...actual.api, getJobs: vi.fn(), getJob: vi.fn(), cancelJob: vi.fn() },
+    imageApi: {
+      ...actual.imageApi,
+      listLibraries: vi.fn(),
+      listImages: vi.fn(),
+      liveClips: vi.fn(),
+    },
+    compressApi: { ...actual.compressApi, resolutions: vi.fn() },
+    imageCompressApi: { estimate: vi.fn(), start: vi.fn() },
+  };
+});
+vi.mock("@/components/VirtualizedGrid", () => ({
+  VirtualizedGrid: <T,>({
+    items,
+    renderItem,
+  }: {
+    items: T[];
+    renderItem: (i: T) => React.ReactNode;
+  }) => (
+    <div>
+      {items.map((i, n) => (
+        <div key={n}>{renderItem(i)}</div>
+      ))}
+    </div>
+  ),
+}));
+vi.mock("@/components/ImageThumbnail", () => ({ ImageThumbnail: () => <div /> }));
+
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+
+import { api, compressApi, imageApi, imageCompressApi } from "@/lib/api";
+import { ImageCompress } from "./ImageCompress";
+import { ConfirmProvider } from "@/components/ConfirmProvider";
+
+const img = (id: number, name: string, extension: string, size: number, w = 4000, h = 3000) => ({
+  id,
+  library_id: 1,
+  path: `/lib/${name}`,
+  filename: name,
+  extension,
+  size,
+  width: w,
+  height: h,
+  scanned_at: null,
+});
+
+const MB = 1024 * 1024;
+
+function mockImages(items: ReturnType<typeof img>[]) {
+  vi.mocked(imageApi.listImages).mockResolvedValue({
+    items,
+    total: items.length,
+    page: 1,
+    page_size: 10000,
+  } as never);
+}
+
+function renderPage() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <ConfirmProvider>
+          <ImageCompress />
+        </ConfirmProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const jpgGroup = { sampled: 3, files: 3, size_in: 3000, size_out: 1500, estimated: true };
+const heicGroup = { sampled: 3, files: 3, size_in: 1000, size_out: 1300, estimated: true };
+
+beforeEach(() => {
+  vi.mocked(imageApi.listLibraries).mockResolvedValue([
+    { id: 1, name: "Photos", path: "/lib" },
+  ] as never);
+  mockImages([img(1, "a.jpg", ".jpg", 3 * MB), img(2, "b.png", ".png", 6 * MB)]);
+  vi.mocked(compressApi.resolutions).mockResolvedValue([
+    { id: "original", label: "Original", max_short_side: null },
+    { id: "1080p", label: "1080p", max_short_side: 1080 },
+  ]);
+  vi.mocked(imageApi.liveClips).mockResolvedValue({ clips: {} });
+  vi.mocked(imageCompressApi.estimate).mockReturnValue(new Promise(() => {}));
+  vi.mocked(api.getJobs).mockResolvedValue([]);
+  vi.mocked(api.getJob).mockResolvedValue({
+    id: 9,
+    type: "image_compress",
+    status: "running",
+    progress: 10,
+    current_file: "a.jpg",
+    error: null,
+  } as never);
+  vi.mocked(imageCompressApi.start).mockResolvedValue({ job_id: 9, skipped: [] });
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const openSettings = () =>
+  fireEvent.click(screen.getByRole("button", { name: /Compression settings/ }));
+
+describe("ImageCompress", () => {
+  it("starts the job with the chosen options and asks for no confirmation", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Compress$/ }));
+    await waitFor(() =>
+      expect(imageCompressApi.start).toHaveBeenCalledWith({
+        file_ids: [1],
+        format: "same",
+        quality: 80,
+        max_resolution: null,
+        strip_metadata: false,
+        keep_original: true,
+        live_photos: "keep_clip",
+      }),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(await screen.findByText("Compressing: a.jpg")).toBeDefined();
+  });
+
+  it("has Keep originals on by default and disables Compress with nothing selected", async () => {
+    renderPage();
+    await screen.findByText("a.jpg");
+    expect(
+      screen.getByRole("switch", { name: "Keep originals" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    // No dock yet, so no Compress button until something is selected.
+    expect(screen.queryByRole("button", { name: /^Compress$/ })).toBeNull();
+  });
+
+  it("hides Quality for PNG", async () => {
+    renderPage();
+    await screen.findByText("a.jpg");
+    openSettings();
+    expect(screen.getByTestId("quality-slider")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "PNG" }));
+    expect(screen.queryByTestId("quality-slider")).toBeNull();
+  });
+
+  it("counts the images saved in another format and follows the chosen format", async () => {
+    mockImages([
+      img(1, "a.HEIC", ".HEIC", MB),
+      img(2, "b.jpg", ".jpg", MB),
+      img(3, "c.avif", ".avif", MB),
+    ]);
+    renderPage();
+    fireEvent.click(await screen.findByText("a.HEIC"));
+    fireEvent.click(screen.getByText("c.avif"));
+    expect(await screen.findByText(/2 of the selected images will be saved as JPEG/)).toBeDefined();
+    openSettings();
+    fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
+    expect(screen.getByText(/3? ?of the selected images will be saved as WebP/)).toBeDefined();
+  });
+
+  it("offers the smart selections for the format, the cap and big files", async () => {
+    renderPage();
+    await screen.findByText("a.jpg");
+    const group = screen.getByRole("group", { name: "Quick selections" });
+    expect(within(group).getByRole("button", { name: /over 5 MB/ })).toBeDefined();
+    expect(within(group).queryByRole("button", { name: /^not/ })).toBeNull();
+    openSettings();
+    fireEvent.click(screen.getByRole("button", { name: "JPEG" }));
+    fireEvent.click(screen.getByRole("button", { name: "1080p" }));
+    const notJpeg = await within(group).findByRole("button", { name: /not JPEG/ });
+    expect(within(group).getByRole("button", { name: /above 1080p/ })).toBeDefined();
+    fireEvent.click(notJpeg);
+    expect(await screen.findByText(/1 selected/)).toBeDefined();
+  });
+
+  it("shows no badge before an estimate, then per group, red when a group grows", async () => {
+    mockImages([img(1, "a.jpg", ".jpg", 3000), img(2, "b.heic", ".heic", 1000)]);
+    let resolve!: (v: unknown) => void;
+    vi.mocked(imageCompressApi.estimate).mockReturnValue(
+      new Promise((r) => {
+        resolve = r;
+      }) as never,
+    );
+    renderPage();
+    await screen.findByText("a.jpg");
+    expect(screen.queryByText(/%$/)).toBeNull();
+    await waitFor(() => expect(imageCompressApi.estimate).toHaveBeenCalled());
+    resolve({
+      samples: Array.from({ length: 6 }, (_, i) => ({
+        id: i,
+        group: "jpg",
+        size_in: 1,
+        size_out: 1,
+      })),
+      groups: { jpg: jpgGroup, heic: heicGroup },
+      budget_exhausted: false,
+    });
+    const good = await screen.findByText("-50%");
+    expect(good.className).toContain("text-green-400");
+    const grow = screen.getByText("+30%");
+    expect(grow.className).toContain("text-red-400");
+  });
+
+  it("estimates the library sample when nothing is selected and the selection when something is", async () => {
+    renderPage();
+    await screen.findByText("a.jpg");
+    await waitFor(() =>
+      expect(imageCompressApi.estimate).toHaveBeenCalledWith({
+        file_ids: [1, 2],
+        format: "same",
+        quality: 80,
+        max_resolution: null,
+        strip_metadata: false,
+      }),
+    );
+    fireEvent.click(screen.getByText("a.jpg"));
+    await waitFor(() =>
+      expect(imageCompressApi.estimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ file_ids: [1] }),
+      ),
+    );
+  });
+
+  it("lists groups the service could not estimate", async () => {
+    mockImages([img(1, "a.jpg", ".jpg", 3000), img(2, "b.heic", ".heic", 1000)]);
+    vi.mocked(imageCompressApi.estimate).mockResolvedValue({
+      samples: [{ id: 1, group: "jpg", size_in: 1, size_out: 1 }],
+      groups: {
+        jpg: jpgGroup,
+        heic: { sampled: 1, files: 4, size_in: 10, size_out: 5, estimated: false },
+      },
+      budget_exhausted: false,
+    });
+    renderPage();
+    await screen.findByText("a.jpg");
+    openSettings();
+    expect(await screen.findByText(/Not estimated: HEIC/)).toBeDefined();
+    expect(screen.getByText("Estimated from 1 sample image, real size can differ")).toBeDefined();
+  });
+
+  describe("Live Photos", () => {
+    beforeEach(() => {
+      vi.mocked(imageApi.liveClips).mockResolvedValue({
+        clips: { 1: { clip_name: "a.mov", clip_size: 10, shared: false } },
+      });
+    });
+
+    it("shows the prompt only when a selected image is a Live Photo", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("b.png"));
+      await screen.findByRole("region", { name: "Selection actions" });
+      expect(screen.queryByRole("group", { name: "Live Photos" })).toBeNull();
+      fireEvent.click(screen.getByText("a.jpg"));
+      expect(await screen.findByRole("group", { name: "Live Photos" })).toBeDefined();
+    });
+
+    it("disables keep clip with Strip on and falls back to skip", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await screen.findByRole("group", { name: "Live Photos" });
+      openSettings();
+      fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
+      const keep = (await screen.findByRole("button", {
+        name: /Keep the clip/,
+      })) as HTMLButtonElement;
+      expect(keep.disabled).toBe(true);
+      expect(screen.getByText(/Switched to Skip Live Photos/)).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ live_photos: "skip", strip_metadata: true }),
+        ),
+      );
+    });
+
+    it("disables keep clip for a WebP or PNG result", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await screen.findByRole("group", { name: "Live Photos" });
+      openSettings();
+      fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
+      const keep = (await screen.findByRole("button", {
+        name: /Keep the clip/,
+      })) as HTMLButtonElement;
+      expect(keep.disabled).toBe(true);
+      expect(screen.getByText(/needs a JPEG result/)).toBeDefined();
+    });
+
+    it("asks exactly one confirmation to remove the motion without keeping originals", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await screen.findByRole("group", { name: "Live Photos" });
+      fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
+      fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(
+        within(dialog).getByText(/The motion clip of 1 Live Photo will be permanently deleted/),
+      ).toBeDefined();
+      expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+      expect(imageCompressApi.start).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole("button", { name: /Delete and compress/ }));
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ live_photos: "remove_motion", keep_original: false }),
+        ),
+      );
+    });
+
+    it("does not confirm removing the motion while originals are kept", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await screen.findByRole("group", { name: "Live Photos" });
+      fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
+      await waitFor(() => expect(imageCompressApi.start).toHaveBeenCalledTimes(1));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+  });
+
+  it("lists the images the server skipped, with a reason each", async () => {
+    vi.mocked(imageCompressApi.start).mockResolvedValue({
+      job_id: 9,
+      skipped: [{ id: 2, reason: "animated images are not compressed" }],
+    });
+    renderPage();
+    fireEvent.click(await screen.findByText("b.png"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Compress$/ }));
+    expect(await screen.findByText("1 image was skipped")).toBeDefined();
+    expect(screen.getByText(/animated images are not compressed/)).toBeDefined();
+  });
+
+  it("resumes an active image compress job on mount", async () => {
+    vi.mocked(api.getJobs).mockResolvedValue([
+      { id: 9, type: "image_compress", status: "running", progress: 10 },
+    ] as never);
+    renderPage();
+    expect(await screen.findByText("Compressing: a.jpg")).toBeDefined();
+  });
+
+  it("keeps no persisted state for its settings", async () => {
+    renderPage();
+    await screen.findByText("a.jpg");
+    const before = JSON.stringify({ ...localStorage });
+    openSettings();
+    fireEvent.click(screen.getByRole("button", { name: "JPEG" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
+    expect(JSON.stringify({ ...localStorage })).toBe(before);
+    expect(JSON.stringify({ ...sessionStorage })).toBe("{}");
+  });
+});

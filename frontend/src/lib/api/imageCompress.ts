@@ -6,7 +6,6 @@ import type {
   ImageCompressStartResponse,
 } from "@/types/imageCompress";
 
-/** @public Used by the Image Compress page (Task 8); remove this tag then. */
 export const imageCompressApi = {
   estimate: (body: ImageCompressEstimateRequest) =>
     req<ImageCompressEstimateResponse>("/image-compress/estimate", {
