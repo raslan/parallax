@@ -3,6 +3,7 @@ Live Photo pairing are faked."""
 
 import json
 import os
+import types
 
 import pytest
 from PIL import Image
@@ -78,13 +79,16 @@ def env(fs_db, tmp_path, monkeypatch):
             r = db.get(ImageFile, image_id)
             return None if r is None else (r.path, r.status)
 
-    class Env:
-        pass
-
-    e = Env()
-    e.dir, e.add, e.clip, e.run, e.row = tmp_path, add, clip, run, row
-    e.applied, e.credits, e.lib_id = applied, credits, lib_id
-    return e
+    return types.SimpleNamespace(
+        dir=tmp_path,
+        add=add,
+        clip=clip,
+        run=run,
+        row=row,
+        applied=applied,
+        credits=credits,
+        lib_id=lib_id,
+    )
 
 
 def _results(job):
@@ -133,13 +137,16 @@ def test_heic_style_rename_never_touches_a_neighbour(env):
 
 
 def test_a_bigger_result_is_kept_and_bytes_are_credited_per_success(env):
-    fid, p = env.add("a.jpg")
+    src = env.dir / "low.jpg"
+    Image.effect_noise((64, 48), 60).convert("RGB").save(src, format="JPEG", quality=20)
+    fid, p = env.add("a.jpg", data=src.read_bytes())
     before = p.stat().st_size
     job = env.run([fid], quality=100)
     assert _results(job)[0]["output"]
     assert len(env.credits) == 1
     job_id, b_in, b_out, secs = env.credits[0]
     assert b_in == before and b_out == p.stat().st_size and secs == 0
+    assert b_out > b_in  # kept although it grew: there is no never-grow guard
 
 
 def test_one_bad_file_does_not_stop_the_rest_and_some_failing_completes(env):
@@ -148,7 +155,8 @@ def test_one_bad_file_does_not_stop_the_rest_and_some_failing_completes(env):
     job = env.run([bad, good])
     assert job.status == JobStatus.COMPLETED
     res = _results(job)
-    assert res[0]["error"] or res[0]["skipped"]
+    # a file Pillow cannot read is UnsupportedImage: a skip with the reason, not an error
+    assert res[0]["skipped"] == "could not read image" and res[0]["error"] is None
     assert res[1]["output"] == str(gp)
     assert "not compressed" in (job.error or "")
     _no_temp(env.dir)
@@ -197,22 +205,34 @@ def test_cancel_mid_job_leaves_the_rest_untouched(env, monkeypatch):
     assert not common.should_cancel(job.id)
 
 
-def test_quarantined_and_missing_rows_are_skipped_with_a_reason(env):
+def test_quarantined_and_missing_rows_are_skipped_with_a_reason(env, fs_db):
     q, qp = env.add("q.jpg")
-    with env_session(env) as db:
+    with fs_db() as db:
         db.get(ImageFile, q).status = ImageStatus.QUARANTINED
         db.commit()
-    job = env.run([q, 9999])
+    job = env.run([9999, q])
     res = _results(job)
-    assert [r["id"] for r in res] == [q]
-    assert res[0]["skipped"] and not res[0]["output"]
-    assert job.status == JobStatus.COMPLETED and job.total_files == 1
+    assert res[0] == {
+        "id": 9999,
+        "output": None,
+        "skipped": "image no longer in the library",
+        "error": None,
+        "clip": None,
+    }
+    assert res[1]["id"] == q and res[1]["skipped"] and not res[1]["output"]
+    assert job.status == JobStatus.COMPLETED
+    assert job.total_files == 2 and job.processed_files == 2 and job.progress == 100.0
 
 
-def env_session(env):
-    from app.database import SessionLocal
-
-    return SessionLocal()
+def test_a_missing_row_between_good_files_keeps_progress_consistent(env):
+    a, ap = env.add("a.jpg")
+    b, bp = env.add("b.jpg")
+    job = env.run([a, 9999, b])
+    res = _results(job)
+    assert [r["id"] for r in res] == [a, 9999, b]
+    assert res[0]["output"] and res[1]["skipped"] and res[2]["output"]
+    assert job.total_files == 3 and job.processed_files == 3
+    assert "1 file(s) not compressed" in (job.error or "")
 
 
 # --------------------------------------------------------------------------- Live Photos
@@ -250,6 +270,38 @@ def test_remove_motion_quarantines_or_deletes_the_clip(env):
     job = env.run([fid2], live="remove_motion", keep=False)
     assert not c2.exists() and not (env.dir / "_quarantine" / "b.mov").exists()
     assert _results(job)[0]["clip"] == "deleted"
+
+
+def test_a_clip_that_could_not_be_deleted_is_reported_truthfully(env, monkeypatch):
+    fid, p = env.add("a.jpg")
+    c = env.clip(p)
+    real_remove = os.remove
+
+    def failing(path, *a, **kw):
+        if str(path) == str(c):
+            raise OSError("read-only")
+        return real_remove(path, *a, **kw)
+
+    monkeypatch.setattr(image_replace.os, "remove", failing)
+    job = env.run([fid], live="remove_motion", keep=False)
+    assert c.exists()
+    assert _results(job)[0]["output"] == str(p) and _results(job)[0]["clip"] == "delete failed"
+
+
+@pytest.mark.parametrize(
+    ("fmt", "strip"), [("jpeg", True), ("webp", False), ("png", False), ("same", True)]
+)
+def test_keep_clip_is_skipped_when_the_result_cannot_carry_the_identifier(env, fmt, strip):
+    fid, p = env.add("a.jpg")
+    c = env.clip(p)
+    photo_before, clip_before = p.read_bytes(), c.read_bytes()
+    job = env.run([fid], fmt=fmt, strip=strip, live="keep_clip")
+    res = _results(job)[0]
+    assert res["skipped"] == "a Live Photo keeps its clip only as a JPEG with metadata kept"
+    assert res["output"] is None and res["error"] is None
+    assert p.read_bytes() == photo_before and c.read_bytes() == clip_before
+    assert not (env.dir / "_quarantine").exists()
+    _no_temp(env.dir)
 
 
 def test_a_shared_clip_stays_and_the_result_says_so(env):

@@ -136,8 +136,10 @@ def _compress_one(
         if move_clip is not None:
             if move_clip.shared:
                 result["clip"] = "shared clip kept"
-            else:
-                result["clip"] = "quarantined" if keep_original else "deleted"
+            elif keep_original:
+                result["clip"] = "quarantined"
+            else:  # the helper only logs a failed delete, so look at the disk
+                result["clip"] = "delete failed" if os.path.exists(move_clip.path) else "deleted"
         with contextlib.suppress(Exception):
             stats.note_bytes(job_id, size_in, size_out, 0)
     except (UnsupportedImage, _NameTaken) as exc:
@@ -174,7 +176,7 @@ def run_image_compress_job(
                 for r in db.query(ImageFile).filter(ImageFile.id.in_(file_ids)).all()
             }
             sources = [rows[i] for i in file_ids if i in rows]
-            job.total_files = len(sources)
+            job.total_files = len(file_ids)  # an id whose row is gone still gets a result entry
             existing = json.loads(job.settings) if job.settings else {}
             db.commit()
         finally:
@@ -188,28 +190,40 @@ def run_image_compress_job(
         results: list[dict] = []
         cancelled = False
         try:
-            for s in sources:
+            for fid in file_ids:
                 if should_cancel(job_id):
                     cancelled = True
                     break
-                _progress(job_id, current_file=os.path.basename(s.path))
-                results.append(
-                    _compress_one(
-                        s,
-                        clips.get(s.path),
-                        job_id,
-                        fmt,
-                        quality,
-                        max_resolution,
-                        strip_metadata,
-                        keep_original,
-                        live_photos,
+                s = rows.get(fid)
+                if s is None:
+                    results.append(
+                        {
+                            "id": fid,
+                            "output": None,
+                            "skipped": "image no longer in the library",
+                            "error": None,
+                            "clip": None,
+                        }
                     )
-                )
+                else:
+                    _progress(job_id, current_file=os.path.basename(s.path))
+                    results.append(
+                        _compress_one(
+                            s,
+                            clips.get(s.path),
+                            job_id,
+                            fmt,
+                            quality,
+                            max_resolution,
+                            strip_metadata,
+                            keep_original,
+                            live_photos,
+                        )
+                    )
                 _progress(
                     job_id,
                     processed_files=len(results),
-                    progress=min(len(results) / len(sources) * 100.0, 99.0),
+                    progress=min(len(results) / len(file_ids) * 100.0, 99.0),
                 )
         finally:
             clear_cancel(job_id)
