@@ -35,6 +35,8 @@ Images do not use `_originals`. When you set a picture aside from [Content Revie
 
 The page works the same way: restore a picture to put it back in its library, or delete it permanently. Deleting from here cannot be undone.
 
+If [Compress](/docs/features/image-compress) or [Upscale](/docs/features/image-upscale) replaced the picture with a new one, restoring the original puts it back and removes that new picture, just like restoring a video. **Restore** and **Restore all** ask you to confirm first and say so. A picture counts as the new one when it sits in the same folder with the same name apart from the file type (for example `IMG_1.heic` and `IMG_1.jpg`).
+
 ### Live Photos
 
 An iPhone Live Photo is a picture with a short video clip saved right beside it. When Parallax finds the pair, the picture gets a **LIVE** badge on the **Images** page and on this page. To be sure a clip really belongs to a picture, Parallax checks that they share the same name and the same ID that Apple saves inside both files. A video that only has a similar name is never treated as a clip.
@@ -45,7 +47,7 @@ The clip stays with its picture:
 - **Restore** and **Restore all** put both back.
 - **Delete** and **Delete all** remove both for good. The confirmation tells you how many clips go along with the pictures.
 
-If a restore finds that a file with the same name is already in the original folder, it puts back neither the picture nor the clip. Restoring one picture tells you which name is taken, and **Restore all** leaves that picture in quarantine and carries on with the rest. Move or rename the other file and try again. If two pictures share one clip, the clip stays where it is, so the other picture keeps it.
+If a restore finds a file with the same name in the original folder that is not a picture in your library (or a clip that is already taken), it puts back neither the picture nor the clip. Restoring one picture shows a message with the name that is taken, and **Restore all** leaves that picture in quarantine, carries on with the rest and tells you how many it skipped. Move or rename the other file and try again. If two pictures share one clip, the clip stays where it is, so the other picture keeps it.
 
 Parallax never edits or re-encodes the clip, because that would break the link Apple's apps use to play it with the picture. [Upscale](/docs/features/image-upscale) leaves the clip alone too.
 
