@@ -56,6 +56,13 @@ describe("Header", () => {
     expect(links.length).toBe(SECTIONS.length);
   });
 
+  it("links to Observatory from a pill outside the section tabs", () => {
+    renderAt("/files");
+    const pill = screen.getByRole("link", { name: "Observatory" });
+    expect(pill.getAttribute("href")).toBe("/observatory");
+    expect(screen.getByRole("navigation").contains(pill)).toBe(false);
+  });
+
   it("has no open-navigation hamburger", () => {
     renderAt("/files");
     expect(screen.queryByRole("button", { name: /open navigation/i })).toBeNull();

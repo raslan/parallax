@@ -1,6 +1,7 @@
 import { Link, NavLink } from "react-router";
 import { Search, Settings } from "lucide-react";
 import { ParallaxLogo } from "@/components/ParallaxLogo";
+import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
 import { Separator } from "@/components/ui/separator";
 import { SECTIONS, useSectionNav } from "./nav-config";
 import { JobsMenu } from "./JobsMenu";
@@ -76,6 +77,14 @@ export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
             </kbd>
           </button>
         )}
+        <Link
+          to="/observatory"
+          aria-label="Observatory"
+          className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-2 text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))] md:px-3.5 md:pl-2.5"
+        >
+          <ObservatoryMark size={18} animate />
+          <span className="hidden md:inline">Observatory</span>
+        </Link>
         <JobsMenu />
         <NavLink
           to="/settings"
