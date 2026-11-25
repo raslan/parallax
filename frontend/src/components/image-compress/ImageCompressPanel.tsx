@@ -48,6 +48,7 @@ export function ImageCompressPanel({
   selection,
   library,
   sampleCount,
+  budgetExhausted = false,
   estimating,
   stale,
 }: {
@@ -76,6 +77,8 @@ export function ImageCompressPanel({
   library: CompressTotals;
   /** Samples the last estimate used; null until one has arrived. */
   sampleCount: number | null;
+  /** The last estimate stopped sampling at its time limit. */
+  budgetExhausted?: boolean;
   estimating: boolean;
   /** The shown estimate is for an earlier selection or settings; its sample text is held back. */
   stale: boolean;
@@ -295,7 +298,7 @@ export function ImageCompressPanel({
                     {stale
                       ? "Estimating…"
                       : sampleCount !== null &&
-                        `Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
+                        `Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ${budgetExhausted ? ". Stopped at the time limit" : ""}`}
                   </p>
                   {!stale && sampleCount !== null && totals.notEstimated.length > 0 && (
                     <p className="text-2xs text-muted-foreground/70">

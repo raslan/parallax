@@ -53,7 +53,8 @@ def test_large_group_samples_four_spread_by_size(fake_encode):
     out = run(rows)
     g = out["groups"]["jpg"]
     assert (g["sampled"], g["files"], g["estimated"]) == (4, 10, True)
-    assert [s["size_in"] for s in out["samples"]] == [10, 40, 70, 100]
+    # the first pass takes three spread rows (10, 50, 100), the second adds one more
+    assert sorted(s["size_in"] for s in out["samples"]) == [10, 40, 50, 100]
 
 
 def test_jpeg_and_jpg_merge(fake_encode):
@@ -106,10 +107,28 @@ def test_total_cap_and_groups_ordered_by_bytes(fake_encode):
         rows += rows_of(ext, [10 * (k + 1)] * 5, start=100 * k)
     out = run(rows)
     assert len(out["samples"]) == est.TOTAL
-    # bmp has the most bytes: sampled first; the smallest group (jpg) is the one cut off
+    # every group gets 3 samples first; the one spare sample goes to bmp, the group with most bytes
     assert out["groups"]["bmp"]["sampled"] == 4
-    assert out["groups"]["jpg"]["sampled"] == 0
+    assert out["groups"]["jpg"]["sampled"] == 3
     assert out["groups"]["jpg"]["files"] == 5
+
+
+def test_slow_big_group_cannot_starve_the_others(monkeypatch):
+    """The first pass gives every group MIN_USABLE samples before any group is filled up."""
+    clock = Clock()
+
+    def encode(path, *a):
+        clock.t += 1
+        return 10, (1, 1)
+
+    monkeypatch.setattr(est, "encode_to_bytes", encode)
+    monkeypatch.setattr(est, "_pixels", lambda path: None)
+    rows = rows_of("png", [1000] * 6) + rows_of("jpg", [10] * 6, start=100)
+    out = est.estimate(rows, "same", 80, None, False, time_budget=5.5, now=clock)
+    assert out["groups"]["png"]["sampled"] == 3
+    assert out["groups"]["jpg"]["sampled"] == 3
+    assert out["groups"]["jpg"]["estimated"] is True
+    assert out["budget_exhausted"] is True
 
 
 def test_time_budget_stops_sampling(monkeypatch):
