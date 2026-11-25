@@ -18,7 +18,7 @@ function block(selector: string): string {
 }
 
 describe("Observatory shell tokens", () => {
-  const shell = block(".ob-shell");
+  const shell = block("\n.ob-shell {");
 
   it.each(["--radius", "--ob-scrim", "--ob-glow", "--ob-radius-card", "--ob-radius-pill"])(
     "the shell defines %s",
@@ -53,7 +53,9 @@ describe("Observatory motion vocabulary", () => {
   it("keeps the global reduced-motion rule after the animations", () => {
     const reduced = css.indexOf("prefers-reduced-motion: reduce");
     expect(reduced).toBeGreaterThan(css.lastIndexOf("--animate-ob-"));
-    const rule = block("prefers-reduced-motion: reduce");
+    const media = block("prefers-reduced-motion: reduce");
+    expect(media.trimStart()).toMatch(/^\*,/);
+    const rule = media;
     expect(rule).toMatch(/animation-duration:\s*0\.01ms\s*!important/);
     expect(rule).toMatch(/animation-iteration-count:\s*1\s*!important/);
   });

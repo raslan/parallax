@@ -78,7 +78,7 @@
      `motion-safe:`, so nothing moves when the visitor asks for less motion. */
   --animate-star-fall: star-fall var(--fall, 90s) linear infinite;
   --animate-twinkle: twinkle 5s ease-in-out infinite;
-  /* Observatory vocabulary (shell tokens below).Orbit and glow are ambient: slow, low amplitude. */
+  /* Observatory vocabulary (shell tokens below). Orbit and glow are ambient: slow, low amplitude. */
   --animate-ob-orbit: ob-orbit 24s linear infinite;
   --animate-ob-rise: ob-rise 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   --animate-ob-lift: ob-lift 150ms ease-out forwards;
