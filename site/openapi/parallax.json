@@ -3,7 +3,7 @@
   "info": {
     "title": "Parallax API",
     "description": "The HTTP API behind the Parallax web app. Everything the app does in the browser goes through these routes, all under `/api`.",
-    "version": "4.2.0"
+    "version": "4.2.1"
   },
   "paths": {
     "/api/health": {
@@ -6274,6 +6274,86 @@
         }
       }
     },
+    "/api/image-compress/estimate": {
+      "post": {
+        "tags": ["image-compress"],
+        "summary": "Estimate image compression savings",
+        "description": "Encodes a small sample of the selected images in memory with the chosen settings and returns the sizes per input format group. Nothing is written to disk.",
+        "operationId": "estimate_savings_api_image_compress_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageCompressEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageCompressEstimateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/image-compress/start": {
+      "post": {
+        "tags": ["image-compress"],
+        "summary": "Start an image compress job",
+        "description": "Queues a job that re-encodes the selected images with the chosen settings. Images that cannot be compressed (quarantined, unsupported format) are returned in `skipped`.",
+        "operationId": "start_image_compress_api_image_compress_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageCompressStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageCompressStartResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audio-toolbox/start": {
       "post": {
         "tags": ["audio-toolbox"],
@@ -9604,6 +9684,235 @@
         "type": "object",
         "required": ["title", "type"],
         "title": "IdentityModel"
+      },
+      "ImageCompressEstimateRequest": {
+        "properties": {
+          "file_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "File Ids",
+            "description": "Images to estimate; must not be empty."
+          },
+          "format": {
+            "type": "string",
+            "enum": ["same", "jpeg", "webp", "png"],
+            "title": "Format",
+            "description": "Output format; `same` keeps JPEG, WebP and PNG as they are."
+          },
+          "quality": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Quality",
+            "description": "Encoder quality, 1 to 100."
+          },
+          "max_resolution": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Resolution",
+            "description": "Cap on the short side in pixels, or null for no cap."
+          },
+          "strip_metadata": {
+            "type": "boolean",
+            "title": "Strip Metadata",
+            "description": "Drop EXIF, keeping the colour profile. XMP is never kept.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["file_ids", "format", "quality"],
+        "title": "ImageCompressEstimateRequest"
+      },
+      "ImageCompressEstimateResponse": {
+        "properties": {
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/ImageCompressSample"
+            },
+            "type": "array",
+            "title": "Samples"
+          },
+          "groups": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ImageCompressGroupEstimate"
+            },
+            "type": "object",
+            "title": "Groups"
+          },
+          "budget_exhausted": {
+            "type": "boolean",
+            "title": "Budget Exhausted",
+            "description": "True when sampling stopped at the time budget."
+          }
+        },
+        "type": "object",
+        "required": ["samples", "groups", "budget_exhausted"],
+        "title": "ImageCompressEstimateResponse"
+      },
+      "ImageCompressGroupEstimate": {
+        "properties": {
+          "sampled": {
+            "type": "integer",
+            "title": "Sampled",
+            "description": "Files of this group that were encoded successfully."
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "Files of this group in the selection."
+          },
+          "size_in": {
+            "type": "integer",
+            "title": "Size In",
+            "description": "Original bytes of the sampled files only."
+          },
+          "size_out": {
+            "type": "integer",
+            "title": "Size Out",
+            "description": "Result bytes of the sampled files only."
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated",
+            "description": "True when there are enough samples to extrapolate."
+          }
+        },
+        "type": "object",
+        "required": ["sampled", "files", "size_in", "size_out", "estimated"],
+        "title": "ImageCompressGroupEstimate"
+      },
+      "ImageCompressSample": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Image ID that was encoded."
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "description": "Input format group (lowercase extension, jpg and heic merged)."
+          },
+          "size_in": {
+            "type": "integer",
+            "title": "Size In",
+            "description": "Original size in bytes."
+          },
+          "size_out": {
+            "type": "integer",
+            "title": "Size Out",
+            "description": "Size in bytes of the in-memory result."
+          }
+        },
+        "type": "object",
+        "required": ["id", "group", "size_in", "size_out"],
+        "title": "ImageCompressSample"
+      },
+      "ImageCompressSkipped": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Image ID that will not be compressed."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Plain-English reason it was left out."
+          }
+        },
+        "type": "object",
+        "required": ["id", "reason"],
+        "title": "ImageCompressSkipped"
+      },
+      "ImageCompressStartRequest": {
+        "properties": {
+          "file_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "File Ids",
+            "description": "Images to compress; all in one library, must not be empty."
+          },
+          "format": {
+            "type": "string",
+            "enum": ["same", "jpeg", "webp", "png"],
+            "title": "Format",
+            "description": "Output format; `same` keeps JPEG, WebP and PNG as they are."
+          },
+          "quality": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Quality",
+            "description": "Encoder quality, 1 to 100."
+          },
+          "max_resolution": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Resolution",
+            "description": "Cap on the short side in pixels, or null for no cap."
+          },
+          "strip_metadata": {
+            "type": "boolean",
+            "title": "Strip Metadata",
+            "description": "Drop EXIF, keeping the colour profile. XMP is never kept.",
+            "default": false
+          },
+          "keep_original": {
+            "type": "boolean",
+            "title": "Keep Original",
+            "description": "Move the original to `_quarantine/` instead of overwriting it. It can be restored from Quarantined when the new file has a different name (for example HEIC to JPEG). If the new file keeps the original's name, rename or delete it first, because Restore will not overwrite it.",
+            "default": true
+          },
+          "live_photos": {
+            "type": "string",
+            "enum": ["keep_clip", "skip", "remove_motion"],
+            "title": "Live Photos",
+            "description": "What to do with a Live Photo: keep its clip (needs a JPEG result with metadata kept), skip the photo, or remove the motion part.",
+            "default": "keep_clip"
+          }
+        },
+        "type": "object",
+        "required": ["file_ids", "format", "quality"],
+        "title": "ImageCompressStartRequest"
+      },
+      "ImageCompressStartResponse": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id",
+            "description": "The queued compress job."
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/ImageCompressSkipped"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "Images left out before the job started."
+          }
+        },
+        "type": "object",
+        "required": ["job_id", "skipped"],
+        "title": "ImageCompressStartResponse"
       },
       "ImageDetectionRead": {
         "properties": {
@@ -13161,6 +13470,10 @@
     {
       "name": "image-upscale",
       "description": "Make larger or sharper copies of images."
+    },
+    {
+      "name": "image-compress",
+      "description": "Shrink images and estimate the savings."
     },
     {
       "name": "jobs",

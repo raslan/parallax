@@ -34,6 +34,7 @@ MEDIA_BY_JOB_TYPE = {
     JobType.IMAGE_SCAN: "image",
     JobType.IMAGE_DUPLICATES: "image",
     JobType.IMAGE_CONTENT_SCAN: "image",
+    JobType.IMAGE_COMPRESS: "image",
     JobType.AUDIO_SCAN: "audio",
     JobType.AUDIO_COMPRESS: "audio",
     JobType.AUDIO_TOOLBOX: "audio",

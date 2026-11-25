@@ -159,6 +159,26 @@ def test_a_finished_subtitle_search_records_no_stat_event(fs_db):
     db.close()
 
 
+def test_image_compress_is_credited_but_image_upscale_is_not(fs_db, monkeypatch):
+    from app.models.job import Job, JobStatus, JobType
+
+    monkeypatch.setattr(stats_service, "SessionLocal", fs_db)
+    db = fs_db()
+    compress = Job(type=JobType.IMAGE_COMPRESS, status=JobStatus.COMPLETED, total_files=1)
+    upscale = Job(type=JobType.IMAGE_UPSCALE, status=JobStatus.COMPLETED, total_files=1)
+    db.add_all([compress, upscale])
+    db.commit()
+    compress_id, upscale_id = compress.id, upscale.id
+    stats_service.note_bytes(compress_id, 1000, 400)
+    stats_service.record_finished_job(compress_id)
+    stats_service.record_finished_job(upscale_id)
+    events = db.query(StatEvent).all()
+    assert len(events) == 1
+    assert events[0].media == "image" and events[0].bytes_in == 1000
+    assert events[0].bytes_out == 400
+    db.close()
+
+
 def test_automatic_saves_count_as_subtitle_downloads(db, monkeypatch):
     # The same saves made through a manual run are counted; a search that saved nothing is not.
     import json

@@ -60,6 +60,15 @@ Estimates are calculated in your browser. Every source codec has an efficiency f
 
 That is a simple model of how encoders behave, which is why the page says an estimate can be out by around 20 percent. Content matters a lot. Grainy footage compresses less than clean animation.
 
+## Images
+
+[Image Compress](/docs/features/image-compress) does not use ffmpeg: Pillow does the encoding. Pairing a Live Photo with its clip reads the photo's identifiers with exiftool.
+
+- Each picture is decoded with its rotation applied to the pixels, resized if its short side is over the cap (the same rule as video, with Lanczos resampling and exact sizes), and encoded to a temporary file with `.compressing` in its name. JPEG is progressive and optimised, WebP uses encoder method 6, PNG uses the highest deflate level. The ICC colour profile is kept. EXIF is kept unless you turn on **Strip metadata**. XMP is never carried over, because the picture is rebuilt from its pixels.
+- The swap is the same one Image Upscale uses. It runs under one lock: the new file is moved in first, then the original goes to `_quarantine` (or is deleted), and any failure puts the original back and changes nothing. There is no check on the new size and no automatic skip, so a result that grew is kept.
+- **The preview** encodes a sample in memory with the real encoder and resize. Files are grouped by extension (`jpg` and `jpeg` together, `heic` and `heif` together). It takes up to 4 files per group and about 16 overall, biggest groups first and spread across each group's sizes, with a time budget and a pixel cap per file. A group with 3 or more files needs at least 3 usable samples, otherwise it is shown as not estimated. The page then scales each group's output over input ratio to the selection and the library.
+- **Live Photos:** Parallax finds the paired clip on the server and never trusts the page. A Live Photo's link to its clip is an identifier in the photo's EXIF, so **Keep the clip** is only allowed when the result is JPEG with the metadata kept. The clip is never decoded or re-encoded, only moved or deleted with the original when you choose **Remove the motion**.
+
 ## Running many files
 
 Files in a job are handled in parallel up to the **Concurrent video transcodes (per GPU)** setting, spread across cards as described on the hardware page. When a card fails to start for a file, that card is set aside for the rest of the job and the file is tried on another one.

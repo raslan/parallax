@@ -29,7 +29,6 @@ from app.services import (  # noqa: F401  (image_formats registers HEIC/HEIF wit
     upscale_runtime,
 )
 from app.services.common import (
-    apply_lock,
     arm_cancel,
     clear_cancel,
     fail_job,
@@ -37,7 +36,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.image_quarantine import forget_image_row, move_to_quarantine
+from app.services.image_replace import replace_original
 from app.services.upscale_image_io import UnsupportedImage, load_image, save_image
 from app.services.upscale_models import UpscaleTier, get_tier, verify_tier_files
 from app.services.upscale_runtime import release_sessions
@@ -151,56 +150,6 @@ class _Device:
             return upscale_runtime.run_tile(tier, "cpu", tile)
 
 
-def _replace_original(src: _Source, tmp: str, keep_original: bool) -> str:
-    """Put the verified temp file in the original's place; the original goes to `_quarantine/`
-    (restorable, like the video `_originals/`) or, with `keep_original` off, is overwritten.
-
-    A HEIC/HEIF/AVIF's JPEG result takes `<stem>.jpg` (never an existing file's name) instead of
-    the original's path: the new file is moved in first, then the original is quarantined or
-    deleted. Returns the path the result ended up at.
-
-    Holds the watcher's apply lock so its reconcile never sees the file and the row disagree. The
-    name is also picked under it, so nothing else that takes the lock (the watcher, another
-    replace) can claim it first; Organize and outside tools don't take it, and the window is tiny.
-    If the swap fails the original is moved back and nothing is committed.
-    """
-    with apply_lock:
-        dest = upscale_plan.replacement_path(src.path)
-        db = SessionLocal()
-        try:
-            row = db.get(ImageFile, src.id)
-            if row is None and keep_original:
-                raise RuntimeError("the original is no longer in the library")
-            file_props.copy_props(src.path, tmp)  # dates, permissions, xattrs of the original
-            if dest == src.path:
-                quarantined_to = move_to_quarantine(row) if keep_original else None
-                try:
-                    shutil.move(tmp, dest)
-                except Exception:
-                    db.rollback()
-                    if quarantined_to:
-                        shutil.move(quarantined_to, src.path)
-                    raise
-            else:
-                shutil.move(tmp, dest)
-                try:
-                    if keep_original:
-                        move_to_quarantine(row)
-                    else:
-                        os.remove(src.path)
-                except Exception:
-                    db.rollback()
-                    with contextlib.suppress(OSError):
-                        os.remove(dest)
-                    raise
-            if not keep_original and row is not None:
-                forget_image_row(db, row)  # the watcher registers the new file under this path
-            db.commit()
-        finally:
-            db.close()
-    return dest
-
-
 def _upscale_one(
     src: _Source,
     tier: UpscaleTier,
@@ -253,7 +202,9 @@ def _upscale_one(
             if check.size != upscale_plan.output_size(w, h, tier.scale, scale, prescale):
                 raise RuntimeError("written file has the wrong dimensions")
         if replace:
-            final = _replace_original(src, tmp, keep_original)
+            final = replace_original(
+                src.id, src.path, tmp, upscale_plan.replacement_path, keep_original
+            )
         else:
             final = upscale_plan.output_path(src.path, scale, prescale=prescale)
             file_props.copy_props(src.path, tmp)  # the copy sorts next to its original

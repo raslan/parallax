@@ -14,7 +14,15 @@ export function RadioToggle<T extends string>({
 }: {
   value: T;
   onChange: (v: T) => void;
-  options: { id: T; label: string; hint?: string; detail?: string; disabled?: boolean }[];
+  options: {
+    id: T;
+    label: string;
+    hint?: string;
+    detail?: string;
+    disabled?: boolean;
+    /** Id of an element that explains the option (for a disabled one, why). */
+    describedBy?: string;
+  }[];
 }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -26,6 +34,7 @@ export function RadioToggle<T extends string>({
             type="button"
             disabled={opt.disabled}
             aria-pressed={active}
+            aria-describedby={opt.describedBy}
             onClick={() => onChange(opt.id)}
             className={cn(
               "flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",

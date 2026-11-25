@@ -31,8 +31,10 @@ describe("useLiveClips", () => {
   it("is empty and not ready while loading, then returns the map", async () => {
     liveClips.mockResolvedValue({ clips: { 2: clip } });
     const { result } = setup([3, 2]);
-    expect(result.current).toEqual({ clips: {}, ready: false });
-    await waitFor(() => expect(result.current).toEqual({ clips: { 2: clip }, ready: true }));
+    expect(result.current).toEqual({ clips: {}, ready: false, settled: false });
+    await waitFor(() =>
+      expect(result.current).toEqual({ clips: { 2: clip }, ready: true, settled: true }),
+    );
   });
 
   it("stays empty and not ready on error", async () => {
@@ -41,13 +43,46 @@ describe("useLiveClips", () => {
     await waitFor(() => expect(liveClips).toHaveBeenCalled());
     // The rejection settles after the call; wait for the query to reach error.
     await waitFor(() => expect(client.getQueryCache().getAll()[0]?.state.status).toBe("error"));
-    expect(result.current).toEqual({ clips: {}, ready: false });
+    expect(result.current).toEqual({ clips: {}, ready: false, settled: true });
+  });
+
+  it("is settled but not ready after a failure, and not settled while loading", async () => {
+    liveClips.mockRejectedValue(new Error("boom"));
+    const { result } = setup([1]);
+    expect(result.current.settled).toBe(false);
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.ready).toBe(false);
+  });
+
+  it("is settled and ready once every chunk succeeded", async () => {
+    liveClips.mockResolvedValue({ clips: {} });
+    const { result } = setup([1, 600]);
+    expect(result.current.settled).toBe(false);
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.ready).toBe(true);
+  });
+
+  it("is not settled while any one chunk is still loading", async () => {
+    let release!: () => void;
+    liveClips.mockImplementation((ids) =>
+      ids.includes(600)
+        ? new Promise((r) => {
+            release = () => r({ clips: {} });
+          })
+        : Promise.resolve({ clips: {} }),
+    );
+    const { result } = setup([1, 600]);
+    await waitFor(() => expect(liveClips).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(result.current.settled).toBe(false);
+    release();
+    await waitFor(() => expect(result.current.settled).toBe(true));
   });
 
   it("requests nothing for no ids and is ready", () => {
     const { result } = setup([]);
     expect(liveClips).not.toHaveBeenCalled();
-    expect(result.current).toEqual({ clips: {}, ready: true });
+    expect(result.current).toEqual({ clips: {}, ready: true, settled: true });
   });
 
   it("does not re-request when the same ids arrive in another order", async () => {

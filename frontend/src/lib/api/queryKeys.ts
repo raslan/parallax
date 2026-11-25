@@ -9,6 +9,8 @@
  * invalidation.
  */
 
+import type { ImageCompressFormat } from "@/types/imageCompress";
+
 export const qk = {
   // ── auth (who is signed in; drives AuthGate) ──
   auth: () => ["auth"] as const,
@@ -46,6 +48,22 @@ export const qk = {
   imageQuarantined: () => ["images", "quarantined"] as const,
   imageLiveClips: (ids: number[]) =>
     ["images", "live-clips", [...ids].sort((a, b) => a - b)] as const,
+  imageCompressEstimate: (
+    fileIds: number[],
+    format: ImageCompressFormat,
+    quality: number,
+    maxResolution: number | null,
+    strip: boolean,
+  ) =>
+    [
+      "image-compress",
+      "estimate",
+      [...fileIds].sort((a, b) => a - b),
+      format,
+      quality,
+      maxResolution,
+      strip,
+    ] as const,
   upscaleTiers: () => ["image-upscale", "tiers"] as const,
   credits: () => ["credits"] as const,
   imageDuplicates: (libraryId: number, params?: unknown) =>

@@ -30,6 +30,10 @@ describe("jobLabel", () => {
   it("labels image upscale jobs", () => {
     expect(jobLabel("image_upscale")).toBe("Image Upscale");
   });
+
+  it("labels image compress jobs", () => {
+    expect(jobLabel("image_compress")).toBe("Image Compress");
+  });
 });
 
 describe("newlyCompleted", () => {

@@ -46,4 +46,5 @@ export { audioCompressApi } from "./audioCompress";
 export { audioToolboxApi } from "./audioToolbox";
 export { audioOriginalsApi } from "./audioOriginals";
 export { upscaleApi } from "./upscale";
+export { imageCompressApi } from "./imageCompress";
 export { creditsApi } from "./credits";

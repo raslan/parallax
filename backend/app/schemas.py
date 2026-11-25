@@ -624,3 +624,85 @@ class UpscaleTierRead(BaseModel):
 class UpscaleTiersResponse(BaseModel):
     tiers: list[UpscaleTierRead]
     gpu_available: bool
+
+
+# --- Image compress --------------------------------------------------------
+
+
+class ImageCompressEstimateRequest(BaseModel):
+    file_ids: list[int] = Field(description="Images to estimate; must not be empty.")
+    format: Literal["same", "jpeg", "webp", "png"] = Field(
+        description="Output format; `same` keeps JPEG, WebP and PNG as they are."
+    )
+    quality: int = Field(ge=1, le=100, description="Encoder quality, 1 to 100.")
+    max_resolution: int | None = Field(
+        None, ge=1, description="Cap on the short side in pixels, or null for no cap."
+    )
+    strip_metadata: bool = Field(
+        False, description="Drop EXIF, keeping the colour profile. XMP is never kept."
+    )
+
+
+class ImageCompressSample(BaseModel):
+    id: int = Field(description="Image ID that was encoded.")
+    group: str = Field(description="Input format group (lowercase extension, jpg and heic merged).")
+    size_in: int = Field(description="Original size in bytes.")
+    size_out: int = Field(description="Size in bytes of the in-memory result.")
+
+
+class ImageCompressGroupEstimate(BaseModel):
+    sampled: int = Field(description="Files of this group that were encoded successfully.")
+    files: int = Field(description="Files of this group in the selection.")
+    size_in: int = Field(description="Original bytes of the sampled files only.")
+    size_out: int = Field(description="Result bytes of the sampled files only.")
+    estimated: bool = Field(description="True when there are enough samples to extrapolate.")
+
+
+class ImageCompressEstimateResponse(BaseModel):
+    samples: list[ImageCompressSample]
+    groups: dict[str, ImageCompressGroupEstimate]
+    budget_exhausted: bool = Field(description="True when sampling stopped at the time budget.")
+
+
+class ImageCompressStartRequest(BaseModel):
+    file_ids: list[int] = Field(
+        description="Images to compress; all in one library, must not be empty."
+    )
+    format: Literal["same", "jpeg", "webp", "png"] = Field(
+        description="Output format; `same` keeps JPEG, WebP and PNG as they are."
+    )
+    quality: int = Field(ge=1, le=100, description="Encoder quality, 1 to 100.")
+    max_resolution: int | None = Field(
+        None, ge=1, description="Cap on the short side in pixels, or null for no cap."
+    )
+    strip_metadata: bool = Field(
+        False, description="Drop EXIF, keeping the colour profile. XMP is never kept."
+    )
+    keep_original: bool = Field(
+        True,
+        description=(
+            "Move the original to `_quarantine/` instead of overwriting it. It can be "
+            "restored from Quarantined when the new file has a different name (for example "
+            "HEIC to JPEG). If the new file keeps the original's name, rename or delete it "
+            "first, because Restore will not overwrite it."
+        ),
+    )
+    live_photos: Literal["keep_clip", "skip", "remove_motion"] = Field(
+        "keep_clip",
+        description=(
+            "What to do with a Live Photo: keep its clip (needs a JPEG result with metadata "
+            "kept), skip the photo, or remove the motion part."
+        ),
+    )
+
+
+class ImageCompressSkipped(BaseModel):
+    id: int = Field(description="Image ID that will not be compressed.")
+    reason: str = Field(description="Plain-English reason it was left out.")
+
+
+class ImageCompressStartResponse(BaseModel):
+    job_id: int = Field(description="The queued compress job.")
+    skipped: list[ImageCompressSkipped] = Field(
+        description="Images left out before the job started."
+    )
