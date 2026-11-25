@@ -28,7 +28,7 @@ from app.services.image_quarantine import (
     delete_image_files,
     forget_image_row,
     move_to_quarantine,
-    restore_from_quarantine,
+    restore_swapping,
 )
 from app.services.image_scanner import get_or_create_image_thumbnail
 from app.services.live_photo import ClipInfo
@@ -447,8 +447,8 @@ def quarantine_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
 @router.post("/restore-bulk", status_code=200)
 def restore_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
     clips = _clips_for(db, body.ids, lambda f: f.status == ImageStatus.QUARANTINED)
-    restored = 0
-    sizes: list[int] = []
+    restored = skipped = 0
+    refunds: list[tuple[int, int | None]] = []
     failed: list[str] = []
     for image_id in body.ids:
         f = db.get(ImageFile, image_id)
@@ -456,19 +456,20 @@ def restore_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
             continue
         size = f.size or 0
         try:
-            _, clip_bytes = restore_from_quarantine(f, _moving(clips.get(f.path)))
+            _, clip_bytes, replaced = restore_swapping(db, f, _moving(clips.get(f.path)))
         except RestoreConflict:
+            skipped += 1
             continue
         except OSError:
+            db.rollback()
             failed.append(f.filename)
             continue
         restored += 1
-        sizes.append(size + clip_bytes)
-    db.commit()
-    for size in sizes:
-        stats.record_restore("image", size, None)
+        refunds.append((size + clip_bytes, replaced))
+    for size, replaced in refunds:
+        stats.record_restore("image", size, replaced)
     _raise_if_failed(failed, "restore")
-    return {"restored": restored}
+    return {"restored": restored, "skipped": skipped}
 
 
 @router.post("/delete-bulk", status_code=200)
@@ -596,15 +597,14 @@ def restore_image(image_id: int, db: Session = Depends(get_db)):
     path = f.path  # read before the rollback expires `f`
     db.rollback()  # ends the read transaction: no connection is held across exiftool
     clip = _moving(live_photo.find_clip(path))
+    size = f.size or 0
     try:
-        _, clip_bytes = restore_from_quarantine(f, clip)
+        _, clip_bytes, replaced = restore_swapping(db, f, clip)
     except RestoreConflict as e:
         raise HTTPException(
             409, f"A file named {e.name} already exists at the original location"
         ) from None
-    size = (f.size or 0) + clip_bytes
-    db.commit()
-    stats.record_restore("image", size, None)
+    stats.record_restore("image", size + clip_bytes, replaced)
     return {"message": "Restored"}
 
 

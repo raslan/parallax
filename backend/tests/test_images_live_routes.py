@@ -125,7 +125,7 @@ def test_bulk_mix_of_live_and_plain(client, make, exif, calls, tmp_path):
 
     calls.clear()
     r = client.post("/api/images/restore-bulk", json={"ids": [live, plain]})
-    assert r.json() == {"restored": 2}
+    assert r.json() == {"restored": 2, "skipped": 0}
     assert calls == [("restore", "image", 110, None), ("restore", "image", 7, None)]
     assert sorted(os.listdir(tmp_path)) == ["IMG_1.HEIC", "IMG_1.MOV", "_quarantine", "plain.jpg"]
 
@@ -159,7 +159,7 @@ def test_restore_conflict_on_clip_name_is_409_and_moves_nothing(
     assert sorted(os.listdir(tmp_path / "_quarantine")) == ["IMG_1.HEIC", "IMG_1.MOV"]
     assert calls == []
     r = client.post("/api/images/restore-bulk", json={"ids": [a]})
-    assert r.json() == {"restored": 0}
+    assert r.json() == {"restored": 0, "skipped": 1}
 
 
 def test_shared_clip_stays_when_one_sibling_is_quarantined(client, make, exif, calls, tmp_path):
@@ -340,13 +340,14 @@ def test_delete_route_leaves_a_shared_clip(client, make, exif, calls, tmp_path):
 
 
 def test_restore_route_leaves_a_shared_clip(client, make, exif, calls, tmp_path):
+    # The same-stem JPG is the HEIC's replacement and is swapped out; the shared clip stays.
     heic, _ = _shared(exif, make)
     client.post(f"/api/images/{heic}/quarantine")
     calls.clear()
     assert client.post(f"/api/images/{heic}/restore").status_code == 200
-    assert sorted(os.listdir(tmp_path)) == ["IMG_1.HEIC", "IMG_1.JPG", "IMG_1.MOV", "_quarantine"]
+    assert sorted(os.listdir(tmp_path)) == ["IMG_1.HEIC", "IMG_1.MOV", "_quarantine"]
     assert os.listdir(tmp_path / "_quarantine") == []
-    assert calls == [("restore", "image", 10, None)]
+    assert calls == [("restore", "image", 10, 5)]
 
 
 def test_delete_route_with_exiftool_failure_leaves_the_clip(client, make, exif, calls, tmp_path):
@@ -383,7 +384,7 @@ def test_bulk_restore_conflict_still_restores_the_others(client, make, exif, cal
     calls.clear()
     r = client.post("/api/images/restore-bulk", json={"ids": [live, plain]})
     assert r.status_code == 200
-    assert r.json() == {"restored": 1}
+    assert r.json() == {"restored": 1, "skipped": 1}
     assert (tmp_path / "plain.jpg").exists()
     assert sorted(os.listdir(tmp_path / "_quarantine")) == ["IMG_1.HEIC", "IMG_1.MOV"]
     assert calls == [("restore", "image", 7, None)]
