@@ -14,7 +14,12 @@ from app.database import SessionLocal
 from app.models.image import ImageFile
 from app.services import file_props
 from app.services.common import apply_lock
-from app.services.image_quarantine import forget_image_row, move_to_quarantine
+from app.services.image_quarantine import (
+    file_sha256,
+    forget_image_row,
+    move_to_quarantine,
+    record_result,
+)
 from app.services.live_photo import ClipInfo
 
 logger = logging.getLogger(__name__)
@@ -54,6 +59,9 @@ def replace_original(
             if row is None and keep_original:
                 raise RuntimeError("the original is no longer in the library")
             file_props.copy_props(src_path, tmp)  # dates, permissions, xattrs of the original
+            # The exact bytes about to go in place, so Restore can later delete this file and
+            # nothing else; hashed before the move so a failed swap leaves nothing recorded.
+            link = (os.path.getsize(tmp), file_sha256(tmp)) if keep_original else None
             if dest == src_path:
                 quarantined_to = move_to_quarantine(row, clip) if keep_original else None
                 try:
@@ -83,6 +91,8 @@ def replace_original(
                     with contextlib.suppress(OSError):
                         os.remove(dest)
                     raise
+            if link is not None and row is not None:
+                record_result(row, dest, *link)  # overwrites a link from an earlier swap
             if not keep_original and row is not None:
                 forget_image_row(db, row)  # the watcher registers the new file under this path
             db.commit()

@@ -4,6 +4,7 @@ Used by the Images API (quarantine / delete) and by image Upscale's "replace ori
 file move and the row bookkeeping live in one place. Callers own the DB commit and any stats.
 """
 
+import hashlib
 import logging
 import os
 import shutil
@@ -147,58 +148,77 @@ def restore_from_quarantine(f: ImageFile, clip: ClipInfo | None = None) -> tuple
     return dest, clip_bytes
 
 
-def find_replacement(db: Session, f: ImageFile) -> ImageFile | None:
-    """The library photo that took the quarantined `f`'s place: same folder, same stem.
+class ResultChanged(RestoreConflict):
+    """The file Compress or Upscale made sits where the original must go, but was changed since."""
 
-    Compress and Upscale leave their result under the original's name (or `<stem>.jpg` for a
-    HEIC). The match is a literal prefix query, then an exact stem and folder check in Python, so
-    `_` and `%` in names are never wildcards and `a.b.jpg` is not the replacement of `a.jpg`.
+
+def file_sha256(path: str) -> str:
+    """Streaming sha256 of a file (hex)."""
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def record_result(f: ImageFile, result_path: str, size: int, sha256: str) -> None:
+    """Link the quarantined original `f` to the exact file that replaced it. No commit."""
+    f.restore_result_path = result_path
+    f.restore_result_size = size
+    f.restore_result_hash = sha256
+
+
+def _unchanged_result(f: ImageFile) -> tuple[str | None, str | None]:
+    """`(result to delete, changed file to leave alone)` for the link on `f`.
+
+    The result is returned only when a file at the recorded path has the recorded size and
+    sha256; a file there that differs is returned as the changed one and is never deleted.
     """
-    folder = os.path.dirname(os.path.dirname(f.path))
-    stem = os.path.splitext(f.filename)[0]
-    prefix = os.path.join(folder, stem) + "."
-    candidates = (
-        db.query(ImageFile)
-        .filter(ImageFile.path.startswith(prefix, autoescape=True))
-        .filter(ImageFile.id != f.id, ImageFile.status != ImageStatus.QUARANTINED)
-        .order_by(ImageFile.id)
-        .all()
-    )
-    exact = os.path.join(folder, f.filename)
-    matches = [
-        c
-        for c in candidates
-        if os.path.dirname(c.path) == folder
-        and os.path.splitext(os.path.basename(c.path))[0] == stem
-    ]
-    return next((c for c in matches if c.path == exact), matches[0] if matches else None)
+    path = f.restore_result_path
+    if not path or not os.path.isfile(path):
+        return None, None
+    try:
+        if (
+            os.path.getsize(path) == f.restore_result_size
+            and file_sha256(path) == f.restore_result_hash
+        ):
+            return path, None
+    except OSError:
+        pass
+    return None, path
 
 
 def restore_swapping(
     db: Session, f: ImageFile, clip: ClipInfo | None
 ) -> tuple[str, int, int | None]:
-    """Restore `f` over the processed copy of it, like video's `_originals/` restore.
+    """Restore `f`, swapping out the exact file Compress or Upscale made for it.
 
-    Returns the restored path, the clip bytes restored and the size of the copy that was replaced
-    (None when there was none). The replaced file, its row, detections and thumbnail go; a Live
-    Photo clip beside it is never touched. Runs and commits under the watcher's apply lock so it
-    cannot race a Compress or Upscale swap; a file at a destination that is not a library row
-    still raises `RestoreConflict`. The caller records the stats.
+    Returns the restored path, the clip bytes restored and the size of the file that was swapped
+    out (None when nothing was). Only the file recorded on `f` (`record_result`) is ever deleted,
+    and only while its size and sha256 still match; its row, detections and thumbnail go with
+    it. A changed file at the original's destination raises `ResultChanged`, a changed file
+    elsewhere is left alone, and anything else in the way is a `RestoreConflict`. A Live Photo
+    clip beside the result is never touched. Runs and commits under the watcher's apply lock so
+    it cannot race a Compress or Upscale swap. The caller records the stats.
     """
     with apply_lock:
-        replacement = find_replacement(db, f)
-        replaced_path = replacement.path if replacement is not None else None
-        replaced_size = None
-        if replaced_path is not None and os.path.exists(replaced_path):
-            replaced_size = os.path.getsize(replaced_path)
-        dest, clip_bytes = _restore_files(f, clip, replaced_path)
-        if replacement is not None:
-            forget_image_row(db, replacement)
-            db.flush()  # the unique path must be free before the restored row takes it
+        result, changed = _unchanged_result(f)
+        original_dest = os.path.join(os.path.dirname(os.path.dirname(f.path)), f.filename)
+        if changed is not None and changed == original_dest:
+            raise ResultChanged(os.path.basename(changed))
+        result_size = os.path.getsize(result) if result is not None else None
+        dest, clip_bytes = _restore_files(f, clip, result)
+        # The result's row goes, and so does a stale row (file already gone) at the destination;
+        # the unique path must be free before the restored row takes it.
+        paths = {dest} | ({result} if result is not None else set())
+        for row in db.query(ImageFile).filter(ImageFile.path.in_(paths), ImageFile.id != f.id):
+            forget_image_row(db, row)
+        db.flush()
         f.path = dest
         f.status = ImageStatus.SCANNED
+        f.restore_result_path = f.restore_result_size = f.restore_result_hash = None
         db.commit()
-    return dest, clip_bytes, replaced_size
+    return dest, clip_bytes, result_size
 
 
 def delete_image_files(f: ImageFile, clip: ClipInfo | None) -> int:

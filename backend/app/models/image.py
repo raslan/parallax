@@ -37,6 +37,11 @@ class ImageFile(Base):
     # on-demand content scan can skip rows already checked — a zero-detection
     # row is otherwise indistinguishable from a never-scanned one.
     content_scanned_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
+    # On a quarantined original: the exact file Image Compress or Upscale wrote in its place
+    # (path, size, sha256), so Restore can delete that file and nothing else. Empty otherwise.
+    restore_result_path: Mapped[str] = mapped_column(Text, nullable=True)
+    restore_result_size: Mapped[int] = mapped_column(Integer, nullable=True)
+    restore_result_hash: Mapped[str] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now()

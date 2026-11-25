@@ -340,14 +340,13 @@ def test_delete_route_leaves_a_shared_clip(client, make, exif, calls, tmp_path):
 
 
 def test_restore_route_leaves_a_shared_clip(client, make, exif, calls, tmp_path):
-    # The same-stem JPG is the HEIC's replacement and is swapped out; the shared clip stays.
     heic, _ = _shared(exif, make)
     client.post(f"/api/images/{heic}/quarantine")
     calls.clear()
     assert client.post(f"/api/images/{heic}/restore").status_code == 200
-    assert sorted(os.listdir(tmp_path)) == ["IMG_1.HEIC", "IMG_1.MOV", "_quarantine"]
+    assert sorted(os.listdir(tmp_path)) == ["IMG_1.HEIC", "IMG_1.JPG", "IMG_1.MOV", "_quarantine"]
     assert os.listdir(tmp_path / "_quarantine") == []
-    assert calls == [("restore", "image", 10, 5)]
+    assert calls == [("restore", "image", 10, None)]
 
 
 def test_delete_route_with_exiftool_failure_leaves_the_clip(client, make, exif, calls, tmp_path):

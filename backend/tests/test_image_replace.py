@@ -123,6 +123,66 @@ def test_a_free_name_leaves_the_neighbour_byte_identical(env):
     assert (env.dir / "_quarantine" / "IMG_1.HEIC").read_bytes() == b"original"
 
 
+def _link(fs_db, fid):
+    with fs_db() as db:
+        r = db.get(ImageFile, fid)
+        return (
+            None
+            if r is None
+            else (r.restore_result_path, r.restore_result_size, r.restore_result_hash)
+        )
+
+
+def test_keep_originals_records_the_exact_result(env, fs_db):
+    import hashlib
+
+    fid, path = env.add("a.jpg")
+    replace_original(fid, path, env.tmp_file(b"result-bytes"), same, True)
+    assert _link(fs_db, fid) == (path, 12, hashlib.sha256(b"result-bytes").hexdigest())
+
+
+def test_a_renamed_result_is_recorded_under_its_own_path(env, fs_db):
+    fid, path = env.add("IMG_1.HEIC")
+    dest = str(env.dir / "IMG_1.jpg")
+    replace_original(fid, path, env.tmp_file(), lambda p: dest, True)
+    assert _link(fs_db, fid)[0] == dest
+
+
+def test_a_second_swap_overwrites_the_link(env, fs_db):
+    fid, path = env.add("a.jpg")
+    replace_original(fid, path, env.tmp_file(b"one"), same, True)
+    first = _link(fs_db, fid)
+    with fs_db() as db:  # the row is restored, then processed again
+        r = db.get(ImageFile, fid)
+        r.path, r.status = path, ImageStatus.SCANNED
+        db.commit()
+    shutil.rmtree(env.dir / "_quarantine")
+    replace_original(fid, path, env.tmp_file(b"second"), same, True)
+    assert _link(fs_db, fid) != first and _link(fs_db, fid)[1] == 6
+
+
+def test_without_keep_originals_nothing_is_recorded(env, fs_db):
+    fid, path = env.add("a.jpg")
+    replace_original(fid, path, env.tmp_file(), same, False)
+    assert _link(fs_db, fid) is None  # the row is forgotten
+
+
+def test_a_failed_swap_records_nothing(env, fs_db, monkeypatch):
+    fid, path = env.add("a.jpg")
+    tmp = env.tmp_file()
+    real_move = shutil.move
+
+    def failing(a, b, *args, **kw):
+        if str(a) == tmp:
+            raise OSError("disk full")
+        return real_move(a, b, *args, **kw)
+
+    monkeypatch.setattr(image_replace.shutil, "move", failing)
+    with pytest.raises(OSError):
+        replace_original(fid, path, tmp, same, True)
+    assert _link(fs_db, fid) == (None, None, None)
+
+
 def test_the_name_is_chosen_under_the_apply_lock(env):
     fid, path = env.add("a.jpg")
     held = []

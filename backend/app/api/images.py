@@ -25,6 +25,7 @@ from app.services import live_photo, stats
 from app.services.image_formats import AVIF_EXTENSION, is_heif, render_jpeg
 from app.services.image_quarantine import (
     RestoreConflict,
+    ResultChanged,
     delete_image_files,
     forget_image_row,
     move_to_quarantine,
@@ -600,6 +601,12 @@ def restore_image(image_id: int, db: Session = Depends(get_db)):
     size = f.size or 0
     try:
         _, clip_bytes, replaced = restore_swapping(db, f, clip)
+    except ResultChanged as e:
+        raise HTTPException(
+            409,
+            f"The file {e.name} was changed after Parallax made it, so it was not replaced. "
+            "Delete or rename it first, or restore its newer original first.",
+        ) from None
     except RestoreConflict as e:
         raise HTTPException(
             409, f"A file named {e.name} already exists at the original location"

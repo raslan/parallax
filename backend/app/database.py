@@ -151,6 +151,9 @@ def init_db():
             "ALTER TABLE audio_files ADD COLUMN shared_audio TEXT",
             "ALTER TABLE gallery_downloads ADD COLUMN log_tail TEXT",
             "ALTER TABLE images ADD COLUMN content_scanned_at DATETIME",
+            "ALTER TABLE images ADD COLUMN restore_result_path TEXT",
+            "ALTER TABLE images ADD COLUMN restore_result_size INTEGER",
+            "ALTER TABLE images ADD COLUMN restore_result_hash VARCHAR(64)",
         ]:
             try:
                 conn.execute(text(sql))
