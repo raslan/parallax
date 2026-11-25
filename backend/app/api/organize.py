@@ -47,7 +47,7 @@ from app.services import (
     stream_cache,
 )
 from app.services.image_formats import is_heif, render_jpeg
-from app.services.organize_sandbox import (
+from app.services.sandbox_common import (
     DeleteFailed,
     FolderNotEmpty,
     InvalidPath,

@@ -54,7 +54,7 @@ from app.queue import start_worker
 from app.services import gpu_accel
 from app.services.auth import AuthError
 from app.services.encoder import detect_encoder
-from app.services.organize_sandbox import SandboxError
+from app.services.sandbox_common import SandboxError
 from app.services.subtitle_files import SubtitleFileError
 
 logging.basicConfig(

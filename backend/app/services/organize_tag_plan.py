@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.services import organize_tags
-from app.services.organize_sandbox import kind_of
+from app.services.sandbox_common import kind_of
 
 logger = logging.getLogger(__name__)
 

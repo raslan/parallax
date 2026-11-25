@@ -31,7 +31,8 @@ from app.services import (  # noqa: F401  (image_formats registers HEIC/HEIF wit
     scanner,
     stats,
 )
-from app.services.organize_sandbox import (
+from app.services.organize_scan import Counts
+from app.services.sandbox_common import (
     DeleteFailed,
     FolderNotEmpty,
     InvalidPath,
@@ -40,7 +41,6 @@ from app.services.organize_sandbox import (
     kind_of,
     resolve_inside,
 )
-from app.services.organize_scan import Counts
 from app.services.scanner import grab_frame
 from app.services.thumbnail_common import (
     IMAGE_THUMB_SEMAPHORE,
