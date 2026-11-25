@@ -65,27 +65,40 @@ def estimate(
     attempts = 0
 
     order = sorted(by_group, key=lambda g: sum(r[2] for r in by_group[g]), reverse=True)
-    for g in order:
-        for fid, path, size in _spread(by_group[g], PER_GROUP):
-            if attempts >= TOTAL:
+    tried: set[int] = set()
+    tried_in = dict.fromkeys(by_group, 0)  # rows tried per group, so none exceeds PER_GROUP
+    # Two passes, so a slow group cannot starve the others: every group gets MIN_USABLE samples
+    # first, then the groups are filled up to PER_GROUP.
+    for per_group in (MIN_USABLE, PER_GROUP):
+        for g in order:
+            for fid, path, size in _spread(by_group[g], per_group):
+                if fid in tried:
+                    continue
+                if tried_in[g] >= PER_GROUP:
+                    break
+                if attempts >= TOTAL:
+                    break
+                if now() - start > time_budget:
+                    budget_exhausted = True
+                    break
+                tried.add(fid)
+                tried_in[g] += 1
+                pixels = _pixels(path)
+                if pixels is not None and pixels > MAX_SAMPLE_PIXELS:
+                    continue
+                attempts += 1
+                try:
+                    size_out, _ = encode_to_bytes(path, fmt, quality, max_resolution, strip)
+                except Exception:
+                    logger.info("Estimate sample failed for %s", path, exc_info=True)
+                    continue
+                samples.append({"id": fid, "group": g, "size_in": size, "size_out": size_out})
+                info = groups[g]
+                info["sampled"] += 1
+                info["size_in"] += size
+                info["size_out"] += size_out
+            if budget_exhausted or attempts >= TOTAL:
                 break
-            if now() - start > time_budget:
-                budget_exhausted = True
-                break
-            pixels = _pixels(path)
-            if pixels is not None and pixels > MAX_SAMPLE_PIXELS:
-                continue
-            attempts += 1
-            try:
-                size_out, _ = encode_to_bytes(path, fmt, quality, max_resolution, strip)
-            except Exception:
-                logger.info("Estimate sample failed for %s", path, exc_info=True)
-                continue
-            samples.append({"id": fid, "group": g, "size_in": size, "size_out": size_out})
-            info = groups[g]
-            info["sampled"] += 1
-            info["size_in"] += size
-            info["size_out"] += size_out
         if budget_exhausted or attempts >= TOTAL:
             break
 

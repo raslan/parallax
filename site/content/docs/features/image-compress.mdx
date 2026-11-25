@@ -46,6 +46,7 @@ The preview is not a formula. Parallax really compresses a handful of your selec
 
 - Each picture shows a small badge such as **-45%** once a preview exists. A red **+12%** means the picture would get bigger.
 - JPEG and HEIC compress very differently, so each kind is estimated on its own. A kind with too few pictures to judge is listed as not estimated.
+- Every kind gets a few samples before any kind gets more. If the preview runs out of time (about 8 seconds), it says it stopped at the time limit, and a kind it did not reach is listed as not estimated.
 - Very large pictures are not used as samples, to keep the preview fast.
 
 A result can come out bigger than the original. This happens often when a HEIC or AVIF picture becomes a JPEG. Parallax does not skip those files or ask you to confirm: you chose the settings, so the picture is saved and kept either way. The preview and the badges show you the growth beforehand, in red, and an orange note appears when the estimate says the files would grow.

@@ -111,6 +111,17 @@ describe("ImageCompressPanel", () => {
     expect(screen.getByText(/50% reduction/)).toBeDefined();
   });
 
+  it("says when sampling stopped at the time limit", () => {
+    const library: CompressTotals = { sizeIn: 3000, sizeOut: 1500, groups: [], notEstimated: [] };
+    setup({ library, sampleCount: 7, budgetExhausted: true });
+    open();
+    expect(
+      screen.getByText(
+        "Estimated from 7 sample images, real size can differ. Stopped at the time limit",
+      ),
+    ).toBeDefined();
+  });
+
   it("holds back the sample count and the not-estimated line while the estimate is stale", () => {
     const library: CompressTotals = {
       sizeIn: 3000,

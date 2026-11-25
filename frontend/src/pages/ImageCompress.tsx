@@ -480,6 +480,7 @@ export function ImageCompress() {
         selection={totals.selection}
         library={totals.library}
         sampleCount={sampleCount}
+        budgetExhausted={estimate?.budget_exhausted ?? false}
         estimating={estimating || pending}
         stale={stale}
       />
