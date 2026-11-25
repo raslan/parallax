@@ -681,10 +681,8 @@ class ImageCompressStartRequest(BaseModel):
     keep_original: bool = Field(
         True,
         description=(
-            "Move the original to `_quarantine/` instead of overwriting it. It can be "
-            "restored from Quarantined when the new file has a different name (for example "
-            "HEIC to JPEG). If the new file keeps the original's name, rename or delete it "
-            "first, because Restore will not overwrite it."
+            "Move the original to `_quarantine/` instead of overwriting it. Restoring it "
+            "from Quarantined puts it back in place of the new file."
         ),
     )
     live_photos: Literal["keep_clip", "skip", "remove_motion"] = Field(

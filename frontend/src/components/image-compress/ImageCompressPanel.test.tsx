@@ -62,10 +62,10 @@ describe("ImageCompressPanel", () => {
     expect(screen.getByText(/_quarantine\//)).toBeDefined();
   });
 
-  it("says Restore only works when the new file has a different name", () => {
+  it("says Restore puts the original back in place of the new file", () => {
     setup();
-    expect(screen.getByText(/different name/)).toBeDefined();
-    expect(screen.getByText(/Restore will not overwrite it/)).toBeDefined();
+    expect(screen.getByText(/in place of the new file/)).toBeDefined();
+    expect(screen.queryByText(/will not overwrite/)).toBeNull();
   });
 
   it("summarises the settings on the trigger bar", () => {

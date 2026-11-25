@@ -138,7 +138,7 @@ export function ImageCompressPanel({
             <KeepOriginalsToggle
               checked={keepOriginal}
               onChange={onKeepOriginalChange}
-              hint="The original goes to _quarantine/. Restore it from Quarantined when the new file has a different name (for example HEIC to JPEG). If the new file keeps the original's name, rename or delete it first, because Restore will not overwrite it"
+              hint="The original goes to _quarantine/. Restore it from Quarantined to put it back in place of the new file"
             />
           }
         />

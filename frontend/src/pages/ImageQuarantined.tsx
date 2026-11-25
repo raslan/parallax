@@ -7,7 +7,9 @@ import { QueryError } from "@/components/QueryError";
 import { GridSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { LiveBadge } from "@/components/LiveBadge";
+import { toast } from "sonner";
 import { imageApi, qk } from "@/lib/api";
+import { errorDetail } from "@/lib/api/client";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { countGoingClips, liveClipConfirmNote } from "@/lib/liveClips";
 import type { ImageFile } from "@/types/image";
@@ -17,6 +19,9 @@ import { useConfirm } from "@/components/ConfirmProvider";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
 import { PageTitle } from "@/components/PageTitle";
+
+const REPLACE_NOTE =
+  "If there is a processed copy of it in the library (from Compress or Upscale), it will be replaced.";
 
 // ── Per-library group ─────────────────────────────────────────────────────────
 
@@ -56,12 +61,20 @@ function LibraryGroup({
   };
 
   const handleRestore = async (img: ImageFile) => {
+    if (
+      !(await confirm({
+        title: "Restore image?",
+        description: withNote(`Restore "${img.filename}"? ${REPLACE_NOTE}`, [img.id]),
+        confirmText: "Restore",
+      }))
+    )
+      return;
     setIdBusy(img.id, true);
     try {
       await imageApi.restoreImage(img.id);
       onRefresh();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      toast.error(errorDetail(e, "Could not restore the image"));
     } finally {
       setIdBusy(img.id, false);
     }
@@ -95,7 +108,7 @@ function LibraryGroup({
       !(await confirm({
         title: "Restore all images?",
         description: withNote(
-          `Restore all ${describeSelection(entries.length, "image", totalSize)} in "${libraryName}" to their library?`,
+          `Restore all ${describeSelection(entries.length, "image", totalSize)} in "${libraryName}" to their library? ${REPLACE_NOTE}`,
           allIds,
         ),
         confirmText: "Restore all",
@@ -104,7 +117,12 @@ function LibraryGroup({
       return;
     setRestoringAll(true);
     try {
-      await imageApi.restoreBulk(entries.map((img) => img.id));
+      const { skipped } = await imageApi.restoreBulk(entries.map((img) => img.id));
+      if (skipped > 0) {
+        toast.warning(
+          `${skipped} ${skipped === 1 ? "image was" : "images were"} not restored because another file already has the name.`,
+        );
+      }
       onRefresh();
     } finally {
       setRestoringAll(false);

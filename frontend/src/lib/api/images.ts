@@ -74,7 +74,7 @@ export const imageApi = {
     req<{ message: string }>(`/images/${id}/restore`, { method: "POST" }),
 
   restoreBulk: (ids: number[]) =>
-    req<{ restored: number }>("/images/restore-bulk", {
+    req<{ restored: number; skipped: number }>("/images/restore-bulk", {
       method: "POST",
       body: JSON.stringify({ ids }),
     }),
