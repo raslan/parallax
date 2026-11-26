@@ -109,7 +109,7 @@ export function JustifiedRows<T extends JustifiedInput>({
     if (!near || firedFor.current === items.length) return;
     firedFor.current = items.length;
     onNearEndRef.current?.();
-  }, [near, items.length]);
+  }, [near, items.length, first]);
 
   return (
     <div
