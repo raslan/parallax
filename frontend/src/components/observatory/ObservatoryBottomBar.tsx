@@ -12,7 +12,7 @@ export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => voi
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-stretch border-t border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(var(--ob-bar-h)+env(safe-area-inset-bottom))] items-stretch border-t border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] pb-[env(safe-area-inset-bottom)]"
       aria-label="Observatory sections"
     >
       {OBSERVATORY_TABS.map((t) => (

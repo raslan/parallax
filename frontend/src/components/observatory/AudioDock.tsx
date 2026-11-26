@@ -32,11 +32,12 @@ export function AudioDock({
       onKeyDown={(e) => {
         if (!isPlayPauseKey(e)) return;
         e.preventDefault();
-        view.onToggle();
+        // Holding Space repeats keydown: toggle once.
+        if (!e.repeat) view.onToggle();
       }}
       className="border-t border-border bg-card/95 px-4 pb-2 pt-2 outline-hidden backdrop-blur"
     >
-      <div className="flex items-center gap-3 text-[11px] tabular-nums text-muted-foreground">
+      <div className="flex items-center gap-3 text-2xs tabular-nums text-muted-foreground">
         <span className="w-10 text-right">{time(view.position)}</span>
         <div ref={wave} className="min-w-0 flex-1">
           <Waveform
@@ -57,7 +58,7 @@ export function AudioDock({
             {view.entry.name}
           </p>
           {view.failed && (
-            <p role="alert" className="truncate text-[11px] text-destructive">
+            <p role="alert" className="truncate text-2xs text-destructive">
               Couldn't play this file
             </p>
           )}

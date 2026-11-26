@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -10,10 +10,50 @@ import { fakeAudio } from "@/lib/audio/testFakes";
 import type { ObsEntry, ObsFolderView } from "@/types/observatory";
 import { Audio } from "./Audio";
 
+beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  // jsdom has no layout: give every element a 1000 x 600 box.
+  for (const prop of ["clientWidth", "offsetWidth"]) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 1000 });
+  }
+  for (const prop of ["clientHeight", "offsetHeight"]) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 600 });
+  }
+  HTMLElement.prototype.getBoundingClientRect = () =>
+    ({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 1000,
+      bottom: 600,
+      width: 1000,
+      height: 600,
+    }) as DOMRect;
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  Reflect.deleteProperty(window, "matchMedia");
 });
+
+/** A matchMedia that says the viewport is wide (at least `sm`). */
+function stubWideViewport() {
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes("min-width"),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
+}
 
 function renderAt(url: string) {
   const engine = new AudioEngine(
@@ -26,7 +66,9 @@ function renderAt(url: string) {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <AudioPlayerProvider engine={engine}>
-          <Audio />
+          <div style={{ overflowY: "auto" }}>
+            <Audio />
+          </div>
         </AudioPlayerProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -137,5 +179,51 @@ describe("Audio page", () => {
     vi.spyOn(observatoryApi, "folder").mockRejectedValue(new Error("boom"));
     renderAt(FIELD);
     expect(await screen.findByText("Couldn't open this folder")).toBeTruthy();
+  });
+});
+
+describe("Audio page with a big folder", () => {
+  const big: ObsFolderView = {
+    folder: {
+      relPath: "Audio/Big",
+      name: "Big",
+      alias: null,
+      cover: null,
+      color: null,
+      counts: { video: 0, image: 0, audio: 1100, folders: 0 },
+    },
+    breadcrumbs: [{ relPath: "", name: "Library" }],
+    subfolders: [],
+    entries: Array.from({ length: 1100 }, (_, i) => ({
+      ...clip(`take ${String(i).padStart(4, "0")}.wav`),
+      relPath: `Audio/Big/take ${String(i).padStart(4, "0")}.wav`,
+    })),
+  };
+
+  it("mounts only a window of the 1,100 rows", async () => {
+    vi.spyOn(observatoryApi, "folder").mockResolvedValue(big);
+    renderAt("/observatory/audio?path=Audio%2FBig");
+    expect(await screen.findByRole("button", { name: "Play take 0000.wav" })).toBeTruthy();
+    const rows = screen.getAllByRole("button", { name: /^Play take/ });
+    expect(rows.length).toBeLessThan(40);
+    expect(screen.queryByRole("button", { name: "Play take 1099.wav" })).toBeNull();
+  });
+
+  it("fetches peaks only for the rows on screen, and none without the strip", async () => {
+    vi.spyOn(observatoryApi, "folder").mockResolvedValue(big);
+    const peaks = vi.spyOn(observatoryApi, "peaks").mockResolvedValue([]);
+
+    renderAt("/observatory/audio?path=Audio%2FBig");
+    await screen.findByRole("button", { name: "Play take 0000.wav" });
+    expect(peaks).not.toHaveBeenCalled();
+    cleanup();
+
+    stubWideViewport();
+    renderAt("/observatory/audio?path=Audio%2FBig");
+    await screen.findByRole("button", { name: "Play take 0000.wav" });
+    await vi.waitFor(() => {
+      expect(peaks).toHaveBeenCalled();
+    });
+    expect(peaks.mock.calls.length).toBeLessThan(40);
   });
 });

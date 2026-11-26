@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useAudioPeaks } from "@/hooks/observatory/useAudioPeaks";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
+import { useAudioPosition } from "@/hooks/observatory/useAudioPosition";
 import { REPEAT_MODES, SPEEDS } from "@/lib/audio/prefs";
 import type { PlayerView } from "@/types/audioPlayer";
 import { AudioDock } from "./AudioDock";
@@ -9,6 +10,7 @@ import { FullScreenPlayer } from "./FullScreenPlayer";
 /** The dock and full-screen player over the shared player; renders nothing until a file is queued. */
 export function AudioDockContainer() {
   const p = useAudioPlayer();
+  const { position, duration } = useAudioPosition();
   const peaks = useAudioPeaks(p.current?.relPath ?? null);
   const [from, setFrom] = useState<{ rect: DOMRect | null } | null>(null);
   const expandRef = useRef<HTMLButtonElement>(null);
@@ -19,8 +21,8 @@ export function AudioDockContainer() {
     entry: p.current,
     peaks,
     playing: p.playing,
-    position: p.position,
-    duration: p.duration || p.current.duration || 0,
+    position,
+    duration: duration || p.current.duration || 0,
     subscribe: p.subscribe,
     speed: p.speed,
     boost: p.boost,
@@ -32,7 +34,7 @@ export function AudioDockContainer() {
     onNext: p.next,
     onSkip: p.skip,
     onSeekFraction: (f) => {
-      const d = p.duration || p.current?.duration || 0;
+      const d = duration || p.current?.duration || 0;
       if (d > 0) p.seek(f * d);
     },
     onScrubStart: p.beginScrub,

@@ -51,6 +51,66 @@ describe("Waveform", () => {
     expect(onSeek).toHaveBeenLastCalledWith(1);
   });
 
+  describe("pointer scrubbing", () => {
+    const at = (clientX: number, over: PointerEventInit = {}) =>
+      ({ button: 0, clientX, pointerId: 1, ...over }) as const;
+
+    function setup() {
+      const onSeek = vi.fn();
+      const onScrubStart = vi.fn();
+      const onScrubEnd = vi.fn();
+      render(
+        <Waveform
+          peaks={peaks}
+          position={0}
+          duration={100}
+          onSeek={onSeek}
+          onScrubStart={onScrubStart}
+          onScrubEnd={onScrubEnd}
+        />,
+      );
+      const slider = screen.getByRole("slider", { name: "Seek" });
+      slider.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+      return { slider, onSeek, onScrubStart, onScrubEnd };
+    }
+
+    it("seeks on press and release and ends the scrub once", () => {
+      const { slider, onSeek, onScrubStart, onScrubEnd } = setup();
+      fireEvent.pointerDown(slider, at(100));
+      expect(onScrubStart).toHaveBeenCalledTimes(1);
+      expect(onSeek).toHaveBeenLastCalledWith(0.5);
+      fireEvent.pointerUp(slider, at(150));
+      expect(onSeek).toHaveBeenLastCalledWith(0.75);
+      fireEvent(slider, new Event("lostpointercapture"));
+      expect(onScrubEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it("a cancelled gesture ends the scrub without seeking", () => {
+      const { slider, onSeek, onScrubEnd } = setup();
+      fireEvent.pointerDown(slider, at(100));
+      onSeek.mockClear();
+      fireEvent.pointerCancel(slider, at(0));
+      expect(onSeek).not.toHaveBeenCalled();
+      expect(onScrubEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it("a lost pointer capture ends the scrub too", () => {
+      const { slider, onSeek, onScrubEnd } = setup();
+      fireEvent.pointerDown(slider, at(100));
+      onSeek.mockClear();
+      fireEvent(slider, new Event("lostpointercapture"));
+      expect(onSeek).not.toHaveBeenCalled();
+      expect(onScrubEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores a press with a non-primary button", () => {
+      const { slider, onSeek, onScrubStart } = setup();
+      fireEvent.pointerDown(slider, at(100, { button: 2 }));
+      expect(onScrubStart).not.toHaveBeenCalled();
+      expect(onSeek).not.toHaveBeenCalled();
+    });
+  });
+
   it("is decoration, not a slider, when it cannot seek", () => {
     render(<Waveform peaks={peaks} position={0} duration={60} subscribe={noop} />);
     expect(screen.queryByRole("slider")).toBeNull();

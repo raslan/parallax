@@ -20,12 +20,17 @@ function block(selector: string): string {
 describe("Observatory shell tokens", () => {
   const shell = block("\n.ob-shell {");
 
-  it.each(["--radius", "--ob-scrim", "--ob-glow", "--ob-radius-card", "--ob-radius-pill"])(
-    "the shell defines %s",
-    (token) => {
-      expect(shell).toContain(`${token}:`);
-    },
-  );
+  it.each([
+    "--radius",
+    "--ob-scrim",
+    "--ob-glow",
+    "--ob-radius-card",
+    "--ob-radius-pill",
+    "--ob-bar-h",
+    "--ob-dock-h",
+  ])("the shell defines %s", (token) => {
+    expect(shell).toContain(`${token}:`);
+  });
 
   it("uses no hex colour literal inside the shell block", () => {
     expect(shell).not.toMatch(/#[0-9a-f]{3,8}\b/i);

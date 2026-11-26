@@ -43,20 +43,28 @@ function Shell() {
         id="main-content"
         tabIndex={-1}
         // The phone bottom bar (and the dock above it) are fixed, so the page clears them itself.
-        className={cn(
-          "flex-1 overflow-y-auto outline-hidden",
-          !desktop && (hasDock ? "pb-44" : "pb-16"),
-        )}
+        className="flex-1 overflow-y-auto outline-hidden"
+        style={
+          desktop
+            ? undefined
+            : {
+                paddingBottom: hasDock
+                  ? "calc(var(--ob-bar-h) + var(--ob-dock-h) + env(safe-area-inset-bottom))"
+                  : "calc(var(--ob-bar-h) + env(safe-area-inset-bottom))",
+              }
+        }
       >
         <Suspense fallback={<PageSkeleton />}>
           <Outlet />
         </Suspense>
       </main>
-      {/* Wide: in flow under the page. Phone: floats above the fixed 3.5rem bottom bar. */}
+      {/* Wide: in flow under the page. Phone: floats right above the fixed bottom bar (same height). */}
       <div
         data-slot="observatory-dock"
         className={cn(!desktop && "fixed inset-x-0 z-30")}
-        style={!desktop ? { bottom: "calc(3.5rem + env(safe-area-inset-bottom))" } : undefined}
+        style={
+          !desktop ? { bottom: "calc(var(--ob-bar-h) + env(safe-area-inset-bottom))" } : undefined
+        }
       >
         <AudioDockContainer />
       </div>

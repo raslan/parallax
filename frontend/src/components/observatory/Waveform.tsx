@@ -23,14 +23,18 @@ function toBars(peaks: number[] | null, count: number): number[] | null {
   });
 }
 
-function BarPath({ bars, className }: { bars: number[]; className: string }) {
-  const d = bars.map((h, i) => `M${i + 0.5} ${50 - h * 50}V${50 + h * 50}`).join("");
+/** The SVG path of the bars, centred, one vertical stroke each. */
+function barsToPath(bars: number[]): string {
+  return bars.map((h, i) => `M${i + 0.5} ${50 - h * 50}V${50 + h * 50}`).join("");
+}
+
+function BarPath({ d, count }: { d: string; count: number }) {
   return (
     <svg
-      viewBox={`0 0 ${bars.length} 100`}
+      viewBox={`0 0 ${count} 100`}
       preserveAspectRatio="none"
       aria-hidden
-      className={cn("absolute inset-0 size-full", className)}
+      className="absolute inset-0 size-full"
     >
       <path d={d} stroke="currentColor" strokeWidth={0.6} fill="none" strokeLinecap="round" />
     </svg>
@@ -68,9 +72,14 @@ export function Waveform({
 }) {
   const fill = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
-  const heights = useMemo(() => toBars(peaks, bars), [peaks, bars]);
-  const flat = heights === null;
-  const drawn = heights ?? Array.from({ length: bars }, () => FLAT);
+  // Built once per peaks and width, not per render: a playing row's position ticks re-render this.
+  const { d, flat } = useMemo(() => {
+    const heights = toBars(peaks, bars);
+    return {
+      d: barsToPath(heights ?? Array.from({ length: bars }, () => FLAT)),
+      flat: heights === null,
+    };
+  }, [peaks, bars]);
 
   const paint = (pos: number, dur: number) => {
     const p = dur > 0 ? Math.min(1, Math.max(0, pos / dur)) * 100 : 0;
@@ -85,7 +94,8 @@ export function Waveform({
   useLayoutEffect(() => (subscribe ? subscribe(paint) : undefined), [subscribe]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!onSeek || duration <= 0) return;
+    // Primary button only: a right click must not start a scrub.
+    if (!onSeek || duration <= 0 || e.button !== 0) return;
     e.stopPropagation();
     const el = e.currentTarget;
     el.setPointerCapture?.(e.pointerId);
@@ -93,21 +103,30 @@ export function Waveform({
       const r = el.getBoundingClientRect();
       if (r.width > 0) onSeek(Math.min(1, Math.max(0, (x - r.left) / r.width)));
     };
-    onScrubStart?.();
-    at(e.clientX);
-    const move = (ev: PointerEvent) => {
-      at(ev.clientX);
-    };
-    const up = (ev: PointerEvent) => {
-      at(ev.clientX);
+    let over = false;
+    const finish = () => {
+      if (over) return;
+      over = true;
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
-      el.removeEventListener("pointercancel", up);
+      el.removeEventListener("pointercancel", finish);
+      el.removeEventListener("lostpointercapture", finish);
       onScrubEnd?.();
     };
+    function move(ev: PointerEvent) {
+      at(ev.clientX);
+    }
+    // A cancelled or lost gesture ends the scrub where it is: its coordinates are not a seek.
+    function up(ev: PointerEvent) {
+      at(ev.clientX);
+      finish();
+    }
+    onScrubStart?.();
+    at(e.clientX);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
+    el.addEventListener("pointercancel", finish);
+    el.addEventListener("lostpointercapture", finish);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -154,13 +173,13 @@ export function Waveform({
         className,
       )}
     >
-      <BarPath bars={drawn} className="" />
+      <BarPath d={d} count={bars} />
       <div
         ref={fill}
         className="absolute inset-0 text-primary"
         style={{ clipPath: "inset(0 100% 0 0)" }}
       >
-        <BarPath bars={drawn} className="" />
+        <BarPath d={d} count={bars} />
       </div>
       <div
         ref={head}

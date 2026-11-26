@@ -9,6 +9,7 @@ import { FakeAudioContext, fakeAudio } from "@/lib/audio/testFakes";
 import type { ObsEntry } from "@/types/observatory";
 import { useMediaFocus } from "./useMediaFocus";
 import { useAudioPlayer } from "./useAudioPlayer";
+import { useAudioPosition } from "./useAudioPosition";
 
 const entry = (name: string): ObsEntry => ({
   relPath: `rec/${name}`,
@@ -137,6 +138,65 @@ describe("AudioPlayerProvider under StrictMode", () => {
     expect(FakeAudioContext.instances[0]?.closed).toBe(true);
     vi.unstubAllGlobals();
     play.mockRestore();
+  });
+});
+
+describe("position ticks", () => {
+  it("re-render position readers but not player readers", () => {
+    const { fake, wrapper: Wrapper } = setup();
+    fake.duration = 100;
+    const playerRendered = vi.fn();
+    const positionRendered = vi.fn();
+    function PlayerReader() {
+      useAudioPlayer();
+      playerRendered();
+      return null;
+    }
+    function PositionReader() {
+      positionRendered();
+      return <span data-testid="pos">{useAudioPosition().position}</span>;
+    }
+    function Controls() {
+      const p = useAudioPlayer();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              p.playQueue([entry("a.mp3")], 0);
+            }}
+          >
+            go
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              p.seek(50);
+            }}
+          >
+            seek
+          </button>
+        </>
+      );
+    }
+    render(
+      <Wrapper>
+        <PlayerReader />
+        <PositionReader />
+        <Controls />
+      </Wrapper>,
+    );
+    act(() => {
+      screen.getByText("go").click();
+    });
+    playerRendered.mockClear();
+    positionRendered.mockClear();
+    act(() => {
+      screen.getByText("seek").click();
+    });
+    expect(screen.getByTestId("pos").textContent).toBe("50");
+    expect(positionRendered).toHaveBeenCalled();
+    expect(playerRendered).not.toHaveBeenCalled();
   });
 });
 

@@ -90,6 +90,16 @@ describe("AudioDock", () => {
     expect(v.onToggle).toHaveBeenCalledTimes(1);
   });
 
+  it("holding Space toggles once, not on every key repeat", () => {
+    const v = view();
+    dock(v);
+    const seek = screen.getByRole("slider", { name: "Seek" });
+    fireEvent.keyDown(seek, { key: " " });
+    fireEvent.keyDown(seek, { key: " ", repeat: true });
+    fireEvent.keyDown(seek, { key: " ", repeat: true });
+    expect(v.onToggle).toHaveBeenCalledTimes(1);
+  });
+
   it("the expand button asks to open the player", () => {
     const onExpand = dock(view());
     fireEvent.click(screen.getByRole("button", { name: "Open full-screen player" }));
@@ -137,9 +147,15 @@ describe("FullScreenPlayer", () => {
     expect(boost.max).toBe("500");
     expect(boost.step).toBe("10");
     expect(boost.value).toBe("200");
+    expect(boost.getAttribute("aria-valuetext")).toBe("200 percent");
     expect(screen.getByText(/limited/i)).toBeTruthy();
     fireEvent.change(boost, { target: { value: "300" } });
     expect(v.onBoost).toHaveBeenCalledWith(300);
+  });
+
+  it("only says limited while boosting", () => {
+    open(view({ boost: 100 }));
+    expect(screen.queryByText(/limited/i)).toBeNull();
   });
 
   it("Escape closes and focus returns to the expand button", () => {

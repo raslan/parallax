@@ -1,17 +1,32 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { observatoryApi } from "@/lib/api/observatory";
 import { AudioEngine, type Sink } from "@/lib/audio/engine";
 import { loadPrefs, type RepeatMode } from "@/lib/audio/prefs";
 import type { ObsEntry } from "@/types/observatory";
 import { useMediaFocus } from "./useMediaFocus";
 
+type Actions = Pick<
+  AudioPlayer,
+  | "playQueue"
+  | "toggle"
+  | "next"
+  | "prev"
+  | "seek"
+  | "skip"
+  | "setSpeed"
+  | "setBoost"
+  | "setRepeat"
+  | "setVolume"
+  | "stop"
+  | "subscribe"
+  | "beginScrub"
+  | "endScrub"
+>;
+
 export interface AudioPlayer {
   queue: ObsEntry[];
   current: ObsEntry | null;
   playing: boolean;
-  /** Seconds, refreshed about four times a second; use `subscribe` for smooth drawing. */
-  position: number;
-  duration: number;
   speed: number;
   /** Percent, 100 (off) to 500. Resets when another file starts. */
   boost: number;
@@ -38,9 +53,20 @@ export interface AudioPlayer {
   endScrub: () => void;
 }
 
-export const AudioPlayerContext = createContext<AudioPlayer | null>(null);
+/** The fast-changing part, kept out of `AudioPlayer` so list rows and the shell never re-render on it. */
+export interface AudioProgress {
+  /** Seconds, refreshed about four times a second; use `subscribe` for smooth drawing. */
+  position: number;
+  duration: number;
+}
 
-/** The one shared player: the dock and the Audio page read the same instance. */
+export const AudioPlayerContext = createContext<AudioPlayer | null>(null);
+export const AudioProgressContext = createContext<AudioProgress | null>(null);
+
+/**
+ * The one shared player: the dock and the Audio page read the same instance. Its value changes
+ * only when the queue, current file, play state or settings do, never on a position tick.
+ */
 export function useAudioPlayer(): AudioPlayer {
   const player = useContext(AudioPlayerContext);
   if (player === null) throw new Error("useAudioPlayer needs an AudioPlayerProvider");
@@ -52,7 +78,10 @@ export function useAudioPlayer(): AudioPlayer {
  * (and on unmount disposes) its own engine in an effect, so StrictMode's mount, cleanup, mount
  * never reuses a disposed one. An injected engine (tests) is used as is and left to its owner.
  */
-export function useAudioPlayerState(injected?: AudioEngine): AudioPlayer {
+export function useAudioPlayerState(injected?: AudioEngine): {
+  player: AudioPlayer;
+  progress: AudioProgress;
+} {
   const engineRef = useRef<AudioEngine | null>(injected ?? null);
   // Child effects run before this one, so their subscriptions wait here until the engine exists.
   const sinksRef = useRef(new Set<Sink>());
@@ -112,83 +141,94 @@ export function useAudioPlayerState(injected?: AudioEngine): AudioPlayer {
     };
   }, [injected, claim, registerPause]);
 
-  return {
-    queue,
-    current: queue[index] ?? null,
-    playing,
-    position,
-    duration,
-    speed,
-    boost,
-    repeat,
-    volume,
-    failed,
-    playQueue: (entries, start) => {
-      setQueue(entries);
-      engineRef.current?.setQueue(
-        entries.map((e) => e.relPath),
-        start,
-        true,
-      );
-    },
-    toggle: () => {
-      engineRef.current?.toggle();
-    },
-    next: () => {
-      engineRef.current?.next();
-    },
-    prev: () => {
-      engineRef.current?.prev();
-    },
-    seek: (seconds) => {
-      engineRef.current?.seek(seconds);
-    },
-    skip: (seconds) => {
-      engineRef.current?.skip(seconds);
-    },
-    setSpeed: (value) => {
-      const engine = engineRef.current;
-      if (engine === null) return;
-      engine.setSpeed(value);
-      setSpeedState(engine.speed);
-    },
-    setBoost: (percent) => {
-      const engine = engineRef.current;
-      if (engine === null) return;
-      engine.setBoost(percent);
-      setBoostState(engine.boost);
-    },
-    setRepeat: (mode) => {
-      engineRef.current?.setRepeat(mode);
-      setRepeatState(mode);
-    },
-    setVolume: (value) => {
-      const engine = engineRef.current;
-      if (engine === null) return;
-      engine.setVolume(value);
-      setVolumeState(engine.volume);
-    },
-    stop: () => {
-      const engine = engineRef.current;
-      engine?.clear();
-      setQueue([]);
-      setIndex(-1);
-      setPlaying(false);
-      setPosition(0);
-      setDuration(0);
-      setBoostState(engine?.boost ?? 100);
-    },
-    subscribe: (sink) => {
-      sinksRef.current.add(sink);
-      return () => {
-        sinksRef.current.delete(sink);
-      };
-    },
-    beginScrub: () => {
-      engineRef.current?.beginScrub();
-    },
-    endScrub: () => {
-      engineRef.current?.endScrub();
-    },
-  };
+  // Every action only touches the engine ref and state setters, so one stable set serves all renders.
+  const actions = useMemo<Actions>(
+    () => ({
+      playQueue: (entries, start) => {
+        setQueue(entries);
+        engineRef.current?.setQueue(
+          entries.map((e) => e.relPath),
+          start,
+          true,
+        );
+      },
+      toggle: () => {
+        engineRef.current?.toggle();
+      },
+      next: () => {
+        engineRef.current?.next();
+      },
+      prev: () => {
+        engineRef.current?.prev();
+      },
+      seek: (seconds) => {
+        engineRef.current?.seek(seconds);
+      },
+      skip: (seconds) => {
+        engineRef.current?.skip(seconds);
+      },
+      setSpeed: (value) => {
+        const engine = engineRef.current;
+        if (engine === null) return;
+        engine.setSpeed(value);
+        setSpeedState(engine.speed);
+      },
+      setBoost: (percent) => {
+        const engine = engineRef.current;
+        if (engine === null) return;
+        engine.setBoost(percent);
+        setBoostState(engine.boost);
+      },
+      setRepeat: (mode) => {
+        engineRef.current?.setRepeat(mode);
+        setRepeatState(mode);
+      },
+      setVolume: (value) => {
+        const engine = engineRef.current;
+        if (engine === null) return;
+        engine.setVolume(value);
+        setVolumeState(engine.volume);
+      },
+      stop: () => {
+        const engine = engineRef.current;
+        engine?.clear();
+        setQueue([]);
+        setIndex(-1);
+        setPlaying(false);
+        setPosition(0);
+        setDuration(0);
+        setBoostState(engine?.boost ?? 100);
+      },
+      subscribe: (sink) => {
+        sinksRef.current.add(sink);
+        return () => {
+          sinksRef.current.delete(sink);
+        };
+      },
+      beginScrub: () => {
+        engineRef.current?.beginScrub();
+      },
+      endScrub: () => {
+        engineRef.current?.endScrub();
+      },
+    }),
+    [],
+  );
+
+  const player = useMemo<AudioPlayer>(
+    () => ({
+      ...actions,
+      queue,
+      current: queue[index] ?? null,
+      playing,
+      speed,
+      boost,
+      repeat,
+      volume,
+      failed,
+    }),
+    [actions, queue, index, playing, speed, boost, repeat, volume, failed],
+  );
+  const progress = useMemo(() => ({ position, duration }), [position, duration]);
+  return { player, progress };
 }

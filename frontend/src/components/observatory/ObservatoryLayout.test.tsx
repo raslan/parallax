@@ -116,22 +116,28 @@ describe("ObservatoryLayout audio dock", () => {
     const { container } = withPlayback(true);
     const slot = container.querySelector<HTMLElement>('[data-slot="observatory-dock"]');
     expect(slot?.className).not.toContain("fixed");
-    expect(container.querySelector("main")?.className).not.toContain("pb-");
+    expect(container.querySelector("main")?.style.paddingBottom).toBe("");
   });
 
-  it("floats above the fixed bottom bar on phones, and the page makes room for it", () => {
+  it("floats right above the fixed bottom bar on phones, and the page makes room for it", () => {
     const { container } = withPlayback(false);
     const slot = container.querySelector<HTMLElement>('[data-slot="observatory-dock"]');
+    const bar = screen.getByRole("navigation", { name: "Observatory sections" });
     expect(slot?.className).toContain("fixed");
-    expect(slot?.style.bottom).toBe("calc(3.5rem + env(safe-area-inset-bottom))");
-    expect(container.querySelector("main")?.className).toContain("pb-44");
+    // The bar is the bar height plus the inset, and the dock sits exactly on top of it: no gap.
+    expect(bar.className).toContain("h-[calc(var(--ob-bar-h)+env(safe-area-inset-bottom))]");
+    expect(slot?.style.bottom).toBe("calc(var(--ob-bar-h) + env(safe-area-inset-bottom))");
+    expect(container.querySelector("main")?.style.paddingBottom).toBe(
+      "calc(var(--ob-bar-h) + var(--ob-dock-h) + env(safe-area-inset-bottom))",
+    );
   });
 
   it("without playback the phone page only clears the bottom bar", () => {
     media.desktop = false;
     const { container } = renderAt("/observatory");
-    expect(container.querySelector("main")?.className).toContain("pb-16");
-    expect(container.querySelector("main")?.className).not.toContain("pb-44");
+    expect(container.querySelector("main")?.style.paddingBottom).toBe(
+      "calc(var(--ob-bar-h) + env(safe-area-inset-bottom))",
+    );
   });
 });
 

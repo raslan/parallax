@@ -42,6 +42,8 @@ export function FullScreenPlayer({
     if (stage.current) flipFrom(fromRect, stage.current, { duration: OPEN_MS });
     dialog.current?.focus({ preventScroll: true });
     return () => {
+      // The button is owned by the dock and stays mounted; the latest node is the one to focus.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       expandRef.current?.focus({ preventScroll: true });
     };
   }, [fromRect, expandRef]);
@@ -95,7 +97,8 @@ export function FullScreenPlayer({
       onKeyDown={(e) => {
         if (!isPlayPauseKey(e)) return;
         e.preventDefault();
-        view.onToggle();
+        // Holding Space repeats keydown: toggle once.
+        if (!e.repeat) view.onToggle();
       }}
       className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-background outline-hidden"
     >
@@ -151,11 +154,13 @@ export function FullScreenPlayer({
               max={BOOST_MAX}
               step={BOOST_STEP}
               value={view.boost}
+              aria-valuetext={`${view.boost} percent`}
               onChange={(e) => view.onBoost(Number(e.target.value))}
               className="h-1 w-24 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <span className="w-10 text-left tabular-nums">{view.boost}%</span>
-            <span className="text-xs">limited</span>
+            {/* Above 100 the output runs through a limiter, so peaks never clip. */}
+            <span className="w-12 text-left text-xs">{view.boost > 100 ? "limited" : ""}</span>
           </label>
         </div>
       </div>

@@ -20,7 +20,7 @@ export function AudioFolderRow({
     <button
       type="button"
       onClick={() => onOpen(folder.relPath)}
-      className="flex min-h-12 w-full animate-ob-rise items-center gap-4 rounded-xl px-3 text-left transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-14 w-full animate-ob-rise items-center gap-4 rounded-xl px-3 text-left transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1 truncate text-sm">{folder.alias ?? folder.name}</span>
