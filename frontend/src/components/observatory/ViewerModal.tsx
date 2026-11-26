@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
 } from "react";
 import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { FavoriteStar } from "@/components/observatory/FavoriteStar";
@@ -116,6 +117,10 @@ function ViewerBody({
   const latest = useRef(entry.relPath);
   const closing = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  // A press that starts on the backdrop: only a still click (not a drag or a swipe) closes.
+  const press = useRef<{ x: number; y: number } | null>(null);
+  // A swipe navigates; the click a browser may dispatch afterwards must not also close.
+  const suppressClick = useRef(false);
   const titleId = useId();
 
   useEffect(() => {
@@ -178,6 +183,37 @@ function ViewerBody({
     [entries.length, onIndexChange],
   );
 
+  /**
+   * Close only on a genuine backdrop click: the target must be outside the media wrapper (the
+   * photo or video box, including the letterboxed padding inside it), outside the chrome (title,
+   * counters, filmstrip) and outside every control; and the press must be a still click with no
+   * text selected, so a swipe or a drag that ends on the backdrop never closes it.
+   */
+  const onBackdropClick = useCallback(
+    (e: ReactMouseEvent<HTMLDivElement>) => {
+      if (suppressClick.current) {
+        suppressClick.current = false;
+        return;
+      }
+      const from = press.current;
+      press.current = null;
+      if (closing.current) return;
+      if (window.getSelection()?.toString()) return;
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (panel.current?.contains(target)) return;
+      if (
+        target.closest("[data-ob-chrome]") ||
+        target.closest("button, a, input, [role='slider'], .video-js")
+      ) {
+        return;
+      }
+      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) return;
+      close();
+    },
+    [close],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
@@ -220,10 +256,15 @@ function ViewerBody({
       aria-labelledby={titleId}
       tabIndex={-1}
       className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 outline-none"
+      onClick={onBackdropClick}
+      onMouseDown={(e) => {
+        press.current = { x: e.clientX, y: e.clientY };
+      }}
       onTouchStart={(e) => {
         const t = e.target;
         const t0 = e.touches[0];
         const own = t instanceof HTMLElement && t.closest(OWN_TOUCH);
+        if (e.touches.length === 1 && t0) press.current = { x: t0.clientX, y: t0.clientY };
         touchStart.current =
           e.touches.length === 1 && t0 && !own ? { x: t0.clientX, y: t0.clientY } : null;
       }}
@@ -235,11 +276,16 @@ function ViewerBody({
         const dx = t0.clientX - from.x;
         const dy = t0.clientY - from.y;
         if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+          // The click a browser may dispatch after this swipe must not also close the viewer.
+          suppressClick.current = true;
+          window.setTimeout(() => {
+            suppressClick.current = false;
+          }, 400);
           go(index + (dx < 0 ? 1 : -1));
         }
       }}
     >
-      <div className="flex shrink-0 items-center justify-between gap-4 px-4 py-3">
+      <div data-ob-chrome className="flex shrink-0 items-center justify-between gap-4 px-4 py-3">
         <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
           {entry.name}
         </p>
@@ -264,7 +310,10 @@ function ViewerBody({
         </div>
       </div>
 
-      <div className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-14">
+      <div
+        data-ob-stage
+        className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-14"
+      >
         <button
           type="button"
           aria-label="Previous"
@@ -316,7 +365,7 @@ function ViewerBody({
         </button>
       </div>
 
-      <div className="shrink-0">
+      <div data-ob-chrome className="shrink-0">
         <p className="text-center text-xs text-white/70">
           {index + 1} of {entries.length}
         </p>

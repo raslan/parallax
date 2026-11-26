@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import type { ObsEntry } from "@/types/observatory";
 
@@ -190,5 +190,75 @@ describe("ViewerModal", () => {
     render(<ViewerModal entries={big} index={3500} onIndexChange={() => {}} onClose={() => {}} />);
     expect(screen.getByText("3501 of 7000")).toBeTruthy();
     expect(screen.getAllByTestId("filmstrip-thumb").length).toBeLessThan(60);
+  });
+
+  it("shows each filmstrip item's name under its thumbnail, truncated with the full title", () => {
+    render(<Harness start={1} />);
+    const thumb = screen.getAllByTestId("filmstrip-thumb")[0]!;
+    const name = within(thumb).getByTitle("a.jpg");
+    expect(name.textContent).toBe("a.jpg");
+    expect(name.className).toContain("truncate");
+  });
+
+  describe("closing from the backdrop", () => {
+    const stage = () => screen.getByRole("dialog").querySelector<HTMLElement>("[data-ob-stage]")!;
+
+    it("a click on the backdrop closes the viewer", async () => {
+      render(<Harness start={2} />);
+      fireEvent.mouseDown(stage(), { clientX: 4, clientY: 4 });
+      fireEvent.click(stage(), { clientX: 4, clientY: 4 });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("a click inside the media box does not close it", () => {
+      render(<Harness start={2} />);
+      fireEvent.click(screen.getByRole("img", { name: "c.jpg" }));
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("a click on the letterboxed padding inside the media box does not close it", () => {
+      render(<Harness start={2} />);
+      // The photo's wrapper fills the stage; its padding is still part of the media box.
+      const wrapper = screen.getByRole("img", { name: "c.jpg" }).parentElement!;
+      fireEvent.click(wrapper);
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("clicks on the title and the filmstrip do not close it", () => {
+      render(<Harness start={1} />);
+      fireEvent.click(screen.getByText("2 of 3"));
+      fireEvent.click(screen.getAllByTestId("filmstrip-thumb")[0]!);
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("a swipe that ends on the backdrop does not also close it", () => {
+      render(<Harness start={0} />);
+      const dialog = screen.getByRole("dialog");
+      fireEvent.touchStart(dialog, touch(200, 100));
+      fireEvent.touchEnd(dialog, end(80, 110));
+      fireEvent.click(stage(), { clientX: 80, clientY: 110 });
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("a drag that ends on the backdrop does not close it", () => {
+      render(<Harness start={2} />);
+      fireEvent.mouseDown(stage(), { clientX: 100, clientY: 100 });
+      fireEvent.click(stage(), { clientX: 100, clientY: 300 });
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("does not close while text is selected", () => {
+      const selection = vi.spyOn(window, "getSelection").mockReturnValue({
+        toString: () => "selected text",
+      } as Selection);
+      try {
+        render(<Harness start={2} />);
+        fireEvent.mouseDown(stage(), { clientX: 4, clientY: 4 });
+        fireEvent.click(stage(), { clientX: 4, clientY: 4 });
+        expect(screen.getByRole("dialog")).toBeTruthy();
+      } finally {
+        selection.mockRestore();
+      }
+    });
   });
 });
