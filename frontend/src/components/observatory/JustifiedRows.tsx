@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { layoutRows, type JustifiedInput } from "@/lib/justifiedRows";
+
+interface JustifiedRowsProps<T extends JustifiedInput> {
+  items: T[];
+  renderItem: (item: T, size: { width: number; height: number }) => React.ReactNode;
+  /** Target row height in px. */
+  rowHeight: number;
+  gap: number;
+  /** Floor for a row's height; wins on narrow widths. */
+  minHeight?: number;
+  /** Called when the last few rows are on screen, to load more. */
+  onNearEnd?: () => void;
+}
+
+const NEAR_END_ROWS = 3;
+
+/**
+ * Justified rows virtualised by row against the layout's scroller. Reflow (a width
+ * change re-fits every row) moves rows with a transform transition only.
+ */
+export function JustifiedRows<T extends JustifiedInput>({
+  items,
+  renderItem,
+  rowHeight,
+  gap,
+  minHeight,
+  onNearEnd,
+}: JustifiedRowsProps<T>) {
+  const [scroller, scrollParentRef] = useScrollParent();
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  const [scrollMargin, setScrollMargin] = useState(0);
+
+  const setRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      contentRef.current = el;
+      scrollParentRef(el);
+    },
+    [scrollParentRef],
+  );
+
+  // Width of the container, and its distance from the top of the scroller's content
+  // (content above can change height, so re-measure when the scroller resizes).
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (!content || !scroller) return;
+    const measure = () => {
+      setWidth(content.clientWidth);
+      const next = Math.round(
+        content.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top +
+          scroller.scrollTop,
+      );
+      setScrollMargin((prev) => (prev === next ? prev : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(content);
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  }, [scroller]);
+
+  const rows = useMemo(
+    () => layoutRows(items, width, { targetHeight: rowHeight, gap, minHeight }),
+    [items, width, rowHeight, gap, minHeight],
+  );
+  const byId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroller,
+    estimateSize: (i) => rows[i]?.height ?? rowHeight,
+    overscan: 4,
+    gap,
+    scrollMargin,
+  });
+
+  // Row heights change on reflow; the virtualizer caches sizes, so drop them.
+  useLayoutEffect(() => {
+    virtualizer.measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows]);
+
+  const virtualRows = virtualizer.getVirtualItems();
+  const lastIndex = virtualRows.length ? virtualRows[virtualRows.length - 1]!.index : -1;
+  useEffect(() => {
+    if (rows.length > 0 && lastIndex >= rows.length - NEAR_END_ROWS) onNearEnd?.();
+  }, [lastIndex, rows.length, onNearEnd]);
+
+  return (
+    <div
+      ref={setRef}
+      style={{ position: "relative", width: "100%", height: virtualizer.getTotalSize() }}
+    >
+      {virtualRows.map((vr) => {
+        const row = rows[vr.index];
+        if (!row) return null;
+        return (
+          <div
+            key={vr.index}
+            data-index={vr.index}
+            className="transition-transform duration-200 ease-out"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: row.height,
+              transform: `translateY(${vr.start - scrollMargin}px)`,
+              display: "flex",
+              gap,
+            }}
+          >
+            {row.items.map((cell) => {
+              const item = byId.get(cell.id);
+              if (!item) return null;
+              return (
+                <div key={cell.id} style={{ width: cell.width, height: row.height, flex: "none" }}>
+                  {renderItem(item, { width: cell.width, height: row.height })}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

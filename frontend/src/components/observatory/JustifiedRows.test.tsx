@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+import { JustifiedRows } from "./JustifiedRows";
+
+beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  // jsdom has no layout: give every element a 1000 x 600 box.
+  for (const prop of ["clientWidth", "offsetWidth"]) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 1000 });
+  }
+  for (const prop of ["clientHeight", "offsetHeight"]) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 600 });
+  }
+  HTMLElement.prototype.getBoundingClientRect = () =>
+    ({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 1000,
+      bottom: 600,
+      width: 1000,
+      height: 600,
+    }) as DOMRect;
+});
+
+afterEach(cleanup);
+
+const items = Array.from({ length: 7000 }, (_, i) => ({ id: `i${i}`, aspect: 1.5 }));
+
+describe("JustifiedRows", () => {
+  it("renders only the visible rows of 7,000 items", () => {
+    render(
+      <div style={{ overflowY: "auto" }}>
+        <JustifiedRows
+          items={items}
+          rowHeight={200}
+          gap={8}
+          renderItem={(item) => <span data-testid="cell">{item.id}</span>}
+        />
+      </div>,
+    );
+    const cells = screen.getAllByTestId("cell");
+    expect(cells.length).toBeGreaterThan(0);
+    expect(cells.length).toBeLessThan(120);
+    expect(screen.getByText("i0")).toBeTruthy();
+    expect(screen.queryByText("i6999")).toBeNull();
+  });
+
+  it("renders nothing for no items", () => {
+    render(
+      <div style={{ overflowY: "auto" }}>
+        <JustifiedRows items={[]} rowHeight={200} gap={8} renderItem={() => <span>x</span>} />
+      </div>,
+    );
+    expect(screen.queryByText("x")).toBeNull();
+  });
+});
