@@ -43,6 +43,7 @@ from app.services.sandbox_common import kind_of
 ROOT_NAME = "Library"
 SEARCH_CAP = 200
 KINDS = ("video", "image", "audio")
+_CHUNK = 500
 
 
 class NoRoot(CatalogueError):
@@ -180,9 +181,49 @@ def _user_maps(db: Session, root_id: int, rel: str):
     return aliases, covers
 
 
-def _folder(tree: _Tree, aliases: dict, covers: dict, autos: dict, rel: str) -> dict:
+def _latest_entries(db: Session, root_id: int, folders: list[str]) -> dict[str, str]:
+    """Each folder's newest listed photo or video anywhere inside it, by capture time (else
+    modified time): the thumbnail its card shows. A folder whose own files are only subfolders
+    still gets one. One query per chunk of folders however many they are; an entry is credited
+    to the deepest requested folder that contains it; a paired Live clip and a missing file are
+    never picked."""
+    if not folders:
+        return {}
+    wanted = set(folders)
+    stamp = func.coalesce(ObsEntry.taken_at, ObsEntry.mtime)
+    out: dict[str, str] = {}
+    for i in range(0, len(folders), _CHUNK):
+        chunk = folders[i : i + _CHUNK]
+        rows = db.execute(
+            select(ObsEntry.folder, ObsEntry.rel_path, stamp)
+            .where(
+                ObsEntry.root_id == root_id,
+                ObsEntry.kind.in_(("image", "video")),
+                ObsEntry.missing.is_(False),
+                ObsEntry.live_of.is_(None),
+                or_(*[_under(ObsEntry.folder, f) for f in chunk]),
+            )
+            .order_by(stamp.desc(), ObsEntry.rel_path)
+        ).all()
+        seen: set[str] = set()
+        for folder, rel, _ in rows:
+            # Rows are newest first, so each folder, including every ancestor of the entry's
+            # own folder, takes the first entry it sees that sits anywhere beneath it.
+            target = folder
+            while True:
+                if target in wanted and target not in seen:
+                    seen.add(target)
+                    out[target] = rel
+                if target == "":
+                    break
+                target = target.rpartition("/")[0]
+    return out
+
+
+def _folder(tree: _Tree, aliases: dict, covers: dict, autos: dict, latests: dict, rel: str) -> dict:
     """The `ObsFolder`: the user's cover and colour when they picked one, else the automatic
-    cover and its cached colour (null until `observatory_cover` has filled it)."""
+    cover and its cached colour (null until `observatory_cover` has filled it). `latest` is
+    independent of the pick: it is the folder's own newest file, for its card's thumbnail."""
     counts = tree.direct.get(rel, {})
     picked = covers.get(rel)
     auto = autos.get(rel)
@@ -198,6 +239,7 @@ def _folder(tree: _Tree, aliases: dict, covers: dict, autos: dict, rel: str) -> 
         "alias": None if rel == "" else aliases.get(rel),
         "cover": cover,
         "cover_picked": chosen,
+        "latest": latests.get(rel),
         "color": color,
         "counts": {
             "video": counts.get("video", 0),
@@ -238,8 +280,9 @@ def folder_view(db: Session, root_id: int, rel: str, kind: str | None, sort: str
     aliases, covers = _user_maps(db, root_id, rel)
     children = list(tree.children.get(rel, ()))
     autos = cover_svc.auto_covers(db, root_id, [rel, *children])
+    latests = _latest_entries(db, root_id, [rel, *children])
 
-    subfolders = [_folder(tree, aliases, covers, autos, c) for c in children]
+    subfolders = [_folder(tree, aliases, covers, autos, latests, c) for c in children]
     subfolders.sort(key=lambda f: (_natural_key(_display(f)), f["rel_path"]))
 
     stmt = (
@@ -271,7 +314,9 @@ def folder_view(db: Session, root_id: int, rel: str, kind: str | None, sort: str
     ]
 
     return {
-        "folder": _fill_color(db, root_id, _folder(tree, aliases, covers, autos, rel), autos),
+        "folder": _fill_color(
+            db, root_id, _folder(tree, aliases, covers, autos, latests, rel), autos
+        ),
         "breadcrumbs": crumbs,
         "subfolders": subfolders,
         "entries": entries,
@@ -285,7 +330,8 @@ def folder_object(db: Session, root_id: int, rel: str) -> dict:
         raise FolderNotFound("Folder not found")
     aliases, covers = _user_maps(db, root_id, rel)
     autos = cover_svc.auto_covers(db, root_id, [rel])
-    return _fill_color(db, root_id, _folder(tree, aliases, covers, autos, rel), autos)
+    latests = _latest_entries(db, root_id, [rel])
+    return _fill_color(db, root_id, _folder(tree, aliases, covers, autos, latests, rel), autos)
 
 
 def _fill_color(db: Session, root_id: int, folder: dict, autos: dict) -> dict:
@@ -350,7 +396,8 @@ def search(db: Session, root_id: int, q: str) -> dict:
     ranked.sort()
     shown = [p for _, _, p in ranked[:SEARCH_CAP]]
     autos = cover_svc.auto_covers(db, root_id, shown)
-    result["folders"] = [_folder(tree, aliases, covers, autos, p) for p in shown]
+    latests = _latest_entries(db, root_id, shown)
+    result["folders"] = [_folder(tree, aliases, covers, autos, latests, p) for p in shown]
     return result
 
 
@@ -382,7 +429,8 @@ def favorite_folders(db: Session, root_id: int, kind: str | None) -> list[dict]:
     tree = _tree(db, root_id, "")  # one pass over the catalogue, however many folders there are
     aliases, covers = _user_maps(db, root_id, "")
     autos = cover_svc.auto_covers(db, root_id, list(seen))
-    return [_folder(tree, aliases, covers, autos, rel) for rel in seen]
+    latests = _latest_entries(db, root_id, list(seen))
+    return [_folder(tree, aliases, covers, autos, latests, rel) for rel in seen]
 
 
 def set_favorite(db: Session, root_id: int, path: str, on: bool) -> str:

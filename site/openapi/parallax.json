@@ -11807,6 +11807,18 @@
             "description": "True when `cover` is the one you chose, not the automatic one.",
             "default": false
           },
+          "latest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest",
+            "description": "The newest photo or video anywhere inside the folder (by capture time, else modified time), or null when it has none. Never a missing file or a paired Live clip."
+          },
           "color": {
             "anyOf": [
               {

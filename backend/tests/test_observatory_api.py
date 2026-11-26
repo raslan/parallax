@@ -285,6 +285,7 @@ def test_root_view_lists_folders_and_entries(obs):
         "alias": None,
         "cover": "top.jpg",  # automatic: the folder's own first photo
         "coverPicked": False,
+        "latest": "trips/b.jpg",  # the newest photo or video anywhere inside the root
         "color": None,  # nothing on disk here to take a colour from
         "counts": {"video": 0, "image": 1, "audio": 0, "folders": 2},
     }
@@ -308,6 +309,37 @@ def test_root_view_lists_folders_and_entries(obs):
         "liveClip",
         "liveChecked",
     }
+
+
+def test_latest_is_the_newest_listed_photo_or_video_directly_inside(obs):
+    _seed(
+        obs.db,
+        _row("f/old.jpg", mtime=100.0),
+        _row("f/new.mp4", kind="video", mtime=200.0),
+        _row("f/taken.jpg", mtime=50.0, taken_at=900.0),
+        _row("f/gone.jpg", mtime=999.0, missing=True),
+        _row("f/clip.mov", kind="video", mtime=999.0) | {"live_of": "f/taken.jpg"},
+        _row("f/talk.mp3", kind="audio", mtime=999.0),
+        _row("f/sub/deep.jpg", mtime=10.0),
+        _row("g/sub/deep.jpg", mtime=500.0),
+    )
+    v = obs.get("/api/observatory/folder", params={"path": "f"}).json()
+    # Capture time (takenAt ?? mtime) beats a newer mtime; a missing file, a paired Live clip,
+    # an audio file and a nested file are never picked straight into the folder's own list.
+    assert v["folder"]["latest"] == "f/taken.jpg"
+    assert v["subfolders"][0]["latest"] == "f/sub/deep.jpg"
+    # A folder whose own files are only subfolders still shows the newest file inside it.
+    nested = obs.get("/api/observatory/folder", params={"path": "g"}).json()
+    assert nested["folder"]["latest"] == "g/sub/deep.jpg"
+    picked = obs.put("/api/observatory/covers", json={"folder": "f", "path": "f/old.jpg"}).json()
+    assert picked["cover"] == "f/old.jpg" and picked["coverPicked"] is True
+    assert picked["latest"] == "f/taken.jpg"  # the pick wins the image, not the newest file
+
+
+def test_latest_is_null_without_a_photo_or_video(obs):
+    _seed(obs.db, _row("only/talk.mp3", kind="audio"))
+    v = obs.get("/api/observatory/folder", params={"path": "only"}).json()
+    assert v["folder"]["latest"] is None
 
 
 def test_subfolder_counts_are_direct_children(obs):
@@ -612,6 +644,7 @@ def test_favorite_folders_come_in_one_request(obs):
     by = {f["relPath"]: f for f in r.json()}
     assert set(by) == {"", "trips", "vanished/dir"}
     assert by["trips"]["alias"] == "Holidays" and by["trips"]["counts"]["image"] == 2
+    assert by["trips"]["latest"] == "trips/b.jpg"  # its newest file, for the card thumbnail
     assert by["vanished/dir"]["name"] == "dir" and by["vanished/dir"]["counts"]["image"] == 0
 
 
