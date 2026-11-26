@@ -788,9 +788,34 @@ class ObsScanStarted(ObsModel):
     job_id: int
 
 
+_ROOT_FIELD = Field(
+    default=None, description="Which folder to use (its id); the first one when left out."
+)
+
+
+class ObsRootItem(ObsModel):
+    id: int
+    path: str
+    name: str
+    position: int
+    last_scan_at: str | None = None
+    last_scan_status: Literal["ok", "unavailable", "root_changed"] | None = None
+    scan_active: bool = False
+
+
+class ObsRootAddBody(ObsModel):
+    path: str
+    name: str | None = Field(default=None, max_length=120)
+
+
+class ObsRootAdded(ObsRootItem):
+    job_id: int = Field(description="The scan the new folder started.")
+
+
 class ObsFavoriteBody(ObsModel):
     path: str
     on: bool
+    root: int | None = _ROOT_FIELD
 
 
 class ObsFavoriteOut(ObsModel):
@@ -801,8 +826,10 @@ class ObsFavoriteOut(ObsModel):
 class ObsAliasBody(ObsModel):
     folder: str
     name: str | None = Field(default=None, max_length=120)
+    root: int | None = _ROOT_FIELD
 
 
 class ObsCoverBody(ObsModel):
     folder: str
     path: str | None = None
+    root: int | None = _ROOT_FIELD

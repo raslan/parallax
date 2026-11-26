@@ -9,31 +9,36 @@ Search matches `observatory_keys.name_key` (case- and accent-insensitive) of bot
 the name, files by `LIKE` on the stored `obs_entry.name_key`, folders by alias or folder name.
 """
 
+import os
 import re
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from sqlalchemy import and_, case, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
+from app.models.observatory import (
+    ObsEntry,
+    ObsFavorite,
+    ObsFolderAlias,
+    ObsFolderCover,
+    ObsRoot,
+)
 from app.services import observatory_user_data as ud
 from app.services.observatory_keys import name_key
-from app.services.observatory_meta import get_meta, reset_catalogue
+from app.services.observatory_roots import (
+    CatalogueError,
+    add_root,
+    find_root,
+    reset_catalogue,
+)
 from app.services.observatory_scan_job import ScanAlreadyActive
 from app.services.sandbox_common import kind_of
 
 ROOT_NAME = "Library"
 SEARCH_CAP = 200
 KINDS = ("video", "image", "audio")
-
-
-class CatalogueError(Exception):
-    """A refusal with a plain-English message; `status` is the HTTP status it maps to and
-    `code` (when set) lets a client tell two refusals with one status apart."""
-
-    status = 400
-    code: str | None = None
 
 
 class NoRoot(CatalogueError):
@@ -124,11 +129,11 @@ class _Tree:
         return self.root_rel == "" or bool(self.direct)
 
 
-def _tree(db: Session, rel: str) -> _Tree:
+def _tree(db: Session, root_id: int, rel: str) -> _Tree:
     tree = _Tree(rel)
     rows = db.execute(
         select(ObsEntry.folder, ObsEntry.kind, func.count())
-        .where(_under(ObsEntry.folder, rel))
+        .where(ObsEntry.root_id == root_id, _under(ObsEntry.folder, rel))
         .group_by(ObsEntry.folder, ObsEntry.kind)
     ).all()
     for folder, kind, n in rows:
@@ -141,14 +146,22 @@ def _tree(db: Session, rel: str) -> _Tree:
     return tree
 
 
-def _user_maps(db: Session, rel: str):
+def _user_maps(db: Session, root_id: int, rel: str):
     aliases = {
         a.folder: a.name
-        for a in db.scalars(select(ObsFolderAlias).where(_under(ObsFolderAlias.folder, rel)))
+        for a in db.scalars(
+            select(ObsFolderAlias).where(
+                ObsFolderAlias.root_id == root_id, _under(ObsFolderAlias.folder, rel)
+            )
+        )
     }
     covers = {
         c.folder: c
-        for c in db.scalars(select(ObsFolderCover).where(_under(ObsFolderCover.folder, rel)))
+        for c in db.scalars(
+            select(ObsFolderCover).where(
+                ObsFolderCover.root_id == root_id, _under(ObsFolderCover.folder, rel)
+            )
+        )
     }
     return aliases, covers
 
@@ -178,27 +191,35 @@ def _display(folder: dict) -> str:
 # --- folder view --------------------------------------------------------------------------
 
 
-def folder_known(db: Session, rel: str) -> bool:
+def _favorite_join():
+    return and_(ObsFavorite.root_id == ObsEntry.root_id, ObsFavorite.rel_path == ObsEntry.rel_path)
+
+
+def folder_known(db: Session, root_id: int, rel: str) -> bool:
     return (
         rel == ""
-        or db.scalar(select(ObsEntry.rel_path).where(_under(ObsEntry.folder, rel)).limit(1))
+        or db.scalar(
+            select(ObsEntry.rel_path)
+            .where(ObsEntry.root_id == root_id, _under(ObsEntry.folder, rel))
+            .limit(1)
+        )
         is not None
     )
 
 
-def folder_view(db: Session, rel: str, kind: str | None, sort: str) -> dict:
-    tree = _tree(db, rel)
+def folder_view(db: Session, root_id: int, rel: str, kind: str | None, sort: str) -> dict:
+    tree = _tree(db, root_id, rel)
     if not tree.known:
         raise FolderNotFound("Folder not found")
-    aliases, covers = _user_maps(db, rel)
+    aliases, covers = _user_maps(db, root_id, rel)
 
     subfolders = [_folder(tree, aliases, covers, c) for c in tree.children.get(rel, ())]
     subfolders.sort(key=lambda f: (_natural_key(_display(f)), f["rel_path"]))
 
     stmt = (
         select(ObsEntry, ObsFavorite.rel_path)
-        .outerjoin(ObsFavorite, ObsFavorite.rel_path == ObsEntry.rel_path)
-        .where(ObsEntry.folder == rel)
+        .outerjoin(ObsFavorite, _favorite_join())
+        .where(ObsEntry.root_id == root_id, ObsEntry.folder == rel)
     )
     if kind is not None:
         stmt = stmt.where(ObsEntry.kind == kind)
@@ -213,7 +234,11 @@ def folder_view(db: Session, rel: str, kind: str | None, sort: str) -> dict:
     trail = ["/".join(parts[:i]) for i in range(1, len(parts) + 1)]
     named = {
         a.folder: a.name
-        for a in db.scalars(select(ObsFolderAlias).where(ObsFolderAlias.folder.in_(trail)))
+        for a in db.scalars(
+            select(ObsFolderAlias).where(
+                ObsFolderAlias.root_id == root_id, ObsFolderAlias.folder.in_(trail)
+            )
+        )
     }
     crumbs = [{"rel_path": "", "name": ROOT_NAME}] + [
         {"rel_path": p, "name": named.get(p) or part} for p, part in zip(trail, parts, strict=True)
@@ -227,12 +252,12 @@ def folder_view(db: Session, rel: str, kind: str | None, sort: str) -> dict:
     }
 
 
-def folder_object(db: Session, rel: str) -> dict:
+def folder_object(db: Session, root_id: int, rel: str) -> dict:
     """One folder's `ObsFolder` (404 when unknown)."""
-    tree = _tree(db, rel)
+    tree = _tree(db, root_id, rel)
     if not tree.known:
         raise FolderNotFound("Folder not found")
-    aliases, covers = _user_maps(db, rel)
+    aliases, covers = _user_maps(db, root_id, rel)
     return _folder(tree, aliases, covers, rel)
 
 
@@ -252,7 +277,7 @@ def _rank(needle: str, hay: str) -> int | None:
     return 2 if needle in hay else None
 
 
-def search(db: Session, q: str) -> dict:
+def search(db: Session, root_id: int, q: str) -> dict:
     result: dict = {"folders": [], "video": [], "image": [], "audio": []}
     needle = name_key(q).strip()
     if not needle:
@@ -267,15 +292,15 @@ def search(db: Session, q: str) -> dict:
     for kind in KINDS:
         stmt = (
             select(ObsEntry, ObsFavorite.rel_path)
-            .outerjoin(ObsFavorite, ObsFavorite.rel_path == ObsEntry.rel_path)
-            .where(ObsEntry.kind == kind, like(f"%{esc}%"))
+            .outerjoin(ObsFavorite, _favorite_join())
+            .where(ObsEntry.root_id == root_id, ObsEntry.kind == kind, like(f"%{esc}%"))
             .order_by(rank, ObsEntry.name_key, ObsEntry.rel_path)
             .limit(SEARCH_CAP)
         )
         result[kind] = [_entry(e, fav is not None) for e, fav in db.execute(stmt).all()]
 
-    tree = _tree(db, "")
-    aliases, covers = _user_maps(db, "")
+    tree = _tree(db, root_id, "")
+    aliases, covers = _user_maps(db, root_id, "")
     ranked = []
     for path in {p for kids in tree.children.values() for p in kids}:
         name = path.rpartition("/")[2]
@@ -294,42 +319,42 @@ def search(db: Session, q: str) -> dict:
 # --- favorites ----------------------------------------------------------------------------
 
 
-def favorites(db: Session, kind: str | None) -> list[dict]:
+def favorites(db: Session, root_id: int, kind: str | None) -> list[dict]:
     return [
         _entry(row.entry, True) if row.entry is not None else _stub_entry(row.rel_path)
-        for row in ud.list_favorites(db, kind)
+        for row in ud.list_favorites(db, root_id, kind)
     ]
 
 
-def favorite_folders(db: Session, kind: str | None) -> list[dict]:
+def favorite_folders(db: Session, root_id: int, kind: str | None) -> list[dict]:
     """The folders that hold favorites, as `ObsFolder`s, so the UI needs one request."""
     seen: dict[str, None] = {}
-    for row in ud.list_favorites(db, kind):
+    for row in ud.list_favorites(db, root_id, kind):
         seen.setdefault(row.rel_path.rpartition("/")[0])
-    tree = _tree(db, "")  # one pass over the catalogue, however many folders there are
-    aliases, covers = _user_maps(db, "")
+    tree = _tree(db, root_id, "")  # one pass over the catalogue, however many folders there are
+    aliases, covers = _user_maps(db, root_id, "")
     return [_folder(tree, aliases, covers, rel) for rel in seen]
 
 
-def set_favorite(db: Session, path: str, on: bool) -> str:
+def set_favorite(db: Session, root_id: int, path: str, on: bool) -> str:
     rel = ud.normalize_rel(path)
     if not rel:
         raise ud.InvalidRelPath("No file chosen")
-    if on and db.get(ObsEntry, rel) is None:
+    if on and db.get(ObsEntry, (root_id, rel)) is None:
         raise FileNotFound("File not found")
-    ud.set_favorite(db, rel, on)
+    ud.set_favorite(db, root_id, rel, on)
     return rel
 
 
 # --- aliases and covers -------------------------------------------------------------------
 
 
-def set_alias(db: Session, folder: str, name: str | None) -> dict:
+def set_alias(db: Session, root_id: int, folder: str, name: str | None) -> dict:
     rel = ud.normalize_rel(folder)
-    if not folder_known(db, rel):
+    if not folder_known(db, root_id, rel):
         raise FolderNotFound("Folder not found")
-    ud.set_alias(db, rel, name.strip() if name is not None else None)
-    return folder_object(db, rel)
+    ud.set_alias(db, root_id, rel, name.strip() if name is not None else None)
+    return folder_object(db, root_id, rel)
 
 
 def cover_color(db: Session, entry: ObsEntry) -> str | None:
@@ -337,59 +362,66 @@ def cover_color(db: Session, entry: ObsEntry) -> str | None:
     return None
 
 
-def set_cover(db: Session, folder: str, path: str | None) -> dict:
+def set_cover(db: Session, root_id: int, folder: str, path: str | None) -> dict:
     rel = ud.normalize_rel(folder)
     cover = None if path is None else ud.normalize_rel(path)
-    if not folder_known(db, rel):
+    if not folder_known(db, root_id, rel):
         raise FolderNotFound("Folder not found")
     color = None
     if cover is not None:
-        entry = db.get(ObsEntry, cover)
+        entry = db.get(ObsEntry, (root_id, cover))
         if entry is None:
             raise FileNotFound("File not found")
         beneath = rel == "" or entry.folder == rel or entry.folder.startswith(rel + "/")
         if entry.kind not in ("image", "video") or entry.missing or not beneath:
             raise InvalidCover("A cover must be a photo or video that is in this folder")
         color = cover_color(db, entry)
-    ud.set_cover(db, rel, cover, color)
-    return folder_object(db, rel)
+    ud.set_cover(db, root_id, rel, cover, color)
+    return folder_object(db, root_id, rel)
 
 
-# --- the root -----------------------------------------------------------------------------
+# --- the roots ----------------------------------------------------------------------------
 
 
-def has_user_data(db: Session) -> bool:
+def has_user_data(db: Session, root_id: int) -> bool:
     return any(
-        db.scalar(select(model).limit(1)) is not None
+        db.scalar(select(model).where(model.root_id == root_id).limit(1)) is not None
         for model in (ObsFavorite, ObsFolderAlias, ObsFolderCover)
     )
 
 
-def root_state(db: Session, scan_active: bool) -> dict:
+def root_state(db: Session, root: ObsRoot | None, scan_active: bool) -> dict:
+    """The default-root shape `GET|PUT /root` answers with (all null before a folder is chosen)."""
     return {
-        "root": get_meta(db, "root"),
-        "last_scan_at": get_meta(db, "last_scan_at"),
-        "last_scan_status": get_meta(db, "last_scan_status"),
+        "root": root.path if root is not None else None,
+        "last_scan_at": root.last_scan_at if root is not None else None,
+        "last_scan_status": root.last_scan_status if root is not None else None,
         "scan_active": scan_active,
     }
 
 
-def change_root(db: Session, new_root: str, confirm: bool, scan_active: bool) -> bool:
-    """Adopt `new_root` (already validated). True when a scan should now be started.
+def change_root(
+    db: Session, new_root: str, confirm: bool, scan_active: Callable[[int], bool]
+) -> ObsRoot | None:
+    """Make `new_root` (already validated) the default (first) root's folder; the root to scan
+    now, or None when nothing changed. `scan_active(root_id)` says whether that root is scanning.
 
-    The same root is a no-op. A different one rebuilds the file list but never touches your
-    favorites, names or covers (keyed by relative path, they show as missing where the new
-    folder lacks the file); because that is a big change, it needs `confirm` once any exist.
+    No root yet: one is added. The same folder is a no-op. A different one rebuilds that root's
+    file list but never touches your favorites, names or covers (keyed by relative path, they
+    show as missing where the new folder lacks the file); because that is a big change, it needs
+    `confirm` once any exist for the root.
     """
-    stored = get_meta(db, "root")
-    if stored == new_root:
-        return False
-    if scan_active:
+    root = find_root(db, None)
+    if root is None:
+        return add_root(db, new_root)
+    if root.path == os.path.realpath(new_root):
+        return None
+    if scan_active(root.id):
         raise ScanAlreadyActive("A scan is already running")
-    if stored is not None and has_user_data(db) and not confirm:
+    if has_user_data(db, root.id) and not confirm:
         raise RootChangeNeedsConfirm(
             "Changing the folder rebuilds the file list. Your favorites, names and covers are "
             "kept, and anything missing from the new folder shows as missing. Confirm to continue."
         )
-    reset_catalogue(db, new_root)
-    return True
+    reset_catalogue(db, root.id, new_root)
+    return root

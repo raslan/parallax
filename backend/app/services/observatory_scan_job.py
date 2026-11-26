@@ -1,64 +1,87 @@
-"""The Observatory scan job: queue wiring around `observatory_scanner.scan_root`."""
+"""The Observatory scan job: queue wiring around `observatory_scanner.scan_root`.
 
+The root a job scans travels in `Job.settings` as `{"root_id": N}` (the same JSON-blob pattern the
+subtitle and compress jobs use for their parameters; `Job.library_id` is for libraries and must
+not be overloaded). One scan may be active per root; the queue's own concurrency decides how many
+run at once.
+"""
+
+import json
+import os
 import threading
 
 from app.database import SessionLocal
 from app.models.job import Job, JobStatus, JobType
+from app.models.observatory import ObsRoot
 from app.observatory_db import ObsSession
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
-from app.services.observatory_meta import set_meta
+from app.services.observatory_roots import record_scan
 from app.services.observatory_scanner import scan_root
 
 
-def scan_active(db) -> bool:
-    return (
-        db.query(Job)
-        .filter(
-            Job.type == JobType.OBSERVATORY_SCAN,
-            Job.status.in_([JobStatus.PENDING, JobStatus.RUNNING]),
-        )
-        .first()
-        is not None
-    )
+def active_root_ids(db) -> set[int | None]:
+    """The roots with a pending or running scan (None for a job with no readable root)."""
+    ids: set[int | None] = set()
+    for (settings,) in db.query(Job.settings).filter(
+        Job.type == JobType.OBSERVATORY_SCAN,
+        Job.status.in_([JobStatus.PENDING, JobStatus.RUNNING]),
+    ):
+        try:
+            ids.add(json.loads(settings or "{}").get("root_id"))
+        except ValueError:
+            ids.add(None)
+    return ids
+
+
+def scan_active(db, root_id: int | None = None) -> bool:
+    """Is a scan of this root (or, with None, of any root) pending or running?"""
+    ids = active_root_ids(db)
+    return bool(ids) if root_id is None else root_id in ids
 
 
 _create_lock = threading.Lock()
 
 
 class ScanAlreadyActive(Exception):
-    """A scan is already pending or running (the route answers 409)."""
+    """A scan of this root is already pending or running (the route answers 409)."""
 
     code = "scan_active"
 
 
-def create_scan_job(db) -> int:
-    """Blocking: the active check and the PENDING row in one step (no gap for a second scan);
-    `ScanAlreadyActive` if one is already active. Call it off the event loop."""
+def create_scan_job(db, root_id: int) -> int:
+    """Blocking: the active check and the PENDING row in one step (no gap for a second scan of
+    the same root); `ScanAlreadyActive` if one is already active. Call it off the event loop."""
     with _create_lock:
-        if scan_active(db):
+        if scan_active(db, root_id):
             raise ScanAlreadyActive("A scan is already running")
-        job = Job(type=JobType.OBSERVATORY_SCAN, status=JobStatus.PENDING)
+        job = Job(
+            type=JobType.OBSERVATORY_SCAN,
+            status=JobStatus.PENDING,
+            settings=json.dumps({"root_id": root_id}),
+        )
         db.add(job)
         db.commit()
         db.refresh(job)
         return job.id
 
 
-async def queue_scan(job_id: int, root: str) -> None:
+async def queue_scan(job_id: int, root_id: int, path: str) -> None:
     from app.queue import enqueue
 
-    await enqueue(job_id, run_scan_job, job_id, root)
+    await enqueue(job_id, run_scan_job, job_id, root_id, path)
 
 
-async def enqueue_scan(db, root: str) -> int:
+async def enqueue_scan(db, root_id: int, path: str) -> int:
     """Create the PENDING job and queue it; `ScanAlreadyActive` if one is already active."""
-    job_id = create_scan_job(db)
-    await queue_scan(job_id, root)
+    job_id = create_scan_job(db, root_id)
+    await queue_scan(job_id, root_id, path)
     return job_id
 
 
-def run_scan_job(job_id: int, root: str) -> None:
-    """Job body (runs in a queue worker thread): scan, record meta, end its own Job row."""
+def run_scan_job(job_id: int, root_id: int, path: str) -> None:
+    """Job body (runs in a queue worker thread): scan, record the root's outcome, end its own
+    Job row. `path` is the folder the scan was queued for; if the root points elsewhere by the
+    time it runs, nothing is scanned (the owner chooses the folder again, which resets it)."""
     db = SessionLocal()
     obs = None
     job: Job | None = None
@@ -70,7 +93,7 @@ def run_scan_job(job_id: int, root: str) -> None:
         job.started_at = now()
         db.commit()
         arm_cancel(job_id)
-        log(db, job_id, f"Scanning Observatory folder: {root}")
+        log(db, job_id, f"Scanning Observatory folder: {path}")
 
         def progress(done: int, total: int, current: str) -> None:
             job.processed_files, job.total_files = done, total
@@ -79,16 +102,9 @@ def run_scan_job(job_id: int, root: str) -> None:
             db.commit()
 
         obs = ObsSession()
-        result = scan_root(root, obs, lambda: should_cancel(job_id), progress)
-
-        if result.cancelled:
-            job.status = JobStatus.CANCELLED
-            job.current_file = None
-            job.finished_at = now()
-            db.commit()
-            log(db, job_id, "Observatory scan cancelled")
-        elif result.status == "root_changed":
-            set_meta(obs, "last_scan_status", "root_changed")
+        current = _root_path(obs, root_id)
+        if current is None or os.path.realpath(current) != os.path.realpath(path):
+            record_scan(obs, root_id, "root_changed")
             fail_job(
                 db,
                 job,
@@ -97,14 +113,21 @@ def run_scan_job(job_id: int, root: str) -> None:
                     "to rescan."
                 ),
             )
+            return
+        result = scan_root(root_id, obs, lambda: should_cancel(job_id), progress)
+
+        if result.cancelled:
+            job.status = JobStatus.CANCELLED
+            job.current_file = None
+            job.finished_at = now()
+            db.commit()
+            log(db, job_id, "Observatory scan cancelled")
         elif result.status == "unavailable":
-            set_meta(obs, "last_scan_status", "unavailable")
+            record_scan(obs, root_id, "unavailable")
             log(db, job_id, "The folder is missing or shows no files; nothing was changed", "error")
-            fail_job(db, job, FileNotFoundError(f"Observatory folder is not available: {root}"))
+            fail_job(db, job, FileNotFoundError(f"Observatory folder is not available: {path}"))
         else:
-            set_meta(obs, "root", root)
-            set_meta(obs, "last_scan_at", now().isoformat())
-            set_meta(obs, "last_scan_status", "ok")
+            record_scan(obs, root_id, "ok", ok=True)
             job.status = JobStatus.COMPLETED
             job.processed_files = result.total
             job.total_files = result.total
@@ -125,3 +148,10 @@ def run_scan_job(job_id: int, root: str) -> None:
         if obs is not None:
             obs.close()
         db.close()
+
+
+def _root_path(obs, root_id: int) -> str | None:
+    row = obs.get(ObsRoot, root_id)
+    path = row.path if row is not None else None
+    obs.commit()
+    return path

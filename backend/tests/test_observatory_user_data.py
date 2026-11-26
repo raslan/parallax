@@ -5,93 +5,135 @@ from sqlalchemy import inspect, text
 
 from app.database import DATA_DIR, engine
 from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
-from app.observatory_db import init_observatory_db, obs_engine
+from app.observatory_db import SCHEMA_VERSION, init_observatory_db, obs_engine
+from app.services import observatory_roots as roots
 from app.services import observatory_user_data as ud
+from app.services.observatory_keys import name_key
 from app.services.sqlite_common import make_sqlite_engine
 
 
-def _entry(rel, kind="photo", missing=False):
+@pytest.fixture
+def rid(obs_db, tmp_path):
+    """The id of one root, for the tests that need only one."""
+    return roots.add_root(obs_db, str(tmp_path / "media")).id
+
+
+def _entry(rid, rel, kind="photo", missing=False):
     folder, _, name = rel.rpartition("/")
     return ObsEntry(
-        rel_path=rel, folder=folder, name=name, kind=kind, size=1, mtime=1.0, missing=missing
+        root_id=rid,
+        rel_path=rel,
+        folder=folder,
+        name=name,
+        name_key=name_key(name),
+        kind=kind,
+        size=1,
+        mtime=1.0,
+        missing=missing,
     )
 
 
-def test_favorite_survives_entry_rebuild(obs_db):
-    obs_db.add(_entry("a/x.jpg"))
+def test_favorite_survives_entry_rebuild(obs_db, rid):
+    obs_db.add(_entry(rid, "a/x.jpg"))
     obs_db.commit()
-    ud.set_favorite(obs_db, "a/x.jpg", True)
+    ud.set_favorite(obs_db, rid, "a/x.jpg", True)
 
     obs_db.query(ObsEntry).delete()
     obs_db.commit()
-    obs_db.add(_entry("a/x.jpg"))
+    obs_db.add(_entry(rid, "a/x.jpg"))
     obs_db.commit()
 
-    rows = ud.list_favorites(obs_db)
+    rows = ud.list_favorites(obs_db, rid)
     assert [(r.rel_path, r.missing) for r in rows] == [("a/x.jpg", False)]
 
 
-def test_favorite_without_entry_is_missing(obs_db):
-    ud.set_favorite(obs_db, "gone/y.jpg", True)
-    rows = ud.list_favorites(obs_db)
+def test_favorite_without_entry_is_missing(obs_db, rid):
+    ud.set_favorite(obs_db, rid, "gone/y.jpg", True)
+    rows = ud.list_favorites(obs_db, rid)
     assert len(rows) == 1 and rows[0].missing and rows[0].entry is None
 
 
-def test_favorite_on_missing_entry_is_missing(obs_db):
-    obs_db.add(_entry("a/x.jpg", missing=True))
+def test_favorite_on_missing_entry_is_missing(obs_db, rid):
+    obs_db.add(_entry(rid, "a/x.jpg", missing=True))
     obs_db.commit()
-    ud.set_favorite(obs_db, "a/x.jpg", True)
-    assert ud.list_favorites(obs_db)[0].missing is True
+    ud.set_favorite(obs_db, rid, "a/x.jpg", True)
+    assert ud.list_favorites(obs_db, rid)[0].missing is True
 
 
-def test_set_favorite_idempotent(obs_db):
-    ud.set_favorite(obs_db, "a.jpg", True)
-    ud.set_favorite(obs_db, "a.jpg", True)
+def test_set_favorite_idempotent(obs_db, rid):
+    ud.set_favorite(obs_db, rid, "a.jpg", True)
+    ud.set_favorite(obs_db, rid, "a.jpg", True)
     assert obs_db.query(ObsFavorite).count() == 1
-    ud.set_favorite(obs_db, "a.jpg", False)
-    ud.set_favorite(obs_db, "a.jpg", False)
-    ud.set_favorite(obs_db, "never.jpg", False)
+    ud.set_favorite(obs_db, rid, "a.jpg", False)
+    ud.set_favorite(obs_db, rid, "a.jpg", False)
+    ud.set_favorite(obs_db, rid, "never.jpg", False)
     assert obs_db.query(ObsFavorite).count() == 0
 
 
-def test_list_favorites_filters_by_kind(obs_db):
-    obs_db.add_all([_entry("p.jpg", "photo"), _entry("v.mp4", "video")])
+def test_list_favorites_filters_by_kind(obs_db, rid):
+    obs_db.add_all([_entry(rid, "p.jpg", "photo"), _entry(rid, "v.mp4", "video")])
     obs_db.commit()
     for rel in ("p.jpg", "v.mp4", "orphan.jpg"):
-        ud.set_favorite(obs_db, rel, True)
-    assert [r.rel_path for r in ud.list_favorites(obs_db, kind="video")] == ["v.mp4"]
-    assert [r.rel_path for r in ud.list_favorites(obs_db, kind="photo")] == ["p.jpg"]
-    assert {r.rel_path for r in ud.list_favorites(obs_db)} == {"p.jpg", "v.mp4", "orphan.jpg"}
+        ud.set_favorite(obs_db, rid, rel, True)
+    assert [r.rel_path for r in ud.list_favorites(obs_db, rid, kind="video")] == ["v.mp4"]
+    assert [r.rel_path for r in ud.list_favorites(obs_db, rid, kind="photo")] == ["p.jpg"]
+    assert {r.rel_path for r in ud.list_favorites(obs_db, rid)} == {
+        "p.jpg",
+        "v.mp4",
+        "orphan.jpg",
+    }
 
 
-def test_alias_set_replace_and_clear(obs_db):
-    ud.set_alias(obs_db, "trips", "  Summer ")
-    assert obs_db.get(ObsFolderAlias, "trips").name == "  Summer "  # stored as given
-    ud.set_alias(obs_db, "trips", "Winter")
+def test_alias_set_replace_and_clear(obs_db, rid):
+    ud.set_alias(obs_db, rid, "trips", "  Summer ")
+    assert obs_db.get(ObsFolderAlias, (rid, "trips")).name == "  Summer "  # stored as given
+    ud.set_alias(obs_db, rid, "trips", "Winter")
     assert obs_db.query(ObsFolderAlias).count() == 1
-    ud.set_alias(obs_db, "trips", None)
+    ud.set_alias(obs_db, rid, "trips", None)
     assert obs_db.query(ObsFolderAlias).count() == 0
-    ud.set_alias(obs_db, "x", "Name")
-    ud.set_alias(obs_db, "x", "   ")  # blank clears like None
+    ud.set_alias(obs_db, rid, "x", "Name")
+    ud.set_alias(obs_db, rid, "x", "   ")  # blank clears like None
     assert obs_db.query(ObsFolderAlias).count() == 0
-    ud.set_alias(obs_db, "absent", None)  # no error
+    ud.set_alias(obs_db, rid, "absent", None)  # no error
 
 
-def test_cover_set_update_and_clear(obs_db):
-    ud.set_cover(obs_db, "trips", "trips/a.jpg", "#aabbcc")
-    row = obs_db.get(ObsFolderCover, "trips")
+def test_cover_set_update_and_clear(obs_db, rid):
+    ud.set_cover(obs_db, rid, "trips", "trips/a.jpg", "#aabbcc")
+    row = obs_db.get(ObsFolderCover, (rid, "trips"))
     assert (row.cover_rel_path, row.color) == ("trips/a.jpg", "#aabbcc")
-    ud.set_cover(obs_db, "trips", None, "#112233")
+    ud.set_cover(obs_db, rid, "trips", None, "#112233")
     obs_db.expire_all()
-    row = obs_db.get(ObsFolderCover, "trips")
+    row = obs_db.get(ObsFolderCover, (rid, "trips"))
     assert (row.cover_rel_path, row.color) == (None, "#112233")
-    ud.set_cover(obs_db, "trips", None, None)
+    ud.set_cover(obs_db, rid, "trips", None, None)
     assert obs_db.query(ObsFolderCover).count() == 0
-    ud.set_cover(obs_db, "absent", None, None)
+    ud.set_cover(obs_db, rid, "absent", None, None)
 
 
-def test_init_is_idempotent(obs_db):
-    ud.set_favorite(obs_db, "a.jpg", True)
+def test_two_roots_keep_separate_favorites_aliases_and_covers(obs_db, tmp_path):
+    a = roots.add_root(obs_db, str(tmp_path / "a")).id
+    b = roots.add_root(obs_db, str(tmp_path / "b")).id
+    for root in (a, b):
+        obs_db.add(_entry(root, "2023/Japan/x.jpg"))
+    obs_db.commit()
+
+    ud.set_favorite(obs_db, a, "2023/Japan/x.jpg", True)
+    ud.set_alias(obs_db, a, "2023/Japan", "Trip")
+    ud.set_cover(obs_db, a, "2023/Japan", "2023/Japan/x.jpg", "#fff")
+
+    assert [r.rel_path for r in ud.list_favorites(obs_db, a)] == ["2023/Japan/x.jpg"]
+    assert ud.list_favorites(obs_db, b) == []
+    assert obs_db.get(ObsFolderAlias, (b, "2023/Japan")) is None
+    assert obs_db.get(ObsFolderCover, (b, "2023/Japan")) is None
+
+    ud.set_favorite(obs_db, b, "2023/Japan/x.jpg", True)
+    ud.set_favorite(obs_db, a, "2023/Japan/x.jpg", False)  # unstarring in A leaves B's star
+    assert ud.list_favorites(obs_db, a) == []
+    assert [r.rel_path for r in ud.list_favorites(obs_db, b)] == ["2023/Japan/x.jpg"]
+
+
+def test_init_is_idempotent(obs_db, rid):
+    ud.set_favorite(obs_db, rid, "a.jpg", True)
     bind = obs_db.get_bind()
     init_observatory_db(bind)
     init_observatory_db(bind)
@@ -102,6 +144,15 @@ def test_user_tables_have_no_foreign_keys(obs_db):
     insp = inspect(obs_db.get_bind())
     for t in ("obs_favorite", "obs_folder_alias", "obs_folder_cover"):
         assert insp.get_foreign_keys(t) == []
+
+
+def test_derived_tables_cascade_from_the_root(obs_db):
+    insp = inspect(obs_db.get_bind())
+    for t in ("obs_entry", "obs_peaks"):
+        (fk,) = insp.get_foreign_keys(t)
+        assert fk["referred_table"] == "obs_root"
+        assert fk["constrained_columns"] == ["root_id"]
+        assert fk["options"].get("ondelete") == "CASCADE"
 
 
 def test_default_engine_targets_data_dir_without_opening_it():
@@ -125,6 +176,8 @@ def test_init_creates_the_file(tmp_path):
     e = make_sqlite_engine(str(path))
     init_observatory_db(e)
     assert path.exists()
+    with e.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA user_version").scalar() == SCHEMA_VERSION
     e.dispose()
 
 
@@ -132,6 +185,7 @@ def test_column_guard_adds_missing_column_once(tmp_path):
     e = make_sqlite_engine(str(tmp_path / "old.db"))
     with e.begin() as conn:  # an old-shape table, missing the guarded column
         conn.execute(text("CREATE TABLE obs_meta (key VARCHAR(64) PRIMARY KEY, value TEXT)"))
+        conn.exec_driver_sql(f"PRAGMA user_version = {SCHEMA_VERSION}")  # not a stale file
     guards = [("obs_meta", "note", "TEXT"), ("obs_meta", "extra", "INTEGER DEFAULT 0")]
     init_observatory_db(e, guards)
     cols = {c["name"] for c in inspect(e).get_columns("obs_meta")}
@@ -141,12 +195,46 @@ def test_column_guard_adds_missing_column_once(tmp_path):
     e.dispose()
 
 
+def test_a_single_root_dev_database_is_recreated_not_a_crash(tmp_path):
+    """The unreleased single-root schema (no obs_root, no root_id) is rebuilt at start."""
+    e = make_sqlite_engine(str(tmp_path / "old.db"))
+    with e.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE TABLE obs_entry (rel_path TEXT PRIMARY KEY, folder TEXT NOT NULL, "
+                "name TEXT NOT NULL, kind VARCHAR(16) NOT NULL, size INTEGER NOT NULL, "
+                "mtime FLOAT NOT NULL, missing BOOLEAN NOT NULL)"
+            )
+        )
+        conn.execute(text("CREATE INDEX ix_obs_entry_folder ON obs_entry (folder)"))
+        conn.execute(
+            text("CREATE TABLE obs_favorite (rel_path TEXT PRIMARY KEY, created_at DATETIME)")
+        )
+        conn.execute(text("CREATE TABLE obs_meta (key VARCHAR(64) PRIMARY KEY, value TEXT)"))
+        conn.execute(text("INSERT INTO obs_meta VALUES ('root', '/old')"))
+    init_observatory_db(e)
+    insp = inspect(e)
+    assert "obs_root" in insp.get_table_names()
+    assert "root_id" in {c["name"] for c in insp.get_columns("obs_entry")}
+    assert "root_id" in {c["name"] for c in insp.get_columns("obs_favorite")}
+    with e.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM obs_meta")).scalar() == 0
+        assert conn.exec_driver_sql("PRAGMA user_version").scalar() == SCHEMA_VERSION
+    init_observatory_db(e)  # and a second start keeps what is there
+    with e.begin() as conn:
+        conn.execute(text("INSERT INTO obs_meta VALUES ('k', 'v')"))
+    init_observatory_db(e)
+    with e.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM obs_meta")).scalar() == 1
+    e.dispose()
+
+
 def test_normalize_rel():
     assert ud.normalize_rel("a/b/") == "a/b"
     assert ud.normalize_rel("/") == ""
     assert ud.normalize_rel("") == ""
     assert ud.normalize_rel("/a") == "a"
-    assert ud.normalize_rel("é.jpg") == "é.jpg"  # NFD -> NFC
+    assert ud.normalize_rel("é.jpg") == "é.jpg"  # NFD -> NFC
     assert ud.normalize_rel("  .hidden ") == "  .hidden "  # real names allowed
     assert ud.normalize_rel("a" * 4096) == "a" * 4096
     assert ud.normalize_rel("//") == ""
@@ -164,7 +252,7 @@ def test_normalize_rel():
         "a\x00b",
         "a\x1fb",
         "a\\b",
-        "é/..",
+        "é/..",
         "a" * 4097,
     ],
 )
@@ -174,14 +262,14 @@ def test_normalize_rel_rejects(bad):
     assert issubclass(ud.InvalidRelPath, ValueError)
 
 
-def test_writers_share_the_key_rule(obs_db):
-    ud.set_favorite(obs_db, "é.jpg", True)
-    ud.set_favorite(obs_db, "é.jpg", True)  # same key, so still one row
-    ud.set_alias(obs_db, "/trips/", "T")
-    ud.set_cover(obs_db, "/", "/x.jpg", None)
-    assert [r.rel_path for r in ud.list_favorites(obs_db)] == ["é.jpg"]
-    assert obs_db.get(ObsFolderAlias, "trips").name == "T"
-    assert obs_db.get(ObsFolderCover, "").cover_rel_path == "x.jpg"
+def test_writers_share_the_key_rule(obs_db, rid):
+    ud.set_favorite(obs_db, rid, "é.jpg", True)
+    ud.set_favorite(obs_db, rid, "é.jpg", True)  # same key, so still one row
+    ud.set_alias(obs_db, rid, "/trips/", "T")
+    ud.set_cover(obs_db, rid, "/", "/x.jpg", None)
+    assert [r.rel_path for r in ud.list_favorites(obs_db, rid)] == ["é.jpg"]
+    assert obs_db.get(ObsFolderAlias, (rid, "trips")).name == "T"
+    assert obs_db.get(ObsFolderCover, (rid, "")).cover_rel_path == "x.jpg"
 
 
 def test_foreign_keys_pragma_on(obs_db):

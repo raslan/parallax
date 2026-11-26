@@ -5,7 +5,7 @@ are never changed. Plain `def` routes run in the threadpool; the two that queue 
 `async` because the job queue is, and do their blocking work in `run_in_threadpool`.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -22,16 +22,21 @@ from app.schemas import (
     ObsFavoriteOut,
     ObsFolderOut,
     ObsFolderView,
+    ObsRootAddBody,
+    ObsRootAdded,
     ObsRootBody,
     ObsRootChanged,
+    ObsRootItem,
     ObsRootOut,
     ObsScanStarted,
     ObsSearchResult,
 )
 from app.services import observatory_catalogue as cat
 from app.services import observatory_user_data as ud
+from app.services.observatory_roots import add_root, find_root, list_roots, scope_id
 from app.services.observatory_scan_job import (
     ScanAlreadyActive,
+    active_root_ids,
     create_scan_job,
     queue_scan,
     scan_active,
@@ -41,6 +46,23 @@ from app.services.sandbox_common import validate_root
 router = APIRouter(prefix="/observatory", tags=["observatory"])
 
 Kind = Literal["video", "image", "audio"]
+# Every route but `/root` works on one folder: the first by position unless `root` names another.
+RootId = Annotated[
+    int | None,
+    Query(description="Which folder to use (its id); the first one when left out."),
+]
+
+
+def _root_item(root, active: bool) -> ObsRootItem:
+    return ObsRootItem(
+        id=root.id,
+        path=root.path,
+        name=root.name,
+        position=root.position,
+        last_scan_at=root.last_scan_at,
+        last_scan_status=root.last_scan_status,
+        scan_active=active,
+    )
 
 
 def observatory_error_handler(
@@ -63,44 +85,74 @@ def observatory_error_handler(
 OBSERVATORY_ERRORS = (cat.CatalogueError, ud.InvalidRelPath, ScanAlreadyActive)
 
 
+@router.get("/roots", response_model=list[ObsRootItem], summary="Every Observatory folder")
+def read_roots(db: Session = Depends(get_obs_db), main: Session = Depends(get_db)):
+    active = active_root_ids(main)
+    return [_root_item(r, r.id in active) for r in list_roots(db)]
+
+
+@router.post("/roots", response_model=ObsRootAdded, summary="Add an Observatory folder")
+async def add_root_route(
+    body: ObsRootAddBody, db: Session = Depends(get_obs_db), main: Session = Depends(get_db)
+):
+    """Add another folder and scan it. A folder that is, holds or sits inside one already added
+    is refused, since its files would be listed twice."""
+
+    def prepare() -> tuple[ObsRootAdded, str]:
+        root = add_root(db, validate_root(body.path), body.name)
+        job_id = create_scan_job(main, root.id)
+        item = _root_item(root, True)
+        return ObsRootAdded(**item.model_dump(), job_id=job_id), root.path
+
+    result, path = await run_in_threadpool(prepare)
+    await queue_scan(result.job_id, result.id, path)
+    return result
+
+
 @router.get("/root", response_model=ObsRootOut, summary="The chosen folder and its last scan")
 def read_root(db: Session = Depends(get_obs_db), main: Session = Depends(get_db)):
-    return cat.root_state(db, scan_active(main))
+    """The first folder (the one the app shows today)."""
+    root = find_root(db, None)
+    return cat.root_state(db, root, root is not None and scan_active(main, root.id))
 
 
 @router.put("/root", response_model=ObsRootChanged, summary="Choose the Observatory folder")
 async def write_root(
     body: ObsRootBody, db: Session = Depends(get_obs_db), main: Session = Depends(get_db)
 ):
-    """Choose the folder to browse and scan it. A different folder rebuilds the file list but
-    keeps your favorites, names and covers; once any exist it needs `confirm`."""
+    """Choose the first folder to browse and scan it. A different folder rebuilds the file list
+    but keeps your favorites, names and covers; once any exist it needs `confirm`."""
 
-    def prepare() -> ObsRootChanged:
+    def prepare() -> tuple[ObsRootChanged, tuple[int, str] | None]:
         new_root = validate_root(body.path)
-        job_id = None
-        if cat.change_root(db, new_root, body.confirm, scan_active(main)):
-            job_id = create_scan_job(main)
-        state = cat.root_state(db, job_id is not None or scan_active(main))
-        return ObsRootChanged(**state, job_id=job_id)
+        root = cat.change_root(db, new_root, body.confirm, lambda rid: scan_active(main, rid))
+        job_id = create_scan_job(main, root.id) if root is not None else None
+        current = find_root(db, None)
+        busy = job_id is not None or (current is not None and scan_active(main, current.id))
+        state = cat.root_state(db, current, busy)
+        queued = (root.id, root.path) if root is not None else None
+        return ObsRootChanged(**state, job_id=job_id), queued
 
     # All blocking work (filesystem, both databases) runs in the threadpool; only the queue
     # put, which needs the event loop, happens here.
-    result = await run_in_threadpool(prepare)
-    if result.job_id is not None:
-        await queue_scan(result.job_id, result.root)
+    result, queued = await run_in_threadpool(prepare)
+    if result.job_id is not None and queued is not None:
+        await queue_scan(result.job_id, *queued)
     return result
 
 
-@router.post("/scan", response_model=ObsScanStarted, summary="Rescan the chosen folder")
-async def start_scan(db: Session = Depends(get_obs_db), main: Session = Depends(get_db)):
-    def prepare() -> tuple[int, str]:
-        root = cat.get_meta(db, "root")
-        if root is None:
+@router.post("/scan", response_model=ObsScanStarted, summary="Rescan a folder")
+async def start_scan(
+    root: RootId = None, db: Session = Depends(get_obs_db), main: Session = Depends(get_db)
+):
+    def prepare() -> tuple[int, int, str]:
+        found = find_root(db, root)
+        if found is None:
             raise cat.NoRoot("No folder chosen yet")
-        return create_scan_job(main), root
+        return create_scan_job(main, found.id), found.id, found.path
 
-    job_id, root = await run_in_threadpool(prepare)
-    await queue_scan(job_id, root)
+    job_id, root_id, path = await run_in_threadpool(prepare)
+    await queue_scan(job_id, root_id, path)
     return ObsScanStarted(job_id=job_id)
 
 
@@ -109,19 +161,27 @@ def read_folder(
     path: str = "",
     kind: Kind | None = None,
     sort: Literal["name", "date", "size"] = "name",
+    root: RootId = None,
     db: Session = Depends(get_obs_db),
 ):
-    return cat.folder_view(db, ud.normalize_rel(path), kind, sort)
+    return cat.folder_view(db, scope_id(db, root), ud.normalize_rel(path), kind, sort)
 
 
 @router.get("/search", response_model=ObsSearchResult, summary="Search folders and files by name")
-def search(q: str = Query(default="", max_length=200), db: Session = Depends(get_obs_db)):
-    return cat.search(db, q)
+def search(
+    q: str = Query(default="", max_length=200),
+    root: RootId = None,
+    db: Session = Depends(get_obs_db),
+):
+    """Searches one folder (the first unless `root` is given)."""
+    return cat.search(db, scope_id(db, root), q)
 
 
 @router.get("/favorites", response_model=list[ObsEntryOut], summary="Your favorites, newest first")
-def read_favorites(kind: Kind | None = None, db: Session = Depends(get_obs_db)):
-    return cat.favorites(db, kind)
+def read_favorites(
+    kind: Kind | None = None, root: RootId = None, db: Session = Depends(get_obs_db)
+):
+    return cat.favorites(db, scope_id(db, root), kind)
 
 
 @router.get(
@@ -129,22 +189,25 @@ def read_favorites(kind: Kind | None = None, db: Session = Depends(get_obs_db)):
     response_model=list[ObsFolderOut],
     summary="The folders that hold your favorites",
 )
-def read_favorite_folders(kind: Kind | None = None, db: Session = Depends(get_obs_db)):
-    return cat.favorite_folders(db, kind)
+def read_favorite_folders(
+    kind: Kind | None = None, root: RootId = None, db: Session = Depends(get_obs_db)
+):
+    return cat.favorite_folders(db, scope_id(db, root), kind)
 
 
 @router.put("/favorites", response_model=ObsFavoriteOut, summary="Star or unstar a file")
 def write_favorite(body: ObsFavoriteBody, db: Session = Depends(get_obs_db)):
-    return ObsFavoriteOut(rel_path=cat.set_favorite(db, body.path, body.on), favorite=body.on)
+    rel = cat.set_favorite(db, scope_id(db, body.root), body.path, body.on)
+    return ObsFavoriteOut(rel_path=rel, favorite=body.on)
 
 
 @router.put("/aliases", response_model=ObsFolderOut, summary="Give a folder a display name")
 def write_alias(body: ObsAliasBody, db: Session = Depends(get_obs_db)):
     """Only the name Observatory shows; the folder on disk is never renamed. Blank clears it."""
-    return cat.set_alias(db, body.folder, body.name)
+    return cat.set_alias(db, scope_id(db, body.root), body.folder, body.name)
 
 
 @router.put("/covers", response_model=ObsFolderOut, summary="Choose a folder's cover")
 def write_cover(body: ObsCoverBody, db: Session = Depends(get_obs_db)):
     """Pick a photo or video from the folder or beneath it; a null path goes back to automatic."""
-    return cat.set_cover(db, body.folder, body.path)
+    return cat.set_cover(db, scope_id(db, body.root), body.folder, body.path)

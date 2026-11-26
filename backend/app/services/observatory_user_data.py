@@ -1,7 +1,9 @@
 """Observatory's user data: favorites, folder names and covers.
 
-All keyed by relative path. A favorite whose file has no index row (or a missing one) is still
-returned, flagged `missing`, so a rescan never loses what the user starred.
+All keyed by root id and relative path (two roots never share a favorite, name or cover), with
+no foreign key to the root, so no deletion of a root can cascade into them. A favorite whose file
+has no index row (or a missing one) is still returned, flagged `missing`, so a rescan never
+loses what the user starred.
 
 Key convention: every key goes through `normalize_rel` (NFC, no leading or trailing slash, ""
 for the root). The scanner must write `obs_entry` paths the same way so keys match.
@@ -11,7 +13,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
@@ -48,22 +50,30 @@ class FavoriteRow:
     entry: ObsEntry | None = None
 
 
-def set_favorite(db: Session, rel_path: str, on: bool) -> None:
-    """Star or unstar a path. Idempotent both ways."""
+def set_favorite(db: Session, root_id: int, rel_path: str, on: bool) -> None:
+    """Star or unstar a path in one root. Idempotent both ways."""
     rel_path = normalize_rel(rel_path)
-    row = db.get(ObsFavorite, rel_path)
+    row = db.get(ObsFavorite, (root_id, rel_path))
     if on and row is None:
-        db.add(ObsFavorite(rel_path=rel_path))
+        db.add(ObsFavorite(root_id=root_id, rel_path=rel_path))
     elif not on and row is not None:
         db.delete(row)
     db.commit()
 
 
-def list_favorites(db: Session, kind: str | None = None) -> list[FavoriteRow]:
-    """Newest first. With `kind`, only favorites whose entry has that kind (no entry, no match)."""
+def list_favorites(db: Session, root_id: int, kind: str | None = None) -> list[FavoriteRow]:
+    """One root's favorites, newest first. With `kind`, only those whose entry has that kind
+    (no entry, no match)."""
     stmt = (
         select(ObsFavorite, ObsEntry)
-        .outerjoin(ObsEntry, ObsEntry.rel_path == ObsFavorite.rel_path)
+        .outerjoin(
+            ObsEntry,
+            and_(
+                ObsEntry.root_id == ObsFavorite.root_id,
+                ObsEntry.rel_path == ObsFavorite.rel_path,
+            ),
+        )
+        .where(ObsFavorite.root_id == root_id)
         .order_by(ObsFavorite.created_at.desc(), ObsFavorite.rel_path)
     )
     if kind is not None:
@@ -79,30 +89,32 @@ def list_favorites(db: Session, kind: str | None = None) -> list[FavoriteRow]:
     ]
 
 
-def set_alias(db: Session, folder: str, name: str | None) -> None:
+def set_alias(db: Session, root_id: int, folder: str, name: str | None) -> None:
     """Set a folder's display name. None, empty or blank clears it; else stored as given."""
     folder = normalize_rel(folder)
-    row = db.get(ObsFolderAlias, folder)
+    row = db.get(ObsFolderAlias, (root_id, folder))
     if name is None or not name.strip():
         if row is not None:
             db.delete(row)
     elif row is None:
-        db.add(ObsFolderAlias(folder=folder, name=name))
+        db.add(ObsFolderAlias(root_id=root_id, folder=folder, name=name))
     else:
         row.name = name
     db.commit()
 
 
-def set_cover(db: Session, folder: str, rel_path: str | None, color: str | None) -> None:
+def set_cover(
+    db: Session, root_id: int, folder: str, rel_path: str | None, color: str | None
+) -> None:
     """Set a folder's cover and colour. Both None removes the row."""
     folder = normalize_rel(folder)
     rel_path = None if rel_path is None else normalize_rel(rel_path)
-    row = db.get(ObsFolderCover, folder)
+    row = db.get(ObsFolderCover, (root_id, folder))
     if rel_path is None and color is None:
         if row is not None:
             db.delete(row)
     elif row is None:
-        db.add(ObsFolderCover(folder=folder, cover_rel_path=rel_path, color=color))
+        db.add(ObsFolderCover(root_id=root_id, folder=folder, cover_rel_path=rel_path, color=color))
     else:
         row.cover_rel_path = rel_path
         row.color = color

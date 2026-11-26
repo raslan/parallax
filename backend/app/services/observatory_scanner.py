@@ -16,11 +16,10 @@ from PIL import Image
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.models.observatory import ObsEntry
+from app.models.observatory import ObsEntry, ObsRoot
 from app.services import audio_scanner, scanner
 from app.services.image_exif import read_exif
 from app.services.observatory_keys import name_key
-from app.services.observatory_meta import get_meta
 from app.services.observatory_user_data import InvalidRelPath, normalize_rel
 from app.services.sandbox_common import is_hidden, kind_of
 
@@ -54,7 +53,7 @@ class ScanResult:
     added: int = 0
     updated: int = 0
     missing: int = 0
-    status: Literal["ok", "unavailable", "root_changed"] = "ok"
+    status: Literal["ok", "unavailable"] = "ok"
     # Files left out: a name that cannot be a key (backslash, control character) or a second
     # file whose NFC key an earlier file already took.
     skipped: int = 0
@@ -218,23 +217,20 @@ def _apply(row: ObsEntry, rec: EntryRecord) -> None:
 
 
 def scan_root(
-    root: str,
+    root_id: int,
     db: Session,
     should_cancel: Callable[[], bool],
     on_progress: Callable[[int, int, str], None] | None = None,
 ) -> ScanResult:
+    """Scan the folder the `obs_root` row `root_id` points at; only that root's rows change."""
+    row = db.get(ObsRoot, root_id)
+    root = row.path if row is not None else ""
+    db.commit()  # end the read transaction: nothing is held while the folder is walked
     walk = _walk(root, should_cancel)
     if walk.cancelled:
         return ScanResult(cancelled=True)
     if not walk.root_ok:
         return ScanResult(status="unavailable")
-
-    stored_root = get_meta(db, "root")
-    if stored_root and os.path.realpath(stored_root) != os.path.realpath(root):
-        # Another folder's files would clash with this catalogue's keys: the owner chooses it
-        # again (which resets the catalogue) instead of the scan mixing the two.
-        db.commit()
-        return ScanResult(status="root_changed")
 
     existing = {
         rel: (size, mtime, missing, disk_rel)
@@ -245,7 +241,7 @@ def scan_root(
                 ObsEntry.mtime,
                 ObsEntry.missing,
                 ObsEntry.disk_rel,
-            )
+            ).where(ObsEntry.root_id == root_id)
         )
     }
     db.commit()  # end the read transaction: nothing is held while files are probed
@@ -272,17 +268,17 @@ def scan_root(
         ]
         for item, rec in zip(batch, records, strict=True):
             if item.rel not in existing:
-                db.add(ObsEntry(**_fields(rec)))
+                db.add(ObsEntry(root_id=root_id, **_fields(rec)))
                 result.added += 1
                 continue
-            row = db.get(ObsEntry, item.rel)
-            if row is None:
+            entry = db.get(ObsEntry, (root_id, item.rel))
+            if entry is None:
                 continue
             if rec is None:  # unchanged on disk: back from missing, or its on-disk spelling moved
-                row.missing = False
-                row.disk_rel = item.disk_rel
+                entry.missing = False
+                entry.disk_rel = item.disk_rel
             else:
-                _apply(row, rec)
+                _apply(entry, rec)
             result.updated += 1
         db.commit()
         done += len(batch)
@@ -302,7 +298,11 @@ def scan_root(
             result.cancelled = True
             return result
         chunk = gone[start : start + 500]
-        db.execute(update(ObsEntry).where(ObsEntry.rel_path.in_(chunk)).values(missing=True))
+        db.execute(
+            update(ObsEntry)
+            .where(ObsEntry.root_id == root_id, ObsEntry.rel_path.in_(chunk))
+            .values(missing=True)
+        )
         db.commit()
         result.missing += len(chunk)
     return result

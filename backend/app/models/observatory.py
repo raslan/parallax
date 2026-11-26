@@ -1,6 +1,16 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, Integer, LargeBinary, String, Text
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.observatory_db import ObsBase
@@ -9,26 +19,53 @@ from app.services.common import now
 # Key convention for every `rel_path` and `folder` column: stored exactly as given, relative to
 # the root, NFC-normalised, no leading or trailing slash, "" for the root folder. User-data
 # writers use `normalize_rel`; the scanner must write `obs_entry` keys in the same form.
+#
+# Every table below `obs_root` is scoped by `root_id`, and every primary key starts with it, so
+# two roots may hold the same relative path without touching each other.
 
 
 class ObsMeta(ObsBase):
+    """Generic key/value settings (nothing per root: roots live in `obs_root`)."""
+
     __tablename__ = "obs_meta"
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[str] = mapped_column(Text, nullable=False)
 
 
+class ObsRoot(ObsBase):
+    """One media folder Observatory browses. `path` is a realpath and never overlaps another
+    root's, so one file is indexed once."""
+
+    __tablename__ = "obs_root"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    path: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    last_scan_at: Mapped[str | None] = mapped_column(String(32), nullable=True)  # ISO time
+    last_scan_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
 class ObsEntry(ObsBase):
-    """Derived: one file under the root. Rebuildable, never referenced by user data."""
+    """Derived: one file under a root. Rebuildable, never referenced by user data."""
 
     __tablename__ = "obs_entry"
+    __table_args__ = (
+        Index("ix_obs_entry_folder", "root_id", "folder"),
+        Index("ix_obs_entry_kind", "root_id", "kind"),
+        Index("ix_obs_entry_name_key", "root_id", "name_key"),
+    )
 
+    root_id: Mapped[int] = mapped_column(
+        ForeignKey("obs_root.id", ondelete="CASCADE"), primary_key=True
+    )
     rel_path: Mapped[str] = mapped_column(Text, primary_key=True)
-    folder: Mapped[str] = mapped_column(Text, nullable=False, index=True)
-    name: Mapped[str] = mapped_column(Text, nullable=False, index=True)
-    # `name_key(name)`: what search matches against (null only until the startup backfill).
-    name_key: Mapped[str | None] = mapped_column(Text, nullable=True)
-    kind: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # image|video|audio
+    folder: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    # `name_key(name)`: what search matches against.
+    name_key: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # image|video|audio
     size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     mtime: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     width: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -43,10 +80,12 @@ class ObsEntry(ObsBase):
 
 
 class ObsFavorite(ObsBase):
-    """Yours: keyed by relative path, no foreign key to `obs_entry`, so a rescan can't orphan it."""
+    """Yours: keyed by root and relative path, with no foreign key to `obs_entry` or `obs_root`,
+    so neither a rescan nor removing a root can ever delete it."""
 
     __tablename__ = "obs_favorite"
 
+    root_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     rel_path: Mapped[str] = mapped_column(Text, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=now)
 
@@ -56,6 +95,7 @@ class ObsFolderAlias(ObsBase):
 
     __tablename__ = "obs_folder_alias"
 
+    root_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     folder: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
 
@@ -65,6 +105,7 @@ class ObsFolderCover(ObsBase):
 
     __tablename__ = "obs_folder_cover"
 
+    root_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     folder: Mapped[str] = mapped_column(Text, primary_key=True)
     cover_rel_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     color: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -75,6 +116,9 @@ class ObsPeaks(ObsBase):
 
     __tablename__ = "obs_peaks"
 
+    root_id: Mapped[int] = mapped_column(
+        ForeignKey("obs_root.id", ondelete="CASCADE"), primary_key=True
+    )
     rel_path: Mapped[str] = mapped_column(Text, primary_key=True)
     buckets: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     failed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

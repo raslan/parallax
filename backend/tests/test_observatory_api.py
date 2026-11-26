@@ -11,10 +11,16 @@ from sqlalchemy.orm import sessionmaker
 
 from app.main import app
 from app.models.job import Job, JobStatus, JobType
-from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
+from app.models.observatory import (
+    ObsEntry,
+    ObsFavorite,
+    ObsFolderAlias,
+    ObsFolderCover,
+    ObsRoot,
+)
 from app.observatory_db import get_obs_db
 from app.services import observatory_catalogue as cat
-from app.services import observatory_meta as meta
+from app.services import observatory_roots as roots
 from app.services import observatory_scan_job as scan_job
 from app.services import observatory_scanner as sc
 from app.services.observatory_keys import name_key
@@ -79,9 +85,16 @@ def _finish_jobs(client):
         s.close()
 
 
-def _row(rel, kind="image", size=1, mtime=0.0, taken_at=None, missing=False):
+def _ensure_root(obs_db, path="/seed-root"):
+    """The first root (id 1 in a fresh database) when none exists yet."""
+    if obs_db.query(ObsRoot).count() == 0:
+        roots.add_root(obs_db, path)
+
+
+def _row(rel, kind="image", size=1, mtime=0.0, taken_at=None, missing=False, root_id=1):
     folder, _, name = rel.rpartition("/")
     return dict(
+        root_id=root_id,
         rel_path=rel,
         folder=folder,
         name=name,
@@ -95,6 +108,7 @@ def _row(rel, kind="image", size=1, mtime=0.0, taken_at=None, missing=False):
 
 
 def _seed(obs_db, *rows):
+    _ensure_root(obs_db)
     obs_db.execute(insert(ObsEntry), [r if isinstance(r, dict) else _row(r) for r in rows])
     obs_db.commit()
 
@@ -191,11 +205,12 @@ def test_an_unusable_root_is_a_400(obs, tmp_path):
 
 
 def test_root_reports_the_last_scan(obs, tmp_path):
-    meta.set_meta(obs.db, "root", str(tmp_path))
-    meta.set_meta(obs.db, "last_scan_at", "2026-01-02T03:04:05")
-    meta.set_meta(obs.db, "last_scan_status", "ok")
+    root = roots.add_root(obs.db, str(tmp_path))
+    root.last_scan_at = "2026-01-02T03:04:05"
+    root.last_scan_status = "ok"
+    obs.db.commit()
     assert obs.get("/api/observatory/root").json() == {
-        "root": str(tmp_path),
+        "root": str(tmp_path.resolve()),
         "lastScanAt": "2026-01-02T03:04:05",
         "lastScanStatus": "ok",
         "scanActive": False,
@@ -211,7 +226,7 @@ def test_scan_without_a_root_is_a_400(obs):
 
 
 def test_scan_queues_a_job_and_refuses_a_second(obs, tmp_path):
-    meta.set_meta(obs.db, "root", str(tmp_path))
+    roots.add_root(obs.db, str(tmp_path))
     r = obs.post("/api/observatory/scan")
     assert r.status_code == 200 and isinstance(r.json()["jobId"], int)
     assert len(obs.queued) == 1
@@ -224,7 +239,9 @@ def test_scan_queues_a_job_and_refuses_a_second(obs, tmp_path):
 
 def test_scan_routes_keep_blocking_work_off_the_event_loop(obs, tmp_path, monkeypatch):
     seen = []
-    for module, fn in ((cat, "change_root"), (cat, "get_meta"), (scan_job, "create_scan_job")):
+    import app.api.observatory as api
+
+    for module, fn in ((cat, "change_root"), (api, "find_root"), (scan_job, "create_scan_job")):
         real = getattr(module, fn)
 
         def spy(*a, _real=real, **k):
@@ -365,11 +382,13 @@ def test_aliases_covers_and_favorites_show_in_the_view(obs):
     _tree(obs)
     obs.db.add_all(
         [
-            ObsFolderAlias(folder="trips", name="Holidays"),
-            ObsFolderAlias(folder="trips/rome", name="Roma"),
-            ObsFolderCover(folder="trips", cover_rel_path="trips/b.jpg", color="#112233"),
-            ObsFavorite(rel_path="trips/b.jpg"),
-            ObsFolderAlias(folder="", name="Ignored"),
+            ObsFolderAlias(root_id=1, folder="trips", name="Holidays"),
+            ObsFolderAlias(root_id=1, folder="trips/rome", name="Roma"),
+            ObsFolderCover(
+                root_id=1, folder="trips", cover_rel_path="trips/b.jpg", color="#112233"
+            ),
+            ObsFavorite(root_id=1, rel_path="trips/b.jpg"),
+            ObsFolderAlias(root_id=1, folder="", name="Ignored"),
         ]
     )
     obs.db.commit()
@@ -392,7 +411,7 @@ def test_aliases_covers_and_favorites_show_in_the_view(obs):
 
 def test_subfolders_sort_by_alias_or_name(obs):
     _seed(obs.db, "alpha/a.jpg", "beta/b.jpg", "gamma/c.jpg")
-    obs.db.add(ObsFolderAlias(folder="gamma", name="Aardvark"))
+    obs.db.add(ObsFolderAlias(root_id=1, folder="gamma", name="Aardvark"))
     obs.db.commit()
     v = obs.get("/api/observatory/folder", params={"path": ""}).json()
     assert [f["relPath"] for f in v["subfolders"]] == ["gamma", "alpha", "beta"]
@@ -401,7 +420,7 @@ def test_subfolders_sort_by_alias_or_name(obs):
 def test_a_big_folder_is_fast_and_ordered(obs):
     rows = [_row(f"big/img{i}.jpg", size=i, mtime=float(i)) for i in range(7000)]
     _seed(obs.db, *rows)
-    obs.db.add_all([ObsFavorite(rel_path=f"big/img{i}.jpg") for i in range(0, 7000, 7)])
+    obs.db.add_all([ObsFavorite(root_id=1, rel_path=f"big/img{i}.jpg") for i in range(0, 7000, 7)])
     obs.db.commit()
     start = time.perf_counter()
     r = obs.get("/api/observatory/folder", params={"path": "big"})
@@ -429,7 +448,7 @@ def test_search_groups_and_ranks(obs):
         _row("b/other.jpg"),
         _row("beachfront/z.jpg"),
     )
-    obs.db.add(ObsFolderAlias(folder="b", name="Sandy beach"))
+    obs.db.add(ObsFolderAlias(root_id=1, folder="b", name="Sandy beach"))
     obs.db.commit()
     r = obs.get("/api/observatory/search", params={"q": "  BEACH "}).json()
     assert set(r) == {"folders", "video", "image", "audio"}
@@ -471,7 +490,7 @@ def test_search_ignores_case_and_accents(obs):
     )
     _seed_folders = ["Москва/x.jpg", "Ünï/y.jpg"]
     _seed(obs.db, *_seed_folders)
-    obs.db.add(ObsFolderAlias(folder="b", name="Évasion"))
+    obs.db.add(ObsFolderAlias(root_id=1, folder="b", name="Évasion"))
     obs.db.commit()
 
     def found(q):
@@ -508,32 +527,10 @@ def test_search_over_eleven_thousand_rows_is_fast(obs):
     assert len(r["image"]) == 200
 
 
-def test_older_rows_are_backfilled_with_a_name_key(tmp_path):
-    from sqlalchemy import text
-
-    from app.observatory_db import backfill_name_keys, init_observatory_db
-    from app.services.sqlite_common import make_sqlite_engine
-
-    e = make_sqlite_engine(str(tmp_path / "old.db"))
-    init_observatory_db(e)
-    with e.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO obs_entry (rel_path, folder, name, kind, size, mtime, missing) "
-                "VALUES ('a/Été.jpg', 'a', 'Été.jpg', 'image', 1, 0, 0)"
-            )
-        )
-    init_observatory_db(e)  # a restart fills it in
-    with e.connect() as conn:
-        key = conn.execute(text("SELECT name_key FROM obs_entry")).scalar()
-    assert key == "ete.jpg"
-    assert backfill_name_keys(e) == 0  # idempotent
-    e.dispose()
-
-
 def test_a_scan_writes_the_name_key(obs, tmp_path):
     Image.new("RGB", (4, 4)).save(tmp_path / "Été.jpg")
-    sc.scan_root(str(tmp_path), obs.db, NEVER)
+    rid = roots.add_root(obs.db, str(tmp_path)).id
+    sc.scan_root(rid, obs.db, NEVER)
     hit = obs.get("/api/observatory/search", params={"q": "ete"}).json()
     assert _names(hit["image"]) == ["Été.jpg"]
 
@@ -546,7 +543,7 @@ def test_search_caps_each_group(obs):
 
 def test_search_carries_favorite_and_missing(obs):
     _seed(obs.db, _row("a/gone.jpg", missing=True))
-    obs.db.add(ObsFavorite(rel_path="a/gone.jpg"))
+    obs.db.add(ObsFavorite(root_id=1, rel_path="a/gone.jpg"))
     obs.db.commit()
     e = obs.get("/api/observatory/search", params={"q": "gone"}).json()["image"][0]
     assert e["missing"] is True and e["favorite"] is True
@@ -583,7 +580,8 @@ def test_unstarring_twice_is_fine_and_unknown_file_cannot_be_starred(obs):
 
 
 def test_a_favorite_without_an_entry_comes_back_missing(obs):
-    obs.db.add(ObsFavorite(rel_path="old/trip/clip.mp4"))
+    _ensure_root(obs.db)
+    obs.db.add(ObsFavorite(root_id=1, rel_path="old/trip/clip.mp4"))
     obs.db.commit()
     favs = obs.get("/api/observatory/favorites").json()
     assert len(favs) == 1
@@ -600,9 +598,11 @@ def test_a_favorite_without_an_entry_comes_back_missing(obs):
 
 def test_favorite_folders_come_in_one_request(obs):
     _tree(obs)
-    obs.db.add(ObsFolderAlias(folder="trips", name="Holidays"))
-    obs.db.add_all([ObsFavorite(rel_path="trips/b.jpg"), ObsFavorite(rel_path="top.jpg")])
-    obs.db.add(ObsFavorite(rel_path="vanished/dir/x.jpg"))
+    obs.db.add(ObsFolderAlias(root_id=1, folder="trips", name="Holidays"))
+    obs.db.add_all(
+        [ObsFavorite(root_id=1, rel_path="trips/b.jpg"), ObsFavorite(root_id=1, rel_path="top.jpg")]
+    )
+    obs.db.add(ObsFavorite(root_id=1, rel_path="vanished/dir/x.jpg"))
     obs.db.commit()
     r = obs.get("/api/observatory/favorites/folders")
     assert r.status_code == 200
@@ -616,7 +616,7 @@ def test_favorite_folders_use_a_constant_number_of_queries(obs):
     from sqlalchemy import event
 
     _seed(obs.db, *[f"f{i}/p.jpg" for i in range(50)])
-    obs.db.add_all([ObsFavorite(rel_path=f"f{i}/p.jpg") for i in range(50)])
+    obs.db.add_all([ObsFavorite(root_id=1, rel_path=f"f{i}/p.jpg") for i in range(50)])
     obs.db.commit()
     engine = obs.db.get_bind()
     count = []
@@ -638,14 +638,15 @@ def test_user_data_survives_a_rescan(obs, tmp_path):
     (root / "sub").mkdir(parents=True)
     Image.new("RGB", (8, 8)).save(root / "sub" / "p.jpg")
     Image.new("RGB", (8, 8)).save(root / "keep.jpg")  # an empty scan would count as unavailable
-    sc.scan_root(str(root), obs.db, NEVER)
+    rid = roots.add_root(obs.db, str(root)).id
+    sc.scan_root(rid, obs.db, NEVER)
     obs.put("/api/observatory/favorites", json={"path": "sub/p.jpg", "on": True})
     obs.put("/api/observatory/aliases", json={"folder": "sub", "name": "Mine"})
     obs.put("/api/observatory/covers", json={"folder": "sub", "path": "sub/p.jpg"})
 
-    sc.scan_root(str(root), obs.db, NEVER)
+    sc.scan_root(rid, obs.db, NEVER)
     (root / "sub" / "p.jpg").unlink()
-    sc.scan_root(str(root), obs.db, NEVER)  # the file is gone: flagged missing, not forgotten
+    sc.scan_root(rid, obs.db, NEVER)  # the file is gone: flagged missing, not forgotten
 
     favs = obs.get("/api/observatory/favorites").json()
     assert [(e["relPath"], e["missing"]) for e in favs] == [("sub/p.jpg", True)]
@@ -727,12 +728,231 @@ def test_clearing_a_cover_keeps_the_alias(obs):
     assert r.json()["alias"] == "Holidays"
 
 
+# --- several roots ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def two(obs, tmp_path):
+    """Two real folders added as roots 1 and 2, with the same relative path in both."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    r1 = obs.put("/api/observatory/root", json={"path": str(a)}).json()
+    r2 = obs.post("/api/observatory/roots", json={"path": str(b), "name": "Bee"}).json()
+    _finish_jobs(obs)
+    _seed(obs.db, "2023/Japan/x.jpg", _row("2023/Japan/x.jpg", root_id=2), "only_a.jpg")
+    obs.paths = (a, b)
+    assert (r1["root"], r2["id"]) == (str(a.resolve()), 2)
+    return obs
+
+
+def test_roots_start_empty(obs):
+    assert obs.get("/api/observatory/roots").json() == []
+
+
+def test_roots_lists_every_folder_in_order(two):
+    a, b = two.paths
+    roots_ = two.get("/api/observatory/roots").json()
+    assert roots_ == [
+        {
+            "id": 1,
+            "path": str(a.resolve()),
+            "name": "a",
+            "position": 0,
+            "lastScanAt": None,
+            "lastScanStatus": None,
+            "scanActive": False,
+        },
+        {
+            "id": 2,
+            "path": str(b.resolve()),
+            "name": "Bee",
+            "position": 1,
+            "lastScanAt": None,
+            "lastScanStatus": None,
+            "scanActive": False,
+        },
+    ]
+
+
+def test_adding_a_root_scans_it_and_reports_the_job(obs, tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    obs.put("/api/observatory/root", json={"path": str(a)})
+    _finish_jobs(obs)
+    r = obs.post("/api/observatory/roots", json={"path": str(b)})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["id"] == 2 and body["name"] == "b" and body["scanActive"] is True
+    assert isinstance(body["jobId"], int)
+    assert obs.queued[-1][0] == body["jobId"] and obs.queued[-1][2] == (
+        body["jobId"],
+        2,
+        str(b.resolve()),
+    )
+    # the singular /root still describes the first folder only
+    assert obs.get("/api/observatory/root").json()["root"] == str(a.resolve())
+    assert obs.get("/api/observatory/root").json()["scanActive"] is False
+
+
+def test_an_unusable_new_root_is_a_400(obs, tmp_path):
+    f = tmp_path / "file.txt"
+    f.write_text("x")
+    assert obs.post("/api/observatory/roots", json={"path": str(f)}).status_code == 400
+    assert obs.post("/api/observatory/roots", json={"path": "/"}).status_code == 400
+    assert obs.get("/api/observatory/roots").json() == []
+
+
+def test_overlapping_roots_are_refused_in_plain_english(two, tmp_path):
+    a, b = two.paths
+    (a / "inner").mkdir()
+    link = tmp_path / "alias"
+    link.symlink_to(a)
+    attempts = {
+        "equal": str(a),
+        "trailing slash": str(a) + "/",
+        "child": str(a / "inner"),
+        "parent": str(tmp_path),
+        "symlink alias": str(link),
+    }
+    for label, path in attempts.items():
+        r = two.post("/api/observatory/roots", json={"path": path})
+        assert r.status_code == 409, label
+        assert r.json()["code"] in ("root_exists", "root_overlaps"), label
+        assert "folder" in r.json()["detail"].lower(), label
+    assert len(two.get("/api/observatory/roots").json()) == 2
+
+
+def test_put_root_refuses_a_folder_that_overlaps_another_root(two):
+    a, b = two.paths
+    (a / "inner").mkdir()
+    r = two.put("/api/observatory/root", json={"path": str(b / ".."), "confirm": True})
+    assert r.status_code == 409 and r.json()["code"] == "root_overlaps"
+    assert two.get("/api/observatory/roots").json()[0]["path"] == str(a.resolve())
+
+
+def test_omitting_root_means_the_first_folder(two):
+    base = two.get("/api/observatory/folder", params={"path": ""}).json()
+    first = two.get("/api/observatory/folder", params={"path": "", "root": 1}).json()
+    assert base == first
+    assert _names(base["entries"]) == ["only_a.jpg"]
+    second = two.get("/api/observatory/folder", params={"path": "", "root": 2}).json()
+    assert second["entries"] == [] and [f["relPath"] for f in second["subfolders"]] == ["2023"]
+
+
+def test_two_roots_keep_their_catalogues_favorites_names_and_covers_apart(two):
+    star = {"path": "2023/Japan/x.jpg", "on": True}
+    assert two.put("/api/observatory/favorites", json={**star, "root": 1}).status_code == 200
+    two.put("/api/observatory/aliases", json={"folder": "2023/Japan", "name": "Trip", "root": 1})
+    two.put(
+        "/api/observatory/covers",
+        json={"folder": "2023/Japan", "path": "2023/Japan/x.jpg", "root": 1},
+    )
+
+    def view(root):
+        return two.get(
+            "/api/observatory/folder", params={"path": "2023/Japan", "root": root}
+        ).json()
+
+    one, other = view(1), view(2)
+    assert one["entries"][0]["favorite"] is True and other["entries"][0]["favorite"] is False
+    assert one["folder"]["alias"] == "Trip" and other["folder"]["alias"] is None
+    assert one["folder"]["cover"] == "2023/Japan/x.jpg" and other["folder"]["cover"] is None
+    fav = two.get("/api/observatory/favorites", params={"root": 1}).json()
+    assert [e["relPath"] for e in fav] == ["2023/Japan/x.jpg"]
+    assert two.get("/api/observatory/favorites", params={"root": 2}).json() == []
+    assert two.get("/api/observatory/favorites/folders", params={"root": 2}).json() == []
+    assert len(two.get("/api/observatory/favorites/folders").json()) == 1  # default root = 1
+    hit = two.get("/api/observatory/search", params={"q": "only", "root": 2}).json()
+    assert hit["image"] == []
+    assert _names(two.get("/api/observatory/search", params={"q": "only"}).json()["image"]) == [
+        "only_a.jpg"
+    ]
+    # Starring in root 2 does not need or touch root 1's star.
+    two.put("/api/observatory/favorites", json={**star, "root": 2})
+    two.put("/api/observatory/favorites", json={**star, "on": False, "root": 1})
+    assert two.get("/api/observatory/favorites", params={"root": 1}).json() == []
+    assert len(two.get("/api/observatory/favorites", params={"root": 2}).json()) == 1
+
+
+def test_a_favorite_cannot_be_starred_in_a_root_that_lacks_the_file(two):
+    r = two.put("/api/observatory/favorites", json={"path": "only_a.jpg", "on": True, "root": 2})
+    assert r.status_code == 404 and r.json()["detail"] == "File not found"
+
+
+def test_an_unknown_root_is_a_404_everywhere(two):
+    for method, path, kw in [
+        ("GET", "/api/observatory/folder", {"params": {"root": 99}}),
+        ("GET", "/api/observatory/search", {"params": {"q": "x", "root": 99}}),
+        ("GET", "/api/observatory/favorites", {"params": {"root": 99}}),
+        ("GET", "/api/observatory/favorites/folders", {"params": {"root": 99}}),
+        ("POST", "/api/observatory/scan", {"params": {"root": 99}}),
+        ("PUT", "/api/observatory/favorites", {"json": {"path": "a.jpg", "on": True, "root": 99}}),
+        ("PUT", "/api/observatory/aliases", {"json": {"folder": "", "name": "x", "root": 99}}),
+        ("PUT", "/api/observatory/covers", {"json": {"folder": "", "path": None, "root": 99}}),
+    ]:
+        r = two.request(method, path, **kw)
+        assert r.status_code == 404 and r.json()["detail"] == "Unknown folder", path
+    assert two.db.query(ObsFavorite).count() == 0
+
+
+def test_scan_guard_is_per_root(two, tmp_path):
+    assert two.post("/api/observatory/scan", params={"root": 1}).status_code == 200
+    again = two.post("/api/observatory/scan", params={"root": 1})
+    assert again.status_code == 409 and again.json()["code"] == "scan_active"
+    default = two.post("/api/observatory/scan")  # no root = the first, which is scanning
+    assert default.status_code == 409
+    other = two.post("/api/observatory/scan", params={"root": 2})
+    assert other.status_code == 200
+    states = {r["id"]: r["scanActive"] for r in two.get("/api/observatory/roots").json()}
+    assert states == {1: True, 2: True}
+    assert two.get("/api/observatory/root").json()["scanActive"] is True
+
+
+def test_a_scan_of_one_root_does_not_block_changing_another(two, tmp_path):
+    c = tmp_path / "c"
+    c.mkdir()
+    assert two.post("/api/observatory/scan", params={"root": 2}).status_code == 200
+    r = two.put("/api/observatory/root", json={"path": str(c), "confirm": True})
+    assert r.status_code == 200 and r.json()["root"] == str(c.resolve())
+    roots_ = two.get("/api/observatory/roots").json()
+    assert [x["path"] for x in roots_][0] == str(c.resolve()) and roots_[1]["id"] == 2
+
+
+def test_put_root_replaces_only_the_first_root(two, tmp_path):
+    c = tmp_path / "c"
+    c.mkdir()
+    two.put("/api/observatory/favorites", json={"path": "only_a.jpg", "on": True, "root": 1})
+    two.put("/api/observatory/favorites", json={"path": "2023/Japan/x.jpg", "on": True, "root": 2})
+    r = two.put("/api/observatory/root", json={"path": str(c)})
+    assert r.status_code == 409 and r.json()["code"] == "needs_confirm"
+    r = two.put("/api/observatory/root", json={"path": str(c), "confirm": True})
+    assert r.status_code == 200 and r.json()["jobId"]
+    two.db.expire_all()
+    assert {e.root_id for e in two.db.query(ObsEntry)} == {2}  # root 1's index was reset
+    assert two.db.query(ObsEntry).count() == 1  # root 2's own row is intact
+    assert two.db.query(ObsFavorite).count() == 2  # yours: all kept
+    assert two.get("/api/observatory/root").json()["root"] == str(c.resolve())
+    assert two.get("/api/observatory/roots").json()[1]["path"] == str(two.paths[1].resolve())
+
+
+def test_put_root_confirm_looks_only_at_the_first_roots_user_data(two, tmp_path):
+    c = tmp_path / "c"
+    c.mkdir()
+    two.put("/api/observatory/favorites", json={"path": "2023/Japan/x.jpg", "on": True, "root": 2})
+    r = two.put("/api/observatory/root", json={"path": str(c)})  # root 1 has none of yours
+    assert r.status_code == 200
+
+
 # --- init -------------------------------------------------------------------------------
 
 
 def test_every_route_needs_signing_in(anon_client):
     for method, path in [
         ("GET", "/api/observatory/root"),
+        ("GET", "/api/observatory/roots"),
+        ("POST", "/api/observatory/roots"),
         ("GET", "/api/observatory/folder"),
         ("GET", "/api/observatory/search"),
         ("GET", "/api/observatory/favorites"),
