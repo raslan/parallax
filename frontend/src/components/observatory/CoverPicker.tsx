@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
@@ -23,7 +23,6 @@ export function CoverPicker({
   cover: string | null;
   onChoose: (relPath: string | null) => void;
 }) {
-  const [shown, setShown] = useState(PAGE);
   const choices = entries.filter((e) => e.kind !== "audio" && !e.missing);
   const choose = (relPath: string | null) => {
     onChoose(relPath);
@@ -38,39 +37,7 @@ export function CoverPicker({
         {choices.length === 0 ? (
           <p className="text-sm text-muted-foreground">There are no photos or videos here.</p>
         ) : (
-          <div className="grid max-h-[60vh] grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 overflow-y-auto p-0.5">
-            {choices.slice(0, shown).map((e) => {
-              const src = thumbnailUrl(e.relPath, "tile");
-              return (
-                <button
-                  key={e.relPath}
-                  type="button"
-                  aria-label={e.name}
-                  aria-pressed={cover === e.relPath}
-                  onClick={() => choose(e.relPath)}
-                  style={{ background: tintFor(e.relPath) }}
-                  className={cn(
-                    "aspect-4/3 overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    cover === e.relPath && "ring-2 ring-primary",
-                  )}
-                >
-                  {src && (
-                    <img src={src} alt="" loading="lazy" className="size-full object-cover" />
-                  )}
-                </button>
-              );
-            })}
-            {choices.length > shown && (
-              <Button
-                type="button"
-                variant="outline"
-                className="col-span-full"
-                onClick={() => setShown((n) => n + PAGE)}
-              >
-                Show more ({choices.length - shown} left)
-              </Button>
-            )}
-          </div>
+          <CoverGrid choices={choices} cover={cover} onPick={choose} />
         )}
         <div className="mt-4 flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => choose(null)}>
@@ -82,5 +49,72 @@ export function CoverPicker({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The choices, a window at a time. It mounts with the dialog, so every opening starts over;
+ * the window is wide enough to include the current cover.
+ */
+function CoverGrid({
+  choices,
+  cover,
+  onPick,
+}: {
+  choices: ObsEntry[];
+  cover: string | null;
+  onPick: (relPath: string) => void;
+}) {
+  const at = choices.findIndex((e) => e.relPath === cover);
+  const [shown, setShown] = useState(Math.ceil((at + 1) / PAGE) * PAGE || PAGE);
+  const grid = useRef<HTMLDivElement>(null);
+  const focusFrom = useRef<number | null>(null);
+
+  // The button that revealed more unmounts at the end: send focus to the first new tile.
+  useEffect(() => {
+    if (focusFrom.current === null) return;
+    grid.current?.querySelector<HTMLElement>(`[data-pick="${focusFrom.current}"]`)?.focus();
+    focusFrom.current = null;
+  }, [shown]);
+
+  return (
+    <div
+      ref={grid}
+      className="grid max-h-[60vh] grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 overflow-y-auto p-0.5"
+    >
+      {choices.slice(0, shown).map((e, i) => {
+        const src = thumbnailUrl(e.relPath, "tile");
+        return (
+          <button
+            key={e.relPath}
+            type="button"
+            data-pick={i}
+            aria-label={e.name}
+            aria-pressed={cover === e.relPath}
+            onClick={() => onPick(e.relPath)}
+            style={{ background: tintFor(e.relPath) }}
+            className={cn(
+              "aspect-4/3 overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              cover === e.relPath && "ring-2 ring-primary",
+            )}
+          >
+            {src && <img src={src} alt="" loading="lazy" className="size-full object-cover" />}
+          </button>
+        );
+      })}
+      {choices.length > shown && (
+        <Button
+          type="button"
+          variant="outline"
+          className="col-span-full"
+          onClick={() => {
+            focusFrom.current = shown;
+            setShown(shown + PAGE);
+          }}
+        >
+          Show more ({choices.length - shown} left)
+        </Button>
+      )}
+    </div>
   );
 }

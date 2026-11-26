@@ -59,6 +59,53 @@ describe("CoverPicker", () => {
     expect(grid()).toBe(400);
   });
 
+  it("starts over each time it opens", () => {
+    const many = Array.from({ length: 450 }, (_, i) => e(`p${i}.jpg`));
+    const ui = (open: boolean) => (
+      <CoverPicker
+        open={open}
+        onOpenChange={() => {}}
+        entries={many}
+        cover={null}
+        onChoose={() => {}}
+      />
+    );
+    const { rerender } = render(ui(true));
+    fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+    expect(screen.getAllByRole("button", { name: /^p\d+\.jpg$/ }).length).toBe(400);
+    rerender(ui(false));
+    rerender(ui(true));
+    expect(screen.getAllByRole("button", { name: /^p\d+\.jpg$/ }).length).toBe(200);
+  });
+
+  it("shows the current cover even when it is past the first window", () => {
+    const many = Array.from({ length: 1000 }, (_, i) => e(`p${i}.jpg`));
+    render(
+      <CoverPicker
+        open
+        onOpenChange={() => {}}
+        entries={many}
+        cover="F/p450.jpg"
+        onChoose={() => {}}
+      />,
+    );
+    const current = screen.getByRole("button", { name: "p450.jpg" });
+    expect(current.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByRole("button", { name: /^p\d+\.jpg$/ }).length).toBe(600);
+  });
+
+  it("moves focus to the first new tile when the window grows", () => {
+    const many = Array.from({ length: 450 }, (_, i) => e(`p${i}.jpg`));
+    render(
+      <CoverPicker open onOpenChange={() => {}} entries={many} cover={null} onChoose={() => {}} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "p200.jpg" }));
+    fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+    expect(screen.queryByRole("button", { name: /Show more/ })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "p400.jpg" }));
+  });
+
   it("explains an empty folder", () => {
     render(
       <CoverPicker open onOpenChange={() => {}} entries={[]} cover={null} onChoose={() => {}} />,
