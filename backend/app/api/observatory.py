@@ -23,6 +23,8 @@ from app.schemas import (
     ObsFavoriteOut,
     ObsFolderOut,
     ObsFolderView,
+    ObsLiveClipsBody,
+    ObsLiveClipsOut,
     ObsRootAddBody,
     ObsRootAdded,
     ObsRootBody,
@@ -35,6 +37,7 @@ from app.schemas import (
 )
 from app.services import observatory_catalogue as cat
 from app.services import observatory_files as files
+from app.services import observatory_live as live
 from app.services import observatory_user_data as ud
 from app.services import stream_cache
 from app.services.image_formats import is_heif, render_jpeg
@@ -280,6 +283,16 @@ def stream_prepare_status(
     db: Session = Depends(get_obs_db),
 ):
     return stream_cache.needs_prepare(files.streamable(db, root, path))
+
+
+@router.post("/live-clips", response_model=ObsLiveClipsOut, summary="Find the clips of Live Photos")
+def live_clips(body: ObsLiveClipsBody, db: Session = Depends(get_obs_db)):
+    """For each listed photo, the video clip that belongs to it (an iPhone Live Photo), or null.
+    A clip is paired only when it is provable, and the files are only read. Clips are left out of
+    the folder views and search, since the photo plays them."""
+    keys = {path: ud.normalize_rel(path) for path in body.paths}
+    found = live.pair_requested(db, body.root, sorted({k for k in keys.values() if k}))
+    return ObsLiveClipsOut(clips={path: found.get(rel) for path, rel in keys.items()})
 
 
 @router.get("/folder", response_model=ObsFolderView, summary="One folder: subfolders and files")

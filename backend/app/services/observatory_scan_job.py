@@ -7,6 +7,7 @@ run at once.
 """
 
 import json
+import logging
 import os
 import threading
 
@@ -15,8 +16,11 @@ from app.models.job import Job, JobStatus, JobType
 from app.models.observatory import ObsRoot
 from app.observatory_db import ObsSession
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
+from app.services.observatory_live import refresh_root as refresh_live
 from app.services.observatory_roots import record_scan
 from app.services.observatory_scanner import scan_root
+
+logger = logging.getLogger(__name__)
 
 
 def active_root_ids(db) -> set[int | None]:
@@ -127,6 +131,11 @@ def run_scan_job(job_id: int, root_id: int, path: str) -> None:
             log(db, job_id, "The folder is missing or shows no files; nothing was changed", "error")
             fail_job(db, job, FileNotFoundError(f"Observatory folder is not available: {path}"))
         else:
+            try:  # Live Photo pairing is a bonus: a failure here never fails the scan
+                refresh_live(obs, root_id, lambda: should_cancel(job_id))
+            except Exception:  # noqa: BLE001
+                logger.exception("Observatory Live Photo pairing failed")
+                obs.rollback()
             record_scan(obs, root_id, "ok", ok=True)
             job.status = JobStatus.COMPLETED
             job.processed_files = result.total

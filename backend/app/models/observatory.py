@@ -78,6 +78,12 @@ class ObsEntry(ObsBase):
     # The raw on-disk relative path, set only when it differs from the NFC `rel_path` (a file
     # named in NFD, e.g. from macOS); serving resolves `disk_rel or rel_path` against the root.
     disk_rel: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Live Photo pairing cache (`observatory_live.py`). On an image: `live_clip` is its paired
+    # clip's `rel_path` and `live_sig` the (size, mtime) it was paired at (null = never checked).
+    # On a clip: `live_of` is the image that owns it, and the listings hide it.
+    live_clip: Mapped[str | None] = mapped_column(Text, nullable=True)
+    live_of: Mapped[str | None] = mapped_column(Text, nullable=True)
+    live_sig: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ObsFavorite(ObsBase):

@@ -304,6 +304,8 @@ def test_root_view_lists_folders_and_entries(obs):
         "takenAt",
         "missing",
         "favorite",
+        "liveClip",
+        "liveChecked",
     }
 
 

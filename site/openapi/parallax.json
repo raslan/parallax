@@ -3323,6 +3323,46 @@
         }
       }
     },
+    "/api/observatory/live-clips": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Find the clips of Live Photos",
+        "description": "For each listed photo, the video clip that belongs to it (an iPhone Live Photo), or null.\nA clip is paired only when it is provable, and the files are only read. Clips are left out of\nthe folder views and search, since the photo plays them.",
+        "operationId": "live_clips_api_observatory_live_clips_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsLiveClipsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsLiveClipsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/observatory/folder": {
       "get": {
         "tags": ["observatory"],
@@ -11662,6 +11702,24 @@
           "favorite": {
             "type": "boolean",
             "title": "Favorite"
+          },
+          "liveClip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liveclip",
+            "description": "A Live Photo's clip (a path from the Observatory folder). Null when the photo has none or has not been checked yet (see `liveChecked`)."
+          },
+          "liveChecked": {
+            "type": "boolean",
+            "title": "Livechecked",
+            "description": "False for a photo whose clip has not been looked for yet; ask `POST /observatory/live-clips`.",
+            "default": true
           }
         },
         "type": "object",
@@ -11792,6 +11850,56 @@
         "type": "object",
         "required": ["folder", "breadcrumbs", "subfolders", "entries"],
         "title": "ObsFolderView"
+      },
+      "ObsLiveClipsBody": {
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Paths",
+            "description": "Photo paths (at most 500)."
+          },
+          "root": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root",
+            "description": "Which folder; the first when left out."
+          }
+        },
+        "type": "object",
+        "required": ["paths"],
+        "title": "ObsLiveClipsBody"
+      },
+      "ObsLiveClipsOut": {
+        "properties": {
+          "clips": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Clips",
+            "description": "Each requested path to its Live Photo clip's path, or null."
+          }
+        },
+        "type": "object",
+        "required": ["clips"],
+        "title": "ObsLiveClipsOut"
       },
       "ObsRootAddBody": {
         "properties": {

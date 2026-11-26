@@ -25,6 +25,7 @@ from app.models.observatory import (
     ObsFolderCover,
     ObsRoot,
 )
+from app.services import observatory_live as live
 from app.services import observatory_user_data as ud
 from app.services.observatory_keys import name_key
 from app.services.observatory_roots import (
@@ -81,8 +82,16 @@ def _natural_key(name: str) -> list:
     return [int(p) if i % 2 else p for i, p in enumerate(parts)]
 
 
+def _listed():
+    """A Live Photo's clip is shown through its photo, so listings leave it out."""
+    return ObsEntry.live_of.is_(None)
+
+
 def _entry(e: ObsEntry, favorite: bool) -> dict:
     return {
+        "live_clip": e.live_clip if e.kind == "image" else None,
+        # False only for a photo whose pairing has not run (or is stale): ask `live-clips`.
+        "live_checked": e.kind != "image" or e.live_sig == live.signature(e.size, e.mtime),
         "rel_path": e.rel_path,
         "name": e.name,
         "kind": e.kind,
@@ -115,6 +124,8 @@ def _stub_entry(rel_path: str) -> dict:
         "taken_at": None,
         "missing": True,
         "favorite": True,
+        "live_clip": None,
+        "live_checked": True,
     }
 
 
@@ -135,7 +146,7 @@ def _tree(db: Session, root_id: int, rel: str) -> _Tree:
     tree = _Tree(rel)
     rows = db.execute(
         select(ObsEntry.folder, ObsEntry.kind, func.count())
-        .where(ObsEntry.root_id == root_id, _under(ObsEntry.folder, rel))
+        .where(ObsEntry.root_id == root_id, _under(ObsEntry.folder, rel), _listed())
         .group_by(ObsEntry.folder, ObsEntry.kind)
     ).all()
     for folder, kind, n in rows:
@@ -221,7 +232,7 @@ def folder_view(db: Session, root_id: int, rel: str, kind: str | None, sort: str
     stmt = (
         select(ObsEntry, ObsFavorite.rel_path)
         .outerjoin(ObsFavorite, _favorite_join())
-        .where(ObsEntry.root_id == root_id, ObsEntry.folder == rel)
+        .where(ObsEntry.root_id == root_id, ObsEntry.folder == rel, _listed())
     )
     if kind is not None:
         stmt = stmt.where(ObsEntry.kind == kind)
@@ -295,7 +306,7 @@ def search(db: Session, root_id: int, q: str) -> dict:
         stmt = (
             select(ObsEntry, ObsFavorite.rel_path)
             .outerjoin(ObsFavorite, _favorite_join())
-            .where(ObsEntry.root_id == root_id, ObsEntry.kind == kind, like(f"%{esc}%"))
+            .where(ObsEntry.root_id == root_id, ObsEntry.kind == kind, like(f"%{esc}%"), _listed())
             .order_by(rank, ObsEntry.name_key, ObsEntry.rel_path)
             .limit(SEARCH_CAP)
         )

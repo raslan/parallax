@@ -728,6 +728,27 @@ class ObsEntryOut(ObsModel):
     taken_at: float | None = None
     missing: bool = Field(description="The file is gone from disk; it keeps its favorite.")
     favorite: bool
+    live_clip: str | None = Field(
+        default=None,
+        description="A Live Photo's clip (a path from the Observatory folder). Null when the "
+        "photo has none or has not been checked yet (see `liveChecked`).",
+    )
+    live_checked: bool = Field(
+        default=True,
+        description="False for a photo whose clip has not been looked for yet; ask "
+        "`POST /observatory/live-clips`.",
+    )
+
+
+class ObsLiveClipsBody(ObsModel):
+    paths: list[str] = Field(max_length=500, description="Photo paths (at most 500).")
+    root: int | None = Field(default=None, description="Which folder; the first when left out.")
+
+
+class ObsLiveClipsOut(ObsModel):
+    clips: dict[str, str | None] = Field(
+        description="Each requested path to its Live Photo clip's path, or null."
+    )
 
 
 class ObsCounts(ObsModel):

@@ -55,6 +55,9 @@ def get_obs_db():
 _COLUMN_GUARDS: list[tuple[str, str, str]] = [
     ("obs_peaks", "src_size", "BIGINT"),
     ("obs_peaks", "src_mtime_ns", "BIGINT"),
+    ("obs_entry", "live_clip", "TEXT"),
+    ("obs_entry", "live_of", "TEXT"),
+    ("obs_entry", "live_sig", "TEXT"),
 ]
 
 
