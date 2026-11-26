@@ -2854,171 +2854,160 @@
   "observatory/library/folders": {
     "id": "observatory/library/folders",
     "kind": "still",
-    "alt": "Observatory's Library page: the Library folder with the number of folders it holds, and a card for each folder with what is inside.",
+    "alt": "Observatory's Library page: the Library folder's wide cover, and below it a wrapping grid of folder cards, each with its name and what it holds, and its newest photo or video where it has one.",
     "route": "/observatory",
     "src": "observatory/library/folders.webp",
     "width": 1440,
-    "height": 500,
-    "bytes": 58152,
+    "height": 760,
+    "bytes": 175886,
     "quality": 90
   },
   "observatory/library/folder": {
     "id": "observatory/library/folder",
     "kind": "still",
-    "alt": "A folder open in Observatory: a wide cover photo with its name and photo count, and rows of photo thumbnails beneath.",
-    "route": "/observatory?path=images%2FTravel",
+    "alt": "The Weekend mix folder open in Observatory: a wide cover photo, then a grid of photos and videos, each with its file name underneath.",
+    "route": "/observatory?path=showcase",
     "src": "observatory/library/folder.webp",
     "width": 1440,
-    "height": 760,
-    "bytes": 289678,
-    "quality": 75
+    "height": 560,
+    "bytes": 183756,
+    "quality": 90
   },
   "observatory/library/folder.elegance": {
     "id": "observatory/library/folder.elegance",
     "kind": "still",
-    "alt": "A folder open in Observatory: a wide cover photo with its name and photo count, and rows of photo thumbnails beneath.",
-    "route": "/observatory?path=images%2FTravel",
+    "alt": "The Weekend mix folder open in Observatory: a wide cover photo, then a grid of photos and videos, each with its file name underneath.",
+    "route": "/observatory?path=showcase",
     "theme": "elegance",
     "baseId": "observatory/library/folder",
     "src": "observatory/library/folder.elegance.webp",
     "width": 1440,
-    "height": 760,
-    "bytes": 289164,
-    "quality": 75
+    "height": 560,
+    "bytes": 182928,
+    "quality": 90
   },
   "observatory/library/folder.graphite": {
     "id": "observatory/library/folder.graphite",
     "kind": "still",
-    "alt": "A folder open in Observatory: a wide cover photo with its name and photo count, and rows of photo thumbnails beneath.",
-    "route": "/observatory?path=images%2FTravel",
+    "alt": "The Weekend mix folder open in Observatory: a wide cover photo, then a grid of photos and videos, each with its file name underneath.",
+    "route": "/observatory?path=showcase",
     "theme": "graphite",
     "baseId": "observatory/library/folder",
     "src": "observatory/library/folder.graphite.webp",
     "width": 1440,
-    "height": 760,
-    "bytes": 288740,
-    "quality": 75
+    "height": 560,
+    "bytes": 182930,
+    "quality": 90
   },
   "observatory/library/folder.rose": {
     "id": "observatory/library/folder.rose",
     "kind": "still",
-    "alt": "A folder open in Observatory: a wide cover photo with its name and photo count, and rows of photo thumbnails beneath.",
-    "route": "/observatory?path=images%2FTravel",
+    "alt": "The Weekend mix folder open in Observatory: a wide cover photo, then a grid of photos and videos, each with its file name underneath.",
+    "route": "/observatory?path=showcase",
     "theme": "rose",
     "baseId": "observatory/library/folder",
     "src": "observatory/library/folder.rose.webp",
     "width": 1440,
-    "height": 760,
-    "bytes": 289204,
-    "quality": 75
+    "height": 560,
+    "bytes": 183274,
+    "quality": 90
   },
   "observatory/library/folder.oled": {
     "id": "observatory/library/folder.oled",
     "kind": "still",
-    "alt": "A folder open in Observatory: a wide cover photo with its name and photo count, and rows of photo thumbnails beneath.",
-    "route": "/observatory?path=images%2FTravel",
+    "alt": "The Weekend mix folder open in Observatory: a wide cover photo, then a grid of photos and videos, each with its file name underneath.",
+    "route": "/observatory?path=showcase",
     "theme": "oled",
     "baseId": "observatory/library/folder",
     "src": "observatory/library/folder.oled.webp",
     "width": 1440,
-    "height": 760,
-    "bytes": 291054,
-    "quality": 75
-  },
-  "observatory/library/hero-glow": {
-    "id": "observatory/library/hero-glow",
-    "kind": "still",
-    "alt": "A folder's cover photo filling its wide hero, with a soft glow in the photo's own colour around it.",
-    "route": "/observatory?path=images%2FTravel",
-    "src": "observatory/library/hero-glow.webp",
-    "width": 1360,
-    "height": 280,
-    "bytes": 98308,
+    "height": 560,
+    "bytes": 184384,
     "quality": 90
   },
   "observatory/library/viewer-photo": {
     "id": "observatory/library/viewer-photo",
     "kind": "still",
-    "alt": "A photo open in the full-screen viewer, with arrows to step between photos and a filmstrip of nearby pictures along the bottom.",
+    "alt": "A photo open in Observatory's viewer over a dark backdrop, with arrows to step between photos and a filmstrip of nearby pictures along the bottom.",
     "route": "/observatory?path=images%2FTravel&open=images%2FTravel%2Fomar-elsharawy-Dh7IdyCHiwA-unsplash.jpg",
     "src": "observatory/library/viewer-photo.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 414264,
-    "quality": 85
+    "bytes": 363480,
+    "quality": 80
   },
   "observatory/library/viewer-video": {
     "id": "observatory/library/viewer-video",
     "kind": "still",
-    "alt": "A video open in the viewer with its playback controls, and a filmstrip of the folder's other videos below.",
+    "alt": "A video open in Observatory's viewer over a dark backdrop, with its playback controls and a filmstrip of the folder's other videos below.",
     "route": "/observatory?path=videos%2FMovies&open=videos%2FMovies%2FBig%20Buck%20Bunny%20(2008).mp4",
     "src": "observatory/library/viewer-video.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 193182,
+    "bytes": 201556,
     "quality": 90
   },
   "observatory/audio/dock": {
     "id": "observatory/audio/dock",
     "kind": "still",
-    "alt": "The Audio page with a recording playing: its row is highlighted and the dock along the bottom shows the waveform, the transport and the sound controls.",
+    "alt": "The Audio page with Floating Cities.mp3 playing: its row is highlighted and shows a waveform, the other rows stay name and star only, and the dock along the bottom shows the waveform, transport and volume controls.",
     "route": "/observatory/audio?path=audio%2FKevin%20MacLeod",
     "src": "observatory/audio/dock.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 64974,
+    "bytes": 55310,
     "quality": 90
   },
   "observatory/audio/dock.elegance": {
     "id": "observatory/audio/dock.elegance",
     "kind": "still",
-    "alt": "The Audio page with a recording playing: its row is highlighted and the dock along the bottom shows the waveform, the transport and the sound controls.",
+    "alt": "The Audio page with Floating Cities.mp3 playing: its row is highlighted and shows a waveform, the other rows stay name and star only, and the dock along the bottom shows the waveform, transport and volume controls.",
     "route": "/observatory/audio?path=audio%2FKevin%20MacLeod",
     "theme": "elegance",
     "baseId": "observatory/audio/dock",
     "src": "observatory/audio/dock.elegance.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 67436,
+    "bytes": 57362,
     "quality": 90
   },
   "observatory/audio/dock.graphite": {
     "id": "observatory/audio/dock.graphite",
     "kind": "still",
-    "alt": "The Audio page with a recording playing: its row is highlighted and the dock along the bottom shows the waveform, the transport and the sound controls.",
+    "alt": "The Audio page with Floating Cities.mp3 playing: its row is highlighted and shows a waveform, the other rows stay name and star only, and the dock along the bottom shows the waveform, transport and volume controls.",
     "route": "/observatory/audio?path=audio%2FKevin%20MacLeod",
     "theme": "graphite",
     "baseId": "observatory/audio/dock",
     "src": "observatory/audio/dock.graphite.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 62788,
+    "bytes": 53456,
     "quality": 90
   },
   "observatory/audio/dock.rose": {
     "id": "observatory/audio/dock.rose",
     "kind": "still",
-    "alt": "The Audio page with a recording playing: its row is highlighted and the dock along the bottom shows the waveform, the transport and the sound controls.",
+    "alt": "The Audio page with Floating Cities.mp3 playing: its row is highlighted and shows a waveform, the other rows stay name and star only, and the dock along the bottom shows the waveform, transport and volume controls.",
     "route": "/observatory/audio?path=audio%2FKevin%20MacLeod",
     "theme": "rose",
     "baseId": "observatory/audio/dock",
     "src": "observatory/audio/dock.rose.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 64862,
+    "bytes": 55312,
     "quality": 90
   },
   "observatory/audio/dock.oled": {
     "id": "observatory/audio/dock.oled",
     "kind": "still",
-    "alt": "The Audio page with a recording playing: its row is highlighted and the dock along the bottom shows the waveform, the transport and the sound controls.",
+    "alt": "The Audio page with Floating Cities.mp3 playing: its row is highlighted and shows a waveform, the other rows stay name and star only, and the dock along the bottom shows the waveform, transport and volume controls.",
     "route": "/observatory/audio?path=audio%2FKevin%20MacLeod",
     "theme": "oled",
     "baseId": "observatory/audio/dock",
     "src": "observatory/audio/dock.oled.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 63982,
+    "bytes": 54576,
     "quality": 90
   },
   "observatory/audio/player": {
@@ -3029,7 +3018,7 @@
     "src": "observatory/audio/player.webp",
     "width": 840,
     "height": 500,
-    "bytes": 26160,
+    "bytes": 26102,
     "quality": 90
   },
   "observatory/audio/player.elegance": {
@@ -3042,7 +3031,7 @@
     "src": "observatory/audio/player.elegance.webp",
     "width": 840,
     "height": 500,
-    "bytes": 26814,
+    "bytes": 26768,
     "quality": 90
   },
   "observatory/audio/player.graphite": {
@@ -3055,7 +3044,7 @@
     "src": "observatory/audio/player.graphite.webp",
     "width": 840,
     "height": 500,
-    "bytes": 25636,
+    "bytes": 25642,
     "quality": 90
   },
   "observatory/audio/player.rose": {
@@ -3068,7 +3057,7 @@
     "src": "observatory/audio/player.rose.webp",
     "width": 840,
     "height": 500,
-    "bytes": 26224,
+    "bytes": 26296,
     "quality": 90
   },
   "observatory/audio/player.oled": {
@@ -3081,18 +3070,18 @@
     "src": "observatory/audio/player.oled.webp",
     "width": 840,
     "height": 500,
-    "bytes": 26562,
+    "bytes": 26524,
     "quality": 90
   },
   "observatory/search/results": {
     "id": "observatory/search/results",
     "kind": "still",
-    "alt": "The search box over Observatory with the query tears: a folder chip and every matching video as a large thumbnail with its name, a Go to file link and where it lives.",
+    "alt": "The search box over Observatory with the query tears: a folder chip and every matching video as a thumbnail with its name underneath, a Go to file link and the folder it lives in.",
     "route": "/observatory",
     "src": "observatory/search/results.webp",
     "width": 1024,
     "height": 764,
-    "bytes": 163348,
+    "bytes": 148506,
     "quality": 90
   },
   "observatory/favorites/folders": {
@@ -3102,8 +3091,8 @@
     "route": "/observatory",
     "src": "observatory/favorites/folders.webp",
     "width": 1440,
-    "height": 690,
-    "bytes": 100332,
+    "height": 650,
+    "bytes": 151852,
     "quality": 90
   },
   "observatory/favorites/folders.elegance": {
@@ -3115,8 +3104,8 @@
     "baseId": "observatory/favorites/folders",
     "src": "observatory/favorites/folders.elegance.webp",
     "width": 1440,
-    "height": 690,
-    "bytes": 102462,
+    "height": 650,
+    "bytes": 151414,
     "quality": 90
   },
   "observatory/favorites/folders.graphite": {
@@ -3128,8 +3117,8 @@
     "baseId": "observatory/favorites/folders",
     "src": "observatory/favorites/folders.graphite.webp",
     "width": 1440,
-    "height": 690,
-    "bytes": 97824,
+    "height": 650,
+    "bytes": 150186,
     "quality": 90
   },
   "observatory/favorites/folders.rose": {
@@ -3141,8 +3130,8 @@
     "baseId": "observatory/favorites/folders",
     "src": "observatory/favorites/folders.rose.webp",
     "width": 1440,
-    "height": 690,
-    "bytes": 101274,
+    "height": 650,
+    "bytes": 151216,
     "quality": 90
   },
   "observatory/favorites/folders.oled": {
@@ -3154,19 +3143,19 @@
     "baseId": "observatory/favorites/folders",
     "src": "observatory/favorites/folders.oled.webp",
     "width": 1440,
-    "height": 690,
-    "bytes": 99114,
+    "height": 650,
+    "bytes": 151294,
     "quality": 90
   },
   "observatory/favorites/all": {
     "id": "observatory/favorites/all",
     "kind": "still",
-    "alt": "Favorites in Observatory shown all together as one gallery of starred photos and videos, each with its star.",
+    "alt": "Favorites in Observatory shown all together as one gallery of starred photos and videos, each with its name underneath and its star.",
     "route": "/observatory",
     "src": "observatory/favorites/all.webp",
     "width": 1440,
-    "height": 790,
-    "bytes": 192032,
+    "height": 800,
+    "bytes": 211134,
     "quality": 90
   },
   "observatory/header/observatory-pill": {
@@ -3200,7 +3189,7 @@
     "poster": "observatory/audio/expand.poster.webp",
     "width": 960,
     "height": 600,
-    "bytes": 50434,
+    "bytes": 44127,
     "crf": 26
   },
   "observatory/header/orbit": {
@@ -3212,21 +3201,32 @@
     "poster": "observatory/header/orbit.poster.webp",
     "width": 760,
     "height": 112,
-    "bytes": 15872,
-    "duration": 4.47,
+    "bytes": 19458,
+    "duration": 4.4,
     "camera": [],
     "crf": 28
   },
   "observatory/library/open-viewer": {
     "id": "observatory/library/open-viewer",
     "kind": "clip",
-    "alt": "A photo thumbnail in Observatory is clicked and grows into the full-screen viewer; the next photo is shown, then the view returns.",
+    "alt": "A photo thumbnail in Observatory is clicked and grows into the full-screen viewer over a dark backdrop; the next photo is shown, then the view returns.",
     "route": "/observatory?path=images%2FTravel",
     "src": "observatory/library/open-viewer.mp4",
     "poster": "observatory/library/open-viewer.poster.webp",
     "width": 960,
     "height": 600,
-    "bytes": 500685,
+    "bytes": 528217,
     "crf": 26
+  },
+  "observatory/audio/rows": {
+    "id": "observatory/audio/rows",
+    "kind": "still",
+    "alt": "The Audio page in a folder: one row per recording with its play button, name, length and star, and no waveform until a recording plays.",
+    "route": "/observatory/audio?path=audio%2FKevin%20MacLeod",
+    "src": "observatory/audio/rows.webp",
+    "width": 1440,
+    "height": 520,
+    "bytes": 34634,
+    "quality": 90
   }
 }

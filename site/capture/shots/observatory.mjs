@@ -1,4 +1,4 @@
-// Observatory: its Library, viewer, Audio dock and player, search, favorites and header pills.
+// Observatory: its Library, viewer, Audio page and player, search, favorites and header pills.
 // The demo stack must be seeded first (site/capture/demo/seed.py), and re-run after the look
 // changes: npm run capture -- --only observatory
 export default [
@@ -6,40 +6,32 @@ export default [
     id: "observatory/library/folders",
     kind: "still",
     route: "/observatory",
-    alt: "Observatory's Library page: the Library folder with the number of folders it holds, and a card for each folder with what is inside.",
-    waitFor: [/organize-sandbox/],
-    crop: { rect: { x: 0, y: 0, width: 1440, height: 500 } },
-    settleMs: 900,
+    alt: "Observatory's Library page: the Library folder's wide cover, and below it a wrapping grid of folder cards, each with its name and what it holds, and its newest photo or video where it has one.",
+    waitFor: [/organize-sandbox/, /Weekend mix/],
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 760 } },
+    settleMs: 1200,
+    budgetKB: 240,
   },
   {
     id: "observatory/library/folder",
     themes: true,
     kind: "still",
-    route: "/observatory?path=images%2FTravel",
-    alt: "A folder open in Observatory: a wide cover photo with its name and photo count, and rows of photo thumbnails beneath.",
-    waitFor: [/Trips 2023/],
-    crop: { rect: { x: 0, y: 0, width: 1440, height: 760 } },
-    settleMs: 1000,
-    budgetKB: 340,
-  },
-  {
-    id: "observatory/library/hero-glow",
-    kind: "still",
-    route: "/observatory?path=images%2FTravel",
-    alt: "A folder's cover photo filling its wide hero, with a soft glow in the photo's own colour around it.",
-    waitFor: [/Trips 2023/],
-    crop: { rect: { x: 40, y: 60, width: 1360, height: 280 } },
-    settleMs: 1000,
+    route: "/observatory?path=showcase",
+    alt: "The Weekend mix folder open in Observatory: a wide cover photo, then a grid of photos and videos, each with its file name underneath.",
+    waitFor: [/Weekend mix/, /Blue mosque\.jpg/],
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 560 } },
+    settleMs: 1100,
+    budgetKB: 300,
   },
   {
     id: "observatory/library/viewer-photo",
     kind: "still",
     route:
       "/observatory?path=images%2FTravel&open=images%2FTravel%2Fomar-elsharawy-Dh7IdyCHiwA-unsplash.jpg",
-    alt: "A photo open in the full-screen viewer, with arrows to step between photos and a filmstrip of nearby pictures along the bottom.",
+    alt: "A photo open in Observatory's viewer over a dark backdrop, with arrows to step between photos and a filmstrip of nearby pictures along the bottom.",
     waitFor: ['[role="dialog"]'],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 900 } },
-    settleMs: 1400,
+    settleMs: 1600,
     budgetKB: 420,
   },
   {
@@ -47,7 +39,7 @@ export default [
     kind: "still",
     route:
       "/observatory?path=videos%2FMovies&open=videos%2FMovies%2FBig%20Buck%20Bunny%20(2008).mp4",
-    alt: "A video open in the viewer with its playback controls, and a filmstrip of the folder's other videos below.",
+    alt: "A video open in Observatory's viewer over a dark backdrop, with its playback controls and a filmstrip of the folder's other videos below.",
     waitFor: ['[role="dialog"]'],
     setup: async (page) => {
       await page.locator("video").first().waitFor({ timeout: 20000 });
@@ -58,11 +50,20 @@ export default [
     budgetKB: 320,
   },
   {
+    id: "observatory/audio/rows",
+    kind: "still",
+    route: "/observatory/audio?path=audio%2FKevin%20MacLeod",
+    alt: "The Audio page in a folder: one row per recording with its play button, name, length and star, and no waveform until a recording plays.",
+    waitFor: [/Kevin MacLeod/, /Floating Cities\.mp3/],
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 520 } },
+    settleMs: 900,
+  },
+  {
     id: "observatory/audio/dock",
     themes: true,
     kind: "still",
     route: "/observatory/audio?path=audio%2FKevin%20MacLeod",
-    alt: "The Audio page with a recording playing: its row is highlighted and the dock along the bottom shows the waveform, the transport and the sound controls.",
+    alt: "The Audio page with Floating Cities.mp3 playing: its row is highlighted and shows a waveform, the other rows stay name and star only, and the dock along the bottom shows the waveform, transport and volume controls.",
     waitFor: [/Kevin MacLeod/, /Floating Cities\.mp3/],
     setup: async (page) => {
       await page.getByRole("button", { name: "Play Floating Cities.mp3" }).click();
@@ -94,7 +95,7 @@ export default [
     id: "observatory/search/results",
     kind: "still",
     route: "/observatory",
-    alt: "The search box over Observatory with the query tears: a folder chip and every matching video as a large thumbnail with its name, a Go to file link and where it lives.",
+    alt: "The search box over Observatory with the query tears: a folder chip and every matching video as a thumbnail with its name underneath, a Go to file link and the folder it lives in.",
     waitFor: [/organize-sandbox/],
     setup: async (page) => {
       await page.keyboard.press("/");
@@ -123,7 +124,7 @@ export default [
       await page.getByText("Trips 2023", { exact: true }).first().waitFor({ timeout: 15000 });
       await page.waitForTimeout(900);
     },
-    crop: { rect: { x: 0, y: 0, width: 1440, height: 690 } },
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 650 } },
     settleMs: 800,
     budgetKB: 280,
   },
@@ -131,7 +132,7 @@ export default [
     id: "observatory/favorites/all",
     kind: "still",
     route: "/observatory",
-    alt: "Favorites in Observatory shown all together as one gallery of starred photos and videos, each with its star.",
+    alt: "Favorites in Observatory shown all together as one gallery of starred photos and videos, each with its name underneath and its star.",
     waitFor: [/organize-sandbox/],
     setup: async (page) => {
       await page
@@ -147,9 +148,9 @@ export default [
         .waitFor({ timeout: 15000 });
       await page.waitForTimeout(900);
     },
-    crop: { rect: { x: 0, y: 0, width: 1440, height: 790 } },
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 800 } },
     settleMs: 800,
-    budgetKB: 280,
+    budgetKB: 300,
   },
   {
     id: "observatory/header/observatory-pill",
@@ -173,7 +174,7 @@ export default [
     id: "observatory/library/open-viewer",
     kind: "clip",
     route: "/observatory?path=images%2FTravel",
-    alt: "A photo thumbnail in Observatory is clicked and grows into the full-screen viewer; the next photo is shown, then the view returns.",
+    alt: "A photo thumbnail in Observatory is clicked and grows into the full-screen viewer over a dark backdrop; the next photo is shown, then the view returns.",
     waitFor: [/Trips 2023/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 900 } },
     steps: async (page, { sleep }) => {

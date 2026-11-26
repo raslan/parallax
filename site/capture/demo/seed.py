@@ -187,11 +187,15 @@ def seed_show_fixtures() -> None:
 # shots tolerate an extra one. Thumbnails and waveforms are warmed so a capture never films a
 # spinner.
 OBS_ROOT = "/media"
-OBS_ALIASES = {"images/Travel": "Trips 2023"}
+OBS_ALIASES = {"images/Travel": "Trips 2023", "showcase": "Weekend mix"}
 OBS_COVERS = {
     # A photo with a strong colour, so the hero's glow is clearly its own, not the accent's.
     "images/Travel": "images/Travel/omar-elsharawy-SSMJBkF7q28-unsplash.jpg",
+    "showcase": "showcase/Desert afternoon.jpg",
 }
+# Photos and videos only: both favorites views filter out audio (the Library has none to show,
+# the Audio page has its own), and no shot films the Audio favorites view. The audio stars an
+# earlier run left behind are unstarred, so the stored set matches what the views show.
 OBS_FAVORITES = [
     "images/Travel/omar-elsharawy-JkRloh8YN_4-unsplash.jpg",
     "images/Travel/omar-elsharawy-SSMJBkF7q28-unsplash.jpg",
@@ -200,14 +204,50 @@ OBS_FAVORITES = [
     "images/People/photo-1530735038726-a73fd6e6a349.jpg",
     "videos/Movies/Big Buck Bunny (2008).mp4",
     "videos/Movies/Sintel (2010).mkv",
+]
+OBS_UNFAVORITES = [
     "audio/Kevin MacLeod/Floating Cities.mp3",
     "audio/Freesound/ambient_piano.flac",
 ]
 # Folders whose tiles the shots show, and the search the modal shot types.
-OBS_THUMB_FOLDERS = ["images/Travel", "videos/Movies", "images/People"]
+OBS_THUMB_FOLDERS = ["images/Travel", "videos/Movies", "images/People", "showcase"]
 OBS_AUDIO_FOLDER = "audio/Kevin MacLeod"
-OBS_EXTRA_AUDIO = ["audio/Freesound/ambient_piano.flac"]
 OBS_SEARCH = "tears"
+
+# A plain folder at the root with photos and videos straight inside it: the demo tree has no
+# such folder (each top-level one holds only subfolders), and the entry-tile shot needs one.
+# It sits outside /media/videos, /media/images and /media/audio, so the libraries' own scans
+# (and their duplicate detection) never see these copies. Written into library/, skipped when
+# present; the copies are the source of the tiles, so only small files are used.
+OBS_SHOWCASE = "showcase"
+OBS_SHOWCASE_FILES = [
+    ("images/Travel/omar-elsharawy-9Qq2RmXXdrM-unsplash.jpg", "Blue mosque.jpg"),
+    ("images/Travel/omar-elsharawy-OlWHSxgGMEE-unsplash.jpg", "City skyline.jpg"),
+    ("images/Travel/omar-elsharawy-QvefpsF9FTo-unsplash.jpg", "Crashing waves.jpg"),
+    ("images/Travel/omar-elsharawy-cmeVnGyT7pg-unsplash.jpg", "Desert afternoon.jpg"),
+    ("videos/Movies/Elephants Dream (2006) HEVC.mkv", "Elephants Dream (2006) clip.mkv"),
+    ("images/Travel/omar-elsharawy-h6roNGOhJvo-unsplash.jpg", "Modern roof.jpg"),
+    ("images/Travel/omar-elsharawy--yzs1Mcy6zI-unsplash.jpg", "Night harbour.jpg"),
+    ("videos/Clips/Sintel Timelapse (15fps).mp4", "Sintel timelapse.mp4"),
+]
+
+
+def seed_observatory_media() -> None:
+    """Give the Observatory shots a folder with photos and videos directly inside it."""
+    root = HERE / "library"
+    if not root.exists():
+        return
+    made = 0
+    for src_rel, name in OBS_SHOWCASE_FILES:
+        src = root / src_rel
+        dest = root / OBS_SHOWCASE / name
+        if not src.exists() or dest.exists():
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest)
+        made += 1
+    print(f"observatory showcase: {made} file(s) written")
+
 
 OBS_SCAN_TIMEOUT_S = 600
 
@@ -243,11 +283,19 @@ def obs_prune_missing() -> None:
         return
     con = sqlite3.connect(db, timeout=30)
     try:
-        gone = con.execute("SELECT rel_path FROM obs_entry WHERE missing = 1").fetchall()
+        # Every catalogue table is keyed by (root_id, ...): only this demo root's rows may go.
+        found = con.execute("SELECT id FROM obs_root WHERE path = ?", (OBS_ROOT,)).fetchone()
+        if found is None:
+            return
+        (root_id,) = found
+        gone = con.execute(
+            "SELECT rel_path FROM obs_entry WHERE root_id = ? AND missing = 1", (root_id,)
+        ).fetchall()
         if gone:
-            con.execute("DELETE FROM obs_entry WHERE missing = 1")
+            con.execute("DELETE FROM obs_entry WHERE root_id = ? AND missing = 1", (root_id,))
             con.executemany(
-                "DELETE FROM obs_peaks WHERE rel_path = ?", [(path,) for (path,) in gone]
+                "DELETE FROM obs_peaks WHERE root_id = ? AND rel_path = ?",
+                [(root_id, path) for (path,) in gone],
             )
             con.commit()
             print(f"observatory: pruned {len(gone)} stale catalogue row(s)")
@@ -331,6 +379,8 @@ def obs_user_data() -> None:
         obs_put("covers", {"folder": folder, "path": cover}, f"cover {folder}")
     for path in OBS_FAVORITES:
         obs_put("favorites", {"path": path, "on": True}, f"favorite {path}")
+    for path in OBS_UNFAVORITES:
+        obs_put("favorites", {"path": path, "on": False}, f"unfavorite {path}")
     print(f"observatory: {len(OBS_ALIASES)} alias(es), {len(OBS_COVERS)} cover(s), "
           f"{len(OBS_FAVORITES)} favorites")
 
@@ -341,11 +391,35 @@ def obs_warm() -> None:
     for folder in OBS_THUMB_FOLDERS:
         for entry in obs_folder_entries(folder):
             if entry["kind"] in ("image", "video") and not entry["missing"]:
+                # 480 is the grid tile, 240 the filmstrip and the favorites collage.
+                obs_warm_thumbnail(entry["relPath"], 240)
                 obs_warm_thumbnail(entry["relPath"], 480)
                 thumbs += 1
+    # The root's folder cards show each subfolder's picked cover or newest file.
+    status, root_view = request("GET", "/api/observatory/folder?path=")
+    if status != 200:
+        sys.exit(f"observatory: GET folder root -> {status}: {root_view}")
+    for sub in root_view["subfolders"]:
+        shown = sub["cover"] if sub["coverPicked"] else (sub["latest"] or sub["cover"])
+        if shown:
+            obs_warm_thumbnail(shown, 480)
+            thumbs += 1
+    # The root hero shows the root's own newest file.
+    if root_view["folder"]["latest"]:
+        obs_warm_thumbnail(root_view["folder"]["latest"], 960)
+        thumbs += 1
     for cover in OBS_COVERS.values():
         obs_warm_thumbnail(cover, 960)  # the folder hero shows its cover large
         thumbs += 1
+    # The favorites views: collage cells at 240, the All gallery at 480.
+    status, favorites = request("GET", "/api/observatory/favorites")
+    if status != 200:
+        sys.exit(f"observatory: GET favorites -> {status}")
+    for entry in favorites:
+        if entry["kind"] in ("image", "video") and not entry["missing"]:
+            obs_warm_thumbnail(entry["relPath"], 240)
+            obs_warm_thumbnail(entry["relPath"], 480)
+            thumbs += 1
     # The search modal's own results: their tiles must be warm too.
     q = urllib.parse.quote(OBS_SEARCH, safe="")
     status, found = request("GET", f"/api/observatory/search?q={q}")
@@ -356,7 +430,6 @@ def obs_warm() -> None:
         thumbs += 1
 
     audio = [e["relPath"] for e in obs_folder_entries(OBS_AUDIO_FOLDER) if e["kind"] == "audio"]
-    audio += OBS_EXTRA_AUDIO
     for path in audio:
         obs_warm_peaks(path)
     print(f"observatory: {thumbs} thumbnail(s), {len(audio)} waveform(s) warm")
@@ -371,6 +444,7 @@ def seed_observatory() -> None:
 def main() -> None:
     seed_subtitle_files()
     seed_show_fixtures()
+    seed_observatory_media()
     key = read_key()
     wait_healthy()
     # nudenet 640m: the model copied into docs/demo/data/models (default is 320n).
