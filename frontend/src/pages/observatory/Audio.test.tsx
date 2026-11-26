@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { AudioPlayerProvider } from "@/components/observatory/AudioPlayerProvider";
@@ -55,9 +55,13 @@ function stubWideViewport() {
   })) as unknown as typeof window.matchMedia;
 }
 
+/** The stand-in audio element of the latest `renderAt`. */
+let audio = fakeAudio();
+
 function renderAt(url: string) {
+  audio = fakeAudio();
   const engine = new AudioEngine(
-    fakeAudio() as unknown as HTMLAudioElement,
+    audio as unknown as HTMLAudioElement,
     null,
     observatoryApi.fileUrl,
   );
@@ -138,6 +142,55 @@ describe("Audio page", () => {
     fireEvent.click(pause);
     expect(screen.getByRole("button", { name: "Play forest at dawn.wav" })).toBe(play);
     expect(document.activeElement).toBe(play);
+  });
+
+  describe("playhead of a row's strip", () => {
+    const FOREST = "Audio/Field recordings/forest at dawn.wav";
+    const head = (relPath: string) =>
+      document
+        .querySelector(`[data-ob-audio="${relPath}"]`)
+        ?.querySelector<HTMLElement>("[data-playhead]")?.style.transform;
+
+    /** Play the forest row to 40 s of 100 s, optionally leaving it paused. */
+    async function playForestTo40(pause: boolean) {
+      stubWideViewport();
+      const engine = renderAt(FIELD);
+      audio.duration = 100;
+      fireEvent.click(await screen.findByRole("button", { name: "Play forest at dawn.wav" }));
+      act(() => {
+        engine.seek(40);
+      });
+      expect(head(FOREST)).toBe("translateX(40%)");
+      if (pause) fireEvent.click(screen.getByRole("button", { name: "Pause forest at dawn.wav" }));
+      return engine;
+    }
+
+    /** Unmount and remount the list, as scrolling away and back (or another view) does. */
+    async function remountList() {
+      fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+      await screen.findByRole("button", { name: "Play rain on tin roof.flac" });
+      expect(document.querySelector(`[data-ob-audio="${FOREST}"]`)).toBeNull();
+      fireEvent.click(screen.getByRole("radio", { name: "Browse" }));
+      await screen.findByRole("button", { name: /forest at dawn/ });
+    }
+
+    it("a paused current row that remounts still shows the playhead", async () => {
+      await playForestTo40(true);
+      await remountList();
+      expect(head(FOREST)).toBe("translateX(40%)");
+    });
+
+    it("a row that mounts while its file plays mid-track paints the playhead", async () => {
+      await playForestTo40(false);
+      await remountList();
+      expect(head(FOREST)).toBe("translateX(40%)");
+    });
+
+    it("a row that stops being current goes back to the start", async () => {
+      await playForestTo40(false);
+      fireEvent.click(screen.getByRole("button", { name: "Play rain on tin roof.flac" }));
+      expect(head(FOREST)).toBe("translateX(0%)");
+    });
   });
 
   it("opening another folder scrolls the page back to the top", async () => {

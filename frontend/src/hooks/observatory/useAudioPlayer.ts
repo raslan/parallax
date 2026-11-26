@@ -85,6 +85,8 @@ export function useAudioPlayerState(injected?: AudioEngine): {
   const engineRef = useRef<AudioEngine | null>(injected ?? null);
   // Child effects run before this one, so their subscriptions wait here until the engine exists.
   const sinksRef = useRef(new Set<Sink>());
+  /** The latest position and duration pushed by the engine, replayed to a new subscriber. */
+  const lastRef = useRef<[number, number]>([0, 0]);
   const { claim, registerPause } = useMediaFocus();
   const [initial] = useState(() => injected ?? loadPrefs());
   const [queue, setQueue] = useState<ObsEntry[]>([]);
@@ -124,6 +126,7 @@ export function useAudioPlayerState(injected?: AudioEngine): {
       engine.registerSink((pos, dur) => {
         setPosition((prev) => (Math.abs(prev - pos) >= 0.25 || pos === 0 ? pos : prev));
         setDuration(dur);
+        lastRef.current = [pos, dur];
         sinksRef.current.forEach((sink) => {
           sink(pos, dur);
         });
@@ -201,6 +204,9 @@ export function useAudioPlayerState(injected?: AudioEngine): {
       },
       subscribe: (sink) => {
         sinksRef.current.add(sink);
+        // The engine only pushes while playing or seeking: a sink that arrives while paused
+        // (a row scrolled back into view) would otherwise draw nothing until the next push.
+        sink(...lastRef.current);
         return () => {
           sinksRef.current.delete(sink);
         };
