@@ -112,7 +112,7 @@ const usedShots = new Set();
 const mdxFiles = walk(docsDir, (f) => f.endsWith(".mdx"));
 const pagesWithShots = new Set();
 for (const file of mdxFiles) {
-  for (const m of read(file).matchAll(/<Shot\s+id="([^"]+)"/g)) {
+  for (const m of read(file).matchAll(/<(?:Themed)?Shot\s+id="([^"]+)"/g)) {
     usedShots.add(m[1]);
     pagesWithShots.add(path.relative(docsDir, file).replace(/\.mdx$/, ""));
     if (!manifest[m[1]])
@@ -125,7 +125,10 @@ for (const [id, entry] of Object.entries(manifest)) {
       fail(`manifest ${id}: public/media/${entry[key]} is missing`);
     }
   }
-  if (!usedShots.has(id) && !id.startsWith("landing/"))
+  // A ThemedShot renders every take of its base id, so a theme variant counts as used when its
+  // base is referenced. Landing shots are checked for their theme takes separately below.
+  const covered = usedShots.has(id) || (entry.baseId !== undefined && usedShots.has(entry.baseId));
+  if (!covered && !id.startsWith("landing/"))
     warn(`shot ${id} is in the manifest but no page uses it`);
 }
 // Landing shots are filmed once per theme on the colour strip: each one needs a take for every theme, or that

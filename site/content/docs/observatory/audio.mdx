@@ -1,0 +1,57 @@
+---
+title: Audio
+description: Listen to the recordings in your folder, with a dock that follows you and a player at full size.
+---
+
+Audio is the recordings side of Observatory. It shows the same folders as Library, one at a time, with each recording as a row instead of a tile. Play something and a player stays with you while you keep browsing.
+
+<Shot id="observatory/audio/rows" />
+
+## Finding a recording
+
+Folders come first, then the recordings directly inside the open folder. Each row has a play button, the file name, its length and a star. Audio has the same **Browse** and **Favorites** switch as Library, and the same **By folder** and **All** layouts for favorites.
+
+Click a row to play it. Observatory queues the rest of the folder from that row, so **Next** carries on down the list. A recording that has gone missing stays in the list, dimmed and marked **Missing**, and is skipped when the folder is queued.
+
+The waveform strip appears on the row that is playing, and only while it plays. On a phone the strip is left out to keep the rows short, but the full-screen player still shows the waveform.
+
+## The dock
+
+Once something is playing, a dock appears along the bottom of the page and stays there as you move around Observatory.
+
+<ThemedShot id="observatory/audio/dock" />
+
+The dock shows the waveform across the top, the recording's name, and the controls you need most:
+
+- **Play** and **Pause**, or press **Space** when the dock has focus.
+- **Previous** and **Next**. Previous restarts the recording when you are more than a few seconds into it.
+- **Back 5 seconds** and **Forward 5 seconds**.
+- The playback speed, which cycles through the choices below.
+- Repeat, which cycles through off, the whole list, and this one recording.
+- Volume, on a wide screen.
+- The expand button, which opens the player at full size.
+
+You can click anywhere on the waveform to jump, or drag along it to scrub.
+
+## The player at full size
+
+The expand button turns the dock into the player at full size, growing out of the dock's waveform.
+
+<ThemedShot id="observatory/audio/player" />
+
+The player has a large waveform you can seek on, then the same transport controls, and these settings:
+
+- **Speed** cycles through 0.5×, 0.75×, 1×, 1.25×, 1.5× and 2×. Speech and long recordings are often easier at 1.25× or 1.5×.
+- **Repeat** cycles through off, the whole list, and one recording. On **one**, the recording starts again when it ends.
+- **Volume** goes from 0 to 100.
+- **Boost** goes from 100 percent to 500 percent. Anything above 100 runs through a limiter, so loud parts soften instead of clipping. The word **limited** appears while the limiter is working. Boost goes back to normal when the next recording starts.
+
+Press **Space** to play or pause, and **Esc** or the close button to go back to the page. Focus returns to the expand button.
+
+<Shot id="observatory/audio/expand" />
+
+Your speed, repeat and volume choices are remembered, so the next recording starts the way you left them. Boost is not remembered: each new recording starts at normal volume.
+
+## Where the waveform comes from
+
+The waveform is drawn from the recording as you play it the first time, and kept so it is ready next time. A long recording can take a moment on its first play. You do not need to wait before pressing play: the sound starts and the waveform fills in behind it.

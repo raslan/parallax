@@ -172,8 +172,37 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     features: [
       {
         href: "/docs/observatory",
-        title: "Observatory",
-        summary: "A second part of Parallax for browsing your collection. It is just starting out.",
+        title: "Overview",
+        summary:
+          "A second part of Parallax for looking at and listening to your collection. It only reads.",
+      },
+      {
+        href: "/docs/observatory/library",
+        title: "Library",
+        summary:
+          "Browse photos and videos by folder, give folders friendly names and covers, and open anything in a viewer.",
+      },
+      {
+        href: "/docs/observatory/audio",
+        title: "Audio",
+        summary:
+          "Play the recordings in your folder, with a dock that follows you and a player at full size.",
+      },
+      {
+        href: "/docs/observatory/search-and-filters",
+        title: "Search and filters",
+        summary: "Find a folder or file by name, or narrow the open folder with filters.",
+      },
+      {
+        href: "/docs/observatory/favorites",
+        title: "Favorites",
+        summary: "Star the things you like, then see them by folder or all together.",
+      },
+      {
+        href: "/docs/observatory/setup-and-rescanning",
+        title: "Setting up and rescanning",
+        summary:
+          "Choose the folder Observatory reads, understand a scan, and know what to back up.",
       },
     ],
   },
