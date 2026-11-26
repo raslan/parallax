@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, useLocation } from "react-router";
+import { observatoryApi } from "@/lib/api";
+import { Library } from "./Library";
+
+beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  // jsdom has no layout: give every element a 1000 x 600 box.
+  for (const prop of ["clientWidth", "offsetWidth"]) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 1000 });
+  }
+  for (const prop of ["clientHeight", "offsetHeight"]) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 600 });
+  }
+  HTMLElement.prototype.getBoundingClientRect = () =>
+    ({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 1000,
+      bottom: 600,
+      width: 1000,
+      height: 600,
+    }) as DOMRect;
+  Element.prototype.scrollIntoView = () => {};
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function LocationProbe() {
+  const { search } = useLocation();
+  return <output data-testid="loc">{search}</output>;
+}
+
+function renderAt(url: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[url]}>
+        <LocationProbe />
+        <div style={{ overflowY: "auto" }}>
+          <Library />
+        </div>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const JAPAN = "/observatory?path=Travel%2FJapan%202023";
+
+describe("Library page", () => {
+  it("shows the open folder's name, crumbs and rows from ?path=", async () => {
+    renderAt(JAPAN);
+    expect(await screen.findByRole("heading", { name: "Japan 2023" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Travel" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
+  });
+
+  it("shows subfolder cards that open the folder", async () => {
+    renderAt("/observatory?path=Travel");
+    fireEvent.click(await screen.findByRole("button", { name: /Iceland/ }));
+    expect(await screen.findByRole("heading", { name: "Iceland" })).toBeTruthy();
+  });
+
+  it("the kind switch filters rows", async () => {
+    renderAt(JAPAN);
+    await screen.findByRole("button", { name: "torii gate.jpg" });
+    fireEvent.click(screen.getByRole("radio", { name: "Videos" }));
+    expect(screen.queryByRole("button", { name: "torii gate.jpg" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Photos" }));
+    expect(screen.getByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Kyoto rain.mp4" })).toBeNull();
+  });
+
+  it("a filename filter narrows the rows", async () => {
+    renderAt(JAPAN);
+    await screen.findByRole("button", { name: "torii gate.jpg" });
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add filter" }));
+    fireEvent.click(await screen.findByText("Name"));
+    fireEvent.change(await screen.findByPlaceholderText("Type to match…"), {
+      target: { value: "kyoto" },
+    });
+    // the open sheet hides the page from the accessibility tree
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "torii gate.jpg" })).toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
+  });
+
+  it("links to the Audio page only when the folder has audio", async () => {
+    const { unmount } = renderAt("/observatory?path=Audio%2FField%20recordings");
+    const link = await screen.findByRole("link", { name: "3 recordings in Audio" });
+    expect(link.getAttribute("href")).toBe("/observatory/audio?path=Audio%2FField%20recordings");
+    unmount();
+    renderAt(JAPAN);
+    await screen.findByRole("heading", { name: "Japan 2023" });
+    expect(screen.queryByRole("link", { name: /in Audio/ })).toBeNull();
+  });
+
+  it("renders a missing entry dimmed and not openable", async () => {
+    renderAt("/observatory?path=Family");
+    const tile = await screen.findByRole("button", { name: "missing-birthday-toast.mp4" });
+    expect(tile.getAttribute("aria-disabled")).toBe("true");
+    expect(tile.className).toContain("opacity-40");
+    const ok = screen.getByRole("button", { name: "Birthday party.mp4" });
+    expect(ok.getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("opening an entry puts it in ?open=", async () => {
+    renderAt(JAPAN);
+    fireEvent.click(await screen.findByRole("button", { name: "Kyoto rain.mp4" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("loc").textContent).toContain(
+        "open=Travel%2FJapan+2023%2FKyoto+rain.mp4",
+      ),
+    );
+    expect(screen.getByTestId("loc").textContent).toContain("path=Travel%2FJapan+2023");
+  });
+
+  it("Favorites groups by folder and an All switch flattens", async () => {
+    renderAt("/observatory");
+    await screen.findByRole("heading", { name: "Library" });
+    fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+    const family = await screen.findByRole("heading", { name: "Family" });
+    expect(family).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Travel/Japan 2023" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ramen.jpg" })).toBeTruthy();
+    const layout = within(screen.getByRole("radiogroup", { name: "Favorites layout" }));
+    fireEvent.click(layout.getByRole("radio", { name: "All" }));
+    expect(screen.queryByRole("heading", { name: "Family" })).toBeNull();
+    expect(screen.getByRole("button", { name: "ramen.jpg" })).toBeTruthy();
+  });
+
+  it("shows a loading state while pending, and the error (not the skeleton) after a failure", async () => {
+    vi.spyOn(observatoryApi, "folder").mockRejectedValue(new Error("root is unavailable"));
+    renderAt(JAPAN);
+    expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
+    expect(await screen.findByText(/root is unavailable/)).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
+  });
+
+  it("explains an empty root", async () => {
+    vi.spyOn(observatoryApi, "root").mockResolvedValue({ root: null });
+    renderAt("/observatory");
+    expect(await screen.findByText("No library folder yet")).toBeTruthy();
+  });
+});

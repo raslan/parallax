@@ -180,6 +180,7 @@ export const qk = {
   // ── observatory ──
   observatory: {
     all: () => ["observatory"] as const,
+    root: () => ["observatory", "root"] as const,
     folder: (path?: string, opts?: ObsFolderOptions) =>
       path === undefined
         ? (["observatory", "folder"] as const)

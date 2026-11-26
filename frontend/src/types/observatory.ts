@@ -1,6 +1,12 @@
 export type ObsKind = "video" | "image" | "audio";
 
-type ObsSort = "name" | "date" | "size";
+export type ObsSort = "name" | "date" | "size";
+
+/** The Library page's All / Photos / Videos switch. */
+export type LibraryKind = "all" | "image" | "video";
+export type LibraryBrowse = "browse" | "favorites";
+/** Favorites grouped under their folders, or one flat list. */
+export type FavoritesLayout = "folders" | "all";
 
 export type ObsEntry = {
   /** Path from the Observatory root, `/`-separated. Unique and the entry's identity. */
