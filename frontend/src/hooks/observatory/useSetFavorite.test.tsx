@@ -54,6 +54,42 @@ describe("useSetFavorite", () => {
     await waitFor(() => expect(result.current.set.isPending).toBe(false));
   });
 
+  it("only touches the cached views of the root it stars in, and passes the id on", async () => {
+    const spy = vi
+      .spyOn(observatoryApi, "setFavorite")
+      .mockImplementation(() => new Promise<void>(() => {}));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => ({
+        first: useObservatoryFolder("Travel/Japan 2023"),
+        second: useObservatoryFolder("Travel/Japan 2023", {}, 2),
+        set: useSetFavorite(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.first.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
+    const flag = (d: typeof result.current.first.data) =>
+      d?.entries.find((x) => x.relPath === TORII)?.favorite;
+
+    act(() => result.current.set.mutate({ relPath: TORII, on: true, rootId: 2 }));
+    await waitFor(() => expect(flag(result.current.second.data)).toBe(true));
+    expect(flag(result.current.first.data)).toBe(false);
+    expect(spy).toHaveBeenCalledWith(TORII, true, 2);
+  });
+
+  it("keeps a separate cache per root", () => {
+    expect(qk.observatory.favorites()).not.toEqual(qk.observatory.favorites(2));
+    expect(qk.observatory.search("a", 1)).not.toEqual(qk.observatory.search("a", 2));
+    expect(qk.observatory.folder("x", {}, 1)).not.toEqual(qk.observatory.folder("x", {}, 2));
+    expect(qk.observatory.peaks("x", 1)).not.toEqual(qk.observatory.peaks("x", 2));
+    // the kind and path stay where the favorite patching and placeholder logic read them
+    expect(qk.observatory.folder("x", {}, 2).slice(0, 3)).toEqual(["observatory", "folder", "x"]);
+  });
+
   it("rolls back and invalidates when the request fails", async () => {
     vi.spyOn(observatoryApi, "setFavorite").mockRejectedValue(new Error("nope"));
     const { result, client } = setup();

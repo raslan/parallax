@@ -57,6 +57,20 @@ export type ObsSearchResult = {
   audio: ObsEntry[];
 };
 
+/**
+ * One media folder Observatory browses (`GET /api/observatory/roots`). The app shows the first
+ * one today; every API call takes an optional `rootId` that defaults to it.
+ */
+export type ObsRoot = {
+  id: number;
+  path: string;
+  name: string;
+  position: number;
+  lastScanAt: string | null;
+  lastScanStatus: "ok" | "unavailable" | "root_changed" | null;
+  scanActive: boolean;
+};
+
 export type ObsScanState = { status: "done"; scanned: number };
 
 export type ObsFolderOptions = { kind?: ObsKind; sort?: ObsSort };

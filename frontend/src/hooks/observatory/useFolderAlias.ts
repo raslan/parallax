@@ -5,8 +5,15 @@ import { observatoryApi, qk } from "@/lib/api";
 export function useFolderAlias() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ folder, name }: { folder: string; name: string | null }) =>
-      observatoryApi.setAlias(folder, name),
+    mutationFn: ({
+      folder,
+      name,
+      rootId,
+    }: {
+      folder: string;
+      name: string | null;
+      rootId?: number;
+    }) => observatoryApi.setAlias(folder, name, rootId),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.observatory.all() }),
   });
 }

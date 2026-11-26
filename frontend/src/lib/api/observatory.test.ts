@@ -69,6 +69,22 @@ describe("observatoryApi (fixtures)", () => {
     expect(gone!.favorite).toBe(true);
   });
 
+  it("lists one fixture root and treats any root id as that root", async () => {
+    const roots = await observatoryApi.roots();
+    expect(roots).toHaveLength(1);
+    expect(roots[0]).toMatchObject({ id: 1, position: 0, scanActive: false });
+    const a = await observatoryApi.folder("Travel");
+    const b = await observatoryApi.folder("Travel", {}, 7);
+    expect(b).toEqual(a);
+    expect(await observatoryApi.favorites(7)).toEqual(await observatoryApi.favorites());
+    expect((await observatoryApi.search("rain", 7)).audio.length).toBeGreaterThan(0);
+  });
+
+  it("adds the root to a file URL only when one is given", () => {
+    expect(observatoryApi.fileUrl("a b.jpg")).toMatch(/\/observatory\/file\?path=a%20b\.jpg$/);
+    expect(observatoryApi.fileUrl("a.jpg", 3)).toMatch(/path=a\.jpg&root=3$/);
+  });
+
   it("returns 1024 peaks for audio", async () => {
     const peaks = await observatoryApi.peaks("Audio/Field recordings/rain on tin roof.flac");
     expect(peaks).toHaveLength(1024);

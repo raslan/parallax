@@ -181,12 +181,15 @@ export const qk = {
   observatory: {
     all: () => ["observatory"] as const,
     root: () => ["observatory", "root"] as const,
-    folder: (path?: string, opts?: ObsFolderOptions) =>
+    roots: () => ["observatory", "roots"] as const,
+    // The root id is the LAST element of each key (undefined = the default root), so the kind
+    // stays at index 1 and the path at index 2, which the favorite patching relies on.
+    folder: (path?: string, opts?: ObsFolderOptions, rootId?: number) =>
       path === undefined
         ? (["observatory", "folder"] as const)
-        : (["observatory", "folder", path, opts ?? {}] as const),
-    search: (q: string) => ["observatory", "search", q] as const,
-    favorites: () => ["observatory", "favorites"] as const,
-    peaks: (relPath: string) => ["observatory", "peaks", relPath] as const,
+        : (["observatory", "folder", path, opts ?? {}, rootId] as const),
+    search: (q: string, rootId?: number) => ["observatory", "search", q, rootId] as const,
+    favorites: (rootId?: number) => ["observatory", "favorites", rootId] as const,
+    peaks: (relPath: string, rootId?: number) => ["observatory", "peaks", relPath, rootId] as const,
   },
 } as const;

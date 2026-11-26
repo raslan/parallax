@@ -12,11 +12,11 @@ const toMap = (results: UseQueryResult<ObsFolderView>[]) =>
  * The folders that hold favorites, by relPath, so their alias and name can be shown. It makes
  * one request per folder; the real backend contract should return them with the favorites list.
  */
-export function useFavoriteFolders(paths: string[]): Map<string, ObsFolder> {
+export function useFavoriteFolders(paths: string[], rootId?: number): Map<string, ObsFolder> {
   return useQueries({
     queries: paths.map((path) => ({
-      queryKey: qk.observatory.folder(path, {}),
-      queryFn: () => observatoryApi.folder(path),
+      queryKey: qk.observatory.folder(path, {}, rootId),
+      queryFn: () => observatoryApi.folder(path, {}, rootId),
     })),
     combine: toMap,
   });

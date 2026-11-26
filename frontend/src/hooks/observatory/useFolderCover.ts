@@ -5,8 +5,15 @@ import { observatoryApi, qk } from "@/lib/api";
 export function useFolderCover() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ folder, relPath }: { folder: string; relPath: string | null }) =>
-      observatoryApi.setCover(folder, relPath),
+    mutationFn: ({
+      folder,
+      relPath,
+      rootId,
+    }: {
+      folder: string;
+      relPath: string | null;
+      rootId?: number;
+    }) => observatoryApi.setCover(folder, relPath, rootId),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.observatory.all() }),
   });
 }

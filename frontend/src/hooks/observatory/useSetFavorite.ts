@@ -2,7 +2,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { observatoryApi, qk } from "@/lib/api";
 import type { ObsEntry, ObsFolderView, ObsSearchResult } from "@/types/observatory";
 
-type Vars = { relPath: string; on: boolean };
+type Vars = { relPath: string; on: boolean; rootId?: number };
+
+// Where `qk.observatory` puts the root id in a cached key (see queryKeys.ts).
+const ROOT_AT: Record<string, number> = { folder: 4, search: 3, favorites: 2 };
+
+/** Does this cached query belong to the root being starred in (undefined = the default root)? */
+const sameRoot = (key: readonly unknown[], rootId: number | undefined) =>
+  (key[ROOT_AT[String(key[1])] ?? -1] ?? undefined) === rootId;
 
 const flag = (list: ObsEntry[], { relPath, on }: Vars) =>
   list.map((e) => (e.relPath === relPath ? { ...e, favorite: on } : e));
@@ -38,17 +45,19 @@ function patch(kind: unknown, data: unknown, vars: Vars, known: ObsEntry | undef
 export function useSetFavorite() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ relPath, on }: Vars) => observatoryApi.setFavorite(relPath, on),
+    mutationFn: ({ relPath, on, rootId }: Vars) => observatoryApi.setFavorite(relPath, on, rootId),
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey: qk.observatory.all() });
       const before = qc.getQueriesData({ queryKey: qk.observatory.all() });
       let known: ObsEntry | undefined;
       for (const [key, data] of before) {
-        if (key[1] !== "folder" || !data) continue;
+        if (key[1] !== "folder" || !data || !sameRoot(key, vars.rootId)) continue;
         known ??= (data as ObsFolderView).entries.find((e) => e.relPath === vars.relPath);
       }
       for (const [key, data] of before) {
-        if (data !== undefined) qc.setQueryData(key, patch(key[1], data, vars, known));
+        if (data !== undefined && sameRoot(key, vars.rootId)) {
+          qc.setQueryData(key, patch(key[1], data, vars, known));
+        }
       }
       return { before };
     },
