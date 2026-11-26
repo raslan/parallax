@@ -224,6 +224,42 @@ def test_web_safe_audio_plays_direct(cache, tmp_path_factory):
 
 
 @needs_ffmpeg
+def test_transport_stream_named_mp4_is_converted_not_played_direct(cache, tmp_path_factory):
+    # A browser sniffs nothing: it gets "video/mp4" bytes that are really MPEG-TS and fails with
+    # DEMUXER_ERROR_COULD_NOT_OPEN, even though both codecs are web-safe.
+    src = tmp_path_factory.mktemp("src") / "recorded.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc=size=160x90:rate=24:duration=20",
+            "-f", "lavfi", "-i", "sine=duration=20", "-c:v", "libx264", "-c:a", "aac",
+            "-g", "24", "-f", "mpegts", str(src),
+        ],
+        check=True,
+    )  # fmt: skip
+    assert sc.needs_prepare(str(src))["status"] == "not_started"
+    status = _wait_ready(src)
+    assert (status["status"], status["mode"]) == ("ready", "hls")
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("ext, fmt", [("mkv", "matroska"), ("webm", "webm"), ("mov", "mov")])
+def test_browser_containers_with_web_safe_audio_play_direct(cache, tmp_path_factory, ext, fmt):
+    src = tmp_path_factory.mktemp("src") / f"movie.{ext}"
+    vcodec, acodec = ("libvpx", "libopus") if ext == "webm" else ("libx264", "aac")
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc=size=160x90:rate=24:duration=2",
+            "-f", "lavfi", "-i", "sine=duration=2", "-c:v", vcodec, "-c:a", acodec,
+            "-f", fmt, str(src),
+        ],
+        check=True,
+    )  # fmt: skip
+    assert sc.needs_prepare(str(src))["mode"] == "direct"
+
+
+@needs_ffmpeg
 def test_unreadable_keyframes_report_an_error(cache, monkeypatch, tmp_path_factory):
     src = tmp_path_factory.mktemp("src") / "movie.mkv"
     _make_ac3_movie(src, seconds=10, keyframes_at="3")
