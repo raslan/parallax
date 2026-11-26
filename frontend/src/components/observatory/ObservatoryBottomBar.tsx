@@ -33,6 +33,7 @@ export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => voi
       <button
         type="button"
         onClick={onOpenSearch}
+        data-ob-search-trigger
         className={cn(ITEM, "text-muted-foreground hover:text-foreground")}
       >
         <Search className="h-4 w-4 shrink-0" />

@@ -10,6 +10,7 @@ import { JustifiedRows } from "@/components/observatory/JustifiedRows";
 import { LibraryControls } from "@/components/observatory/LibraryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
+import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
 import { useLibraryView } from "@/hooks/observatory/useLibraryView";
 import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
 import { useViewer } from "@/hooks/observatory/useViewer";
@@ -52,6 +53,7 @@ export function Library() {
     return shown.filter((e) => !e.missing);
   }, [v.browse, v.entries, v.favoritesLayout, v.favoriteEntries, v.favoriteGroups]);
   const viewer = useViewer(viewable);
+  const focusId = useFocusEntry(rows);
 
   if (root.isPending) return <LoadingState />;
   if (root.isError) {
@@ -143,7 +145,14 @@ export function Library() {
               rowHeight={180}
               minHeight={110}
               gap={8}
-              renderItem={(item) => <EntryTile entry={item.entry} onOpen={viewer.open} />}
+              scrollToId={focusId}
+              renderItem={(item) => (
+                <EntryTile
+                  entry={item.entry}
+                  onOpen={viewer.open}
+                  highlighted={item.id === focusId}
+                />
+              )}
             />
           ) : (
             <EmptyState

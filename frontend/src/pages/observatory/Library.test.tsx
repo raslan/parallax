@@ -139,6 +139,20 @@ describe("Library page", () => {
     expect(ok.getAttribute("aria-disabled")).toBeNull();
   });
 
+  it("highlights the ?focus= entry, then drops the param so history does not replay it", async () => {
+    renderAt(`${JAPAN}&focus=Travel%2FJapan%202023%2Ftorii%20gate.jpg`);
+    const tile = await screen.findByRole("button", { name: "torii gate.jpg" });
+    await waitFor(() => expect(tile.getAttribute("data-highlighted")).toBe("true"));
+    expect(
+      screen.getByRole("button", { name: "Kyoto rain.mp4" }).getAttribute("data-highlighted"),
+    ).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("loc").textContent).not.toContain("focus="), {
+      timeout: 4000,
+    });
+    expect(screen.getByTestId("loc").textContent).toContain("path=Travel%2FJapan+2023");
+    expect(tile.getAttribute("data-highlighted")).toBeNull();
+  });
+
   it("opening an entry puts it in ?open=", async () => {
     renderAt(JAPAN);
     fireEvent.click(await screen.findByRole("button", { name: "Kyoto rain.mp4" }));

@@ -24,12 +24,17 @@ const spinner = (
   </div>
 );
 
-/** The grid tile of an entry, when it is mounted (a virtualised row may be off screen). */
+/**
+ * The grid tile of an entry, when it is mounted (a virtualised row may be off screen). The last
+ * match wins: a viewer opened from the search modal should return to the modal's tile, which
+ * comes after the page's own.
+ */
 function findTile(relPath: string): HTMLElement | null {
+  let found: HTMLElement | null = null;
   for (const el of document.querySelectorAll<HTMLElement>("[data-ob-entry]")) {
-    if (el.dataset.obEntry === relPath) return el;
+    if (el.dataset.obEntry === relPath) found = el;
   }
-  return null;
+  return found;
 }
 
 function VideoStage({ entry }: { entry: ObsEntry }) {

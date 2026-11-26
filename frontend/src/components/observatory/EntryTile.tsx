@@ -8,9 +8,12 @@ import type { ObsEntry } from "@/types/observatory";
 export function EntryTile({
   entry,
   onOpen,
+  highlighted = false,
 }: {
   entry: ObsEntry;
   onOpen: (entry: ObsEntry) => void;
+  /** Ring the tile for a moment: it is the file a link just took the visitor to. */
+  highlighted?: boolean;
 }) {
   const src = thumbnailUrl(entry.relPath, "tile");
   return (
@@ -18,6 +21,7 @@ export function EntryTile({
       type="button"
       aria-label={entry.name}
       data-ob-entry={entry.relPath}
+      data-highlighted={highlighted || undefined}
       aria-disabled={entry.missing || undefined}
       onClick={entry.missing ? undefined : () => onOpen(entry)}
       style={{ background: tintFor(entry.relPath) }}
@@ -32,6 +36,12 @@ export function EntryTile({
           <Play className="h-3 w-3" aria-hidden />
           {formatDuration(entry.duration)}
         </span>
+      )}
+      {highlighted && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-xl ring-4 ring-inset ring-primary motion-safe:animate-ob-ring"
+        />
       )}
       {entry.missing && (
         <span className="absolute left-1.5 top-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">

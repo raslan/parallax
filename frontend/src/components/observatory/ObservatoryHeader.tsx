@@ -62,6 +62,7 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         <button
           type="button"
           onClick={onOpenSearch}
+          data-ob-search-trigger
           aria-label="Search your library"
           className="hidden min-h-11 min-w-48 items-center gap-2 rounded-full border border-border px-4 text-xs text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground md:inline-flex"
         >

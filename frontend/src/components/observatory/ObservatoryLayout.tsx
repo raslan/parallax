@@ -2,6 +2,7 @@ import { Suspense, useEffect } from "react";
 import { Outlet } from "react-router";
 import { PageSkeleton } from "@/components/Skeletons";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
+import { useSearchModal } from "@/hooks/observatory/useSearchModal";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { AudioEngine } from "@/lib/audio/engine";
 import { cn } from "@/lib/utils";
@@ -9,9 +10,7 @@ import { AudioDockContainer } from "./AudioDockContainer";
 import { AudioPlayerProvider } from "./AudioPlayerProvider";
 import { ObservatoryBottomBar } from "./ObservatoryBottomBar";
 import { ObservatoryHeader } from "./ObservatoryHeader";
-
-// The search modal arrives with the search work; until then the triggers have nothing to open.
-const openSearch = () => {};
+import { SearchModalContainer } from "./SearchModalContainer";
 
 /** Observatory's own shell: a fixed header, the page, a slot for the dock, and a bottom bar below `md`. */
 export function ObservatoryLayout({ engine }: { engine?: AudioEngine }) {
@@ -25,6 +24,7 @@ export function ObservatoryLayout({ engine }: { engine?: AudioEngine }) {
 function Shell() {
   const desktop = useMediaQuery("(min-width: 768px)");
   const hasDock = useAudioPlayer().current !== null;
+  const { open, openSearch, closeSearch } = useSearchModal();
 
   useEffect(() => {
     document.title = "Observatory · Parallax";
@@ -69,6 +69,7 @@ function Shell() {
         <AudioDockContainer />
       </div>
       {!desktop && <ObservatoryBottomBar onOpenSearch={openSearch} />}
+      {open && <SearchModalContainer onClose={closeSearch} />}
     </div>
   );
 }

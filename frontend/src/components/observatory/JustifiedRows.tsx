@@ -17,6 +17,8 @@ interface JustifiedRowsProps<T extends JustifiedInput> {
    * If a page adds no items, it will not fire again until the length changes.
    */
   onNearEnd?: () => void;
+  /** Scroll the row holding this item id into the middle of the view, once per value. */
+  scrollToId?: string | null;
 }
 
 const NEAR_END_ROWS = 3;
@@ -32,6 +34,7 @@ export function JustifiedRows<T extends JustifiedInput>({
   gap,
   minHeight,
   onNearEnd,
+  scrollToId,
 }: JustifiedRowsProps<T>) {
   const [scroller, scrollParentRef] = useScrollParent();
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -87,6 +90,20 @@ export function JustifiedRows<T extends JustifiedInput>({
     virtualizer.measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows]);
+
+  const scrolledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!scrollToId) {
+      scrolledFor.current = null;
+      return;
+    }
+    if (scrolledFor.current === scrollToId) return;
+    const at = rows.findIndex((r) => r.items.some((c) => c.id === scrollToId));
+    if (at === -1) return;
+    scrolledFor.current = scrollToId;
+    virtualizer.scrollToIndex(at, { align: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollToId, rows]);
 
   const virtualRows = virtualizer.getVirtualItems();
   const lastIndex = virtualRows.length ? virtualRows[virtualRows.length - 1]!.index : -1;
