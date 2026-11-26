@@ -154,9 +154,7 @@ export function Audio() {
     () => (v.browse === "browse" ? (folder.data?.entries ?? []) : v.favoriteEntries),
     [v.browse, folder.data, v.favoriteEntries],
   );
-  const favoriteFolders = useFavoriteFolders(
-    useMemo(() => v.favoriteGroups.map((g) => g.relPath), [v.favoriteGroups]),
-  );
+  const favoriteFolders = useFavoriteFolders(v.favoriteGroups.length > 0);
   // From a favorites view, a folder link means "show me that folder", not more favorites.
   const { openFolder, setBrowse } = v;
   const goToFolder = useCallback(

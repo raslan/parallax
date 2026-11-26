@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { coverColor, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import type { ObsBreadcrumb, ObsFolder } from "@/types/observatory";
+import { Thumb } from "./Thumb";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -39,7 +40,7 @@ export function FolderHero({
     video ? plural(video, "video", "videos") : null,
     image ? plural(image, "photo", "photos") : null,
   ].filter(Boolean);
-  const src = coverPath ? thumbnailUrl(coverPath, "cover") : null;
+  const src = coverPath ? thumbnailUrl(coverPath, 960) : null;
   const cover = coverColor(folder.color);
 
   return (
@@ -52,7 +53,14 @@ export function FolderHero({
         boxShadow: "var(--ob-glow)",
       }}
     >
-      {src && <img src={src} alt="" className="absolute inset-0 -z-10 size-full object-cover" />}
+      {src && (
+        <Thumb
+          src={src}
+          lazy={false}
+          aspect={16 / 9}
+          className="absolute inset-0 -z-10 size-full object-cover"
+        />
+      )}
       <div className="absolute inset-0 -z-10" style={{ backgroundImage: "var(--ob-scrim)" }} />
       <DropdownMenu>
         <DropdownMenuTrigger

@@ -1,5 +1,6 @@
 import { Play } from "lucide-react";
-import { thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { Thumb } from "./Thumb";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 
@@ -28,7 +29,7 @@ export function Filmstrip({
     >
       {shown.map((e, i) => {
         const at = start + i;
-        const src = thumbnailUrl(e.relPath, "tile");
+        const src = e.missing ? null : thumbnailUrl(e.relPath, 240);
         return (
           <button
             key={e.relPath}
@@ -43,7 +44,7 @@ export function Filmstrip({
               at === index && "opacity-100 ring-2 ring-(--px-accent)",
             )}
           >
-            {src && <img src={src} alt="" loading="lazy" className="size-full object-cover" />}
+            {src && <Thumb src={src} aspect={entryAspect(e)} />}
             {e.kind === "video" && (
               <Play className="absolute bottom-0.5 right-0.5 h-3 w-3 text-white" aria-hidden />
             )}

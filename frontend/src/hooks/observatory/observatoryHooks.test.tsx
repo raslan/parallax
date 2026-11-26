@@ -6,7 +6,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useObservatoryFolder } from "./useObservatoryFolder";
 import { useObservatorySearch } from "./useObservatorySearch";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
+import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { useFolderAlias } from "./useFolderAlias";
+
+mockObservatoryApi();
 
 function wrapperFor() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

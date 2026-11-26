@@ -8,7 +8,11 @@ import { observatoryApi } from "@/lib/api";
 import { AudioEngine } from "@/lib/audio/engine";
 import { fakeAudio } from "@/lib/audio/testFakes";
 import type { ObsEntry, ObsFolderView } from "@/types/observatory";
+import { fileUrl } from "@/lib/observatoryMedia";
+import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Audio } from "./Audio";
+
+mockObservatoryApi();
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -64,11 +68,7 @@ function LocationProbe() {
 
 function renderAt(url: string) {
   audio = fakeAudio();
-  const engine = new AudioEngine(
-    audio as unknown as HTMLAudioElement,
-    null,
-    observatoryApi.fileUrl,
-  );
+  const engine = new AudioEngine(audio as unknown as HTMLAudioElement, null, fileUrl);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>

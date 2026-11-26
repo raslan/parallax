@@ -12,7 +12,10 @@ vi.mock("@/hooks/useMediaQuery", () => ({
   useMediaQuery: (q: string) => q.includes("min-width"),
 }));
 
+import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { ObservatoryLayout } from "./ObservatoryLayout";
+
+mockObservatoryApi();
 
 const scrollTo = vi.fn();
 

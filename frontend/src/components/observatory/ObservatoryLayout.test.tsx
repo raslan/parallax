@@ -13,7 +13,10 @@ vi.mock("@/hooks/useMediaQuery", () => ({
   useMediaQuery: (q: string) => (q.includes("min-width") ? media.desktop : false),
 }));
 
+import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { ObservatoryLayout } from "./ObservatoryLayout";
+
+mockObservatoryApi();
 
 // The dock's Radix volume slider measures its thumb; jsdom has no ResizeObserver.
 /** Observers the shell created, so a test can report a size for what they watch. */

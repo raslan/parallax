@@ -4,7 +4,10 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
 import { observatoryApi } from "@/lib/api";
+import { fixtureObservatoryApi, mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Library } from "./Library";
+
+mockObservatoryApi();
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -194,7 +197,7 @@ describe("Library page", () => {
 
   describe("while a folder request is in flight", () => {
     const slow = () => {
-      const real = observatoryApi.folder;
+      const real = fixtureObservatoryApi.folder;
       vi.spyOn(observatoryApi, "folder").mockImplementation(
         (...args) => new Promise((r) => setTimeout(() => r(real(...args)), 40)),
       );
@@ -239,7 +242,12 @@ describe("Library page", () => {
   });
 
   it("explains an empty root", async () => {
-    vi.spyOn(observatoryApi, "root").mockResolvedValue({ root: null });
+    vi.spyOn(observatoryApi, "root").mockResolvedValue({
+      root: null,
+      lastScanAt: null,
+      lastScanStatus: null,
+      scanActive: false,
+    });
     renderAt("/observatory");
     expect(await screen.findByText("No library folder yet")).toBeTruthy();
   });

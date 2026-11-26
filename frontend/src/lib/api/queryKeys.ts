@@ -190,6 +190,7 @@ export const qk = {
         : (["observatory", "folder", path, opts ?? {}, rootId] as const),
     search: (q: string, rootId?: number) => ["observatory", "search", q, rootId] as const,
     favorites: (rootId?: number) => ["observatory", "favorites", rootId] as const,
+    favoriteFolders: (rootId?: number) => ["observatory", "favoriteFolders", rootId] as const,
     peaks: (relPath: string, rootId?: number) => ["observatory", "peaks", relPath, rootId] as const,
   },
 } as const;

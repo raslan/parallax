@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { observatoryApi } from "@/lib/api/observatory";
+import { fileUrl } from "@/lib/observatoryMedia";
 import { AudioEngine, type Sink } from "@/lib/audio/engine";
 import { loadPrefs, type RepeatMode } from "@/lib/audio/prefs";
 import type { ObsEntry } from "@/types/observatory";
@@ -101,7 +101,7 @@ export function useAudioPlayerState(injected?: AudioEngine): {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const engine = injected ?? new AudioEngine(undefined, undefined, observatoryApi.fileUrl);
+    const engine = injected ?? new AudioEngine(undefined, undefined, fileUrl);
     engineRef.current = engine;
     const offs = [
       engine.on("play", () => {

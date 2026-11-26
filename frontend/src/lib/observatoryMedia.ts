@@ -1,15 +1,14 @@
-import type { ObsEntry } from "@/types/observatory";
+import { observatoryUrl } from "@/lib/api/observatory";
+import type { ObsEntry, ObsThumbSize } from "@/types/observatory";
 
-type ThumbSize = "tile" | "cover";
+/** A WebP preview (longest edge `size`): 240 filmstrip, 480 grid tile, 960 hero or large cover. */
+export function thumbnailUrl(relPath: string, size: ObsThumbSize, rootId?: number): string {
+  return observatoryUrl("thumbnail", { path: relPath, size, root: rootId });
+}
 
-/**
- * Where an entry's thumbnail comes from. Null until the backend serves thumbnails, which
- * makes every tile fall back to its tint; this is the one place that changes then.
- */
-export function thumbnailUrl(relPath: string, size: ThumbSize): string | null {
-  void relPath;
-  void size;
-  return null;
+/** The original file's bytes (a HEIC photo comes as a JPEG copy); also the audio and video source. */
+export function fileUrl(relPath: string, rootId?: number): string {
+  return observatoryUrl("file", { path: relPath, root: rootId });
 }
 
 const hash = (s: string) => {

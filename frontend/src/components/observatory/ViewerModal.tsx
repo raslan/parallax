@@ -6,6 +6,7 @@ import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 import { useVideoSource } from "@/hooks/useVideoSource";
 import { observatoryApi } from "@/lib/api";
 import { flipFrom } from "@/lib/flip";
+import { fileUrl } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
 
 // Video.js and its skin load on first open so they stay out of the main bundle.
@@ -38,21 +39,26 @@ function findTile(relPath: string): HTMLElement | null {
   return found;
 }
 
-function VideoStage({ entry }: { entry: ObsEntry }) {
+function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId?: number }) {
+  // `useVideoSource` wants stable functions: these close over the root and change only with it.
+  const prepareFn = useCallback(
+    (path: string) => observatoryApi.streamPrepare(path, rootId),
+    [rootId],
+  );
+  const statusFn = useCallback(
+    (path: string) => observatoryApi.streamStatus(path, rootId),
+    [rootId],
+  );
   const { status, hlsUrl } = useVideoSource({
     path: entry.relPath,
-    streamUrl: observatoryApi.fileUrl(entry.relPath),
-    prepareFn: observatoryApi.streamPrepare,
-    statusFn: observatoryApi.streamStatus,
+    streamUrl: fileUrl(entry.relPath, rootId),
+    prepareFn,
+    statusFn,
   });
   if (status === "checking" || status === "running") return spinner;
   return (
     <Suspense fallback={spinner}>
-      <VideoJsPlayer
-        streamUrl={observatoryApi.fileUrl(entry.relPath)}
-        hlsUrl={hlsUrl}
-        tracks={[]}
-      />
+      <VideoJsPlayer streamUrl={fileUrl(entry.relPath, rootId)} hlsUrl={hlsUrl} tracks={[]} />
     </Suspense>
   );
 }
@@ -69,6 +75,8 @@ export function ViewerModal(props: {
   onClose: () => void;
   /** Adds the favorite star to the header. */
   onToggleFavorite?: (entry: ObsEntry) => void;
+  /** Which Observatory folder the entries belong to (undefined = the first). */
+  rootId?: number;
 }) {
   const entry = props.entries[props.index];
   return entry ? <ViewerBody {...props} entry={entry} /> : null;
@@ -81,6 +89,7 @@ function ViewerBody({
   onIndexChange,
   onClose,
   onToggleFavorite,
+  rootId,
 }: {
   entries: ObsEntry[];
   index: number;
@@ -88,6 +97,7 @@ function ViewerBody({
   onIndexChange: (index: number) => void;
   onClose: () => void;
   onToggleFavorite?: (entry: ObsEntry) => void;
+  rootId?: number;
 }) {
   const { claim, registerPause } = useMediaFocus();
   const dialog = useRef<HTMLDivElement>(null);
@@ -256,12 +266,13 @@ function ViewerBody({
           }
         >
           {entry.kind === "video" ? (
-            <VideoStage key={entry.relPath} entry={entry} />
+            <VideoStage key={entry.relPath} entry={entry} rootId={rootId} />
           ) : (
             <img
               key={entry.relPath}
-              src={observatoryApi.fileUrl(entry.relPath)}
+              src={fileUrl(entry.relPath, rootId)}
               alt={entry.name}
+              decoding="async"
               className="max-h-full max-w-full object-contain"
             />
           )}

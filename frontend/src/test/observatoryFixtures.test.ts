@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { observatoryApi } from "./observatory";
+import { fixtureObservatoryApi as observatoryApi } from "./mockObservatoryApi";
 
 describe("observatoryApi (fixtures)", () => {
   it("resolves the root folder with breadcrumbs, subfolders and entries", async () => {
@@ -78,11 +78,6 @@ describe("observatoryApi (fixtures)", () => {
     expect(b).toEqual(a);
     expect(await observatoryApi.favorites(7)).toEqual(await observatoryApi.favorites());
     expect((await observatoryApi.search("rain", 7)).audio.length).toBeGreaterThan(0);
-  });
-
-  it("adds the root to a file URL only when one is given", () => {
-    expect(observatoryApi.fileUrl("a b.jpg")).toMatch(/\/observatory\/file\?path=a%20b\.jpg$/);
-    expect(observatoryApi.fileUrl("a.jpg", 3)).toMatch(/path=a\.jpg&root=3$/);
   });
 
   it("returns 1024 peaks for audio", async () => {

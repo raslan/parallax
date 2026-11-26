@@ -4,11 +4,14 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { ObservatoryLayout } from "@/components/observatory/ObservatoryLayout";
-import { observatoryApi } from "@/lib/api";
 import { AudioEngine } from "@/lib/audio/engine";
 import { fakeAudio } from "@/lib/audio/testFakes";
+import { fileUrl } from "@/lib/observatoryMedia";
+import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Audio } from "./Audio";
 import { Library } from "./Library";
+
+mockObservatoryApi();
 
 const SIZE_PROPS = ["clientWidth", "offsetWidth", "clientHeight", "offsetHeight"] as const;
 const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -49,11 +52,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 function mount(path: string) {
-  const engine = new AudioEngine(
-    fakeAudio() as unknown as HTMLAudioElement,
-    null,
-    observatoryApi.fileUrl,
-  );
+  const engine = new AudioEngine(fakeAudio() as unknown as HTMLAudioElement, null, fileUrl);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>

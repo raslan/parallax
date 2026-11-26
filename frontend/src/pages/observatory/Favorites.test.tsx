@@ -4,7 +4,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
 import { observatoryApi } from "@/lib/api";
+import { fixtureObservatoryApi, mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Library } from "./Library";
+
+mockObservatoryApi();
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -43,11 +46,11 @@ const TOAST = "Family/missing-birthday-toast.mp4";
 afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
-  await observatoryApi.setAlias(JAPAN, null);
-  await observatoryApi.setCover(JAPAN, null);
-  await observatoryApi.setFavorite(TORII, false);
-  await observatoryApi.setFavorite("Family/Birthday party.mp4", true);
-  await observatoryApi.setFavorite(TOAST, true);
+  await fixtureObservatoryApi.setAlias(JAPAN, null);
+  await fixtureObservatoryApi.setCover(JAPAN, null);
+  await fixtureObservatoryApi.setFavorite(TORII, false);
+  await fixtureObservatoryApi.setFavorite("Family/Birthday party.mp4", true);
+  await fixtureObservatoryApi.setFavorite(TOAST, true);
 });
 
 function LocationProbe() {

@@ -1,6 +1,6 @@
 /**
  * Phase 0 stand-in for the Observatory backend: a deterministic library tree (no
- * randomness) for `observatory.ts` to serve. Only that file imports this one.
+ * randomness) that `mockObservatoryApi` serves in tests. No production code imports this.
  */
 import type { ObsEntry, ObsKind } from "@/types/observatory";
 

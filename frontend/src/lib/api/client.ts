@@ -58,7 +58,12 @@ export function notifyUnauthorized(): void {
   onUnauthorized?.();
 }
 
-export async function req<T>(path: string, init?: RequestInit): Promise<T> {
+/**
+ * The fetch behind `req()`, for the few routes whose body is not JSON (raw bytes, or a status
+ * and headers that matter): same headers, 401 handling and `"<status>: <body>"` error, but the
+ * `Response` is handed back unread.
+ */
+export async function rawReq(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(`${BASE}${path}`, {
     cache: "no-store",
     headers: { "Content-Type": "application/json", ...init?.headers },
@@ -71,6 +76,11 @@ export async function req<T>(path: string, init?: RequestInit): Promise<T> {
     const text = await res.text().catch(() => "");
     throw new Error(`${res.status}: ${text}`);
   }
+  return res;
+}
+
+export async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await rawReq(path, init);
   if (res.status === 204) return undefined as T;
   return res.json();
 }

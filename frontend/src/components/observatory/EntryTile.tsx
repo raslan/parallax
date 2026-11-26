@@ -1,9 +1,10 @@
 import { Folder, Play } from "lucide-react";
 import { formatDuration } from "@/lib/format";
-import { thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 import { FavoriteStar } from "./FavoriteStar";
+import { Thumb } from "./Thumb";
 
 /**
  * One photo or video, filling its parent. A missing file stays visible, dimmed and not openable,
@@ -26,7 +27,7 @@ export function EntryTile({
   /** Adds a label with the folder this entry lives in, which opens that folder. */
   folder?: { label: string; onOpen: () => void };
 }) {
-  const src = thumbnailUrl(entry.relPath, "tile");
+  const src = entry.missing ? null : thumbnailUrl(entry.relPath, 480);
   return (
     <div
       style={{ background: tintFor(entry.relPath) }}
@@ -47,7 +48,7 @@ export function EntryTile({
           entry.missing && "cursor-not-allowed",
         )}
       >
-        {src && <img src={src} alt="" loading="lazy" className="size-full object-cover" />}
+        {src && <Thumb src={src} aspect={entryAspect(entry)} />}
         {entry.kind === "video" && !entry.missing && (
           <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
             <Play className="h-3 w-3" aria-hidden />

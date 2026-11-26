@@ -1,4 +1,5 @@
-import { thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { Thumb } from "./Thumb";
 import type { ObsEntry } from "@/types/observatory";
 
 /** A folder that holds favorites: a 2x2 collage of the first four, its name and how many. */
@@ -25,7 +26,7 @@ export function FavoriteFolderTile({
       >
         {Array.from({ length: 4 }, (_, i) => {
           const e = shown[i];
-          const src = e ? thumbnailUrl(e.relPath, "tile") : null;
+          const src = e && !e.missing ? thumbnailUrl(e.relPath, 240) : null;
           return (
             <span
               key={e?.relPath ?? `empty-${i}`}
@@ -33,7 +34,7 @@ export function FavoriteFolderTile({
               style={{ background: e ? tintFor(e.relPath) : "var(--px-bg-surface)" }}
               className="overflow-hidden"
             >
-              {src && <img src={src} alt="" loading="lazy" className="size-full object-cover" />}
+              {src && e && <Thumb src={src} aspect={entryAspect(e)} />}
             </span>
           );
         })}

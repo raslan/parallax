@@ -67,10 +67,29 @@ export type ObsRoot = {
   name: string;
   position: number;
   lastScanAt: string | null;
-  lastScanStatus: "ok" | "unavailable" | "root_changed" | null;
+  lastScanStatus: ObsScanStatus | null;
   scanActive: boolean;
 };
 
-export type ObsScanState = { status: "done"; scanned: number };
+type ObsScanStatus = "ok" | "unavailable" | "root_changed";
+
+/** `GET /api/observatory/root`: the first folder and how its last scan went. */
+export type ObsRootState = {
+  root: string | null;
+  lastScanAt: string | null;
+  lastScanStatus: ObsScanStatus | null;
+  scanActive: boolean;
+};
+
+/** `PUT /root`: the state after the change, plus the scan it started (null when none). */
+export type ObsRootChanged = ObsRootState & { jobId: number | null };
+
+/** `POST /scan`: the queued scan job. */
+export type ObsScanStarted = { jobId: number };
+
+/** What `PUT /favorites` answers. */
+export type ObsFavoriteResult = { relPath: string; favorite: boolean };
+
+export type ObsThumbSize = 240 | 480 | 960;
 
 export type ObsFolderOptions = { kind?: ObsKind; sort?: ObsSort };

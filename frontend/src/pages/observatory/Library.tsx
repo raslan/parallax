@@ -52,9 +52,7 @@ export function Library() {
   const setFavorite = useSetFavorite();
   const setAlias = useFolderAlias();
   const setCover = useFolderCover();
-  const favoriteFolders = useFavoriteFolders(
-    useMemo(() => v.favoriteGroups.map((g) => g.relPath), [v.favoriteGroups]),
-  );
+  const favoriteFolders = useFavoriteFolders(v.favoriteGroups.length > 0);
 
   const { mutate: mutateFavorite } = setFavorite;
   const toggleFavorite = useCallback(

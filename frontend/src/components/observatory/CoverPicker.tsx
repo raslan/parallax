@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { Thumb } from "./Thumb";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 
@@ -83,7 +84,7 @@ function CoverGrid({
       className="grid max-h-[60vh] grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 overflow-y-auto p-0.5"
     >
       {choices.slice(0, shown).map((e, i) => {
-        const src = thumbnailUrl(e.relPath, "tile");
+        const src = e.missing ? null : thumbnailUrl(e.relPath, 240);
         return (
           <button
             key={e.relPath}
@@ -98,7 +99,7 @@ function CoverGrid({
               cover === e.relPath && "ring-2 ring-primary",
             )}
           >
-            {src && <img src={src} alt="" loading="lazy" className="size-full object-cover" />}
+            {src && <Thumb src={src} aspect={entryAspect(e)} />}
           </button>
         );
       })}

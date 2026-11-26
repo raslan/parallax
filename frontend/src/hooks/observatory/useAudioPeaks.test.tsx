@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { observatoryApi } from "@/lib/api";
+import { PeaksPending } from "@/lib/api/observatory";
+import { useAudioPeaks } from "./useAudioPeaks";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function setup(relPath: string | null) {
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return renderHook(() => useAudioPeaks(relPath), { wrapper });
+}
+
+describe("useAudioPeaks", () => {
+  it("retries after the server's wait while the waveform is being drawn", async () => {
+    const spy = vi
+      .spyOn(observatoryApi, "peaks")
+      .mockRejectedValueOnce(new PeaksPending(0.01))
+      .mockRejectedValueOnce(new PeaksPending(0.01))
+      .mockResolvedValue([1, 2, 3]);
+    const { result } = setup("a.flac");
+    expect(result.current).toBeNull();
+    await waitFor(() => expect(result.current).toEqual([1, 2, 3]));
+    expect(spy).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not retry a missing file and stays null", async () => {
+    const spy = vi
+      .spyOn(observatoryApi, "peaks")
+      .mockRejectedValue(new Error('404: {"detail":"x"}'));
+    const { result } = setup("gone.flac");
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(result.current).toBeNull();
+  });
+
+  it("does not ask for a null path", () => {
+    const spy = vi.spyOn(observatoryApi, "peaks");
+    expect(setup(null).result.current).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+  });
+});

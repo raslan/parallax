@@ -6,7 +6,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { observatoryApi, qk } from "@/lib/api";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
 import { useObservatoryFolder } from "./useObservatoryFolder";
+import { mockObservatoryApi } from "@/test/mockObservatoryApi";
+import type { ObsFavoriteResult } from "@/types/observatory";
 import { useSetFavorite } from "./useSetFavorite";
+
+mockObservatoryApi();
 
 afterEach(() => {
   cleanup();
@@ -30,6 +34,7 @@ function setup() {
 }
 
 const TORII = "Travel/Japan 2023/torii gate.jpg";
+const DONE: ObsFavoriteResult = { relPath: TORII, favorite: true };
 const starred = (r: ReturnType<typeof setup>["result"]) =>
   r.current.folder.data?.entries.find((x) => x.relPath === TORII)?.favorite;
 const inFavorites = (r: ReturnType<typeof setup>["result"]) =>
@@ -39,7 +44,7 @@ describe("useSetFavorite", () => {
   it("flips the star in every cached view before the request answers", async () => {
     let resolve: () => void = () => {};
     vi.spyOn(observatoryApi, "setFavorite").mockImplementation(
-      () => new Promise<void>((r) => (resolve = r)),
+      () => new Promise<ObsFavoriteResult>((r) => (resolve = () => r(DONE))),
     );
     const { result } = setup();
     await waitFor(() => expect(result.current.favorites.isSuccess).toBe(true));
@@ -57,7 +62,7 @@ describe("useSetFavorite", () => {
   it("only touches the cached views of the root it stars in, and passes the id on", async () => {
     const spy = vi
       .spyOn(observatoryApi, "setFavorite")
-      .mockImplementation(() => new Promise<void>(() => {}));
+      .mockImplementation(() => new Promise<ObsFavoriteResult>(() => {}));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
