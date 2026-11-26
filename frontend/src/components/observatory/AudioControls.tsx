@@ -2,6 +2,7 @@ import { Repeat, Repeat1, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PlayerView } from "@/types/audioPlayer";
 import { ICON_BUTTON } from "./AudioTransport";
+import { LabeledSlider } from "./LabeledSlider";
 
 const REPEAT_LABEL = { off: "off", queue: "list", one: "one" } as const;
 
@@ -39,18 +40,18 @@ export function RepeatButton({ view }: { view: PlayerView }) {
 export function VolumeSlider({ view, className }: { view: PlayerView; className?: string }) {
   const Icon = view.volume === 0 ? VolumeX : Volume2;
   return (
-    <label className={cn("flex items-center gap-2 text-muted-foreground", className)}>
+    <div className={cn("flex items-center gap-2 text-muted-foreground", className)}>
       <Icon className="size-4 shrink-0" aria-hidden />
-      <input
-        type="range"
-        aria-label="Volume"
+      <LabeledSlider
+        label="Volume"
+        valueText={`${view.volume} percent`}
         min={0}
         max={100}
         step={1}
         value={view.volume}
-        onChange={(e) => view.onVolume(Number(e.target.value))}
-        className="h-1 w-24 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onChange={view.onVolume}
+        className="w-24"
       />
-    </label>
+    </div>
   );
 }

@@ -7,6 +7,7 @@ import { BOOST_MAX, BOOST_MIN, BOOST_STEP } from "@/lib/audio/prefs";
 import type { PlayerView } from "@/types/audioPlayer";
 import { RepeatButton, SpeedButton, VolumeSlider } from "./AudioControls";
 import { AudioTransport, ICON_BUTTON } from "./AudioTransport";
+import { LabeledSlider } from "./LabeledSlider";
 import { Waveform } from "./Waveform";
 
 const OPEN_MS = 260;
@@ -145,23 +146,22 @@ export function FullScreenPlayer({
           <SpeedButton view={view} />
           <RepeatButton view={view} />
           <VolumeSlider view={view} />
-          <label className="flex items-center gap-2 text-muted-foreground">
-            Boost
-            <input
-              type="range"
-              aria-label="Boost"
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <span aria-hidden>Boost</span>
+            <LabeledSlider
+              label="Boost"
+              valueText={`${view.boost} percent`}
               min={BOOST_MIN}
               max={BOOST_MAX}
               step={BOOST_STEP}
               value={view.boost}
-              aria-valuetext={`${view.boost} percent`}
-              onChange={(e) => view.onBoost(Number(e.target.value))}
-              className="h-1 w-24 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onChange={view.onBoost}
+              className="w-24"
             />
             <span className="w-10 text-left tabular-nums">{view.boost}%</span>
             {/* Above 100 the output runs through a limiter, so peaks never clip. */}
             <span className="w-12 text-left text-xs">{view.boost > 100 ? "limited" : ""}</span>
-          </label>
+          </div>
         </div>
       </div>
     </div>

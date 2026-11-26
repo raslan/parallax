@@ -166,6 +166,7 @@ export function Waveform({
     <div
       {...slider}
       data-flat={flat || undefined}
+      data-ob-wave=""
       className={cn(
         "relative h-8 touch-none select-none overflow-hidden rounded-md text-foreground/30",
         onSeek &&

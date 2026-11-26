@@ -1,10 +1,22 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import type { PlayerView } from "@/types/audioPlayer";
 import { AudioDock } from "./AudioDock";
 import { FullScreenPlayer } from "./FullScreenPlayer";
+
+// Radix sliders measure their thumb; jsdom has no ResizeObserver.
+beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 afterEach(cleanup);
 
@@ -86,8 +98,17 @@ describe("AudioDock", () => {
     fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: " " });
     expect(v.onToggle).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(screen.getByRole("button", { name: "Next" }), { key: " " });
-    fireEvent.keyDown(screen.getByLabelText("Volume"), { key: " " });
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Volume" }), { key: " " });
     expect(v.onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("the volume slider is the shared Slider and steps by keyboard", () => {
+    const v = view({ volume: 80 });
+    dock(v);
+    const volume = screen.getByRole("slider", { name: "Volume" });
+    expect(volume.getAttribute("aria-valuenow")).toBe("80");
+    fireEvent.keyDown(volume, { key: "ArrowLeft" });
+    expect(v.onVolume).toHaveBeenLastCalledWith(79);
   });
 
   it("holding Space toggles once, not on every key repeat", () => {
@@ -142,15 +163,19 @@ describe("FullScreenPlayer", () => {
   it("boost slider runs 100 to 500 in steps of 10 with a limiter note", () => {
     const v = view({ boost: 200 });
     open(v);
-    const boost = screen.getByLabelText("Boost") as HTMLInputElement;
-    expect(boost.min).toBe("100");
-    expect(boost.max).toBe("500");
-    expect(boost.step).toBe("10");
-    expect(boost.value).toBe("200");
+    const boost = screen.getByRole("slider", { name: "Boost" });
+    expect(boost.getAttribute("aria-valuemin")).toBe("100");
+    expect(boost.getAttribute("aria-valuemax")).toBe("500");
+    expect(boost.getAttribute("aria-valuenow")).toBe("200");
     expect(boost.getAttribute("aria-valuetext")).toBe("200 percent");
     expect(screen.getByText(/limited/i)).toBeTruthy();
-    fireEvent.change(boost, { target: { value: "300" } });
-    expect(v.onBoost).toHaveBeenCalledWith(300);
+    // The step is 10: one arrow press moves 200 to 210.
+    fireEvent.keyDown(boost, { key: "ArrowRight" });
+    expect(v.onBoost).toHaveBeenLastCalledWith(210);
+    fireEvent.keyDown(boost, { key: "End" });
+    expect(v.onBoost).toHaveBeenLastCalledWith(500);
+    fireEvent.keyDown(boost, { key: "Home" });
+    expect(v.onBoost).toHaveBeenLastCalledWith(100);
   });
 
   it("only says limited while boosting", () => {
@@ -198,7 +223,8 @@ describe("FullScreenPlayer", () => {
     open(v);
     fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: " " });
     expect(v.onToggle).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(screen.getByLabelText("Boost"), { key: " " });
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Boost" }), { key: " " });
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Volume" }), { key: " " });
     expect(v.onToggle).toHaveBeenCalledTimes(1);
   });
 });
