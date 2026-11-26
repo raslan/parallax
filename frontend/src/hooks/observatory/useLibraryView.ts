@@ -64,16 +64,6 @@ export function useLibraryView() {
     },
     [setParams],
   );
-  const openEntry = useCallback(
-    (entry: ObsEntry) => {
-      setParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.set("open", entry.relPath);
-        return next;
-      });
-    },
-    [setParams],
-  );
 
   return {
     path,
@@ -93,6 +83,5 @@ export function useLibraryView() {
     setFavoritesLayout,
     builder,
     openFolder,
-    openEntry,
   };
 }

@@ -17,6 +17,7 @@ export function EntryTile({
     <button
       type="button"
       aria-label={entry.name}
+      data-ob-entry={entry.relPath}
       aria-disabled={entry.missing || undefined}
       onClick={entry.missing ? undefined : () => onOpen(entry)}
       style={{ background: tintFor(entry.relPath) }}

@@ -7,7 +7,17 @@ import type {
   ObsScanState,
   ObsSearchResult,
 } from "@/types/observatory";
+import type { StreamPrepareStatus } from "@/types/stream";
+import { BASE } from "./client";
 import { buildObservatoryFixtures, fixturePeaks } from "./observatoryFixtures";
+
+const READY_DIRECT: StreamPrepareStatus = {
+  status: "ready",
+  progress: 100,
+  error: null,
+  mode: "direct",
+  url: null,
+};
 
 // Phase 0: every method answers from in-memory fixtures. The signatures are the contract;
 // the bodies become `req()` calls when the backend lands.
@@ -111,6 +121,19 @@ export const observatoryApi = {
     if (!meta) throw notFound("folder not found");
     if (relPath !== null) find(relPath);
     meta.cover = relPath;
+  },
+  /** The original file's URL (`/api/observatory/file` once the backend lands). */
+  fileUrl: (relPath: string): string =>
+    `${BASE}/observatory/file?path=${encodeURIComponent(relPath)}`,
+  /** Start the playback prep for a video (direct play in the fixtures). Stable, module-level. */
+  streamPrepare: async (relPath: string): Promise<StreamPrepareStatus> => {
+    void relPath;
+    return READY_DIRECT;
+  },
+  /** Poll the prep started by `streamPrepare`. Stable, module-level. */
+  streamStatus: async (relPath: string): Promise<StreamPrepareStatus> => {
+    void relPath;
+    return READY_DIRECT;
   },
   /** 1024 amplitude buckets (0-255) of an audio entry. */
   peaks: async (relPath: string): Promise<number[]> => {

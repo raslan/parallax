@@ -9,7 +9,9 @@ import { FolderHero } from "@/components/observatory/FolderHero";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
 import { LibraryControls } from "@/components/observatory/LibraryControls";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ViewerModal } from "@/components/observatory/ViewerModal";
 import { useLibraryView } from "@/hooks/observatory/useLibraryView";
+import { useViewer } from "@/hooks/observatory/useViewer";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { entryAspect } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
@@ -36,6 +38,18 @@ export function Library() {
     () => v.entries.map((entry) => ({ id: entry.relPath, aspect: entryAspect(entry), entry })),
     [v.entries],
   );
+
+  // What the viewer steps through, in display order; missing files are never openable.
+  const viewable = useMemo(() => {
+    const shown =
+      v.browse === "browse"
+        ? v.entries
+        : v.favoritesLayout === "all"
+          ? v.favoriteEntries
+          : v.favoriteGroups.flatMap((g) => g.entries);
+    return shown.filter((e) => !e.missing);
+  }, [v.browse, v.entries, v.favoritesLayout, v.favoriteEntries, v.favoriteGroups]);
+  const viewer = useViewer(viewable);
 
   if (root.isPending) return <LoadingState />;
   if (root.isError) {
@@ -75,7 +89,7 @@ export function Library() {
 
   const tile = (e: ObsEntry) => (
     <div key={e.relPath} className="aspect-4/3">
-      <EntryTile entry={e} onOpen={v.openEntry} />
+      <EntryTile entry={e} onOpen={viewer.open} />
     </div>
   );
   const grid = "grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2";
@@ -127,7 +141,7 @@ export function Library() {
               rowHeight={180}
               minHeight={110}
               gap={8}
-              renderItem={(item) => <EntryTile entry={item.entry} onOpen={v.openEntry} />}
+              renderItem={(item) => <EntryTile entry={item.entry} onOpen={viewer.open} />}
             />
           ) : (
             <EmptyState
@@ -155,6 +169,14 @@ export function Library() {
             <div className={grid}>{g.entries.map(tile)}</div>
           </section>
         ))
+      )}
+      {viewer.index !== null && (
+        <ViewerModal
+          entries={viewable}
+          index={viewer.index}
+          onIndexChange={(i) => viewer.step(i - (viewer.index ?? i))}
+          onClose={viewer.close}
+        />
       )}
     </div>
   );

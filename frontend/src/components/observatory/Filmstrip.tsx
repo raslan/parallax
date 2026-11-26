@@ -1,0 +1,51 @@
+import { Play } from "lucide-react";
+import { thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { cn } from "@/lib/utils";
+import type { ObsEntry } from "@/types/observatory";
+
+/** Thumbs rendered either side of the current one; a 7,000-entry folder never mounts 7,000. */
+const REACH = 12;
+
+/** A windowed strip of thumbnails around the current entry. */
+export function Filmstrip({
+  entries,
+  index,
+  onSelect,
+}: {
+  entries: ObsEntry[];
+  index: number;
+  onSelect: (index: number) => void;
+}) {
+  const size = REACH * 2 + 1;
+  const start = Math.max(0, Math.min(index - REACH, entries.length - size));
+  const end = Math.min(entries.length, start + size);
+  const shown = entries.slice(start, end);
+  return (
+    <div className="flex justify-center gap-1.5 overflow-hidden px-3 py-2">
+      {shown.map((e, i) => {
+        const at = start + i;
+        const src = thumbnailUrl(e.relPath, "tile");
+        return (
+          <button
+            key={e.relPath}
+            type="button"
+            data-testid="filmstrip-thumb"
+            aria-label={e.name}
+            aria-current={at === index || undefined}
+            onClick={() => onSelect(at)}
+            style={{ background: tintFor(e.relPath) }}
+            className={cn(
+              "relative h-12 w-16 shrink-0 overflow-hidden rounded-md opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              at === index && "opacity-100 ring-2 ring-(--px-accent)",
+            )}
+          >
+            {src && <img src={src} alt="" loading="lazy" className="size-full object-cover" />}
+            {e.kind === "video" && (
+              <Play className="absolute bottom-0.5 right-0.5 h-3 w-3 text-white" aria-hidden />
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
