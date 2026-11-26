@@ -36,6 +36,18 @@ describe("Observatory shell tokens", () => {
   });
 });
 
+describe("Observatory cover glow utilities", () => {
+  it.each(["ob-glow-cover", "ob-glow-cover-sm", "ob-glow-cover-inset"])(
+    "defines @utility %s from the element's own --ob-cover, falling back to the accent",
+    (name) => {
+      const body = block(`@utility ${name} {`);
+      expect(body).toContain("box-shadow:");
+      expect(body).toContain("var(--ob-cover, var(--px-accent))");
+      expect(body).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    },
+  );
+});
+
 describe("Observatory motion vocabulary", () => {
   const theme = block("@theme inline");
 
