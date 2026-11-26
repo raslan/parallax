@@ -226,7 +226,7 @@ describe("folder alias and cover", () => {
     expect((await observatoryApi.folder(JAPAN)).folder.cover).toBe(TORII);
 
     await observatoryApi.setAlias(JAPAN, "Trip");
-    await openMenu("Reset");
+    await openMenu("Reset name and cover");
     await waitFor(() => expect(screen.getByRole("heading", { name: "Japan 2023" })).toBeTruthy());
     await waitFor(() => expect(hero.getAttribute("data-cover")).toBe(`${JAPAN}/Kyoto rain.mp4`));
     expect((await observatoryApi.folder(JAPAN)).folder.alias).toBeNull();

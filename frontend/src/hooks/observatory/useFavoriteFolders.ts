@@ -8,7 +8,10 @@ const toMap = (results: UseQueryResult<ObsFolderView>[]) =>
     results.flatMap((r) => (r.data ? [[r.data.folder.relPath, r.data.folder] as const] : [])),
   );
 
-/** The folders that hold favorites, by relPath, so their alias and name can be shown. */
+/**
+ * The folders that hold favorites, by relPath, so their alias and name can be shown. It makes
+ * one request per folder; the real backend contract should return them with the favorites list.
+ */
 export function useFavoriteFolders(paths: string[]): Map<string, ObsFolder> {
   return useQueries({
     queries: paths.map((path) => ({

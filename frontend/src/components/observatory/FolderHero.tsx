@@ -65,7 +65,7 @@ export function FolderHero({
           <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
           <DropdownMenuItem onSelect={onChooseCover}>Choose cover</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onReset}>Reset</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onReset}>Reset name and cover</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <div className="flex min-h-48 flex-col justify-end gap-1 px-5 pb-5 pt-16 text-white">

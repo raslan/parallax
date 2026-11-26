@@ -48,6 +48,24 @@ describe("CoverPicker", () => {
     expect(onChoose).toHaveBeenCalledWith("F/b.mp4");
   });
 
+  it("mounts a window of a 7,000-entry folder and reveals more on request", () => {
+    const many = Array.from({ length: 7000 }, (_, i) => e(`p${i}.jpg`));
+    render(
+      <CoverPicker open onOpenChange={() => {}} entries={many} cover={null} onChoose={() => {}} />,
+    );
+    const grid = () => screen.getAllByRole("button", { name: /^p\d+\.jpg$/ }).length;
+    expect(grid()).toBe(200);
+    fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+    expect(grid()).toBe(400);
+  });
+
+  it("explains an empty folder", () => {
+    render(
+      <CoverPicker open onOpenChange={() => {}} entries={[]} cover={null} onChoose={() => {}} />,
+    );
+    expect(screen.getByText("There are no photos or videos here.")).toBeTruthy();
+  });
+
   it("Auto clears the cover", () => {
     const onChoose = vi.fn();
     render(
