@@ -58,6 +58,7 @@ _COLUMN_GUARDS: list[tuple[str, str, str]] = [
     ("obs_entry", "live_clip", "TEXT"),
     ("obs_entry", "live_of", "TEXT"),
     ("obs_entry", "live_sig", "TEXT"),
+    ("obs_entry", "added_at", "REAL"),
 ]
 
 

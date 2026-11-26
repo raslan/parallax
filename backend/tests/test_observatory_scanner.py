@@ -4,6 +4,7 @@ costs the catalogue a row. Tiny synthetic files in tmp dirs and a private obs da
 import asyncio
 import json
 import os
+import time
 import unicodedata
 
 import pytest
@@ -53,6 +54,24 @@ def _rows(db, path=None):
     if path is not None:
         stmt = stmt.filter(ObsEntry.root_id == _rid(db, path))
     return {e.rel_path: e for e in stmt.all()}
+
+
+def test_a_file_is_stamped_when_first_seen_and_keeps_it_across_rescans(obs_db, tmp_path):
+    root = str(tmp_path)
+    _jpeg(root, "a.jpg")
+    before = time.time()
+    _scan(root, obs_db, NEVER)
+    first = _rows(obs_db)["a.jpg"].added_at
+    assert first is not None and before <= first <= time.time()
+
+    # The file changes on disk (re-probed and updated) and a second file appears: only the new
+    # one gets a new stamp.
+    os.utime(os.path.join(root, "a.jpg"), (1, 1))
+    _jpeg(root, "b.jpg")
+    _scan(root, obs_db, NEVER)
+    rows = _rows(obs_db)
+    assert rows["a.jpg"].added_at == first
+    assert rows["b.jpg"].added_at is not None and rows["b.jpg"].added_at >= first
 
 
 def test_new_files_are_inserted_with_their_metadata(obs_db, tmp_path, probes, audio_probes):

@@ -74,6 +74,8 @@ class ObsEntry(ObsBase):
     duration: Mapped[float | None] = mapped_column(Float, nullable=True)
     orientation: Mapped[int | None] = mapped_column(Integer, nullable=True)
     taken_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # When a scan first saw the file (unix seconds); null on a row from before this existed.
+    added_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     missing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # The raw on-disk relative path, set only when it differs from the NFC `rel_path` (a file
     # named in NFD, e.g. from macOS); serving resolves `disk_rel or rel_path` against the root.

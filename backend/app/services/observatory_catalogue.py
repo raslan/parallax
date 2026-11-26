@@ -184,7 +184,8 @@ def _user_maps(db: Session, root_id: int, rel: str):
 def _latest_entries(db: Session, root_id: int, folders: list[str]) -> dict[str, str]:
     """Each folder's newest listed photo or video anywhere inside it, by capture time (else
     modified time): the thumbnail its card shows. A folder whose own files are only subfolders
-    still gets one. One query per chunk of folders however many they are; an entry is credited
+    still gets one. One query per chunk of folders however many they are, read newest first and
+    abandoned once every folder of the chunk has its file; an entry is credited
     to every requested folder that contains it; a paired Live clip and a missing file are never
     picked."""
     if not folders:
@@ -204,9 +205,11 @@ def _latest_entries(db: Session, root_id: int, folders: list[str]) -> dict[str, 
                 or_(*[_under(ObsEntry.folder, f) for f in chunk]),
             )
             .order_by(stamp.desc(), ObsEntry.rel_path)
-        ).all()
+        )
         seen: set[str] = set()
         for folder, rel, _ in rows:
+            if seen.issuperset(chunk):
+                break  # every requested folder has its newest file: the rest of the rows are older
             # Rows are newest first, so each folder, including every ancestor of the entry's
             # own folder, takes the first entry it sees that sits anywhere beneath it.
             target = folder
@@ -273,7 +276,51 @@ def folder_known(db: Session, root_id: int, rel: str) -> bool:
     )
 
 
-def folder_view(db: Session, root_id: int, rel: str, kind: str | None, sort: str) -> dict:
+# Sort keys that start with the first name; every other key starts with the largest, newest or
+# longest (the direction the screen's own first click expects).
+_ASCENDING_FIRST = {"name", "extension"}
+
+
+def _is_descending(sort: str, descending: bool | None) -> bool:
+    return sort not in _ASCENDING_FIRST if descending is None else descending
+
+
+def _sort_value(e: ObsEntry, sort: str) -> float | str | None:
+    """What a file sorts by; None when it has none (no length, no bitrate): those stay last."""
+    if sort == "extension":
+        return os.path.splitext(e.name)[1].lower()
+    if sort == "size":
+        return e.size
+    if sort == "duration":
+        return e.duration
+    if sort == "bitrate":  # bits per second over the whole file, as ffprobe reports a container
+        return e.size * 8 / e.duration if e.duration else None
+    if sort == "added":
+        return e.added_at if e.added_at is not None else e.mtime
+    return e.taken_at if e.taken_at is not None else e.mtime  # "date"
+
+
+def _sorted_entries(rows: list, sort: str, descending: bool | None) -> list:
+    """`rows` are (ObsEntry, favorite) pairs. The natural name is the tiebreak for every key, and
+    a file with no value for the key stays last in either direction."""
+    desc = _is_descending(sort, descending)
+    rows = sorted(rows, key=lambda r: _natural_key(r[0].name))
+    if sort == "name":
+        return rows[::-1] if desc else rows
+    valued = [(v, r) for r in rows if (v := _sort_value(r[0], sort)) is not None]
+    missing = [r for r in rows if _sort_value(r[0], sort) is None]
+    valued.sort(key=lambda t: t[0], reverse=desc)  # stable: equal values keep the name order
+    return [r for _, r in valued] + missing
+
+
+def folder_view(
+    db: Session,
+    root_id: int,
+    rel: str,
+    kind: str | None,
+    sort: str,
+    descending: bool | None = None,
+) -> dict:
     tree = _tree(db, root_id, rel)
     if not tree.known:
         raise FolderNotFound("Folder not found")
@@ -283,7 +330,12 @@ def folder_view(db: Session, root_id: int, rel: str, kind: str | None, sort: str
     latests = _latest_entries(db, root_id, [rel, *children])
 
     subfolders = [_folder(tree, aliases, covers, autos, latests, c) for c in children]
-    subfolders.sort(key=lambda f: (_natural_key(_display(f)), f["rel_path"]))
+    # A folder has a name and nothing else to sort by: name and extension order it in the chosen
+    # direction, every other key leaves it A to Z.
+    subfolders.sort(
+        key=lambda f: (_natural_key(_display(f)), f["rel_path"]),
+        reverse=sort in _ASCENDING_FIRST and _is_descending(sort, descending),
+    )
 
     stmt = (
         select(ObsEntry, ObsFavorite.rel_path)
@@ -292,12 +344,10 @@ def folder_view(db: Session, root_id: int, rel: str, kind: str | None, sort: str
     )
     if kind is not None:
         stmt = stmt.where(ObsEntry.kind == kind)
-    entries = [_entry(e, fav is not None) for e, fav in db.execute(stmt).all()]
-    entries.sort(key=lambda e: _natural_key(e["name"]))  # the tiebreak for every key
-    if sort == "size":
-        entries.sort(key=lambda e: -e["size"])
-    elif sort == "date":
-        entries.sort(key=lambda e: -(e["taken_at"] if e["taken_at"] is not None else e["mtime"]))
+    entries = [
+        _entry(e, fav is not None)
+        for e, fav in _sorted_entries(db.execute(stmt).all(), sort, descending)
+    ]
 
     parts = rel.split("/") if rel else []
     trail = ["/".join(parts[:i]) for i in range(1, len(parts) + 1)]

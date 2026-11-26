@@ -3367,6 +3367,7 @@
       "get": {
         "tags": ["observatory"],
         "summary": "One folder: subfolders and files",
+        "description": "`dir` defaults to the key's natural direction: name and extension A to Z, everything else\nlargest, newest or longest first. A file with no value for the key stays last either way.\nFolders sort by name in that direction for `name` and `extension`, and stay A to Z for the\nother keys.",
         "operationId": "read_folder_api_observatory_folder_get",
         "parameters": [
           {
@@ -3401,10 +3402,27 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": ["name", "date", "size"],
+              "enum": ["name", "extension", "size", "duration", "bitrate", "date", "added"],
               "type": "string",
               "default": "name",
               "title": "Sort"
+            }
+          },
+          {
+            "name": "dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["asc", "desc"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dir"
             }
           },
           {

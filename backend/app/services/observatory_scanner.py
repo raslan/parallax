@@ -8,6 +8,7 @@ Read-only on the media root. Keys are written exactly as `normalize_rel` writes 
 
 import logging
 import os
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Literal
@@ -268,7 +269,7 @@ def scan_root(
         ]
         for item, rec in zip(batch, records, strict=True):
             if item.rel not in existing:
-                db.add(ObsEntry(root_id=root_id, **_fields(rec)))
+                db.add(ObsEntry(root_id=root_id, added_at=time.time(), **_fields(rec)))
                 result.added += 1
                 continue
             entry = db.get(ObsEntry, (root_id, item.rel))

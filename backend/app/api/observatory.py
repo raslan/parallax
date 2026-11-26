@@ -299,11 +299,23 @@ def live_clips(body: ObsLiveClipsBody, db: Session = Depends(get_obs_db)):
 def read_folder(
     path: str = "",
     kind: Kind | None = None,
-    sort: Literal["name", "date", "size"] = "name",
+    sort: Literal["name", "extension", "size", "duration", "bitrate", "date", "added"] = "name",
+    dir: Literal["asc", "desc"] | None = None,
     root: RootId = None,
     db: Session = Depends(get_obs_db),
 ):
-    return cat.folder_view(db, scope_id(db, root), ud.normalize_rel(path), kind, sort)
+    """`dir` defaults to the key's natural direction: name and extension A to Z, everything else
+    largest, newest or longest first. A file with no value for the key stays last either way.
+    Folders sort by name in that direction for `name` and `extension`, and stay A to Z for the
+    other keys."""
+    return cat.folder_view(
+        db,
+        scope_id(db, root),
+        ud.normalize_rel(path),
+        kind,
+        sort,
+        None if dir is None else dir == "desc",
+    )
 
 
 @router.get("/search", response_model=ObsSearchResult, summary="Search folders and files by name")

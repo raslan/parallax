@@ -91,7 +91,7 @@ def _ensure_root(obs_db, path="/seed-root"):
         roots.add_root(obs_db, path)
 
 
-def _row(rel, kind="image", size=1, mtime=0.0, taken_at=None, missing=False, root_id=1):
+def _row(rel, kind="image", size=1, mtime=0.0, taken_at=None, missing=False, root_id=1, **extra):
     folder, _, name = rel.rpartition("/")
     return dict(
         root_id=root_id,
@@ -104,6 +104,7 @@ def _row(rel, kind="image", size=1, mtime=0.0, taken_at=None, missing=False, roo
         mtime=mtime,
         taken_at=taken_at,
         missing=missing,
+        **extra,
     )
 
 
@@ -366,6 +367,74 @@ def test_folder_sort_keys(obs):
     # date = takenAt ?? mtime, newest first: b.jpg (taken 500), a (400), c (200), gone (0)
     by_date = obs.get("/api/observatory/folder", params={**q, "sort": "date"}).json()
     assert _names(by_date["entries"]) == ["b.jpg", "a.mp4", "c.mp3", "gone.jpg"]
+
+
+def _sorted_names(obs, **params):
+    r = obs.get("/api/observatory/folder", params={"path": "m", **params})
+    assert r.status_code == 200
+    return _names(r.json()["entries"])
+
+
+def _media_folder(obs):
+    _seed(
+        obs.db,
+        _row("m/a.mp3", "audio", size=8000, mtime=1, duration=10.0, added_at=300.0),
+        _row("m/b.flac", "audio", size=8000, mtime=2, duration=20.0, added_at=100.0),
+        _row("m/c.jpg", "image", size=1, mtime=150.0),  # never probed for length, no added time
+        _row("m/d.mp4", "video", size=40000, mtime=4, duration=10.0, added_at=200.0),
+    )
+
+
+def test_folder_sort_by_extension_duration_bitrate_and_added(obs):
+    _media_folder(obs)
+    assert _sorted_names(obs, sort="extension") == ["b.flac", "c.jpg", "a.mp3", "d.mp4"]
+    # Longest first by default; a tie falls back to the natural name; no length sorts last.
+    assert _sorted_names(obs, sort="duration") == ["b.flac", "a.mp3", "d.mp4", "c.jpg"]
+    # Bitrate is size over length (bits per second): d 32000, a 6400, b 3200, none last.
+    assert _sorted_names(obs, sort="bitrate") == ["d.mp4", "a.mp3", "b.flac", "c.jpg"]
+    # Added is when the scan first saw the file (newest first); an old row falls back to its
+    # modified time: c.jpg (150) sits between d (200) and b (100).
+    assert _sorted_names(obs, sort="added") == ["a.mp3", "d.mp4", "c.jpg", "b.flac"]
+
+
+def test_folder_sort_direction_flips_and_keeps_missing_values_last(obs):
+    _media_folder(obs)
+    assert _sorted_names(obs) == ["a.mp3", "b.flac", "c.jpg", "d.mp4"]
+    assert _sorted_names(obs, dir="desc") == ["d.mp4", "c.jpg", "b.flac", "a.mp3"]
+    assert _sorted_names(obs, sort="size", dir="asc") == ["c.jpg", "a.mp3", "b.flac", "d.mp4"]
+    assert _sorted_names(obs, sort="extension", dir="desc") == [
+        "d.mp4",
+        "a.mp3",
+        "c.jpg",
+        "b.flac",
+    ]
+    # A file with no length or bitrate stays last whichever way the sort runs.
+    assert _sorted_names(obs, sort="duration", dir="asc") == ["a.mp3", "d.mp4", "b.flac", "c.jpg"]
+    assert _sorted_names(obs, sort="bitrate", dir="asc") == ["b.flac", "a.mp3", "d.mp4", "c.jpg"]
+
+
+def test_subfolders_follow_the_name_sort_direction(obs):
+    _seed(obs.db, "m/b/x.jpg", "m/a/x.jpg", "m/C/x.jpg", "m/a10/x.jpg", "m/a2/x.jpg")
+    q = {"path": "m"}
+
+    def folders(**params):
+        v = obs.get("/api/observatory/folder", params={**q, **params}).json()
+        return [f["name"] for f in v["subfolders"]]
+
+    assert folders() == ["a", "a2", "a10", "b", "C"]
+    assert folders(sort="name", dir="desc") == ["C", "b", "a10", "a2", "a"]
+    # Extension means nothing for a folder: it sorts by name, in the chosen direction.
+    assert folders(sort="extension", dir="desc") == ["C", "b", "a10", "a2", "a"]
+    # Every other key has no value for a folder, so folders stay A to Z whichever way it runs.
+    assert folders(sort="size") == ["a", "a2", "a10", "b", "C"]
+    assert folders(sort="duration", dir="asc") == ["a", "a2", "a10", "b", "C"]
+
+
+def test_folder_sort_rejects_an_unknown_key_or_direction(obs):
+    _media_folder(obs)
+    q = {"path": "m"}
+    assert obs.get("/api/observatory/folder", params={**q, "sort": "colour"}).status_code == 422
+    assert obs.get("/api/observatory/folder", params={**q, "dir": "sideways"}).status_code == 422
 
 
 def test_folder_kind_filter_and_missing_flag(obs):
