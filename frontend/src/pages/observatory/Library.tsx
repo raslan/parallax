@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { FolderOpen, Library as LibraryIcon } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
+import { AliasEditor } from "@/components/observatory/AliasEditor";
+import { CoverPicker } from "@/components/observatory/CoverPicker";
 import { EntryTile } from "@/components/observatory/EntryTile";
+import { FavoriteFolderTile } from "@/components/observatory/FavoriteFolderTile";
 import { FilterSheet } from "@/components/observatory/FilterSheet";
 import { FolderCard } from "@/components/observatory/FolderCard";
 import { FolderHero } from "@/components/observatory/FolderHero";
@@ -10,11 +13,16 @@ import { JustifiedRows } from "@/components/observatory/JustifiedRows";
 import { LibraryControls } from "@/components/observatory/LibraryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
+import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
 import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
+import { useFolderAlias } from "@/hooks/observatory/useFolderAlias";
+import { useFolderCover } from "@/hooks/observatory/useFolderCover";
+import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { useLibraryView } from "@/hooks/observatory/useLibraryView";
 import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
 import { useViewer } from "@/hooks/observatory/useViewer";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { entryAspect } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
 
@@ -30,17 +38,41 @@ function LoadingState() {
   );
 }
 
+const toRows = (list: ObsEntry[]) =>
+  list.map((entry) => ({ id: entry.relPath, aspect: entryAspect(entry), entry }));
+
 export function Library() {
   const v = useLibraryView();
   const topRef = useScrollTopOnChange(v.path);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const desktop = useMediaQuery("(min-width: 768px)");
+  const [aliasOpen, setAliasOpen] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
   const { root, folder } = v;
-
-  const rows = useMemo(
-    () => v.entries.map((entry) => ({ id: entry.relPath, aspect: entryAspect(entry), entry })),
-    [v.entries],
+  const setFavorite = useSetFavorite();
+  const setAlias = useFolderAlias();
+  const setCover = useFolderCover();
+  const favoriteFolders = useFavoriteFolders(
+    useMemo(() => v.favoriteGroups.map((g) => g.relPath), [v.favoriteGroups]),
   );
+
+  const { mutate: mutateFavorite } = setFavorite;
+  const toggleFavorite = useCallback(
+    (e: ObsEntry) => mutateFavorite({ relPath: e.relPath, on: !e.favorite }),
+    [mutateFavorite],
+  );
+  // From a favorites view, a folder link means "show me that folder", not more favorites.
+  const { openFolder, setBrowse } = v;
+  const goToFolder = useCallback(
+    (relPath: string) => {
+      setBrowse("browse");
+      openFolder(relPath);
+    },
+    [openFolder, setBrowse],
+  );
+
+  const rows = useMemo(() => toRows(v.entries), [v.entries]);
+  const favoriteRows = useMemo(() => toRows(v.favoriteEntries), [v.favoriteEntries]);
 
   // What the viewer steps through, in display order; missing files are never openable.
   const viewable = useMemo(() => {
@@ -91,13 +123,6 @@ export function Library() {
   const coverPath =
     open.cover ?? all.find((e) => e.kind !== "audio" && !e.missing)?.relPath ?? null;
 
-  const tile = (e: ObsEntry) => (
-    <div key={e.relPath} className="aspect-4/3">
-      <EntryTile entry={e} onOpen={viewer.open} />
-    </div>
-  );
-  const grid = "grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2";
-
   return (
     <div ref={topRef} className={SHELL}>
       <FolderHero
@@ -105,6 +130,26 @@ export function Library() {
         breadcrumbs={breadcrumbs}
         coverPath={coverPath}
         onNavigate={v.openFolder}
+        onRename={() => setAliasOpen(true)}
+        onChooseCover={() => setCoverOpen(true)}
+        onReset={() => {
+          setAlias.mutate({ folder: open.relPath, name: null });
+          setCover.mutate({ folder: open.relPath, relPath: null });
+        }}
+      />
+      <AliasEditor
+        open={aliasOpen}
+        onOpenChange={setAliasOpen}
+        folderName={open.name}
+        alias={open.alias}
+        onSave={(name) => setAlias.mutate({ folder: open.relPath, name })}
+      />
+      <CoverPicker
+        open={coverOpen}
+        onOpenChange={setCoverOpen}
+        entries={all}
+        cover={open.cover}
+        onChoose={(relPath) => setCover.mutate({ folder: open.relPath, relPath })}
       />
       <LibraryControls
         browse={v.browse}
@@ -151,6 +196,7 @@ export function Library() {
                   entry={item.entry}
                   onOpen={viewer.open}
                   highlighted={item.id === focusId}
+                  onToggleFavorite={toggleFavorite}
                 />
               )}
             />
@@ -172,14 +218,37 @@ export function Library() {
       ) : v.favoriteEntries.length === 0 ? (
         <EmptyState size="sm" icon={FolderOpen} title="No favorites here yet" />
       ) : v.favoritesLayout === "all" ? (
-        <div className={grid}>{v.favoriteEntries.map(tile)}</div>
+        <JustifiedRows
+          items={favoriteRows}
+          rowHeight={180}
+          minHeight={110}
+          gap={8}
+          renderItem={(item) => {
+            const parent = parentOf(item.entry.relPath);
+            return (
+              <EntryTile
+                entry={item.entry}
+                onOpen={viewer.open}
+                onToggleFavorite={toggleFavorite}
+                folder={{
+                  label: folderLabel(parent, favoriteFolders),
+                  onOpen: () => goToFolder(parent),
+                }}
+              />
+            );
+          }}
+        />
       ) : (
-        v.favoriteGroups.map((g) => (
-          <section key={g.relPath} className="space-y-2">
-            <h2 className="text-sm text-muted-foreground">{g.relPath || "Library"}</h2>
-            <div className={grid}>{g.entries.map(tile)}</div>
-          </section>
-        ))
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
+          {v.favoriteGroups.map((g) => (
+            <FavoriteFolderTile
+              key={g.relPath}
+              label={folderLabel(g.relPath, favoriteFolders)}
+              entries={g.entries}
+              onOpen={() => goToFolder(g.relPath)}
+            />
+          ))}
+        </div>
       )}
       {viewer.index !== null && (
         <ViewerModal
@@ -187,6 +256,7 @@ export function Library() {
           index={viewer.index}
           onIndexChange={(i) => viewer.step(i - (viewer.index ?? i))}
           onClose={viewer.close}
+          onToggleFavorite={toggleFavorite}
         />
       )}
     </div>

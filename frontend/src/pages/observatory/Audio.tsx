@@ -10,7 +10,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAudioPeaks } from "@/hooks/observatory/useAudioPeaks";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
 import { useAudioView } from "@/hooks/observatory/useAudioView";
+import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
 import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
+import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
+import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ObsEntry, ObsFolder } from "@/types/observatory";
@@ -38,13 +41,30 @@ function PlayableRow({
   list,
   strip,
   highlighted,
+  folderLabel,
+  onOpenFolder,
 }: {
   entry: ObsEntry;
   list: ObsEntry[];
   strip: boolean;
   highlighted: boolean;
+  /** Set in the flat favorites list: names the folder the recording lives in. */
+  folderLabel?: string;
+  onOpenFolder: (relPath: string) => void;
 }) {
   const player = useAudioPlayer();
+  const { mutate: mutateFavorite } = useSetFavorite();
+  const onToggleFavorite = useCallback(
+    () => mutateFavorite({ relPath: entry.relPath, on: !entry.favorite }),
+    [mutateFavorite, entry.relPath, entry.favorite],
+  );
+  const folder = useMemo(
+    () =>
+      folderLabel === undefined
+        ? undefined
+        : { label: folderLabel, onOpen: () => onOpenFolder(parentOf(entry.relPath)) },
+    [folderLabel, onOpenFolder, entry.relPath],
+  );
   const peaks = useAudioPeaks(entry.missing || !strip ? null : entry.relPath);
   const current = player.current?.relPath === entry.relPath;
   const { toggle, playQueue } = player;
@@ -68,6 +88,8 @@ function PlayableRow({
     playing: current && player.playing,
     subscribe: player.subscribe,
     onPlay,
+    onToggleFavorite,
+    folder,
     highlighted,
   };
   // One component type for every state, so a row that starts playing keeps its focus and node.
@@ -81,11 +103,14 @@ function AudioList({
   onOpenFolder,
   strip,
   focusId,
+  folders,
 }: {
   subfolders: ObsFolder[];
   entries: ObsEntry[];
   onOpenFolder: (relPath: string) => void;
   strip: boolean;
+  /** Set in the flat favorites list: each row names its folder from here. */
+  folders?: Map<string, ObsFolder>;
   /** relPath of the recording a link asked to show: scrolled to and ringed. */
   focusId: string | null;
 }) {
@@ -110,6 +135,8 @@ function AudioList({
             list={entries}
             strip={strip}
             highlighted={row.entry.relPath === focusId}
+            folderLabel={folders && folderLabel(parentOf(row.entry.relPath), folders)}
+            onOpenFolder={onOpenFolder}
           />
         )
       }
@@ -126,6 +153,18 @@ export function Audio() {
   const shown = useMemo(
     () => (v.browse === "browse" ? (folder.data?.entries ?? []) : v.favoriteEntries),
     [v.browse, folder.data, v.favoriteEntries],
+  );
+  const favoriteFolders = useFavoriteFolders(
+    useMemo(() => v.favoriteGroups.map((g) => g.relPath), [v.favoriteGroups]),
+  );
+  // From a favorites view, a folder link means "show me that folder", not more favorites.
+  const { openFolder, setBrowse } = v;
+  const goToFolder = useCallback(
+    (relPath: string) => {
+      setBrowse("browse");
+      openFolder(relPath);
+    },
+    [openFolder, setBrowse],
   );
   const focusId = useFocusEntry(
     useMemo(() => shown.map((e) => ({ id: e.relPath })), [shown]),
@@ -205,6 +244,17 @@ export function Audio() {
           { id: "favorites", label: "Favorites" },
         ]}
       />
+      {v.browse === "favorites" && (
+        <PillSwitch
+          label="Favorites layout"
+          value={v.favoritesLayout}
+          onChange={v.setFavoritesLayout}
+          options={[
+            { id: "folders", label: "By folder" },
+            { id: "all", label: "All" },
+          ]}
+        />
+      )}
 
       {v.browse === "browse" ? (
         subfolders.length === 0 && entries.length === 0 ? (
@@ -224,14 +274,39 @@ export function Audio() {
         <QueryError error={v.favorites.error} onRetry={() => v.favorites.refetch()} />
       ) : v.favoriteEntries.length === 0 ? (
         <EmptyState size="sm" icon={Music} title="No favorite recordings yet" />
-      ) : (
+      ) : v.favoritesLayout === "all" ? (
         <AudioList
           subfolders={NO_FOLDERS}
           entries={v.favoriteEntries}
-          onOpenFolder={v.openFolder}
+          onOpenFolder={goToFolder}
           strip={strip}
           focusId={focusId}
+          folders={favoriteFolders}
         />
+      ) : (
+        <div>
+          {v.favoriteGroups.map((g) => {
+            const count = g.entries.length;
+            const known = favoriteFolders.get(g.relPath);
+            return (
+              <AudioFolderRow
+                key={g.relPath}
+                folder={
+                  known ?? {
+                    relPath: g.relPath,
+                    name: folderLabel(g.relPath, favoriteFolders),
+                    alias: null,
+                    cover: null,
+                    color: null,
+                    counts: { video: 0, image: 0, audio: count, folders: 0 },
+                  }
+                }
+                detail={`${count} ${count === 1 ? "favorite" : "favorites"}`}
+                onOpen={goToFolder}
+              />
+            );
+          })}
+        </div>
       )}
     </div>
   );

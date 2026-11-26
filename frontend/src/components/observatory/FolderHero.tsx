@@ -1,4 +1,12 @@
+import { MoreHorizontal } from "lucide-react";
 import { Link } from "react-router";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { coverColor, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import type { ObsBreadcrumb, ObsFolder } from "@/types/observatory";
 
@@ -10,6 +18,9 @@ export function FolderHero({
   breadcrumbs,
   coverPath,
   onNavigate,
+  onRename,
+  onChooseCover,
+  onReset,
 }: {
   folder: ObsFolder;
   /** Ancestors first; the last one is the folder itself and is not shown as a crumb. */
@@ -17,6 +28,10 @@ export function FolderHero({
   /** relPath of the entry shown as the cover, null when the folder has nothing to show. */
   coverPath: string | null;
   onNavigate: (relPath: string) => void;
+  /** Menu actions: a display name, the cover, and clearing both. None touches a file. */
+  onRename: () => void;
+  onChooseCover: () => void;
+  onReset: () => void;
 }) {
   const { video, image, audio, folders } = folder.counts;
   const counts = [
@@ -30,6 +45,7 @@ export function FolderHero({
   return (
     <section
       className="relative isolate overflow-hidden rounded-(--ob-radius-card)"
+      data-cover={coverPath ?? undefined}
       style={{
         ...(cover ? ({ "--ob-cover": cover } as React.CSSProperties) : {}),
         background: tintFor(coverPath ?? folder.relPath),
@@ -38,6 +54,20 @@ export function FolderHero({
     >
       {src && <img src={src} alt="" className="absolute inset-0 -z-10 size-full object-cover" />}
       <div className="absolute inset-0 -z-10" style={{ backgroundImage: "var(--ob-scrim)" }} />
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label="Folder options"
+          className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-black/40 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <MoreHorizontal className="size-4" aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onChooseCover}>Choose cover</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={onReset}>Reset</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <div className="flex min-h-48 flex-col justify-end gap-1 px-5 pb-5 pt-16 text-white">
         {breadcrumbs.length > 1 && (
           <nav aria-label="Breadcrumb" className="flex flex-wrap gap-x-1 text-xs opacity-80">

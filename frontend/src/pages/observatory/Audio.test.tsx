@@ -190,10 +190,11 @@ describe("Audio page", () => {
     /** Unmount and remount the list, as scrolling away and back (or another view) does. */
     async function remountList() {
       fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+      fireEvent.click(screen.getByRole("radio", { name: "All" }));
       await screen.findByRole("button", { name: "Play rain on tin roof.flac" });
       expect(document.querySelector(`[data-ob-audio="${FOREST}"]`)).toBeNull();
       fireEvent.click(screen.getByRole("radio", { name: "Browse" }));
-      await screen.findByRole("button", { name: /forest at dawn/ });
+      await screen.findByRole("button", { name: /(Play|Pause) forest at dawn/ });
     }
 
     it("a paused current row that remounts still shows the playhead", async () => {
@@ -258,8 +259,44 @@ describe("Audio page", () => {
   it("the Favorites view lists only favorite recordings", async () => {
     renderAt(FIELD);
     fireEvent.click(await screen.findByRole("radio", { name: "Favorites" }));
+    fireEvent.click(
+      within(await screen.findByRole("radiogroup", { name: "Favorites layout" })).getByRole(
+        "radio",
+        { name: "All" },
+      ),
+    );
     expect(await screen.findByRole("button", { name: "Play rain on tin roof.flac" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Play forest at dawn.wav" })).toBeNull();
+  });
+
+  it("the star toggles the favorite without playing or opening anything", async () => {
+    const engine = renderAt(FIELD);
+    const star = await screen.findByRole("button", { name: "Favorite forest at dawn.wav" });
+    expect(star.getAttribute("aria-pressed")).toBe("false");
+    star.focus();
+    fireEvent.keyDown(star, { key: " " });
+    fireEvent.click(star);
+    await waitFor(() => expect(star.getAttribute("aria-pressed")).toBe("true"));
+    expect(engine.currentPath).toBeNull();
+    fireEvent.click(star);
+    await waitFor(() => expect(star.getAttribute("aria-pressed")).toBe("false"));
+  });
+
+  it("Favorites By folder lists folders with counts, All names the folder on each row", async () => {
+    renderAt(FIELD);
+    fireEvent.click(await screen.findByRole("radio", { name: "Favorites" }));
+    const row = await screen.findByRole("button", { name: /Field recordings/ });
+    expect(within(row).getByText("1 favorite")).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Favorites layout" })).getByRole("radio", {
+        name: "All",
+      }),
+    );
+    const label = await screen.findByRole("button", { name: "Open folder Field recordings" });
+    expect(label.className).toContain("touch:opacity-100");
+    fireEvent.click(label);
+    expect(await screen.findByRole("heading", { name: "Field recordings" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Browse" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("explains an empty folder", async () => {

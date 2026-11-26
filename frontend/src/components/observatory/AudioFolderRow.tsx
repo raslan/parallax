@@ -7,9 +7,12 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function AudioFolderRow({
   folder,
   onOpen,
+  detail,
 }: {
   folder: ObsFolder;
   onOpen: (relPath: string) => void;
+  /** Replaces the counts, e.g. "3 favorites". */
+  detail?: string;
 }) {
   const { audio, folders } = folder.counts;
   const parts = [
@@ -24,7 +27,7 @@ export function AudioFolderRow({
     >
       <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1 truncate text-sm">{folder.alias ?? folder.name}</span>
-      <span className="shrink-0 text-xs text-muted-foreground">{parts.join(", ")}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{detail ?? parts.join(", ")}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" aria-hidden />
     </button>
   );

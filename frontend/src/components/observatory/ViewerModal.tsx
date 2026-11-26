@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
+import { FavoriteStar } from "@/components/observatory/FavoriteStar";
 import { Filmstrip } from "@/components/observatory/Filmstrip";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 import { useVideoSource } from "@/hooks/useVideoSource";
@@ -66,6 +67,8 @@ export function ViewerModal(props: {
   index: number;
   onIndexChange: (index: number) => void;
   onClose: () => void;
+  /** Adds the favorite star to the header. */
+  onToggleFavorite?: (entry: ObsEntry) => void;
 }) {
   const entry = props.entries[props.index];
   return entry ? <ViewerBody {...props} entry={entry} /> : null;
@@ -77,12 +80,14 @@ function ViewerBody({
   entry,
   onIndexChange,
   onClose,
+  onToggleFavorite,
 }: {
   entries: ObsEntry[];
   index: number;
   entry: ObsEntry;
   onIndexChange: (index: number) => void;
   onClose: () => void;
+  onToggleFavorite?: (entry: ObsEntry) => void;
 }) {
   const { claim, registerPause } = useMediaFocus();
   const dialog = useRef<HTMLDivElement>(null);
@@ -212,14 +217,24 @@ function ViewerBody({
         <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
           {entry.name}
         </p>
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close viewer"
-          className="shrink-0 text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="h-5 w-5" />
-        </button>
+        <div className="flex shrink-0 items-center gap-3">
+          {onToggleFavorite && (
+            <FavoriteStar
+              favorite={entry.favorite}
+              label={entry.name}
+              onToggle={() => onToggleFavorite(entry)}
+              className="text-white"
+            />
+          )}
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close viewer"
+            className="text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       <div className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-14">

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { libraryFields } from "@/lib/observatoryFields";
+import { groupByFolder } from "@/lib/observatoryGroups";
 import type {
   FavoritesLayout,
   LibraryBrowse,
@@ -12,8 +13,6 @@ import type {
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
 import { useObservatoryFolder } from "./useObservatoryFolder";
 import { useObservatoryRoot } from "./useObservatoryRoot";
-
-const parentOf = (relPath: string) => relPath.slice(0, Math.max(0, relPath.lastIndexOf("/")));
 
 /**
  * The Library page's state: the open folder and open entry live in the URL (`?path=`,
@@ -44,19 +43,7 @@ export function useLibraryView() {
     () => favorites.data?.filter(visible) ?? [],
     [favorites.data, visible],
   );
-  const favoriteGroups = useMemo(() => {
-    const groups = new Map<string, ObsEntry[]>();
-    for (const e of favoriteEntries) {
-      const key = parentOf(e.relPath);
-      groups.set(key, [...(groups.get(key) ?? []), e]);
-    }
-    return [...groups]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([relPath, list]) => ({
-        relPath,
-        entries: list,
-      }));
-  }, [favoriteEntries]);
+  const favoriteGroups = useMemo(() => groupByFolder(favoriteEntries), [favoriteEntries]);
 
   const openFolder = useCallback(
     (relPath: string) => {

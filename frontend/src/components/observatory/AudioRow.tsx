@@ -1,15 +1,16 @@
 import { memo } from "react";
-import { Pause, Play, Star } from "lucide-react";
+import { Folder, Pause, Play } from "lucide-react";
 import { formatDuration } from "@/lib/format";
 import type { Sink } from "@/lib/audio/engine";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
+import { FavoriteStar } from "./FavoriteStar";
 import { Waveform } from "./Waveform";
 
 /**
  * One recording: play button and name, a waveform strip, its length and the favorite star.
  * The strip shows progress only on the current row. A missing file stays listed, dimmed and
- * not playable. The star only shows the flag for now; toggling arrives with the favorites work.
+ * not playable but can still be un-starred.
  */
 export const AudioRow = memo(function AudioRow({
   entry,
@@ -19,8 +20,14 @@ export const AudioRow = memo(function AudioRow({
   playing,
   subscribe,
   onPlay,
+  onToggleFavorite,
+  folder,
   highlighted = false,
 }: {
+  /** Star or un-star this recording. */
+  onToggleFavorite: () => void;
+  /** Adds a label with the folder this recording lives in, which opens that folder. */
+  folder?: { label: string; onOpen: () => void };
   /** Ring the row for a moment: a link just took the visitor to this file. */
   highlighted?: boolean;
   entry: ObsEntry;
@@ -42,7 +49,7 @@ export const AudioRow = memo(function AudioRow({
       data-ob-audio={entry.relPath}
       data-highlighted={highlighted || undefined}
       className={cn(
-        "relative flex h-14 animate-ob-rise items-center gap-3 rounded-xl px-3 py-2 sm:gap-4",
+        "group/row relative flex h-14 animate-ob-rise items-center gap-3 rounded-xl px-3 py-2 sm:gap-4",
         active && "bg-foreground/5",
         entry.missing && "opacity-40",
       )}
@@ -81,13 +88,22 @@ export const AudioRow = memo(function AudioRow({
       <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
         {formatDuration(entry.duration)}
       </span>
-      <Star
-        aria-label={entry.favorite ? "Favorite" : undefined}
-        aria-hidden={entry.favorite ? undefined : true}
-        className={cn(
-          "size-4 shrink-0",
-          entry.favorite ? "fill-primary text-primary" : "text-muted-foreground/40",
-        )}
+      {folder && (
+        <button
+          type="button"
+          aria-label={`Open folder ${folder.label}`}
+          onClick={folder.onOpen}
+          className="flex max-w-32 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100"
+        >
+          <Folder className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">{folder.label}</span>
+        </button>
+      )}
+      <FavoriteStar
+        favorite={entry.favorite}
+        label={entry.name}
+        onToggle={onToggleFavorite}
+        className={entry.favorite ? undefined : "text-muted-foreground/60"}
       />
       {highlighted && (
         <span

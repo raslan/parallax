@@ -134,7 +134,7 @@ describe("Library page", () => {
     renderAt("/observatory?path=Family");
     const tile = await screen.findByRole("button", { name: "missing-birthday-toast.mp4" });
     expect(tile.getAttribute("aria-disabled")).toBe("true");
-    expect(tile.className).toContain("opacity-40");
+    expect(tile.parentElement?.className).toContain("opacity-40");
     const ok = screen.getByRole("button", { name: "Birthday party.mp4" });
     expect(ok.getAttribute("aria-disabled")).toBeNull();
   });
@@ -175,13 +175,12 @@ describe("Library page", () => {
     renderAt("/observatory");
     await screen.findByRole("heading", { name: "Library" });
     fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
-    const family = await screen.findByRole("heading", { name: "Family" });
-    expect(family).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Travel/Japan 2023" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "ramen.jpg" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Family/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Japan 2023/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "ramen.jpg" })).toBeNull();
     const layout = within(screen.getByRole("radiogroup", { name: "Favorites layout" }));
     fireEvent.click(layout.getByRole("radio", { name: "All" }));
-    expect(screen.queryByRole("heading", { name: "Family" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Family/ })).toBeNull();
     expect(screen.getByRole("button", { name: "ramen.jpg" })).toBeTruthy();
   });
 
