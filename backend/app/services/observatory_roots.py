@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.observatory import ObsEntry, ObsPeaks, ObsRoot
+from app.models.observatory import ObsEntry, ObsFolderColor, ObsPeaks, ObsRoot
 from app.services.common import now
 
 NO_ROOT = 0  # scope id used when no root exists yet: nothing is ever stored under it
@@ -111,6 +111,7 @@ def reset_catalogue(db: Session, root_id: int, new_path: str | None = None) -> N
         check_free(db, real, ignore_id=root_id)
     db.execute(delete(ObsEntry).where(ObsEntry.root_id == root_id))
     db.execute(delete(ObsPeaks).where(ObsPeaks.root_id == root_id))
+    db.execute(delete(ObsFolderColor).where(ObsFolderColor.root_id == root_id))
     root.last_scan_at = None
     root.last_scan_status = None
     if real is not None:

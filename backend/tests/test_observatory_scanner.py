@@ -426,6 +426,26 @@ def test_scan_job_completes_and_records_meta_only_on_ok(job_env, obs_db, tmp_pat
     assert [e.missing for e in obs_db.query(ObsEntry)] == [False]
 
 
+def test_scan_job_fills_folder_colours_and_survives_a_failure(
+    job_env, obs_db, tmp_path, monkeypatch
+):
+    root = str(tmp_path / "r")
+    _write(root, "a.mp4")
+    rid = _rid(obs_db, root)
+    seen = []
+    monkeypatch.setattr(scan_job, "fill_colors", lambda db, r, cancel: seen.append(r) or 0)
+    scan_job.run_scan_job(_new_job(job_env, rid), rid, root)
+    assert seen == [rid]
+
+    def boom(*a):
+        raise RuntimeError("colour trouble")
+
+    monkeypatch.setattr(scan_job, "fill_colors", boom)
+    jid = _new_job(job_env, rid)
+    scan_job.run_scan_job(jid, rid, root)
+    assert _state(job_env, jid)[0] == JobStatus.COMPLETED  # a bonus step never fails the scan
+
+
 def test_scan_job_cancelled_before_it_starts_the_work(job_env, obs_db, tmp_path):
     from app.services.common import request_cancel
 

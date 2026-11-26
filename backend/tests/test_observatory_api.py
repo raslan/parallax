@@ -283,8 +283,8 @@ def test_root_view_lists_folders_and_entries(obs):
         "relPath": "",
         "name": "Library",
         "alias": None,
-        "cover": None,
-        "color": None,
+        "cover": "top.jpg",  # automatic: the folder's own first photo
+        "color": None,  # nothing on disk here to take a colour from
         "counts": {"video": 0, "image": 1, "audio": 0, "folders": 2},
     }
     assert v["breadcrumbs"] == [{"relPath": "", "name": "Library"}]
@@ -632,7 +632,7 @@ def test_favorite_folders_use_a_constant_number_of_queries(obs):
     finally:
         event.remove(engine, "before_cursor_execute", tick)
     assert len(r.json()) == 50
-    assert len(count) <= 6
+    assert len(count) <= 8  # constant: the auto covers and their colours are two more queries
 
 
 def test_user_data_survives_a_rescan(obs, tmp_path):
@@ -698,7 +698,7 @@ def test_cover_set_and_clear(obs):
     video = obs.put("/api/observatory/covers", json={"folder": "trips", "path": "trips/a.mp4"})
     assert video.json()["cover"] == "trips/a.mp4"
     cleared = obs.put("/api/observatory/covers", json={"folder": "trips", "path": None})
-    assert cleared.json()["cover"] is None
+    assert cleared.json()["cover"] == "trips/b.jpg"  # back to automatic: the first photo
     assert obs.db.query(ObsFolderCover).count() == 0
 
 
@@ -860,7 +860,8 @@ def test_two_roots_keep_their_catalogues_favorites_names_and_covers_apart(two):
     one, other = view(1), view(2)
     assert one["entries"][0]["favorite"] is True and other["entries"][0]["favorite"] is False
     assert one["folder"]["alias"] == "Trip" and other["folder"]["alias"] is None
-    assert one["folder"]["cover"] == "2023/Japan/x.jpg" and other["folder"]["cover"] is None
+    assert one["folder"]["cover"] == "2023/Japan/x.jpg"
+    assert two.db.query(ObsFolderCover).filter_by(root_id=2).count() == 0
     fav = two.get("/api/observatory/favorites", params={"root": 1}).json()
     assert [e["relPath"] for e in fav] == ["2023/Japan/x.jpg"]
     assert two.get("/api/observatory/favorites", params={"root": 2}).json() == []

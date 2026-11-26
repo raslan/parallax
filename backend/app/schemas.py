@@ -762,8 +762,15 @@ class ObsFolderOut(ObsModel):
     rel_path: str
     name: str
     alias: str | None = None
-    cover: str | None = None
-    color: str | None = None
+    cover: str | None = Field(
+        default=None,
+        description="The cover you chose, else the folder's first photo or video (null if none).",
+    )
+    color: str | None = Field(
+        default=None,
+        description="The cover's dominant colour as #rrggbb, or null when not known yet or the "
+        "image cannot be read.",
+    )
     counts: ObsCounts = Field(description="Direct children only.")
 
 

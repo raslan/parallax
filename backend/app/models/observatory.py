@@ -118,6 +118,22 @@ class ObsFolderCover(ObsBase):
     color: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
+class ObsFolderColor(ObsBase):
+    """Derived: the dominant colour of a folder's automatic cover (`observatory_cover.py`).
+    `src_sig` is the cover entry's `size:mtime` when computed; a different one is stale. A null
+    `color` means the image could not be read (kept so it is not decoded again)."""
+
+    __tablename__ = "obs_folder_color"
+
+    root_id: Mapped[int] = mapped_column(
+        ForeignKey("obs_root.id", ondelete="CASCADE"), primary_key=True
+    )
+    folder: Mapped[str] = mapped_column(Text, primary_key=True)
+    cover_rel_path: Mapped[str] = mapped_column(Text, nullable=False)
+    color: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    src_sig: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class ObsPeaks(ObsBase):
     """Derived: waveform peaks for an audio file; `failed` stops retrying an undecodable one."""
 

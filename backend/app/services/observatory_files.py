@@ -166,6 +166,20 @@ def _render_image(src: str, out: str, size: int) -> bool:
 def thumbnail(served: Served, size: int) -> tuple[bytes, str] | None:
     """(WebP bytes, etag) for an image or video, or None when the file cannot be decoded (a
     `.failed` marker is then written and the caller serves the placeholder). Blocking."""
+    made = thumbnail_file(served, size)
+    if made is None:
+        return None
+    path, key = made
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(), f'"{key}"'
+    except OSError:
+        return None
+
+
+def thumbnail_file(served: Served, size: int) -> tuple[str, str] | None:
+    """(cached WebP path, cache key) for an image or video, generating it when missing; None
+    when it cannot be decoded. The one place thumbnails are made. Blocking."""
     if served.kind == "audio":
         raise NotServable("Audio has no thumbnail; the UI draws a waveform instead")
     key = cache_key(served.root_id, served.rel, size, served.mtime_ns)
@@ -206,9 +220,6 @@ def thumbnail(served: Served, size: int) -> tuple[bytes, str] | None:
             lock=lambda: _LOCKS[int(key, 16) % len(_LOCKS)],
             failed_path=failed,
         )
-        if path is None:
-            return None
-        with open(path, "rb") as fh:
-            return fh.read(), f'"{key}"'
+        return None if path is None else (path, key)
     except OSError:
         return None

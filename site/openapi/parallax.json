@@ -11798,7 +11798,8 @@
                 "type": "null"
               }
             ],
-            "title": "Cover"
+            "title": "Cover",
+            "description": "The cover you chose, else the folder's first photo or video (null if none)."
           },
           "color": {
             "anyOf": [
@@ -11809,7 +11810,8 @@
                 "type": "null"
               }
             ],
-            "title": "Color"
+            "title": "Color",
+            "description": "The cover's dominant colour as #rrggbb, or null when not known yet or the image cannot be read."
           },
           "counts": {
             "$ref": "#/components/schemas/ObsCounts",

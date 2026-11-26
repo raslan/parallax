@@ -16,6 +16,7 @@ from app.models.job import Job, JobStatus, JobType
 from app.models.observatory import ObsRoot
 from app.observatory_db import ObsSession
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
+from app.services.observatory_cover import fill_colors
 from app.services.observatory_live import refresh_root as refresh_live
 from app.services.observatory_roots import record_scan
 from app.services.observatory_scanner import scan_root
@@ -135,6 +136,11 @@ def run_scan_job(job_id: int, root_id: int, path: str) -> None:
                 refresh_live(obs, root_id, lambda: should_cancel(job_id))
             except Exception:  # noqa: BLE001
                 logger.exception("Observatory Live Photo pairing failed")
+                obs.rollback()
+            try:  # so is the folder colour (bounded per scan; a bad image never aborts it)
+                fill_colors(obs, root_id, lambda: should_cancel(job_id))
+            except Exception:  # noqa: BLE001
+                logger.exception("Observatory folder colours failed")
                 obs.rollback()
             record_scan(obs, root_id, "ok", ok=True)
             job.status = JobStatus.COMPLETED
