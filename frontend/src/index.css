@@ -232,7 +232,7 @@
   /* Phone bottom bar height (without the safe-area inset) and the dock that floats above it:
      the bar, the dock's offset and the page's bottom padding all derive from these. */
   --ob-bar-h: 3.5rem;
-  --ob-dock-h: 7.75rem;
+  --ob-dock-h: 8.5rem;
   /* Darkens the bottom of a thumbnail so text over it stays readable. */
   --ob-scrim: linear-gradient(0deg, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0) 60%);
   /* Elevation: a soft coloured halo instead of a hard shadow. */

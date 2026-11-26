@@ -111,6 +111,16 @@ describe("Audio page", () => {
     expect(screen.getByRole("button", { name: "Play forest at dawn.wav" })).toBeTruthy();
   });
 
+  it("without the strip the name button is the row's only flexible child, so phone names are not halved", async () => {
+    renderAt(FIELD);
+    const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+    const row = play.closest("[data-ob-audio]") as HTMLElement;
+    const spacers = [...row.children].filter(
+      (c) => c.tagName === "DIV" && c.className.includes("flex-1") && c.children.length === 0,
+    );
+    expect(spacers).toHaveLength(0);
+  });
+
   it("highlights the ?focus= recording, then drops the param", async () => {
     renderAt(`${FIELD}&focus=Audio%2FField%20recordings%2Fforest%20at%20dawn.wav`);
     const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });

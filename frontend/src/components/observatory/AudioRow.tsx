@@ -72,7 +72,8 @@ export const AudioRow = memo(function AudioRow({
           {entry.missing && <span className="block text-2xs text-muted-foreground">Missing</span>}
         </span>
       </button>
-      {strip ? (
+      {/* Without the strip the name button (flex-1) takes all the room: a spacer would halve it. */}
+      {strip && (
         <div className="min-w-0 flex-1">
           <Waveform
             peaks={entry.missing ? null : peaks}
@@ -82,8 +83,6 @@ export const AudioRow = memo(function AudioRow({
             bars={80}
           />
         </div>
-      ) : (
-        <div className="flex-1" />
       )}
       <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
         {formatDuration(entry.duration)}

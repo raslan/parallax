@@ -32,6 +32,11 @@ describe("Observatory shell tokens", () => {
     expect(shell).toContain(`${token}:`);
   });
 
+  it("reserves room for the dock's tallest state (waveform, title, error line, controls: 135.5px)", () => {
+    const rem = Number(/--ob-dock-h:\s*([\d.]+)rem/.exec(shell)?.[1]);
+    expect(rem * 16).toBeGreaterThanOrEqual(136);
+  });
+
   it("uses no hex colour literal inside the shell block", () => {
     expect(shell).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
