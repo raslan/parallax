@@ -33,3 +33,24 @@ describe("ScanStatus", () => {
     }
   });
 });
+
+describe("ScanStatus unavailable", () => {
+  it("names when the data was last updated", () => {
+    vi.useFakeTimers({ now: new Date("2026-11-26T12:21:00Z"), toFake: ["Date"] });
+    try {
+      render(
+        <ScanStatus
+          state={{ lastScanAt: "2026-11-26T10:21:00", lastScanStatus: "unavailable" }}
+          scanning={false}
+          progress={null}
+          rescanPending={false}
+          onRescan={noop}
+          onChooseFolder={noop}
+        />,
+      );
+      expect(screen.getByRole("alert").textContent).toMatch(/last updated 2 hours ago/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { errorCode, errorDetail } from "@/lib/api/client";
 
+const DESCRIPTION_ID = "ob-root-picker-description";
+
 /**
  * Choose the folder Observatory reads. Step one browses the server's folders; when the server
  * says a change needs a yes (`needs_confirm`), step two explains what is kept and asks. Any
@@ -36,7 +38,12 @@ export function RootPicker({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent role="dialog" aria-label="Choose media folder" className="max-w-md">
+      <DialogContent
+        role="dialog"
+        aria-label="Choose media folder"
+        aria-describedby={DESCRIPTION_ID}
+        className="max-w-md"
+      >
         {/* Mounted only while open, so the chosen path starts fresh each time. */}
         <PickerBody
           current={current}
@@ -64,14 +71,18 @@ function PickerBody({
   onCancel: () => void;
 }) {
   const [path, setPath] = useState<string | null>(null);
-  const confirming = path !== null && error != null && errorCode(error) === "needs_confirm";
+  // Confirm was sent: the failed first try is cleared while it runs, so keep this step steady.
+  const [confirmSent, setConfirmSent] = useState(false);
+  const confirming =
+    path !== null &&
+    ((error != null && errorCode(error) === "needs_confirm") || (confirmSent && pending));
 
   if (confirming) {
     return (
       <>
         <DialogHeader>
           <DialogTitle>Switch to this folder?</DialogTitle>
-          <p className="text-sm text-muted-foreground">
+          <p id={DESCRIPTION_ID} className="text-sm text-muted-foreground">
             This replaces the file list for the new folder. Your favorites, names and covers are
             kept; anything not found in the new folder shows as missing.
           </p>
@@ -83,7 +94,13 @@ function PickerBody({
           <Button variant="ghost" onClick={onCancel} disabled={pending}>
             Cancel
           </Button>
-          <Button onClick={() => onSubmit(path, true)} disabled={pending}>
+          <Button
+            onClick={() => {
+              setConfirmSent(true);
+              onSubmit(path, true);
+            }}
+            disabled={pending}
+          >
             {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Confirm
           </Button>
@@ -96,18 +113,22 @@ function PickerBody({
     <>
       <DialogHeader>
         <DialogTitle>Choose your media folder</DialogTitle>
-        <p className="text-sm text-muted-foreground">
+        <p id={DESCRIPTION_ID} className="text-sm text-muted-foreground">
           Observatory only reads this folder. It never changes your files.
           {current ? ` Now using ${current}.` : ""}
         </p>
       </DialogHeader>
-      <DirPicker
-        onSelect={(chosen) => {
-          setPath(chosen);
-          onSubmit(chosen);
-        }}
-        onClose={onCancel}
-      />
+      {/* A disabled fieldset disables every control inside while the choice is being sent. */}
+      <fieldset disabled={pending} className="min-w-0">
+        <DirPicker
+          initialPath={current ?? undefined}
+          onSelect={(chosen) => {
+            setPath(chosen);
+            onSubmit(chosen);
+          }}
+          onClose={onCancel}
+        />
+      </fieldset>
       {pending && (
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Starting the scan...

@@ -1,4 +1,4 @@
-import { Loader2, RefreshCw, TriangleAlert } from "lucide-react";
+import { FolderCog, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatRelative, parseServerDate } from "@/lib/format";
@@ -58,22 +58,35 @@ export function ScanStatus({
         ) : (
           <span />
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 shrink-0 gap-1.5 px-2 text-xs"
-          onClick={onRescan}
-          disabled={busy}
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Rescan
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 px-2 text-xs"
+            onClick={onChooseFolder}
+            disabled={scanning}
+          >
+            <FolderCog className="h-3.5 w-3.5" />
+            Change folder
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 px-2 text-xs"
+            onClick={onRescan}
+            disabled={busy}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Rescan
+          </Button>
+        </div>
       </div>
       {lastScanStatus === "unavailable" && !scanning && (
         <Alert>
           <TriangleAlert className="h-4 w-4" />
           <div>
-            Observatory can't reach your folder right now. Showing what it knew from the last scan.
+            Observatory can't reach your folder right now. Showing what it knew from the last scan
+            {lastScanAt ? ` (last updated ${formatRelative(parseServerDate(lastScanAt))})` : ""}.
           </div>
         </Alert>
       )}

@@ -205,3 +205,70 @@ describe("scan status", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("500: boom"));
   });
 });
+
+describe("changing the folder", () => {
+  it("Change folder opens the picker at the current folder and the confirm flow works", async () => {
+    const browse = vi
+      .spyOn(api, "fsBrowse")
+      .mockResolvedValue({ path: "/media/observatory", dirs: [], parent: "/media" });
+    vi.spyOn(observatoryApi, "root").mockResolvedValue(state());
+    let finish: (v: Awaited<ReturnType<typeof observatoryApi.setRoot>>) => void = () => {};
+    const setRoot = vi
+      .spyOn(observatoryApi, "setRoot")
+      .mockRejectedValueOnce(new Error('409: {"detail":"Needs a yes","code":"needs_confirm"}'))
+      .mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+
+    renderLibrary();
+    fireEvent.click(await screen.findByRole("button", { name: "Change folder" }));
+    expect(await screen.findByText(/Now using \/media\/observatory/)).toBeTruthy();
+    expect(browse).toHaveBeenCalledWith("/media/observatory");
+
+    fireEvent.click(await screen.findByRole("button", { name: /Select "observatory"/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(setRoot).toHaveBeenLastCalledWith("/media/observatory", true));
+    // While the confirmed request runs the dialog stays on the confirm step.
+    expect(screen.getByText(/Your favorites, names and covers are kept/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Confirm" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    finish({ ...state(), jobId: null });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull());
+  });
+
+  it("disables the folder choice while it is being sent", async () => {
+    browsePicker();
+    vi.spyOn(observatoryApi, "root").mockResolvedValue(NO_ROOT);
+    vi.spyOn(observatoryApi, "setRoot").mockImplementation(() => new Promise(() => {}));
+    renderLibrary();
+    await chooseFolder();
+    await waitFor(() =>
+      // A button inside a disabled fieldset is disabled without its own attribute.
+      expect(screen.getByRole("button", { name: /Select "media"/ }).matches(":disabled")).toBe(
+        true,
+      ),
+    );
+  });
+});
+
+describe("a finished job", () => {
+  it("refreshes every Observatory view", async () => {
+    vi.spyOn(observatoryApi, "root").mockResolvedValue(state());
+    vi.spyOn(api, "getJobs").mockResolvedValue([]);
+    vi.spyOn(api, "getJob").mockResolvedValue({
+      id: 1,
+      type: "observatory_scan",
+      status: "completed",
+      progress: 100,
+    } as Job);
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    renderLibrary();
+    fireEvent.click(await screen.findByRole("button", { name: "Rescan" }));
+    await waitFor(() =>
+      expect(
+        invalidate.mock.calls.some(
+          ([filter]) => JSON.stringify(filter?.queryKey) === '["observatory"]' && filter?.predicate,
+        ),
+      ).toBe(true),
+    );
+  });
+});

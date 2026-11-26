@@ -17,7 +17,8 @@ import { useObservatoryRoot } from "./useObservatoryRoot";
 export function useObservatoryScan() {
   const qc = useQueryClient();
   const root = useObservatoryRoot();
-  const job = useJobPoll();
+  // A job that ends (even a scan too short for the root poll to see) refreshes the views.
+  const job = useJobPoll({ onTerminal: () => void invalidateObservatory(qc) });
   const { start } = job;
   const scanning = root.data?.scanActive ?? false;
 
