@@ -1,6 +1,7 @@
 """Observatory catalogue and user-data routes. A private observatory database and tmp media
 trees only; the scan queue is faked, so nothing here touches the real data directory."""
 
+import threading
 import time
 
 import pytest
@@ -12,8 +13,11 @@ from app.main import app
 from app.models.job import Job, JobStatus, JobType
 from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
 from app.observatory_db import get_obs_db
+from app.services import observatory_catalogue as cat
 from app.services import observatory_meta as meta
+from app.services import observatory_scan_job as scan_job
 from app.services import observatory_scanner as sc
+from app.services.observatory_keys import name_key
 
 NEVER = lambda: False  # noqa: E731
 
@@ -33,8 +37,13 @@ def obs(client, obs_db, monkeypatch):
     app.dependency_overrides[get_obs_db] = override
     queued = []
 
+    loop_threads = []
+
     async def fake_enqueue(job_id, fn, *args):
+        loop_threads.append(threading.get_ident())  # the enqueue runs on the event loop
         queued.append((job_id, fn, args))
+
+    client.loop_threads = loop_threads
 
     from app import queue as job_queue
 
@@ -76,6 +85,7 @@ def _row(rel, kind="image", size=1, mtime=0.0, taken_at=None, missing=False):
         rel_path=rel,
         folder=folder,
         name=name,
+        name_key=name_key(name),
         kind=kind,
         size=size,
         mtime=mtime,
@@ -139,6 +149,7 @@ def test_a_new_root_needs_confirm_when_user_data_exists(obs, tmp_path):
     r = obs.put("/api/observatory/root", json={"path": str(b)})
     assert r.status_code == 409
     assert "favorites" in r.json()["detail"] and "kept" in r.json()["detail"]
+    assert r.json()["code"] == "needs_confirm"
     assert obs.get("/api/observatory/root").json()["root"] == str(a.resolve())
     assert obs.db.query(ObsEntry).count() == 1
 
@@ -207,7 +218,27 @@ def test_scan_queues_a_job_and_refuses_a_second(obs, tmp_path):
     again = obs.post("/api/observatory/scan")
     assert again.status_code == 409
     assert "already" in again.json()["detail"].lower()
+    assert again.json()["code"] == "scan_active"
     assert len(obs.queued) == 1
+
+
+def test_scan_routes_keep_blocking_work_off_the_event_loop(obs, tmp_path, monkeypatch):
+    seen = []
+    for module, fn in ((cat, "change_root"), (cat, "get_meta"), (scan_job, "create_scan_job")):
+        real = getattr(module, fn)
+
+        def spy(*a, _real=real, **k):
+            seen.append(threading.get_ident())
+            return _real(*a, **k)
+
+        monkeypatch.setattr(module, fn, spy)
+    monkeypatch.setattr("app.api.observatory.create_scan_job", scan_job.create_scan_job)
+
+    obs.put("/api/observatory/root", json={"path": str(tmp_path)})
+    _finish_jobs(obs)
+    obs.post("/api/observatory/scan")
+    assert len(seen) >= 3 and len(obs.loop_threads) == 2
+    assert not set(seen) & set(obs.loop_threads)
 
 
 # --- folder view --------------------------------------------------------------------------
@@ -429,6 +460,84 @@ def test_search_treats_wildcards_literally(obs):
     assert obs.get("/api/observatory/search", params={"q": "\\"}).json()["image"] == []
 
 
+def test_search_ignores_case_and_accents(obs):
+    _seed(
+        obs.db,
+        "a/Café Noir.jpg",
+        "a/ÉCOLE.jpg",
+        "a/Äpfel.jpg",
+        "a/Привет мир.jpg",
+        "b/plain.jpg",
+    )
+    _seed_folders = ["Москва/x.jpg", "Ünï/y.jpg"]
+    _seed(obs.db, *_seed_folders)
+    obs.db.add(ObsFolderAlias(folder="b", name="Évasion"))
+    obs.db.commit()
+
+    def found(q):
+        r = obs.get("/api/observatory/search", params={"q": q}).json()
+        return _names(r["image"]), [f["relPath"] for f in r["folders"]]
+
+    assert found("cafe")[0] == ["Café Noir.jpg"]
+    assert found("CAFÉ")[0] == ["Café Noir.jpg"]
+    assert found("ecole")[0] == ["ÉCOLE.jpg"] and found("école")[0] == ["ÉCOLE.jpg"]
+    assert found("apfel")[0] == ["Äpfel.jpg"] and found("Äpf")[0] == ["Äpfel.jpg"]
+    assert found("ПРИВЕТ")[0] == ["Привет мир.jpg"] and found("привет")[0] == ["Привет мир.jpg"]
+    assert found("москва")[1] == ["Москва"] and found("МОСКВА")[1] == ["Москва"]
+    assert found("uni")[1] == ["Ünï"]
+    assert found("evasion")[1] == ["b"]  # by alias
+
+
+def test_search_ranks_on_the_folded_key(obs):
+    _seed(obs.db, "a/xéclair.jpg", "a/the Éclair.jpg", "a/Eclair rouge.jpg")
+    r = obs.get("/api/observatory/search", params={"q": "ECLAIR"}).json()
+    assert _names(r["image"]) == ["Eclair rouge.jpg", "the Éclair.jpg", "xéclair.jpg"]
+
+
+def test_search_100_percent_and_underscore_names(obs):
+    _seed(obs.db, "a/50%_off.jpg", "a/500 off.jpg", "a/5x_off.jpg")
+    r = obs.get("/api/observatory/search", params={"q": "0%_"}).json()
+    assert _names(r["image"]) == ["50%_off.jpg"]
+
+
+def test_search_over_eleven_thousand_rows_is_fast(obs):
+    _seed(obs.db, *[f"d{i % 40}/Fichier été {i}.jpg" for i in range(11000)])
+    start = time.perf_counter()
+    r = obs.get("/api/observatory/search", params={"q": "ETE 10"}).json()
+    assert time.perf_counter() - start < 0.5
+    assert len(r["image"]) == 200
+
+
+def test_older_rows_are_backfilled_with_a_name_key(tmp_path):
+    from sqlalchemy import text
+
+    from app.observatory_db import backfill_name_keys, init_observatory_db
+    from app.services.sqlite_common import make_sqlite_engine
+
+    e = make_sqlite_engine(str(tmp_path / "old.db"))
+    init_observatory_db(e)
+    with e.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO obs_entry (rel_path, folder, name, kind, size, mtime, missing) "
+                "VALUES ('a/Été.jpg', 'a', 'Été.jpg', 'image', 1, 0, 0)"
+            )
+        )
+    init_observatory_db(e)  # a restart fills it in
+    with e.connect() as conn:
+        key = conn.execute(text("SELECT name_key FROM obs_entry")).scalar()
+    assert key == "ete.jpg"
+    assert backfill_name_keys(e) == 0  # idempotent
+    e.dispose()
+
+
+def test_a_scan_writes_the_name_key(obs, tmp_path):
+    Image.new("RGB", (4, 4)).save(tmp_path / "Été.jpg")
+    sc.scan_root(str(tmp_path), obs.db, NEVER)
+    hit = obs.get("/api/observatory/search", params={"q": "ete"}).json()
+    assert _names(hit["image"]) == ["Été.jpg"]
+
+
 def test_search_caps_each_group(obs):
     _seed(obs.db, *[f"many/pic{i:04d}.jpg" for i in range(250)])
     r = obs.get("/api/observatory/search", params={"q": "pic"}).json()
@@ -501,6 +610,27 @@ def test_favorite_folders_come_in_one_request(obs):
     assert set(by) == {"", "trips", "vanished/dir"}
     assert by["trips"]["alias"] == "Holidays" and by["trips"]["counts"]["image"] == 2
     assert by["vanished/dir"]["name"] == "dir" and by["vanished/dir"]["counts"]["image"] == 0
+
+
+def test_favorite_folders_use_a_constant_number_of_queries(obs):
+    from sqlalchemy import event
+
+    _seed(obs.db, *[f"f{i}/p.jpg" for i in range(50)])
+    obs.db.add_all([ObsFavorite(rel_path=f"f{i}/p.jpg") for i in range(50)])
+    obs.db.commit()
+    engine = obs.db.get_bind()
+    count = []
+
+    def tick(*args):
+        count.append(1)
+
+    event.listen(engine, "before_cursor_execute", tick)
+    try:
+        r = obs.get("/api/observatory/favorites/folders")
+    finally:
+        event.remove(engine, "before_cursor_execute", tick)
+    assert len(r.json()) == 50
+    assert len(count) <= 6
 
 
 def test_user_data_survives_a_rescan(obs, tmp_path):

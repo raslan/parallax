@@ -26,6 +26,8 @@ class ObsEntry(ObsBase):
     rel_path: Mapped[str] = mapped_column(Text, primary_key=True)
     folder: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     name: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    # `name_key(name)`: what search matches against (null only until the startup backfill).
+    name_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     kind: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # image|video|audio
     size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     mtime: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)

@@ -28,7 +28,29 @@ def get_obs_db():
 
 
 # (table, column, DDL) added after a table first shipped; no migration tool.
-_COLUMN_GUARDS: list[tuple[str, str, str]] = [("obs_entry", "disk_rel", "TEXT")]
+_COLUMN_GUARDS: list[tuple[str, str, str]] = [
+    ("obs_entry", "disk_rel", "TEXT"),
+    ("obs_entry", "name_key", "TEXT"),
+]
+
+
+def backfill_name_keys(engine) -> int:
+    """Fill `name_key` on rows that predate it. Idempotent; returns the rows filled."""
+    from app.services.observatory_keys import name_key
+
+    done = 0
+    with engine.begin() as conn:
+        while True:
+            rows = conn.execute(
+                text("SELECT rel_path, name FROM obs_entry WHERE name_key IS NULL LIMIT 2000")
+            ).all()
+            if not rows:
+                return done
+            conn.execute(
+                text("UPDATE obs_entry SET name_key = :k WHERE rel_path = :p"),
+                [{"k": name_key(name), "p": path} for path, name in rows],
+            )
+            done += len(rows)
 
 
 def init_observatory_db(engine=None, guards=None) -> None:
@@ -47,3 +69,4 @@ def init_observatory_db(engine=None, guards=None) -> None:
             have = {c["name"] for c in inspect(conn).get_columns(table)}
             if column not in have:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+    backfill_name_keys(engine)

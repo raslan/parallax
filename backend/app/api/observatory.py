@@ -2,7 +2,7 @@
 
 Reads answer from Observatory's own database (`DATA_DIR/observatory.db`); the files themselves
 are never changed. Plain `def` routes run in the threadpool; the two that queue a scan are
-`async` because the job queue is.
+`async` because the job queue is, and do their blocking work in `run_in_threadpool`.
 """
 
 from typing import Literal
@@ -30,7 +30,12 @@ from app.schemas import (
 )
 from app.services import observatory_catalogue as cat
 from app.services import observatory_user_data as ud
-from app.services.observatory_scan_job import ScanAlreadyActive, enqueue_scan, scan_active
+from app.services.observatory_scan_job import (
+    ScanAlreadyActive,
+    create_scan_job,
+    queue_scan,
+    scan_active,
+)
 from app.services.sandbox_common import validate_root
 
 router = APIRouter(prefix="/observatory", tags=["observatory"])
@@ -41,14 +46,18 @@ Kind = Literal["video", "image", "audio"]
 def observatory_error_handler(
     request: Request | None, exc: cat.CatalogueError | ud.InvalidRelPath | ScanAlreadyActive
 ) -> JSONResponse:
-    """The one place Observatory's typed errors become a status + `{"detail": message}`."""
+    """The one place Observatory's typed errors become a status + `{"detail": message}`, plus a
+    `code` where one status has two causes (409: `needs_confirm`, `scan_active`)."""
     if isinstance(exc, cat.CatalogueError):
         status = exc.status
     elif isinstance(exc, ScanAlreadyActive):
         status = 409
     else:
         status = 400
-    return JSONResponse({"detail": str(exc)}, status_code=status)
+    body = {"detail": str(exc)}
+    if getattr(exc, "code", None):
+        body["code"] = exc.code
+    return JSONResponse(body, status_code=status)
 
 
 OBSERVATORY_ERRORS = (cat.CatalogueError, ud.InvalidRelPath, ScanAlreadyActive)
@@ -65,19 +74,34 @@ async def write_root(
 ):
     """Choose the folder to browse and scan it. A different folder rebuilds the file list but
     keeps your favorites, names and covers; once any exist it needs `confirm`."""
-    new_root = await run_in_threadpool(validate_root, body.path)
-    start = cat.change_root(db, new_root, body.confirm, scan_active(main))
-    job_id = await enqueue_scan(main, new_root) if start else None
-    state = cat.root_state(db, scan_active(main))
-    return ObsRootChanged(**state, job_id=job_id)
+
+    def prepare() -> ObsRootChanged:
+        new_root = validate_root(body.path)
+        job_id = None
+        if cat.change_root(db, new_root, body.confirm, scan_active(main)):
+            job_id = create_scan_job(main)
+        state = cat.root_state(db, job_id is not None or scan_active(main))
+        return ObsRootChanged(**state, job_id=job_id)
+
+    # All blocking work (filesystem, both databases) runs in the threadpool; only the queue
+    # put, which needs the event loop, happens here.
+    result = await run_in_threadpool(prepare)
+    if result.job_id is not None:
+        await queue_scan(result.job_id, result.root)
+    return result
 
 
 @router.post("/scan", response_model=ObsScanStarted, summary="Rescan the chosen folder")
 async def start_scan(db: Session = Depends(get_obs_db), main: Session = Depends(get_db)):
-    root = cat.get_meta(db, "root")
-    if root is None:
-        raise cat.NoRoot("No folder chosen yet")
-    return ObsScanStarted(job_id=await enqueue_scan(main, root))
+    def prepare() -> tuple[int, str]:
+        root = cat.get_meta(db, "root")
+        if root is None:
+            raise cat.NoRoot("No folder chosen yet")
+        return create_scan_job(main), root
+
+    job_id, root = await run_in_threadpool(prepare)
+    await queue_scan(job_id, root)
+    return ObsScanStarted(job_id=job_id)
 
 
 @router.get("/folder", response_model=ObsFolderView, summary="One folder: subfolders and files")

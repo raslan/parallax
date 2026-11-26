@@ -1,15 +1,13 @@
 """The Observatory scan job: queue wiring around `observatory_scanner.scan_root`."""
 
+import threading
+
 from app.database import SessionLocal
 from app.models.job import Job, JobStatus, JobType
 from app.observatory_db import ObsSession
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
 from app.services.observatory_meta import set_meta
 from app.services.observatory_scanner import scan_root
-
-
-class ScanAlreadyActive(Exception):
-    """A scan is already pending or running (the route answers 409)."""
 
 
 def scan_active(db) -> bool:
@@ -24,19 +22,39 @@ def scan_active(db) -> bool:
     )
 
 
-async def enqueue_scan(db, root: str) -> int:
-    """Create the PENDING job and queue it; `ScanAlreadyActive` if one is already active."""
-    if scan_active(db):
-        raise ScanAlreadyActive("A scan is already running")
-    job = Job(type=JobType.OBSERVATORY_SCAN, status=JobStatus.PENDING)
-    db.add(job)
-    db.commit()
-    db.refresh(job)
+_create_lock = threading.Lock()
 
+
+class ScanAlreadyActive(Exception):
+    """A scan is already pending or running (the route answers 409)."""
+
+    code = "scan_active"
+
+
+def create_scan_job(db) -> int:
+    """Blocking: the active check and the PENDING row in one step (no gap for a second scan);
+    `ScanAlreadyActive` if one is already active. Call it off the event loop."""
+    with _create_lock:
+        if scan_active(db):
+            raise ScanAlreadyActive("A scan is already running")
+        job = Job(type=JobType.OBSERVATORY_SCAN, status=JobStatus.PENDING)
+        db.add(job)
+        db.commit()
+        db.refresh(job)
+        return job.id
+
+
+async def queue_scan(job_id: int, root: str) -> None:
     from app.queue import enqueue
 
-    await enqueue(job.id, run_scan_job, job.id, root)
-    return job.id
+    await enqueue(job_id, run_scan_job, job_id, root)
+
+
+async def enqueue_scan(db, root: str) -> int:
+    """Create the PENDING job and queue it; `ScanAlreadyActive` if one is already active."""
+    job_id = create_scan_job(db)
+    await queue_scan(job_id, root)
+    return job_id
 
 
 def run_scan_job(job_id: int, root: str) -> None:

@@ -2,14 +2,14 @@
 the catalogue (a cover must be a real file in the folder). Pure database work, no filesystem.
 
 Everything is keyed by the relative paths of `observatory_user_data.normalize_rel`. A folder is
-"known" when any entry (missing or not) sits in it or beneath it, or it is the root.
+"known" when any entry (missing or not) sits in it or beneath it, or it is the root. Counts
+include missing entries, since they are still listed (dimmed).
 
-Search matches names with SQLite `LIKE`, which folds ASCII case only: "É" and "é" are different
-letters to it, and accents are never stripped. Folder matches compare `casefold()`ed text.
+Search matches `observatory_keys.name_key` (case- and accent-insensitive) of both the query and
+the name, files by `LIKE` on the stored `obs_entry.name_key`, folders by alias or folder name.
 """
 
 import re
-import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
 from app.services import observatory_user_data as ud
+from app.services.observatory_keys import name_key
 from app.services.observatory_meta import get_meta, reset_catalogue
 from app.services.observatory_scan_job import ScanAlreadyActive
 from app.services.sandbox_common import kind_of
@@ -28,9 +29,11 @@ KINDS = ("video", "image", "audio")
 
 
 class CatalogueError(Exception):
-    """A refusal with a plain-English message; `status` is the HTTP status it maps to."""
+    """A refusal with a plain-English message; `status` is the HTTP status it maps to and
+    `code` (when set) lets a client tell two refusals with one status apart."""
 
     status = 400
+    code: str | None = None
 
 
 class NoRoot(CatalogueError):
@@ -51,6 +54,7 @@ class InvalidCover(CatalogueError):
 
 class RootChangeNeedsConfirm(CatalogueError):
     status = 409
+    code = "needs_confirm"
 
 
 # --- helpers ------------------------------------------------------------------------------
@@ -239,9 +243,8 @@ def _like_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def _rank(needle: str, text: str) -> int | None:
-    """0 prefix, 1 word start, 2 substring, None no match (casefolded)."""
-    hay = text.casefold()
+def _rank(needle: str, hay: str) -> int | None:
+    """0 prefix, 1 word start, 2 substring, None no match (both already `name_key`s)."""
     if hay.startswith(needle):
         return 0
     if re.search(r"[ _\-.(\[]" + re.escape(needle), hay):
@@ -251,13 +254,13 @@ def _rank(needle: str, text: str) -> int | None:
 
 def search(db: Session, q: str) -> dict:
     result: dict = {"folders": [], "video": [], "image": [], "audio": []}
-    q = unicodedata.normalize("NFC", q).strip()
-    if not q:
+    needle = name_key(q).strip()
+    if not needle:
         return result
-    esc = _like_escape(q)
+    esc = _like_escape(needle)
 
     def like(pattern: str):
-        return ObsEntry.name.like(pattern, escape="\\")
+        return ObsEntry.name_key.like(pattern, escape="\\")
 
     word = or_(*[like(f"%{_like_escape(sep)}{esc}%") for sep in (" ", "_", "-", ".", "(", "[")])
     rank = case((like(f"{esc}%"), 0), (word, 1), else_=2)
@@ -266,22 +269,23 @@ def search(db: Session, q: str) -> dict:
             select(ObsEntry, ObsFavorite.rel_path)
             .outerjoin(ObsFavorite, ObsFavorite.rel_path == ObsEntry.rel_path)
             .where(ObsEntry.kind == kind, like(f"%{esc}%"))
-            .order_by(rank, ObsEntry.name.collate("NOCASE"), ObsEntry.rel_path)
+            .order_by(rank, ObsEntry.name_key, ObsEntry.rel_path)
             .limit(SEARCH_CAP)
         )
         result[kind] = [_entry(e, fav is not None) for e, fav in db.execute(stmt).all()]
 
-    needle = q.casefold()
     tree = _tree(db, "")
     aliases, covers = _user_maps(db, "")
     ranked = []
     for path in {p for kids in tree.children.values() for p in kids}:
         name = path.rpartition("/")[2]
         ranks = [
-            r for r in (_rank(needle, name), _rank(needle, aliases.get(path, ""))) if r is not None
+            r
+            for r in (_rank(needle, name_key(name)), _rank(needle, name_key(aliases.get(path, ""))))
+            if r is not None
         ]
         if ranks:
-            ranked.append((min(ranks), (aliases.get(path) or name).casefold(), path))
+            ranked.append((min(ranks), name_key(aliases.get(path) or name), path))
     ranked.sort()
     result["folders"] = [_folder(tree, aliases, covers, p) for _, _, p in ranked[:SEARCH_CAP]]
     return result
@@ -302,12 +306,9 @@ def favorite_folders(db: Session, kind: str | None) -> list[dict]:
     seen: dict[str, None] = {}
     for row in ud.list_favorites(db, kind):
         seen.setdefault(row.rel_path.rpartition("/")[0])
-    out = []
-    for rel in seen:
-        tree = _tree(db, rel)
-        aliases, covers = _user_maps(db, rel)
-        out.append(_folder(tree, aliases, covers, rel))
-    return out
+    tree = _tree(db, "")  # one pass over the catalogue, however many folders there are
+    aliases, covers = _user_maps(db, "")
+    return [_folder(tree, aliases, covers, rel) for rel in seen]
 
 
 def set_favorite(db: Session, path: str, on: bool) -> str:

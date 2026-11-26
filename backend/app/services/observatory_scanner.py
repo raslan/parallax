@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.models.observatory import ObsEntry
 from app.services import audio_scanner, scanner
 from app.services.image_exif import read_exif
+from app.services.observatory_keys import name_key
 from app.services.observatory_meta import get_meta
 from app.services.observatory_user_data import InvalidRelPath, normalize_rel
 from app.services.sandbox_common import is_hidden, kind_of
@@ -207,6 +208,7 @@ _META_FIELDS = ("width", "height", "duration", "orientation", "taken_at")
 
 def _apply(row: ObsEntry, rec: EntryRecord) -> None:
     row.folder, row.name, row.kind = rec.folder, rec.name, rec.kind
+    row.name_key = name_key(rec.name)
     row.size, row.mtime, row.missing = rec.size, rec.mtime, False
     row.disk_rel = rec.disk_rel
     for key in _META_FIELDS:  # a failed re-probe keeps what an earlier scan learned
@@ -311,6 +313,7 @@ def _fields(rec: EntryRecord) -> dict:
         "rel_path": rec.rel_path,
         "folder": rec.folder,
         "name": rec.name,
+        "name_key": name_key(rec.name),
         "kind": rec.kind,
         "size": rec.size,
         "mtime": rec.mtime,
