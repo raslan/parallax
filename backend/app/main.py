@@ -32,6 +32,8 @@ from app.api.images import router as images_router
 from app.api.jobs import router as jobs_router
 from app.api.libraries import router as libraries_router
 from app.api.models import router as models_router
+from app.api.observatory import OBSERVATORY_ERRORS, observatory_error_handler
+from app.api.observatory import router as observatory_router
 from app.api.organize import router as organize_router
 from app.api.organize import sandbox_error_handler
 from app.api.originals import router as originals_router
@@ -441,6 +443,10 @@ _OPENAPI_TAGS = [
         "name": "organize",
         "description": "Browse any folder and move, rename or delete what is in it.",
     },
+    {
+        "name": "observatory",
+        "description": "Browse a chosen folder as a library: folders, favorites, names and covers.",
+    },
     {"name": "downloads", "description": "Save videos and audio from links."},
     {"name": "galleries", "description": "Fetch galleries and albums of images and clips."},
     {"name": "models", "description": "Content detection models: list, download, remove."},
@@ -469,6 +475,8 @@ install_openapi_security(app)
 
 # Typed service errors mapped to status + {"detail": ...} once (CODE_CONVENTIONS B3).
 app.add_exception_handler(SandboxError, sandbox_error_handler)
+for _observatory_error in OBSERVATORY_ERRORS:
+    app.add_exception_handler(_observatory_error, observatory_error_handler)
 app.add_exception_handler(AuthError, auth_error_handler)
 app.add_exception_handler(SubtitleFileError, subtitle_file_error_handler)
 
@@ -482,6 +490,7 @@ app.include_router(jobs_router, prefix="/api")
 app.include_router(settings_router, prefix="/api")
 app.include_router(originals_router, prefix="/api")
 app.include_router(organize_router, prefix="/api")
+app.include_router(observatory_router, prefix="/api")
 app.include_router(audio_originals_router, prefix="/api")
 app.include_router(identify_router, prefix="/api")
 app.include_router(image_libraries_router, prefix="/api")

@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic.alias_generators import to_camel
 
 
 class DuplicateCriteriaRequest(BaseModel):
@@ -706,3 +707,102 @@ class ImageCompressStartResponse(BaseModel):
     skipped: list[ImageCompressSkipped] = Field(
         description="Images left out before the job started."
     )
+
+
+class ObsModel(BaseModel):
+    """Observatory bodies and results are camelCase on the wire (the app's own JSON)."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class ObsEntryOut(ObsModel):
+    rel_path: str = Field(description="Path from the Observatory folder, `/`-separated.")
+    name: str
+    kind: Literal["video", "image", "audio"]
+    size: int
+    mtime: float = Field(description="Seconds since the epoch.")
+    width: int | None = None
+    height: int | None = None
+    duration: float | None = None
+    orientation: int | None = None
+    taken_at: float | None = None
+    missing: bool = Field(description="The file is gone from disk; it keeps its favorite.")
+    favorite: bool
+
+
+class ObsCounts(ObsModel):
+    video: int = 0
+    image: int = 0
+    audio: int = 0
+    folders: int = 0
+
+
+class ObsFolderOut(ObsModel):
+    rel_path: str
+    name: str
+    alias: str | None = None
+    cover: str | None = None
+    color: str | None = None
+    counts: ObsCounts = Field(description="Direct children only.")
+
+
+class ObsBreadcrumb(ObsModel):
+    rel_path: str
+    name: str
+
+
+class ObsFolderView(ObsModel):
+    folder: ObsFolderOut
+    breadcrumbs: list[ObsBreadcrumb]
+    subfolders: list[ObsFolderOut]
+    entries: list[ObsEntryOut]
+
+
+class ObsSearchResult(ObsModel):
+    folders: list[ObsFolderOut]
+    video: list[ObsEntryOut]
+    image: list[ObsEntryOut]
+    audio: list[ObsEntryOut]
+
+
+class ObsRootOut(ObsModel):
+    root: str | None = None
+    last_scan_at: str | None = None
+    last_scan_status: Literal["ok", "unavailable", "root_changed"] | None = None
+    scan_active: bool = False
+
+
+class ObsRootChanged(ObsRootOut):
+    job_id: int | None = Field(default=None, description="The scan this change started.")
+
+
+class ObsRootBody(ObsModel):
+    path: str
+    confirm: bool = Field(
+        default=False,
+        description="Acknowledge that the file list is rebuilt for a different folder.",
+    )
+
+
+class ObsScanStarted(ObsModel):
+    job_id: int
+
+
+class ObsFavoriteBody(ObsModel):
+    path: str
+    on: bool
+
+
+class ObsFavoriteOut(ObsModel):
+    rel_path: str
+    favorite: bool
+
+
+class ObsAliasBody(ObsModel):
+    folder: str
+    name: str | None = Field(default=None, max_length=120)
+
+
+class ObsCoverBody(ObsModel):
+    folder: str
+    path: str | None = None
