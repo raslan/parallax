@@ -1,0 +1,289 @@
+"""Observatory's scanner: walks the root and keeps the `obs_entry` index true to it.
+
+Read-only on the media root. Keys are written exactly as `normalize_rel` writes user-data keys
+(NFC, "/" separators, "" for the root folder) so favorites match. A file that vanishes is flagged
+`missing`, never deleted, and an unreachable or suspiciously empty root changes nothing at all
+(an unmounted NAS looks exactly like "every file was deleted").
+"""
+
+import logging
+import os
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from typing import Literal
+
+from PIL import Image
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.models.observatory import ObsEntry
+from app.services import audio_scanner, scanner
+from app.services.image_exif import read_exif
+from app.services.observatory_user_data import InvalidRelPath, normalize_rel
+from app.services.sandbox_common import is_hidden, kind_of
+
+logger = logging.getLogger(__name__)
+
+BATCH_SIZE = 300
+_EXIF_ORIENTATION = 0x0112
+# Orientations 5 to 8 are the 90 degree turns: the stored pixels are the other way round.
+_SWAPPED = {5, 6, 7, 8}
+
+
+@dataclass
+class EntryRecord:
+    rel_path: str
+    folder: str
+    name: str
+    kind: str  # "video" | "image" | "audio"
+    size: int
+    mtime: float
+    width: int | None = None
+    height: int | None = None
+    duration: float | None = None
+    orientation: int | None = None
+    taken_at: float | None = None
+    missing: bool = False
+
+
+@dataclass
+class ScanResult:
+    added: int = 0
+    updated: int = 0
+    missing: int = 0
+    status: Literal["ok", "unavailable"] = "ok"
+    skipped: int = 0  # files whose name cannot be a key (backslash, control character)
+    total: int = 0  # files seen on disk
+    cancelled: bool = False
+
+
+@dataclass
+class _Item:
+    rel: str
+    path: str
+    kind: str
+    size: int
+    mtime: float
+
+
+@dataclass
+class _Walk:
+    items: list[_Item] = field(default_factory=list)
+    unreadable: list[str] = field(default_factory=list)  # folders we could not list
+    skipped: int = 0
+    root_ok: bool = True
+    cancelled: bool = False
+
+
+def _walk(root: str, should_cancel: Callable[[], bool]) -> _Walk:
+    """List every visible media file. No hidden entries, no symlinks, nothing outside the root."""
+    walk = _Walk()
+    if not root or not os.path.isdir(root):
+        walk.root_ok = False
+        return walk
+    stack = [""]
+    while stack:
+        if should_cancel():
+            walk.cancelled = True
+            return walk
+        folder = stack.pop()
+        here = os.path.join(root, folder) if folder else root
+        try:
+            with os.scandir(here) as it:
+                entries = list(it)
+        except OSError:
+            if folder == "":
+                walk.root_ok = False
+                return walk
+            walk.unreadable.append(folder)
+            continue
+        for entry in entries:
+            if is_hidden(entry.name):
+                continue
+            try:
+                if entry.is_symlink():
+                    continue
+                is_dir = entry.is_dir(follow_symlinks=False)
+                is_file = entry.is_file(follow_symlinks=False)
+            except OSError:
+                continue
+            try:
+                rel = normalize_rel(f"{folder}/{entry.name}" if folder else entry.name)
+            except InvalidRelPath:
+                walk.skipped += 1
+                continue
+            if is_dir:
+                stack.append(f"{folder}/{entry.name}" if folder else entry.name)
+                continue
+            kind = kind_of(entry.name)
+            if not is_file or kind == "other":
+                continue
+            try:
+                st = entry.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            walk.items.append(_Item(rel, entry.path, kind, st.st_size, st.st_mtime))
+    return walk
+
+
+def _probe_video(path: str) -> dict:
+    meta = scanner.probe_metadata(path)
+    if not meta["probe_ok"]:
+        return {}
+    taken = meta["file_date"] if meta["file_date"] != meta["file_mtime"] else None
+    return {
+        "width": meta["file_width"],
+        "height": meta["file_height"],
+        "duration": meta["duration"],
+        "taken_at": taken,
+    }
+
+
+def _probe_audio(path: str) -> dict:
+    meta = audio_scanner.probe_audio_metadata_guarded(path)
+    return {"duration": meta["duration"]} if meta["probe_ok"] else {}
+
+
+def _probe_image(path: str) -> dict:
+    """Header read only: size, EXIF orientation and date. Never decodes the pixels."""
+    with Image.open(path) as img:
+        width, height = img.size
+        orientation = img.getexif().get(_EXIF_ORIENTATION)
+        taken = read_exif(img).date
+    if orientation in _SWAPPED:
+        width, height = height, width
+    return {
+        "width": width,
+        "height": height,
+        "orientation": orientation if isinstance(orientation, int) else None,
+        "taken_at": taken,
+    }
+
+
+_PROBES = {"video": "_probe_video", "audio": "_probe_audio", "image": "_probe_image"}
+
+
+def _record(item: _Item) -> EntryRecord:
+    """One file's record. A failing probe costs only the metadata, never the entry."""
+    folder, _, name = item.rel.rpartition("/")
+    rec = EntryRecord(item.rel, folder, name, item.kind, item.size, item.mtime)
+    try:
+        fields = globals()[_PROBES[item.kind]](item.path)
+    except Exception:  # noqa: BLE001 - zero-byte, corrupt or vanished: record it unprobed
+        logger.debug("probe failed for %s", item.path, exc_info=True)
+        return rec
+    for key, value in fields.items():
+        setattr(rec, key, value)
+    return rec
+
+
+def iter_entries(root: str) -> Iterator[EntryRecord]:
+    """Every visible media file under `root` as a probed record (no database involved)."""
+    for item in _walk(root, lambda: False).items:
+        yield _record(item)
+
+
+_META_FIELDS = ("width", "height", "duration", "orientation", "taken_at")
+
+
+def _apply(row: ObsEntry, rec: EntryRecord) -> None:
+    row.folder, row.name, row.kind = rec.folder, rec.name, rec.kind
+    row.size, row.mtime, row.missing = rec.size, rec.mtime, False
+    for key in _META_FIELDS:  # a failed re-probe keeps what an earlier scan learned
+        value = getattr(rec, key)
+        if value is not None:
+            setattr(row, key, value)
+
+
+def scan_root(
+    root: str,
+    db: Session,
+    should_cancel: Callable[[], bool],
+    on_progress: Callable[[int, int, str], None] | None = None,
+) -> ScanResult:
+    walk = _walk(root, should_cancel)
+    if walk.cancelled:
+        return ScanResult(cancelled=True)
+    if not walk.root_ok:
+        return ScanResult(status="unavailable")
+
+    existing = {
+        rel: (size, mtime, missing)
+        for rel, size, mtime, missing in db.execute(
+            select(ObsEntry.rel_path, ObsEntry.size, ObsEntry.mtime, ObsEntry.missing)
+        )
+    }
+    db.commit()  # end the read transaction: nothing is held while files are probed
+    if not walk.items and existing:
+        return ScanResult(status="unavailable")  # mounted but empty: do not touch a row
+
+    result = ScanResult(skipped=walk.skipped, total=len(walk.items))
+    todo = [
+        i
+        for i in walk.items
+        if (cur := existing.get(i.rel)) is None or cur[0] != i.size or cur[1] != i.mtime or cur[2]
+    ]
+    done = 0
+    for start in range(0, len(todo), BATCH_SIZE):
+        if should_cancel():
+            result.cancelled = True
+            return result
+        batch = todo[start : start + BATCH_SIZE]
+        records = [
+            _record(i)
+            if (i.rel not in existing or existing[i.rel][:2] != (i.size, i.mtime))
+            else None
+            for i in batch
+        ]
+        for item, rec in zip(batch, records, strict=True):
+            if item.rel not in existing:
+                db.add(ObsEntry(**_fields(rec)))
+                result.added += 1
+                continue
+            row = db.get(ObsEntry, item.rel)
+            if row is None:
+                continue
+            if rec is None:  # unchanged on disk, only back from missing
+                row.missing = False
+            else:
+                _apply(row, rec)
+            result.updated += 1
+        db.commit()
+        done += len(batch)
+        if on_progress:
+            on_progress(done, len(todo), batch[-1].rel)
+
+    seen = {i.rel for i in walk.items}
+    gone = [
+        rel
+        for rel, (_, _, is_missing) in existing.items()
+        if rel not in seen
+        and not is_missing
+        and not any(rel.startswith(f"{d}/") for d in walk.unreadable)
+    ]
+    for start in range(0, len(gone), 500):
+        if should_cancel():
+            result.cancelled = True
+            return result
+        chunk = gone[start : start + 500]
+        db.execute(update(ObsEntry).where(ObsEntry.rel_path.in_(chunk)).values(missing=True))
+        db.commit()
+        result.missing += len(chunk)
+    return result
+
+
+def _fields(rec: EntryRecord) -> dict:
+    return {
+        "rel_path": rec.rel_path,
+        "folder": rec.folder,
+        "name": rec.name,
+        "kind": rec.kind,
+        "size": rec.size,
+        "mtime": rec.mtime,
+        "width": rec.width,
+        "height": rec.height,
+        "duration": rec.duration,
+        "orientation": rec.orientation,
+        "taken_at": rec.taken_at,
+        "missing": False,
+    }

@@ -32,6 +32,11 @@ class JobType:
     SUBTITLE_TRANSLATE = "subtitle_translate"
     SUBTITLE_GENERATE = "subtitle_generate"
     NVIDIA_PACKAGE = "nvidia_package"
+    # Observatory jobs belong to no library (`library_id` stays NULL). Thumbs and peaks are
+    # wired in later tasks; declared here so the Jobs page labels exist.
+    OBSERVATORY_SCAN = "observatory_scan"
+    OBSERVATORY_THUMBS = "observatory_thumbs"
+    OBSERVATORY_PEAKS = "observatory_peaks"
 
 
 # Which library kind a job type belongs to. Video, image and audio library ids all count from 1
