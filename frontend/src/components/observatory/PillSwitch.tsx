@@ -44,7 +44,7 @@ export function PillSwitch<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="flex overflow-hidden rounded-(--ob-radius-pill) border border-border text-xs"
+      className="inline-flex overflow-hidden rounded-(--ob-radius-pill) border border-border text-xs"
     >
       {options.map((o, i) => (
         <button
