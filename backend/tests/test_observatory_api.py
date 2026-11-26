@@ -937,6 +937,24 @@ def test_put_root_replaces_only_the_first_root(two, tmp_path):
     assert two.get("/api/observatory/roots").json()[1]["path"] == str(two.paths[1].resolve())
 
 
+def test_writes_with_no_root_are_refused_and_store_nothing(obs):
+    for path, body in [
+        ("/api/observatory/favorites", {"path": "a.jpg", "on": False}),
+        ("/api/observatory/aliases", {"folder": "", "name": "x"}),
+        ("/api/observatory/covers", {"folder": "", "path": None}),
+    ]:
+        r = obs.put(path, json=body)
+        assert r.status_code == 400 and r.json()["detail"] == "No folder chosen yet", path
+    assert obs.db.query(ObsFavorite).count() == obs.db.query(ObsFolderAlias).count() == 0
+
+
+def test_an_overlap_is_answered_before_a_confirmation(two):
+    a, b = two.paths
+    two.put("/api/observatory/favorites", json={"path": "only_a.jpg", "on": True, "root": 1})
+    r = two.put("/api/observatory/root", json={"path": str(b / "..")})  # no confirm, overlaps b
+    assert r.status_code == 409 and r.json()["code"] == "root_overlaps"
+
+
 def test_put_root_confirm_looks_only_at_the_first_roots_user_data(two, tmp_path):
     c = tmp_path / "c"
     c.mkdir()

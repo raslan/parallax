@@ -28,8 +28,10 @@ from app.models.observatory import (
 from app.services import observatory_user_data as ud
 from app.services.observatory_keys import name_key
 from app.services.observatory_roots import (
+    NO_ROOT,
     CatalogueError,
     add_root,
+    check_free,
     find_root,
     reset_catalogue,
 )
@@ -337,6 +339,7 @@ def favorite_folders(db: Session, root_id: int, kind: str | None) -> list[dict]:
 
 
 def set_favorite(db: Session, root_id: int, path: str, on: bool) -> str:
+    _need_root(root_id)
     rel = ud.normalize_rel(path)
     if not rel:
         raise ud.InvalidRelPath("No file chosen")
@@ -349,7 +352,14 @@ def set_favorite(db: Session, root_id: int, path: str, on: bool) -> str:
 # --- aliases and covers -------------------------------------------------------------------
 
 
+def _need_root(root_id: int) -> None:
+    """A write needs a real root: `NO_ROOT` means none exists yet and nothing may be stored."""
+    if root_id == NO_ROOT:
+        raise NoRoot("No folder chosen yet")
+
+
 def set_alias(db: Session, root_id: int, folder: str, name: str | None) -> dict:
+    _need_root(root_id)
     rel = ud.normalize_rel(folder)
     if not folder_known(db, root_id, rel):
         raise FolderNotFound("Folder not found")
@@ -363,6 +373,7 @@ def cover_color(db: Session, entry: ObsEntry) -> str | None:
 
 
 def set_cover(db: Session, root_id: int, folder: str, path: str | None) -> dict:
+    _need_root(root_id)
     rel = ud.normalize_rel(folder)
     cover = None if path is None else ud.normalize_rel(path)
     if not folder_known(db, root_id, rel):
@@ -414,8 +425,10 @@ def change_root(
     root = find_root(db, None)
     if root is None:
         return add_root(db, new_root)
-    if root.path == os.path.realpath(new_root):
+    real = os.path.realpath(new_root)
+    if root.path == real:
         return None
+    check_free(db, real, ignore_id=root.id)  # an overlap is answered before a confirmation
     if scan_active(root.id):
         raise ScanAlreadyActive("A scan is already running")
     if has_user_data(db, root.id) and not confirm:

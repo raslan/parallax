@@ -195,9 +195,9 @@ def test_column_guard_adds_missing_column_once(tmp_path):
     e.dispose()
 
 
-def test_a_single_root_dev_database_is_recreated_not_a_crash(tmp_path):
-    """The unreleased single-root schema (no obs_root, no root_id) is rebuilt at start."""
-    e = make_sqlite_engine(str(tmp_path / "old.db"))
+def _old_shape_db(path):
+    """A single-root (version 0) database holding one favorite; returns its engine."""
+    e = make_sqlite_engine(str(path))
     with e.begin() as conn:
         conn.execute(
             text(
@@ -212,21 +212,104 @@ def test_a_single_root_dev_database_is_recreated_not_a_crash(tmp_path):
         )
         conn.execute(text("CREATE TABLE obs_meta (key VARCHAR(64) PRIMARY KEY, value TEXT)"))
         conn.execute(text("INSERT INTO obs_meta VALUES ('root', '/old')"))
-    init_observatory_db(e)
+        conn.execute(text("INSERT INTO obs_favorite VALUES ('a/x.jpg', '2026-01-01')"))
+    return e
+
+
+def _old_files(tmp_path):
+    return sorted(p.name for p in tmp_path.glob("*.old-*"))
+
+
+def test_an_old_shape_database_is_moved_aside_with_its_favorites(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "observatory.db"
+    e = _old_shape_db(path)
+    assert init_observatory_db(e) is True
+
     insp = inspect(e)
     assert "obs_root" in insp.get_table_names()
     assert "root_id" in {c["name"] for c in insp.get_columns("obs_entry")}
-    assert "root_id" in {c["name"] for c in insp.get_columns("obs_favorite")}
     with e.connect() as conn:
-        assert conn.execute(text("SELECT count(*) FROM obs_meta")).scalar() == 0
+        assert conn.execute(text("SELECT count(*) FROM obs_favorite")).scalar() == 0
         assert conn.exec_driver_sql("PRAGMA user_version").scalar() == SCHEMA_VERSION
-    init_observatory_db(e)  # and a second start keeps what is there
-    with e.begin() as conn:
-        conn.execute(text("INSERT INTO obs_meta VALUES ('k', 'v')"))
+    (old,) = _old_files(tmp_path)
+    assert old.startswith("observatory.db.old-")
+    kept = sqlite3.connect(tmp_path / old)
+    try:
+        assert kept.execute("SELECT rel_path FROM obs_favorite").fetchall() == [("a/x.jpg",)]
+        assert kept.execute("SELECT value FROM obs_meta").fetchall() == [("/old",)]
+    finally:
+        kept.close()
+
+    init_observatory_db(e)  # a second start is a no-op: nothing more is moved
     init_observatory_db(e)
-    with e.connect() as conn:
-        assert conn.execute(text("SELECT count(*) FROM obs_meta")).scalar() == 1
+    assert _old_files(tmp_path) == [old]
     e.dispose()
+
+
+def test_a_move_aside_never_overwrites_an_earlier_old_file(tmp_path, monkeypatch):
+    import time
+
+    monkeypatch.setattr(time, "time", lambda: 1_700_000_000)
+    first = tmp_path / "observatory.db.old-1700000000"
+    first.write_bytes(b"earlier")
+    e = _old_shape_db(tmp_path / "observatory.db")
+    init_observatory_db(e)
+    assert first.read_bytes() == b"earlier"
+    assert _old_files(tmp_path) == [first.name, "observatory.db.old-1700000001"]
+    e.dispose()
+
+
+def test_a_brand_new_empty_file_is_initialised_not_moved(tmp_path):
+    e = make_sqlite_engine(str(tmp_path / "observatory.db"))
+    init_observatory_db(e)
+    assert _old_files(tmp_path) == []
+    # an existing empty file with no observatory tables is not "reset" either
+    e2 = make_sqlite_engine(str(tmp_path / "other.db"))
+    with e2.begin() as conn:
+        conn.execute(text("CREATE TABLE unrelated (id INTEGER)"))
+    init_observatory_db(e2)
+    assert _old_files(tmp_path) == []
+    e.dispose()
+    e2.dispose()
+
+
+def test_a_newer_database_is_left_untouched_and_not_initialised(tmp_path):
+    path = tmp_path / "observatory.db"
+    e = make_sqlite_engine(str(path))
+    with e.begin() as conn:
+        conn.execute(text("CREATE TABLE obs_favorite (x INTEGER)"))
+        conn.exec_driver_sql(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
+
+    def dump():  # the content, not the header counter a WAL checkpoint bumps on close
+        import sqlite3
+
+        c = sqlite3.connect(path)
+        try:
+            return list(c.iterdump()), c.execute("PRAGMA user_version").fetchone()
+        finally:
+            c.close()
+
+    e.dispose()
+    before = dump()
+    assert init_observatory_db(e) is False
+    assert _old_files(tmp_path) == []
+    assert "obs_root" not in inspect(e).get_table_names()
+    with e.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA user_version").scalar() == SCHEMA_VERSION + 1
+    e.dispose()
+    assert dump() == before
+
+
+def test_a_newer_database_makes_observatory_routes_503_but_not_the_app(client, monkeypatch):
+    from app import observatory_db
+
+    monkeypatch.setattr(observatory_db, "newer_schema", True)
+    r = client.get("/api/observatory/roots")
+    assert r.status_code == 503
+    assert r.json()["detail"] == "Observatory data was made by a newer version"
+    assert client.get("/api/health").status_code == 200
 
 
 def test_normalize_rel():

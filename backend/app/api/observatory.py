@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.observatory_db import get_obs_db
+from app.observatory_db import ObservatoryUnavailable, get_obs_db
 from app.schemas import (
     ObsAliasBody,
     ObsCoverBody,
@@ -66,7 +66,8 @@ def _root_item(root, active: bool) -> ObsRootItem:
 
 
 def observatory_error_handler(
-    request: Request | None, exc: cat.CatalogueError | ud.InvalidRelPath | ScanAlreadyActive
+    request: Request | None,
+    exc: cat.CatalogueError | ud.InvalidRelPath | ScanAlreadyActive | ObservatoryUnavailable,
 ) -> JSONResponse:
     """The one place Observatory's typed errors become a status + `{"detail": message}`, plus a
     `code` where one status has two causes (409: `needs_confirm`, `scan_active`)."""
@@ -74,6 +75,8 @@ def observatory_error_handler(
         status = exc.status
     elif isinstance(exc, ScanAlreadyActive):
         status = 409
+    elif isinstance(exc, ObservatoryUnavailable):
+        status = 503
     else:
         status = 400
     body = {"detail": str(exc)}
@@ -82,7 +85,12 @@ def observatory_error_handler(
     return JSONResponse(body, status_code=status)
 
 
-OBSERVATORY_ERRORS = (cat.CatalogueError, ud.InvalidRelPath, ScanAlreadyActive)
+OBSERVATORY_ERRORS = (
+    cat.CatalogueError,
+    ud.InvalidRelPath,
+    ScanAlreadyActive,
+    ObservatoryUnavailable,
+)
 
 
 @router.get("/roots", response_model=list[ObsRootItem], summary="Every Observatory folder")
