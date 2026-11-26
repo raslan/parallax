@@ -24,7 +24,6 @@ describe("Observatory shell tokens", () => {
     "--radius",
     "--ob-scrim",
     "--ob-glow",
-    "--ob-glow-sm",
     "--ob-radius-card",
     "--ob-radius-pill",
     "--ob-bar-h",

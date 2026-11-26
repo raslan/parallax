@@ -33,7 +33,7 @@ export function coverColor(color: string | null): string | undefined {
 }
 
 /**
- * The inline style that feeds `--ob-glow`. A cover colour is DATA, not a theme token (spec,
+ * The inline style that feeds the `ob-glow-cover*` halos. A cover colour is DATA, not a theme token (spec,
  * "Design system"): it enters only here, through a style prop on the element, never as a literal.
  */
 export function coverStyle(color: string | null): React.CSSProperties {

@@ -44,12 +44,11 @@ export function FolderHero({
 
   return (
     <section
-      className="relative isolate overflow-hidden rounded-(--ob-radius-card)"
+      className="ob-glow-cover relative isolate overflow-hidden rounded-(--ob-radius-card)"
       data-cover={coverPath ?? undefined}
       style={{
         ...coverStyle(folder.color),
         background: tintFor(coverPath ?? folder.relPath),
-        boxShadow: "var(--ob-glow)",
       }}
     >
       {src && (

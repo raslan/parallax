@@ -196,6 +196,22 @@
   }
 }
 
+/* Cover-aware halos. Utilities, not tokens on `.ob-shell`: a custom property that reads
+   `--ob-cover` is resolved once on the shell, so it would never see the `--ob-cover` an element
+   sets from its data; a property declared here resolves on the element itself. Cover (hero),
+   small (tiles in the page flow) and inset (cards in a scrolling row, whose scroller clips an
+   outer halo and whose layout padding or margins must not change). */
+@utility ob-glow-cover {
+  box-shadow: 0 30px 90px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 45%, transparent);
+}
+@utility ob-glow-cover-sm {
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 40%, transparent);
+}
+@utility ob-glow-cover-inset {
+  box-shadow: inset 0 -14px 22px -6px
+    color-mix(in srgb, var(--ob-cover, var(--px-accent)) 55%, transparent);
+}
+
 /* Staggered enter for a list of `animate-*` items: set `--stagger` to the item's
    index (inline style) and the delay steps 28ms per item, capped at the 14th.
    `backwards` holds the first keyframe during the delay so nothing flashes. */
@@ -237,8 +253,6 @@
   --ob-scrim: linear-gradient(0deg, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0) 60%);
   /* Elevation: a soft coloured halo instead of a hard shadow. */
   --ob-glow: 0 30px 90px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 45%, transparent);
-  /* The same halo, smaller, for cards in a scrolling row (their scroller clips what spills out). */
-  --ob-glow-sm: 0 10px 24px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 40%, transparent);
 }
 
 @layer base {

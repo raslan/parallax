@@ -23,9 +23,8 @@ export function FolderCard({
       style={{
         ...coverStyle(folder.color),
         background: tintFor(folder.cover ?? folder.relPath),
-        boxShadow: "var(--ob-glow-sm)",
       }}
-      className="relative h-24 w-52 shrink-0 animate-ob-rise overflow-hidden rounded-(--ob-radius-card) text-left hover:animate-ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="ob-glow-cover-inset relative h-24 w-52 shrink-0 animate-ob-rise overflow-hidden rounded-(--ob-radius-card) text-left hover:animate-ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         aria-hidden
