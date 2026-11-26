@@ -11,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.main import app
 from app.models.job import Job, JobStatus, JobType
-from app.models.observatory import ObsEntry
+from app.models.observatory import ObsEntry, ObsFavorite
 from app.observatory_db import get_obs_db
 from app.services import live_photo
 from app.services import observatory_catalogue as cat
@@ -332,12 +332,26 @@ def test_the_catalogue_columns_exist_on_an_older_database(tmp_path):
     e.dispose()
 
 
-def test_favorites_still_list_a_clip_that_was_starred(obs, obs_db, tmp_path, exif):
+def test_a_starred_clip_is_kept_but_not_listed_while_paired(obs, obs_db, tmp_path, exif):
     root = _pair(tmp_path, exif)
-    _scan(obs_db, root)
-    obs.put(f"{API}/favorites", json={"path": "trip/IMG_1.MOV", "on": True})
+    rid = _scan(obs_db, root)
+    assert (
+        obs.put(f"{API}/favorites", json={"path": "trip/IMG_1.MOV", "on": True}).status_code == 200
+    )
+    assert [e["name"] for e in obs.get(f"{API}/favorites").json()] == ["IMG_1.MOV"]
+    _post(obs, ["trip/IMG_1.jpg"])
+
+    assert obs.get(f"{API}/favorites").json() == []
+    assert obs.get(f"{API}/favorites/folders").json() == []
+    assert obs_db.query(ObsFavorite).filter_by(root_id=rid, rel_path="trip/IMG_1.MOV").count() == 1
+
+    # The photo changes and no longer pairs: the clip is listed again, still starred.
+    obs_db.get(ObsEntry, (rid, "trip/IMG_1.jpg")).size += 1
+    obs_db.commit()
+    exif.ids["IMG_1.MOV"] = "ZZ"
     _post(obs, ["trip/IMG_1.jpg"])
     assert [e["name"] for e in obs.get(f"{API}/favorites").json()] == ["IMG_1.MOV"]
+    assert [f["relPath"] for f in obs.get(f"{API}/favorites/folders").json()] == ["trip"]
 
 
 def test_the_view_helpers_agree(obs_db, tmp_path, exif):

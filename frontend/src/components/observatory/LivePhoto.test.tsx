@@ -79,6 +79,22 @@ describe("Live Photos", () => {
     expect(screen.queryByTestId("live-clip")).toBeNull();
   });
 
+  it("a cancelled pointer (the browser took the gesture) stops the clip", () => {
+    open(live);
+    const img = screen.getByRole("img", { name: "a.jpg" });
+    fireEvent.pointerDown(img, { button: 0 });
+    act(() => void vi.advanceTimersByTime(HOLD_MS + 10));
+    expect(screen.getByTestId("live-clip")).toBeTruthy();
+    fireEvent.pointerCancel(img);
+    expect(screen.queryByTestId("live-clip")).toBeNull();
+  });
+
+  it("the press surface opts out of touch scrolling", () => {
+    open(live);
+    const surface = screen.getByRole("img", { name: "a.jpg" }).parentElement;
+    expect(surface?.className).toContain("touch-none");
+  });
+
   it("a quick press does not play", () => {
     open(live);
     const img = screen.getByRole("img", { name: "a.jpg" });

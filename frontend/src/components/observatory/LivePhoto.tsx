@@ -86,9 +86,11 @@ export function LivePhoto({
 
   return (
     <div
-      className="relative flex max-h-full max-w-full select-none items-center justify-center [-webkit-touch-callout:none]"
+      className="relative flex max-h-full max-w-full touch-none select-none items-center justify-center [-webkit-touch-callout:none]"
       onPointerDown={(e) => {
         if (e.button !== 0 || reducedMotion()) return;
+        // Keep the pointer so a drifting finger still ends the hold on release, not on leave.
+        e.currentTarget.setPointerCapture?.(e.pointerId);
         timer.current = setTimeout(() => {
           held.current = true;
           onPlayingChange(true);

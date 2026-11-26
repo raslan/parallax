@@ -332,17 +332,27 @@ def search(db: Session, root_id: int, q: str) -> dict:
 # --- favorites ----------------------------------------------------------------------------
 
 
+def _visible_favorites(db: Session, root_id: int, kind: str | None) -> list:
+    """Favorites minus a paired Live Photo clip: the star stays stored, the clip is shown
+    through its photo, and it is listed again once the pairing ends."""
+    return [
+        row
+        for row in ud.list_favorites(db, root_id, kind)
+        if row.entry is None or row.entry.live_of is None
+    ]
+
+
 def favorites(db: Session, root_id: int, kind: str | None) -> list[dict]:
     return [
         _entry(row.entry, True) if row.entry is not None else _stub_entry(row.rel_path)
-        for row in ud.list_favorites(db, root_id, kind)
+        for row in _visible_favorites(db, root_id, kind)
     ]
 
 
 def favorite_folders(db: Session, root_id: int, kind: str | None) -> list[dict]:
     """The folders that hold favorites, as `ObsFolder`s, so the UI needs one request."""
     seen: dict[str, None] = {}
-    for row in ud.list_favorites(db, root_id, kind):
+    for row in _visible_favorites(db, root_id, kind):
         seen.setdefault(row.rel_path.rpartition("/")[0])
     tree = _tree(db, root_id, "")  # one pass over the catalogue, however many folders there are
     aliases, covers = _user_maps(db, root_id, "")
