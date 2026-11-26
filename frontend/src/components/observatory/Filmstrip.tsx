@@ -40,7 +40,7 @@ export function Filmstrip({
             onClick={() => onSelect(at)}
             className={cn(
               "group flex w-16 shrink-0 flex-col gap-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              at === index ? "opacity-100" : "opacity-60 hover:opacity-100",
+              at === index ? "opacity-100" : "opacity-80 hover:opacity-100",
             )}
           >
             <span
@@ -55,7 +55,7 @@ export function Filmstrip({
                 <Play className="absolute bottom-0.5 right-0.5 h-3 w-3 text-white" aria-hidden />
               )}
             </span>
-            <span className="block w-full truncate text-3xs text-white/70" title={e.name}>
+            <span className="block w-full truncate text-3xs text-white/85" title={e.name}>
               {e.name}
             </span>
           </button>

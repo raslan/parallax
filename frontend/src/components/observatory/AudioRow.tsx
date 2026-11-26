@@ -61,7 +61,7 @@ export const AudioRow = memo(function AudioRow({
         aria-disabled={entry.missing || undefined}
         onClick={entry.missing ? undefined : () => onPlay(entry)}
         className={cn(
-          "group flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56 sm:flex-none",
+          "group flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           entry.missing && "cursor-not-allowed",
         )}
       >
@@ -75,38 +75,45 @@ export const AudioRow = memo(function AudioRow({
           {entry.missing && <span className="block text-2xs text-muted-foreground">Missing</span>}
         </span>
       </button>
-      {/* The strip exists only for the file being played: the listing itself is name and star. */}
-      {strip && active && (
+      {/* The strip slot is reserved on every row (empty unless this file plays), so the name,
+          length and star never jump when playback moves from one row to another. */}
+      {strip && (
         <div className="min-w-0 flex-1">
-          <Waveform
-            peaks={entry.missing ? null : peaks}
-            position={0}
-            duration={0}
-            subscribe={subscribe}
-            bars={80}
-          />
+          {active ? (
+            <Waveform
+              peaks={entry.missing ? null : peaks}
+              position={0}
+              duration={0}
+              subscribe={subscribe}
+              bars={80}
+            />
+          ) : (
+            <span aria-hidden className="block h-8" />
+          )}
         </div>
       )}
-      <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-        {formatDuration(entry.duration)}
+      <span className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4">
+        <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+          {formatDuration(entry.duration)}
+        </span>
+        {folder && (
+          <button
+            type="button"
+            aria-label={`Open folder ${folder.label}`}
+            onClick={folder.onOpen}
+            className="flex max-w-32 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100"
+          >
+            <Folder className="size-3 shrink-0" aria-hidden />
+            <span className="truncate">{folder.label}</span>
+          </button>
+        )}
+        <FavoriteStar
+          favorite={entry.favorite}
+          label={entry.name}
+          onToggle={onToggleFavorite}
+          className={entry.favorite ? undefined : "text-muted-foreground/60"}
+        />
       </span>
-      {folder && (
-        <button
-          type="button"
-          aria-label={`Open folder ${folder.label}`}
-          onClick={folder.onOpen}
-          className="flex max-w-32 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100"
-        >
-          <Folder className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">{folder.label}</span>
-        </button>
-      )}
-      <FavoriteStar
-        favorite={entry.favorite}
-        label={entry.name}
-        onToggle={onToggleFavorite}
-        className={entry.favorite ? undefined : "text-muted-foreground/60"}
-      />
       {highlighted && (
         <span
           aria-hidden

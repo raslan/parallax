@@ -170,6 +170,33 @@ describe("Audio page", () => {
     ).toBeNull();
   });
 
+  it("keeps the name, length and star in the same columns whether or not a row plays", async () => {
+    stubWideViewport();
+    renderAt(FIELD);
+    const forest = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+    const row = () => forest.closest("[data-ob-audio]") as HTMLElement;
+    const trailing = () => row().lastElementChild as HTMLElement;
+    expect(forest.className).toContain("flex-1");
+    expect(forest.className).not.toContain("sm:w-56");
+    expect(trailing().className).toContain("ml-auto");
+    // Every row reserves the strip slot (an empty one when idle), so nothing reflows on play.
+    expect(row().querySelectorAll(":scope > .flex-1")).toHaveLength(2);
+    const idleSlot = [...row().children].find(
+      (c) => c !== forest && c.classList.contains("flex-1"),
+    )!;
+    expect(idleSlot.querySelector("[data-ob-wave]")).toBeNull();
+
+    fireEvent.click(forest);
+    await waitFor(() => expect(document.querySelectorAll("[data-ob-wave]")).toHaveLength(1));
+    expect(forest.className).toContain("flex-1");
+    expect(trailing().className).toContain("ml-auto");
+    expect(row().querySelectorAll(":scope > .flex-1")).toHaveLength(2);
+    const playingSlot = [...row().children].find(
+      (c) => c !== forest && c.classList.contains("flex-1"),
+    )!;
+    expect(playingSlot.querySelector("[data-ob-wave]")).toBeTruthy();
+  });
+
   it("clicking the playing row pauses it", async () => {
     renderAt(FIELD);
     fireEvent.click(await screen.findByRole("button", { name: "Play forest at dawn.wav" }));

@@ -185,8 +185,8 @@ def _latest_entries(db: Session, root_id: int, folders: list[str]) -> dict[str, 
     """Each folder's newest listed photo or video anywhere inside it, by capture time (else
     modified time): the thumbnail its card shows. A folder whose own files are only subfolders
     still gets one. One query per chunk of folders however many they are; an entry is credited
-    to the deepest requested folder that contains it; a paired Live clip and a missing file are
-    never picked."""
+    to every requested folder that contains it; a paired Live clip and a missing file are never
+    picked."""
     if not folders:
         return {}
     wanted = set(folders)

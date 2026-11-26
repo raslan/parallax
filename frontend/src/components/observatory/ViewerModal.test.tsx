@@ -216,11 +216,19 @@ describe("ViewerModal", () => {
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
 
-    it("a click on the letterboxed padding inside the media box does not close it", () => {
+    it("a click beside a portrait photo (the letterbox) closes it", async () => {
       render(<Harness start={2} />);
-      // The photo's wrapper fills the stage; its padding is still part of the media box.
-      const wrapper = screen.getByRole("img", { name: "c.jpg" }).parentElement!;
-      fireEvent.click(wrapper);
+      // The stage centres the photo; the space around it is backdrop, not media.
+      const beside = screen.getByRole("img", { name: "c.jpg" }).parentElement!;
+      fireEvent.mouseDown(beside, { clientX: 4, clientY: 4 });
+      fireEvent.click(beside, { clientX: 4, clientY: 4 });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("clicks on the video player's own controls do not close it", async () => {
+      render(<Harness start={1} />);
+      const player = await screen.findByTestId("player");
+      fireEvent.click(player);
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
 

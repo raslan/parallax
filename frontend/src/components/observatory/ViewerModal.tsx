@@ -184,10 +184,11 @@ function ViewerBody({
   );
 
   /**
-   * Close only on a genuine backdrop click: the target must be outside the media wrapper (the
-   * photo or video box, including the letterboxed padding inside it), outside the chrome (title,
-   * counters, filmstrip) and outside every control; and the press must be a still click with no
-   * text selected, so a swipe or a drag that ends on the backdrop never closes it.
+   * Close only on a genuine backdrop click: the target must be outside the media itself (the
+   * picture's own box, or a video's player box, so the letterbox around a portrait photo is
+   * backdrop), outside the chrome (title, counters, filmstrip) and outside every control; and
+   * the press must be a still click with no text selected, so a swipe or a drag that ends on
+   * the backdrop never closes it.
    */
   const onBackdropClick = useCallback(
     (e: ReactMouseEvent<HTMLDivElement>) => {
@@ -201,7 +202,8 @@ function ViewerBody({
       if (window.getSelection()?.toString()) return;
       const target = e.target;
       if (!(target instanceof Element)) return;
-      if (panel.current?.contains(target)) return;
+      const media = panel.current?.querySelectorAll<HTMLElement>("img, video, .video-js") ?? [];
+      if ([...media].some((m) => m.contains(target))) return;
       if (
         target.closest("[data-ob-chrome]") ||
         target.closest("button, a, input, [role='slider'], .video-js")

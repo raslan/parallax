@@ -51,14 +51,14 @@ describe("Observatory cover glow utilities", () => {
 describe("Observatory motion vocabulary", () => {
   const theme = block("@theme inline");
 
-  it.each(["orbit", "rise", "lift", "glow", "ring"])("defines animate-ob-%s in @theme", (name) => {
+  it.each(["orbit", "rise", "lift", "ring"])("defines animate-ob-%s in @theme", (name) => {
     expect(theme).toContain(`--animate-ob-${name}:`);
     expect(theme).toContain(`@keyframes ob-${name}`);
   });
 
   it("animates transform and opacity only", () => {
     const keyframes = [...theme.matchAll(/@keyframes ob-[\w-]+/g)];
-    expect(keyframes).toHaveLength(5);
+    expect(keyframes).toHaveLength(4);
     for (const m of keyframes) {
       const body = block(m[0]);
       const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((p) => p[1]);

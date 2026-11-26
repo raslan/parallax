@@ -311,7 +311,7 @@ def test_root_view_lists_folders_and_entries(obs):
     }
 
 
-def test_latest_is_the_newest_listed_photo_or_video_directly_inside(obs):
+def test_latest_is_the_newest_listed_photo_or_video_inside(obs):
     _seed(
         obs.db,
         _row("f/old.jpg", mtime=100.0),

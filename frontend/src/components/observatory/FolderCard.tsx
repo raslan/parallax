@@ -18,11 +18,12 @@ export function FolderCard({
   index?: number;
   onOpen: (relPath: string) => void;
 }) {
-  const { video, image, folders } = folder.counts;
+  const { video, image, audio, folders } = folder.counts;
   const parts = [
     folders ? `${folders} folders` : null,
     image ? `${image} photos` : null,
     video ? `${video} videos` : null,
+    audio ? `${audio} ${audio === 1 ? "recording" : "recordings"}` : null,
   ].filter(Boolean);
   const name = folder.alias ?? folder.name;
   const imagePath = folder.coverPicked ? folder.cover : (folder.latest ?? folder.cover);
@@ -38,7 +39,6 @@ export function FolderCard({
     <button
       type="button"
       onClick={() => onOpen(folder.relPath)}
-      data-cover={folder.cover ?? undefined}
       style={style}
       className="group flex animate-ob-rise stagger flex-col gap-2 rounded-(--ob-radius-card) p-1 text-left hover:animate-ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >

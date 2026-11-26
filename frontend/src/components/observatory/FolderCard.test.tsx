@@ -59,7 +59,21 @@ describe("FolderCard", () => {
   it("names the folder in non-ASCII exactly, and counts what is inside", () => {
     render(<FolderCard folder={folder({ alias: "日本 2023 — café" })} onOpen={() => {}} />);
     expect(screen.getByTitle("日本 2023 — café").textContent).toBe("日本 2023 — café");
-    expect(screen.getByText("3 photos, 2 videos")).toBeTruthy();
+    expect(screen.getByText("3 photos, 2 videos, 1 recording")).toBeTruthy();
+  });
+
+  it("gives an audio-only folder a counts line so every card has the same label block", () => {
+    render(
+      <FolderCard
+        folder={folder({
+          counts: { video: 0, image: 0, audio: 3, folders: 0 },
+          cover: null,
+          latest: null,
+        })}
+        onOpen={() => {}}
+      />,
+    );
+    expect(screen.getByText("3 recordings")).toBeTruthy();
   });
 
   it("enters with a capped stagger and lifts and glows only on hover or focus", () => {
