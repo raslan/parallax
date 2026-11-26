@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { observatoryApi, qk } from "@/lib/api";
+import { observatoryApi } from "@/lib/api";
+import { invalidateObservatory } from "./invalidateObservatory";
 
 /** Renames a folder in the Observatory only (null clears it); the disk name is untouched. */
 export function useFolderAlias() {
@@ -14,6 +15,6 @@ export function useFolderAlias() {
       name: string | null;
       rootId?: number;
     }) => observatoryApi.setAlias(folder, name, rootId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.observatory.all() }),
+    onSuccess: () => invalidateObservatory(qc),
   });
 }

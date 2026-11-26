@@ -48,7 +48,7 @@ const PEAK_BUCKETS = 1024;
 
 export const observatoryApi = {
   root: () => req<ObsRootState>("/observatory/root"),
-  /** Every Observatory folder, first by position first. */
+  /** Every Observatory folder, ordered by position. */
   roots: () => req<ObsRoot[]>("/observatory/roots"),
   /** Choose the first folder and scan it; `confirm` acknowledges a rebuild once user data exists. */
   setRoot: (path: string, confirm = false) =>

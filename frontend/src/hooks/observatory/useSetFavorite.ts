@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { observatoryApi, qk } from "@/lib/api";
 import type { ObsEntry, ObsFolderView, ObsSearchResult } from "@/types/observatory";
+import { invalidateObservatory } from "./invalidateObservatory";
 
 type Vars = { relPath: string; on: boolean; rootId?: number };
 
@@ -64,6 +65,6 @@ export function useSetFavorite() {
     onError: (_err, _vars, ctx) => {
       for (const [key, data] of ctx?.before ?? []) qc.setQueryData(key, data);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: qk.observatory.all() }),
+    onSettled: () => invalidateObservatory(qc),
   });
 }

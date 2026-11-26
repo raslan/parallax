@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { observatoryApi, qk } from "@/lib/api";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
 import { useObservatoryFolder } from "./useObservatoryFolder";
@@ -106,6 +106,32 @@ describe("useSetFavorite", () => {
     await waitFor(() => expect(result.current.set.isError).toBe(true));
     expect(starred(result)).toBe(false);
     expect(inFavorites(result)).toBeFalsy();
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: qk.observatory.all() });
+    expect(invalidate).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: qk.observatory.all() }),
+    );
+  });
+
+  it("refetches the views after a star but not the waveforms", async () => {
+    const { result, client } = setup();
+    await waitFor(() => expect(result.current.folder.isSuccess).toBe(true));
+    const peaks = vi.spyOn(observatoryApi, "peaks");
+    const waveform = "Audio/Field recordings/rain on tin roof.flac";
+    // An active observer, as a mounted waveform is: only those are refetched on invalidation.
+    const observer = new QueryObserver(client, {
+      queryKey: qk.observatory.peaks(waveform),
+      queryFn: () => observatoryApi.peaks(waveform),
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    await waitFor(() => expect(observer.getCurrentResult().isSuccess).toBe(true));
+    expect(peaks).toHaveBeenCalledTimes(1);
+    const folder = vi.spyOn(observatoryApi, "folder");
+
+    act(() => result.current.set.mutate({ relPath: TORII, on: true }));
+    await waitFor(() => expect(result.current.set.isSuccess).toBe(true));
+    await waitFor(() => expect(folder).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(peaks).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 });

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { observatoryApi, qk } from "@/lib/api";
+import { observatoryApi } from "@/lib/api";
+import { invalidateObservatory } from "./invalidateObservatory";
 
 /** Picks the entry shown as a folder's cover (null goes back to the automatic one). */
 export function useFolderCover() {
@@ -14,6 +15,6 @@ export function useFolderCover() {
       relPath: string | null;
       rootId?: number;
     }) => observatoryApi.setCover(folder, relPath, rootId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.observatory.all() }),
+    onSuccess: () => invalidateObservatory(qc),
   });
 }
