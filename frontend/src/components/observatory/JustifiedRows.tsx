@@ -78,6 +78,9 @@ export function JustifiedRows<T extends JustifiedInput>({
   const byId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
   const indexById = useMemo(() => new Map(items.map((it, i) => [it.id, i])), [items]);
 
+  // TanStack Virtual returns functions the React Compiler cannot memoize, so it leaves this
+  // component alone (nothing to fix here); the rule just reports that.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller,

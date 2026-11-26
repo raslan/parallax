@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, ArrowDown, Film } from "lucide-react";
+import { Film } from "lucide-react";
+import { SortDirButton } from "@/components/SortDir";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { ListSkeleton } from "@/components/Skeletons";
@@ -9,7 +10,8 @@ import type { AudioFile } from "@/types/audio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { LibraryBar } from "@/components/LibraryBar";
-import { applySortDir, FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import { FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import { applySortDir } from "@/lib/fileGrid";
 import { useSort } from "@/hooks/useSort";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { formatSize, formatDuration, formatBitrate, formatUnixDate } from "@/lib/format";
@@ -171,17 +173,10 @@ export function AudioFiles() {
               ))}
             </SelectContent>
           </Select>
-          <button
-            onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-            className="h-8 w-8 flex items-center justify-center rounded-md border border-input text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            title={sortDir === "asc" ? "Ascending" : "Descending"}
-          >
-            {sortDir === "asc" ? (
-              <ArrowUp className="h-3.5 w-3.5" />
-            ) : (
-              <ArrowDown className="h-3.5 w-3.5" />
-            )}
-          </button>
+          <SortDirButton
+            dir={sortDir}
+            onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+          />
         </div>
       </div>
 

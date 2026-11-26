@@ -35,7 +35,7 @@ export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
       >
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-y-1 left-0 rounded-md bg-primary/10 transition-[transform,opacity] duration-300 ease-out"
+          className="pointer-events-none absolute inset-y-0 left-0 my-auto h-8 rounded-md bg-primary/10 transition-[transform,opacity] duration-300 ease-out"
           style={{
             width: `${pct}%`,
             transform: `translateX(${Math.max(activeIdx, 0) * 100}%)`,

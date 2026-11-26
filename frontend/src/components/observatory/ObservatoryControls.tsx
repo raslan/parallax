@@ -1,4 +1,5 @@
 import { SlidersHorizontal } from "lucide-react";
+import { SortDirButton } from "@/components/SortDir";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -7,19 +8,34 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { FavoritesLayout, LibraryBrowse, LibraryKind, ObsSort } from "@/types/observatory";
+import { SORT_OPTIONS } from "@/lib/observatorySort";
+import type {
+  FavoritesLayout,
+  LibraryBrowse,
+  LibraryKind,
+  ObsSort,
+  ObsSortDir,
+} from "@/types/observatory";
 import { PillSwitch } from "./PillSwitch";
+import { QuickSearch } from "./QuickSearch";
 
-/** The Library's control row: Browse/Favorites, kind, sort and the Filters trigger. */
-export function LibraryControls({
+/**
+ * The control row of Library and Audio: Browse/Favorites, kind (Library only: pass `kind`), the
+ * quick name box, sort and the Filters trigger.
+ */
+export function ObservatoryControls({
   browse,
   onBrowse,
   favoritesLayout,
   onFavoritesLayout,
   kind,
   onKind,
+  search,
+  onSearch,
   sort,
+  sortDir,
   onSort,
+  onSortDir,
   filterCount,
   onOpenFilters,
 }: {
@@ -27,10 +43,16 @@ export function LibraryControls({
   onBrowse: (v: LibraryBrowse) => void;
   favoritesLayout: FavoritesLayout;
   onFavoritesLayout: (v: FavoritesLayout) => void;
-  kind: LibraryKind;
-  onKind: (v: LibraryKind) => void;
+  /** Library's All / Photos / Videos switch; leave both out on Audio. */
+  kind?: LibraryKind;
+  onKind?: (v: LibraryKind) => void;
+  search: string;
+  onSearch: (v: string) => void;
   sort: ObsSort;
+  sortDir: ObsSortDir;
   onSort: (v: ObsSort) => void;
+  /** Flip the direction of the current sort. */
+  onSortDir: () => void;
   filterCount: number;
   onOpenFilters: () => void;
 }) {
@@ -56,26 +78,32 @@ export function LibraryControls({
           ]}
         />
       )}
-      <PillSwitch
-        label="Kind"
-        value={kind}
-        onChange={onKind}
-        options={[
-          { id: "all", label: "All" },
-          { id: "image", label: "Photos" },
-          { id: "video", label: "Videos" },
-        ]}
-      />
+      {kind !== undefined && onKind && (
+        <PillSwitch
+          label="Kind"
+          value={kind}
+          onChange={onKind}
+          options={[
+            { id: "all", label: "All" },
+            { id: "image", label: "Photos" },
+            { id: "video", label: "Videos" },
+          ]}
+        />
+      )}
+      <QuickSearch value={search} onChange={onSearch} />
       <Select value={sort} onValueChange={(v) => onSort(v as ObsSort)}>
         <SelectTrigger aria-label="Sort" className="h-8 w-auto gap-2 text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="name">Sort: Name</SelectItem>
-          <SelectItem value="date">Sort: Date</SelectItem>
-          <SelectItem value="size">Sort: Size</SelectItem>
+          {SORT_OPTIONS.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              Sort: {o.label}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
+      <SortDirButton dir={sortDir} onToggle={onSortDir} />
       <Button
         type="button"
         variant="outline"

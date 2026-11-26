@@ -67,7 +67,6 @@ const FILE_VERB: Record<string, string> = {
   subtitle_translate: "Translating",
   subtitle_generate: "Transcribing",
   observatory_scan: "Scanning",
-  observatory_thumbs: "Generating",
   observatory_peaks: "Analysing",
 };
 

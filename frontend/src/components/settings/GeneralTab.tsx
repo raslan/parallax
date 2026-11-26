@@ -2,7 +2,7 @@ import { Check, Loader2 } from "lucide-react";
 import { Controller } from "react-hook-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
-import { useTheme } from "@/components/ThemeProvider";
+import { useTheme } from "@/hooks/useTheme";
 import { THEME_GROUPS, THEME_META, type ThemeMeta } from "@/themes/registry";
 import { generalSettingsSchema, seedGeneral } from "@/lib/schemas/settings";
 import { AccountCard } from "./AccountCard";

@@ -15,6 +15,7 @@ import type {
   ObsFolderView,
   ObsRoot,
   ObsSearchResult,
+  ObsSort,
 } from "@/types/observatory";
 import type { StreamPrepareStatus } from "@/types/stream";
 import { buildObservatoryFixtures, fixturePeaks } from "./observatoryFixtures";
@@ -81,13 +82,29 @@ function breadcrumbsOf(relPath: string): ObsBreadcrumb[] {
 const byName = (a: ObsEntry, b: ObsEntry) =>
   a.name.localeCompare(b.name, undefined, { numeric: true });
 
-function sortEntries(list: ObsEntry[], sort: ObsFolderOptions["sort"]): ObsEntry[] {
-  const out = [...list];
-  if (sort === "size") out.sort((a, b) => b.size - a.size || byName(a, b));
-  else if (sort === "date")
-    out.sort((a, b) => (b.takenAt ?? b.mtime) - (a.takenAt ?? a.mtime) || byName(a, b));
-  else out.sort(byName);
-  return out;
+/** What an entry sorts by, null when it has none (the real route keeps those last). */
+function sortValue(e: ObsEntry, sort: ObsSort): number | string | null {
+  if (sort === "extension") return e.name.slice(e.name.lastIndexOf(".")).toLowerCase();
+  if (sort === "size") return e.size;
+  if (sort === "duration") return e.duration;
+  if (sort === "bitrate") return e.duration ? (e.size * 8) / e.duration : null;
+  if (sort === "added") return e.mtime; // the fixtures carry no first-seen time
+  return e.takenAt ?? e.mtime;
+}
+
+function sortEntries(list: ObsEntry[], { sort = "name", dir }: ObsFolderOptions): ObsEntry[] {
+  const desc = (dir ?? (sort === "name" || sort === "extension" ? "asc" : "desc")) === "desc";
+  const byNameFirst = [...list].sort(byName);
+  if (sort === "name") return desc ? byNameFirst.reverse() : byNameFirst;
+  const valued = byNameFirst.filter((e) => sortValue(e, sort) !== null);
+  const missing = byNameFirst.filter((e) => sortValue(e, sort) === null);
+  valued.sort((x, y) => {
+    const a = sortValue(x, sort)!;
+    const b = sortValue(y, sort)!;
+    const order = a < b ? -1 : a > b ? 1 : 0;
+    return desc ? -order : order;
+  });
+  return [...valued, ...missing];
 }
 
 const norm = (s: string) => s.normalize("NFC").toLowerCase();
@@ -123,6 +140,13 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
       .filter((p) => p !== "" && parentOf(p) === path)
       .map(folderOf)
       .sort((a, b) => (a.alias ?? a.name).localeCompare(b.alias ?? b.name));
+    // As the real route: only name and extension order folders, in the chosen direction.
+    if (
+      (opts.sort === undefined || opts.sort === "name" || opts.sort === "extension") &&
+      opts.dir === "desc"
+    ) {
+      subfolders.reverse();
+    }
     const direct = db.entries.filter(
       (e) => parentOf(e.relPath) === path && (!opts.kind || e.kind === opts.kind),
     );
@@ -130,7 +154,7 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
       folder,
       breadcrumbs: breadcrumbsOf(path),
       subfolders,
-      entries: sortEntries(direct, opts.sort).map(copy),
+      entries: sortEntries(direct, opts).map(copy),
     };
   },
   search: async (q): Promise<ObsSearchResult> => {

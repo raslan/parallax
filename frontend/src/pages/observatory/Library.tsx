@@ -8,11 +8,12 @@ import { AliasEditor } from "@/components/observatory/AliasEditor";
 import { CoverPicker } from "@/components/observatory/CoverPicker";
 import { EntryTile } from "@/components/observatory/EntryTile";
 import { FavoriteFolderTile } from "@/components/observatory/FavoriteFolderTile";
+import { libraryFields } from "@/lib/observatoryFields";
 import { FilterSheet } from "@/components/observatory/FilterSheet";
 import { FolderCard } from "@/components/observatory/FolderCard";
 import { FolderHero } from "@/components/observatory/FolderHero";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
-import { LibraryControls } from "@/components/observatory/LibraryControls";
+import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
 import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
@@ -25,7 +26,7 @@ import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
 import { useViewer } from "@/hooks/observatory/useViewer";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
-import { entryAspect } from "@/lib/observatoryMedia";
+import { entryAspect, folderImage } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
 
 const SHELL = "mx-auto max-w-7xl space-y-5 px-4 py-6";
@@ -115,14 +116,9 @@ export function Library() {
     );
   }
 
-  const { folder: open, breadcrumbs, subfolders, entries: all } = folder.data;
-  // A cover you chose wins the hero; otherwise its newest file, then the automatic cover.
-  const coverPath = open.coverPicked
-    ? open.cover
-    : (open.latest ??
-      open.cover ??
-      all.find((e) => e.kind !== "audio" && !e.missing)?.relPath ??
-      null);
+  const { folder: open, breadcrumbs, entries: all } = folder.data;
+  const { subfolders } = v;
+  const coverPath = folderImage(open);
 
   return (
     <div ref={topRef} className={SHELL}>
@@ -153,15 +149,19 @@ export function Library() {
         cover={open.coverPicked ? open.cover : null}
         onChoose={(relPath) => setCover.mutate({ folder: open.relPath, relPath })}
       />
-      <LibraryControls
+      <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}
         favoritesLayout={v.favoritesLayout}
         onFavoritesLayout={v.setFavoritesLayout}
         kind={v.kind}
         onKind={v.setKind}
+        search={v.search}
+        onSearch={v.setSearch}
         sort={v.sort}
         onSort={v.setSort}
+        sortDir={v.sortDir}
+        onSortDir={v.toggleSortDir}
         filterCount={v.builder.clauses.length}
         onOpenFilters={() => setFiltersOpen(true)}
       />
@@ -169,6 +169,7 @@ export function Library() {
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
         phone={!desktop}
+        registry={libraryFields}
         clauses={v.builder.clauses}
         fieldsByKey={v.builder.fieldsByKey}
         onAdd={v.builder.addClause}
@@ -180,7 +181,7 @@ export function Library() {
       {v.browse === "browse" ? (
         <>
           {subfolders.length > 0 && (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
               {subfolders.map((f, i) => (
                 <FolderCard key={f.relPath} folder={f} index={i} onOpen={v.openFolder} />
               ))}
@@ -203,12 +204,12 @@ export function Library() {
                 />
               )}
             />
-          ) : all.length > 0 ? (
+          ) : all.length > 0 || (v.filtering && folder.data.subfolders.length > 0) ? (
             <EmptyState
               size="sm"
               icon={FolderOpen}
               title="Nothing matches"
-              description="Try a different kind or clear the filters."
+              description="Try a different name or kind, or clear the filters."
             />
           ) : subfolders.length === 0 ? (
             // A folder that holds only subfolders is not empty: the cards above say what is here.
@@ -220,7 +221,16 @@ export function Library() {
       ) : v.favorites.isError ? (
         <QueryError error={v.favorites.error} onRetry={() => v.favorites.refetch()} />
       ) : v.favoriteEntries.length === 0 ? (
-        <EmptyState size="sm" icon={FolderOpen} title="No favorites here yet" />
+        v.filtering && (v.favorites.data?.length ?? 0) > 0 ? (
+          <EmptyState
+            size="sm"
+            icon={FolderOpen}
+            title="Nothing matches"
+            description="Try a different name or kind, or clear the filters."
+          />
+        ) : (
+          <EmptyState size="sm" icon={FolderOpen} title="No favorites here yet" />
+        )
       ) : v.favoritesLayout === "all" ? (
         <JustifiedRows
           items={favoriteRows}
@@ -244,7 +254,7 @@ export function Library() {
           }}
         />
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
           {v.favoriteGroups.map((g, i) => {
             const known = favoriteFolders.get(g.relPath);
             return (
@@ -252,9 +262,7 @@ export function Library() {
                 key={g.relPath}
                 label={folderLabel(g.relPath, favoriteFolders)}
                 entries={g.entries}
-                image={
-                  known ? (known.coverPicked ? known.cover : (known.latest ?? known.cover)) : null
-                }
+                image={known ? folderImage(known) : null}
                 color={known?.color ?? null}
                 index={i}
                 onOpen={() => goToFolder(g.relPath)}

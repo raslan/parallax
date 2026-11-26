@@ -45,24 +45,31 @@ describe("FolderCard", () => {
     expect(screen.getByRole("button", { name: /Iceland/ })).toBeTruthy();
   });
 
-  it("keeps the tint behind the thumbnail, never under the name", () => {
-    const { container } = render(
-      <FolderCard folder={folder({ cover: null, latest: null })} onOpen={() => {}} />,
-    );
+  it("is wholly the thumbnail: no card colour, no separate label block", () => {
+    const { container } = render(<FolderCard folder={folder()} onOpen={() => {}} />);
     const card = screen.getByRole("button", { name: /Iceland/ });
-    expect(card.style.background).toBe("");
-    expect(container.querySelector("span")!.style.background).toContain("color-mix");
+    expect(card.className).toContain("aspect-4/3");
+    expect(card.style.getPropertyValue("--ob-cover")).toBe("");
+    expect(card.className).not.toContain("ob-glow");
+    // The name and counts are inside the card, after the image and a dark scrim.
+    const image = container.querySelector("img")!;
+    const name = screen.getByTitle("Iceland");
+    expect(card.contains(name)).toBe(true);
+    expect(image.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.innerHTML).toContain("--ob-scrim");
   });
 
-  it("puts the name under the thumbnail, truncated, with the full name as its title", () => {
+  it("keeps the tint behind a missing thumbnail", () => {
+    render(<FolderCard folder={folder({ cover: null, latest: null })} onOpen={() => {}} />);
+    expect(screen.getByRole("button", { name: /Iceland/ }).style.background).toContain("color-mix");
+  });
+
+  it("truncates a long name, keeping the full name as its title", () => {
     const long = "a very long folder name that keeps going and going and going";
     render(<FolderCard folder={folder({ alias: long })} onOpen={() => {}} />);
     const name = screen.getByTitle(long);
     expect(name.textContent).toBe(long);
     expect(name.className).toContain("truncate");
-    // The name sits after the image, not over it.
-    const image = document.querySelector("img")!;
-    expect(image.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("names the folder in non-ASCII exactly, and counts what is inside", () => {
@@ -85,22 +92,14 @@ describe("FolderCard", () => {
     expect(screen.getByText("3 recordings")).toBeTruthy();
   });
 
-  it("enters with a capped stagger and lifts and glows only on hover or focus", () => {
-    const { container } = render(<FolderCard folder={folder()} index={9} onOpen={() => {}} />);
+  it("enters with a capped stagger and lifts by transition, so hover-off never replays the enter", () => {
+    render(<FolderCard folder={folder()} index={9} onOpen={() => {}} />);
     const card = screen.getByRole("button", { name: /Iceland/ });
     expect(card.className).toContain("animate-ob-rise");
     expect(card.className).toContain("stagger");
-    expect(card.className).toContain("hover:animate-ob-lift");
+    expect(card.className).toContain("ob-lift");
+    expect(card.className).not.toContain("hover:animate");
     expect(card.style.getPropertyValue("--stagger")).toBe("4");
-    const image = container.querySelector("span")!;
-    expect(image.className).toContain("group-hover:ob-glow-cover-inset");
-    expect(image.className).toContain("group-focus-visible:ob-glow-cover-inset");
-  });
-
-  it("carries the cover colour as data through the style prop, not a literal", () => {
-    render(<FolderCard folder={folder()} onOpen={() => {}} />);
-    const card = screen.getByRole("button", { name: /Iceland/ });
-    expect(card.style.getPropertyValue("--ob-cover")).toBe("#3a7bd5");
   });
 
   it("opens the folder when clicked", () => {

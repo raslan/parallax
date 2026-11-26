@@ -12,7 +12,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
-import { useTheme } from "@/components/ThemeProvider";
+import { useTheme } from "@/hooks/useTheme";
 import { THEME_META } from "@/themes/registry";
 import { SECTIONS, filterSectionItems, useSectionNav } from "./nav-config";
 

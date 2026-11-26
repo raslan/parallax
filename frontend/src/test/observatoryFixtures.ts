@@ -74,12 +74,12 @@ function handCrafted(): ObsEntry[] {
       takenAt: BASE - 91 * DAY,
       orientation: 1,
     }),
-    image("Travel/Japan 2023/ramen.jpg", 3024, 4032, {
+    image("Travel/Japan 2023/ramen.jpg", 4032, 3024, {
       takenAt: BASE - 89 * DAY,
       orientation: 6,
       favorite: true,
     }),
-    image("Travel/Japan 2023/Tokyo Tower.jpg", 4032, 3024, {
+    image("Travel/Japan 2023/Tokyo Tower.jpg", 3024, 4032, {
       takenAt: BASE - 87 * DAY,
       orientation: 8,
     }),
@@ -95,7 +95,7 @@ function handCrafted(): ObsEntry[] {
     image("Family/Grandma's garden.jpg", 3000, 3000, { takenAt: BASE - 120 * DAY }),
     image("Odd names/panorama-ridge.jpg", 12000, 1500),
     image("Odd names/tall-screenshot.png", 800, 6000),
-    image("Odd names/🌅 sunrise ☕ coffee.jpg", 4000, 3000, { orientation: 6 }),
+    image("Odd names/🌅 sunrise ☕ coffee.jpg", 3000, 4000, { orientation: 6 }),
     image("Odd names/café déjà vu naïve — résumé.jpg", 2000, 2000),
     image("Odd names/日本語のファイル名.png", 1600, 900),
     image(
@@ -105,7 +105,7 @@ function handCrafted(): ObsEntry[] {
     ),
     video("Odd names/ultrawide-cinema.mkv", 5120, 1440, 75),
     video("Odd names/vertical-story.mp4", 1080, 1920, 15, { orientation: 8 }),
-    image("Odd names/rotated-by-exif.jpg", 4000, 3000, { orientation: 8 }),
+    image("Odd names/rotated-by-exif.jpg", 3000, 4000, { orientation: 8 }),
     audio("Audio/Field recordings/rain on tin roof.flac", 600, { favorite: true }),
     audio("Audio/Field recordings/forest at dawn.wav", 1800),
     audio("Audio/Field recordings/Café ambience — Lisboa.mp3", 900),

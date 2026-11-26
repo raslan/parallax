@@ -6,14 +6,8 @@ import { QueryError } from "@/components/QueryError";
 import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
 import { toolboxApi, api, qk } from "@/lib/api";
 import type { VideoFile } from "@/types/file";
-import {
-  FileGridCard,
-  FileListRow,
-  ColHeader,
-  applySortDir,
-  filterByFilename,
-  SortDir,
-} from "@/components/FileSelectGrid";
+import { FileGridCard, FileListRow, ColHeader, SortDir } from "@/components/FileSelectGrid";
+import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";

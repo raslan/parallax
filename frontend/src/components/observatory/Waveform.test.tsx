@@ -8,6 +8,41 @@ afterEach(cleanup);
 const peaks = Array.from({ length: 1024 }, (_, i) => (i * 7) % 256);
 const noop = () => () => {};
 
+describe("Waveform bar count", () => {
+  const bars = (c: HTMLElement) =>
+    (c.querySelector("path")?.getAttribute("d") ?? "").split("M").length - 1;
+  const stubWidth = (w: number) => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, value: w });
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+  });
+
+  it("uses the fallback count until the width is known", () => {
+    const { container } = render(<Waveform peaks={peaks} position={0} duration={60} bars={50} />);
+    expect(bars(container)).toBe(50);
+  });
+
+  it("fits the count to the width, so a wider waveform gets more bars, not fatter ones", () => {
+    stubWidth(800);
+    const narrow = render(<Waveform peaks={peaks} position={0} duration={60} />);
+    const n = bars(narrow.container);
+    cleanup();
+    stubWidth(1600);
+    const wide = render(<Waveform peaks={peaks} position={0} duration={60} />);
+    expect(n).toBe(200);
+    expect(bars(wide.container)).toBe(400);
+  });
+});
+
 describe("Waveform", () => {
   it("draws real peaks as a bar waveform", () => {
     const { container } = render(

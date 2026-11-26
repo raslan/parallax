@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@/lib/format";
 import type { Sink } from "@/lib/audio/engine";
 import { cn } from "@/lib/utils";
@@ -7,6 +7,22 @@ import { cn } from "@/lib/utils";
 const KEY_SEEK_S = 5;
 /** Height of a placeholder bar, as a share of the track. */
 const FLAT = 0.06;
+/**
+ * Horizontal space per bar. The bar count follows the width (not a fixed count), so a wide
+ * window gets more bars and never fatter ones.
+ */
+const BAR_PITCH_PX = 4;
+const MIN_BARS = 12;
+/** The server sends 1024 peaks; more bars than that would only repeat them. */
+const MAX_BARS = 1024;
+/** Share of a bar's slot that is drawn; the rest is the gap. */
+const BAR_FILL = 0.65;
+
+/** How many bars fit `widthPx`; `fallback` until the width is known. */
+function barCount(widthPx: number, fallback: number): number {
+  if (!Number.isFinite(widthPx) || widthPx <= 0) return fallback;
+  return Math.min(MAX_BARS, Math.max(MIN_BARS, Math.floor(widthPx / BAR_PITCH_PX)));
+}
 
 /** Max of each bucket group, scaled 0..1. Flat (null, empty or constant) peaks give null. */
 function toBars(peaks: number[] | null, count: number): number[] | null {
@@ -36,7 +52,7 @@ function BarPath({ d, count }: { d: string; count: number }) {
       aria-hidden
       className="absolute inset-0 size-full"
     >
-      <path d={d} stroke="currentColor" strokeWidth={0.6} fill="none" strokeLinecap="round" />
+      <path d={d} stroke="currentColor" strokeWidth={BAR_FILL} fill="none" strokeLinecap="round" />
     </svg>
   );
 }
@@ -44,7 +60,8 @@ function BarPath({ d, count }: { d: string; count: number }) {
 /**
  * Amplitude bars with a played fill and a playhead. The playhead moves by direct DOM writes from
  * `subscribe` (transform and clip only, no re-render per frame). With `onSeek` it is a slider:
- * click or drag to seek, arrows move 5 s. Missing or failed peaks draw a flat line.
+ * click or drag to seek, arrows move 5 s. Missing or failed peaks draw a flat line. The bar
+ * count fits the width at a fixed pitch (`bars` is only the count before it is measured).
  */
 export function Waveform({
   peaks,
@@ -72,14 +89,27 @@ export function Waveform({
 }) {
   const fill = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // Measuring the element is an external system: `bars` stands in until its width is known.
+  const [fitted, setFitted] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setFitted(barCount(el.clientWidth, bars));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [bars]);
+  const count = fitted ?? bars;
   // Built once per peaks and width, not per render: a playing row's position ticks re-render this.
   const { d, flat } = useMemo(() => {
-    const heights = toBars(peaks, bars);
+    const heights = toBars(peaks, count);
     return {
-      d: barsToPath(heights ?? Array.from({ length: bars }, () => FLAT)),
+      d: barsToPath(heights ?? Array.from({ length: count }, () => FLAT)),
       flat: heights === null,
     };
-  }, [peaks, bars]);
+  }, [peaks, count]);
 
   const paint = (pos: number, dur: number) => {
     const p = dur > 0 ? Math.min(1, Math.max(0, pos / dur)) * 100 : 0;
@@ -173,6 +203,7 @@ export function Waveform({
   return (
     <div
       {...slider}
+      ref={root}
       data-flat={flat || undefined}
       data-ob-wave=""
       className={cn(
@@ -182,13 +213,13 @@ export function Waveform({
         className,
       )}
     >
-      <BarPath d={d} count={bars} />
+      <BarPath d={d} count={count} />
       <div
         ref={fill}
         className="absolute inset-0 text-primary"
         style={{ clipPath: "inset(0 100% 0 0)" }}
       >
-        <BarPath d={d} count={bars} />
+        <BarPath d={d} count={count} />
       </div>
       <div
         ref={head}

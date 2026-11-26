@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { qk, subtitlesApi } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import type { ManageAction } from "@/lib/subtitleManage";
 import type { TidyMode, UnmatchedSubtitle } from "@/types/subtitle";
 

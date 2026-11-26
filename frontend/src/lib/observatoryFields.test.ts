@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { libraryFields, observatoryFields } from "./observatoryFields";
+import { audioFields, libraryFields, nameMatches, observatoryFields } from "./observatoryFields";
 import type { ObsEntry } from "@/types/observatory";
 
 const F = Object.fromEntries(observatoryFields.map((f) => [f.key, f]));
@@ -38,9 +38,11 @@ describe("observatoryFields", () => {
     expect(F.kind!.test!(row({ kind: "image" }), "eq", "audio")).toBe(false);
   });
 
-  it("swaps width and height for EXIF-rotated images", () => {
-    const rotatedRow = row({ orientation: 6 });
-    expect(F.orientation!.test!(rotatedRow, "eq", "portrait")).toBe(true);
+  it("reads the stored size as the displayed one, never swapping it again", () => {
+    // The scanner stores a phone photo shot upright (EXIF 6) as 3000 x 4000, already portrait.
+    const upright = row({ orientation: 6, width: 3000, height: 4000 });
+    expect(F.orientation!.test!(upright, "eq", "portrait")).toBe(true);
+    expect(F.orientation!.test!(upright, "eq", "landscape")).toBe(false);
     expect(F.orientation!.test!(row({}), "eq", "landscape")).toBe(true);
   });
 
@@ -55,5 +57,51 @@ describe("libraryFields", () => {
     expect(libraryFields.map((f) => f.key)).toEqual(observatoryFields.map((f) => f.key));
     const kind = libraryFields.find((f) => f.key === "kind")!;
     expect(kind.options?.map((o) => o.value)).toEqual(["video", "image"]);
+  });
+});
+
+describe("audioFields", () => {
+  const A = Object.fromEntries(audioFields.map((f) => [f.key, f]));
+  const rec = (over: Partial<ObsEntry> = {}) =>
+    row({
+      kind: "audio",
+      name: "Rain on tin roof.flac",
+      duration: 90,
+      width: null,
+      height: null,
+      ...over,
+    });
+
+  it("offers what a recording has: name, size, modified date and length", () => {
+    expect(audioFields.map((f) => f.key)).toEqual(["filename", "size", "mtime", "duration"]);
+  });
+
+  it("filters by name, length and modified date", () => {
+    expect(A.filename!.test!(rec(), "contains", { text: "tin roof" })).toBe(true);
+    expect(A.filename!.test!(rec(), "not_contains", { text: "tin roof" })).toBe(false);
+    expect(A.duration!.test!(rec({ duration: 90 }), "gt", 60)).toBe(true);
+    const now = Date.now() / 1000;
+    expect(A.mtime!.test!(rec({ mtime: now - 86400 }), "gt", { n: 7, unit: "days" })).toBe(true);
+    expect(A.mtime!.test!(rec({ mtime: now - 86400 * 30 }), "gt", { n: 7, unit: "days" })).toBe(
+      false,
+    );
+  });
+});
+
+describe("nameMatches", () => {
+  it("matches a part of the name, ignoring case and surrounding space", () => {
+    expect(nameMatches("Forest at Dawn.WAV", "  dawn ")).toBe(true);
+    expect(nameMatches("Forest at Dawn.WAV", "wav")).toBe(true);
+    expect(nameMatches("Forest at Dawn.WAV", "rain")).toBe(false);
+  });
+
+  it("an empty or blank query matches everything", () => {
+    expect(nameMatches("a.mp3", "")).toBe(true);
+    expect(nameMatches("a.mp3", "   ")).toBe(true);
+  });
+
+  it("treats composed and decomposed accents as the same name", () => {
+    expect(nameMatches("cafe\u0301.mp3", "caf\u00e9")).toBe(true);
+    expect(nameMatches("caf\u00e9.mp3", "cafe\u0301")).toBe(true);
   });
 });

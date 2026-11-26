@@ -175,6 +175,78 @@ describe("Library page", () => {
     expect(screen.getByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
   });
 
+  it("the quick name box narrows the rows as you type, and clears", async () => {
+    renderAt(JAPAN);
+    await screen.findByRole("button", { name: "torii gate.jpg" });
+    const box = screen.getByRole("textbox", { name: "Filter by file name" });
+    fireEvent.change(box, { target: { value: "KYOTO" } });
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "torii gate.jpg" })).toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
+    fireEvent.change(box, { target: { value: "no such file" } });
+    expect(await screen.findByText("Nothing matches")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
+  });
+
+  it("the quick name box narrows the folder cards too, and says so when none match", async () => {
+    renderAt("/observatory?path=Travel");
+    await screen.findByRole("button", { name: /Japan 2023/ });
+    expect(screen.getByRole("button", { name: /Iceland/ })).toBeTruthy();
+    const box = screen.getByRole("textbox", { name: "Filter by file name" });
+    fireEvent.change(box, { target: { value: "ICELAND" } });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Japan 2023/ })).toBeNull());
+    expect(screen.getByRole("button", { name: /Iceland/ })).toBeTruthy();
+    fireEvent.change(box, { target: { value: "no such folder" } });
+    expect(await screen.findByText("Nothing matches")).toBeTruthy();
+  });
+
+  it("the quick name box is forgotten when another folder opens", async () => {
+    renderAt("/observatory?path=Travel");
+    await screen.findByRole("button", { name: /Japan 2023/ });
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter by file name" }), {
+      target: { value: "japan" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Japan 2023/ }));
+    await screen.findByRole("heading", { name: "Japan 2023" });
+    expect(
+      (screen.getByRole("textbox", { name: "Filter by file name" }) as HTMLInputElement).value,
+    ).toBe("");
+    expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
+  });
+
+  it("sorts by duration, longest first, and the direction toggle reverses it", async () => {
+    renderAt(JAPAN);
+    await screen.findByRole("button", { name: "torii gate.jpg" });
+    const order = () =>
+      [...document.querySelectorAll("[data-ob-entry]")].map((n) =>
+        n.getAttribute("data-ob-entry")!.split("/").pop(),
+      );
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Sort: Duration" }));
+    // Videos have a length and photos do not: the longest video leads and photos come last.
+    await waitFor(() => expect(order().at(-1)).toMatch(/\.jpg$/));
+    const longestFirst = order();
+    expect(longestFirst[0]).toMatch(/\.(mp4|mov)$/);
+    fireEvent.click(screen.getByRole("button", { name: "Descending: Z to A, largest first" }));
+    await waitFor(() => expect(order()).not.toEqual(longestFirst));
+    // Whichever way it runs, photos with no length stay at the end.
+    expect(order().at(-1)).toMatch(/\.jpg$/);
+  });
+
+  it("the sort direction reverses the folder cards too, by name", async () => {
+    renderAt("/observatory?path=Travel");
+    await screen.findByRole("button", { name: /Japan 2023/ });
+    const cards = () =>
+      screen
+        .getAllByRole("button", { name: /Iceland|Japan 2023/ })
+        .map((b) => (/Iceland/.test(b.textContent ?? "") ? "Iceland" : "Japan 2023"));
+    expect(cards()).toEqual(["Iceland", "Japan 2023"]);
+    fireEvent.click(screen.getByRole("button", { name: "Ascending: A to Z, smallest first" }));
+    await waitFor(() => expect(cards()).toEqual(["Japan 2023", "Iceland"]));
+  });
+
   it("links to the Audio page only when the folder has audio", async () => {
     const { unmount } = renderAt("/observatory?path=Audio%2FField%20recordings");
     const link = await screen.findByRole("link", { name: "3 recordings in Audio" });

@@ -40,7 +40,7 @@ export function EntryTile({
       style={style}
       className={cn(
         "group relative h-full w-full animate-ob-rise stagger",
-        entry.missing ? "opacity-40" : "hover:animate-ob-lift",
+        entry.missing ? "opacity-40" : "ob-lift",
       )}
     >
       <button
@@ -61,7 +61,7 @@ export function EntryTile({
         >
           {src && <Thumb src={src} aspect={entryAspect(entry)} />}
           {entry.kind === "video" && !entry.missing && (
-            <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
+            <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-2xs text-white">
               <Play className="h-3 w-3" aria-hidden />
               {formatDuration(entry.duration)}
             </span>
@@ -76,7 +76,7 @@ export function EntryTile({
             <LiveBadge className="absolute bottom-1.5 left-1.5" />
           )}
           {entry.missing && (
-            <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
+            <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-2xs text-white">
               Missing
             </span>
           )}
@@ -102,7 +102,7 @@ export function EntryTile({
           type="button"
           aria-label={`Open folder ${folder.label}`}
           onClick={folder.onOpen}
-          className="absolute left-1.5 top-1.5 flex max-w-[70%] items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+          className="absolute left-1.5 top-1.5 flex max-w-[70%] items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-2xs text-white opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
         >
           <Folder className="size-3 shrink-0" aria-hidden />
           <span className="truncate">{folder.label}</span>

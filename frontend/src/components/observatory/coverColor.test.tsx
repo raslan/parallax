@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { ObsFolder } from "@/types/observatory";
 import { FavoriteFolderTile } from "./FavoriteFolderTile";
-import { FolderCard } from "./FolderCard";
 import { FolderHero } from "./FolderHero";
 
 const folder = (color: string | null): ObsFolder => ({
@@ -22,18 +21,7 @@ const folder = (color: string | null): ObsFolder => ({
 
 const cover = (el: HTMLElement) => el.style.getPropertyValue("--ob-cover");
 
-describe("the cover colour reaches the card, the hero and the favorite tile", () => {
-  it("FolderCard sets --ob-cover from the folder's colour", () => {
-    render(<FolderCard folder={folder("#336699")} onOpen={() => {}} />);
-    expect(cover(screen.getByRole("button"))).toBe("#336699");
-  });
-
-  it.each([null, "rose"])("FolderCard leaves it unset (accent fallback) for %j", (color) => {
-    cleanup();
-    render(<FolderCard folder={folder(color)} onOpen={() => {}} />);
-    expect(cover(screen.getByRole("button"))).toBe("");
-  });
-
+describe("the cover colour reaches the hero and the favorite tile", () => {
   it("FolderHero sets --ob-cover from the folder's colour", () => {
     const { container } = render(
       <MemoryRouter>

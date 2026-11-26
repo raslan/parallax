@@ -45,13 +45,15 @@ describe("EntryTile", () => {
     const { unmount } = render(<EntryTile entry={entry()} enterIndex={9} onOpen={() => {}} />);
     const tile = document.querySelector(".animate-ob-rise") as HTMLElement;
     expect(tile.className).toContain("stagger");
-    expect(tile.className).toContain("hover:animate-ob-lift");
+    expect(tile.className).toContain("ob-lift");
+    // A hover *animation* would replace the enter animation and replay it on hover-off.
+    expect(tile.className).not.toContain("hover:animate");
     expect(tile.style.getPropertyValue("--stagger")).toBe("4");
     unmount();
     render(<EntryTile entry={entry({ missing: true })} onOpen={() => {}} />);
     const missing = document.querySelector(".animate-ob-rise") as HTMLElement;
     expect(missing.className).toContain("opacity-40");
-    expect(missing.className).not.toContain("hover:animate-ob-lift");
+    expect(missing.className).not.toContain("ob-lift");
   });
 
   it("opens the entry from its name or its thumbnail", () => {

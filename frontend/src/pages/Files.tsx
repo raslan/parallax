@@ -1,20 +1,12 @@
 import { useEffect, useState } from "react";
+import { SortDirButton } from "@/components/SortDir";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Film,
-  Folder,
-  ChevronRight as Caret,
-  ArrowUp,
-  ArrowDown,
-  LayoutGrid,
-  List,
-  Play,
-  Search,
-} from "lucide-react";
+import { Film, Folder, ChevronRight as Caret, LayoutGrid, List, Play, Search } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/EmptyState";
 import { RelativeTime } from "@/components/RelativeTime";
-import { RowContextMenu, RowMoreMenu, buildRowActions } from "@/components/RowMenu";
+import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
+import { buildRowActions } from "@/lib/rowActions";
 import { QueryError } from "@/components/QueryError";
 import { GridSkeleton } from "@/components/Skeletons";
 import { api, qk } from "@/lib/api";
@@ -558,17 +550,10 @@ export function Files() {
               ))}
             </SelectContent>
           </Select>
-          <button
-            onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-            className="h-8 w-8 flex items-center justify-center rounded-md border border-input text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            title={sortDir === "asc" ? "Ascending" : "Descending"}
-          >
-            {sortDir === "asc" ? (
-              <ArrowUp className="h-3.5 w-3.5" />
-            ) : (
-              <ArrowDown className="h-3.5 w-3.5" />
-            )}
-          </button>
+          <SortDirButton
+            dir={sortDir}
+            onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+          />
 
           <div className="flex items-center rounded-md border border-input overflow-hidden">
             <button

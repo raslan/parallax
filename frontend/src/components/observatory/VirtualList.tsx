@@ -49,6 +49,9 @@ export function VirtualList<T extends { id: string }>({
     return () => ro.disconnect();
   }, [scroller]);
 
+  // TanStack Virtual returns functions the React Compiler cannot memoize, so it leaves this
+  // component alone (nothing to fix here); the rule just reports that.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller,

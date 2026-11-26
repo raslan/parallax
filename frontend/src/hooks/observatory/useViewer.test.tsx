@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import type { ReactNode } from "react";
 import type { ObsEntry } from "@/types/observatory";
 import { useViewer } from "./useViewer";
@@ -28,7 +28,10 @@ function setup(url: string) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[url]}>{children}</MemoryRouter>
   );
-  return renderHook(() => ({ v: useViewer(entries), loc: useLocation() }), { wrapper });
+  return renderHook(
+    () => ({ v: useViewer(entries), loc: useLocation(), type: useNavigationType() }),
+    { wrapper },
+  );
 }
 
 describe("useViewer", () => {
@@ -51,6 +54,22 @@ describe("useViewer", () => {
     act(() => result.current.v.step(5));
     expect(result.current.v.index).toBe(1);
     act(() => result.current.v.close());
+    expect(result.current.loc.search).toBe("?path=x");
+  });
+
+  it("closing a viewer this page opened steps back, leaving no duplicate history entry", () => {
+    const { result } = setup("/?path=x");
+    act(() => result.current.v.open(mk("a.jpg")));
+    act(() => result.current.v.step(1));
+    act(() => result.current.v.close());
+    expect(result.current.type).toBe("POP");
+    expect(result.current.loc.search).toBe("?path=x");
+  });
+
+  it("closing a viewer that came from a link (no entry of ours) replaces instead", () => {
+    const { result } = setup("/?path=x&open=b.jpg");
+    act(() => result.current.v.close());
+    expect(result.current.type).toBe("REPLACE");
     expect(result.current.loc.search).toBe("?path=x");
   });
 });

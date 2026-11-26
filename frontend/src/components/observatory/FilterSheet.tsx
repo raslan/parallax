@@ -8,14 +8,14 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { Clause, FieldDef } from "@/hooks/useQueryBuilder";
-import { libraryFields } from "@/lib/observatoryFields";
 import type { ObsEntry } from "@/types/observatory";
 
-/** The Library's filters: a side sheet, or a bottom drawer on phones. */
+/** The filters of Library and Audio (each passes its own fields): a side sheet, or a bottom drawer on phones. */
 export function FilterSheet({
   open,
   onOpenChange,
   phone,
+  registry,
   clauses,
   fieldsByKey,
   onAdd,
@@ -26,6 +26,7 @@ export function FilterSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   phone: boolean;
+  registry: FieldDef<ObsEntry>[];
   clauses: Clause[];
   fieldsByKey: Record<string, FieldDef<ObsEntry>>;
   onAdd: (fieldKey: string) => string | null;
@@ -42,7 +43,7 @@ export function FilterSheet({
         </SheetHeader>
         <div className="overflow-y-auto">
           <QueryBuilder
-            registry={libraryFields}
+            registry={registry}
             clauses={clauses}
             fieldsByKey={fieldsByKey}
             onAdd={onAdd}

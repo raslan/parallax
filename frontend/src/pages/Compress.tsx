@@ -23,14 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
-import {
-  FileGridCard,
-  FileListRow,
-  filterByFilename,
-  ColHeader,
-  applySortDir,
-  SortDir,
-} from "@/components/FileSelectGrid";
+import { FileGridCard, FileListRow, ColHeader, SortDir } from "@/components/FileSelectGrid";
+import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { PageTitle } from "@/components/PageTitle";
 

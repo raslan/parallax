@@ -1,19 +1,29 @@
-import { useCallback, useMemo } from "react";
-import { FolderOpen, Music } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { FolderOpen, MoreHorizontal, Music } from "lucide-react";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
+import { AliasEditor } from "@/components/observatory/AliasEditor";
 import { AudioFolderRow } from "@/components/observatory/AudioFolderRow";
 import { AudioRow } from "@/components/observatory/AudioRow";
-import { PillSwitch } from "@/components/observatory/PillSwitch";
+import { FilterSheet } from "@/components/observatory/FilterSheet";
+import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { VirtualList } from "@/components/observatory/VirtualList";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAudioPeaks } from "@/hooks/observatory/useAudioPeaks";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
 import { useAudioView } from "@/hooks/observatory/useAudioView";
+import { useFolderAlias } from "@/hooks/observatory/useFolderAlias";
 import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
 import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
+import { countParts } from "@/lib/observatoryCounts";
+import { audioFields } from "@/lib/observatoryFields";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -32,22 +42,29 @@ function LoadingState() {
 }
 
 const ROW_HEIGHT = 60;
+
+const NothingMatches = () => (
+  <EmptyState
+    size="sm"
+    icon={FolderOpen}
+    title="Nothing matches"
+    description="Try a different name, or clear the filters."
+  />
+);
 const NO_FOLDERS: ObsFolder[] = [];
 
 type ListRow = { id: string; folder: ObsFolder } | { id: string; entry: ObsEntry };
 
-/** One row that loads its own peaks (only when its strip shows); `list` is the queue a click plays from. */
+/** One recording row; `list` is the queue a click plays from. */
 function PlayableRow({
   entry,
   list,
-  strip,
   highlighted,
   folderLabel,
   onOpenFolder,
 }: {
   entry: ObsEntry;
   list: ObsEntry[];
-  strip: boolean;
   highlighted: boolean;
   /** Set in the flat favorites list: names the folder the recording lives in. */
   folderLabel?: string;
@@ -67,8 +84,6 @@ function PlayableRow({
     [folderLabel, onOpenFolder, entry.relPath],
   );
   const current = player.current?.relPath === entry.relPath;
-  // Peaks are asked for the playing file only: an idle listing makes no waveform requests.
-  const peaks = useAudioPeaks(entry.missing || !current || !strip ? null : entry.relPath);
   const { toggle, playQueue } = player;
   const onPlay = useCallback(() => {
     if (current) {
@@ -84,11 +99,8 @@ function PlayableRow({
   }, [current, toggle, playQueue, list, entry.relPath]);
   const props = {
     entry,
-    peaks,
-    strip,
     current,
     playing: current && player.playing,
-    subscribe: player.subscribe,
     onPlay,
     onToggleFavorite,
     folder,
@@ -98,19 +110,17 @@ function PlayableRow({
   return <AudioRow {...props} />;
 }
 
-/** Subfolders then recordings, virtualised so only the rows on screen mount (and fetch peaks). */
+/** Subfolders then recordings, virtualised so only the rows on screen mount. */
 function AudioList({
   subfolders,
   entries,
   onOpenFolder,
-  strip,
   focusId,
   folders,
 }: {
   subfolders: ObsFolder[];
   entries: ObsEntry[];
   onOpenFolder: (relPath: string) => void;
-  strip: boolean;
   /** Set in the flat favorites list: each row names its folder from here. */
   folders?: Map<string, ObsFolder>;
   /** relPath of the recording a link asked to show: scrolled to and ringed. */
@@ -135,7 +145,6 @@ function AudioList({
           <PlayableRow
             entry={row.entry}
             list={entries}
-            strip={strip}
             highlighted={row.entry.relPath === focusId}
             folderLabel={folders && folderLabel(parentOf(row.entry.relPath), folders)}
             onOpenFolder={onOpenFolder}
@@ -150,11 +159,13 @@ export function Audio() {
   const v = useAudioView();
   const topRef = useScrollTopOnChange(v.path);
   const { root, folder } = v;
-  // The waveform strip needs room; below `sm` it is not drawn and its peaks are not fetched.
-  const strip = useMediaQuery("(min-width: 640px)");
+  const setAlias = useFolderAlias();
+  const [aliasOpen, setAliasOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const desktop = useMediaQuery("(min-width: 768px)");
   const shown = useMemo(
-    () => (v.browse === "browse" ? (folder.data?.entries ?? []) : v.favoriteEntries),
-    [v.browse, folder.data, v.favoriteEntries],
+    () => (v.browse === "browse" ? v.entries : v.favoriteEntries),
+    [v.browse, v.entries, v.favoriteEntries],
   );
   const favoriteFolders = useFavoriteFolders(v.favoriteGroups.length > 0);
   // From a favorites view, a folder link means "show me that folder", not more favorites.
@@ -199,11 +210,9 @@ export function Audio() {
     );
   }
 
-  const { folder: open, breadcrumbs, subfolders, entries } = folder.data;
-  const counts = [
-    open.counts.folders ? `${open.counts.folders} folders` : null,
-    `${open.counts.audio} files`,
-  ].filter(Boolean);
+  const { folder: open, breadcrumbs } = folder.data;
+  const { entries, subfolders } = v;
+  const counts = countParts(open.counts, { media: false, audio: "file" });
 
   return (
     <div ref={topRef} className={SHELL}>
@@ -227,40 +236,76 @@ export function Audio() {
             ))}
           </nav>
         )}
-        <h1 className="text-3xl font-light tracking-tight">{open.alias ?? open.name}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="min-w-0 truncate text-3xl font-light tracking-tight">
+            {open.alias ?? open.name}
+          </h1>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label="Folder options"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <MoreHorizontal className="size-4" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem onSelect={() => setAliasOpen(true)}>Rename</DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => setAlias.mutate({ folder: open.relPath, name: null })}
+              >
+                Reset name
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <AliasEditor
+          open={aliasOpen}
+          onOpenChange={setAliasOpen}
+          folderName={open.name}
+          alias={open.alias}
+          onSave={(name) => setAlias.mutate({ folder: open.relPath, name })}
+        />
         <p className="text-xs text-muted-foreground">{counts.join(", ")}</p>
       </header>
 
-      <PillSwitch
-        label="Browse or Favorites"
-        value={v.browse}
-        onChange={v.setBrowse}
-        options={[
-          { id: "browse", label: "Browse" },
-          { id: "favorites", label: "Favorites" },
-        ]}
+      <ObservatoryControls
+        browse={v.browse}
+        onBrowse={v.setBrowse}
+        favoritesLayout={v.favoritesLayout}
+        onFavoritesLayout={v.setFavoritesLayout}
+        search={v.search}
+        onSearch={v.setSearch}
+        sort={v.sort}
+        onSort={v.setSort}
+        sortDir={v.sortDir}
+        onSortDir={v.toggleSortDir}
+        filterCount={v.builder.clauses.length}
+        onOpenFilters={() => setFiltersOpen(true)}
       />
-      {v.browse === "favorites" && (
-        <PillSwitch
-          label="Favorites layout"
-          value={v.favoritesLayout}
-          onChange={v.setFavoritesLayout}
-          options={[
-            { id: "folders", label: "By folder" },
-            { id: "all", label: "All" },
-          ]}
-        />
-      )}
+      <FilterSheet
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        phone={!desktop}
+        registry={audioFields}
+        clauses={v.builder.clauses}
+        fieldsByKey={v.builder.fieldsByKey}
+        onAdd={v.builder.addClause}
+        onRemove={v.builder.removeClause}
+        onUpdate={v.builder.updateClause}
+        onClear={() => v.builder.clauses.forEach((c) => v.builder.removeClause(c.id))}
+      />
 
       {v.browse === "browse" ? (
         subfolders.length === 0 && entries.length === 0 ? (
-          <EmptyState size="sm" icon={FolderOpen} title="No recordings here" />
+          v.filtering && (folder.data.entries.length > 0 || folder.data.subfolders.length > 0) ? (
+            <NothingMatches />
+          ) : (
+            <EmptyState size="sm" icon={FolderOpen} title="No recordings here" />
+          )
         ) : (
           <AudioList
             subfolders={subfolders}
             entries={entries}
             onOpenFolder={v.openFolder}
-            strip={strip}
             focusId={focusId}
           />
         )
@@ -269,13 +314,16 @@ export function Audio() {
       ) : v.favorites.isError ? (
         <QueryError error={v.favorites.error} onRetry={() => v.favorites.refetch()} />
       ) : v.favoriteEntries.length === 0 ? (
-        <EmptyState size="sm" icon={Music} title="No favorite recordings yet" />
+        v.filtering && (v.favorites.data?.some((e) => e.kind === "audio") ?? false) ? (
+          <NothingMatches />
+        ) : (
+          <EmptyState size="sm" icon={Music} title="No favorite recordings yet" />
+        )
       ) : v.favoritesLayout === "all" ? (
         <AudioList
           subfolders={NO_FOLDERS}
           entries={v.favoriteEntries}
           onOpenFolder={goToFolder}
-          strip={strip}
           focusId={focusId}
           folders={favoriteFolders}
         />

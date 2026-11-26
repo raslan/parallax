@@ -68,6 +68,9 @@ describe("observatoryApi requests", () => {
     spy = json({});
     await observatoryApi.folder("", { kind: "video", sort: "size" }, 2);
     expect(sent(spy).url).toBe("/api/observatory/folder?path=&kind=video&sort=size&root=2");
+    spy = json({});
+    await observatoryApi.folder("a", { sort: "bitrate", dir: "asc" });
+    expect(sent(spy).url).toBe("/api/observatory/folder?path=a&sort=bitrate&dir=asc");
   });
 
   it("searches, with the root when given", async () => {

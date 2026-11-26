@@ -7,11 +7,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { countParts, plural } from "@/lib/observatoryCounts";
 import { coverStyle, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import type { ObsBreadcrumb, ObsFolder } from "@/types/observatory";
 import { Thumb } from "./Thumb";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The open folder: cover with a scrim, crumbs, title, counts and the way to its recordings. */
 export function FolderHero({
@@ -34,12 +33,8 @@ export function FolderHero({
   onChooseCover: () => void;
   onReset: () => void;
 }) {
-  const { video, image, audio, folders } = folder.counts;
-  const counts = [
-    folders ? plural(folders, "folder", "folders") : null,
-    video ? plural(video, "video", "videos") : null,
-    image ? plural(image, "photo", "photos") : null,
-  ].filter(Boolean);
+  const { audio } = folder.counts;
+  const counts = countParts(folder.counts, { audio: null });
   const src = coverPath ? thumbnailUrl(coverPath, 960) : null;
 
   return (

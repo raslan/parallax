@@ -58,7 +58,15 @@ export const observatoryApi = {
   scan: (rootId?: number) =>
     req<ObsScanStarted>(route("scan", { root: rootId }), { method: "POST" }),
   folder: (path: string, opts: ObsFolderOptions = {}, rootId?: number) =>
-    req<ObsFolderView>(route("folder", { path, kind: opts.kind, sort: opts.sort, root: rootId })),
+    req<ObsFolderView>(
+      route("folder", {
+        path,
+        kind: opts.kind,
+        sort: opts.sort,
+        dir: opts.dir,
+        root: rootId,
+      }),
+    ),
   search: (q: string, rootId?: number) =>
     req<ObsSearchResult>(route("search", { q, root: rootId })),
   favorites: (rootId?: number) => req<ObsEntry[]>(route("favorites", { root: rootId })),

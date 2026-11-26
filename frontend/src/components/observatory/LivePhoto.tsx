@@ -16,7 +16,7 @@ export function LiveBadge({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white",
+        "flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-2xs text-white",
         className,
       )}
     >

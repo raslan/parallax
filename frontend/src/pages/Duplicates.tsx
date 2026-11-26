@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Loader2, ShieldCheck, Trash2, Play } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
-import { RowContextMenu, buildRowActions } from "@/components/RowMenu";
+import { RowContextMenu } from "@/components/RowMenu";
+import { buildRowActions } from "@/lib/rowActions";
 import { QueryError } from "@/components/QueryError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -40,7 +41,7 @@ import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { WorkingState } from "@/components/WorkingState";
 import { useClusterDuplicates } from "@/hooks/useClusterDuplicates";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { PageTitle } from "@/components/PageTitle";
 
 // Stable reference so `files` doesn't get a fresh `[]` identity every render

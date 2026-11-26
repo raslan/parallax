@@ -145,8 +145,12 @@ export function useSubtitleWorkflow({
   const setIdentity = (key: string, identity: Identity) =>
     editChoices((c) => (c.key === key ? { ...c, identity, confirmed: true } : c));
   /** Titles the file names could not settle ("Pick which one") that the user has not picked yet. */
-  const unconfirmed = new Set(
-    (choices ?? []).filter((c) => c.group.needs_choice && !c.confirmed).map((c) => c.key),
+  const unconfirmed = useMemo(
+    () =>
+      new Set(
+        (choices ?? []).filter((c) => c.group.needs_choice && !c.confirmed).map((c) => c.key),
+      ),
+    [choices],
   );
   // Matches of a search opened from the server (no Titles choices to ask): a title the
   // search was started for without a certain identity is the one to be careful with.

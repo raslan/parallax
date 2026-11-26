@@ -1,25 +1,20 @@
 import { memo } from "react";
 import { Folder, Pause, Play } from "lucide-react";
 import { formatDuration } from "@/lib/format";
-import type { Sink } from "@/lib/audio/engine";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 import { FavoriteStar } from "./FavoriteStar";
-import { Waveform } from "./Waveform";
 
 /**
- * One recording: play button and name, its length and the favorite star. The row is name and
- * star only; a waveform strip is drawn solely for the file the player has loaded (and only when
- * there is room), so a listing requests no peaks. A missing file stays listed, dimmed and not
- * playable but can still be un-starred.
+ * One recording: play button and name, its length and the favorite star. The name takes all the
+ * room up to the length and star; the waveform lives only in the dock and the full-screen
+ * player, so a listing requests no peaks. A missing file stays listed, dimmed and not playable
+ * but can still be un-starred.
  */
 export const AudioRow = memo(function AudioRow({
   entry,
-  peaks,
-  strip,
   current,
   playing,
-  subscribe,
   onPlay,
   onToggleFavorite,
   folder,
@@ -32,14 +27,9 @@ export const AudioRow = memo(function AudioRow({
   /** Ring the row for a moment: a link just took the visitor to this file. */
   highlighted?: boolean;
   entry: ObsEntry;
-  peaks: number[] | null;
-  /** There is room for the waveform (off on phones); it still draws only for the current row. */
-  strip: boolean;
   /** This is the file the player has loaded. */
   current: boolean;
   playing: boolean;
-  /** Per-frame position; the strip follows it only while `current`, with no re-render. */
-  subscribe: (sink: Sink) => () => void;
   /** Play this row, or pause it when it is the one playing. */
   onPlay: (entry: ObsEntry) => void;
 }) {
@@ -75,23 +65,6 @@ export const AudioRow = memo(function AudioRow({
           {entry.missing && <span className="block text-2xs text-muted-foreground">Missing</span>}
         </span>
       </button>
-      {/* The strip slot is reserved on every row (empty unless this file plays), so the name,
-          length and star never jump when playback moves from one row to another. */}
-      {strip && (
-        <div className="min-w-0 flex-1">
-          {active ? (
-            <Waveform
-              peaks={entry.missing ? null : peaks}
-              position={0}
-              duration={0}
-              subscribe={subscribe}
-              bars={80}
-            />
-          ) : (
-            <span aria-hidden className="block h-8" />
-          )}
-        </div>
-      )}
       <span className="ml-auto flex shrink-0 items-center gap-3 sm:gap-4">
         <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
           {formatDuration(entry.duration)}

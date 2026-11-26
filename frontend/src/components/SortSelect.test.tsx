@@ -16,7 +16,7 @@ describe("SortSelect", () => {
       <SortSelect label="Sort files" options={OPTIONS} value="size" dir="desc" onSort={() => {}} />,
     );
     expect(screen.getByRole("combobox", { name: "Sort files" }).textContent).toContain("Size");
-    expect(screen.getByRole("button", { name: "Descending, click to reverse" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Descending: Z to A, largest first" })).toBeTruthy();
   });
 
   it("reverses by re-sorting on the current key", () => {
@@ -24,7 +24,7 @@ describe("SortSelect", () => {
     render(
       <SortSelect label="Sort files" options={OPTIONS} value="name" dir="asc" onSort={onSort} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Ascending, click to reverse" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ascending: A to Z, smallest first" }));
     expect(onSort).toHaveBeenCalledWith("name");
   });
 });

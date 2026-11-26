@@ -18,7 +18,7 @@ import type {
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
@@ -29,14 +29,8 @@ import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
 import { LivePhotoPrompt } from "@/components/image-compress/LivePhotoPrompt";
-import {
-  ColHeader,
-  FileGridCard,
-  FileListRow,
-  applySortDir,
-  filterByFilename,
-  type SortDir,
-} from "@/components/FileSelectGrid";
+import { ColHeader, FileGridCard, FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/components/PageTitle";

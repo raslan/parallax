@@ -9,10 +9,9 @@ import {
   sizeField,
 } from "@/lib/fileFieldFactories";
 
-/** EXIF orientations 5-8 display with the stored width and height swapped. */
-const rotated = (e: ObsEntry) => e.orientation !== null && e.orientation >= 5;
-const shownWidth = (e: ObsEntry) => (rotated(e) ? e.height : e.width);
-const shownHeight = (e: ObsEntry) => (rotated(e) ? e.width : e.height);
+/** The stored size is already the displayed one (the scanner swaps it for EXIF 5-8). */
+const shownWidth = (e: ObsEntry) => e.width;
+const shownHeight = (e: ObsEntry) => e.height;
 
 /** Filters over the cheap catalogue fields only; nothing here needs a probe or a scan. */
 export const observatoryFields: FieldDef<ObsEntry>[] = [
@@ -50,3 +49,24 @@ export const observatoryFields: FieldDef<ObsEntry>[] = [
 export const libraryFields: FieldDef<ObsEntry>[] = observatoryFields.map((f) =>
   f.key === "kind" ? { ...f, options: f.options?.filter((o) => o.value !== "audio") } : f,
 );
+
+/** What a recording has to filter on (no dimensions, no capture date): the Audio page's sheet. */
+export const audioFields: FieldDef<ObsEntry>[] = [
+  filenameField((e) => e.name, { label: "Name", nfc: true }),
+  sizeField((e) => e.size, {
+    defaultValue: 10,
+    presets: [
+      { label: "5 MB", value: 5 },
+      { label: "50 MB", value: 50 },
+      { label: "500 MB", value: 500 },
+    ],
+  }),
+  dateField("mtime", "Date modified", (e) => e.mtime),
+  durationField((e) => e.duration),
+];
+
+/** The quick search box: a part of the file name, any case, accents composed or not. */
+export function nameMatches(name: string, query: string): boolean {
+  const q = query.normalize("NFC").trim().toLowerCase();
+  return q === "" || name.normalize("NFC").toLowerCase().includes(q);
+}

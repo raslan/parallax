@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { ConfirmContext, type ConfirmFn, type ConfirmOptions } from "@/hooks/useConfirm";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,35 +10,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-
-export type ConfirmOptions = {
-  title?: string;
-  description: ReactNode;
-  confirmText?: string;
-  cancelText?: string;
-  /** Style the confirm button as destructive (red). */
-  destructive?: boolean;
-  /**
-   * A second step for irreversible actions: renders a checkbox with this label
-   * ("I'm sure") that must be ticked before the confirm button enables. It starts
-   * unticked on every open.
-   */
-  acknowledge?: string;
-};
-
-type ConfirmFn = (opts: ConfirmOptions) => Promise<boolean>;
-
-const ConfirmContext = createContext<ConfirmFn | null>(null);
-
-/** Promise-based replacement for window.confirm(), rendered via the shadcn AlertDialog. */
-export function useConfirm(): ConfirmFn {
-  const ctx = useContext(ConfirmContext);
-  if (!ctx) throw new Error("useConfirm must be used within <ConfirmProvider>");
-  return ctx;
-}
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [opts, setOpts] = useState<ConfirmOptions | null>(null);

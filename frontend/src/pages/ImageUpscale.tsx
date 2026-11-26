@@ -17,7 +17,7 @@ import type {
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { LibraryBar } from "@/components/LibraryBar";
 import { RadioToggle } from "@/components/RadioToggle";
 import { GridSizeControl } from "@/components/GridSizeControl";
@@ -27,14 +27,8 @@ import { SelectionBar } from "@/components/SelectionBar";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { UpscalePanel } from "@/components/image-upscale/UpscalePanel";
-import {
-  ColHeader,
-  FileGridCard,
-  FileListRow,
-  applySortDir,
-  filterByFilename,
-  type SortDir,
-} from "@/components/FileSelectGrid";
+import { ColHeader, FileGridCard, FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { Button } from "@/components/ui/button";
 import { describeSelection, formatSize, sumSizeOf } from "@/lib/format";
 import { countConvertedToJpeg } from "@/lib/imageFormats";

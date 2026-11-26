@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { FolderOpen, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,7 +51,7 @@ export function AddLibraryDialog<E>({
 }) {
   const {
     register,
-    watch,
+    control,
     handleSubmit,
     reset: resetForm,
     setValue,
@@ -60,6 +60,7 @@ export function AddLibraryDialog<E>({
     resolver: zodResolver(addLibrarySchema),
     defaultValues: { path: "", autoScan: true },
   });
+  const autoScan = useWatch({ control, name: "autoScan" });
   const [extra, setExtra] = useState<E>(extraDefault);
   const [picking, setPicking] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -128,7 +129,7 @@ export function AddLibraryDialog<E>({
             {renderExtra?.(extra, setExtra)}
             <label className="flex items-start gap-2.5 cursor-pointer select-none">
               <Checkbox
-                checked={watch("autoScan")}
+                checked={autoScan}
                 onCheckedChange={(c) => setValue("autoScan", c === true, { shouldDirty: true })}
                 className="mt-0.5 shrink-0"
               />

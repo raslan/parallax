@@ -1,21 +1,14 @@
 import { useState, useEffect, useMemo } from "react";
-import {
-  Scissors,
-  Loader2,
-  Trash2,
-  Play,
-  LayoutGrid,
-  List,
-  ArrowUp,
-  ArrowDown,
-} from "lucide-react";
+import { SortDirButton } from "@/components/SortDir";
+import { Scissors, Loader2, Trash2, Play, LayoutGrid, List } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/Skeletons";
 import { EmptyState } from "@/components/EmptyState";
 import { FileGridCard } from "@/components/FileSelectGrid";
 import { RelativeTime } from "@/components/RelativeTime";
-import { RowContextMenu, RowMoreMenu, buildRowActions } from "@/components/RowMenu";
+import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
+import { buildRowActions } from "@/lib/rowActions";
 import { SelectionBar } from "@/components/SelectionBar";
 import { QueryError } from "@/components/QueryError";
 import { api, qk } from "@/lib/api";
@@ -49,7 +42,7 @@ import { cleanupFields } from "@/lib/cleanupFields";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { PageTitle } from "@/components/PageTitle";
 
 function CleanupListRow({
@@ -342,17 +335,10 @@ export function Cleanup() {
                   ))}
                 </SelectContent>
               </Select>
-              <button
-                onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-                className="h-8 w-8 flex items-center justify-center rounded-md border border-input text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                title={sortDir === "asc" ? "Ascending" : "Descending"}
-              >
-                {sortDir === "asc" ? (
-                  <ArrowUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ArrowDown className="h-3.5 w-3.5" />
-                )}
-              </button>
+              <SortDirButton
+                dir={sortDir}
+                onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              />
               <div className="flex items-center rounded-md border border-input overflow-hidden">
                 <button
                   onClick={() => setViewMode("list")}

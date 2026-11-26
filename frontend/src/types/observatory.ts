@@ -1,6 +1,7 @@
 export type ObsKind = "video" | "image" | "audio";
 
-export type ObsSort = "name" | "date" | "size";
+export type ObsSort = "name" | "extension" | "size" | "duration" | "bitrate" | "date" | "added";
+export type ObsSortDir = "asc" | "desc";
 
 /** The Library page's All / Photos / Videos switch. */
 export type LibraryKind = "all" | "image" | "video";
@@ -16,7 +17,7 @@ export type ObsEntry = {
   size: number;
   /** Seconds since the epoch. */
   mtime: number;
-  /** Stored frame size, before any EXIF rotation. Null for audio. */
+  /** The size as displayed (the scanner swaps it for EXIF orientations 5-8). Null for audio. */
   width: number | null;
   height: number | null;
   /** Seconds. Null for images. */
@@ -105,4 +106,4 @@ export type ObsFavoriteResult = { relPath: string; favorite: boolean };
 
 export type ObsThumbSize = 240 | 480 | 960;
 
-export type ObsFolderOptions = { kind?: ObsKind; sort?: ObsSort };
+export type ObsFolderOptions = { kind?: ObsKind; sort?: ObsSort; dir?: ObsSortDir };

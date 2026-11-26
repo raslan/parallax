@@ -45,7 +45,7 @@ import { useWorkerRequest } from "@/hooks/useWorkerRequest";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { FileListRow } from "@/components/FileSelectGrid";
 import { WorkingState } from "@/components/WorkingState";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { PageTitle } from "@/components/PageTitle";
 
 // Stable reference so `files` doesn't get a fresh `[]` identity every render

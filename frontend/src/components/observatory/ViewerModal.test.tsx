@@ -5,7 +5,12 @@ import { useEffect, useState } from "react";
 import type { ObsEntry } from "@/types/observatory";
 
 vi.mock("@/components/VideoJsPlayer", () => ({
-  default: () => <div data-testid="player" className="video-js" tabIndex={0} />,
+  // The real skin's own elements carry no `.video-js` class, so a control is just a nested node.
+  default: () => (
+    <div data-testid="player" tabIndex={0}>
+      <span data-testid="player-control" />
+    </div>
+  ),
 }));
 
 import { ViewerModal } from "./ViewerModal";
@@ -228,7 +233,11 @@ describe("ViewerModal", () => {
     it("clicks on the video player's own controls do not close it", async () => {
       render(<Harness start={1} />);
       const player = await screen.findByTestId("player");
-      fireEvent.click(player);
+      fireEvent.mouseDown(player, { clientX: 4, clientY: 4 });
+      fireEvent.click(player, { clientX: 4, clientY: 4 });
+      const control = screen.getByTestId("player-control");
+      fireEvent.mouseDown(control, { clientX: 4, clientY: 4 });
+      fireEvent.click(control, { clientX: 4, clientY: 4 });
       expect(screen.getByRole("dialog")).toBeTruthy();
     });
 

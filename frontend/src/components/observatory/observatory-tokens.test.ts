@@ -37,7 +37,7 @@ describe("Observatory shell tokens", () => {
 });
 
 describe("Observatory cover glow utilities", () => {
-  it.each(["ob-glow-cover", "ob-glow-cover-sm", "ob-glow-cover-inset"])(
+  it.each(["ob-glow-cover", "ob-glow-cover-sm"])(
     "defines @utility %s from the element's own --ob-cover, falling back to the accent",
     (name) => {
       const body = block(`@utility ${name} {`);
@@ -51,19 +51,25 @@ describe("Observatory cover glow utilities", () => {
 describe("Observatory motion vocabulary", () => {
   const theme = block("@theme inline");
 
-  it.each(["orbit", "rise", "lift", "ring"])("defines animate-ob-%s in @theme", (name) => {
+  it.each(["orbit", "rise", "ring"])("defines animate-ob-%s in @theme", (name) => {
     expect(theme).toContain(`--animate-ob-${name}:`);
     expect(theme).toContain(`@keyframes ob-${name}`);
   });
 
   it("animates transform and opacity only", () => {
     const keyframes = [...theme.matchAll(/@keyframes ob-[\w-]+/g)];
-    expect(keyframes).toHaveLength(4);
+    expect(keyframes).toHaveLength(3);
     for (const m of keyframes) {
       const body = block(m[0]);
       const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((p) => p[1]);
       for (const p of props) expect(["transform", "opacity"]).toContain(p);
     }
+  });
+
+  it("lifts tiles with a transform-only transition, never an animation that replaces the enter", () => {
+    expect(css).not.toContain("--animate-ob-lift");
+    const lift = css.slice(css.indexOf("@utility ob-lift"));
+    expect(lift.slice(0, lift.indexOf("\n}"))).toMatch(/transition:\s*transform\b/);
   });
 
   it("keeps the global reduced-motion rule after the animations", () => {

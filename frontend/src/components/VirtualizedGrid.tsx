@@ -164,6 +164,9 @@ export function VirtualizedGrid<T>({
 
   const rowCount = Math.ceil(items.length / columnCount);
 
+  // TanStack Virtual returns functions the React Compiler cannot memoize, so it leaves this
+  // component alone (nothing to fix here); the rule just reports that.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => (shared ? scrollElement : parentRef.current),

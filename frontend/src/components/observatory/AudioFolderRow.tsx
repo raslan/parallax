@@ -1,7 +1,6 @@
 import { ChevronRight, Folder } from "lucide-react";
+import { countParts } from "@/lib/observatoryCounts";
 import type { ObsFolder } from "@/types/observatory";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** A subfolder in the Audio list: its name and what is directly inside. */
 export function AudioFolderRow({
@@ -14,11 +13,7 @@ export function AudioFolderRow({
   /** Replaces the counts, e.g. "3 favorites". */
   detail?: string;
 }) {
-  const { audio, folders } = folder.counts;
-  const parts = [
-    folders ? plural(folders, "folder", "folders") : null,
-    audio ? plural(audio, "file", "files") : null,
-  ].filter(Boolean);
+  const parts = countParts(folder.counts, { media: false, audio: "file" });
   return (
     <button
       type="button"

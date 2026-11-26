@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
 import { AudioPlayerProvider } from "@/components/observatory/AudioPlayerProvider";
@@ -23,6 +23,9 @@ beforeAll(() => {
       disconnect() {}
     },
   );
+  // jsdom has no scrolling or pointer capture: stand-ins for the sheet and the sort menu.
+  Element.prototype.scrollIntoView = () => {};
+  Element.prototype.hasPointerCapture = () => false;
   // jsdom has no layout: give every element a 1000 x 600 box.
   for (const prop of ["clientWidth", "offsetWidth"]) {
     Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 1000 });
@@ -46,18 +49,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  Reflect.deleteProperty(window, "matchMedia");
 });
-
-/** A matchMedia that says the viewport is wide (at least `sm`). */
-function stubWideViewport() {
-  window.matchMedia = ((query: string) => ({
-    matches: query.includes("min-width"),
-    media: query,
-    addEventListener() {},
-    removeEventListener() {},
-  })) as unknown as typeof window.matchMedia;
-}
 
 /** The stand-in audio element of the latest `renderAt`. */
 let audio = fakeAudio();
@@ -111,13 +103,37 @@ describe("Audio page", () => {
     expect(screen.getByRole("button", { name: "Play forest at dawn.wav" })).toBeTruthy();
   });
 
-  it("without the strip the name button is the row's only flexible child, so phone names are not halved", async () => {
+  it("the name button is the row's only flexible child, so no name is halved", async () => {
     renderAt(FIELD);
     const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
     const row = play.closest("[data-ob-audio]") as HTMLElement;
     // The name button carries `flex-1`; no other direct child may, or it would share the width.
     const flexible = [...row.children].filter((c) => c.classList.contains("flex-1"));
     expect(flexible).toEqual([play]);
+  });
+
+  it("renames the open folder from its options menu, and resets the name", async () => {
+    const setAlias = vi.spyOn(observatoryApi, "setAlias");
+    renderAt(FIELD);
+    await screen.findByRole("heading", { name: "Field recordings" });
+    const open = async () => {
+      const trigger = screen.getByRole("button", { name: "Folder options" });
+      fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    };
+    await open();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const input = await screen.findByLabelText("Display name");
+    fireEvent.change(input, { target: { value: "  Birdsong  " } });
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() =>
+      expect(setAlias.mock.calls[0]?.slice(0, 2)).toEqual(["Audio/Field recordings", "Birdsong"]),
+    );
+
+    await open();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Reset name" }));
+    await waitFor(() =>
+      expect(setAlias.mock.calls[1]?.slice(0, 2)).toEqual(["Audio/Field recordings", null]),
+    );
   });
 
   it("highlights the ?focus= recording, then drops the param", async () => {
@@ -153,48 +169,26 @@ describe("Audio page", () => {
     expect(screen.getByRole("button", { name: "Pause forest at dawn.wav" })).toBeTruthy();
   });
 
-  it("draws a waveform only on the row that is playing", async () => {
-    stubWideViewport();
+  it("draws no waveform in the listing, not even on the row that is playing", async () => {
     renderAt(FIELD);
     const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
     expect(document.querySelectorAll("[data-ob-wave]")).toHaveLength(0);
     fireEvent.click(play);
-    await waitFor(() => expect(document.querySelectorAll("[data-ob-wave]")).toHaveLength(1));
-    const row = play.closest("[data-ob-audio]")!;
-    expect(row.querySelector("[data-ob-wave]")).toBeTruthy();
-    // The other rows are still name and star only.
-    expect(
-      document
-        .querySelector('[data-ob-audio="Audio/Field recordings/rain on tin roof.flac"]')
-        ?.querySelector("[data-ob-wave]"),
-    ).toBeNull();
+    await screen.findByRole("button", { name: "Pause forest at dawn.wav" });
+    // The waveform lives in the dock and the full-screen player only.
+    expect(document.querySelectorAll("[data-ob-audio] [data-ob-wave]")).toHaveLength(0);
   });
 
-  it("keeps the name, length and star in the same columns whether or not a row plays", async () => {
-    stubWideViewport();
+  it("the name takes all the room up to the length and star, playing or not", async () => {
     renderAt(FIELD);
     const forest = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
     const row = () => forest.closest("[data-ob-audio]") as HTMLElement;
-    const trailing = () => row().lastElementChild as HTMLElement;
-    expect(forest.className).toContain("flex-1");
-    expect(forest.className).not.toContain("sm:w-56");
-    expect(trailing().className).toContain("ml-auto");
-    // Every row reserves the strip slot (an empty one when idle), so nothing reflows on play.
-    expect(row().querySelectorAll(":scope > .flex-1")).toHaveLength(2);
-    const idleSlot = [...row().children].find(
-      (c) => c !== forest && c.classList.contains("flex-1"),
-    )!;
-    expect(idleSlot.querySelector("[data-ob-wave]")).toBeNull();
-
+    const flexible = () => [...row().children].filter((c) => c.classList.contains("flex-1"));
+    expect(flexible()).toEqual([forest]);
+    expect((row().lastElementChild as HTMLElement).className).toContain("ml-auto");
     fireEvent.click(forest);
-    await waitFor(() => expect(document.querySelectorAll("[data-ob-wave]")).toHaveLength(1));
-    expect(forest.className).toContain("flex-1");
-    expect(trailing().className).toContain("ml-auto");
-    expect(row().querySelectorAll(":scope > .flex-1")).toHaveLength(2);
-    const playingSlot = [...row().children].find(
-      (c) => c !== forest && c.classList.contains("flex-1"),
-    )!;
-    expect(playingSlot.querySelector("[data-ob-wave]")).toBeTruthy();
+    expect(flexible()).toEqual([forest]);
+    expect((row().lastElementChild as HTMLElement).className).toContain("ml-auto");
   });
 
   it("clicking the playing row pauses it", async () => {
@@ -217,62 +211,6 @@ describe("Audio page", () => {
     fireEvent.click(pause);
     expect(screen.getByRole("button", { name: "Play forest at dawn.wav" })).toBe(play);
     expect(document.activeElement).toBe(play);
-  });
-
-  describe("playhead of a row's strip", () => {
-    const FOREST = "Audio/Field recordings/forest at dawn.wav";
-    const head = (relPath: string) =>
-      document
-        .querySelector(`[data-ob-audio="${relPath}"]`)
-        ?.querySelector<HTMLElement>("[data-playhead]")?.style.transform;
-
-    /** Play the forest row to 40 s of 100 s, optionally leaving it paused. */
-    async function playForestTo40(pause: boolean) {
-      stubWideViewport();
-      const engine = renderAt(FIELD);
-      audio.duration = 100;
-      fireEvent.click(await screen.findByRole("button", { name: "Play forest at dawn.wav" }));
-      act(() => {
-        engine.seek(40);
-      });
-      expect(head(FOREST)).toBe("translateX(40%)");
-      if (pause) fireEvent.click(screen.getByRole("button", { name: "Pause forest at dawn.wav" }));
-      return engine;
-    }
-
-    /** Unmount and remount the list, as scrolling away and back (or another view) does. */
-    async function remountList() {
-      fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
-      fireEvent.click(screen.getByRole("radio", { name: "All" }));
-      await screen.findByRole("button", { name: "Play rain on tin roof.flac" });
-      expect(document.querySelector(`[data-ob-audio="${FOREST}"]`)).toBeNull();
-      fireEvent.click(screen.getByRole("radio", { name: "Browse" }));
-      await screen.findByRole("button", { name: /(Play|Pause) forest at dawn/ });
-    }
-
-    it("a paused current row that remounts still shows the playhead", async () => {
-      await playForestTo40(true);
-      await remountList();
-      expect(head(FOREST)).toBe("translateX(40%)");
-    });
-
-    it("a row that mounts while its file plays mid-track paints the playhead", async () => {
-      await playForestTo40(false);
-      await remountList();
-      expect(head(FOREST)).toBe("translateX(40%)");
-    });
-
-    it("a row that stops being current no longer draws a strip", async () => {
-      await playForestTo40(false);
-      fireEvent.click(screen.getByRole("button", { name: "Play rain on tin roof.flac" }));
-      // Only the file being played has a waveform: the old row loses the strip entirely.
-      expect(document.querySelector(`[data-ob-audio="${FOREST}"] [data-playhead]`)).toBeNull();
-      expect(
-        document.querySelector(
-          '[data-ob-audio="Audio/Field recordings/rain on tin roof.flac"] [data-ob-wave]',
-        ),
-      ).toBeTruthy();
-    });
   });
 
   it("opening another folder scrolls the page back to the top", async () => {
@@ -315,6 +253,143 @@ describe("Audio page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play here.mp3" }));
     expect(engine.currentPath).toBe("Audio/Mixed/here.mp3");
     expect(engine.index).toBe(0);
+  });
+
+  describe("finding a recording", () => {
+    const box = () => screen.getByRole("textbox", { name: "Filter by file name" });
+
+    it("the quick name box narrows the recordings as you type", async () => {
+      renderAt(FIELD);
+      await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+      fireEvent.change(box(), { target: { value: "RAIN" } });
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Play forest at dawn.wav" })).toBeNull(),
+      );
+      expect(screen.getByRole("button", { name: "Play rain on tin roof.flac" })).toBeTruthy();
+    });
+
+    it("narrows the folder rows too, and says so when no folder or recording matches", async () => {
+      renderAt("/observatory/audio?path=Audio");
+      await screen.findByRole("button", { name: /Podcasts/ });
+      expect(screen.getByRole("button", { name: /Field recordings/ })).toBeTruthy();
+      fireEvent.change(box(), { target: { value: "pod" } });
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: /Field recordings/ })).toBeNull(),
+      );
+      expect(screen.getByRole("button", { name: /Podcasts/ })).toBeTruthy();
+      fireEvent.change(box(), { target: { value: "no such thing" } });
+      expect(await screen.findByText("Nothing matches")).toBeTruthy();
+    });
+
+    it("the sort direction reverses the folder rows too", async () => {
+      renderAt("/observatory/audio?path=Audio");
+      await screen.findByRole("button", { name: /Podcasts/ });
+      const rows = () =>
+        screen
+          .getAllByRole("button", { name: /Field recordings|Podcasts/ })
+          .map((b) => (/Podcasts/.test(b.textContent ?? "") ? "Podcasts" : "Field recordings"));
+      expect(rows()).toEqual(["Field recordings", "Podcasts"]);
+      fireEvent.click(screen.getByRole("button", { name: "Ascending: A to Z, smallest first" }));
+      await waitFor(() => expect(rows()).toEqual(["Podcasts", "Field recordings"]));
+    });
+
+    it("matches accents however they are typed", async () => {
+      renderAt(FIELD);
+      await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+      fireEvent.change(box(), { target: { value: "cafe\u0301" } });
+      expect(await screen.findByRole("button", { name: /Play Café ambience/ })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Play forest at dawn.wav" })).toBeNull();
+    });
+
+    it("says so when nothing matches, and clearing brings the list back", async () => {
+      renderAt(FIELD);
+      await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+      fireEvent.change(box(), { target: { value: "no such recording" } });
+      expect(await screen.findByText("Nothing matches")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+      expect(await screen.findByRole("button", { name: "Play forest at dawn.wav" })).toBeTruthy();
+    });
+
+    it("plays from the narrowed list: Next stays among the matches", async () => {
+      const engine = renderAt(FIELD);
+      await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+      fireEvent.change(box(), { target: { value: "r" } }); // rain, forest, Lisboa: all contain r
+      fireEvent.change(box(), { target: { value: "rain" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Play rain on tin roof.flac" }));
+      expect(engine.currentPath).toBe("Audio/Field recordings/rain on tin roof.flac");
+      expect(engine.index).toBe(0);
+    });
+
+    it("has a Filters sheet with the recording fields, and a name condition narrows", async () => {
+      renderAt(FIELD);
+      await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+      fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Add filter" }));
+      // Recordings have no resolution or capture date, so the sheet does not offer them.
+      expect(screen.queryByText("Resolution")).toBeNull();
+      expect(screen.getByText("Duration")).toBeTruthy();
+      fireEvent.click(await screen.findByText("Name"));
+      fireEvent.change(await screen.findByPlaceholderText("Type to match…"), {
+        target: { value: "forest" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Play rain on tin roof.flac" })).toBeNull(),
+      );
+      expect(screen.getByRole("button", { name: "Play forest at dawn.wav" })).toBeTruthy();
+    });
+
+    it("offers every sort Parallax's file pages do, plus a direction toggle", async () => {
+      const folder = vi.spyOn(observatoryApi, "folder");
+      renderAt(FIELD);
+      await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "ArrowDown" });
+      const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+      expect(options).toEqual([
+        "Sort: Name",
+        "Sort: Extension",
+        "Sort: Size",
+        "Sort: Duration",
+        "Sort: Bitrate",
+        "Sort: Date",
+        "Sort: Date added",
+      ]);
+      fireEvent.click(screen.getByRole("option", { name: "Sort: Duration" }));
+      // A new key starts in its own direction (longest first), and the arrow says so.
+      await waitFor(() =>
+        expect(
+          folder.mock.calls.some((c) => c[1]?.sort === "duration" && c[1]?.dir === "desc"),
+        ).toBe(true),
+      );
+      const toggle = screen.getByRole("button", { name: "Descending: Z to A, largest first" });
+      fireEvent.click(toggle);
+      await waitFor(() =>
+        expect(
+          folder.mock.calls.some((c) => c[1]?.sort === "duration" && c[1]?.dir === "asc"),
+        ).toBe(true),
+      );
+      expect(
+        screen.getByRole("button", { name: "Ascending: A to Z, smallest first" }),
+      ).toBeTruthy();
+    });
+
+    it("sorts, and the choice reaches the folder request", async () => {
+      const folder = vi.spyOn(observatoryApi, "folder");
+      renderAt(FIELD);
+      await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "ArrowDown" });
+      fireEvent.click(await screen.findByRole("option", { name: "Sort: Size" }));
+      await waitFor(() => expect(folder.mock.calls.some((c) => c[1]?.sort === "size")).toBe(true));
+    });
+
+    it("the quick name box is forgotten when another folder opens", async () => {
+      renderAt("/observatory/audio?path=Audio");
+      const row = await screen.findByRole("button", { name: /Podcasts/ });
+      fireEvent.change(box(), { target: { value: "pod" } });
+      fireEvent.click(row);
+      await screen.findByRole("heading", { name: "Podcasts" });
+      expect((box() as HTMLInputElement).value).toBe("");
+    });
   });
 
   it("the Favorites view lists only favorite recordings", async () => {
@@ -416,22 +491,12 @@ describe("Audio page with a big folder", () => {
     expect(screen.queryByRole("button", { name: "Play take 1099.wav" })).toBeNull();
   });
 
-  it("asks for no peaks until a row plays, then only for the playing row", async () => {
+  it("the listing never asks for peaks, so a big folder loads at once", async () => {
     vi.spyOn(observatoryApi, "folder").mockResolvedValue(big);
     const peaks = vi.spyOn(observatoryApi, "peaks").mockResolvedValue([]);
-
-    stubWideViewport();
     renderAt("/observatory/audio?path=Audio%2FBig");
-    const first = await screen.findByRole("button", { name: "Play take 0000.wav" });
-    // The listing is name and star only: no row asks for a waveform.
+    fireEvent.click(await screen.findByRole("button", { name: "Play take 0000.wav" }));
+    await screen.findByRole("button", { name: "Pause take 0000.wav" });
     expect(peaks).not.toHaveBeenCalled();
-
-    fireEvent.click(first);
-    await vi.waitFor(() => expect(peaks).toHaveBeenCalledTimes(1));
-    expect(peaks.mock.calls[0]![0]).toBe("Audio/Big/take 0000.wav");
-
-    fireEvent.click(screen.getByRole("button", { name: "Play take 0001.wav" }));
-    await vi.waitFor(() => expect(peaks).toHaveBeenCalledTimes(2));
-    expect(peaks.mock.calls[1]![0]).toBe("Audio/Big/take 0001.wav");
   });
 });

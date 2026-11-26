@@ -28,8 +28,9 @@ const OPEN_MS = 240;
 const CLOSE_MS = 180;
 const SWIPE_PX = 50;
 // The player owns these keys and drags (seek, volume); the viewer must not also navigate.
-const OWN_KEYS = "input, [role='slider'], video, .video-js";
-const OWN_TOUCH = "[role='slider'], input, .video-js";
+// `[data-ob-player]` wraps the video player: Video.js 10's skin carries no `.video-js` class.
+const OWN_KEYS = "input, [role='slider'], video, [data-ob-player]";
+const OWN_TOUCH = "[role='slider'], input, [data-ob-player]";
 const FOCUSABLE = "button:not(:disabled), [href], input, [tabindex]:not([tabindex='-1'])";
 
 const spinner = (
@@ -69,9 +70,11 @@ function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId?: number }) {
   });
   if (status === "checking" || status === "running") return spinner;
   return (
-    <Suspense fallback={spinner}>
-      <VideoJsPlayer streamUrl={fileUrl(entry.relPath, rootId)} hlsUrl={hlsUrl} tracks={[]} />
-    </Suspense>
+    <div data-ob-player>
+      <Suspense fallback={spinner}>
+        <VideoJsPlayer streamUrl={fileUrl(entry.relPath, rootId)} hlsUrl={hlsUrl} tracks={[]} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -202,11 +205,12 @@ function ViewerBody({
       if (window.getSelection()?.toString()) return;
       const target = e.target;
       if (!(target instanceof Element)) return;
-      const media = panel.current?.querySelectorAll<HTMLElement>("img, video, .video-js") ?? [];
+      const media =
+        panel.current?.querySelectorAll<HTMLElement>("img, video, [data-ob-player]") ?? [];
       if ([...media].some((m) => m.contains(target))) return;
       if (
         target.closest("[data-ob-chrome]") ||
-        target.closest("button, a, input, [role='slider'], .video-js")
+        target.closest("button, a, input, [role='slider'], [data-ob-player]")
       ) {
         return;
       }

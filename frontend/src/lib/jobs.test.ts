@@ -37,7 +37,6 @@ describe("jobLabel", () => {
 
   it("labels the Observatory jobs", () => {
     expect(jobLabel("observatory_scan")).toBe("Observatory scan");
-    expect(jobLabel("observatory_thumbs")).toBe("Observatory thumbnails");
     expect(jobLabel("observatory_peaks")).toBe("Observatory waveforms");
   });
 });
@@ -71,16 +70,9 @@ describe("newlyCompleted", () => {
     expect(newlyCompleted(prev, jobs)).toEqual([]);
   });
 
-  it("stays quiet for Observatory thumbnail and waveform jobs", () => {
-    const prev = new Map([
-      [1, "running"],
-      [2, "running"],
-    ]);
-    const jobs = [
-      job({ id: 1, type: "observatory_thumbs" }),
-      job({ id: 2, type: "observatory_peaks" }),
-    ];
-    expect(newlyCompleted(prev, jobs)).toEqual([]);
+  it("stays quiet for Observatory waveform jobs", () => {
+    const prev = new Map([[1, "running"]]);
+    expect(newlyCompleted(prev, [job({ id: 1, type: "observatory_peaks" })])).toEqual([]);
   });
 
   it("stays quiet for background thumbnail jobs", () => {

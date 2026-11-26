@@ -6,7 +6,7 @@ import { describeSelection, sumSizeOf } from "@/lib/format";
 import { baseName } from "@/lib/path";
 import { deleteInChunks } from "@/lib/organizeDelete";
 import { REDACTED_FILE, REDACTED_FOLDER } from "@/lib/organizeRedact";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import {
   EmptyFolderCopy,
   FilesDeleteCopy,

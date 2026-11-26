@@ -34,7 +34,7 @@ export function FavoriteFolderTile({
       type="button"
       onClick={onOpen}
       style={style}
-      className="group flex animate-ob-rise stagger flex-col gap-2 rounded-(--ob-radius-card) p-1 text-left hover:animate-ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex animate-ob-rise stagger flex-col gap-2 rounded-(--ob-radius-card) p-1 text-left ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         data-ob-collage
@@ -45,10 +45,9 @@ export function FavoriteFolderTile({
           const e = shown[i];
           const own = e && !e.missing ? thumbnailUrl(e.relPath, 240) : null;
           const src = own ?? fallback;
-          const key = e?.relPath ?? image ?? `empty-${i}`;
           return (
             <span
-              key={key}
+              key={i}
               aria-hidden
               style={{ background: e ? tintFor(e.relPath) : "var(--px-bg-surface)" }}
               className="overflow-hidden"

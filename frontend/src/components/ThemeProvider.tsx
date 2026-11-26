@@ -1,20 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { ThemeContext } from "@/hooks/useTheme";
 import { settingsApi } from "@/lib/api/settings";
 import { DEFAULT_THEME, isTheme, type Theme } from "@/themes/registry";
-
-interface ThemeContextValue {
-  theme: Theme;
-  setTheme: (t: Theme) => void;
-}
-
-const ThemeContext = createContext<ThemeContextValue>({
-  theme: DEFAULT_THEME,
-  setTheme: () => {},
-});
-
-export function useTheme() {
-  return useContext(ThemeContext);
-}
 
 // The server stamps the saved theme on <html data-theme> before first paint, so it wins; the
 // browser's own copy only covers the dev server (no stamping) and an unreachable backend.

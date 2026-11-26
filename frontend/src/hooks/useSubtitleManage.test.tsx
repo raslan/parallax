@@ -19,7 +19,7 @@ vi.mock("@/lib/api", async (orig) => ({
   subtitlesApi: api,
 }));
 const confirm = vi.hoisted(() => vi.fn<(o: { title?: string }) => Promise<boolean>>());
-vi.mock("@/components/ConfirmProvider", () => ({ useConfirm: () => confirm }));
+vi.mock("@/hooks/useConfirm", () => ({ useConfirm: () => confirm }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 import { useSubtitleManage } from "./useSubtitleManage";
