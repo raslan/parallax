@@ -45,6 +45,15 @@ describe("FolderCard", () => {
     expect(screen.getByRole("button", { name: /Iceland/ })).toBeTruthy();
   });
 
+  it("keeps the tint behind the thumbnail, never under the name", () => {
+    const { container } = render(
+      <FolderCard folder={folder({ cover: null, latest: null })} onOpen={() => {}} />,
+    );
+    const card = screen.getByRole("button", { name: /Iceland/ });
+    expect(card.style.background).toBe("");
+    expect(container.querySelector("span")!.style.background).toContain("color-mix");
+  });
+
   it("puts the name under the thumbnail, truncated, with the full name as its title", () => {
     const long = "a very long folder name that keeps going and going and going";
     render(<FolderCard folder={folder({ alias: long })} onOpen={() => {}} />);
