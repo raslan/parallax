@@ -147,9 +147,31 @@ def test_normalize_rel():
     assert ud.normalize_rel("") == ""
     assert ud.normalize_rel("/a") == "a"
     assert ud.normalize_rel("é.jpg") == "é.jpg"  # NFD -> NFC
-    for bad in ("../x", "a/../b", ".."):
-        with pytest.raises(ValueError):
-            ud.normalize_rel(bad)
+    assert ud.normalize_rel("  .hidden ") == "  .hidden "  # real names allowed
+    assert ud.normalize_rel("a" * 4096) == "a" * 4096
+    assert ud.normalize_rel("//") == ""
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "../x",
+        "a/../b",
+        "..",
+        ".",
+        "a/./b",
+        "a//b",
+        "a\x00b",
+        "a\x1fb",
+        "a\\b",
+        "é/..",
+        "a" * 4097,
+    ],
+)
+def test_normalize_rel_rejects(bad):
+    with pytest.raises(ud.InvalidRelPath):
+        ud.normalize_rel(bad)
+    assert issubclass(ud.InvalidRelPath, ValueError)
 
 
 def test_writers_share_the_key_rule(obs_db):
