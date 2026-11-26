@@ -26,7 +26,10 @@ export function tintFor(key: string): string {
   return `color-mix(in srgb, var(--px-cat-${cat}) ${amount}%, var(--px-bg-surface))`;
 }
 
-/** A folder's colour name as a CSS colour for `--ob-cover`; undefined falls back to the accent. */
+/**
+ * A folder's colour name as a CSS colour for `--ob-cover`; undefined falls back to the accent.
+ * Hashing the name into the --px-cat tokens is a stand-in until real cover colours arrive.
+ */
 export function coverColor(color: string | null): string | undefined {
   if (!color) return undefined;
   return `var(--px-cat-${(hash(color) % 3) + 1})`;

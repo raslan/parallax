@@ -20,7 +20,7 @@ export function FolderCard({
       type="button"
       onClick={() => onOpen(folder.relPath)}
       style={{ background: tintFor(folder.relPath) }}
-      className="relative h-24 w-52 shrink-0 animate-ob-rise overflow-hidden rounded-(--ob-radius-card) text-left hover:animate-ob-lift"
+      className="relative h-24 w-52 shrink-0 animate-ob-rise overflow-hidden rounded-(--ob-radius-card) text-left hover:animate-ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         aria-hidden

@@ -21,7 +21,7 @@ export function EntryTile({
       onClick={entry.missing ? undefined : () => onOpen(entry)}
       style={{ background: tintFor(entry.relPath) }}
       className={cn(
-        "group relative h-full w-full animate-ob-rise overflow-hidden rounded-xl text-left",
+        "group relative h-full w-full animate-ob-rise overflow-hidden rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         entry.missing ? "cursor-not-allowed opacity-40" : "hover:animate-ob-lift",
       )}
     >

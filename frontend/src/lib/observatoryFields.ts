@@ -45,3 +45,8 @@ export const observatoryFields: FieldDef<ObsEntry>[] = [
   resolutionField(shownWidth, shownHeight),
   orientationField(shownWidth, shownHeight),
 ];
+
+/** The Library drops audio (it has its own page), so its Kind filter does not offer it. */
+export const libraryFields: FieldDef<ObsEntry>[] = observatoryFields.map((f) =>
+  f.key === "kind" ? { ...f, options: f.options?.filter((o) => o.value !== "audio") } : f,
+);

@@ -45,7 +45,7 @@ export function FolderHero({
               <span key={c.relPath} className="flex gap-1">
                 <button
                   type="button"
-                  className="hover:underline"
+                  className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => onNavigate(c.relPath)}
                 >
                   {c.name}

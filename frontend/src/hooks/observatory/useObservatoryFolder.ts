@@ -7,5 +7,7 @@ export function useObservatoryFolder(path: string, opts: ObsFolderOptions = {}) 
   return useQuery({
     queryKey: qk.observatory.folder(path, opts),
     queryFn: () => observatoryApi.folder(path, opts),
+    // A new sort keeps the same folder on screen; opening another folder starts pending.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === path ? prev : undefined),
   });
 }

@@ -157,6 +157,52 @@ describe("Library page", () => {
     expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
   });
 
+  describe("while a folder request is in flight", () => {
+    const slow = () => {
+      const real = observatoryApi.folder;
+      vi.spyOn(observatoryApi, "folder").mockImplementation(
+        (...args) => new Promise((r) => setTimeout(() => r(real(...args)), 40)),
+      );
+    };
+
+    it("keeps the folder on screen when only the sort changes", async () => {
+      Element.prototype.hasPointerCapture = () => false;
+      renderAt(JAPAN);
+      await screen.findByRole("button", { name: "torii gate.jpg" });
+      slow();
+      const trigger = screen.getByRole("combobox", { name: "Sort" });
+      fireEvent.keyDown(trigger, { key: "ArrowDown" });
+      fireEvent.keyDown(await screen.findByRole("option", { name: "Sort: Size" }), {
+        key: "Enter",
+      });
+      await waitFor(() => expect(observatoryApi.folder).toHaveBeenCalled());
+      expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
+      expect(screen.getByRole("heading", { name: "Japan 2023" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
+    });
+
+    it("shows the loading state when another folder opens", async () => {
+      renderAt("/observatory?path=Travel");
+      const card = await screen.findByRole("button", { name: /Iceland/ });
+      slow();
+      fireEvent.click(card);
+      expect(await screen.findByRole("status", { name: "Loading" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { name: "Iceland" })).toBeTruthy();
+    });
+  });
+
+  it("moves the kind switch with the arrow keys, one tab stop", async () => {
+    renderAt(JAPAN);
+    await screen.findByRole("heading", { name: "Japan 2023" });
+    const all = screen.getByRole("radio", { name: "All" });
+    expect(all.getAttribute("tabindex")).toBe("0");
+    expect(screen.getByRole("radio", { name: "Photos" }).getAttribute("tabindex")).toBe("-1");
+    fireEvent.keyDown(all, { key: "ArrowRight" });
+    expect(screen.getByRole("radio", { name: "Photos" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Photos" }), { key: "End" });
+    expect(screen.getByRole("radio", { name: "Videos" }).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("explains an empty root", async () => {
     vi.spyOn(observatoryApi, "root").mockResolvedValue({ root: null });
     renderAt("/observatory");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { observatoryFields } from "./observatoryFields";
+import { libraryFields, observatoryFields } from "./observatoryFields";
 import type { ObsEntry } from "@/types/observatory";
 
 const F = Object.fromEntries(observatoryFields.map((f) => [f.key, f]));
@@ -47,5 +47,13 @@ describe("observatoryFields", () => {
   it("matches names after NFC normalisation", () => {
     const decomposed = row({ name: "café.jpg" });
     expect(F.filename!.test!(decomposed, "contains", { text: "café" })).toBe(true);
+  });
+});
+
+describe("libraryFields", () => {
+  it("is the same set without an Audio kind option", () => {
+    expect(libraryFields.map((f) => f.key)).toEqual(observatoryFields.map((f) => f.key));
+    const kind = libraryFields.find((f) => f.key === "kind")!;
+    expect(kind.options?.map((o) => o.value)).toEqual(["video", "image"]);
   });
 });

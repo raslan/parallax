@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
-import { observatoryFields } from "@/lib/observatoryFields";
+import { libraryFields } from "@/lib/observatoryFields";
 import type {
   FavoritesLayout,
   LibraryBrowse,
@@ -27,7 +27,7 @@ export function useLibraryView() {
   const [sort, setSort] = useState<ObsSort>("name");
   const [browse, setBrowse] = useState<LibraryBrowse>("browse");
   const [favoritesLayout, setFavoritesLayout] = useState<FavoritesLayout>("folders");
-  const builder = useQueryBuilder(observatoryFields);
+  const builder = useQueryBuilder(libraryFields);
 
   const root = useObservatoryRoot();
   const folder = useObservatoryFolder(path, { sort });

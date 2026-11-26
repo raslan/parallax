@@ -8,7 +8,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { Clause, FieldDef } from "@/hooks/useQueryBuilder";
-import { observatoryFields } from "@/lib/observatoryFields";
+import { libraryFields } from "@/lib/observatoryFields";
 import type { ObsEntry } from "@/types/observatory";
 
 /** The Library's filters: a side sheet, or a bottom drawer on phones. */
@@ -42,7 +42,7 @@ export function FilterSheet({
         </SheetHeader>
         <div className="overflow-y-auto">
           <QueryBuilder
-            registry={observatoryFields}
+            registry={libraryFields}
             clauses={clauses}
             fieldsByKey={fieldsByKey}
             onAdd={onAdd}
