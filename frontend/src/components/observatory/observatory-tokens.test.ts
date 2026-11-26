@@ -27,14 +27,8 @@ describe("Observatory shell tokens", () => {
     "--ob-radius-card",
     "--ob-radius-pill",
     "--ob-bar-h",
-    "--ob-dock-h",
   ])("the shell defines %s", (token) => {
     expect(shell).toContain(`${token}:`);
-  });
-
-  it("reserves room for the dock's tallest state (waveform, title, error line, controls: 135.5px)", () => {
-    const rem = Number(/--ob-dock-h:\s*([\d.]+)rem/.exec(shell)?.[1]);
-    expect(rem * 16).toBeGreaterThanOrEqual(136);
   });
 
   it("uses no hex colour literal inside the shell block", () => {

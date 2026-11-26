@@ -1,7 +1,7 @@
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, type CSSProperties } from "react";
 import { Outlet } from "react-router";
 import { PageSkeleton } from "@/components/Skeletons";
-import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
+import { useElementHeight } from "@/hooks/observatory/useElementHeight";
 import { useSearchModal } from "@/hooks/observatory/useSearchModal";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { AudioEngine } from "@/lib/audio/engine";
@@ -23,7 +23,8 @@ export function ObservatoryLayout({ engine }: { engine?: AudioEngine }) {
 
 function Shell() {
   const desktop = useMediaQuery("(min-width: 768px)");
-  const hasDock = useAudioPlayer().current !== null;
+  // The dock's real height (0 while nothing is queued): the phone page pads itself by it.
+  const [dockHeight, dockRef] = useElementHeight();
   const { open, openSearch, closeSearch } = useSearchModal();
 
   useEffect(() => {
@@ -31,7 +32,10 @@ function Shell() {
   }, []);
 
   return (
-    <div className="ob-shell flex h-dvh flex-col overflow-hidden bg-background">
+    <div
+      className="ob-shell flex h-dvh flex-col overflow-hidden bg-background"
+      style={{ "--ob-dock-h": `${desktop ? 0 : dockHeight}px` } as CSSProperties}
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-100 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
@@ -48,9 +52,8 @@ function Shell() {
           desktop
             ? undefined
             : {
-                paddingBottom: hasDock
-                  ? "calc(var(--ob-bar-h) + var(--ob-dock-h) + env(safe-area-inset-bottom))"
-                  : "calc(var(--ob-bar-h) + env(safe-area-inset-bottom))",
+                paddingBottom:
+                  "calc(var(--ob-bar-h) + var(--ob-dock-h) + env(safe-area-inset-bottom))",
               }
         }
       >
@@ -60,6 +63,7 @@ function Shell() {
       </main>
       {/* Wide: in flow under the page. Phone: floats right above the fixed bottom bar (same height). */}
       <div
+        ref={dockRef}
         data-slot="observatory-dock"
         className={cn(!desktop && "fixed inset-x-0 z-30")}
         style={

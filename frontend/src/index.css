@@ -229,10 +229,10 @@
   --radius: 1rem;
   --ob-radius-card: 1rem;
   --ob-radius-pill: 999px;
-  /* Phone bottom bar height (without the safe-area inset) and the dock that floats above it:
-     the bar, the dock's offset and the page's bottom padding all derive from these. */
+  /* Phone bottom bar height (without the safe-area inset): the bar, the dock's offset and the
+     page's bottom padding derive from it. --ob-dock-h (the dock's measured px height) is written
+     on the shell root by ObservatoryLayout, never fixed here. */
   --ob-bar-h: 3.5rem;
-  --ob-dock-h: 8.5rem;
   /* Darkens the bottom of a thumbnail so text over it stays readable. */
   --ob-scrim: linear-gradient(0deg, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0) 60%);
   /* Elevation: a soft coloured halo instead of a hard shadow. */

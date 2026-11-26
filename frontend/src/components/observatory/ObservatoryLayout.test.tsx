@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach, beforeAll } from "vitest";
+import { describe, it, expect, vi, afterEach, afterAll, beforeAll } from "vitest";
 import { render, screen, cleanup, within, fireEvent, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -16,16 +16,39 @@ vi.mock("@/hooks/useMediaQuery", () => ({
 import { ObservatoryLayout } from "./ObservatoryLayout";
 
 // The dock's Radix volume slider measures its thumb; jsdom has no ResizeObserver.
+/** Observers the shell created, so a test can report a size for what they watch. */
+const observers: { cb: ResizeObserverCallback; el: Element }[] = [];
+
 beforeAll(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      observe() {}
+      constructor(private cb: ResizeObserverCallback) {}
+      observe(el: Element) {
+        observers.push({ cb: this.cb, el });
+      }
       unobserve() {}
       disconnect() {}
     },
   );
 });
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
+
+/** Make every watcher of the dock slot report `height`. */
+function reportDockHeight(height: number) {
+  act(() => {
+    for (const { cb, el } of observers) {
+      if (el.getAttribute("data-slot") !== "observatory-dock") continue;
+      cb(
+        [{ target: el, borderBoxSize: [{ blockSize: height, inlineSize: 0 }] }] as never,
+        {} as ResizeObserver,
+      );
+    }
+  });
+}
 
 afterEach(() => {
   cleanup();
@@ -144,12 +167,18 @@ describe("ObservatoryLayout audio dock", () => {
     );
   });
 
-  it("without playback the phone page only clears the bottom bar", () => {
+  it("pads the phone page by the dock's measured height, and 0 without a dock", () => {
     media.desktop = false;
     const { container } = renderAt("/observatory");
-    expect(container.querySelector("main")?.style.paddingBottom).toBe(
-      "calc(var(--ob-bar-h) + env(safe-area-inset-bottom))",
-    );
+    const shell = container.querySelector<HTMLElement>(".ob-shell");
+    expect(shell?.style.getPropertyValue("--ob-dock-h")).toBe("0px");
+    act(() => {
+      screen.getByRole("button", { name: "start rain" }).click();
+    });
+    reportDockHeight(190);
+    expect(shell?.style.getPropertyValue("--ob-dock-h")).toBe("190px");
+    reportDockHeight(0);
+    expect(shell?.style.getPropertyValue("--ob-dock-h")).toBe("0px");
   });
 });
 

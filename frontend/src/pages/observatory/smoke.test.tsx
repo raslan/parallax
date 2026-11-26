@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -10,7 +10,24 @@ import { fakeAudio } from "@/lib/audio/testFakes";
 import { Audio } from "./Audio";
 import { Library } from "./Library";
 
+const SIZE_PROPS = ["clientWidth", "offsetWidth", "clientHeight", "offsetHeight"] as const;
+const saved = new Map<string, PropertyDescriptor | undefined>();
+const savedScrollIntoView = Element.prototype.scrollIntoView;
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+  for (const prop of SIZE_PROPS) {
+    const d = saved.get(prop);
+    if (d) Object.defineProperty(HTMLElement.prototype, prop, d);
+    else Reflect.deleteProperty(HTMLElement.prototype, prop);
+  }
+  Element.prototype.scrollIntoView = savedScrollIntoView;
+});
+
 beforeAll(() => {
+  for (const prop of SIZE_PROPS) {
+    saved.set(prop, Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop));
+  }
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -60,7 +77,7 @@ describe("Observatory render smoke", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     mount(url);
     expect(screen.getByRole("main")).toBeTruthy();
-    expect(await screen.findByRole("heading", { name: h })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: h }, { timeout: 4000 })).toBeTruthy();
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
   });

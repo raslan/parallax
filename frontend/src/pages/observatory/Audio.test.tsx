@@ -115,10 +115,9 @@ describe("Audio page", () => {
     renderAt(FIELD);
     const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
     const row = play.closest("[data-ob-audio]") as HTMLElement;
-    const spacers = [...row.children].filter(
-      (c) => c.tagName === "DIV" && c.className.includes("flex-1") && c.children.length === 0,
-    );
-    expect(spacers).toHaveLength(0);
+    // Between the name button and the duration there is no childless filler element.
+    const between = [...row.children].slice(1, -2);
+    expect(between.filter((c) => c.children.length === 0 && !c.textContent)).toHaveLength(0);
   });
 
   it("highlights the ?focus= recording, then drops the param", async () => {
