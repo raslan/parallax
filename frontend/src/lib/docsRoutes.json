@@ -33,7 +33,7 @@
     "/subtitles": "tools/subtitles",
     "/downloads": "tools/downloads",
     "/galleries": "tools/galleries",
-    "/observatory": "observatory/index",
-    "/observatory/audio": "observatory/index"
+    "/observatory": "observatory/library",
+    "/observatory/audio": "observatory/audio"
   }
 }
