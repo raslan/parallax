@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.models.observatory import ObsEntry
 from app.services import audio_scanner, scanner
 from app.services.image_exif import read_exif
+from app.services.observatory_meta import get_meta
 from app.services.observatory_user_data import InvalidRelPath, normalize_rel
 from app.services.sandbox_common import is_hidden, kind_of
 
@@ -44,6 +45,7 @@ class EntryRecord:
     orientation: int | None = None
     taken_at: float | None = None
     missing: bool = False
+    disk_rel: str | None = None  # raw on-disk relative path, only when it differs from rel_path
 
 
 @dataclass
@@ -51,8 +53,10 @@ class ScanResult:
     added: int = 0
     updated: int = 0
     missing: int = 0
-    status: Literal["ok", "unavailable"] = "ok"
-    skipped: int = 0  # files whose name cannot be a key (backslash, control character)
+    status: Literal["ok", "unavailable", "root_changed"] = "ok"
+    # Files left out: a name that cannot be a key (backslash, control character) or a second
+    # file whose NFC key an earlier file already took.
+    skipped: int = 0
     total: int = 0  # files seen on disk
     cancelled: bool = False
 
@@ -64,6 +68,7 @@ class _Item:
     kind: str
     size: int
     mtime: float
+    disk_rel: str | None
 
 
 @dataclass
@@ -81,7 +86,8 @@ def _walk(root: str, should_cancel: Callable[[], bool]) -> _Walk:
     if not root or not os.path.isdir(root):
         walk.root_ok = False
         return walk
-    stack = [""]
+    stack = [""]  # raw (on-disk) relative folder paths
+    taken: set[str] = set()
     while stack:
         if should_cancel():
             walk.cancelled = True
@@ -95,7 +101,7 @@ def _walk(root: str, should_cancel: Callable[[], bool]) -> _Walk:
             if folder == "":
                 walk.root_ok = False
                 return walk
-            walk.unreadable.append(folder)
+            walk.unreadable.append(normalize_rel(folder))  # keys are NFC
             continue
         for entry in entries:
             if is_hidden(entry.name):
@@ -107,22 +113,28 @@ def _walk(root: str, should_cancel: Callable[[], bool]) -> _Walk:
                 is_file = entry.is_file(follow_symlinks=False)
             except OSError:
                 continue
+            raw = f"{folder}/{entry.name}" if folder else entry.name
             try:
-                rel = normalize_rel(f"{folder}/{entry.name}" if folder else entry.name)
+                rel = normalize_rel(raw)
             except InvalidRelPath:
                 walk.skipped += 1
                 continue
             if is_dir:
-                stack.append(f"{folder}/{entry.name}" if folder else entry.name)
+                stack.append(raw)
                 continue
             kind = kind_of(entry.name)
             if not is_file or kind == "other":
+                continue
+            if rel in taken:  # NFC and NFD spellings of one name: the first file wins
+                walk.skipped += 1
                 continue
             try:
                 st = entry.stat(follow_symlinks=False)
             except OSError:
                 continue
-            walk.items.append(_Item(rel, entry.path, kind, st.st_size, st.st_mtime))
+            taken.add(rel)
+            disk_rel = raw if raw != rel else None
+            walk.items.append(_Item(rel, entry.path, kind, st.st_size, st.st_mtime, disk_rel))
     return walk
 
 
@@ -160,15 +172,22 @@ def _probe_image(path: str) -> dict:
     }
 
 
-_PROBES = {"video": "_probe_video", "audio": "_probe_audio", "image": "_probe_image"}
+def _probe(kind: str, path: str) -> dict:
+    if kind == "video":
+        return _probe_video(path)
+    if kind == "audio":
+        return _probe_audio(path)
+    return _probe_image(path)
 
 
 def _record(item: _Item) -> EntryRecord:
     """One file's record. A failing probe costs only the metadata, never the entry."""
     folder, _, name = item.rel.rpartition("/")
-    rec = EntryRecord(item.rel, folder, name, item.kind, item.size, item.mtime)
+    rec = EntryRecord(
+        item.rel, folder, name, item.kind, item.size, item.mtime, disk_rel=item.disk_rel
+    )
     try:
-        fields = globals()[_PROBES[item.kind]](item.path)
+        fields = _probe(item.kind, item.path)
     except Exception:  # noqa: BLE001 - zero-byte, corrupt or vanished: record it unprobed
         logger.debug("probe failed for %s", item.path, exc_info=True)
         return rec
@@ -189,6 +208,7 @@ _META_FIELDS = ("width", "height", "duration", "orientation", "taken_at")
 def _apply(row: ObsEntry, rec: EntryRecord) -> None:
     row.folder, row.name, row.kind = rec.folder, rec.name, rec.kind
     row.size, row.mtime, row.missing = rec.size, rec.mtime, False
+    row.disk_rel = rec.disk_rel
     for key in _META_FIELDS:  # a failed re-probe keeps what an earlier scan learned
         value = getattr(rec, key)
         if value is not None:
@@ -207,10 +227,23 @@ def scan_root(
     if not walk.root_ok:
         return ScanResult(status="unavailable")
 
+    stored_root = get_meta(db, "root")
+    if stored_root and os.path.realpath(stored_root) != os.path.realpath(root):
+        # Another folder's files would clash with this catalogue's keys: the owner chooses it
+        # again (which resets the catalogue) instead of the scan mixing the two.
+        db.commit()
+        return ScanResult(status="root_changed")
+
     existing = {
-        rel: (size, mtime, missing)
-        for rel, size, mtime, missing in db.execute(
-            select(ObsEntry.rel_path, ObsEntry.size, ObsEntry.mtime, ObsEntry.missing)
+        rel: (size, mtime, missing, disk_rel)
+        for rel, size, mtime, missing, disk_rel in db.execute(
+            select(
+                ObsEntry.rel_path,
+                ObsEntry.size,
+                ObsEntry.mtime,
+                ObsEntry.missing,
+                ObsEntry.disk_rel,
+            )
         )
     }
     db.commit()  # end the read transaction: nothing is held while files are probed
@@ -221,7 +254,7 @@ def scan_root(
     todo = [
         i
         for i in walk.items
-        if (cur := existing.get(i.rel)) is None or cur[0] != i.size or cur[1] != i.mtime or cur[2]
+        if (cur := existing.get(i.rel)) is None or cur != (i.size, i.mtime, False, i.disk_rel)
     ]
     done = 0
     for start in range(0, len(todo), BATCH_SIZE):
@@ -243,8 +276,9 @@ def scan_root(
             row = db.get(ObsEntry, item.rel)
             if row is None:
                 continue
-            if rec is None:  # unchanged on disk, only back from missing
+            if rec is None:  # unchanged on disk: back from missing, or its on-disk spelling moved
                 row.missing = False
+                row.disk_rel = item.disk_rel
             else:
                 _apply(row, rec)
             result.updated += 1
@@ -256,7 +290,7 @@ def scan_root(
     seen = {i.rel for i in walk.items}
     gone = [
         rel
-        for rel, (_, _, is_missing) in existing.items()
+        for rel, (_, _, is_missing, _) in existing.items()
         if rel not in seen
         and not is_missing
         and not any(rel.startswith(f"{d}/") for d in walk.unreadable)
@@ -286,4 +320,5 @@ def _fields(rec: EntryRecord) -> dict:
         "orientation": rec.orientation,
         "taken_at": rec.taken_at,
         "missing": False,
+        "disk_rel": rec.disk_rel,
     }

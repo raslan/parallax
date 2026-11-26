@@ -35,6 +35,9 @@ class ObsEntry(ObsBase):
     orientation: Mapped[int | None] = mapped_column(Integer, nullable=True)
     taken_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     missing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # The raw on-disk relative path, set only when it differs from the NFC `rel_path` (a file
+    # named in NFD, e.g. from macOS); serving resolves `disk_rel or rel_path` against the root.
+    disk_rel: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ObsFavorite(ObsBase):

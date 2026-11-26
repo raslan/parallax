@@ -28,7 +28,7 @@ def get_obs_db():
 
 
 # (table, column, DDL) added after a table first shipped; no migration tool.
-_COLUMN_GUARDS: list[tuple[str, str, str]] = []
+_COLUMN_GUARDS: list[tuple[str, str, str]] = [("obs_entry", "disk_rel", "TEXT")]
 
 
 def init_observatory_db(engine=None, guards=None) -> None:

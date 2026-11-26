@@ -69,6 +69,16 @@ def run_scan_job(job_id: int, root: str) -> None:
             job.finished_at = now()
             db.commit()
             log(db, job_id, "Observatory scan cancelled")
+        elif result.status == "root_changed":
+            set_meta(obs, "last_scan_status", "root_changed")
+            fail_job(
+                db,
+                job,
+                RuntimeError(
+                    "The Observatory folder changed. Choose it again in Observatory settings "
+                    "to rescan."
+                ),
+            )
         elif result.status == "unavailable":
             set_meta(obs, "last_scan_status", "unavailable")
             log(db, job_id, "The folder is missing or shows no files; nothing was changed", "error")
