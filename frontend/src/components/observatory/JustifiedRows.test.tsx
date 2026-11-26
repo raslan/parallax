@@ -77,6 +77,26 @@ describe("JustifiedRows", () => {
     expect(calls).toHaveBeenCalledTimes(2);
   });
 
+  it("fires again when the list is replaced, even at the same length", () => {
+    const calls = vi.fn();
+    const ui = (list: typeof items) => (
+      <div style={{ overflowY: "auto" }}>
+        <JustifiedRows
+          items={list}
+          rowHeight={200}
+          gap={8}
+          renderItem={() => <span />}
+          onNearEnd={calls}
+        />
+      </div>
+    );
+    const { rerender } = render(ui(items.slice(0, 20)));
+    expect(calls).toHaveBeenCalledTimes(1);
+    rerender(ui([]));
+    rerender(ui(items.slice(100, 120)));
+    expect(calls).toHaveBeenCalledTimes(2);
+  });
+
   it("renders nothing for no items", () => {
     render(
       <div style={{ overflowY: "auto" }}>

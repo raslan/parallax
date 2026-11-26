@@ -56,8 +56,8 @@ describe("layoutRows", () => {
   });
 
   it("lets the minHeight floor win on narrow widths", () => {
-    // Unfloored, a 1.5-aspect single item at width 180 would be 120 / ... tall: 180 / 1.5 = 120,
-    // so use a floor above that.
+    // Unfloored, rows here are under 150px tall (a lone 1.5-aspect item at 180px is 120px),
+    // so a 150px floor must be what sets the height.
     const unfloored = layoutRows(make(6, 1.5), 180, opts);
     expect(unfloored[0]!.height).toBeLessThan(150);
     const rows = layoutRows(make(6, 1.5), 180, { ...opts, minHeight: 150 });

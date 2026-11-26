@@ -96,6 +96,15 @@ export function JustifiedRows<T extends JustifiedInput>({
     onNearEndRef.current = onNearEnd;
   });
   const near = rows.length > 0 && lastIndex >= rows.length - NEAR_END_ROWS;
+  // A shrunk or replaced list (new filter) is a fresh list: forget what was fired for.
+  const prevList = useRef({ length: 0, first: items[0]?.id });
+  const first = items[0]?.id;
+  useEffect(() => {
+    if (items.length < prevList.current.length || first !== prevList.current.first) {
+      firedFor.current = -1;
+    }
+    prevList.current = { length: items.length, first };
+  }, [items.length, first]);
   useEffect(() => {
     if (!near || firedFor.current === items.length) return;
     firedFor.current = items.length;
