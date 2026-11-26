@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent, act } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
+import { AudioEngine } from "@/lib/audio/engine";
+import { fakeAudio } from "@/lib/audio/testFakes";
+import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
+import type { ObsEntry } from "@/types/observatory";
 
 const media = vi.hoisted(() => ({ desktop: true }));
 vi.mock("@/hooks/useMediaQuery", () => ({
@@ -15,19 +20,120 @@ afterEach(() => {
   media.desktop = true;
 });
 
-function renderAt(path: string) {
+function renderAt(path: string, engine?: AudioEngine) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/" element={<p>parallax home</p>} />
-        <Route element={<ObservatoryLayout />}>
-          <Route path="/observatory" element={<p>library page</p>} />
-          <Route path="/observatory/audio" element={<p>audio page</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/" element={<p>parallax home</p>} />
+          <Route element={<ObservatoryLayout engine={engine} />}>
+            <Route path="/observatory" element={<Starter />} />
+            <Route path="/observatory/audio" element={<p>audio page</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
+
+const rain: ObsEntry = {
+  relPath: "Audio/Field recordings/rain.flac",
+  name: "rain.flac",
+  kind: "audio",
+  size: 1,
+  mtime: 0,
+  width: null,
+  height: null,
+  duration: 600,
+  orientation: null,
+  takenAt: null,
+  missing: false,
+  favorite: false,
+};
+
+/** The library page stand-in: a button that starts a queue. */
+function Starter() {
+  const p = useAudioPlayer();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        p.playQueue([rain], 0);
+      }}
+    >
+      start rain
+    </button>
+  );
+}
+
+function withPlayback(desktop = true) {
+  media.desktop = desktop;
+  const fake = fakeAudio();
+  const engine = new AudioEngine(fake as unknown as HTMLAudioElement, null, (p) => `/f/${p}`);
+  const view = renderAt("/observatory", engine);
+  act(() => {
+    screen.getByRole("button", { name: "start rain" }).click();
+  });
+  return { fake, ...view };
+}
+
+describe("ObservatoryLayout audio dock", () => {
+  it("shows no dock until something plays", () => {
+    renderAt("/observatory");
+    expect(screen.queryByRole("region", { name: "Audio player" })).toBeNull();
+  });
+
+  it("keeps the same dock mounted across a route change", () => {
+    withPlayback();
+    const before = screen.getByRole("region", { name: "Audio player" });
+    fireEvent.click(within(screen.getByRole("banner")).getByRole("link", { name: "Audio" }));
+    expect(screen.getByText("audio page")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Audio player" })).toBe(before);
+  });
+
+  it("Space on the dock toggles play", () => {
+    const { fake } = withPlayback();
+    expect(fake.paused).toBe(false);
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: " " });
+    expect(fake.paused).toBe(true);
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: " " });
+    expect(fake.paused).toBe(false);
+  });
+
+  it("the expand button opens the full-screen player and Escape closes it", () => {
+    withPlayback();
+    fireEvent.click(screen.getByRole("button", { name: "Open full-screen player" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Open full-screen player" }),
+    );
+  });
+
+  it("sits in flow on wide screens", () => {
+    const { container } = withPlayback(true);
+    const slot = container.querySelector<HTMLElement>('[data-slot="observatory-dock"]');
+    expect(slot?.className).not.toContain("fixed");
+    expect(container.querySelector("main")?.className).not.toContain("pb-");
+  });
+
+  it("floats above the fixed bottom bar on phones, and the page makes room for it", () => {
+    const { container } = withPlayback(false);
+    const slot = container.querySelector<HTMLElement>('[data-slot="observatory-dock"]');
+    expect(slot?.className).toContain("fixed");
+    expect(slot?.style.bottom).toBe("calc(3.5rem + env(safe-area-inset-bottom))");
+    expect(container.querySelector("main")?.className).toContain("pb-44");
+  });
+
+  it("without playback the phone page only clears the bottom bar", () => {
+    media.desktop = false;
+    const { container } = renderAt("/observatory");
+    expect(container.querySelector("main")?.className).toContain("pb-16");
+    expect(container.querySelector("main")?.className).not.toContain("pb-44");
+  });
+});
 
 describe("ObservatoryLayout", () => {
   it("marks the Library tab active at /observatory", () => {
@@ -64,7 +170,7 @@ describe("ObservatoryLayout", () => {
   it("renders the shell root, the page and the dock slot", () => {
     const { container } = renderAt("/observatory");
     expect(container.querySelector(".ob-shell")).not.toBeNull();
-    expect(screen.getByText("library page")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "start rain" })).toBeTruthy();
     expect(container.querySelector('[data-slot="observatory-dock"]')).not.toBeNull();
   });
 

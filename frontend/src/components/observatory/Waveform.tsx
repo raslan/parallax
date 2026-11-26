@@ -1,0 +1,174 @@
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { formatDuration } from "@/lib/format";
+import type { Sink } from "@/lib/audio/engine";
+import { cn } from "@/lib/utils";
+
+/** Seconds moved by the arrow keys on the focused waveform. */
+const KEY_SEEK_S = 5;
+/** Height of a placeholder bar, as a share of the track. */
+const FLAT = 0.06;
+
+/** Max of each bucket group, scaled 0..1. Flat (null, empty or constant) peaks give null. */
+function toBars(peaks: number[] | null, count: number): number[] | null {
+  if (!peaks || peaks.length === 0) return null;
+  const lo = Math.min(...peaks);
+  const hi = Math.max(...peaks);
+  if (hi === lo) return null;
+  return Array.from({ length: count }, (_, i) => {
+    const from = Math.floor((i * peaks.length) / count);
+    const to = Math.max(from + 1, Math.floor(((i + 1) * peaks.length) / count));
+    let m = 0;
+    for (let j = from; j < to; j++) m = Math.max(m, peaks[j] ?? 0);
+    return Math.max(FLAT, m / 255);
+  });
+}
+
+function BarPath({ bars, className }: { bars: number[]; className: string }) {
+  const d = bars.map((h, i) => `M${i + 0.5} ${50 - h * 50}V${50 + h * 50}`).join("");
+  return (
+    <svg
+      viewBox={`0 0 ${bars.length} 100`}
+      preserveAspectRatio="none"
+      aria-hidden
+      className={cn("absolute inset-0 size-full", className)}
+    >
+      <path d={d} stroke="currentColor" strokeWidth={0.6} fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
+ * Amplitude bars with a played fill and a playhead. The playhead moves by direct DOM writes from
+ * `subscribe` (transform and clip only, no re-render per frame). With `onSeek` it is a slider:
+ * click or drag to seek, arrows move 5 s. Missing or failed peaks draw a flat line.
+ */
+export function Waveform({
+  peaks,
+  position,
+  duration,
+  subscribe,
+  onSeek,
+  onScrubStart,
+  onScrubEnd,
+  bars = 120,
+  label = "Seek",
+  className,
+}: {
+  peaks: number[] | null;
+  position: number;
+  duration: number;
+  subscribe?: (sink: Sink) => () => void;
+  /** Fraction 0..1. Without it the waveform is decoration. */
+  onSeek?: (fraction: number) => void;
+  onScrubStart?: () => void;
+  onScrubEnd?: () => void;
+  bars?: number;
+  label?: string;
+  className?: string;
+}) {
+  const fill = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const heights = useMemo(() => toBars(peaks, bars), [peaks, bars]);
+  const flat = heights === null;
+  const drawn = heights ?? Array.from({ length: bars }, () => FLAT);
+
+  const paint = (pos: number, dur: number) => {
+    const p = dur > 0 ? Math.min(1, Math.max(0, pos / dur)) * 100 : 0;
+    if (fill.current) fill.current.style.clipPath = `inset(0 ${100 - p}% 0 0)`;
+    if (head.current) head.current.style.transform = `translateX(${p}%)`;
+  };
+
+  useLayoutEffect(() => {
+    paint(position, duration);
+  }, [position, duration]);
+
+  useLayoutEffect(() => (subscribe ? subscribe(paint) : undefined), [subscribe]);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!onSeek || duration <= 0) return;
+    e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture?.(e.pointerId);
+    const at = (x: number) => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0) onSeek(Math.min(1, Math.max(0, (x - r.left) / r.width)));
+    };
+    onScrubStart?.();
+    at(e.clientX);
+    const move = (ev: PointerEvent) => {
+      at(ev.clientX);
+    };
+    const up = (ev: PointerEvent) => {
+      at(ev.clientX);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      onScrubEnd?.();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!onSeek || duration <= 0) return;
+    const step = KEY_SEEK_S / duration;
+    const now = position / duration;
+    const to =
+      e.key === "ArrowRight"
+        ? now + step
+        : e.key === "ArrowLeft"
+          ? now - step
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? 1
+              : null;
+    if (to === null) return;
+    e.preventDefault();
+    onSeek(Math.min(1, Math.max(0, to)));
+  };
+
+  const slider = onSeek
+    ? {
+        role: "slider",
+        tabIndex: 0,
+        "aria-label": label,
+        "aria-valuemin": 0,
+        "aria-valuemax": Math.round(duration),
+        "aria-valuenow": Math.round(position),
+        "aria-valuetext": `${formatDuration(position) === "—" ? "0:00" : formatDuration(position)} of ${formatDuration(duration)}`,
+        onPointerDown,
+        onKeyDown,
+      }
+    : { "aria-hidden": true as const };
+
+  return (
+    <div
+      {...slider}
+      data-flat={flat || undefined}
+      className={cn(
+        "relative h-8 touch-none select-none overflow-hidden rounded-md text-foreground/30",
+        onSeek &&
+          "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
+    >
+      <BarPath bars={drawn} className="" />
+      <div
+        ref={fill}
+        className="absolute inset-0 text-primary"
+        style={{ clipPath: "inset(0 100% 0 0)" }}
+      >
+        <BarPath bars={drawn} className="" />
+      </div>
+      <div
+        ref={head}
+        data-playhead
+        className="pointer-events-none absolute inset-y-0 left-0 w-full"
+      >
+        <div className="h-full w-0.5 bg-foreground" />
+      </div>
+    </div>
+  );
+}

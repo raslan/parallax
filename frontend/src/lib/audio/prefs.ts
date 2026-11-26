@@ -3,8 +3,8 @@ export const AUDIO_PREFS_KEY = "observatory-audio";
 
 /** Volume boost, in percent: 100 is off. Not stored: it resets when a different file starts. */
 export const BOOST_MIN = 100;
-const BOOST_MAX = 500;
-const BOOST_STEP = 10;
+export const BOOST_MAX = 500;
+export const BOOST_STEP = 10;
 
 export const clampBoost = (v: number): number =>
   Number.isFinite(v)
@@ -15,7 +15,7 @@ export const clampBoost = (v: number): number =>
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 /** Repeat modes, in cycle order. */
-const REPEAT_MODES = ["off", "queue", "one"] as const;
+export const REPEAT_MODES = ["off", "queue", "one"] as const;
 export type RepeatMode = (typeof REPEAT_MODES)[number];
 
 export interface AudioPrefs {
