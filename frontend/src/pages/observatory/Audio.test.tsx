@@ -115,9 +115,9 @@ describe("Audio page", () => {
     renderAt(FIELD);
     const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
     const row = play.closest("[data-ob-audio]") as HTMLElement;
-    // Between the name button and the duration there is no childless filler element.
-    const between = [...row.children].slice(1, -2);
-    expect(between.filter((c) => c.children.length === 0 && !c.textContent)).toHaveLength(0);
+    // The name button carries `flex-1`; no other direct child may, or it would share the width.
+    const flexible = [...row.children].filter((c) => c.classList.contains("flex-1"));
+    expect(flexible).toEqual([play]);
   });
 
   it("highlights the ?focus= recording, then drops the param", async () => {
