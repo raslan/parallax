@@ -33,7 +33,7 @@ Scanning does not open every picture at full size or play every recording. Thumb
 
 ## Rescanning
 
-Above the folder on the Library page is a line about the scan. It shows **Scanning your folder...** with a percentage while a scan runs, then something like **Updated 5 minutes ago** when it is done.
+Above the folder on the Library page is a line about the scan. While a scan runs it says **Scanning your folder...** and, once a percentage is available, how far along it is. When it is done it says something like **Updated 5 minutes ago**.
 
 - **Rescan** reads the folder again. It picks up new files and changes, and leaves what it already knows alone where it can.
 - **Change folder** chooses a different folder, described below.
@@ -63,7 +63,7 @@ The rest can be rebuilt. Thumbnails and waveforms are made again as you browse a
 
 ## Advanced
 
-- The database is `data/observatory.db` (`/app/data/observatory.db` in the container) and is separate from Parallax's `parallax.db`. It uses the same SQLite setup, with its own schema version.
+- The database is `data/observatory.db` (`/app/data/observatory.db` in the container) and is separate from Parallax's `transcoder.db`. It uses the same SQLite setup, with its own schema version.
 - Favorites, folder names and covers are keyed by the path relative to the chosen folder, with no foreign key to the scanned list. That is why a rescan or a new folder path cannot orphan them.
 - The scanned list, thumbnail cache (`data/observatory-thumbnails/`) and waveform peaks are derived data. They are safe to delete while Observatory is stopped, and the next scan and play rebuild them.
-- Scans run as jobs. They appear on the [Jobs page](/docs/general-concepts/jobs) as **Observatory scan**, and a second scan of the same folder is refused while one is running. Thumbnail and waveform work appears as **Observatory thumbnails** and **Observatory waveforms**.
+- Scans run as jobs. They appear on the [Jobs page](/docs/general-concepts/jobs) as **Observatory scan**, and a second scan of the same folder is refused while one is running. Waveform work appears as **Observatory waveforms**.

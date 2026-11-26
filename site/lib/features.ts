@@ -175,6 +175,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         title: "Overview",
         summary:
           "A second part of Parallax for looking at and listening to your collection. It only reads.",
+        landing: "give your collection a place of its own",
       },
       {
         href: "/docs/observatory/library",
@@ -266,6 +267,7 @@ const LANDING_ORDER = [
   "/docs/features/content-review",
   "/docs/general-concepts/player",
   "/docs/general-concepts/home",
+  "/docs/observatory",
   "/docs/general-concepts/command-palette",
   "/docs/advanced/hardware-acceleration",
   "/docs/advanced/scanning-and-watcher",
