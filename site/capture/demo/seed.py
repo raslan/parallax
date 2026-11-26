@@ -2,8 +2,10 @@
 """Seed the running demo instance (idempotent). Usage: python3 -P site/capture/demo/seed.py [--url URL]
 
 Reads TMDB_API_KEY from docs/demo/.env (never printed), sets key + theme, creates the three
-libraries if missing and starts a scan of each, and points Organize at the media root.
-Stdlib only. Paths are as seen *inside* the container (library/ is mounted at /media).
+libraries if missing and starts a scan of each, points Organize at the media root, and gives
+Observatory a deterministic library: the root, an alias and cover, a known set of favorites, and
+warm thumbnails and waveforms so a capture never films a spinner. Stdlib only. Paths are as seen
+*inside* the container (library/ is mounted at /media).
 """
 
 from __future__ import annotations
@@ -11,11 +13,13 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -44,6 +48,29 @@ def call(method: str, path: str, body: dict | None = None, *, tolerate: tuple[in
         if e.code in tolerate:
             return None
         sys.exit(f"{method} {path} -> {e.code}: {e.read().decode()[:300]}")
+
+
+def request(method: str, path: str, body: dict | None = None, *, timeout: float = 60):
+    """Like `call()`, but returns `(status, body)` for every answer, so a step can act on a 409.
+
+    `body` is the parsed JSON when the answer says it is JSON, else the raw bytes (a thumbnail or
+    a waveform), or None.
+    """
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(URL + path, data=data, method=method,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            if "json" in r.headers.get("Content-Type", ""):
+                return r.status, (json.loads(raw) if raw else None)
+            return r.status, raw
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try:
+            return e.code, (json.loads(raw) if raw else None)
+        except ValueError:
+            return e.code, raw
 
 
 def read_key() -> str:
@@ -152,6 +179,195 @@ def seed_show_fixtures() -> None:
     print(f"show fixtures: {made} video(s) written")
 
 
+# ---------------------------------------------------------------- Observatory
+# The shots in site/capture/shots/observatory.mjs show these folders. The demo's observatory.db
+# is kept between runs and may carry data from an earlier, manual look (a root, a favorite, an
+# alias, a cover), so the seed converges it: the root, a display name and cover, and a known set
+# of favorites are written every run (all idempotent PUTs). Other favorites are left alone: the
+# shots tolerate an extra one. Thumbnails and waveforms are warmed so a capture never films a
+# spinner.
+OBS_ROOT = "/media"
+OBS_ALIASES = {"images/Travel": "Trips 2023"}
+OBS_COVERS = {
+    # A photo with a strong colour, so the hero's glow is clearly its own, not the accent's.
+    "images/Travel": "images/Travel/omar-elsharawy-SSMJBkF7q28-unsplash.jpg",
+}
+OBS_FAVORITES = [
+    "images/Travel/omar-elsharawy-JkRloh8YN_4-unsplash.jpg",
+    "images/Travel/omar-elsharawy-SSMJBkF7q28-unsplash.jpg",
+    "images/Travel/IMG_0042.jpg",
+    "images/People/photo-1510867759970-3d2ca293be77.jpg",
+    "images/People/photo-1530735038726-a73fd6e6a349.jpg",
+    "videos/Movies/Big Buck Bunny (2008).mp4",
+    "videos/Movies/Sintel (2010).mkv",
+    "audio/Kevin MacLeod/Floating Cities.mp3",
+    "audio/Freesound/ambient_piano.flac",
+]
+# Folders whose tiles the shots show, and the search the modal shot types.
+OBS_THUMB_FOLDERS = ["images/Travel", "videos/Movies", "images/People"]
+OBS_AUDIO_FOLDER = "audio/Kevin MacLeod"
+OBS_EXTRA_AUDIO = ["audio/Freesound/ambient_piano.flac"]
+OBS_SEARCH = "tears"
+
+OBS_SCAN_TIMEOUT_S = 600
+
+
+def obs_wait_scan(job_id: int | None) -> None:
+    """Wait until the scan settles: its job when there is one, else the root's scan flag."""
+    deadline = time.time() + OBS_SCAN_TIMEOUT_S
+    while time.time() < deadline:
+        if job_id is not None:
+            status, job = request("GET", f"/api/jobs/{job_id}")
+            if status == 200 and job and job["status"] in ("completed", "failed", "cancelled"):
+                if job["status"] != "completed":
+                    sys.exit(f"observatory scan {job['status']}: {job.get('error')}")
+                return
+        else:
+            status, root = request("GET", "/api/observatory/root")
+            if status == 200 and not root.get("scanActive"):
+                return
+        time.sleep(2)
+    sys.exit("observatory: the scan did not finish in time")
+
+
+def obs_prune_missing() -> None:
+    """Forget catalogue rows the scan has flagged missing, in the demo's own scratch DB.
+
+    Observatory never deletes a vanished file (a rescan only marks it), which is right for a real
+    library but leaves a ghost folder card in the demo after `demo.py clean`. This only touches
+    derived rows (`obs_entry`, `obs_peaks`); favorites, names and covers are never deleted, and a
+    rescan re-adds a file that comes back. Skipped when the DB is not on this machine.
+    """
+    db = HERE / "data" / "observatory.db"
+    if not db.exists() or not any(h in URL for h in ("localhost", "127.0.0.1")):
+        return
+    con = sqlite3.connect(db, timeout=30)
+    try:
+        gone = con.execute("SELECT rel_path FROM obs_entry WHERE missing = 1").fetchall()
+        if gone:
+            con.execute("DELETE FROM obs_entry WHERE missing = 1")
+            con.executemany(
+                "DELETE FROM obs_peaks WHERE rel_path = ?", [(path,) for (path,) in gone]
+            )
+            con.commit()
+            print(f"observatory: pruned {len(gone)} stale catalogue row(s)")
+    finally:
+        con.close()
+
+
+def obs_set_root() -> None:
+    """Point Observatory at /media and scan, answering the needs_confirm 409 as a fresh demo may
+    carry user data from an earlier run (the catalogue rebuild is expected)."""
+    status, root = request("GET", "/api/observatory/root")
+    if status != 200:
+        sys.exit(f"observatory: GET /root -> {status}")
+    job_id = None
+    if root.get("root") != OBS_ROOT:
+        status, res = request("PUT", "/api/observatory/root", {"path": OBS_ROOT})
+        if status == 409 and (res or {}).get("code") == "needs_confirm":
+            status, res = request("PUT", "/api/observatory/root", {"path": OBS_ROOT, "confirm": True})
+        if status == 409 and (res or {}).get("code") == "scan_active":
+            obs_wait_scan(None)  # a scan on the old root must end before the root can change
+            status, res = request("PUT", "/api/observatory/root", {"path": OBS_ROOT, "confirm": True})
+        if status != 200:
+            sys.exit(f"observatory: PUT /root -> {status}: {res}")
+        job_id = res.get("jobId")
+        print(f"observatory: root={OBS_ROOT}")
+    else:
+        print(f"observatory: root={OBS_ROOT} (already)")
+    # A scan every run keeps the catalogue matching library/ (a reset changes mtimes); it is quick
+    # and changes nothing itself. 409 = one is already running, so wait for that one instead.
+    status, res = request("POST", "/api/observatory/scan", {})
+    if status == 200:
+        job_id = res["jobId"]
+    elif status == 409 and (res or {}).get("code") == "scan_active":
+        job_id = None
+    else:
+        sys.exit(f"observatory: POST /scan -> {status}: {res}")
+    obs_wait_scan(job_id)
+    print("observatory: scan finished")
+    obs_prune_missing()
+
+
+def obs_put(path: str, body: dict, label: str) -> None:
+    status, res = request("PUT", f"/api/observatory/{path}", body)
+    if status != 200:
+        sys.exit(f"observatory: PUT {path} ({label}) -> {status}: {res}")
+
+
+def obs_folder_entries(folder: str) -> list[dict]:
+    q = urllib.parse.quote(folder, safe="")
+    status, view = request("GET", f"/api/observatory/folder?path={q}")
+    if status != 200:
+        sys.exit(f"observatory: GET folder {folder!r} -> {status}: {view}")
+    return view["entries"]
+
+
+def obs_warm_thumbnail(path: str, size: int) -> None:
+    q = urllib.parse.quote(path, safe="")
+    status, _ = request("GET", f"/api/observatory/thumbnail?path={q}&size={size}")
+    if status != 200:
+        sys.exit(f"observatory: thumbnail {path!r} ({size}) -> {status}")
+
+
+def obs_warm_peaks(path: str) -> None:
+    """The first request queues the waveform job (202); poll until it is stored (200)."""
+    q = urllib.parse.quote(path, safe="")
+    for _ in range(120):
+        status, _ = request("GET", f"/api/observatory/peaks?path={q}")
+        if status == 200:
+            return
+        if status != 202:
+            sys.exit(f"observatory: peaks {path!r} -> {status}")
+        time.sleep(2)
+    sys.exit(f"observatory: peaks for {path!r} were not ready in time")
+
+
+def obs_user_data() -> None:
+    """The names, covers and favorites the shots rely on; every write is an idempotent PUT."""
+    for folder, name in OBS_ALIASES.items():
+        obs_put("aliases", {"folder": folder, "name": name}, f"alias {folder}")
+    for folder, cover in OBS_COVERS.items():
+        obs_put("covers", {"folder": folder, "path": cover}, f"cover {folder}")
+    for path in OBS_FAVORITES:
+        obs_put("favorites", {"path": path, "on": True}, f"favorite {path}")
+    print(f"observatory: {len(OBS_ALIASES)} alias(es), {len(OBS_COVERS)} cover(s), "
+          f"{len(OBS_FAVORITES)} favorites")
+
+
+def obs_warm() -> None:
+    """Decode every thumbnail and waveform the shots show, so captures film finished tiles."""
+    thumbs = 0
+    for folder in OBS_THUMB_FOLDERS:
+        for entry in obs_folder_entries(folder):
+            if entry["kind"] in ("image", "video") and not entry["missing"]:
+                obs_warm_thumbnail(entry["relPath"], 480)
+                thumbs += 1
+    for cover in OBS_COVERS.values():
+        obs_warm_thumbnail(cover, 960)  # the folder hero shows its cover large
+        thumbs += 1
+    # The search modal's own results: their tiles must be warm too.
+    q = urllib.parse.quote(OBS_SEARCH, safe="")
+    status, found = request("GET", f"/api/observatory/search?q={q}")
+    if status != 200:
+        sys.exit(f"observatory: search {OBS_SEARCH!r} -> {status}")
+    for entry in found["video"] + found["image"]:
+        obs_warm_thumbnail(entry["relPath"], 480)
+        thumbs += 1
+
+    audio = [e["relPath"] for e in obs_folder_entries(OBS_AUDIO_FOLDER) if e["kind"] == "audio"]
+    audio += OBS_EXTRA_AUDIO
+    for path in audio:
+        obs_warm_peaks(path)
+    print(f"observatory: {thumbs} thumbnail(s), {len(audio)} waveform(s) warm")
+
+
+def seed_observatory() -> None:
+    obs_set_root()
+    obs_user_data()
+    obs_warm()
+
+
 def main() -> None:
     seed_subtitle_files()
     seed_show_fixtures()
@@ -182,6 +398,9 @@ def main() -> None:
 
     call("PUT", "/api/organize/root", {"path": "/media"})
     print("organize: root=/media")
+
+    seed_observatory()
+
     print("done. Identify folder to pick in the UI: /media/identify-incoming")
 
 
