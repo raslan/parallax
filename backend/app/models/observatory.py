@@ -6,6 +6,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.observatory_db import ObsBase
 from app.services.common import now
 
+# Key convention for every `rel_path` and `folder` column: stored exactly as given, relative to
+# the root, NFC-normalised, no leading or trailing slash, "" for the root folder. User-data
+# writers use `normalize_rel`; the scanner must write `obs_entry` keys in the same form.
+
 
 class ObsMeta(ObsBase):
     __tablename__ = "obs_meta"

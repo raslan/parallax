@@ -2,8 +2,12 @@
 
 All keyed by relative path. A favorite whose file has no index row (or a missing one) is still
 returned, flagged `missing`, so a rescan never loses what the user starred.
+
+Key convention: every key goes through `normalize_rel` (NFC, no leading or trailing slash, ""
+for the root). The scanner must write `obs_entry` paths the same way so keys match.
 """
 
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -11,6 +15,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
+
+
+def normalize_rel(path: str) -> str:
+    """The one key form: NFC, "/" separators trimmed at both ends, "" for the root.
+
+    Raises ValueError on a ".." segment, so a key can never point outside the root.
+    """
+    rel = unicodedata.normalize("NFC", path).strip("/")
+    if ".." in rel.split("/"):
+        raise ValueError("relative path may not contain '..'")
+    return rel
 
 
 @dataclass
@@ -23,6 +38,7 @@ class FavoriteRow:
 
 def set_favorite(db: Session, rel_path: str, on: bool) -> None:
     """Star or unstar a path. Idempotent both ways."""
+    rel_path = normalize_rel(rel_path)
     row = db.get(ObsFavorite, rel_path)
     if on and row is None:
         db.add(ObsFavorite(rel_path=rel_path))
@@ -53,6 +69,7 @@ def list_favorites(db: Session, kind: str | None = None) -> list[FavoriteRow]:
 
 def set_alias(db: Session, folder: str, name: str | None) -> None:
     """Set a folder's display name. None, empty or blank clears it; else stored as given."""
+    folder = normalize_rel(folder)
     row = db.get(ObsFolderAlias, folder)
     if name is None or not name.strip():
         if row is not None:
@@ -66,6 +83,8 @@ def set_alias(db: Session, folder: str, name: str | None) -> None:
 
 def set_cover(db: Session, folder: str, rel_path: str | None, color: str | None) -> None:
     """Set a folder's cover and colour. Both None removes the row."""
+    folder = normalize_rel(folder)
+    rel_path = None if rel_path is None else normalize_rel(rel_path)
     row = db.get(ObsFolderCover, folder)
     if rel_path is None and color is None:
         if row is not None:

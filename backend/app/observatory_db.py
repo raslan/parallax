@@ -31,15 +31,19 @@ def get_obs_db():
 _COLUMN_GUARDS: list[tuple[str, str, str]] = []
 
 
-def init_observatory_db(engine=None) -> None:
-    """Create the tables and add any missing columns. Safe to run on every start."""
+def init_observatory_db(engine=None, guards=None) -> None:
+    """Create the tables and add any missing columns. Safe to run on every start.
+
+    `guards` defaults to the module list; tests pass their own.
+    """
     from app.models import observatory  # noqa: F401
 
     engine = engine or obs_engine
+    guards = _COLUMN_GUARDS if guards is None else guards
     ObsBase.metadata.create_all(bind=engine)
-    inspector = inspect(engine)
     with engine.begin() as conn:
-        for table, column, ddl in _COLUMN_GUARDS:
-            have = {c["name"] for c in inspector.get_columns(table)}
+        for table, column, ddl in guards:
+            # Re-inspect on this connection each time so an earlier ALTER is seen.
+            have = {c["name"] for c in inspect(conn).get_columns(table)}
             if column not in have:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))

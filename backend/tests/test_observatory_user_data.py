@@ -1,11 +1,13 @@
 import os
 
+import pytest
 from sqlalchemy import inspect, text
 
 from app.database import DATA_DIR, engine
 from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
 from app.observatory_db import init_observatory_db, obs_engine
 from app.services import observatory_user_data as ud
+from app.services.sqlite_common import make_sqlite_engine
 
 
 def _entry(rel, kind="photo", missing=False):
@@ -102,14 +104,62 @@ def test_user_tables_have_no_foreign_keys(obs_db):
         assert insp.get_foreign_keys(t) == []
 
 
-def test_engines_are_independent():
-    init_observatory_db()
-    obs_tables = set(inspect(obs_engine).get_table_names())
-    main_tables = set(inspect(engine).get_table_names())
-    assert "obs_favorite" in obs_tables
-    assert "obs_favorite" not in main_tables
-    assert "libraries" not in obs_tables
-    assert os.path.exists(os.path.join(DATA_DIR, "observatory.db"))
+def test_default_engine_targets_data_dir_without_opening_it():
+    assert obs_engine.url.database == os.path.join(DATA_DIR, "observatory.db")
+    assert obs_engine.url.database != engine.url.database
+
+
+def test_engines_are_independent(obs_db, tmp_path):
+    other = make_sqlite_engine(str(tmp_path / "main.db"))
+    with other.begin() as conn:
+        conn.execute(text("CREATE TABLE libraries (id INTEGER PRIMARY KEY)"))
+    obs_tables = set(inspect(obs_db.get_bind()).get_table_names())
+    other_tables = set(inspect(other).get_table_names())
+    assert "obs_favorite" in obs_tables and "obs_favorite" not in other_tables
+    assert "libraries" in other_tables and "libraries" not in obs_tables
+    other.dispose()
+
+
+def test_init_creates_the_file(tmp_path):
+    path = tmp_path / "observatory.db"
+    e = make_sqlite_engine(str(path))
+    init_observatory_db(e)
+    assert path.exists()
+    e.dispose()
+
+
+def test_column_guard_adds_missing_column_once(tmp_path):
+    e = make_sqlite_engine(str(tmp_path / "old.db"))
+    with e.begin() as conn:  # an old-shape table, missing the guarded column
+        conn.execute(text("CREATE TABLE obs_meta (key VARCHAR(64) PRIMARY KEY, value TEXT)"))
+    guards = [("obs_meta", "note", "TEXT"), ("obs_meta", "extra", "INTEGER DEFAULT 0")]
+    init_observatory_db(e, guards)
+    cols = {c["name"] for c in inspect(e).get_columns("obs_meta")}
+    assert {"note", "extra"} <= cols
+    init_observatory_db(e, guards)  # second run is a no-op, not a duplicate-column error
+    assert {c["name"] for c in inspect(e).get_columns("obs_meta")} == cols
+    e.dispose()
+
+
+def test_normalize_rel():
+    assert ud.normalize_rel("a/b/") == "a/b"
+    assert ud.normalize_rel("/") == ""
+    assert ud.normalize_rel("") == ""
+    assert ud.normalize_rel("/a") == "a"
+    assert ud.normalize_rel("é.jpg") == "é.jpg"  # NFD -> NFC
+    for bad in ("../x", "a/../b", ".."):
+        with pytest.raises(ValueError):
+            ud.normalize_rel(bad)
+
+
+def test_writers_share_the_key_rule(obs_db):
+    ud.set_favorite(obs_db, "é.jpg", True)
+    ud.set_favorite(obs_db, "é.jpg", True)  # same key, so still one row
+    ud.set_alias(obs_db, "/trips/", "T")
+    ud.set_cover(obs_db, "/", "/x.jpg", None)
+    assert [r.rel_path for r in ud.list_favorites(obs_db)] == ["é.jpg"]
+    assert obs_db.get(ObsFolderAlias, "trips").name == "T"
+    assert obs_db.get(ObsFolderCover, "").cover_rel_path == "x.jpg"
 
 
 def test_foreign_keys_pragma_on(obs_db):
