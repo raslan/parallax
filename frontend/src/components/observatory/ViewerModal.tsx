@@ -279,7 +279,9 @@ function ViewerBody({
           className={
             entry.kind === "video"
               ? "w-full max-w-5xl"
-              : "flex max-h-full max-w-full items-center justify-center"
+              : // A definite height: a content-sized wrapper makes the photo's max-height
+                // resolve to none, so a tall photo overflowed above the title bar.
+                "flex h-full w-full items-center justify-center"
           }
         >
           {entry.kind === "video" ? (

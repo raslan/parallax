@@ -64,6 +64,17 @@ describe("ViewerModal", () => {
     expect(screen.getByRole("img", { name: "c.jpg" })).toBeTruthy();
   });
 
+  it("keeps a photo inside the stage so it cannot cover the title bar", () => {
+    render(<Harness start={2} />);
+    const img = screen.getByRole("img", { name: "c.jpg" });
+    // The stage needs a definite height, or the photo's max-height resolves to none and a tall
+    // photo grows past it, drawing over the title bar (and the close button) above.
+    const stage = img.parentElement!;
+    expect(stage.className).toContain("h-full");
+    expect(stage.className).toContain("w-full");
+    expect(img.className).toContain("max-h-full");
+  });
+
   it("next from the last video lands on a photo", () => {
     render(<Harness start={1} />);
     fireEvent.keyDown(document, { key: "ArrowRight" });
