@@ -25,13 +25,20 @@ export function tintFor(key: string): string {
   return `color-mix(in srgb, var(--px-cat-${cat}) ${amount}%, var(--px-bg-surface))`;
 }
 
-/**
- * A folder's colour name as a CSS colour for `--ob-cover`; undefined falls back to the accent.
- * Hashing the name into the --px-cat tokens is a stand-in until real cover colours arrive.
- */
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** A folder's cover colour (`#rrggbb` from the server) if it is one; undefined falls back to the accent. */
 export function coverColor(color: string | null): string | undefined {
-  if (!color) return undefined;
-  return `var(--px-cat-${(hash(color) % 3) + 1})`;
+  return color !== null && HEX.test(color) ? color : undefined;
+}
+
+/**
+ * The inline style that feeds `--ob-glow`. A cover colour is DATA, not a theme token (spec,
+ * "Design system"): it enters only here, through a style prop on the element, never as a literal.
+ */
+export function coverStyle(color: string | null): React.CSSProperties {
+  const c = coverColor(color);
+  return c ? ({ "--ob-cover": c } as React.CSSProperties) : {};
 }
 
 /** Width over height as displayed (EXIF orientations 5-8 swap the stored frame). */

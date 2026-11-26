@@ -1,4 +1,4 @@
-import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { coverStyle, entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import { Thumb } from "./Thumb";
 import type { ObsEntry } from "@/types/observatory";
 
@@ -6,9 +6,12 @@ import type { ObsEntry } from "@/types/observatory";
 export function FavoriteFolderTile({
   label,
   entries,
+  color = null,
   onOpen,
 }: {
   label: string;
+  /** The folder's cover colour (`#rrggbb`), null when unknown: the glow keeps the accent. */
+  color?: string | null;
   /** All of the folder's favorites; the first four fill the collage. */
   entries: ObsEntry[];
   onOpen: () => void;
@@ -22,6 +25,7 @@ export function FavoriteFolderTile({
     >
       <span
         data-ob-collage
+        style={{ ...coverStyle(color), boxShadow: "var(--ob-glow)" }}
         className="grid aspect-4/3 w-full grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-(--ob-radius-card)"
       >
         {Array.from({ length: 4 }, (_, i) => {

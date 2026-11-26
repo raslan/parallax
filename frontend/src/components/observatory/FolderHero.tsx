@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { coverColor, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { coverStyle, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import type { ObsBreadcrumb, ObsFolder } from "@/types/observatory";
 import { Thumb } from "./Thumb";
 
@@ -41,14 +41,13 @@ export function FolderHero({
     image ? plural(image, "photo", "photos") : null,
   ].filter(Boolean);
   const src = coverPath ? thumbnailUrl(coverPath, 960) : null;
-  const cover = coverColor(folder.color);
 
   return (
     <section
       className="relative isolate overflow-hidden rounded-(--ob-radius-card)"
       data-cover={coverPath ?? undefined}
       style={{
-        ...(cover ? ({ "--ob-cover": cover } as React.CSSProperties) : {}),
+        ...coverStyle(folder.color),
         background: tintFor(coverPath ?? folder.relPath),
         boxShadow: "var(--ob-glow)",
       }}

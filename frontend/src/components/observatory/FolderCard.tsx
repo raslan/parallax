@@ -1,4 +1,4 @@
-import { tintFor } from "@/lib/observatoryMedia";
+import { coverStyle, tintFor } from "@/lib/observatoryMedia";
 import type { ObsFolder } from "@/types/observatory";
 
 /** A subfolder to step into: tinted block, scrim, its name and what is directly inside. */
@@ -20,7 +20,11 @@ export function FolderCard({
       type="button"
       onClick={() => onOpen(folder.relPath)}
       data-cover={folder.cover ?? undefined}
-      style={{ background: tintFor(folder.cover ?? folder.relPath) }}
+      style={{
+        ...coverStyle(folder.color),
+        background: tintFor(folder.cover ?? folder.relPath),
+        boxShadow: "var(--ob-glow)",
+      }}
       className="relative h-24 w-52 shrink-0 animate-ob-rise overflow-hidden rounded-(--ob-radius-card) text-left hover:animate-ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span

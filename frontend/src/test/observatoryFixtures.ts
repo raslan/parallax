@@ -177,7 +177,8 @@ export function buildObservatoryFixtures(): ObservatoryFixtures {
   };
   for (const e of entries) addFolder(e.relPath.slice(0, Math.max(0, e.relPath.lastIndexOf("/"))));
   addFolder("Travel/Empty trip");
-  folders.get("Family")!.color = "rose";
+  folders.get("Family")!.color = "#d9486a"; // the rest stay null: the accent fallback
+  folders.get("Travel")!.color = "#3a7bd5";
   folders.get("Audio")!.alias = "Sounds";
   return { entries, folders };
 }

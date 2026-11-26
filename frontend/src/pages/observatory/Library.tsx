@@ -242,6 +242,7 @@ export function Library() {
               key={g.relPath}
               label={folderLabel(g.relPath, favoriteFolders)}
               entries={g.entries}
+              color={favoriteFolders.get(g.relPath)?.color ?? null}
               onOpen={() => goToFolder(g.relPath)}
             />
           ))}
