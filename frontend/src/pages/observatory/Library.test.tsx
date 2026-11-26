@@ -249,6 +249,6 @@ describe("Library page", () => {
       scanActive: false,
     });
     renderAt("/observatory");
-    expect(await screen.findByText("No library folder yet")).toBeTruthy();
+    expect(await screen.findByText("Choose your media folder")).toBeTruthy();
   });
 });

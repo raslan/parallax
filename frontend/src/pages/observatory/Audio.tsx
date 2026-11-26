@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
-import { FolderOpen, Library as LibraryIcon, Music } from "lucide-react";
+import { FolderOpen, Music } from "lucide-react";
+import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { AudioFolderRow } from "@/components/observatory/AudioFolderRow";
@@ -180,11 +181,7 @@ export function Audio() {
   if (!root.data.root) {
     return (
       <div className={SHELL}>
-        <EmptyState
-          icon={LibraryIcon}
-          title="No library folder yet"
-          description="Once a folder is chosen as the Observatory root, its recordings appear here."
-        />
+        <ChooseFolderState what="recordings" />
       </div>
     );
   }

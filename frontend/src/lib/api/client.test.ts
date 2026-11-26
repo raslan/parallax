@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { httpStatus, isScanningConflict, req, setUnauthorizedHandler } from "./client";
+import { errorCode, httpStatus, isScanningConflict, req, setUnauthorizedHandler } from "./client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,6 +30,21 @@ describe("httpStatus", () => {
     expect(httpStatus("409: as a string")).toBe(409);
     expect(httpStatus(undefined)).toBeNull();
     expect(httpStatus(null)).toBeNull();
+  });
+});
+
+describe("errorCode", () => {
+  it("reads the code from the JSON body req() throws", async () => {
+    const body = '{"detail":"Needs confirm","code":"needs_confirm"}';
+    expect(errorCode(await thrownBy(409, body))).toBe("needs_confirm");
+  });
+
+  it("is null without a code, on a non-JSON body or for a non-HTTP error", async () => {
+    expect(errorCode(await thrownBy(409, '{"detail":"x"}'))).toBeNull();
+    expect(errorCode(await thrownBy(500, "boom"))).toBeNull();
+    expect(errorCode(await thrownBy(409, '{"code":7}'))).toBeNull();
+    expect(errorCode(new Error("Failed to fetch"))).toBeNull();
+    expect(errorCode(undefined)).toBeNull();
   });
 });
 

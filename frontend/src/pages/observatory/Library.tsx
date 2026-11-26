@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
-import { FolderOpen, Library as LibraryIcon } from "lucide-react";
+import { FolderOpen } from "lucide-react";
+import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
+import { ScanBar } from "@/components/observatory/ScanBar";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { AliasEditor } from "@/components/observatory/AliasEditor";
@@ -96,11 +98,7 @@ export function Library() {
   if (!root.data.root) {
     return (
       <div className={SHELL}>
-        <EmptyState
-          icon={LibraryIcon}
-          title="No library folder yet"
-          description="Once a folder is chosen as the Observatory root, its photos and videos appear here."
-        />
+        <ChooseFolderState what="photos and videos" />
       </div>
     );
   }
@@ -123,6 +121,7 @@ export function Library() {
 
   return (
     <div ref={topRef} className={SHELL}>
+      <ScanBar />
       <FolderHero
         folder={open}
         breadcrumbs={breadcrumbs}

@@ -40,6 +40,21 @@ export function errorDetail(e: unknown, fallback: string): string {
   }
 }
 
+/**
+ * The machine-readable `code` in the server's JSON error body (for example `needs_confirm`),
+ * or null when the body has none. Lets a caller tell apart two 409s.
+ */
+export function errorCode(e: unknown): string | null {
+  const body = /^\d{3}: (.*)$/s.exec(getErrorMessage(e, ""))?.[1];
+  if (!body) return null;
+  try {
+    const code = (JSON.parse(body) as { code?: unknown }).code;
+    return typeof code === "string" && code ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A 401 from these only means a wrong password. From any other route it means the session is gone. */
 const SIGN_IN_PATHS = new Set(["/auth/login", "/auth/setup"]);
 
