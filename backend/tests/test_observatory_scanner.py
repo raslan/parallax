@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 
 from app.models.job import Job, JobStatus, JobType
-from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias
+from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
 from app.services import observatory_meta as meta
 from app.services import observatory_scan_job as scan_job
 from app.services import observatory_scanner as sc
@@ -587,6 +587,59 @@ def test_reset_catalogue_clears_derived_data_only(obs_db, tmp_path):
     assert meta.get_meta(obs_db, "last_scan_status") is None
     assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["a.mp4"]
     assert [(a.folder, a.name) for a in obs_db.query(ObsFolderAlias)] == [("", "Home")]
+    assert meta.get_meta(obs_db, "root") is None  # reset(None) forgets the root too
+
+
+def test_reset_with_a_new_root_lets_the_next_scan_proceed(obs_db, tmp_path):
+    old, new = str(tmp_path / "old"), str(tmp_path / "new")
+    _write(old, "a.mp4")
+    _write(new, "a.mp4")
+    _write(new, "b.mp4")
+    assert scan_job_ok(obs_db, old)
+    ud.set_favorite(obs_db, "a.mp4", True)
+    ud.set_alias(obs_db, "", "Home")
+    ud.set_cover(obs_db, "", "a.mp4", "#ffffff")
+    assert sc.scan_root(new, obs_db, NEVER).status == "root_changed"
+
+    meta.reset_catalogue(obs_db, new)
+
+    assert meta.get_meta(obs_db, "root") == os.path.realpath(new)
+    res = sc.scan_root(new, obs_db, NEVER)
+    assert (res.status, res.added, res.missing) == ("ok", 2, 0)
+    assert not any(e.missing for e in obs_db.query(ObsEntry))
+    assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["a.mp4"]
+    assert [a.name for a in obs_db.query(ObsFolderAlias)] == ["Home"]
+    assert obs_db.query(ObsFolderCover).one().cover_rel_path == "a.mp4"
+
+
+def test_reset_to_none_accepts_and_records_whatever_root_scans_next(obs_db, tmp_path):
+    old, new = str(tmp_path / "old"), str(tmp_path / "new")
+    _write(old, "a.mp4")
+    _write(new, "b.mp4")
+    assert scan_job_ok(obs_db, old)
+    meta.reset_catalogue(obs_db)
+    assert sc.scan_root(new, obs_db, NEVER).status == "ok"
+    meta.set_meta(obs_db, "root", new)  # what the job records after an ok scan
+    assert sc.scan_root(old, obs_db, NEVER).status == "root_changed"
+
+
+def test_an_unavailable_new_root_is_unavailable_not_changed(obs_db, tmp_path):
+    old = str(tmp_path / "old")
+    _write(old, "a.mp4")
+    assert scan_job_ok(obs_db, old)
+    before = {k: (v.mtime, v.missing) for k, v in _rows(obs_db).items()}
+
+    res = sc.scan_root(str(tmp_path / "gone"), obs_db, NEVER)
+
+    assert res.status == "unavailable" and (res.added, res.updated, res.missing) == (0, 0, 0)
+    assert {k: (v.mtime, v.missing) for k, v in _rows(obs_db).items()} == before
+
+
+def scan_job_ok(db, root):
+    """Scan `root` and store it as the catalogue's root, as the job does after an ok scan."""
+    res = sc.scan_root(root, db, NEVER)
+    meta.set_meta(db, "root", root)
+    return res.status == "ok"
 
 
 def test_boot_fails_orphaned_observatory_scan_jobs(fs_db):
