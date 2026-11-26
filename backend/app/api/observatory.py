@@ -5,11 +5,12 @@ are never changed. Plain `def` routes run in the threadpool; the two that queue 
 `async` because the job queue is, and do their blocking work in `run_in_threadpool`.
 """
 
+import os
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -30,9 +31,13 @@ from app.schemas import (
     ObsRootOut,
     ObsScanStarted,
     ObsSearchResult,
+    ObsStreamBody,
 )
 from app.services import observatory_catalogue as cat
+from app.services import observatory_files as files
 from app.services import observatory_user_data as ud
+from app.services import stream_cache
+from app.services.image_formats import is_heif, render_jpeg
 from app.services.observatory_roots import add_root, find_root, list_roots, scope_id
 from app.services.observatory_scan_job import (
     ScanAlreadyActive,
@@ -162,6 +167,75 @@ async def start_scan(
     job_id, root_id, path = await run_in_threadpool(prepare)
     await queue_scan(job_id, root_id, path)
     return ObsScanStarted(job_id=job_id)
+
+
+_NO_SNIFF = {"X-Content-Type-Options": "nosniff"}
+
+
+@router.get("/file", summary="A file's bytes", response_class=FileResponse)
+def read_file(
+    path: str = Query(description="The file's path, relative to its folder."),
+    root: RootId = None,
+    db: Session = Depends(get_obs_db),
+):
+    """Serves a photo, video or audio file Observatory has listed, with Range support so a
+    player can seek. Only listed media is served; anything else is refused. HEIC and HEIF
+    photos are sent as a JPEG copy, which browsers can show."""
+    served = files.resolve(db, root, path)
+    if is_heif(served.real):
+        try:
+            content = render_jpeg(served.real)
+        except ValueError:
+            raise HTTPException(422, "Could not decode this image") from None
+        return Response(
+            content, media_type="image/jpeg", headers={"Cache-Control": "no-store", **_NO_SNIFF}
+        )
+    ext = os.path.splitext(served.real)[1].lower()
+    return FileResponse(
+        served.real,
+        media_type=files.MIME_TYPES.get(ext, "application/octet-stream"),
+        headers={"Cache-Control": "no-store", "Content-Disposition": "inline", **_NO_SNIFF},
+    )
+
+
+@router.get("/thumbnail", summary="A small preview of a photo or video")
+def read_thumbnail(
+    request: Request,
+    path: str = Query(description="The file's path, relative to its folder."),
+    size: int = Query(default=files.DEFAULT_SIZE, description="Longest edge: 240, 480 or 960."),
+    root: RootId = None,
+    db: Session = Depends(get_obs_db),
+):
+    """A WebP preview (a video's frame about a tenth in). A file that cannot be decoded gets a
+    plain grey placeholder (not cached by the browser) and is not tried again for a day."""
+    files.check_size(size)
+    served = files.resolve(db, root, path)  # the session is closed: none held while decoding
+    made = files.thumbnail(served, size)
+    if made is None:
+        return Response(
+            files.placeholder(), media_type="image/png", headers={"Cache-Control": "no-store"}
+        )
+    data, etag = made
+    headers = {"ETag": etag, "Cache-Control": "private, max-age=86400"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(data, media_type="image/webp", headers=headers)
+
+
+@router.post("/stream/prepare", summary="Get a video ready to play")
+def stream_prepare(body: ObsStreamBody, db: Session = Depends(get_obs_db)):
+    """Starts (or reports) the preparation a video may need before it plays smoothly. Same
+    response as the player's own prepare call."""
+    return stream_cache.start_prepare(files.streamable(db, body.root, body.path))
+
+
+@router.get("/stream/prepare-status", summary="Check on a video being prepared")
+def stream_prepare_status(
+    path: str = Query(description="The video's path, relative to its folder."),
+    root: RootId = None,
+    db: Session = Depends(get_obs_db),
+):
+    return stream_cache.needs_prepare(files.streamable(db, root, path))
 
 
 @router.get("/folder", response_model=ObsFolderView, summary="One folder: subfolders and files")

@@ -818,6 +818,11 @@ class ObsFavoriteBody(ObsModel):
     root: int | None = _ROOT_FIELD
 
 
+class ObsStreamBody(ObsModel):
+    path: str = Field(description="The video's path, relative to its folder.")
+    root: int | None = _ROOT_FIELD
+
+
 class ObsFavoriteOut(ObsModel):
     rel_path: str
     favorite: bool
