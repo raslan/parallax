@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     DateTime,
     Float,
@@ -122,3 +123,7 @@ class ObsPeaks(ObsBase):
     rel_path: Mapped[str] = mapped_column(Text, primary_key=True)
     buckets: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     failed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # The file's size and mtime in nanoseconds when these peaks were made; a file that differs
+    # now makes them stale (recomputed, a `failed` marker included).
+    src_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    src_mtime_ns: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

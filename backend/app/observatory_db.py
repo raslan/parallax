@@ -52,7 +52,10 @@ def get_obs_db():
 
 
 # (table, column, DDL) added after a table first shipped; no migration tool.
-_COLUMN_GUARDS: list[tuple[str, str, str]] = []
+_COLUMN_GUARDS: list[tuple[str, str, str]] = [
+    ("obs_peaks", "src_size", "BIGINT"),
+    ("obs_peaks", "src_mtime_ns", "BIGINT"),
+]
 
 
 def _move_aside(engine) -> str | None:

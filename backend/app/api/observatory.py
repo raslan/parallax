@@ -38,6 +38,7 @@ from app.services import observatory_files as files
 from app.services import observatory_user_data as ud
 from app.services import stream_cache
 from app.services.image_formats import is_heif, render_jpeg
+from app.services.observatory_peaks_job import peaks_state, queue_peaks
 from app.services.observatory_roots import add_root, find_root, list_roots, scope_id
 from app.services.observatory_scan_job import (
     ScanAlreadyActive,
@@ -170,6 +171,7 @@ async def start_scan(
 
 
 _NO_SNIFF = {"X-Content-Type-Options": "nosniff"}
+_NO_CACHE = {"Cache-Control": "no-store"}
 
 
 @router.get("/file", summary="A file's bytes", response_class=FileResponse)
@@ -220,6 +222,48 @@ def read_thumbnail(
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
     return Response(data, media_type="image/webp", headers=headers)
+
+
+@router.get(
+    "/peaks",
+    summary="An audio file's waveform",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"application/octet-stream": {}},
+            "description": "Exactly 1024 bytes, one 0 to 255 peak per slice of the file. "
+            "A file that cannot be decoded gets 1024 zero bytes and `X-Peaks-Failed: 1`.",
+        },
+        202: {"description": "Being drawn; ask again after `Retry-After` seconds."},
+    },
+)
+async def read_peaks(
+    path: str = Query(description="The audio file's path, relative to its folder."),
+    root: RootId = None,
+    db: Session = Depends(get_obs_db),
+    main: Session = Depends(get_db),
+):
+    """The waveform of a listed audio file. The first request starts a background job and
+    answers 202; once it is done the same request returns the stored peaks. A changed file is
+    drawn again."""
+    state = await run_in_threadpool(peaks_state, db, main, root, path)
+    if state.queue is not None:
+        await queue_peaks(*state.queue)
+    if state.data is None:
+        return JSONResponse(
+            {"status": "computing"}, status_code=202, headers={"Retry-After": "2", **_NO_CACHE}
+        )
+    if state.failed:
+        return Response(
+            state.data,
+            media_type="application/octet-stream",
+            headers={"X-Peaks-Failed": "1", **_NO_CACHE, **_NO_SNIFF},
+        )
+    return Response(
+        state.data,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "private, max-age=3600", **_NO_SNIFF},
+    )
 
 
 @router.post("/stream/prepare", summary="Get a video ready to play")

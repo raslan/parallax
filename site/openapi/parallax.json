@@ -3167,6 +3167,66 @@
         }
       }
     },
+    "/api/observatory/peaks": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "An audio file's waveform",
+        "description": "The waveform of a listed audio file. The first request starts a background job and\nanswers 202; once it is done the same request returns the stored peaks. A changed file is\ndrawn again.",
+        "operationId": "read_peaks_api_observatory_peaks_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The audio file's path, relative to its folder.",
+              "title": "Path"
+            },
+            "description": "The audio file's path, relative to its folder."
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exactly 1024 bytes, one 0 to 255 peak per slice of the file. A file that cannot be decoded gets 1024 zero bytes and `X-Peaks-Failed: 1`.",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "202": {
+            "description": "Being drawn; ask again after `Retry-After` seconds."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/observatory/stream/prepare": {
       "post": {
         "tags": ["observatory"],
