@@ -4,6 +4,7 @@ import type {
   ObsFolder,
   ObsFolderOptions,
   ObsFolderView,
+  ObsLiveClips,
   ObsRoot,
   ObsRootChanged,
   ObsRootState,
@@ -73,6 +74,12 @@ export const observatoryApi = {
     req<ObsFolder>("/observatory/aliases", json({ folder, name, root: rootId ?? null })),
   setCover: (folder: string, relPath: string | null, rootId?: number) =>
     req<ObsFolder>("/observatory/covers", json({ folder, path: relPath, root: rootId ?? null })),
+  /** The Live Photo clip of each photo path (at most 500), or null; pairs and caches lazily. */
+  liveClips: (paths: string[], rootId?: number) =>
+    req<ObsLiveClips>("/observatory/live-clips", {
+      method: "POST",
+      body: JSON.stringify({ paths, root: rootId ?? null }),
+    }),
   /** Start the playback prep for a video. Stable, module-level. */
   streamPrepare: (relPath: string, rootId?: number) =>
     req<StreamPrepareStatus>("/observatory/stream/prepare", {

@@ -4,6 +4,7 @@ import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 import { FavoriteStar } from "./FavoriteStar";
+import { LiveBadge } from "./LivePhoto";
 import { Thumb } from "./Thumb";
 
 /**
@@ -61,6 +62,7 @@ export function EntryTile({
             className="pointer-events-none absolute inset-0 rounded-xl ring-4 ring-inset ring-primary motion-safe:animate-ob-ring"
           />
         )}
+        {entry.liveClip && !entry.missing && <LiveBadge className="absolute bottom-1.5 left-1.5" />}
         {entry.missing && (
           <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
             Missing

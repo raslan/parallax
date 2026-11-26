@@ -1,7 +1,18 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { FavoriteStar } from "@/components/observatory/FavoriteStar";
 import { Filmstrip } from "@/components/observatory/Filmstrip";
+import { LivePhoto, LiveToggle } from "@/components/observatory/LivePhoto";
+import { useLiveClip } from "@/hooks/observatory/useLiveClip";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 import { useVideoSource } from "@/hooks/useVideoSource";
 import { observatoryApi } from "@/lib/api";
@@ -130,9 +141,14 @@ function ViewerBody({
     };
   }, []);
 
+  const clip = useLiveClip(entry, rootId);
+  const [livePlaying, setLivePlaying] = useState<string | null>(null);
+  const playing = clip !== null && livePlaying === entry.relPath;
+  const setPlaying = useCallback((on: boolean) => setLivePlaying(on ? latest.current : null), []);
+
   useEffect(() => {
-    if (entry.kind === "video") claim("video");
-  }, [entry.kind, entry.relPath, claim]);
+    if (entry.kind === "video" || playing) claim("video");
+  }, [entry.kind, entry.relPath, playing, claim]);
 
   useEffect(
     () =>
@@ -228,6 +244,7 @@ function ViewerBody({
           {entry.name}
         </p>
         <div className="flex shrink-0 items-center gap-3">
+          {clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
           {onToggleFavorite && (
             <FavoriteStar
               favorite={entry.favorite}
@@ -267,6 +284,15 @@ function ViewerBody({
         >
           {entry.kind === "video" ? (
             <VideoStage key={entry.relPath} entry={entry} rootId={rootId} />
+          ) : clip ? (
+            <LivePhoto
+              key={entry.relPath}
+              entry={entry}
+              clip={clip}
+              rootId={rootId}
+              playing={playing}
+              onPlayingChange={setPlaying}
+            />
           ) : (
             <img
               key={entry.relPath}

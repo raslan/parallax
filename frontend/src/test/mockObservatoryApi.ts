@@ -30,6 +30,11 @@ const READY_DIRECT: StreamPrepareStatus = {
 const db = buildObservatoryFixtures();
 let root: string | null = "/media/observatory";
 
+/** The one Live Photo in the fixtures: its clip is not an entry, since the Library hides clips. */
+const LIVE_PAIRS: Record<string, string> = {
+  "Travel/Iceland/black-sand-beach.jpg": "Travel/Iceland/black-sand-beach.mov",
+};
+
 const notFound = (what: string) => new Error(`404: ${JSON.stringify({ detail: what })}`);
 
 const parentOf = (relPath: string) => relPath.slice(0, Math.max(0, relPath.lastIndexOf("/")));
@@ -147,6 +152,9 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
     meta.cover = relPath;
     return folderOf(folder);
   },
+  liveClips: async (paths) => ({
+    clips: Object.fromEntries(paths.map((p) => [p, LIVE_PAIRS[p] ?? null])),
+  }),
   streamPrepare: async () => READY_DIRECT,
   streamStatus: async () => READY_DIRECT,
   peaks: async (relPath) => {

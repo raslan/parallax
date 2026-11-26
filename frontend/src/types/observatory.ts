@@ -28,7 +28,14 @@ export type ObsEntry = {
   /** The file is gone from disk. A missing entry keeps its favorite flag. */
   missing: boolean;
   favorite: boolean;
+  /** A Live Photo's clip (an entry path the Library hides). Null or absent: none, or not looked for yet. */
+  liveClip?: string | null;
+  /** False for a photo whose clip has not been looked for yet (`liveClips` answers it); absent counts as checked. */
+  liveChecked?: boolean;
 };
+
+/** `POST /live-clips`: each asked path to its Live Photo clip's path, or null. */
+export type ObsLiveClips = { clips: Record<string, string | null> };
 
 export type ObsFolder = {
   relPath: string;

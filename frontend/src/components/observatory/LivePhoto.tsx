@@ -1,0 +1,125 @@
+import { useEffect, useRef } from "react";
+import { CircleDot } from "lucide-react";
+import { fileUrl } from "@/lib/observatoryMedia";
+import { cn } from "@/lib/utils";
+import type { ObsEntry } from "@/types/observatory";
+
+/** How long a press must last before it counts as a hold. */
+export const HOLD_MS = 300;
+
+const reducedMotion = () =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The small "Live" mark on a tile. */
+export function LiveBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white",
+        className,
+      )}
+    >
+      <CircleDot className="h-3 w-3" aria-hidden />
+      Live
+    </span>
+  );
+}
+
+/** The viewer's Live control: a toggle for the keyboard and for a click or tap. */
+export function LiveToggle({ playing, onToggle }: { playing: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={playing}
+      aria-label="Play Live Photo"
+      onClick={onToggle}
+      className="flex items-center gap-1 rounded-md bg-white/15 px-2 py-1 text-xs text-white transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-white/30"
+    >
+      <CircleDot className="h-3.5 w-3.5" aria-hidden />
+      Live
+    </button>
+  );
+}
+
+/**
+ * A photo that plays its clip while held. Press and hold the picture (over `HOLD_MS`) to play,
+ * let go to stop; the clip is muted and is never changed. Under reduced motion a hold does
+ * nothing and only the toggle plays it. The browser menu a long press would open is suppressed
+ * on the picture only.
+ */
+export function LivePhoto({
+  entry,
+  clip,
+  rootId,
+  playing,
+  onPlayingChange,
+}: {
+  entry: ObsEntry;
+  clip: string;
+  rootId?: number;
+  playing: boolean;
+  onPlayingChange: (playing: boolean) => void;
+}) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const video = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const el = video.current;
+    if (playing && el) void el.play().catch(() => onPlayingChange(false));
+  }, [playing, onPlayingChange]);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const release = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (held.current) onPlayingChange(false);
+    held.current = false;
+  };
+
+  return (
+    <div
+      className="relative flex max-h-full max-w-full select-none items-center justify-center [-webkit-touch-callout:none]"
+      onPointerDown={(e) => {
+        if (e.button !== 0 || reducedMotion()) return;
+        timer.current = setTimeout(() => {
+          held.current = true;
+          onPlayingChange(true);
+        }, HOLD_MS);
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onPointerLeave={release}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <img
+        src={fileUrl(entry.relPath, rootId)}
+        alt={entry.name}
+        decoding="async"
+        draggable={false}
+        className="max-h-full max-w-full object-contain"
+      />
+      {playing && (
+        <video
+          ref={video}
+          src={fileUrl(clip, rootId)}
+          muted
+          playsInline
+          autoPlay
+          aria-hidden
+          data-testid="live-clip"
+          onEnded={() => onPlayingChange(false)}
+          onPause={() => onPlayingChange(false)}
+          className="absolute inset-0 h-full w-full bg-black object-contain"
+        />
+      )}
+    </div>
+  );
+}
