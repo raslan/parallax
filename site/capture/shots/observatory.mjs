@@ -53,7 +53,7 @@ export default [
     id: "observatory/audio/rows",
     kind: "still",
     route: "/observatory/audio?path=audio%2FKevin%20MacLeod",
-    alt: "The Audio page in a folder: one row per recording with its play button, name, length and star, and no waveform until a recording plays.",
+    alt: "The Audio page in a folder: one row per recording with its play button, name, length and star, and no waveform in the list.",
     waitFor: [/Kevin MacLeod/, /Floating Cities\.mp3/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 520 } },
     settleMs: 900,
@@ -63,7 +63,7 @@ export default [
     themes: true,
     kind: "still",
     route: "/observatory/audio?path=audio%2FKevin%20MacLeod",
-    alt: "The Audio page with Floating Cities.mp3 playing: its row is highlighted and shows a waveform, the other rows stay name and star only, and the dock along the bottom shows the waveform, transport and volume controls.",
+    alt: "The Audio page with Floating Cities.mp3 playing: its row is highlighted, every row stays name and star only, and the dock along the bottom shows the waveform, transport and volume controls.",
     waitFor: [/Kevin MacLeod/, /Floating Cities\.mp3/],
     setup: async (page) => {
       await page.getByRole("button", { name: "Play Floating Cities.mp3" }).click();

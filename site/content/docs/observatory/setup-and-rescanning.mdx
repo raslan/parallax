@@ -65,5 +65,5 @@ The rest can be rebuilt. Thumbnails and waveforms are made again as you browse a
 
 - The database is `data/observatory.db` (`/app/data/observatory.db` in the container) and is separate from Parallax's `transcoder.db`. It uses the same SQLite setup, with its own schema version.
 - Favorites, folder names and covers are keyed by the path relative to the chosen folder, with no foreign key to the scanned list. That is why a rescan or a new folder path cannot orphan them.
-- The scanned list, thumbnail cache (`data/observatory-thumbnails/`) and waveform peaks are derived data. They are safe to delete while Observatory is stopped, and the next scan and play rebuild them.
+- The thumbnail cache (`data/observatory-thumbnails/`) is derived data: it is safe to delete while Observatory is stopped, and thumbnails are made again as you browse. The scanned list and the waveform peaks are tables inside `observatory.db`, next to your favorites, names and covers, so do not delete that file. A rescan and playing a recording rebuild the list and the peaks.
 - Scans run as jobs. They appear on the [Jobs page](/docs/general-concepts/jobs) as **Observatory scan**, and a second scan of the same folder is refused while one is running. Waveform work appears as **Observatory waveforms**.

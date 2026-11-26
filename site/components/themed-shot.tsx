@@ -1,5 +1,5 @@
 import manifestJson from "@/lib/media-manifest.json";
-import { DEFAULT_THEME, THEMES } from "@/lib/themes.generated";
+import { THEMES } from "@/lib/themes.generated";
 import { themedId } from "@/lib/theme-assets";
 
 type Entry = {

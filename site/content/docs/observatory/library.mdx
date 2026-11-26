@@ -11,7 +11,7 @@ Library is the photos and videos side of Observatory. It shows one folder at a t
 
 At the top is the open folder as a wide cover, with its name, a short count of what it holds, and a trail of links to the folders above it. The trail and the browser's Back button both work. Opening a folder puts it in the address, so you can bookmark a place you come back to.
 
-Below the cover, each subfolder shows as a card with its name, what it holds and a picture from inside it. Cards wrap to fit the width, so the layout works the same on a phone and on a wide screen.
+Below the cover, each subfolder shows as a large picture card with its name and what it holds written over a darkened bottom edge. The picture is the folder's cover, or its newest photo or video. Cards wrap to fit the width, so the layout works the same on a phone and on a wide screen.
 
 <ThemedShot id="observatory/library/folder" />
 
@@ -31,17 +31,18 @@ Observatory picks a cover for each folder: the newest picture or video inside it
 
 In the same three dots menu, choose **Choose cover**. Pick any photo or video directly in that folder. **Auto** clears your choice and returns to the automatic cover.
 
-The colour behind a folder's cover is taken from the cover picture itself, so each folder gets a soft glow that belongs to it. When a folder has no picture to use, a plain tint stands in.
+The colour behind a folder's cover is taken from your chosen cover, or else from the first picture in the folder, so each folder gets a soft glow that belongs to it. It can differ slightly from the newest picture the cover shows. When a folder has no picture to use, a plain tint stands in.
 
 ## Photos, videos, sort and filters
 
-Above the files are three controls:
+Above the files are four controls:
 
 - **All**, **Photos** and **Videos** decide which kinds you see. Library never shows audio.
-- **Sort** orders by **Name**, **Date** or **Size**. Date uses the date the picture or video was taken, and falls back to the file's own date. Name is alphabetical, Date puts the newest first, and Size puts the largest first.
+- **Filter by name** is a quick box: type part of a name and the files and the folder cards narrow as you type (a folder you renamed matches on its new name). Capital letters and accents do not matter. The small × (or Escape) clears it, and it empties by itself when you open another folder. It only looks at the open folder; to find a file anywhere, use [search](/docs/observatory/search-and-filters).
+- **Sort** orders by **Name**, **Extension**, **Size**, **Duration**, **Bitrate**, **Date** or **Date added**, the same choices as Parallax's file pages. Name and Extension start A to Z and the others start with the largest, longest or newest. The arrow button next to it reverses the order: a down arrow is ascending (A, the smallest or the oldest first, so the values grow as you read down) and an up arrow is descending, the same way Excel and Google Sheets draw it. Hover the button to see the order in words. Folder cards follow Name and Extension in the same direction and stay A to Z for the other sorts. **Date** uses the date the picture or video was taken and falls back to the file's own date. **Date added** is when Observatory first saw the file. **Bitrate** is the file's average, its size over its length. A photo has no length, so it stays at the end when you sort by Duration or Bitrate.
 - **Filters** opens the filter sheet, which is described in [Search and filters](/docs/observatory/search-and-filters).
 
-A folder that only holds subfolders shows the cards and no "empty" message. If a kind or a filter hides everything, the page says **Nothing matches**.
+A folder that only holds subfolders shows the cards and no "empty" message. If a kind, the name box or a filter hides everything, the page says **Nothing matches**.
 
 ## Opening a photo or video
 
