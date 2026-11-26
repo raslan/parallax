@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { Layout } from "@/components/layout/Layout";
+import { ObservatoryLayout } from "@/components/observatory/ObservatoryLayout";
 import { AuthGate } from "@/components/auth/AuthGate";
 
 // Pages are named exports, so adapt each to the `default` shape React.lazy wants.
@@ -43,6 +44,8 @@ const AudioCleanup = page(() => import("@/pages/AudioCleanup"), "AudioCleanup");
 const AudioCompress = page(() => import("@/pages/AudioCompress"), "AudioCompress");
 const AudioToolbox = page(() => import("@/pages/AudioToolbox"), "AudioToolbox");
 const AudioOriginals = page(() => import("@/pages/AudioOriginals"), "AudioOriginals");
+const ObservatoryLibrary = page(() => import("@/pages/observatory/Library"), "Library");
+const ObservatoryAudio = page(() => import("@/pages/observatory/Audio"), "Audio");
 
 // Dev-only: keeps the devtools bundle out of the production build entirely.
 const Devtools = import.meta.env.DEV
@@ -99,6 +102,11 @@ export default function App() {
                   {/* Shared */}
                   <Route path="/jobs" element={<Jobs />} />
                   <Route path="/settings" element={<Settings />} />
+                </Route>
+                {/* Observatory has its own shell, apart from Parallax's Layout */}
+                <Route element={<ObservatoryLayout />}>
+                  <Route path="/observatory" element={<ObservatoryLibrary />} />
+                  <Route path="/observatory/audio" element={<ObservatoryAudio />} />
                 </Route>
               </Routes>
             </AuthGate>

@@ -32,6 +32,8 @@
     "/identify": "tools/identify",
     "/subtitles": "tools/subtitles",
     "/downloads": "tools/downloads",
-    "/galleries": "tools/galleries"
+    "/galleries": "tools/galleries",
+    "/observatory": "observatory/index",
+    "/observatory/audio": "observatory/index"
   }
 }

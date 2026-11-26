@@ -1,0 +1,43 @@
+import { Link, useLocation } from "react-router";
+import { Search } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { OBSERVATORY_TABS, observatoryTab } from "./observatory-nav";
+
+const ITEM =
+  "flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium transition-colors";
+
+/** Small-screen bar: Library, Audio and Search, all within thumb reach. */
+export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => void }) {
+  const active = observatoryTab(useLocation().pathname);
+
+  return (
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-stretch border-t border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] pb-[env(safe-area-inset-bottom)]"
+      aria-label="Observatory sections"
+    >
+      {OBSERVATORY_TABS.map((t) => (
+        <Link
+          key={t.id}
+          to={t.to}
+          data-active={String(active === t.id)}
+          aria-current={active === t.id ? "page" : undefined}
+          className={cn(
+            ITEM,
+            active === t.id ? "text-primary" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <t.icon className="h-4 w-4 shrink-0" />
+          {t.label}
+        </Link>
+      ))}
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        className={cn(ITEM, "text-muted-foreground hover:text-foreground")}
+      >
+        <Search className="h-4 w-4 shrink-0" />
+        Search
+      </button>
+    </nav>
+  );
+}

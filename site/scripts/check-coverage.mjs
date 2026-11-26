@@ -50,7 +50,15 @@ function walk(dir, filter = () => true) {
  *  which the app reads to show its "Documentation" link, so the two cannot disagree. Routes outside the nav (Home, Jobs,
  *  Settings) are listed there too. */
 const ROUTE_DOCS = JSON.parse(read(path.join(repo, "frontend/src/lib/docsRoutes.json"))).routes;
-const NON_NAV_ROUTES = ["/", "/jobs", "/settings", "/login", "/setup"];
+const NON_NAV_ROUTES = [
+  "/",
+  "/jobs",
+  "/settings",
+  "/login",
+  "/setup",
+  "/observatory",
+  "/observatory/audio",
+];
 
 /** The only places the two download tools may be named (all kept out of crawlers by robots.txt). Each entry is a
  *  URL path prefix and the source files that produce it. */
@@ -152,7 +160,13 @@ for (const base of landingBases) {
       fail(`docs page ${p} is not in lib/features.ts, so the docs home page does not list it`);
   }
   const existing = new Set(
-    mdxFiles.map((f) => `/docs/${path.relative(docsDir, f).replace(/\.mdx$/, "")}`),
+    mdxFiles.map(
+      (f) =>
+        `/docs/${path
+          .relative(docsDir, f)
+          .replace(/\.mdx$/, "")
+          .replace(/\/index$/, "")}`,
+    ),
   );
   for (const href of listed) {
     if (!existing.has(href)) fail(`lib/features.ts links to ${href}, which is not a docs page`);

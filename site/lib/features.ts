@@ -167,6 +167,17 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     ],
   },
   {
+    id: "observatory",
+    title: "Observatory",
+    features: [
+      {
+        href: "/docs/observatory",
+        title: "Observatory",
+        summary: "A second part of Parallax for browsing your collection. It is just starting out.",
+      },
+    ],
+  },
+  {
     id: "make-it-yours",
     title: "Make it yours",
     features: [
