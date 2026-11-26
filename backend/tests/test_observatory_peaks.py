@@ -1,5 +1,6 @@
-"""Observatory waveform peaks: the folding math, the ffmpeg decode (real ffmpeg on a generated WAV),
-the job, and the route's 202 / 200 / flat-line / 404 behaviour. Private databases only."""
+"""Observatory waveform peaks: the folding math, the ffmpeg decode (real ffmpeg on a generated
+WAV), the folder batch job, and the route's 202 / 200 / flat-line / 404 behaviour. Private
+databases only."""
 
 import json
 import math
@@ -23,6 +24,7 @@ from app.services import observatory_roots as roots
 from app.services.observatory_keys import name_key
 
 API = "/api/observatory/peaks"
+BUCKETS = 1024
 
 
 def _wav(path, seconds=2.0, rate=8000, amp=0.5, channels=1, freq=440.0):
@@ -38,64 +40,81 @@ def _wav(path, seconds=2.0, rate=8000, amp=0.5, channels=1, freq=440.0):
         w.writeframes(bytes(frames))
 
 
-def _pcm(values):
-    return struct.pack(f"<{len(values)}h", *values)
+def _f32(values):
+    return struct.pack(f"<{len(values)}f", *values)
 
 
 # --- folding math (no ffmpeg) -----------------------------------------------------------------
 
 
 def test_fold_is_exactly_buckets_long_and_normalised():
-    data = _pcm([100, -400, 50, 200] * 5000)
-    out = op.fold_pcm([data], 1024)
+    data = _f32([0.003, -0.012, 0.0015, 0.006] * 5000)
+    out = op.fold_f32([data], 1024)
     assert len(out) == 1024 and max(out) == 255
 
 
 def test_fold_silence_is_all_zero():
-    assert op.fold_pcm([_pcm([0] * 10000)], 1024) == bytes(1024)
+    assert op.fold_f32([_f32([0.0] * 10000)], 1024) == bytes(1024)
 
 
 def test_fold_short_input_still_fills_every_bucket():
-    out = op.fold_pcm([_pcm([5, -10, 3])], 1024)
+    out = op.fold_f32([_f32([0.15, -0.3, 0.09])], 1024)
     assert len(out) == 1024 and max(out) == 255
 
 
 def test_fold_empty_input_is_a_decode_error():
     with pytest.raises(op.PeaksDecodeError):
-        op.fold_pcm([b""], 1024)
+        op.fold_f32([b""], 1024)
 
 
 def test_fold_is_independent_of_chunking():
-    data = _pcm([(i * 37) % 2000 - 1000 for i in range(70001)])
-    whole = op.fold_pcm([data], 1024)
-    odd = [data[i : i + 4097] for i in range(0, len(data), 4097)]  # splits samples mid-way
-    assert op.fold_pcm(odd, 1024) == whole
+    data = _f32([((i * 37) % 2000 - 1000) / 2000 for i in range(70001)])
+    whole = op.fold_f32([data], 1024)
+    odd = [data[i : i + 4097] for i in range(0, len(data), 4097)]  # splits floats mid-way
+    assert op.fold_f32(odd, 1024) == whole
 
 
 def test_fold_finds_a_spike_in_the_right_place():
-    values = [10] * 200000
-    values[150000] = 30000
-    out = op.fold_pcm([_pcm(values)], 1024)
+    values = [0.02] * 200000
+    values[150000] = 1.0
+    out = op.fold_f32([_f32(values)], 1024)
     where = out.index(255)
     assert abs(where - 150000 / 200000 * 1024) <= 4  # slots are stretched, so give it a little room
-    assert out[10] < 5
+    assert out[10] < 10
 
 
 def test_folding_a_fifty_megabyte_stream_stays_small():
-    block = _pcm([(i * 7919) % 20000 - 10000 for i in range(65536)])  # 128 KiB
+    block = _f32([((i * 7919) % 20000 - 10000) / 10000 for i in range(65536)])  # 256 KiB
 
     def stream():
-        for _ in range(400):  # ~52 MB, never held at once
+        for _ in range(200):  # ~50 MB, never held at once
             yield block
 
     tracemalloc.start()
     try:
-        out = op.fold_pcm(stream(), 1024)
+        out = op.fold_f32(stream(), 1024, samples_per_bucket=100.0)
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
     assert len(out) == 1024
-    assert peak < 6 * 1024 * 1024  # O(chunk + buckets), nowhere near the 52 MB input
+    assert peak < 6 * 1024 * 1024  # O(chunk + buckets), nowhere near the 50 MB input
+
+
+def test_folding_a_sixty_minute_stream_with_a_known_duration_stays_small():
+    block = _f32([((i * 7919) % 20000 - 10000) / 10000 for i in range(65536)])
+
+    def stream():
+        for _ in range(60):  # ~3.9M samples, about 65 minutes at 1 kHz
+            yield block
+
+    tracemalloc.start()
+    try:
+        out = op.fold_f32(stream(), 1024, samples_per_bucket=3600 * 1000 / 1024)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert len(out) == 1024
+    assert peak < 4 * 1024 * 1024  # streaming: buckets plus one chunk, never the whole stream
 
 
 def test_fold_honours_cancel_between_chunks():
@@ -104,22 +123,36 @@ def test_fold_honours_cancel_between_chunks():
     def chunks():
         for i in range(10):
             seen.append(i)
-            yield _pcm([1] * 1000)
+            yield _f32([0.01] * 1000)
 
     with pytest.raises(op.PeaksCancelled):
-        op.fold_pcm(chunks(), 1024, should_cancel=lambda: len(seen) >= 3)
+        op.fold_f32(chunks(), 1024, should_cancel=lambda: len(seen) >= 3)
     assert len(seen) < 10
 
 
-# --- real decode ------------------------------------------------------------------------------
+# --- real decode: 1 kHz float32 ---------------------------------------------------------------
 
 
-def test_sine_wav_gives_1024_uniform_buckets(tmp_path):
+def test_sine_wav_gives_1024_sane_buckets(tmp_path):
     p = tmp_path / "s.wav"
-    _wav(p, seconds=3.0)
+    _wav(p, seconds=10.0)
     out = op.compute_peaks(str(p))
     assert len(out) == 1024 and max(out) == 255
-    assert min(out) > 240  # a steady tone: every bucket carries the same peak
+    assert min(out) > 180  # a steady tone: every bucket carries a comparable peak
+
+
+def test_decode_with_a_known_duration_uses_the_streaming_fold(tmp_path):
+    p = tmp_path / "d.wav"
+    _wav(p, seconds=3.0)
+    out = op.compute_peaks(str(p), duration=3.0)
+    assert len(out) == 1024 and max(out) == 255
+
+
+def test_decode_without_a_duration_buffers_and_still_returns_1024(tmp_path):
+    p = tmp_path / "u.wav"
+    _wav(p, seconds=3.0)
+    out = op.compute_peaks(str(p), duration=None)
+    assert len(out) == 1024 and max(out) == 255
 
 
 def test_stereo_and_other_rates_are_downmixed_and_resampled(tmp_path):
@@ -137,7 +170,7 @@ def test_silent_wav_is_all_zero(tmp_path):
 
 def test_tiny_wav_still_returns_1024_bytes(tmp_path):
     p = tmp_path / "t.wav"
-    _wav(p, seconds=0.01)
+    _wav(p, seconds=0.05)  # ffmpeg's 1 kHz resampler emits nothing below ~40 ms
     assert len(op.compute_peaks(str(p))) == 1024
 
 
@@ -155,7 +188,7 @@ def test_cancel_stops_the_decode(tmp_path):
         op.compute_peaks(str(p), should_cancel=lambda: True)
 
 
-# --- the job and the route --------------------------------------------------------------------
+# --- the folder batch job and the route --------------------------------------------------------
 
 
 @pytest.fixture
@@ -204,7 +237,7 @@ def _add_root(c, name="root"):
     return roots.add_root(c.db, str(d.resolve())).id, d
 
 
-def _entry(c, rid, rel, kind="audio", missing=False):
+def _entry(c, rid, rel, kind="audio", missing=False, duration=None):
     folder, _, name = rel.rpartition("/")
     c.db.execute(
         insert(ObsEntry),
@@ -219,6 +252,7 @@ def _entry(c, rid, rel, kind="audio", missing=False):
                 size=1,
                 mtime=1.0,
                 missing=missing,
+                duration=duration,
             )
         ],
     )
@@ -237,6 +271,14 @@ def _get(c, path, root=None):
     if root is not None:
         params["root"] = root
     return c.get(API, params=params)
+
+
+def _jobs(c):
+    s = sessionmaker(bind=c.engine)()
+    try:
+        return s.query(Job).filter(Job.type == JobType.OBSERVATORY_PEAKS).all()
+    finally:
+        s.close()
 
 
 def test_first_call_is_202_then_the_stored_bytes(pk):
@@ -258,6 +300,35 @@ def test_first_call_is_202_then_the_stored_bytes(pk):
     assert len(pk.queued) == 0
 
 
+def test_one_request_per_file_in_a_folder_creates_one_job(pk):
+    rid, d = _add_root(pk)
+    for n in "abcde":
+        _wav(d / f"{n}.wav", seconds=0.5)
+        _entry(pk, rid, f"{n}.wav")
+    for n in "abcde":
+        assert _get(pk, f"{n}.wav").status_code == 202
+    jobs = _jobs(pk)
+    assert len(jobs) == 1
+    assert json.loads(jobs[0].settings) == {"root_id": rid, "folder": ""}
+
+
+def test_the_batch_stores_every_file_and_finishes_at_100(pk):
+    rid, d = _add_root(pk)
+    for n in "abcde":
+        _wav(d / f"{n}.wav", seconds=0.5)
+        _entry(pk, rid, f"{n}.wav")
+    for n in "abcde":
+        _get(pk, f"{n}.wav")
+    _run_queued(pk)
+    for n in "abcde":
+        row = pk.db.get(ObsPeaks, (rid, f"{n}.wav"))
+        assert row is not None and row.failed is False and len(row.buckets) == 1024, n
+    job = _jobs(pk)[0]
+    assert job.status == JobStatus.COMPLETED
+    assert job.progress == 100.0
+    assert job.processed_files == 5 and job.total_files == 5
+
+
 def test_a_second_request_while_active_does_not_enqueue_again(pk):
     rid, d = _add_root(pk)
     _wav(d / "a.wav")
@@ -267,24 +338,36 @@ def test_a_second_request_while_active_does_not_enqueue_again(pk):
     assert len(pk.queued) == 1
 
 
-def test_a_decode_failure_stores_a_marker_and_is_not_retried(pk, monkeypatch):
+def test_twenty_requests_across_a_folder_still_make_one_job(pk):
     rid, d = _add_root(pk)
+    for i in range(20):
+        _wav(d / f"{i:02d}.wav", seconds=0.2)
+        _entry(pk, rid, f"{i:02d}.wav")
+    for i in range(20):
+        assert _get(pk, f"{i:02d}.wav").status_code == 202
+    assert len(_jobs(pk)) == 1
+
+
+def test_a_decode_failure_marks_only_that_file_and_continues(pk):
+    rid, d = _add_root(pk)
+    _wav(d / "good.wav")
     (d / "bad.mp3").write_bytes(b"not audio at all" * 40)
+    _entry(pk, rid, "good.wav")
     _entry(pk, rid, "bad.mp3")
     assert _get(pk, "bad.mp3").status_code == 202
     _run_queued(pk)
 
-    row = pk.db.get(ObsPeaks, (rid, "bad.mp3"))
-    assert row.failed is True and row.buckets is None
+    bad = pk.db.get(ObsPeaks, (rid, "bad.mp3"))
+    good = pk.db.get(ObsPeaks, (rid, "good.wav"))
+    assert bad.failed is True and bad.buckets is None
+    assert good is not None and good.failed is False and len(good.buckets) == 1024
+    assert _jobs(pk)[0].status == JobStatus.COMPLETED
 
-    calls = []
-    monkeypatch.setattr(pj, "compute_peaks", lambda *a, **k: calls.append(a))
-    for _ in range(2):
-        r = _get(pk, "bad.mp3")
-        assert r.status_code == 200
-        assert r.headers["x-peaks-failed"] == "1"
-        assert r.content == bytes(1024)
-    assert calls == [] and pk.queued == []
+    # A failed marker is not retried until the file changes.
+    r = _get(pk, "bad.mp3")
+    assert r.status_code == 200 and r.headers["x-peaks-failed"] == "1"
+    assert r.content == bytes(1024)
+    assert pk.queued == []
 
 
 def test_a_vanished_file_is_404_and_leaves_no_marker(pk):
@@ -300,10 +383,8 @@ def test_a_vanished_file_is_404_and_leaves_no_marker(pk):
     _run_queued(pk)  # the file went away before the job ran
     assert pk.db.get(ObsPeaks, (rid, "a.wav")) is None
     assert _get(pk, "a.wav").status_code == 404
-    s = sessionmaker(bind=pk.engine)()
-    job = s.query(Job).filter(Job.type == JobType.OBSERVATORY_PEAKS).one()
-    assert job.status == JobStatus.FAILED
-    s.close()
+    # A folder whose only stale file vanished just has nothing to draw.
+    assert _jobs(pk)[0].status == JobStatus.COMPLETED
 
 
 def test_missing_flagged_and_other_kinds_are_404(pk):
@@ -354,52 +435,84 @@ def test_a_changed_file_clears_a_failed_marker(pk):
     assert r.status_code == 200 and "x-peaks-failed" not in r.headers
 
 
-def test_two_roots_keep_separate_peaks(pk):
-    r1, d1 = _add_root(pk, "one")
-    r2, d2 = _add_root(pk, "two")
-    _wav(d1 / "a.wav", amp=0.0)
-    _wav(d2 / "a.wav", amp=0.5)
-    _entry(pk, r1, "a.wav")
-    _entry(pk, r2, "a.wav")
-    assert _get(pk, "a.wav", r1).status_code == 202
-    assert _get(pk, "a.wav", r2).status_code == 202  # not blocked by root one's active job
-    _run_queued(pk)
-    assert _get(pk, "a.wav", r1).content == bytes(1024)
-    assert max(_get(pk, "a.wav", r2).content) == 255
-
-
-def test_cancelled_job_leaves_no_row(pk, monkeypatch):
-    rid, d = _add_root(pk)
-    _wav(d / "a.wav", seconds=3.0)
-    _entry(pk, rid, "a.wav")
-    _get(pk, "a.wav")
-    monkeypatch.setattr(pj, "should_cancel", lambda job_id: True)
-    _run_queued(pk)
-    assert pk.db.get(ObsPeaks, (rid, "a.wav")) is None
-    s = sessionmaker(bind=pk.engine)()
-    job = s.query(Job).filter(Job.type == JobType.OBSERVATORY_PEAKS).one()
-    assert job.status == JobStatus.CANCELLED
-    s.close()
-    assert _get(pk, "a.wav").status_code == 202  # not marked failed: a later ask recomputes
-
-
-def test_job_settings_carry_root_and_path(pk):
+def test_a_fresh_folder_creates_no_job_and_answers_at_once(pk):
     rid, d = _add_root(pk)
     _wav(d / "a.wav")
     _entry(pk, rid, "a.wav")
-    _get(pk, "a.wav")
-    s = sessionmaker(bind=pk.engine)()
-    job = s.query(Job).filter(Job.type == JobType.OBSERVATORY_PEAKS).one()
-    assert json.loads(job.settings) == {"root_id": rid, "rel_path": "a.wav"}
-    s.close()
+    st = os.lstat(d / "a.wav")
+    pk.db.add(
+        ObsPeaks(
+            root_id=rid,
+            rel_path="a.wav",
+            buckets=bytes(1024),
+            failed=False,
+            src_size=st.st_size,
+            src_mtime_ns=st.st_mtime_ns,
+        )
+    )
+    pk.db.commit()
+    r = _get(pk, "a.wav")
+    assert r.status_code == 200 and len(r.content) == 1024
+    assert pk.queued == [] and _jobs(pk) == []
 
 
-def test_the_decode_is_capped_at_two_at_once(pk, monkeypatch):
+def test_two_roots_keep_separate_folder_jobs(pk):
+    r1, d1 = _add_root(pk, "one")
+    r2, d2 = _add_root(pk, "two")
+    (d1 / "sub").mkdir()
+    (d2 / "sub").mkdir()
+    _wav(d1 / "sub" / "a.wav", amp=0.0)
+    _wav(d2 / "sub" / "a.wav", amp=0.5)
+    _entry(pk, r1, "sub/a.wav")
+    _entry(pk, r2, "sub/a.wav")
+    assert _get(pk, "sub/a.wav", r1).status_code == 202
+    assert _get(pk, "sub/a.wav", r2).status_code == 202  # not blocked by root one's active job
+    jobs = _jobs(pk)
+    assert {json.loads(j.settings)["root_id"] for j in jobs} == {r1, r2}
+    assert all(json.loads(j.settings)["folder"] == "sub" for j in jobs)
+    _run_queued(pk)
+    assert _get(pk, "sub/a.wav", r1).content == bytes(1024)
+    assert max(_get(pk, "sub/a.wav", r2).content) == 255
+
+
+def test_cancelling_mid_batch_keeps_the_finished_files(pk, monkeypatch):
     rid, d = _add_root(pk)
-    for n in "abcd":
-        _wav(d / f"{n}.wav", seconds=0.2)
+    for n in "abcde":
+        _wav(d / f"{n}.wav", seconds=0.5)
         _entry(pk, rid, f"{n}.wav")
-        _get(pk, f"{n}.wav")
+    _get(pk, "a.wav")
+
+    stored = []
+    real_store = pj._store
+
+    def counting_store(*a, **k):
+        real_store(*a, **k)
+        stored.append(a[1])
+
+    monkeypatch.setattr(pj, "_store", counting_store)
+    monkeypatch.setattr(pj, "should_cancel", lambda job_id: len(stored) >= 2)
+    _run_queued(pk)
+
+    assert sorted(stored) == ["a.wav", "b.wav"]
+    assert pk.db.get(ObsPeaks, (rid, "a.wav")) is not None
+    assert pk.db.get(ObsPeaks, (rid, "b.wav")) is not None
+    assert pk.db.get(ObsPeaks, (rid, "c.wav")) is None
+    assert _jobs(pk)[0].status == JobStatus.CANCELLED
+    assert _get(pk, "c.wav").status_code == 202  # a later ask starts a fresh batch
+
+
+def test_job_settings_carry_root_and_folder(pk):
+    rid, d = _add_root(pk)
+    (d / "sub").mkdir()
+    _wav(d / "sub" / "a.wav")
+    _entry(pk, rid, "sub/a.wav")
+    _get(pk, "sub/a.wav")
+    job = _jobs(pk)[0]
+    assert json.loads(job.settings) == {"root_id": rid, "folder": "sub"}
+
+
+def test_two_batch_jobs_decode_through_the_two_slots(pk, monkeypatch):
+    rid, d = _add_root(pk)
     live, high, gate = [0], [0], threading.Lock()
     real = pj.compute_peaks
 
@@ -415,6 +528,11 @@ def test_the_decode_is_capped_at_two_at_once(pk, monkeypatch):
                 live[0] -= 1
 
     monkeypatch.setattr(pj, "compute_peaks", slow)
+    for folder in ("x", "y"):
+        (d / folder).mkdir()
+        _wav(d / folder / "a.wav", seconds=0.2)
+        _entry(pk, rid, f"{folder}/a.wav")
+        _get(pk, f"{folder}/a.wav")
     jobs = list(pk.queued)
     pk.queued.clear()
     threads = [threading.Thread(target=fn, args=args) for _, fn, args in jobs]

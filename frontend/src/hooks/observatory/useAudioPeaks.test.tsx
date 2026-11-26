@@ -44,6 +44,24 @@ describe("useAudioPeaks", () => {
     expect(result.current).toBeNull();
   });
 
+  it("keeps polling through a long run (a folder batch can take minutes)", async () => {
+    const spy = vi.spyOn(observatoryApi, "peaks");
+    for (let i = 0; i < 40; i++) spy.mockRejectedValueOnce(new PeaksPending(0.001));
+    spy.mockResolvedValue([1, 2, 3]);
+    const { result } = setup("big.flac");
+    await waitFor(() => expect(result.current).toEqual([1, 2, 3]), { timeout: 5000 });
+    expect(spy).toHaveBeenCalledTimes(41); // 40 pending answers, well past the old 30 bound
+  });
+
+  it("draws a flat line for a failed decode and stops", async () => {
+    const zeros = new Array<number>(1024).fill(0);
+    const spy = vi.spyOn(observatoryApi, "peaks").mockResolvedValue(zeros);
+    const { result } = setup("broken.flac");
+    await waitFor(() => expect(result.current).toEqual(zeros));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it("does not ask for a null path", () => {
     const spy = vi.spyOn(observatoryApi, "peaks");
     expect(setup(null).result.current).toBeNull();
