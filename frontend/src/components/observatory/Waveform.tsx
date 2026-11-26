@@ -91,7 +91,15 @@ export function Waveform({
     paint(position, duration);
   }, [position, duration]);
 
-  useLayoutEffect(() => (subscribe ? subscribe(paint) : undefined), [subscribe]);
+  useLayoutEffect(() => {
+    if (!subscribe) return;
+    const off = subscribe(paint);
+    return () => {
+      off();
+      // A row that stops being current must not keep its old progress.
+      paint(0, 0);
+    };
+  }, [subscribe]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     // Primary button only: a right click must not start a scrub.

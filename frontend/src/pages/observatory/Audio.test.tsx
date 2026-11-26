@@ -125,6 +125,36 @@ describe("Audio page", () => {
     expect(screen.getByRole("button", { name: "Play forest at dawn.wav" })).toBeTruthy();
   });
 
+  it("a row keeps its node and focus when it starts and stops playing", async () => {
+    renderAt(FIELD);
+    const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+    const row = play.closest("[data-ob-audio]");
+    play.focus();
+    fireEvent.click(play);
+    const pause = screen.getByRole("button", { name: "Pause forest at dawn.wav" });
+    expect(pause).toBe(play);
+    expect(document.activeElement).toBe(play);
+    expect(pause.closest("[data-ob-audio]")).toBe(row);
+    fireEvent.click(pause);
+    expect(screen.getByRole("button", { name: "Play forest at dawn.wav" })).toBe(play);
+    expect(document.activeElement).toBe(play);
+  });
+
+  it("opening another folder scrolls the page back to the top", async () => {
+    renderAt("/observatory/audio?path=Audio");
+    const row = await screen.findByRole("button", { name: /Podcasts/ });
+    const scroller = row.closest<HTMLElement>('[style*="overflow-y"]');
+    if (!scroller) throw new Error("no scroller");
+    let top = 500;
+    // jsdom has no Element.scrollTo: a stand-in that records where the page was sent.
+    scroller.scrollTo = ((o: ScrollToOptions) => {
+      top = o.top ?? 0;
+    }) as typeof scroller.scrollTo;
+    fireEvent.click(row);
+    expect(await screen.findByRole("heading", { name: "Podcasts" })).toBeTruthy();
+    expect(top).toBe(0);
+  });
+
   it("a missing row is dimmed and not playable, and stays out of the queue", async () => {
     const view: ObsFolderView = {
       folder: {

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ComponentProps } from "react";
+import { useCallback, useMemo } from "react";
 import { FolderOpen, Library as LibraryIcon, Music } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
@@ -9,8 +9,8 @@ import { VirtualList } from "@/components/observatory/VirtualList";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAudioPeaks } from "@/hooks/observatory/useAudioPeaks";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
-import { useAudioPosition } from "@/hooks/observatory/useAudioPosition";
 import { useAudioView } from "@/hooks/observatory/useAudioView";
+import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ObsEntry, ObsFolder } from "@/types/observatory";
 
@@ -30,12 +30,6 @@ const ROW_HEIGHT = 60;
 const NO_FOLDERS: ObsFolder[] = [];
 
 type ListRow = { id: string; folder: ObsFolder } | { id: string; entry: ObsEntry };
-
-/** The row of the file the player has loaded: the only one that follows the position ticks. */
-function CurrentRow(props: Omit<ComponentProps<typeof AudioRow>, "position" | "duration">) {
-  const { position, duration } = useAudioPosition();
-  return <AudioRow {...props} position={position} duration={duration} />;
-}
 
 /** One row that loads its own peaks (only when its strip shows); `list` is the queue a click plays from. */
 function PlayableRow({
@@ -72,7 +66,8 @@ function PlayableRow({
     subscribe: player.subscribe,
     onPlay,
   };
-  return current ? <CurrentRow {...props} /> : <AudioRow {...props} position={0} duration={0} />;
+  // One component type for every state, so a row that starts playing keeps its focus and node.
+  return <AudioRow {...props} />;
 }
 
 /** Subfolders then recordings, virtualised so only the rows on screen mount (and fetch peaks). */
@@ -111,6 +106,7 @@ function AudioList({
 
 export function Audio() {
   const v = useAudioView();
+  const topRef = useScrollTopOnChange(v.path);
   const { root, folder } = v;
   // The waveform strip needs room; below `sm` it is not drawn and its peaks are not fetched.
   const strip = useMediaQuery("(min-width: 640px)");
@@ -154,7 +150,7 @@ export function Audio() {
   ].filter(Boolean);
 
   return (
-    <div className={SHELL}>
+    <div ref={topRef} className={SHELL}>
       <header className="space-y-1">
         {breadcrumbs.length > 1 && (
           <nav

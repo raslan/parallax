@@ -17,8 +17,6 @@ export const AudioRow = memo(function AudioRow({
   strip,
   current,
   playing,
-  position,
-  duration,
   subscribe,
   onPlay,
 }: {
@@ -29,9 +27,7 @@ export const AudioRow = memo(function AudioRow({
   /** This is the file the player has loaded. */
   current: boolean;
   playing: boolean;
-  /** Seconds, only used while `current`. */
-  position: number;
-  duration: number;
+  /** Per-frame position; the strip follows it only while `current`, with no re-render. */
   subscribe: (sink: Sink) => () => void;
   /** Play this row, or pause it when it is the one playing. */
   onPlay: (entry: ObsEntry) => void;
@@ -69,8 +65,8 @@ export const AudioRow = memo(function AudioRow({
         <div className="min-w-0 flex-1">
           <Waveform
             peaks={entry.missing ? null : peaks}
-            position={active ? position : 0}
-            duration={active ? duration : 0}
+            position={0}
+            duration={0}
             subscribe={active ? subscribe : undefined}
             bars={80}
           />

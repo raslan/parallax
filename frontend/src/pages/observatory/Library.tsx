@@ -11,6 +11,7 @@ import { LibraryControls } from "@/components/observatory/LibraryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
 import { useLibraryView } from "@/hooks/observatory/useLibraryView";
+import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
 import { useViewer } from "@/hooks/observatory/useViewer";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { entryAspect } from "@/lib/observatoryMedia";
@@ -30,6 +31,7 @@ function LoadingState() {
 
 export function Library() {
   const v = useLibraryView();
+  const topRef = useScrollTopOnChange(v.path);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const desktop = useMediaQuery("(min-width: 768px)");
   const { root, folder } = v;
@@ -95,7 +97,7 @@ export function Library() {
   const grid = "grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2";
 
   return (
-    <div className={SHELL}>
+    <div ref={topRef} className={SHELL}>
       <FolderHero
         folder={open}
         breadcrumbs={breadcrumbs}

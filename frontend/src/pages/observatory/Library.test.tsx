@@ -71,6 +71,21 @@ describe("Library page", () => {
     expect(screen.getByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
   });
 
+  it("opening another folder scrolls the page back to the top", async () => {
+    renderAt("/observatory?path=Travel");
+    const card = await screen.findByRole("button", { name: /Iceland/ });
+    const scroller = card.closest<HTMLElement>('[style*="overflow-y"]');
+    if (!scroller) throw new Error("no scroller");
+    let top = 500;
+    // jsdom has no Element.scrollTo: a stand-in that records where the page was sent.
+    scroller.scrollTo = ((o: ScrollToOptions) => {
+      top = o.top ?? 0;
+    }) as typeof scroller.scrollTo;
+    fireEvent.click(card);
+    expect(await screen.findByRole("heading", { name: "Iceland" })).toBeTruthy();
+    expect(top).toBe(0);
+  });
+
   it("shows subfolder cards that open the folder", async () => {
     renderAt("/observatory?path=Travel");
     fireEvent.click(await screen.findByRole("button", { name: /Iceland/ }));
