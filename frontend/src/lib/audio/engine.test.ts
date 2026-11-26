@@ -2,47 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AudioEngine } from "./engine";
 import { AUDIO_PREFS_KEY } from "./prefs";
-import { fakeAudio } from "./testFakes";
-
-class FakeAudioContext {
-  static instances: FakeAudioContext[] = [];
-  destination = { name: "destination" };
-  gain = { gain: { value: 1 } };
-  limiter = {
-    threshold: { value: 0 },
-    knee: { value: 0 },
-    ratio: { value: 0 },
-    attack: { value: 0 },
-    release: { value: 0 },
-  };
-  chain: string[] = [];
-  resumes = 0;
-  constructor() {
-    FakeAudioContext.instances.push(this);
-  }
-  createMediaElementSource() {
-    return this.node("source");
-  }
-  createGain() {
-    return { ...this.node("gain"), gain: this.gain.gain };
-  }
-  createDynamicsCompressor() {
-    return { ...this.node("limiter"), ...this.limiter };
-  }
-  resume() {
-    this.resumes++;
-    return Promise.resolve();
-  }
-  private node(name: string) {
-    return {
-      name,
-      connect: (to: { name?: string }) => {
-        this.chain.push(`${name}->${to.name ?? "?"}`);
-        return to;
-      },
-    };
-  }
-}
+import { FakeAudioContext, fakeAudio } from "./testFakes";
 
 function setup(withContext = true) {
   const fake = fakeAudio();
@@ -75,8 +35,7 @@ describe("AudioEngine", () => {
     expect(fake.currentTime).toBe(0);
     fake.currentTime = 98;
     engine.skip(5);
-    expect(fake.currentTime).toBeLessThanOrEqual(100);
-    expect(fake.currentTime).toBeGreaterThan(98);
+    expect(fake.currentTime).toBe(99); // duration minus the 1 s tail: a skip never lands on the end
     fake.currentTime = 10;
     engine.skip(5);
     expect(fake.currentTime).toBe(15);
@@ -195,6 +154,32 @@ describe("AudioEngine", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(onPause).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores NaN boost and volume", () => {
+    const { fake, engine } = setup();
+    engine.setBoost(Number.NaN);
+    expect(engine.boost).toBe(100);
+    engine.setVolume(40);
+    engine.setVolume(Number.NaN);
+    expect(engine.volume).toBe(40);
+    expect(fake.volume).toBeCloseTo(0.4);
+  });
+
+  it("dispose closes the context, detaches the element listeners and a fresh engine can boost", () => {
+    const { fake, engine } = setup();
+    engine.setBoost(300);
+    const ctx = FakeAudioContext.instances[0]!;
+    engine.dispose();
+    expect(ctx.closed).toBe(true);
+    expect([...fake.listeners.values()].every((set) => set.size === 0)).toBe(true);
+    const again = new AudioEngine(
+      fake as unknown as HTMLAudioElement,
+      () => new FakeAudioContext() as unknown as AudioContext,
+    );
+    expect(again.setBoost(200)).toBe(true);
+    expect(FakeAudioContext.instances).toHaveLength(2);
+    expect(FakeAudioContext.instances[1]!.gain.gain.value).toBe(2);
   });
 
   it("prev restarts past 3 seconds, else goes back", () => {

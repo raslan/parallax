@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { AudioPlayerProvider } from "@/components/observatory/AudioPlayerProvider";
 import { AudioEngine } from "@/lib/audio/engine";
-import { fakeAudio } from "@/lib/audio/testFakes";
+import { FakeAudioContext, fakeAudio } from "@/lib/audio/testFakes";
 import type { ObsEntry } from "@/types/observatory";
 import { useMediaFocus } from "./useMediaFocus";
 import { useAudioPlayer } from "./useAudioPlayer";
@@ -108,6 +108,35 @@ describe("useAudioPlayer", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => renderHook(() => useAudioPlayer())).toThrow();
     spy.mockRestore();
+  });
+});
+
+describe("AudioPlayerProvider under StrictMode", () => {
+  it("still plays and boosts after the double mount, and closes its context on unmount", () => {
+    FakeAudioContext.instances = [];
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+    const { result, unmount } = renderHook(() => useAudioPlayer(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <StrictMode>
+          <AudioPlayerProvider>{children}</AudioPlayerProvider>
+        </StrictMode>
+      ),
+    });
+    act(() => {
+      result.current.playQueue([entry("a.mp3")], 0);
+    });
+    expect(play).toHaveBeenCalled();
+    expect(result.current.current?.name).toBe("a.mp3");
+    act(() => {
+      result.current.setBoost(300);
+    });
+    expect(result.current.boost).toBe(300);
+    expect(FakeAudioContext.instances).toHaveLength(1);
+    unmount();
+    expect(FakeAudioContext.instances[0]?.closed).toBe(true);
+    vi.unstubAllGlobals();
+    play.mockRestore();
   });
 });
 

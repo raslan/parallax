@@ -7,7 +7,9 @@ const BOOST_MAX = 500;
 const BOOST_STEP = 10;
 
 export const clampBoost = (v: number): number =>
-  Math.min(BOOST_MAX, Math.max(BOOST_MIN, Math.round(v / BOOST_STEP) * BOOST_STEP));
+  Number.isFinite(v)
+    ? Math.min(BOOST_MAX, Math.max(BOOST_MIN, Math.round(v / BOOST_STEP) * BOOST_STEP))
+    : BOOST_MIN;
 
 /** Supported playback speeds, in cycle order. */
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;

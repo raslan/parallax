@@ -20,6 +20,16 @@ if (typeof window !== "undefined") {
   }
 }
 
+if (typeof HTMLMediaElement !== "undefined") {
+  // jsdom does not implement media playback and logs "Not implemented" for each call; tests that
+  // care about playback use a fake element (lib/audio/testFakes.ts).
+  Object.assign(HTMLMediaElement.prototype, {
+    play: () => Promise.resolve(),
+    pause() {},
+    load() {},
+  });
+}
+
 if (!("EventSource" in globalThis)) {
   // useJobsFeed opens an SSE stream on mount; tests never assert on it.
   class MockEventSource {

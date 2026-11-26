@@ -13,6 +13,7 @@ export interface FakeAudio {
   play: () => Promise<void>;
   pause: () => void;
   addEventListener: (t: string, fn: () => void) => void;
+  removeEventListener: (t: string, fn: () => void) => void;
   removeAttribute: (t: string) => void;
   load: () => void;
   fire: (t: string) => void;
@@ -50,8 +51,57 @@ export function fakeAudio(): FakeAudio {
       set.add(fn);
       listeners.set(t, set);
     },
+    removeEventListener(t, fn) {
+      listeners.get(t)?.delete(fn);
+    },
     removeAttribute() {},
     load() {},
   };
   return a;
+}
+
+/** Test-only stand-in for AudioContext: records the node chain, resumes and closes. */
+export class FakeAudioContext {
+  static instances: FakeAudioContext[] = [];
+  destination = { name: "destination" };
+  gain = { gain: { value: 1 } };
+  limiter = {
+    threshold: { value: 0 },
+    knee: { value: 0 },
+    ratio: { value: 0 },
+    attack: { value: 0 },
+    release: { value: 0 },
+  };
+  chain: string[] = [];
+  resumes = 0;
+  closed = false;
+  constructor() {
+    FakeAudioContext.instances.push(this);
+  }
+  createMediaElementSource() {
+    return this.node("source");
+  }
+  createGain() {
+    return { ...this.node("gain"), gain: this.gain.gain };
+  }
+  createDynamicsCompressor() {
+    return { ...this.node("limiter"), ...this.limiter };
+  }
+  resume() {
+    this.resumes++;
+    return Promise.resolve();
+  }
+  close() {
+    this.closed = true;
+    return Promise.resolve();
+  }
+  private node(name: string) {
+    return {
+      name,
+      connect: (to: { name?: string }) => {
+        this.chain.push(`${name}->${to.name ?? "?"}`);
+        return to;
+      },
+    };
+  }
 }

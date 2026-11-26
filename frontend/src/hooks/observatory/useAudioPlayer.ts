@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { observatoryApi } from "@/lib/api/observatory";
 import { AudioEngine, type Sink } from "@/lib/audio/engine";
-import type { RepeatMode } from "@/lib/audio/prefs";
+import { loadPrefs, type RepeatMode } from "@/lib/audio/prefs";
 import type { ObsEntry } from "@/types/observatory";
 import { useMediaFocus } from "./useMediaFocus";
 
@@ -47,24 +47,31 @@ export function useAudioPlayer(): AudioPlayer {
   return player;
 }
 
-/** Builds the player state around one engine. Used by `AudioPlayerProvider` only. */
+/**
+ * Builds the player state around one engine. Used by `AudioPlayerProvider` only. Each mount builds
+ * (and on unmount disposes) its own engine in an effect, so StrictMode's mount, cleanup, mount
+ * never reuses a disposed one. An injected engine (tests) is used as is and left to its owner.
+ */
 export function useAudioPlayerState(injected?: AudioEngine): AudioPlayer {
-  const [engine] = useState(
-    () => injected ?? new AudioEngine(undefined, undefined, observatoryApi.fileUrl),
-  );
+  const engineRef = useRef<AudioEngine | null>(injected ?? null);
+  // Child effects run before this one, so their subscriptions wait here until the engine exists.
+  const sinksRef = useRef(new Set<Sink>());
   const { claim, registerPause } = useMediaFocus();
+  const [initial] = useState(() => injected ?? loadPrefs());
   const [queue, setQueue] = useState<ObsEntry[]>([]);
   const [index, setIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [speed, setSpeedState] = useState(engine.speed);
-  const [boost, setBoostState] = useState(engine.boost);
-  const [repeat, setRepeatState] = useState(engine.repeat);
-  const [volume, setVolumeState] = useState(engine.volume);
+  const [speed, setSpeedState] = useState(initial.speed);
+  const [boost, setBoostState] = useState(100);
+  const [repeat, setRepeatState] = useState(initial.repeat);
+  const [volume, setVolumeState] = useState(initial.volume);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    const engine = injected ?? new AudioEngine(undefined, undefined, observatoryApi.fileUrl);
+    engineRef.current = engine;
     const offs = [
       engine.on("play", () => {
         setPlaying(true);
@@ -88,6 +95,9 @@ export function useAudioPlayerState(injected?: AudioEngine): AudioPlayer {
       engine.registerSink((pos, dur) => {
         setPosition((prev) => (Math.abs(prev - pos) >= 0.25 || pos === 0 ? pos : prev));
         setDuration(dur);
+        sinksRef.current.forEach((sink) => {
+          sink(pos, dur);
+        });
       }),
       registerPause("audio", () => {
         engine.pause();
@@ -97,9 +107,10 @@ export function useAudioPlayerState(injected?: AudioEngine): AudioPlayer {
       offs.forEach((off) => {
         off();
       });
-      engine.dispose();
+      engineRef.current = injected ?? null;
+      if (injected === undefined) engine.dispose();
     };
-  }, [engine, claim, registerPause]);
+  }, [injected, claim, registerPause]);
 
   return {
     queue,
@@ -114,58 +125,70 @@ export function useAudioPlayerState(injected?: AudioEngine): AudioPlayer {
     failed,
     playQueue: (entries, start) => {
       setQueue(entries);
-      engine.setQueue(
+      engineRef.current?.setQueue(
         entries.map((e) => e.relPath),
         start,
         true,
       );
     },
     toggle: () => {
-      engine.toggle();
+      engineRef.current?.toggle();
     },
     next: () => {
-      engine.next();
+      engineRef.current?.next();
     },
     prev: () => {
-      engine.prev();
+      engineRef.current?.prev();
     },
     seek: (seconds) => {
-      engine.seek(seconds);
+      engineRef.current?.seek(seconds);
     },
     skip: (seconds) => {
-      engine.skip(seconds);
+      engineRef.current?.skip(seconds);
     },
     setSpeed: (value) => {
+      const engine = engineRef.current;
+      if (engine === null) return;
       engine.setSpeed(value);
       setSpeedState(engine.speed);
     },
     setBoost: (percent) => {
+      const engine = engineRef.current;
+      if (engine === null) return;
       engine.setBoost(percent);
       setBoostState(engine.boost);
     },
     setRepeat: (mode) => {
-      engine.setRepeat(mode);
+      engineRef.current?.setRepeat(mode);
       setRepeatState(mode);
     },
     setVolume: (value) => {
+      const engine = engineRef.current;
+      if (engine === null) return;
       engine.setVolume(value);
       setVolumeState(engine.volume);
     },
     stop: () => {
-      engine.clear();
+      const engine = engineRef.current;
+      engine?.clear();
       setQueue([]);
       setIndex(-1);
       setPlaying(false);
       setPosition(0);
       setDuration(0);
-      setBoostState(engine.boost);
+      setBoostState(engine?.boost ?? 100);
     },
-    subscribe: (sink) => engine.registerSink(sink),
+    subscribe: (sink) => {
+      sinksRef.current.add(sink);
+      return () => {
+        sinksRef.current.delete(sink);
+      };
+    },
     beginScrub: () => {
-      engine.beginScrub();
+      engineRef.current?.beginScrub();
     },
     endScrub: () => {
-      engine.endScrub();
+      engineRef.current?.endScrub();
     },
   };
 }

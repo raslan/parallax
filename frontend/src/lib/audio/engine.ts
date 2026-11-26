@@ -28,6 +28,7 @@ export class AudioEngine {
   private sinks = new Set<Sink>();
   private listeners = new Map<EngineEvent, Set<(path?: string) => void>>();
   private raf = 0;
+  private domListeners: [string, () => void][] = [];
   /** Non-null while a scrub gesture is active; holds whether to resume after. */
   private scrubResume: boolean | null = null;
   /** Web Audio chain used only for boosts above 100%; built on first need (see setBoost). */
@@ -50,31 +51,36 @@ export class AudioEngine {
     this.prefs = loadPrefs();
     this.applyRate();
     this.audio.volume = this.prefs.volume / 100;
-    this.audio.addEventListener("play", () => {
+    this.listen("play", () => {
       this.startLoop();
       this.emit("play");
     });
-    this.audio.addEventListener("pause", () => {
+    this.listen("pause", () => {
       this.stopLoop();
       // A scrub pauses internally; the UI should keep showing "playing".
       if (this.scrubResume === null) this.emit("pause");
     });
-    this.audio.addEventListener("ended", () => {
+    this.listen("ended", () => {
       this.stopLoop();
       this.pushSinks(); // the loop's last frame is short of the end
       // Never auto-advance because of where a drag happened to land.
       if (this.scrubResume === null) this.onEnded();
     });
-    this.audio.addEventListener("loadedmetadata", () => {
+    this.listen("loadedmetadata", () => {
       this.pushSinks(); // duration is known now, even if nothing is playing
       this.emit("duration");
     });
-    this.audio.addEventListener("seeked", () => this.emit("seeked"));
+    this.listen("seeked", () => this.emit("seeked"));
     // One listener for the element's lifetime. A newer load() cancels the older
     // load's pending events, so an error here always belongs to `currentPath`.
-    this.audio.addEventListener("error", () => {
+    this.listen("error", () => {
       if (this.currentPath !== null) this.emit("error", this.currentPath);
     });
+  }
+
+  private listen(type: string, fn: () => void): void {
+    this.audio.addEventListener(type, fn);
+    this.domListeners.push([type, fn]);
   }
 
   get speed(): number {
@@ -171,7 +177,7 @@ export class AudioEngine {
     this.pushSinks(); // the rAF loop is stopped while paused
   }
 
-  /** Skip by seconds (the UI uses -5 and +5), clamped to the track. */
+  /** Skip by seconds (the UI uses -5 and +5), clamped to [0, duration - SEEK_TAIL]: never onto the end. */
   skip(seconds: number): void {
     this.seek(this.audio.currentTime + seconds);
   }
@@ -204,6 +210,7 @@ export class AudioEngine {
 
   /** 0..100 */
   setVolume(volume: number): void {
+    if (!Number.isFinite(volume)) return;
     const v = Math.min(100, Math.max(0, Math.round(volume)));
     this.prefs = { ...this.prefs, volume: v };
     this.audio.volume = v / 100;
@@ -227,6 +234,8 @@ export class AudioEngine {
       this.boostGraph = this.buildBoostGraph(this.makeContext());
     }
     this.boost = p;
+    // Once built, the graph (and its limiter) stays in the chain even at 100%: the element cannot be
+    // detached from Web Audio, so "off" only sets the gain back to 1.
     this.boostGraph.gain.gain.value = p / 100;
     this.resumeContext();
     return true;
@@ -260,12 +269,25 @@ export class AudioEngine {
     };
   }
 
+  /**
+   * Full teardown: the engine is unusable afterwards (build a new one). The element's own listeners
+   * go first so the pause/reset below raises nothing, and the AudioContext is closed because
+   * browsers cap how many may be open.
+   */
   dispose(): void {
     this.stopLoop();
-    this.currentPath = null; // before load(): the "empty src" error it raises isn't a failure
+    this.currentPath = null;
+    this.domListeners.forEach(([type, fn]) => {
+      this.audio.removeEventListener(type, fn);
+    });
+    this.domListeners = [];
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.audio.load();
+    void this.boostGraph?.ctx.close().catch(() => {
+      // already closed
+    });
+    this.boostGraph = null;
     this.sinks.clear();
     this.listeners.clear();
   }
