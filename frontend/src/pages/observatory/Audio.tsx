@@ -66,8 +66,9 @@ function PlayableRow({
         : { label: folderLabel, onOpen: () => onOpenFolder(parentOf(entry.relPath)) },
     [folderLabel, onOpenFolder, entry.relPath],
   );
-  const peaks = useAudioPeaks(entry.missing || !strip ? null : entry.relPath);
   const current = player.current?.relPath === entry.relPath;
+  // Peaks are asked for the playing file only: an idle listing makes no waveform requests.
+  const peaks = useAudioPeaks(entry.missing || !current || !strip ? null : entry.relPath);
   const { toggle, playQueue } = player;
   const onPlay = useCallback(() => {
     if (current) {
@@ -293,6 +294,7 @@ export function Audio() {
                     alias: null,
                     cover: null,
                     coverPicked: false,
+                    latest: null,
                     color: null,
                     counts: { video: 0, image: 0, audio: count, folders: 0 },
                   }

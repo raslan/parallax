@@ -8,9 +8,10 @@ import { FavoriteStar } from "./FavoriteStar";
 import { Waveform } from "./Waveform";
 
 /**
- * One recording: play button and name, a waveform strip, its length and the favorite star.
- * The strip shows progress only on the current row. A missing file stays listed, dimmed and
- * not playable but can still be un-starred.
+ * One recording: play button and name, its length and the favorite star. The row is name and
+ * star only; a waveform strip is drawn solely for the file the player has loaded (and only when
+ * there is room), so a listing requests no peaks. A missing file stays listed, dimmed and not
+ * playable but can still be un-starred.
  */
 export const AudioRow = memo(function AudioRow({
   entry,
@@ -32,7 +33,7 @@ export const AudioRow = memo(function AudioRow({
   highlighted?: boolean;
   entry: ObsEntry;
   peaks: number[] | null;
-  /** Draw the waveform strip (off on phones, where it does not fit and its peaks are not fetched). */
+  /** There is room for the waveform (off on phones); it still draws only for the current row. */
   strip: boolean;
   /** This is the file the player has loaded. */
   current: boolean;
@@ -68,18 +69,20 @@ export const AudioRow = memo(function AudioRow({
           {showPause ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-sm">{entry.name}</span>
+          <span className="block truncate text-sm" title={entry.name}>
+            {entry.name}
+          </span>
           {entry.missing && <span className="block text-2xs text-muted-foreground">Missing</span>}
         </span>
       </button>
-      {/* Without the strip the name button (flex-1) takes all the room: a spacer would halve it. */}
-      {strip && (
+      {/* The strip exists only for the file being played: the listing itself is name and star. */}
+      {strip && active && (
         <div className="min-w-0 flex-1">
           <Waveform
             peaks={entry.missing ? null : peaks}
             position={0}
             duration={0}
-            subscribe={active ? subscribe : undefined}
+            subscribe={subscribe}
             bars={80}
           />
         </div>

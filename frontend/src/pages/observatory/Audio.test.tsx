@@ -153,6 +153,23 @@ describe("Audio page", () => {
     expect(screen.getByRole("button", { name: "Pause forest at dawn.wav" })).toBeTruthy();
   });
 
+  it("draws a waveform only on the row that is playing", async () => {
+    stubWideViewport();
+    renderAt(FIELD);
+    const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+    expect(document.querySelectorAll("[data-ob-wave]")).toHaveLength(0);
+    fireEvent.click(play);
+    await waitFor(() => expect(document.querySelectorAll("[data-ob-wave]")).toHaveLength(1));
+    const row = play.closest("[data-ob-audio]")!;
+    expect(row.querySelector("[data-ob-wave]")).toBeTruthy();
+    // The other rows are still name and star only.
+    expect(
+      document
+        .querySelector('[data-ob-audio="Audio/Field recordings/rain on tin roof.flac"]')
+        ?.querySelector("[data-ob-wave]"),
+    ).toBeNull();
+  });
+
   it("clicking the playing row pauses it", async () => {
     renderAt(FIELD);
     fireEvent.click(await screen.findByRole("button", { name: "Play forest at dawn.wav" }));
@@ -218,10 +235,16 @@ describe("Audio page", () => {
       expect(head(FOREST)).toBe("translateX(40%)");
     });
 
-    it("a row that stops being current goes back to the start", async () => {
+    it("a row that stops being current no longer draws a strip", async () => {
       await playForestTo40(false);
       fireEvent.click(screen.getByRole("button", { name: "Play rain on tin roof.flac" }));
-      expect(head(FOREST)).toBe("translateX(0%)");
+      // Only the file being played has a waveform: the old row loses the strip entirely.
+      expect(document.querySelector(`[data-ob-audio="${FOREST}"] [data-playhead]`)).toBeNull();
+      expect(
+        document.querySelector(
+          '[data-ob-audio="Audio/Field recordings/rain on tin roof.flac"] [data-ob-wave]',
+        ),
+      ).toBeTruthy();
     });
   });
 
@@ -248,6 +271,7 @@ describe("Audio page", () => {
         alias: null,
         cover: null,
         coverPicked: false,
+        latest: null,
         color: null,
         counts: { video: 0, image: 0, audio: 2, folders: 0 },
       },
@@ -317,6 +341,7 @@ describe("Audio page", () => {
         alias: null,
         cover: null,
         coverPicked: false,
+        latest: null,
         color: null,
         counts: { video: 0, image: 0, audio: 0, folders: 0 },
       },
@@ -343,6 +368,7 @@ describe("Audio page with a big folder", () => {
       alias: null,
       cover: null,
       coverPicked: false,
+      latest: null,
       color: null,
       counts: { video: 0, image: 0, audio: 1100, folders: 0 },
     },
@@ -363,21 +389,22 @@ describe("Audio page with a big folder", () => {
     expect(screen.queryByRole("button", { name: "Play take 1099.wav" })).toBeNull();
   });
 
-  it("fetches peaks only for the rows on screen, and none without the strip", async () => {
+  it("asks for no peaks until a row plays, then only for the playing row", async () => {
     vi.spyOn(observatoryApi, "folder").mockResolvedValue(big);
     const peaks = vi.spyOn(observatoryApi, "peaks").mockResolvedValue([]);
 
-    renderAt("/observatory/audio?path=Audio%2FBig");
-    await screen.findByRole("button", { name: "Play take 0000.wav" });
-    expect(peaks).not.toHaveBeenCalled();
-    cleanup();
-
     stubWideViewport();
     renderAt("/observatory/audio?path=Audio%2FBig");
-    await screen.findByRole("button", { name: "Play take 0000.wav" });
-    await vi.waitFor(() => {
-      expect(peaks).toHaveBeenCalled();
-    });
-    expect(peaks.mock.calls.length).toBeLessThan(40);
+    const first = await screen.findByRole("button", { name: "Play take 0000.wav" });
+    // The listing is name and star only: no row asks for a waveform.
+    expect(peaks).not.toHaveBeenCalled();
+
+    fireEvent.click(first);
+    await vi.waitFor(() => expect(peaks).toHaveBeenCalledTimes(1));
+    expect(peaks.mock.calls[0]![0]).toBe("Audio/Big/take 0000.wav");
+
+    fireEvent.click(screen.getByRole("button", { name: "Play take 0001.wav" }));
+    await vi.waitFor(() => expect(peaks).toHaveBeenCalledTimes(2));
+    expect(peaks.mock.calls[1]![0]).toBe("Audio/Big/take 0001.wav");
   });
 });
