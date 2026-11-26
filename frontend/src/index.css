@@ -237,6 +237,8 @@
   --ob-scrim: linear-gradient(0deg, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0) 60%);
   /* Elevation: a soft coloured halo instead of a hard shadow. */
   --ob-glow: 0 30px 90px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 45%, transparent);
+  /* The same halo, smaller, for cards in a scrolling row (their scroller clips what spills out). */
+  --ob-glow-sm: 0 10px 24px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 40%, transparent);
 }
 
 @layer base {

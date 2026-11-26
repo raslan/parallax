@@ -335,3 +335,24 @@ def test_an_existing_database_gets_the_colour_table_without_losing_user_data(obs
     assert "obs_folder_color" in inspect(engine).get_table_names()
     obs_db.expire_all()
     assert obs_db.get(ObsFolderCover, (1, "a")).color == "#112233"
+
+
+def test_cover_picked_says_whether_the_user_chose_it(obs, media):
+    assert _view(obs, "trip")["folder"]["coverPicked"] is False
+    assert _view(obs, "")["subfolders"][0]["coverPicked"] is False
+    r = _put(obs, "trip", "trip/b.png").json()
+    assert r["coverPicked"] is True and r["cover"] == "trip/b.png"
+    cleared = _put(obs, "trip", None).json()
+    assert cleared["coverPicked"] is False and cleared["cover"] == "trip/a.png"
+
+
+def test_clearing_a_cover_returns_the_automatic_colour_at_once(obs, media):
+    _put(obs, "trip", "trip/b.png")
+    cleared = _put(obs, "trip", None).json()
+    assert _rgb(cleared["color"])[0] > 200  # a.png is red
+
+
+def test_no_pixel_cap_means_no_limit(tmp_path, monkeypatch):
+    _save(tmp_path / "r.png", (230, 20, 20))
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", None)
+    assert cover.dominant_color(str(tmp_path / "r.png")) is not None

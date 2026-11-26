@@ -20,7 +20,7 @@ export function CoverPicker({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   entries: ObsEntry[];
-  /** relPath of the chosen cover, null while it is automatic. */
+  /** relPath of the cover the user picked; null while it is automatic (nothing is marked). */
   cover: string | null;
   onChoose: (relPath: string | null) => void;
 }) {

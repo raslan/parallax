@@ -766,6 +766,9 @@ class ObsFolderOut(ObsModel):
         default=None,
         description="The cover you chose, else the folder's first photo or video (null if none).",
     )
+    cover_picked: bool = Field(
+        default=False, description="True when `cover` is the one you chose, not the automatic one."
+    )
     color: str | None = Field(
         default=None,
         description="The cover's dominant colour as #rrggbb, or null when not known yet or the "

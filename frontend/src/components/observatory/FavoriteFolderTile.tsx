@@ -25,7 +25,7 @@ export function FavoriteFolderTile({
     >
       <span
         data-ob-collage
-        style={{ ...coverStyle(color), boxShadow: "var(--ob-glow)" }}
+        style={{ ...coverStyle(color), boxShadow: "var(--ob-glow-sm)" }}
         className="grid aspect-4/3 w-full grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-(--ob-radius-card)"
       >
         {Array.from({ length: 4 }, (_, i) => {

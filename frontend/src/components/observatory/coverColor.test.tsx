@@ -14,6 +14,7 @@ const folder = (color: string | null): ObsFolder => ({
   name: "Trips",
   alias: null,
   cover: null,
+  coverPicked: false,
   color,
   counts: { video: 0, image: 2, audio: 0, folders: 0 },
 });
@@ -58,10 +59,14 @@ describe("the cover colour reaches the card, the hero and the favorite tile", ()
 });
 
 describe("data colours never appear as literals in Observatory source", () => {
-  const dirs = [__dirname, resolve(__dirname, "../../lib")];
+  const pages = resolve(__dirname, "../../pages/observatory");
+  const dirs = [__dirname, pages, resolve(__dirname, "../../lib")];
   const files = dirs.flatMap((d) =>
     readdirSync(d)
-      .filter((f) => (d === __dirname || /observatory/i.test(f)) && /\.tsx?$/.test(f))
+      .filter(
+        (f) =>
+          (d !== resolve(__dirname, "../../lib") || /observatory/i.test(f)) && /\.tsx?$/.test(f),
+      )
       .filter((f) => !/\.test\./.test(f))
       .map((f) => resolve(d, f)),
   );

@@ -11801,6 +11801,12 @@
             "title": "Cover",
             "description": "The cover you chose, else the folder's first photo or video (null if none)."
           },
+          "coverPicked": {
+            "type": "boolean",
+            "title": "Coverpicked",
+            "description": "True when `cover` is the one you chose, not the automatic one.",
+            "default": false
+          },
           "color": {
             "anyOf": [
               {

@@ -186,7 +186,8 @@ def _folder(tree: _Tree, aliases: dict, covers: dict, autos: dict, rel: str) -> 
     counts = tree.direct.get(rel, {})
     picked = covers.get(rel)
     auto = autos.get(rel)
-    if picked is not None and picked.cover_rel_path is not None:
+    chosen = picked is not None and picked.cover_rel_path is not None
+    if picked is not None and chosen:
         cover, color = picked.cover_rel_path, picked.color
     else:
         cover = auto.rel if auto else None
@@ -196,6 +197,7 @@ def _folder(tree: _Tree, aliases: dict, covers: dict, autos: dict, rel: str) -> 
         "name": ROOT_NAME if rel == "" else rel.rpartition("/")[2],
         "alias": None if rel == "" else aliases.get(rel),
         "cover": cover,
+        "cover_picked": chosen,
         "color": color,
         "counts": {
             "video": counts.get("video", 0),
@@ -268,14 +270,8 @@ def folder_view(db: Session, root_id: int, rel: str, kind: str | None, sort: str
         {"rel_path": p, "name": named.get(p) or part} for p, part in zip(trail, parts, strict=True)
     ]
 
-    folder = _folder(tree, aliases, covers, autos, rel)
-    auto = autos.get(rel)
-    own = covers.get(rel)
-    if auto is not None and not auto.cached and (own is None or own.cover_rel_path is None):
-        # The one decode a request may make: the opened folder's own colour, then cached.
-        folder["color"] = cover_svc.fill(db, root_id, rel, auto)
     return {
-        "folder": folder,
+        "folder": _fill_color(db, root_id, _folder(tree, aliases, covers, autos, rel), autos),
         "breadcrumbs": crumbs,
         "subfolders": subfolders,
         "entries": entries,
@@ -288,7 +284,17 @@ def folder_object(db: Session, root_id: int, rel: str) -> dict:
     if not tree.known:
         raise FolderNotFound("Folder not found")
     aliases, covers = _user_maps(db, root_id, rel)
-    return _folder(tree, aliases, covers, cover_svc.auto_covers(db, root_id, [rel]), rel)
+    autos = cover_svc.auto_covers(db, root_id, [rel])
+    return _fill_color(db, root_id, _folder(tree, aliases, covers, autos, rel), autos)
+
+
+def _fill_color(db: Session, root_id: int, folder: dict, autos: dict) -> dict:
+    """The one decode a request may make: an unpicked folder's own automatic colour, when not
+    cached yet, is computed (session closed meanwhile) and cached."""
+    auto = autos.get(folder["rel_path"])
+    if auto is not None and not auto.cached and not folder["cover_picked"]:
+        folder["color"] = cover_svc.fill(db, root_id, folder["rel_path"], auto)
+    return folder
 
 
 # --- search -------------------------------------------------------------------------------

@@ -284,6 +284,7 @@ def test_root_view_lists_folders_and_entries(obs):
         "name": "Library",
         "alias": None,
         "cover": "top.jpg",  # automatic: the folder's own first photo
+        "coverPicked": False,
         "color": None,  # nothing on disk here to take a colour from
         "counts": {"video": 0, "image": 1, "audio": 0, "folders": 2},
     }

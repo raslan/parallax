@@ -145,7 +145,7 @@ export function Library() {
         open={coverOpen}
         onOpenChange={setCoverOpen}
         entries={all}
-        cover={open.cover}
+        cover={open.coverPicked ? open.cover : null}
         onChoose={(relPath) => setCover.mutate({ folder: open.relPath, relPath })}
       />
       <LibraryControls
@@ -175,7 +175,7 @@ export function Library() {
       {v.browse === "browse" ? (
         <>
           {subfolders.length > 0 && (
-            <div className="flex gap-3 overflow-x-auto pb-1">
+            <div className="-mx-8 -mt-5 -mb-9 flex gap-3 overflow-x-auto px-8 pt-5 pb-9">
               {subfolders.map((f) => (
                 <FolderCard key={f.relPath} folder={f} onOpen={v.openFolder} />
               ))}

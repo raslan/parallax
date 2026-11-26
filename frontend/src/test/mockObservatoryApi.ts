@@ -46,7 +46,14 @@ function folderOf(relPath: string): ObsFolder {
   const counts = { video: 0, image: 0, audio: 0, folders: 0 };
   for (const e of db.entries) if (parentOf(e.relPath) === relPath) counts[e.kind]++;
   for (const p of db.folders.keys()) if (p !== "" && parentOf(p) === relPath) counts.folders++;
-  return { relPath, name: relPath === "" ? "Library" : baseName(relPath), ...meta, counts };
+  const coverPicked = meta.cover !== null;
+  return {
+    relPath,
+    name: relPath === "" ? "Library" : baseName(relPath),
+    ...meta,
+    coverPicked,
+    counts,
+  };
 }
 
 function breadcrumbsOf(relPath: string): ObsBreadcrumb[] {

@@ -292,6 +292,7 @@ export function Audio() {
                     name: folderLabel(g.relPath, favoriteFolders),
                     alias: null,
                     cover: null,
+                    coverPicked: false,
                     color: null,
                     counts: { video: 0, image: 0, audio: count, folders: 0 },
                   }

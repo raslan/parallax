@@ -44,7 +44,8 @@ def dominant_color(thumbnail_path: str) -> str | None:
     docstring for the rule. Deterministic."""
     try:
         with Image.open(thumbnail_path) as im:
-            if im.width * im.height > (Image.MAX_IMAGE_PIXELS or 0):
+            cap = Image.MAX_IMAGE_PIXELS  # None means Pillow's check is off: no limit
+            if cap is not None and im.width * im.height > cap:
                 return None
             if im.format == "JPEG":
                 im.draft("RGB", (SAMPLE * 2, SAMPLE * 2))

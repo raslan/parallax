@@ -41,8 +41,11 @@ export type ObsFolder = {
   relPath: string;
   name: string;
   alias: string | null;
-  /** relPath of the entry shown as the folder's cover, null for the automatic one. */
+  /** relPath of the cover: the one the user picked, else the folder's first photo or video. */
   cover: string | null;
+  /** True only when `cover` is the user's own pick (not the automatic one). */
+  coverPicked: boolean;
+  /** The cover's dominant colour as `#rrggbb`, null when unknown or unreadable. */
   color: string | null;
   /** Direct children only. */
   counts: { video: number; image: number; audio: number; folders: number };

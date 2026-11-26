@@ -89,6 +89,27 @@ describe("Library page", () => {
     expect(top).toBe(0);
   });
 
+  it.each([
+    [false, "false"],
+    [true, "true"],
+  ])("the cover picker marks the cover only when picked=%s", async (coverPicked, pressed) => {
+    const real = fixtureObservatoryApi.folder;
+    const torii = "Travel/Japan 2023/torii gate.jpg";
+    vi.spyOn(observatoryApi, "folder").mockImplementation(async (...args) => {
+      const view = await real(...args);
+      return view.folder.relPath === "Travel/Japan 2023"
+        ? { ...view, folder: { ...view.folder, cover: torii, coverPicked } }
+        : view;
+    });
+    renderAt(JAPAN);
+    const trigger = await screen.findByRole("button", { name: "Folder options" });
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Choose cover" }));
+    const dialog = await screen.findByRole("dialog", { name: "Choose cover" });
+    const tile = within(dialog).getByRole("button", { name: "torii gate.jpg" });
+    expect(tile.getAttribute("aria-pressed")).toBe(pressed);
+  });
+
   it("shows subfolder cards that open the folder", async () => {
     renderAt("/observatory?path=Travel");
     fireEvent.click(await screen.findByRole("button", { name: /Iceland/ }));
