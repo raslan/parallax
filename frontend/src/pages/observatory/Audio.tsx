@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAudioPeaks } from "@/hooks/observatory/useAudioPeaks";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
 import { useAudioView } from "@/hooks/observatory/useAudioView";
+import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
 import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ObsEntry, ObsFolder } from "@/types/observatory";
@@ -36,10 +37,12 @@ function PlayableRow({
   entry,
   list,
   strip,
+  highlighted,
 }: {
   entry: ObsEntry;
   list: ObsEntry[];
   strip: boolean;
+  highlighted: boolean;
 }) {
   const player = useAudioPlayer();
   const peaks = useAudioPeaks(entry.missing || !strip ? null : entry.relPath);
@@ -65,6 +68,7 @@ function PlayableRow({
     playing: current && player.playing,
     subscribe: player.subscribe,
     onPlay,
+    highlighted,
   };
   // One component type for every state, so a row that starts playing keeps its focus and node.
   return <AudioRow {...props} />;
@@ -76,11 +80,14 @@ function AudioList({
   entries,
   onOpenFolder,
   strip,
+  focusId,
 }: {
   subfolders: ObsFolder[];
   entries: ObsEntry[];
   onOpenFolder: (relPath: string) => void;
   strip: boolean;
+  /** relPath of the recording a link asked to show: scrolled to and ringed. */
+  focusId: string | null;
 }) {
   const rows = useMemo<ListRow[]>(
     () => [
@@ -93,11 +100,17 @@ function AudioList({
     <VirtualList
       items={rows}
       rowHeight={ROW_HEIGHT}
+      scrollToId={focusId === null ? null : `f:${focusId}`}
       renderItem={(row) =>
         "folder" in row ? (
           <AudioFolderRow folder={row.folder} onOpen={onOpenFolder} />
         ) : (
-          <PlayableRow entry={row.entry} list={entries} strip={strip} />
+          <PlayableRow
+            entry={row.entry}
+            list={entries}
+            strip={strip}
+            highlighted={row.entry.relPath === focusId}
+          />
         )
       }
     />
@@ -110,6 +123,14 @@ export function Audio() {
   const { root, folder } = v;
   // The waveform strip needs room; below `sm` it is not drawn and its peaks are not fetched.
   const strip = useMediaQuery("(min-width: 640px)");
+  const shown = useMemo(
+    () => (v.browse === "browse" ? (folder.data?.entries ?? []) : v.favoriteEntries),
+    [v.browse, folder.data, v.favoriteEntries],
+  );
+  const focusId = useFocusEntry(
+    useMemo(() => shown.map((e) => ({ id: e.relPath })), [shown]),
+    v.browse === "browse" ? folder.data !== undefined : !v.favorites.isPending,
+  );
 
   if (root.isPending) return <LoadingState />;
   if (root.isError) {
@@ -194,6 +215,7 @@ export function Audio() {
             entries={entries}
             onOpenFolder={v.openFolder}
             strip={strip}
+            focusId={focusId}
           />
         )
       ) : v.favorites.isPending ? (
@@ -208,6 +230,7 @@ export function Audio() {
           entries={v.favoriteEntries}
           onOpenFolder={v.openFolder}
           strip={strip}
+          focusId={focusId}
         />
       )}
     </div>

@@ -15,6 +15,7 @@ import { folderHref } from "@/lib/observatoryRoutes";
 import { cn } from "@/lib/utils";
 import type { ObsEntry, ObsKind, ObsSearchResult } from "@/types/observatory";
 
+const GROUP_CAP = 60;
 const FOCUSABLE = "button:not(:disabled), [href], input, [tabindex]:not([tabindex='-1'])";
 
 type Filter = "all" | ObsKind;
@@ -83,6 +84,18 @@ function GoToFile({
   );
 }
 
+function ShowAll({ count, onClick }: { count: number; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded-(--ob-radius-pill) border border-border px-4 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      Show all {count}
+    </button>
+  );
+}
+
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
@@ -130,6 +143,8 @@ export function SearchModal({
   const input = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [openPath, setOpenPath] = useState<string | null>(null);
+  // Videos and audio are plain lists, so they stop at a cap until the visitor asks for all.
+  const [expanded, setExpanded] = useState({ video: false, audio: false });
 
   const videos = useMemo(
     () => (filter === "all" || filter === "video" ? (result?.video ?? []) : []),
@@ -201,8 +216,13 @@ export function SearchModal({
   }, [onClose, viewerOpen]);
 
   const open = (e: ObsEntry) => setOpenPath(e.relPath);
+  const hasAny =
+    result !== null &&
+    result.video.length + result.image.length + result.audio.length + result.folders.length > 0;
   const empty =
     result !== null && videos.length + photos.length + audio.length + folders.length === 0;
+  const shownVideos = expanded.video ? videos : videos.slice(0, GROUP_CAP);
+  const shownAudio = expanded.audio ? audio : audio.slice(0, GROUP_CAP);
 
   return (
     <div
@@ -236,7 +256,7 @@ export function SearchModal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        {result !== null && !empty && (
+        {hasAny && (
           <div className="shrink-0 border-b border-border px-4 py-2.5">
             <PillSwitch label="Result kind" value={filter} onChange={setFilter} options={FILTERS} />
           </div>
@@ -283,7 +303,7 @@ export function SearchModal({
               {videos.length > 0 && (
                 <Group title="Videos">
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
-                    {videos.map((e) => (
+                    {shownVideos.map((e) => (
                       <div key={e.relPath} className="min-w-0 space-y-1.5">
                         <div className="aspect-video">
                           <EntryTile entry={e} onOpen={open} />
@@ -301,6 +321,12 @@ export function SearchModal({
                       </div>
                     ))}
                   </div>
+                  {shownVideos.length < videos.length && (
+                    <ShowAll
+                      count={videos.length}
+                      onClick={() => setExpanded((x) => ({ ...x, video: true }))}
+                    />
+                  )}
                 </Group>
               )}
               {photos.length > 0 && (
@@ -333,7 +359,7 @@ export function SearchModal({
               {audio.length > 0 && (
                 <Group title="Audio">
                   <ul className="space-y-1">
-                    {audio.map((e) => {
+                    {shownAudio.map((e) => {
                       const active = playingPath === e.relPath && !e.missing;
                       const showPause = active && playing;
                       return (
@@ -387,6 +413,12 @@ export function SearchModal({
                       );
                     })}
                   </ul>
+                  {shownAudio.length < audio.length && (
+                    <ShowAll
+                      count={audio.length}
+                      onClick={() => setExpanded((x) => ({ ...x, audio: true }))}
+                    />
+                  )}
                 </Group>
               )}
             </>

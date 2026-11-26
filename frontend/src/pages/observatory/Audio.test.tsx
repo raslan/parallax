@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { AudioPlayerProvider } from "@/components/observatory/AudioPlayerProvider";
 import { observatoryApi } from "@/lib/api";
 import { AudioEngine } from "@/lib/audio/engine";
@@ -58,6 +58,10 @@ function stubWideViewport() {
 /** The stand-in audio element of the latest `renderAt`. */
 let audio = fakeAudio();
 
+function LocationProbe() {
+  return <output data-testid="loc">{useLocation().search}</output>;
+}
+
 function renderAt(url: string) {
   audio = fakeAudio();
   const engine = new AudioEngine(
@@ -69,6 +73,7 @@ function renderAt(url: string) {
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
+        <LocationProbe />
         <AudioPlayerProvider engine={engine}>
           <div style={{ overflowY: "auto" }}>
             <Audio />
@@ -104,6 +109,23 @@ describe("Audio page", () => {
     expect(await screen.findByRole("heading", { name: "Field recordings" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Play rain on tin roof.flac" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Play forest at dawn.wav" })).toBeTruthy();
+  });
+
+  it("highlights the ?focus= recording, then drops the param", async () => {
+    renderAt(`${FIELD}&focus=Audio%2FField%20recordings%2Fforest%20at%20dawn.wav`);
+    const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+    const row = play.closest("[data-ob-audio]");
+    await waitFor(() => expect(row?.getAttribute("data-highlighted")).toBe("true"));
+    await waitFor(() => expect(screen.getByTestId("loc").textContent).not.toContain("focus="), {
+      timeout: 4000,
+    });
+    expect(screen.getByTestId("loc").textContent).toContain("path=");
+  });
+
+  it("drops a ?focus= that is not in the folder", async () => {
+    renderAt(`${FIELD}&focus=Audio%2Fnope.mp3`);
+    await screen.findByRole("heading", { name: "Field recordings" });
+    await waitFor(() => expect(screen.getByTestId("loc").textContent).not.toContain("focus="));
   });
 
   it("lists subfolders as rows with their counts and opens one", async () => {

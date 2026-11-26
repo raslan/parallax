@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeAll } from "vitest";
 import { render, screen, cleanup, within, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { observatoryApi } from "@/lib/api";
 import { AudioEngine } from "@/lib/audio/engine";
 import { fakeAudio } from "@/lib/audio/testFakes";
 import { Library } from "@/pages/observatory/Library";
@@ -48,6 +49,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   scrollTo.mockClear();
 });
 
@@ -156,6 +158,56 @@ describe("Observatory search modal", () => {
     expect(fake.paused).toBe(false);
     expect(screen.getByTestId("loc").textContent).toBe(before);
     expect(screen.getByRole("dialog", { name: "Search" })).toBeTruthy();
+  });
+
+  it("keeps the kind pills reachable when the picked kind has no hits for a later query", async () => {
+    renderApp();
+    const box = await openAndType("rain");
+    await screen.findByRole("heading", { name: "Audio" });
+    const pills = within(screen.getByRole("radiogroup", { name: "Result kind" }));
+    fireEvent.click(pills.getByRole("radio", { name: "Audio" }));
+    fireEvent.change(box, { target: { value: "kyoto" } });
+    expect(await screen.findByText("No matches")).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Result kind" })).getByRole("radio", {
+        name: "All",
+      }),
+    );
+    expect(
+      await within(screen.getByRole("dialog", { name: "Search" })).findByRole("button", {
+        name: "Kyoto rain.mp4",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("caps long lists and shows the rest on request", async () => {
+    const many = Array.from({ length: 70 }, (_, i) => ({
+      relPath: `Clips/clip ${i}.mp4`,
+      name: `clip ${i}.mp4`,
+      kind: "video" as const,
+      size: 1,
+      mtime: 0,
+      width: 1920,
+      height: 1080,
+      duration: 5,
+      orientation: null,
+      takenAt: null,
+      missing: false,
+      favorite: false,
+    }));
+    vi.spyOn(observatoryApi, "search").mockResolvedValue({
+      folders: [],
+      video: many,
+      image: [],
+      audio: [],
+    });
+    renderApp();
+    await openAndType("clip");
+    const dialog = await screen.findByRole("dialog", { name: "Search" });
+    await within(dialog).findByRole("button", { name: "clip 0.mp4" });
+    expect(dialog.querySelectorAll("[data-ob-entry]")).toHaveLength(60);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Show all 70" }));
+    expect(dialog.querySelectorAll("[data-ob-entry]")).toHaveLength(70);
   });
 
   it("dims a missing result and does not open it", async () => {

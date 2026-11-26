@@ -19,7 +19,10 @@ export const AudioRow = memo(function AudioRow({
   playing,
   subscribe,
   onPlay,
+  highlighted = false,
 }: {
+  /** Ring the row for a moment: a link just took the visitor to this file. */
+  highlighted?: boolean;
   entry: ObsEntry;
   peaks: number[] | null;
   /** Draw the waveform strip (off on phones, where it does not fit and its peaks are not fetched). */
@@ -37,8 +40,9 @@ export const AudioRow = memo(function AudioRow({
   return (
     <div
       data-ob-audio={entry.relPath}
+      data-highlighted={highlighted || undefined}
       className={cn(
-        "flex h-14 animate-ob-rise items-center gap-3 rounded-xl px-3 py-2 sm:gap-4",
+        "relative flex h-14 animate-ob-rise items-center gap-3 rounded-xl px-3 py-2 sm:gap-4",
         active && "bg-foreground/5",
         entry.missing && "opacity-40",
       )}
@@ -85,6 +89,12 @@ export const AudioRow = memo(function AudioRow({
           entry.favorite ? "fill-primary text-primary" : "text-muted-foreground/40",
         )}
       />
+      {highlighted && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-xl ring-4 ring-inset ring-primary motion-safe:animate-ob-ring"
+        />
+      )}
     </div>
   );
 });

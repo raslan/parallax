@@ -153,6 +153,13 @@ describe("Library page", () => {
     expect(tile.getAttribute("data-highlighted")).toBeNull();
   });
 
+  it("drops a ?focus= that is not in the folder without an error", async () => {
+    renderAt(`${JAPAN}&focus=Travel%2Fnope.jpg`);
+    await screen.findByRole("heading", { name: "Japan 2023" });
+    await waitFor(() => expect(screen.getByTestId("loc").textContent).not.toContain("focus="));
+    expect(screen.getByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
+  });
+
   it("opening an entry puts it in ?open=", async () => {
     renderAt(JAPAN);
     fireEvent.click(await screen.findByRole("button", { name: "Kyoto rain.mp4" }));

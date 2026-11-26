@@ -53,7 +53,7 @@ export function Library() {
     return shown.filter((e) => !e.missing);
   }, [v.browse, v.entries, v.favoritesLayout, v.favoriteEntries, v.favoriteGroups]);
   const viewer = useViewer(viewable);
-  const focusId = useFocusEntry(rows);
+  const focusId = useFocusEntry(rows, v.folder.data !== undefined);
 
   if (root.isPending) return <LoadingState />;
   if (root.isError) {

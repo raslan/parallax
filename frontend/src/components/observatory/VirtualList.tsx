@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useScrollParent } from "@/hooks/useScrollParent";
 
@@ -10,7 +10,10 @@ export function VirtualList<T extends { id: string }>({
   items,
   rowHeight,
   renderItem,
+  scrollToId,
 }: {
+  /** Scroll the row with this id into the middle of the view, once per value. */
+  scrollToId?: string | null;
   items: T[];
   /** Height of every row in px, including its gap. */
   rowHeight: number;
@@ -53,6 +56,20 @@ export function VirtualList<T extends { id: string }>({
     overscan: 6,
     scrollMargin,
   });
+
+  const scrolledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!scrollToId) {
+      scrolledFor.current = null;
+      return;
+    }
+    if (scrolledFor.current === scrollToId) return;
+    const at = items.findIndex((it) => it.id === scrollToId);
+    if (at === -1) return;
+    scrolledFor.current = scrollToId;
+    virtualizer.scrollToIndex(at, { align: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollToId, items]);
 
   return (
     <div
