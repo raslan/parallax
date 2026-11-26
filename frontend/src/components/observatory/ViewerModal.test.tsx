@@ -4,7 +4,9 @@ import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/re
 import { useEffect, useState } from "react";
 import type { ObsEntry } from "@/types/observatory";
 
-vi.mock("@/components/VideoJsPlayer", () => ({ default: () => <div data-testid="player" /> }));
+vi.mock("@/components/VideoJsPlayer", () => ({
+  default: () => <div data-testid="player" className="video-js" tabIndex={0} />,
+}));
 
 import { ViewerModal } from "./ViewerModal";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
@@ -99,6 +101,77 @@ describe("ViewerModal", () => {
       </>,
     );
     await waitFor(() => expect(pause).toHaveBeenCalled());
+  });
+
+  const touch = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] });
+  const end = (x: number, y: number) => ({ changedTouches: [{ clientX: x, clientY: y }] });
+
+  it("a horizontal swipe on the stage navigates; a mostly vertical one does not", () => {
+    render(<Harness start={0} />);
+    const dialog = screen.getByRole("dialog");
+    fireEvent.touchStart(dialog, touch(200, 100));
+    fireEvent.touchEnd(dialog, end(200, 300));
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    fireEvent.touchStart(dialog, touch(200, 100));
+    fireEvent.touchEnd(dialog, end(80, 200));
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    fireEvent.touchStart(dialog, touch(200, 100));
+    fireEvent.touchEnd(dialog, end(80, 110));
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+  });
+
+  it("a swipe that starts inside the player does not navigate", async () => {
+    render(<Harness start={1} />);
+    const player = await screen.findByTestId("player");
+    fireEvent.touchStart(player, touch(200, 100));
+    fireEvent.touchEnd(player, end(80, 100));
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+  });
+
+  it("arrow keys inside the player seek, they do not change entry", async () => {
+    render(<Harness start={1} />);
+    const player = await screen.findByTestId("player");
+    fireEvent.keyDown(player, { key: "ArrowRight" });
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+  });
+
+  it("Tab from the last focusable wraps to the first", () => {
+    render(<Harness start={1} />);
+    const items = [
+      ...screen.getByRole("dialog").querySelectorAll<HTMLElement>("button:not(:disabled)"),
+    ];
+    const last = items[items.length - 1]!;
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0]!, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("close restores focus to the captured opener when the tile is gone", async () => {
+    function Gone() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>opener</button>
+          {open && (
+            <ViewerModal
+              entries={entries}
+              index={0}
+              onIndexChange={() => {}}
+              onClose={() => setOpen(false)}
+            />
+          )}
+        </>
+      );
+    }
+    render(<Gone />);
+    const opener = screen.getByRole("button", { name: "opener" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(opener);
   });
 
   it("windows the filmstrip for a large folder", () => {

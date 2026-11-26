@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
 import { Filmstrip } from "@/components/observatory/Filmstrip";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
@@ -13,6 +13,10 @@ const VideoJsPlayer = lazy(() => import("@/components/VideoJsPlayer"));
 const OPEN_MS = 240;
 const CLOSE_MS = 180;
 const SWIPE_PX = 50;
+// The player owns these keys and drags (seek, volume); the viewer must not also navigate.
+const OWN_KEYS = "input, [role='slider'], video, .video-js";
+const OWN_TOUCH = "[role='slider'], input, .video-js";
+const FOCUSABLE = "button:not(:disabled), [href], input, [tabindex]:not([tabindex='-1'])";
 
 const spinner = (
   <div className="flex justify-center py-24">
@@ -80,24 +84,30 @@ function ViewerBody({
   const panel = useRef<HTMLDivElement>(null);
   const latest = useRef(entry.relPath);
   const closing = useRef(false);
-  const touchX = useRef<number | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const titleId = useId();
 
   useEffect(() => {
     latest.current = entry.relPath;
   }, [entry.relPath]);
 
+  // Capture the opener before the dialog takes focus; restore to the tile, else the opener,
+  // else any mounted tile, when the viewer goes away.
   useLayoutEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (panel.current) {
       flipFrom(findTile(latest.current)?.getBoundingClientRect() ?? null, panel.current, {
         duration: OPEN_MS,
       });
     }
     dialog.current?.focus({ preventScroll: true });
-  }, []);
-
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    return () => (findTile(latest.current) ?? before)?.focus({ preventScroll: true });
+    return () => {
+      const back =
+        findTile(latest.current) ??
+        (opener?.isConnected ? opener : null) ??
+        document.querySelector<HTMLElement>("[data-ob-entry]");
+      back?.focus({ preventScroll: true });
+    };
   }, []);
 
   useEffect(() => {
@@ -135,8 +145,27 @@ function ViewerBody({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
+      if (e.key === "Tab" && dialog.current) {
+        const items = [...dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (first && last) {
+          if (e.shiftKey && (active === first || active === dialog.current)) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && active === last) {
+            e.preventDefault();
+            first.focus();
+          } else if (!dialog.current.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
       const t = e.target;
-      if (t instanceof HTMLElement && t.matches("input, [role='slider']")) return;
+      if (t instanceof HTMLElement && t.closest(OWN_KEYS)) return;
       if (e.key === "ArrowLeft") go(index - 1);
       else if (e.key === "ArrowRight") go(index + 1);
     };
@@ -152,24 +181,30 @@ function ViewerBody({
       ref={dialog}
       role="dialog"
       aria-modal="true"
-      aria-label={entry.name}
+      aria-labelledby={titleId}
       tabIndex={-1}
       className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 outline-none"
       onTouchStart={(e) => {
-        touchX.current = e.touches.length === 1 ? (e.touches[0]?.clientX ?? null) : null;
+        const t = e.target;
+        const t0 = e.touches[0];
+        const own = t instanceof HTMLElement && t.closest(OWN_TOUCH);
+        touchStart.current =
+          e.touches.length === 1 && t0 && !own ? { x: t0.clientX, y: t0.clientY } : null;
       }}
       onTouchEnd={(e) => {
-        const from = touchX.current;
-        touchX.current = null;
-        if (from === null) return;
-        const end = e.changedTouches[0]?.clientX;
-        if (end === undefined) return;
-        const dx = end - from;
-        if (Math.abs(dx) >= SWIPE_PX) go(index + (dx < 0 ? 1 : -1));
+        const from = touchStart.current;
+        touchStart.current = null;
+        const t0 = e.changedTouches[0];
+        if (!from || !t0) return;
+        const dx = t0.clientX - from.x;
+        const dy = t0.clientY - from.y;
+        if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+          go(index + (dx < 0 ? 1 : -1));
+        }
       }}
     >
       <div className="flex shrink-0 items-center justify-between gap-4 px-4 py-3">
-        <p className="truncate text-sm font-medium text-white" title={entry.relPath}>
+        <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
           {entry.name}
         </p>
         <button
@@ -182,7 +217,7 @@ function ViewerBody({
         </button>
       </div>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-14">
+      <div className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-14">
         <button
           type="button"
           aria-label="Previous"

@@ -21,7 +21,11 @@ export function Filmstrip({
   const end = Math.min(entries.length, start + size);
   const shown = entries.slice(start, end);
   return (
-    <div className="flex justify-center gap-1.5 overflow-hidden px-3 py-2">
+    <div
+      role="group"
+      aria-label="Filmstrip"
+      className="flex justify-center gap-1.5 overflow-hidden px-3 py-2"
+    >
       {shown.map((e, i) => {
         const at = start + i;
         const src = thumbnailUrl(e.relPath, "tile");
