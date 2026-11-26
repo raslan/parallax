@@ -220,7 +220,7 @@ describe("folder alias and cover", () => {
     renderAt(AT_JAPAN);
     await screen.findByRole("heading", { name: "Japan 2023" });
     const hero = screen.getByRole("heading", { name: "Japan 2023" }).closest("section")!;
-    expect(hero.getAttribute("data-cover")).toBe(`${JAPAN}/Kyoto rain.mp4`);
+    expect(hero.getAttribute("data-cover")).toBe(`${JAPAN}/Tokyo Tower.jpg`);
 
     await openMenu("Choose cover");
     const dialog = await screen.findByRole("dialog", { name: "Choose cover" });
@@ -231,7 +231,7 @@ describe("folder alias and cover", () => {
     await observatoryApi.setAlias(JAPAN, "Trip");
     await openMenu("Reset name and cover");
     await waitFor(() => expect(screen.getByRole("heading", { name: "Japan 2023" })).toBeTruthy());
-    await waitFor(() => expect(hero.getAttribute("data-cover")).toBe(`${JAPAN}/Kyoto rain.mp4`));
+    await waitFor(() => expect(hero.getAttribute("data-cover")).toBe(`${JAPAN}/Tokyo Tower.jpg`));
     expect((await observatoryApi.folder(JAPAN)).folder.alias).toBeNull();
   });
 

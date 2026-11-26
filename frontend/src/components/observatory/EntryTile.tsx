@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Folder, Play } from "lucide-react";
 import { formatDuration } from "@/lib/format";
 import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
@@ -8,14 +9,16 @@ import { LiveBadge } from "./LivePhoto";
 import { Thumb } from "./Thumb";
 
 /**
- * One photo or video, filling its parent. A missing file stays visible, dimmed and not openable,
- * but can still be un-starred. The star and the folder label are siblings of the open button
- * (a button cannot hold a button); they show on hover or focus, and always on touch.
+ * One photo or video: the thumbnail with its badges, and the file's name under it (a single
+ * truncated line; its full name is the title). A missing file stays visible, dimmed and not
+ * openable, but can still be un-starred. The star and folder label are siblings of the open
+ * button (a button cannot hold a button); they show on hover or focus, and always on touch.
  */
 export function EntryTile({
   entry,
   onOpen,
   highlighted = false,
+  enterIndex = 0,
   onToggleFavorite,
   folder,
 }: {
@@ -23,17 +26,20 @@ export function EntryTile({
   onOpen: (entry: ObsEntry) => void;
   /** Ring the tile for a moment: it is the file a link just took the visitor to. */
   highlighted?: boolean;
+  /** Position in the list: drives the short, capped enter stagger. */
+  enterIndex?: number;
   /** Adds the favorite star. */
   onToggleFavorite?: (entry: ObsEntry) => void;
   /** Adds a label with the folder this entry lives in, which opens that folder. */
   folder?: { label: string; onOpen: () => void };
 }) {
   const src = entry.missing ? null : thumbnailUrl(entry.relPath, 480);
+  const style = { "--stagger": Math.min(enterIndex, 4) } as CSSProperties;
   return (
     <div
-      style={{ background: tintFor(entry.relPath) }}
+      style={style}
       className={cn(
-        "group relative h-full w-full animate-ob-rise overflow-hidden rounded-xl",
+        "group relative h-full w-full animate-ob-rise stagger",
         entry.missing ? "opacity-40" : "hover:animate-ob-lift",
       )}
     >
@@ -45,33 +51,39 @@ export function EntryTile({
         aria-disabled={entry.missing || undefined}
         onClick={entry.missing ? undefined : () => onOpen(entry)}
         className={cn(
-          "absolute inset-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "flex h-full w-full flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           entry.missing && "cursor-not-allowed",
         )}
       >
-        {src && <Thumb src={src} aspect={entryAspect(entry)} />}
-        {entry.kind === "video" && !entry.missing && (
-          <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
-            <Play className="h-3 w-3" aria-hidden />
-            {formatDuration(entry.duration)}
-          </span>
-        )}
-        {highlighted && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-xl ring-4 ring-inset ring-primary motion-safe:animate-ob-ring"
-          />
-        )}
-        {entry.liveClip && !entry.missing && <LiveBadge className="absolute bottom-1.5 left-1.5" />}
-        {entry.missing && (
-          <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
-            Missing
-          </span>
-        )}
         <span
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 truncate px-2 pb-1.5 pt-6 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 touch:opacity-100"
-          style={{ backgroundImage: "var(--ob-scrim)" }}
+          style={{ background: tintFor(entry.relPath) }}
+          className="relative min-h-0 w-full flex-1 overflow-hidden rounded-xl"
+        >
+          {src && <Thumb src={src} aspect={entryAspect(entry)} />}
+          {entry.kind === "video" && !entry.missing && (
+            <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
+              <Play className="h-3 w-3" aria-hidden />
+              {formatDuration(entry.duration)}
+            </span>
+          )}
+          {highlighted && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 rounded-xl ring-4 ring-inset ring-primary motion-safe:animate-ob-ring"
+            />
+          )}
+          {entry.liveClip && !entry.missing && (
+            <LiveBadge className="absolute bottom-1.5 left-1.5" />
+          )}
+          {entry.missing && (
+            <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white">
+              Missing
+            </span>
+          )}
+        </span>
+        <span
+          className="block w-full shrink-0 truncate px-1.5 pb-0.5 pt-1 text-2xs text-muted-foreground"
+          title={entry.name}
         >
           {entry.name}
         </span>

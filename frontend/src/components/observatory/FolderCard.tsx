@@ -1,12 +1,21 @@
-import { coverStyle, tintFor } from "@/lib/observatoryMedia";
+import type { CSSProperties } from "react";
+import { coverStyle, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import type { ObsFolder } from "@/types/observatory";
+import { Thumb } from "./Thumb";
 
-/** A subfolder to step into: tinted block, scrim, its name and what is directly inside. */
+/**
+ * A subfolder to step into: its newest file as the thumbnail, its name and what is directly
+ * inside. The user's own cover wins the image; otherwise the folder's latest file is shown. It
+ * fills its cell of the wrapping grid, so it never forces the page to scroll sideways.
+ */
 export function FolderCard({
   folder,
+  index = 0,
   onOpen,
 }: {
   folder: ObsFolder;
+  /** Position in the grid: drives the short, capped enter stagger. */
+  index?: number;
   onOpen: (relPath: string) => void;
 }) {
   const { video, image, folders } = folder.counts;
@@ -15,26 +24,33 @@ export function FolderCard({
     image ? `${image} photos` : null,
     video ? `${video} videos` : null,
   ].filter(Boolean);
+  const name = folder.alias ?? folder.name;
+  const imagePath = folder.coverPicked ? folder.cover : (folder.latest ?? folder.cover);
+  const src = imagePath ? thumbnailUrl(imagePath, 480) : null;
+  // The shared `stagger` utility (index.css) spaces the delay; four steps at most, so a long
+  // folder list never waits on a late card.
+  const style = {
+    ...coverStyle(folder.color),
+    background: tintFor(imagePath ?? folder.relPath),
+    "--stagger": Math.min(index, 4),
+  } as CSSProperties;
   return (
     <button
       type="button"
       onClick={() => onOpen(folder.relPath)}
       data-cover={folder.cover ?? undefined}
-      style={{
-        ...coverStyle(folder.color),
-        background: tintFor(folder.cover ?? folder.relPath),
-      }}
-      className="ob-glow-cover-inset relative h-24 w-52 shrink-0 animate-ob-rise overflow-hidden rounded-(--ob-radius-card) text-left hover:animate-ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      style={style}
+      className="group flex animate-ob-rise stagger flex-col gap-2 rounded-(--ob-radius-card) p-1 text-left hover:animate-ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span
-        aria-hidden
-        className="absolute inset-0"
-        style={{ backgroundImage: "var(--ob-scrim)" }}
-      />
-      <span className="absolute inset-x-3 bottom-2 text-white">
-        <span className="block truncate text-sm">{folder.alias ?? folder.name}</span>
+      <span className="relative block aspect-12/5 w-full overflow-hidden rounded-(--ob-radius-card) group-hover:ob-glow-cover-inset group-focus-visible:ob-glow-cover-inset">
+        {src && <Thumb src={src} aspect={12 / 5} />}
+      </span>
+      <span className="min-w-0 px-1">
+        <span className="block truncate text-sm text-muted-foreground" title={name}>
+          {name}
+        </span>
         {parts.length > 0 && (
-          <span className="block truncate text-[11px] opacity-70">{parts.join(", ")}</span>
+          <span className="block truncate text-2xs text-muted-foreground">{parts.join(", ")}</span>
         )}
       </span>
     </button>

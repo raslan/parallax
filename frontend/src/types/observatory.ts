@@ -45,6 +45,9 @@ export type ObsFolder = {
   cover: string | null;
   /** True only when `cover` is the user's own pick (not the automatic one). */
   coverPicked: boolean;
+  /** The newest photo or video anywhere inside the folder (by capture time, else mtime): the
+   * thumbnail its card shows. Never a missing file or a paired Live Photo clip. */
+  latest: string | null;
   /** The cover's dominant colour as `#rrggbb`, null when unknown or unreadable. */
   color: string | null;
   /** Direct children only. */

@@ -116,6 +116,26 @@ describe("Library page", () => {
     expect(await screen.findByRole("heading", { name: "Iceland" })).toBeTruthy();
   });
 
+  it("lays subfolders out in a wrapping grid, never a horizontal scroller", async () => {
+    renderAt("/observatory?path=Travel");
+    const card = await screen.findByRole("button", { name: /Iceland/ });
+    const grid = card.parentElement!;
+    expect(grid.className).toContain("grid");
+    expect(grid.className).toContain("auto-fill");
+    expect(grid.className).not.toContain("overflow-x-auto");
+    expect(grid.className).not.toContain("flex");
+  });
+
+  it("keeps a dark scrim behind the folder hero's text", async () => {
+    renderAt("/observatory?path=Travel");
+    const heading = await screen.findByRole("heading", { name: "Travel" });
+    const hero = heading.closest("section")!;
+    const scrim = [...hero.querySelectorAll<HTMLElement>("[style]")].find((el) =>
+      el.style.backgroundImage.includes("--ob-scrim"),
+    );
+    expect(scrim).toBeTruthy();
+  });
+
   it("the kind switch filters rows", async () => {
     renderAt(JAPAN);
     await screen.findByRole("button", { name: "torii gate.jpg" });

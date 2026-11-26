@@ -116,8 +116,13 @@ export function Library() {
   }
 
   const { folder: open, breadcrumbs, subfolders, entries: all } = folder.data;
-  const coverPath =
-    open.cover ?? all.find((e) => e.kind !== "audio" && !e.missing)?.relPath ?? null;
+  // A cover you chose wins the hero; otherwise its newest file, then the automatic cover.
+  const coverPath = open.coverPicked
+    ? open.cover
+    : (open.latest ??
+      open.cover ??
+      all.find((e) => e.kind !== "audio" && !e.missing)?.relPath ??
+      null);
 
   return (
     <div ref={topRef} className={SHELL}>
@@ -175,9 +180,9 @@ export function Library() {
       {v.browse === "browse" ? (
         <>
           {subfolders.length > 0 && (
-            <div className="flex gap-3 overflow-x-auto pb-1">
-              {subfolders.map((f) => (
-                <FolderCard key={f.relPath} folder={f} onOpen={v.openFolder} />
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
+              {subfolders.map((f, i) => (
+                <FolderCard key={f.relPath} folder={f} index={i} onOpen={v.openFolder} />
               ))}
             </div>
           )}
@@ -188,11 +193,12 @@ export function Library() {
               minHeight={110}
               gap={8}
               scrollToId={focusId}
-              renderItem={(item) => (
+              renderItem={(item, _size, index) => (
                 <EntryTile
                   entry={item.entry}
                   onOpen={viewer.open}
                   highlighted={item.id === focusId}
+                  enterIndex={index}
                   onToggleFavorite={toggleFavorite}
                 />
               )}
@@ -220,12 +226,13 @@ export function Library() {
           rowHeight={180}
           minHeight={110}
           gap={8}
-          renderItem={(item) => {
+          renderItem={(item, _size, index) => {
             const parent = parentOf(item.entry.relPath);
             return (
               <EntryTile
                 entry={item.entry}
                 onOpen={viewer.open}
+                enterIndex={index}
                 onToggleFavorite={toggleFavorite}
                 folder={{
                   label: folderLabel(parent, favoriteFolders),
@@ -237,15 +244,22 @@ export function Library() {
         />
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">
-          {v.favoriteGroups.map((g) => (
-            <FavoriteFolderTile
-              key={g.relPath}
-              label={folderLabel(g.relPath, favoriteFolders)}
-              entries={g.entries}
-              color={favoriteFolders.get(g.relPath)?.color ?? null}
-              onOpen={() => goToFolder(g.relPath)}
-            />
-          ))}
+          {v.favoriteGroups.map((g, i) => {
+            const known = favoriteFolders.get(g.relPath);
+            return (
+              <FavoriteFolderTile
+                key={g.relPath}
+                label={folderLabel(g.relPath, favoriteFolders)}
+                entries={g.entries}
+                image={
+                  known ? (known.coverPicked ? known.cover : (known.latest ?? known.cover)) : null
+                }
+                color={known?.color ?? null}
+                index={i}
+                onOpen={() => goToFolder(g.relPath)}
+              />
+            );
+          })}
         </div>
       )}
       {viewer.index !== null && (

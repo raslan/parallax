@@ -47,11 +47,20 @@ function folderOf(relPath: string): ObsFolder {
   for (const e of db.entries) if (parentOf(e.relPath) === relPath) counts[e.kind]++;
   for (const p of db.folders.keys()) if (p !== "" && parentOf(p) === relPath) counts.folders++;
   const coverPicked = meta.cover !== null;
+  const latest = db.entries
+    .filter(
+      (e) =>
+        (relPath === "" || e.relPath.startsWith(`${relPath}/`)) &&
+        (e.kind === "image" || e.kind === "video") &&
+        !e.missing,
+    )
+    .sort((a, b) => (b.takenAt ?? b.mtime) - (a.takenAt ?? a.mtime))[0];
   return {
     relPath,
     name: relPath === "" ? "Library" : baseName(relPath),
     ...meta,
     coverPicked,
+    latest: latest?.relPath ?? null,
     counts,
   };
 }

@@ -38,16 +38,26 @@ export function Filmstrip({
             aria-label={e.name}
             aria-current={at === index || undefined}
             onClick={() => onSelect(at)}
-            style={{ background: tintFor(e.relPath) }}
             className={cn(
-              "relative h-12 w-16 shrink-0 overflow-hidden rounded-md opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              at === index && "opacity-100 ring-2 ring-(--px-accent)",
+              "group flex w-16 shrink-0 flex-col gap-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              at === index ? "opacity-100" : "opacity-60 hover:opacity-100",
             )}
           >
-            {src && <Thumb src={src} aspect={entryAspect(e)} />}
-            {e.kind === "video" && (
-              <Play className="absolute bottom-0.5 right-0.5 h-3 w-3 text-white" aria-hidden />
-            )}
+            <span
+              style={{ background: tintFor(e.relPath) }}
+              className={cn(
+                "relative h-12 w-full overflow-hidden rounded-md",
+                at === index && "ring-2 ring-(--px-accent)",
+              )}
+            >
+              {src && <Thumb src={src} aspect={entryAspect(e)} />}
+              {e.kind === "video" && (
+                <Play className="absolute bottom-0.5 right-0.5 h-3 w-3 text-white" aria-hidden />
+              )}
+            </span>
+            <span className="block w-full truncate text-3xs text-white/70" title={e.name}>
+              {e.name}
+            </span>
           </button>
         );
       })}

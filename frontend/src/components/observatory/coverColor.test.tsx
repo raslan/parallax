@@ -15,6 +15,7 @@ const folder = (color: string | null): ObsFolder => ({
   alias: null,
   cover: null,
   coverPicked: false,
+  latest: null,
   color,
   counts: { video: 0, image: 2, audio: 0, folders: 0 },
 });

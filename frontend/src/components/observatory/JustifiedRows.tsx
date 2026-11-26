@@ -5,7 +5,8 @@ import { layoutRows, type JustifiedInput } from "@/lib/justifiedRows";
 
 interface JustifiedRowsProps<T extends JustifiedInput> {
   items: T[];
-  renderItem: (item: T, size: { width: number; height: number }) => React.ReactNode;
+  /** `index` is the item's position in `items`, for a capped enter stagger. */
+  renderItem: (item: T, size: { width: number; height: number }, index: number) => React.ReactNode;
   /** Target row height in px. */
   rowHeight: number;
   gap: number;
@@ -75,6 +76,7 @@ export function JustifiedRows<T extends JustifiedInput>({
     [items, width, rowHeight, gap, minHeight],
   );
   const byId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
+  const indexById = useMemo(() => new Map(items.map((it, i) => [it.id, i])), [items]);
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -157,7 +159,11 @@ export function JustifiedRows<T extends JustifiedInput>({
               if (!item) return null;
               return (
                 <div key={cell.id} style={{ width: cell.width, height: row.height, flex: "none" }}>
-                  {renderItem(item, { width: cell.width, height: row.height })}
+                  {renderItem(
+                    item,
+                    { width: cell.width, height: row.height },
+                    indexById.get(cell.id) ?? 0,
+                  )}
                 </div>
               );
             })}

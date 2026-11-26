@@ -308,9 +308,6 @@ export function SearchModal({
                         <div className="aspect-video">
                           <EntryTile entry={e} onOpen={open} />
                         </div>
-                        <p className="truncate text-sm" title={e.name}>
-                          {e.name}
-                        </p>
                         <GoToFile entry={e} onGo={onGoToFile} />
                         <PathLinks
                           relPath={e.relPath}
@@ -336,9 +333,9 @@ export function SearchModal({
                     rowHeight={200}
                     minHeight={110}
                     gap={8}
-                    renderItem={(item) => (
+                    renderItem={(item, _size, index) => (
                       <div className="group relative size-full">
-                        <EntryTile entry={item.entry} onOpen={open} />
+                        <EntryTile entry={item.entry} onOpen={open} enterIndex={index} />
                         <div className="absolute inset-x-0 top-0 flex flex-col gap-0.5 rounded-t-xl bg-black/60 px-2 py-1.5 text-white opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
                           <GoToFile
                             entry={item.entry}

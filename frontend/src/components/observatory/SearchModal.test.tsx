@@ -153,6 +153,16 @@ describe("Observatory search modal", () => {
     expect((box as HTMLInputElement).value).toBe("rain");
   });
 
+  it("shows each result's name under its tile, with the full name in the title", async () => {
+    renderApp();
+    await openAndType("rain");
+    const dialog = await screen.findByRole("dialog", { name: "Search" });
+    const photo = await within(dialog).findByTitle("rain over glacier.jpg");
+    expect(photo.textContent).toBe("rain over glacier.jpg");
+    expect(photo.className).toContain("truncate");
+    expect(within(dialog).getByTitle("rain on tin roof.flac")).toBeTruthy();
+  });
+
   it("clicking audio plays it without leaving the page", async () => {
     const { fake } = renderApp();
     await openAndType("rain");
