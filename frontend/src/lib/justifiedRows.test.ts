@@ -22,7 +22,9 @@ describe("layoutRows", () => {
       for (const row of rows.slice(0, -1)) {
         const sum = row.items.reduce((s, it) => s + it.width, 0);
         expect(sum + opts.gap * (row.items.length - 1)).toBe(width);
-        expect(Number.isInteger(row.height) || row.height > 0).toBe(true);
+        expect(Number.isInteger(row.height)).toBe(true);
+        expect(row.height).toBeGreaterThan(0);
+        expect(row.height).toBeLessThanOrEqual(opts.targetHeight);
       }
     }
   });
@@ -54,11 +56,29 @@ describe("layoutRows", () => {
   });
 
   it("lets the minHeight floor win on narrow widths", () => {
-    const rows = layoutRows(make(6, 1.5), 180, { ...opts, minHeight: 120 });
-    for (const row of rows) expect(row.height).toBeGreaterThanOrEqual(120);
+    // Unfloored, a 1.5-aspect single item at width 180 would be 120 / ... tall: 180 / 1.5 = 120,
+    // so use a floor above that.
+    const unfloored = layoutRows(make(6, 1.5), 180, opts);
+    expect(unfloored[0]!.height).toBeLessThan(150);
+    const rows = layoutRows(make(6, 1.5), 180, { ...opts, minHeight: 150 });
+    for (const row of rows) expect(row.height).toBe(150);
     for (const row of rows.slice(0, -1)) {
       const sum = row.items.reduce((s, it) => s + it.width, 0) + opts.gap * (row.items.length - 1);
       expect(sum).toBe(180);
+    }
+  });
+
+  it("never lets any row, last included, exceed the width with many fractional items", () => {
+    const items = Array.from({ length: 300 }, (_, i) => ({
+      id: `f${i}`,
+      aspect: 0.5 + (i % 7) * 0.113,
+    }));
+    for (const width of [301, 517, 999, 1311]) {
+      for (const row of layoutRows(items, width, { targetHeight: 37, gap: 3 })) {
+        const sum = row.items.reduce((s, it) => s + it.width, 0) + 3 * (row.items.length - 1);
+        expect(sum).toBeLessThanOrEqual(width);
+        for (const it of row.items) expect(it.width).toBeGreaterThanOrEqual(0);
+      }
     }
   });
 

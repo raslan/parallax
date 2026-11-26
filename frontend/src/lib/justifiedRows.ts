@@ -70,11 +70,18 @@ export function layoutRows(
   }
   if (start < items.length) {
     const slice = items.slice(start);
-    const rowWidth = (it: JustifiedInput) => Math.min(total, clampAspect(it.aspect) * targetHeight);
-    rows.push({
-      height: targetHeight,
-      items: slice.map((it) => ({ id: it.id, width: Math.round(rowWidth(it)) })),
+    // Cumulative rounding, clamped so rounding up can never push the row past the width.
+    const avail = total - gap * (slice.length - 1);
+    let cum = 0;
+    let prev = 0;
+    const out = slice.map((it) => {
+      cum += clampAspect(it.aspect) * targetHeight;
+      const edge = Math.min(avail, Math.round(cum));
+      const width = edge - prev;
+      prev = edge;
+      return { id: it.id, width };
     });
+    rows.push({ height: targetHeight, items: out });
   }
   return rows;
 }

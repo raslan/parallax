@@ -11,7 +11,11 @@ interface JustifiedRowsProps<T extends JustifiedInput> {
   gap: number;
   /** Floor for a row's height; wins on narrow widths. */
   minHeight?: number;
-  /** Called when the last few rows are on screen, to load more. */
+  /**
+   * Called when the last few rows are on screen, to load more. Fires once per
+   * `items.length` (so once per loaded page); the callback's identity does not matter.
+   * If a page adds no items, it will not fire again until the length changes.
+   */
   onNearEnd?: () => void;
 }
 
@@ -48,7 +52,7 @@ export function JustifiedRows<T extends JustifiedInput>({
     const content = contentRef.current;
     if (!content || !scroller) return;
     const measure = () => {
-      setWidth(content.clientWidth);
+      setWidth(Math.floor(content.getBoundingClientRect().width));
       const next = Math.round(
         content.getBoundingClientRect().top -
           scroller.getBoundingClientRect().top +
@@ -86,9 +90,17 @@ export function JustifiedRows<T extends JustifiedInput>({
 
   const virtualRows = virtualizer.getVirtualItems();
   const lastIndex = virtualRows.length ? virtualRows[virtualRows.length - 1]!.index : -1;
+  const onNearEndRef = useRef(onNearEnd);
+  const firedFor = useRef(-1);
   useEffect(() => {
-    if (rows.length > 0 && lastIndex >= rows.length - NEAR_END_ROWS) onNearEnd?.();
-  }, [lastIndex, rows.length, onNearEnd]);
+    onNearEndRef.current = onNearEnd;
+  });
+  const near = rows.length > 0 && lastIndex >= rows.length - NEAR_END_ROWS;
+  useEffect(() => {
+    if (!near || firedFor.current === items.length) return;
+    firedFor.current = items.length;
+    onNearEndRef.current?.();
+  }, [near, items.length]);
 
   return (
     <div
