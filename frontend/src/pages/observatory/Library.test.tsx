@@ -126,6 +126,17 @@ describe("Library page", () => {
     expect(grid.className).not.toContain("flex");
   });
 
+  it("does not call a folder that holds only subfolders empty", async () => {
+    renderAt("/observatory");
+    await screen.findByRole("button", { name: /Travel/ });
+    expect(screen.queryByText("No photos or videos here")).toBeNull();
+  });
+
+  it("says a folder is empty when it holds no files and no subfolders", async () => {
+    renderAt("/observatory?path=Travel%2FEmpty%20trip");
+    expect(await screen.findByText("No photos or videos here")).toBeTruthy();
+  });
+
   it("keeps a dark scrim behind the folder hero's text", async () => {
     renderAt("/observatory?path=Travel");
     const heading = await screen.findByRole("heading", { name: "Travel" });

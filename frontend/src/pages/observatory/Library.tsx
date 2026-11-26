@@ -203,16 +203,17 @@ export function Library() {
                 />
               )}
             />
-          ) : (
+          ) : all.length > 0 ? (
             <EmptyState
               size="sm"
               icon={FolderOpen}
-              title={all.length > 0 ? "Nothing matches" : "No photos or videos here"}
-              description={
-                all.length > 0 ? "Try a different kind or clear the filters." : undefined
-              }
+              title="Nothing matches"
+              description="Try a different kind or clear the filters."
             />
-          )}
+          ) : subfolders.length === 0 ? (
+            // A folder that holds only subfolders is not empty: the cards above say what is here.
+            <EmptyState size="sm" icon={FolderOpen} title="No photos or videos here" />
+          ) : null}
         </>
       ) : v.favorites.isPending ? (
         <Skeleton role="status" aria-label="Loading" className="h-64" />
