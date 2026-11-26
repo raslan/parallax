@@ -80,7 +80,7 @@ export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
         <Link
           to="/observatory"
           aria-label="Observatory"
-          className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-2 text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))] md:px-3.5 md:pl-2.5"
+          className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-2 text-sm md:min-h-9 text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))] md:px-3.5 md:pl-2.5"
         >
           <ObservatoryMark size={18} animate />
           <span className="hidden md:inline">Observatory</span>

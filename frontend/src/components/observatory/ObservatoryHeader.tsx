@@ -64,7 +64,7 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
           onClick={onOpenSearch}
           data-ob-search-trigger
           aria-label="Search your library"
-          className="hidden min-h-11 min-w-48 items-center gap-2 rounded-full border border-border px-4 text-xs text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground md:inline-flex"
+          className="hidden min-h-9 min-w-48 items-center gap-2 rounded-full border border-border px-4 text-xs text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground md:inline-flex"
         >
           <Search className="h-4 w-4 shrink-0" />
           Search your library
@@ -72,7 +72,7 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         <Link
           to="/"
           aria-label="Parallax"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-2 text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))] md:px-3.5 md:pl-2.5"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-2 text-sm md:min-h-9 text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))] md:px-3.5 md:pl-2.5"
         >
           <ParallaxMark size={20} animate />
           <span className="hidden md:inline">Parallax</span>
