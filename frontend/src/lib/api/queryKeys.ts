@@ -10,6 +10,7 @@
  */
 
 import type { ImageCompressFormat } from "@/types/imageCompress";
+import type { ObsFolderOptions } from "@/types/observatory";
 
 export const qk = {
   // ── auth (who is signed in; drives AuthGate) ──
@@ -175,4 +176,15 @@ export const qk = {
   identifyEpisodes: (tmdbId: number) => ["identify", "episodes", tmdbId] as const,
   identifySeason: (tmdbId: number, season: number) =>
     ["identify", "episodes", tmdbId, season] as const,
+
+  // ── observatory ──
+  observatory: {
+    all: () => ["observatory"] as const,
+    folder: (path?: string, opts?: ObsFolderOptions) =>
+      path === undefined
+        ? (["observatory", "folder"] as const)
+        : (["observatory", "folder", path, opts ?? {}] as const),
+    search: (q: string) => ["observatory", "search", q] as const,
+    favorites: () => ["observatory", "favorites"] as const,
+  },
 } as const;
