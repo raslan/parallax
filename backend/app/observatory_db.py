@@ -1,0 +1,45 @@
+"""Observatory's own SQLite file (`DATA_DIR/observatory.db`), apart from the main database.
+
+It holds the user's data (favorites, folder names and covers) and a rebuildable index of the
+files under the Observatory root, so wiping the index never touches what the user chose.
+"""
+
+from sqlalchemy import inspect, text
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+from app.database import DATA_DIR
+from app.services.sqlite_common import make_sqlite_engine
+
+obs_engine = make_sqlite_engine(f"{DATA_DIR}/observatory.db")
+
+ObsSession = sessionmaker(autocommit=False, autoflush=False, bind=obs_engine)
+
+
+class ObsBase(DeclarativeBase):
+    pass
+
+
+def get_obs_db():
+    db = ObsSession()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+# (table, column, DDL) added after a table first shipped; no migration tool.
+_COLUMN_GUARDS: list[tuple[str, str, str]] = []
+
+
+def init_observatory_db(engine=None) -> None:
+    """Create the tables and add any missing columns. Safe to run on every start."""
+    from app.models import observatory  # noqa: F401
+
+    engine = engine or obs_engine
+    ObsBase.metadata.create_all(bind=engine)
+    inspector = inspect(engine)
+    with engine.begin() as conn:
+        for table, column, ddl in _COLUMN_GUARDS:
+            have = {c["name"] for c in inspector.get_columns(table)}
+            if column not in have:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))

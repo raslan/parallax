@@ -50,6 +50,7 @@ from app.api.toolbox import router as toolbox_router
 from app.auth import AuthMiddleware, auth_enabled, install_openapi_security
 from app.config import GALLERY_DL_DIR
 from app.database import SessionLocal, init_db
+from app.observatory_db import init_observatory_db
 from app.queue import start_worker
 from app.services import gpu_accel
 from app.services.auth import AuthError
@@ -277,6 +278,7 @@ def safe_static_file(static_dir: str, full_path: str) -> str | None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    init_observatory_db()
     _boot_auth()
     gpu_accel.apply_env()  # before any worker is spawned
     os.makedirs(GALLERY_DL_DIR, exist_ok=True)
