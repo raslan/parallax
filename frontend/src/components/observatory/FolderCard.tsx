@@ -35,7 +35,7 @@ export function FolderCard({
       type="button"
       onClick={() => onOpen(folder.relPath)}
       style={style}
-      className="group relative block aspect-4/3 w-full animate-ob-rise stagger overflow-hidden rounded-(--ob-radius-card) text-left ob-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative block aspect-4/3 w-full animate-ob-rise stagger overflow-hidden rounded-(--ob-radius-card) text-left ob-lift focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       {src && <Thumb src={src} aspect={4 / 3} />}
       <span

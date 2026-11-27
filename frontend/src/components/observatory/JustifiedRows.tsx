@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { useScrollMargin } from "@/hooks/useScrollMargin";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { layoutRows, type JustifiedInput } from "@/lib/justifiedRows";
 
@@ -12,17 +13,9 @@ interface JustifiedRowsProps<T extends JustifiedInput> {
   gap: number;
   /** Floor for a row's height; wins on narrow widths. */
   minHeight?: number;
-  /**
-   * Called when the last few rows are on screen, to load more. Fires once per
-   * `items.length` (so once per loaded page); the callback's identity does not matter.
-   * If a page adds no items, it will not fire again until the length changes.
-   */
-  onNearEnd?: () => void;
   /** Scroll the row holding this item id into the middle of the view, once per value. */
   scrollToId?: string | null;
 }
-
-const NEAR_END_ROWS = 3;
 
 /**
  * Justified rows virtualised by row against the layout's scroller. Reflow (a width
@@ -34,13 +27,12 @@ export function JustifiedRows<T extends JustifiedInput>({
   rowHeight,
   gap,
   minHeight,
-  onNearEnd,
   scrollToId,
 }: JustifiedRowsProps<T>) {
   const [scroller, scrollParentRef] = useScrollParent();
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
-  const [scrollMargin, setScrollMargin] = useState(0);
+  const scrollMargin = useScrollMargin(contentRef, scroller);
 
   const setRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -50,24 +42,14 @@ export function JustifiedRows<T extends JustifiedInput>({
     [scrollParentRef],
   );
 
-  // Width of the container, and its distance from the top of the scroller's content
-  // (content above can change height, so re-measure when the scroller resizes).
+  // Width of the container; every row is re-fitted when it changes.
   useLayoutEffect(() => {
     const content = contentRef.current;
-    if (!content || !scroller) return;
-    const measure = () => {
-      setWidth(Math.floor(content.getBoundingClientRect().width));
-      const next = Math.round(
-        content.getBoundingClientRect().top -
-          scroller.getBoundingClientRect().top +
-          scroller.scrollTop,
-      );
-      setScrollMargin((prev) => (prev === next ? prev : next));
-    };
+    if (!content) return;
+    const measure = () => setWidth(Math.floor(content.getBoundingClientRect().width));
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(content);
-    ro.observe(scroller);
     return () => ro.disconnect();
   }, [scroller]);
 
@@ -111,27 +93,6 @@ export function JustifiedRows<T extends JustifiedInput>({
   }, [scrollToId, rows]);
 
   const virtualRows = virtualizer.getVirtualItems();
-  const lastIndex = virtualRows.length ? virtualRows[virtualRows.length - 1]!.index : -1;
-  const onNearEndRef = useRef(onNearEnd);
-  const firedFor = useRef(-1);
-  useEffect(() => {
-    onNearEndRef.current = onNearEnd;
-  });
-  const near = rows.length > 0 && lastIndex >= rows.length - NEAR_END_ROWS;
-  // A shrunk or replaced list (new filter) is a fresh list: forget what was fired for.
-  const prevList = useRef({ length: 0, first: items[0]?.id });
-  const first = items[0]?.id;
-  useEffect(() => {
-    if (items.length < prevList.current.length || first !== prevList.current.first) {
-      firedFor.current = -1;
-    }
-    prevList.current = { length: items.length, first };
-  }, [items.length, first]);
-  useEffect(() => {
-    if (!near || firedFor.current === items.length) return;
-    firedFor.current = items.length;
-    onNearEndRef.current?.();
-  }, [near, items.length, first]);
 
   return (
     <div

@@ -10,6 +10,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { FavoriteStar } from "@/components/observatory/FavoriteStar";
 import { Filmstrip } from "@/components/observatory/Filmstrip";
 import { LivePhoto, LiveToggle } from "@/components/observatory/LivePhoto";
@@ -31,7 +32,6 @@ const SWIPE_PX = 50;
 // `[data-ob-player]` wraps the video player: Video.js 10's skin carries no `.video-js` class.
 const OWN_KEYS = "input, [role='slider'], video, [data-ob-player]";
 const OWN_TOUCH = "[role='slider'], input, [data-ob-player]";
-const FOCUSABLE = "button:not(:disabled), [href], input, [tabindex]:not([tabindex='-1'])";
 
 const spinner = (
   <div className="flex justify-center py-24">
@@ -220,28 +220,11 @@ function ViewerBody({
     [close],
   );
 
+  useFocusTrap(dialog, { onEscape: close });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-      if (e.key === "Tab" && dialog.current) {
-        const items = [...dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
-        const first = items[0];
-        const last = items[items.length - 1];
-        const active = document.activeElement;
-        if (first && last) {
-          if (e.shiftKey && (active === first || active === dialog.current)) {
-            e.preventDefault();
-            last.focus();
-          } else if (!e.shiftKey && active === last) {
-            e.preventDefault();
-            first.focus();
-          } else if (!dialog.current.contains(active)) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
-        return;
-      }
+      if (e.key === "Escape" || e.key === "Tab") return;
       const t = e.target;
       if (t instanceof HTMLElement && t.closest(OWN_KEYS)) return;
       if (e.key === "ArrowLeft") go(index - 1);
@@ -252,7 +235,7 @@ function ViewerBody({
   }, [close, go, index]);
 
   const arrow =
-    "absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-opacity hover:bg-black/70 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:opacity-100";
+    "absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-opacity hover:bg-black/70 disabled:opacity-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring touch:opacity-100";
 
   return (
     <div
@@ -261,7 +244,7 @@ function ViewerBody({
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 outline-none"
+      className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 outline-hidden"
       onClick={onBackdropClick}
       onMouseDown={(e) => {
         press.current = { x: e.clientX, y: e.clientY };
@@ -309,7 +292,7 @@ function ViewerBody({
             type="button"
             onClick={close}
             aria-label="Close viewer"
-            className="text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="text-white/70 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-5 w-5" />
           </button>

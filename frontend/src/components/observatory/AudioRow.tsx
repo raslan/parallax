@@ -51,7 +51,7 @@ export const AudioRow = memo(function AudioRow({
         aria-disabled={entry.missing || undefined}
         onClick={entry.missing ? undefined : () => onPlay(entry)}
         className={cn(
-          "group flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "group flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
           entry.missing && "cursor-not-allowed",
         )}
       >
@@ -74,7 +74,7 @@ export const AudioRow = memo(function AudioRow({
             type="button"
             aria-label={`Open folder ${folder.label}`}
             onClick={folder.onOpen}
-            className="flex max-w-32 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100"
+            className="flex max-w-32 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100"
           >
             <Folder className="size-3 shrink-0" aria-hidden />
             <span className="truncate">{folder.label}</span>

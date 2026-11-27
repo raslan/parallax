@@ -209,7 +209,7 @@ export function Waveform({
       className={cn(
         "relative h-8 touch-none select-none overflow-hidden rounded-md text-foreground/30",
         onSeek &&
-          "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >

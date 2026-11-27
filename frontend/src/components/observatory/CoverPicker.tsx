@@ -95,7 +95,7 @@ function CoverGrid({
             onClick={() => onPick(e.relPath)}
             style={{ background: tintFor(e.relPath) }}
             className={cn(
-              "aspect-4/3 overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "aspect-4/3 overflow-hidden rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
               cover === e.relPath && "ring-2 ring-primary",
             )}
           >

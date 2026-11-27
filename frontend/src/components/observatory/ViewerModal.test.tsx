@@ -13,6 +13,9 @@ vi.mock("@/components/VideoJsPlayer", () => ({
   ),
 }));
 
+// These tests are about navigation and focus, not Live Photos (LivePhoto.test.tsx covers those).
+vi.mock("@/hooks/observatory/useLiveClip", () => ({ useLiveClip: () => null }));
+
 import { ViewerModal } from "./ViewerModal";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 

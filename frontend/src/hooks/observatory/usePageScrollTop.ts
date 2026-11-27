@@ -6,7 +6,7 @@ import { useScrollParent } from "@/hooks/useScrollParent";
  * or the root remounts after a loading state, the page's scroller jumps back to the top, so a
  * long virtualised list never lands mid-way.
  */
-export function useScrollTopOnChange(key: string) {
+export function usePageScrollTop(key: string) {
   const [scroller, ref] = useScrollParent();
   useEffect(() => {
     scroller?.scrollTo?.({ top: 0 });

@@ -8,7 +8,7 @@ import { AudioFolderRow } from "@/components/observatory/AudioFolderRow";
 import { AudioRow } from "@/components/observatory/AudioRow";
 import { FilterSheet } from "@/components/observatory/FilterSheet";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
-import { VirtualList } from "@/components/observatory/VirtualList";
+import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useScrollParent } from "@/hooks/useScrollParent";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
 import { useAudioView } from "@/hooks/observatory/useAudioView";
 import { useFolderAlias } from "@/hooks/observatory/useFolderAlias";
@@ -25,7 +26,7 @@ import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { countParts } from "@/lib/observatoryCounts";
 import { audioFields } from "@/lib/observatoryFields";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
-import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
+import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ObsEntry, ObsFolder } from "@/types/observatory";
 
@@ -133,31 +134,37 @@ function AudioList({
     ],
     [subfolders, entries],
   );
+  const [scroller, scrollParentRef] = useScrollParent();
   return (
-    <VirtualList
-      items={rows}
-      rowHeight={ROW_HEIGHT}
-      scrollToId={focusId === null ? null : `f:${focusId}`}
-      renderItem={(row) =>
-        "folder" in row ? (
-          <AudioFolderRow folder={row.folder} onOpen={onOpenFolder} />
-        ) : (
-          <PlayableRow
-            entry={row.entry}
-            list={entries}
-            highlighted={row.entry.relPath === focusId}
-            folderLabel={folders && folderLabel(parentOf(row.entry.relPath), folders)}
-            onOpenFolder={onOpenFolder}
-          />
-        )
-      }
-    />
+    <div ref={scrollParentRef}>
+      <VirtualizedGrid
+        mode="list"
+        items={rows}
+        getKey={(row) => row.id}
+        itemHeight={ROW_HEIGHT}
+        scrollElement={scroller}
+        scrollToKey={focusId === null ? null : `f:${focusId}`}
+        renderItem={(row) =>
+          "folder" in row ? (
+            <AudioFolderRow folder={row.folder} onOpen={onOpenFolder} />
+          ) : (
+            <PlayableRow
+              entry={row.entry}
+              list={entries}
+              highlighted={row.entry.relPath === focusId}
+              folderLabel={folders && folderLabel(parentOf(row.entry.relPath), folders)}
+              onOpenFolder={onOpenFolder}
+            />
+          )
+        }
+      />
+    </div>
   );
 }
 
 export function Audio() {
   const v = useAudioView();
-  const topRef = useScrollTopOnChange(v.path);
+  const topRef = usePageScrollTop(v.path);
   const { root, folder } = v;
   const setAlias = useFolderAlias();
   const [aliasOpen, setAliasOpen] = useState(false);
@@ -226,7 +233,7 @@ export function Audio() {
               <span key={c.relPath} className="flex gap-1">
                 <button
                   type="button"
-                  className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-sm hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => v.openFolder(c.relPath)}
                 >
                   {c.name}
@@ -243,7 +250,7 @@ export function Audio() {
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Folder options"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>

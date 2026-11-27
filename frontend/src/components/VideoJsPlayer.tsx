@@ -56,7 +56,10 @@ export default function VideoJsPlayer({
   ));
   // A removed <video> keeps playing its audio while the browser still references it (an HLS
   // engine does), so skipping between rows layered one video's sound on the last one's.
-  // Stop and release the media element when the wrapper leaves the page.
+  // Stop and release the media element when the wrapper leaves the page. React's development
+  // StrictMode detaches and re-attaches the ref on the same, still mounted element; releasing
+  // it then would strip a `src` React never sets again and leave the spinner up for good, so the
+  // release waits a microtask and only happens if the wrapper really is gone.
   const wrapper = useRef<HTMLDivElement | null>(null);
   const attach = useCallback((el: HTMLDivElement | null) => {
     if (el) {
@@ -66,10 +69,13 @@ export default function VideoJsPlayer({
     }
     const gone = wrapper.current;
     wrapper.current = null;
-    gone?.querySelectorAll<HTMLMediaElement>("video, audio").forEach((m) => {
-      m.pause();
-      m.removeAttribute("src");
-      m.load();
+    queueMicrotask(() => {
+      if (!gone || wrapper.current === gone || gone.isConnected) return;
+      gone.querySelectorAll<HTMLMediaElement>("video, audio").forEach((m) => {
+        m.pause();
+        m.removeAttribute("src");
+        m.load();
+      });
     });
   }, []);
   return (

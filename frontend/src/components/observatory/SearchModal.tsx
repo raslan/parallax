@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { Folder, Pause, Play, Search, X } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
@@ -16,7 +17,6 @@ import { cn } from "@/lib/utils";
 import type { ObsEntry, ObsKind, ObsSearchResult } from "@/types/observatory";
 
 const GROUP_CAP = 60;
-const FOCUSABLE = "button:not(:disabled), [href], input, [tabindex]:not([tabindex='-1'])";
 
 type Filter = "all" | ObsKind;
 const FILTERS: { id: Filter; label: string }[] = [
@@ -50,7 +50,7 @@ function PathLinks({
           <Link
             to={folderHref(parts.slice(0, i + 1).join("/"), audio)}
             onClick={onNavigate}
-            className="truncate rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="truncate rounded-sm underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             {part}
           </Link>
@@ -75,7 +75,7 @@ function GoToFile({
       aria-label={`Go to file ${entry.name}`}
       onClick={() => onGo(entry)}
       className={cn(
-        "rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
@@ -89,7 +89,7 @@ function ShowAll({ count, onClick }: { count: number; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="rounded-(--ob-radius-pill) border border-border px-4 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="rounded-(--ob-radius-pill) border border-border px-4 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       Show all {count}
     </button>
@@ -186,34 +186,8 @@ export function SearchModal({
     };
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // The viewer on top owns Escape and Tab while it is open.
-      if (viewerOpen) return;
-      if (e.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab" || !dialog.current) return;
-      const items = [...dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const first = items[0];
-      const last = items[items.length - 1];
-      const active = document.activeElement;
-      if (!first || !last) return;
-      if (e.shiftKey && (active === first || active === dialog.current)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      } else if (!dialog.current.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, viewerOpen]);
+  // The viewer on top owns Escape and Tab while it is open.
+  useFocusTrap(dialog, { onEscape: onClose, enabled: !viewerOpen });
 
   const open = (e: ObsEntry) => setOpenPath(e.relPath);
   const hasAny =
@@ -230,7 +204,7 @@ export function SearchModal({
       role="dialog"
       aria-modal="true"
       aria-label="Search"
-      className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center bg-black/70 p-0 outline-none sm:p-6"
+      className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center bg-black/70 p-0 outline-hidden sm:p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -251,7 +225,7 @@ export function SearchModal({
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-5 w-5" />
           </button>
@@ -291,7 +265,7 @@ export function SearchModal({
                         key={f.relPath}
                         to={folderHref(f.relPath)}
                         onClick={onClose}
-                        className="inline-flex min-h-9 items-center gap-2 rounded-(--ob-radius-pill) border border-border px-3 text-sm hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex min-h-9 items-center gap-2 rounded-(--ob-radius-pill) border border-border px-3 text-sm hover:bg-foreground/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <Folder className="h-4 w-4 text-muted-foreground" aria-hidden />
                         {f.alias ?? f.name}
@@ -383,7 +357,7 @@ export function SearchModal({
                             }
                             style={{ background: tintFor(e.relPath) }}
                             className={cn(
-                              "flex size-12 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "flex size-12 shrink-0 items-center justify-center rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                               e.missing && "cursor-not-allowed",
                             )}
                           >

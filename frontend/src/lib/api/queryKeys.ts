@@ -192,5 +192,7 @@ export const qk = {
     favorites: (rootId?: number) => ["observatory", "favorites", rootId] as const,
     favoriteFolders: (rootId?: number) => ["observatory", "favoriteFolders", rootId] as const,
     peaks: (relPath: string, rootId?: number) => ["observatory", "peaks", relPath, rootId] as const,
+    liveClip: (relPath: string, rootId?: number) =>
+      ["observatory", "liveClip", relPath, rootId] as const,
   },
 } as const;

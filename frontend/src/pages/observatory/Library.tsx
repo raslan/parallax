@@ -22,7 +22,7 @@ import { useFolderAlias } from "@/hooks/observatory/useFolderAlias";
 import { useFolderCover } from "@/hooks/observatory/useFolderCover";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { useLibraryView } from "@/hooks/observatory/useLibraryView";
-import { useScrollTopOnChange } from "@/hooks/observatory/useScrollTopOnChange";
+import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
 import { useViewer } from "@/hooks/observatory/useViewer";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
@@ -46,7 +46,7 @@ const toRows = (list: ObsEntry[]) =>
 
 export function Library() {
   const v = useLibraryView();
-  const topRef = useScrollTopOnChange(v.path);
+  const topRef = usePageScrollTop(v.path);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const desktop = useMediaQuery("(min-width: 768px)");
   const [aliasOpen, setAliasOpen] = useState(false);

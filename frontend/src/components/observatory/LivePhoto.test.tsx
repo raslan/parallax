@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, fireEvent, act, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ObsEntry } from "@/types/observatory";
 import { observatoryApi } from "@/lib/api/observatory";
 
@@ -32,8 +33,11 @@ const photo = (over: Partial<ObsEntry> = {}): ObsEntry => ({
 const live = photo({ liveClip: "trip/a.MOV", liveChecked: true });
 
 function open(entry: ObsEntry) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <ViewerModal entries={[entry]} index={0} onIndexChange={() => {}} onClose={() => {}} />,
+    <QueryClientProvider client={client}>
+      <ViewerModal entries={[entry]} index={0} onIndexChange={() => {}} onClose={() => {}} />
+    </QueryClientProvider>,
   );
 }
 
@@ -140,10 +144,10 @@ describe("Live Photos", () => {
       return null;
     }
     render(
-      <>
+      <QueryClientProvider client={new QueryClient()}>
         <Audio />
         <ViewerModal entries={[live]} index={0} onIndexChange={() => {}} onClose={() => {}} />
-      </>,
+      </QueryClientProvider>,
     );
     expect(pauseAudio).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Play Live Photo" }));

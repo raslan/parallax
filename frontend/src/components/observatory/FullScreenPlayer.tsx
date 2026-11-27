@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, type RefObject } from "react";
 import { X } from "lucide-react";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { flipFrom } from "@/lib/flip";
 import { formatDuration } from "@/lib/format";
 import { isPlayPauseKey } from "@/lib/audio/keys";
@@ -12,7 +13,6 @@ import { Waveform } from "./Waveform";
 
 const OPEN_MS = 260;
 const CLOSE_MS = 200;
-const FOCUSABLE = "button:not(:disabled), input, [tabindex='0']";
 
 const time = (s: number) => (s > 0 ? formatDuration(s) : "0:00");
 
@@ -59,34 +59,7 @@ export function FullScreenPlayer({
     else onClose();
   }, [fromRect, onClose]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        close();
-        return;
-      }
-      if (e.key !== "Tab" || !dialog.current) return;
-      const items = [...dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const first = items[0];
-      const last = items[items.length - 1];
-      const active = document.activeElement;
-      if (!first || !last) return;
-      if (e.shiftKey && (active === first || active === dialog.current)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      } else if (!dialog.current.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [close]);
+  useFocusTrap(dialog, { onEscape: close });
 
   return (
     <div

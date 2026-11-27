@@ -55,67 +55,6 @@ describe("JustifiedRows", () => {
     expect(screen.queryByText("i6999")).toBeNull();
   });
 
-  it("fires onNearEnd once per items.length, whatever the callback identity", () => {
-    const calls = vi.fn();
-    const ui = (n: number) => (
-      <div style={{ overflowY: "auto" }}>
-        <JustifiedRows
-          items={items.slice(0, n)}
-          rowHeight={200}
-          gap={8}
-          renderItem={() => <span />}
-          onNearEnd={() => calls()}
-        />
-      </div>
-    );
-    const { rerender } = render(ui(20));
-    expect(calls).toHaveBeenCalledTimes(1);
-    rerender(ui(20));
-    rerender(ui(20));
-    expect(calls).toHaveBeenCalledTimes(1);
-    rerender(ui(40));
-    expect(calls).toHaveBeenCalledTimes(2);
-  });
-
-  it("fires again after the list is emptied and refilled at the same length", () => {
-    const calls = vi.fn();
-    const ui = (list: typeof items) => (
-      <div style={{ overflowY: "auto" }}>
-        <JustifiedRows
-          items={list}
-          rowHeight={200}
-          gap={8}
-          renderItem={() => <span />}
-          onNearEnd={calls}
-        />
-      </div>
-    );
-    const { rerender } = render(ui(items.slice(0, 20)));
-    expect(calls).toHaveBeenCalledTimes(1);
-    rerender(ui([]));
-    rerender(ui(items.slice(100, 120)));
-    expect(calls).toHaveBeenCalledTimes(2);
-  });
-
-  it("fires again on a direct same-length list swap", () => {
-    const calls = vi.fn();
-    const ui = (list: typeof items) => (
-      <div style={{ overflowY: "auto" }}>
-        <JustifiedRows
-          items={list}
-          rowHeight={200}
-          gap={8}
-          renderItem={() => <span />}
-          onNearEnd={calls}
-        />
-      </div>
-    );
-    const { rerender } = render(ui(items.slice(0, 20)));
-    expect(calls).toHaveBeenCalledTimes(1);
-    rerender(ui(items.slice(100, 120)));
-    expect(calls).toHaveBeenCalledTimes(2);
-  });
-
   it("renders nothing for no items", () => {
     render(
       <div style={{ overflowY: "auto" }}>

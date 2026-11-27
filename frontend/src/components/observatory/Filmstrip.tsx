@@ -39,7 +39,7 @@ export function Filmstrip({
             aria-current={at === index || undefined}
             onClick={() => onSelect(at)}
             className={cn(
-              "group flex w-16 shrink-0 flex-col gap-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "group flex w-16 shrink-0 flex-col gap-1 rounded-md text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
               at === index ? "opacity-100" : "opacity-80 hover:opacity-100",
             )}
           >
