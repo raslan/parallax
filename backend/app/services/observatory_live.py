@@ -177,11 +177,15 @@ def refresh_root(db: Session, root_id: int, should_cancel: Callable[[], bool]) -
     owner = aliased(ObsEntry)
     orphaned = db.scalars(
         select(ObsEntry.rel_path)
-        .join(
+        .outerjoin(
             owner,
             (owner.root_id == ObsEntry.root_id) & (owner.rel_path == ObsEntry.live_of),
         )
-        .where(ObsEntry.root_id == root_id, owner.missing.is_(True))
+        .where(
+            ObsEntry.root_id == root_id,
+            ObsEntry.live_of.is_not(None),
+            (owner.rel_path.is_(None)) | owner.missing.is_(True),
+        )
     ).all()
     for clip in orphaned:
         _relink(db, root_id, clip)
@@ -197,13 +201,27 @@ def refresh_root(db: Session, root_id: int, should_cancel: Callable[[], bool]) -
             )
         )
     }
-    gone = set(
+    referenced = set(
         db.scalars(
-            select(ObsEntry.rel_path).where(
-                ObsEntry.root_id == root_id, ObsEntry.kind == "video", ObsEntry.missing.is_(True)
-            )
+            select(ObsEntry.live_clip)
+            .where(ObsEntry.root_id == root_id, ObsEntry.live_clip.is_not(None))
+            .distinct()
         )
     )
+    present: set[str] = set()
+    ref_list = sorted(referenced)
+    for start in range(0, len(ref_list), 500):
+        present.update(
+            db.scalars(
+                select(ObsEntry.rel_path).where(
+                    ObsEntry.root_id == root_id,
+                    ObsEntry.kind == "video",
+                    ObsEntry.missing.is_(False),
+                    ObsEntry.rel_path.in_(ref_list[start : start + 500]),
+                )
+            )
+        )
+    gone = referenced - present  # a clip that was deleted (or flagged missing before)
     unpaired: dict[str, str] = {}
     todo: list[Photo] = []
     for rel, folder, name, size, mtime, disk_rel, clip, cached_sig in db.execute(

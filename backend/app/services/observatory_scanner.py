@@ -1,9 +1,11 @@
 """Observatory's scanner: walks the root and keeps the `obs_entry` index true to it.
 
 Read-only on the media root. Keys are written exactly as `normalize_rel` writes user-data keys
-(NFC, "/" separators, "" for the root folder) so favorites match. A file that vanishes is flagged
-`missing`, never deleted, and an unreachable or suspiciously empty root changes nothing at all
-(an unmounted NAS looks exactly like "every file was deleted").
+(NFC, "/" separators, "" for the root folder) so favorites match. A file that vanishes has its row
+(and waveform peaks) deleted, so a renamed folder does not linger; favorites, names and covers
+live in their own tables and survive. An unreachable or suspiciously empty root changes nothing
+at all (an unmounted NAS looks exactly like "every file was deleted"), and nothing under an
+unreadable folder is touched.
 """
 
 import logging
@@ -14,10 +16,10 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from PIL import Image
-from sqlalchemy import select, update
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models.observatory import ObsEntry, ObsRoot
+from app.models.observatory import ObsEntry, ObsPeaks, ObsRoot
 from app.services import audio_scanner, scanner
 from app.services.image_exif import read_exif
 from app.services.image_formats import displayed_size
@@ -52,7 +54,7 @@ class EntryRecord:
 class ScanResult:
     added: int = 0
     updated: int = 0
-    missing: int = 0
+    removed: int = 0
     status: Literal["ok", "unavailable"] = "ok"
     # Files left out: a name that cannot be a key (backslash, control character) or a second
     # file whose NFC key an earlier file already took.
@@ -280,10 +282,8 @@ def scan_root(
     seen = {i.rel for i in walk.items}
     gone = [
         rel
-        for rel, (_, _, is_missing, _) in existing.items()
-        if rel not in seen
-        and not is_missing
-        and not any(rel.startswith(f"{d}/") for d in walk.unreadable)
+        for rel in existing
+        if rel not in seen and not any(rel.startswith(f"{d}/") for d in walk.unreadable)
     ]
     for start in range(0, len(gone), 500):
         if should_cancel() or not is_live(db, root_id):
@@ -291,12 +291,13 @@ def scan_root(
             return result
         chunk = gone[start : start + 500]
         db.execute(
-            update(ObsEntry)
-            .where(ObsEntry.root_id == root_id, ObsEntry.rel_path.in_(chunk))
-            .values(missing=True)
+            delete(ObsEntry).where(ObsEntry.root_id == root_id, ObsEntry.rel_path.in_(chunk))
+        )
+        db.execute(
+            delete(ObsPeaks).where(ObsPeaks.root_id == root_id, ObsPeaks.rel_path.in_(chunk))
         )
         db.commit()
-        result.missing += len(chunk)
+        result.removed += len(chunk)
     return result
 
 

@@ -84,7 +84,7 @@ def test_new_files_are_inserted_with_their_metadata(obs_db, tmp_path, probes, au
 
     res = _scan(root, obs_db, NEVER)
 
-    assert (res.added, res.updated, res.missing, res.status) == (3, 0, 0, "ok")
+    assert (res.added, res.updated, res.removed, res.status) == (3, 0, 0, "ok")
     rows = _rows(obs_db)
     assert set(rows) == {"trips/clip.mp4", "audio/talk.mp3", "trips/pic.jpg"}
     clip = rows["trips/clip.mp4"]
@@ -120,7 +120,7 @@ def test_changed_mtime_updates_and_unchanged_is_not_reprobed(obs_db, tmp_path, p
     assert row.duration == 99.0 and row.mtime == 1_000_000
 
 
-def test_deleted_file_is_flagged_missing_not_deleted_and_returns(obs_db, tmp_path):
+def test_a_deleted_file_loses_its_row_and_a_returning_one_is_new(obs_db, tmp_path):
     root = str(tmp_path)
     keep = _write(root, "keep.mp4")
     gone = _write(root, "gone.mp4")
@@ -128,17 +128,16 @@ def test_deleted_file_is_flagged_missing_not_deleted_and_returns(obs_db, tmp_pat
 
     os.remove(gone)
     res = _scan(root, obs_db, NEVER)
-    assert (res.added, res.updated, res.missing, res.status) == (0, 0, 1, "ok")
-    rows = _rows(obs_db)
-    assert rows["gone.mp4"].missing is True and rows["keep.mp4"].missing is False
+    assert (res.added, res.updated, res.removed, res.status) == (0, 0, 1, "ok")
+    assert set(_rows(obs_db)) == {"keep.mp4"}
     assert os.path.exists(keep)
 
     # Scanning again does not count it twice.
-    assert _scan(root, obs_db, NEVER).missing == 0
+    assert _scan(root, obs_db, NEVER).removed == 0
 
     _write(root, "gone.mp4")
     res = _scan(root, obs_db, NEVER)
-    assert res.updated == 1 and _rows(obs_db)["gone.mp4"].missing is False
+    assert res.added == 1 and not _rows(obs_db)["gone.mp4"].missing
 
 
 def test_a_root_that_does_not_exist_is_unavailable_and_changes_nothing(obs_db, tmp_path):
@@ -152,7 +151,7 @@ def test_a_root_that_does_not_exist_is_unavailable_and_changes_nothing(obs_db, t
     os.rmdir(root)
     res = _scan(root, obs_db, NEVER)
 
-    assert res.status == "unavailable" and (res.added, res.updated, res.missing) == (0, 0, 0)
+    assert res.status == "unavailable" and (res.added, res.updated, res.removed) == (0, 0, 0)
     assert {k: (v.missing, v.mtime) for k, v in _rows(obs_db).items()} == before
 
 
@@ -174,13 +173,13 @@ def test_an_empty_root_with_a_populated_catalogue_is_unavailable(obs_db, tmp_pat
 
     res = _scan(root, obs_db, NEVER)
 
-    assert res.status == "unavailable" and res.missing == 0
+    assert res.status == "unavailable" and res.removed == 0
     assert [e.missing for e in obs_db.query(ObsEntry)] == [False, False]
 
 
 def test_an_empty_root_with_an_empty_catalogue_is_just_ok(obs_db, tmp_path):
     res = _scan(str(tmp_path), obs_db, NEVER)
-    assert (res.status, res.added, res.missing) == ("ok", 0, 0)
+    assert (res.status, res.added, res.removed) == ("ok", 0, 0)
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file permissions")
@@ -194,7 +193,7 @@ def test_an_unreadable_subfolder_does_not_flag_its_files_missing(obs_db, tmp_pat
         res = _scan(root, obs_db, NEVER)
     finally:
         os.chmod(os.path.join(root, "locked"), 0o755)
-    assert res.status == "ok" and res.missing == 0
+    assert res.status == "ok" and res.removed == 0
     assert all(not e.missing for e in obs_db.query(ObsEntry))
 
 
@@ -350,7 +349,7 @@ def test_a_cancelled_scan_flags_nothing_missing(obs_db, tmp_path):
     _scan(root, obs_db, NEVER)
     os.remove(gone)
     res = _scan(root, obs_db, lambda: True)
-    assert res.cancelled and res.missing == 0
+    assert res.cancelled and res.removed == 0
     assert all(not e.missing for e in obs_db.query(ObsEntry))
 
 
@@ -565,7 +564,7 @@ def test_an_unreadable_nfd_folder_does_not_flag_its_files_missing(obs_db, tmp_pa
         res = _scan(root, obs_db, NEVER)
     finally:
         os.chmod(os.path.join(root, nfd), 0o755)
-    assert res.status == "ok" and res.missing == 0
+    assert res.status == "ok" and res.removed == 0
 
 
 def test_a_root_whose_path_moved_since_the_job_was_queued_is_refused(job_env, obs_db, tmp_path):
@@ -643,7 +642,7 @@ def test_reset_with_a_new_path_lets_the_next_scan_proceed(obs_db, tmp_path):
     assert obs_db.get(ObsRoot, rid).path == os.path.realpath(new)
     assert obs_db.get(ObsRoot, rid).name == "new"  # the default label followed the folder
     res = sc.scan_root(rid, obs_db, NEVER)
-    assert (res.status, res.added, res.missing) == ("ok", 2, 0)
+    assert (res.status, res.added, res.removed) == ("ok", 2, 0)
     assert not any(e.missing for e in obs_db.query(ObsEntry))
     assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["a.mp4"]
     assert [a.name for a in obs_db.query(ObsFolderAlias)] == ["Home"]
@@ -666,12 +665,11 @@ def test_scanning_one_root_never_touches_another(obs_db, tmp_path):
     _write(a, "new_a.jpg")
     res = _scan(a, obs_db, NEVER)
 
-    assert (res.added, res.missing) == (1, 1)
+    assert (res.added, res.removed) == (1, 1)
     assert {k: (v.mtime, v.missing, v.size) for k, v in _rows(obs_db, b).items()} == rows_b
-    assert set(_rows(obs_db, a)) == {"2023/Japan/x.jpg", "only_a.jpg", "new_a.jpg"}
-    assert _rows(obs_db, a)["2023/Japan/x.jpg"].missing is True
+    assert set(_rows(obs_db, a)) == {"only_a.jpg", "new_a.jpg"}
     assert _rows(obs_db, b)["2023/Japan/x.jpg"].missing is False
-    assert obs_db.query(ObsEntry).count() == 4  # the same relative path twice, one per root
+    assert obs_db.query(ObsEntry).count() == 3
 
 
 def test_an_unavailable_root_does_not_disturb_the_other_roots(obs_db, tmp_path):
@@ -859,3 +857,31 @@ def test_the_scan_stops_writing_once_its_library_is_flagged_removed(obs_db, tmp_
     res = sc.scan_root(rid, obs_db, cancel)
     assert res.cancelled
     assert obs_db.query(ObsEntry).filter_by(root_id=rid).count() == sc.BATCH_SIZE
+
+
+def test_a_renamed_folder_leaves_no_trace_but_its_user_data(obs_db, tmp_path):
+    root = str(tmp_path)
+    _write(root, "Old/a.jpg")
+    _write(root, "Old/deep/b.jpg")
+    _write(root, "stay/c.jpg")
+    _scan(root, obs_db, NEVER)
+    rid = _rid(obs_db, root)
+    ud.set_favorite(obs_db, rid, "Old/a.jpg", True)
+    os.rename(os.path.join(root, "Old"), os.path.join(root, "New"))
+    res = _scan(root, obs_db, NEVER)
+
+    assert (res.added, res.removed) == (2, 2)
+    assert set(_rows(obs_db)) == {"New/a.jpg", "New/deep/b.jpg", "stay/c.jpg"}
+    assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["Old/a.jpg"]
+
+
+def test_rows_flagged_missing_by_an_older_scan_are_cleared(obs_db, tmp_path):
+    root = str(tmp_path)
+    _write(root, "a.jpg")
+    _scan(root, obs_db, NEVER)
+    obs_db.query(ObsEntry).update({"missing": True})
+    obs_db.commit()
+    os.remove(os.path.join(root, "a.jpg"))
+    _write(root, "b.jpg")
+    assert _scan(root, obs_db, NEVER).removed == 1
+    assert set(_rows(obs_db)) == {"b.jpg"}

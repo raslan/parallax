@@ -750,12 +750,13 @@ def test_user_data_survives_a_rescan(obs, tmp_path):
 
     sc.scan_root(rid, obs.db, NEVER)
     (root / "sub" / "p.jpg").unlink()
-    sc.scan_root(rid, obs.db, NEVER)  # the file is gone: flagged missing, not forgotten
+    sc.scan_root(rid, obs.db, NEVER)  # the file and its folder are gone; the user's data stays
 
     favs = obs.get("/api/observatory/favorites").json()
     assert [(e["relPath"], e["missing"]) for e in favs] == [("sub/p.jpg", True)]
-    v = obs.get("/api/observatory/folder", params={"path": "sub"}).json()
-    assert v["folder"]["alias"] == "Mine" and v["folder"]["cover"] == "sub/p.jpg"
+    assert obs.get("/api/observatory/folder", params={"path": "sub"}).status_code == 404
+    assert [a.name for a in obs.db.query(ObsFolderAlias)] == ["Mine"]
+    assert obs.db.query(ObsFolderCover).count() == 1
 
 
 # --- aliases ------------------------------------------------------------------------------

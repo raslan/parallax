@@ -279,6 +279,18 @@ def test_a_clip_whose_photo_is_missing_is_listed_again(obs, obs_db, tmp_path, ex
     assert "IMG_1.MOV" in names
 
 
+def test_a_deleted_clip_leaves_its_photo_unpaired(obs, obs_db, tmp_path, exif):
+    root = _pair(tmp_path, exif)
+    rid = _scan(obs_db, root)
+    _post(obs, ["trip/IMG_1.jpg"])
+    os.remove(os.path.join(root, "trip", "IMG_1.MOV"))
+    sc.scan_root(rid, obs_db, NEVER)
+    live.refresh_root(obs_db, rid, NEVER)
+    obs_db.expire_all()
+    assert obs_db.get(ObsEntry, (rid, "trip/IMG_1.jpg")).live_clip is None
+    assert obs_db.get(ObsEntry, (rid, "trip/IMG_1.MOV")) is None
+
+
 def test_the_scan_job_runs_the_pairing(fs_db, obs_db, tmp_path, exif, monkeypatch):
     from tests.test_observatory_scanner import _Keep, _new_job
 
