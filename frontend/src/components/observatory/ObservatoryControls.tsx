@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { GRID_SIZES, type GridSize } from "@/lib/observatoryGrid";
 import { SORT_OPTIONS } from "@/lib/observatorySort";
 import type {
   FavoritesLayout,
@@ -38,6 +39,8 @@ export function ObservatoryControls({
   onSortDir,
   filterCount,
   onOpenFilters,
+  gridSize,
+  onGridSize,
 }: {
   browse: LibraryBrowse;
   onBrowse: (v: LibraryBrowse) => void;
@@ -55,6 +58,9 @@ export function ObservatoryControls({
   onSortDir: () => void;
   filterCount: number;
   onOpenFilters: () => void;
+  /** Library's tile size; leave both out on Audio. */
+  gridSize?: GridSize;
+  onGridSize?: (v: GridSize) => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2.5">
@@ -88,6 +94,17 @@ export function ObservatoryControls({
             { id: "image", label: "Photos" },
             { id: "video", label: "Videos" },
           ]}
+        />
+      )}
+      {gridSize !== undefined && onGridSize && (
+        <PillSwitch
+          label="Tile size"
+          value={gridSize}
+          onChange={onGridSize}
+          options={(Object.keys(GRID_SIZES) as GridSize[]).map((id) => ({
+            id,
+            label: GRID_SIZES[id].label,
+          }))}
         />
       )}
       <QuickSearch value={search} onChange={onSearch} />

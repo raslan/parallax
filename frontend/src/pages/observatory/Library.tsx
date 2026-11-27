@@ -13,6 +13,8 @@ import { FilterSheet } from "@/components/observatory/FilterSheet";
 import { FolderCard } from "@/components/observatory/FolderCard";
 import { FolderHero } from "@/components/observatory/FolderHero";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
+import { useGridSize } from "@/hooks/observatory/useGridSize";
+import { GRID_SIZES } from "@/lib/observatoryGrid";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
@@ -90,6 +92,9 @@ export function Library() {
   const viewer = useViewer(viewable);
   const focusId = useFocusEntry(rows, v.folder.data !== undefined);
 
+  const [gridSize, setGridSize] = useGridSize();
+  const grid = GRID_SIZES[gridSize];
+
   if (isLoading) return <LoadingState />;
   if (error) {
     return (
@@ -123,7 +128,7 @@ export function Library() {
   const coverPath = open.cover;
 
   return (
-    <div ref={topRef} className={SHELL}>
+    <div ref={topRef} className={SHELL} style={{ maxWidth: grid.maxWidth ?? "none" }}>
       <ScanBar />
       <FolderHero
         folder={open}
@@ -168,6 +173,8 @@ export function Library() {
         onSortDir={v.toggleSortDir}
         filterCount={v.builder.clauses.length}
         onOpenFilters={() => setFiltersOpen(true)}
+        gridSize={gridSize}
+        onGridSize={setGridSize}
       />
       <FilterSheet
         open={filtersOpen}
@@ -200,8 +207,8 @@ export function Library() {
           {rows.length > 0 ? (
             <JustifiedRows
               items={rows}
-              rowHeight={180}
-              minHeight={110}
+              rowHeight={grid.rowHeight}
+              minHeight={grid.minHeight}
               gap={8}
               scrollToId={focusId}
               renderItem={(item, _size, index) => (
@@ -245,8 +252,8 @@ export function Library() {
       ) : v.favoritesLayout === "all" ? (
         <JustifiedRows
           items={favoriteRows}
-          rowHeight={180}
-          minHeight={110}
+          rowHeight={grid.rowHeight}
+          minHeight={grid.minHeight}
           gap={8}
           renderItem={(item, _size, index) => {
             const parent = parentOf(item.entry.relPath);
