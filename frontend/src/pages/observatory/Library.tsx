@@ -94,6 +94,7 @@ export function Library() {
 
   const [gridSize, setGridSize] = useGridSize();
   const grid = GRID_SIZES[gridSize];
+  const folderColumns = `repeat(auto-fill, minmax(${grid.cardWidth}px, 1fr))`;
 
   if (isLoading) return <LoadingState />;
   if (error) {
@@ -192,7 +193,7 @@ export function Library() {
       {v.browse === "browse" ? (
         <>
           {subfolders.length > 0 && (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
+            <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns }}>
               {subfolders.map((f, i) => (
                 <FolderCard
                   key={f.relPath}
@@ -273,7 +274,7 @@ export function Library() {
           }}
         />
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
+        <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns }}>
           {v.favoriteGroups.map((g, i) => {
             const known = favoriteFolders.get(g.relPath);
             return (

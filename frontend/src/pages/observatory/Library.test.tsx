@@ -124,7 +124,7 @@ describe("Library page", () => {
     const card = await screen.findByRole("button", { name: /Iceland/ });
     const grid = card.parentElement!;
     expect(grid.className).toContain("grid");
-    expect(grid.className).toContain("auto-fill");
+    expect(grid.style.gridTemplateColumns).toContain("auto-fill");
     expect(grid.className).not.toContain("overflow-x-auto");
     expect(grid.className).not.toContain("flex");
   });
