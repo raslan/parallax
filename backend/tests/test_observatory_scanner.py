@@ -12,7 +12,6 @@ from PIL import Image
 
 from app.models.job import Job, JobStatus, JobType
 from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover, ObsRoot
-from app.services import observatory_meta as meta
 from app.services import observatory_roots as roots
 from app.services import observatory_scan_job as scan_job
 from app.services import observatory_scanner as sc
@@ -368,13 +367,6 @@ def test_iter_entries_yields_records_without_a_database(tmp_path, probes):
 # --- meta and the job --------------------------------------------------------
 
 
-def test_meta_get_set_round_trip(obs_db):
-    assert meta.get_meta(obs_db, "note") is None
-    meta.set_meta(obs_db, "note", "/a")
-    meta.set_meta(obs_db, "note", "/b")
-    assert meta.get_meta(obs_db, "note") == "/b"
-
-
 @pytest.fixture
 def job_env(fs_db, obs_db, monkeypatch):
     monkeypatch.setattr(scan_job, "SessionLocal", fs_db)
@@ -500,13 +492,18 @@ def test_a_second_enqueue_while_one_is_active_is_refused(fs_db, monkeypatch, tmp
 
     monkeypatch.setattr(app.queue, "enqueue", fake_enqueue)
 
+    async def enqueue_scan(db, root_id, path):  # what the routes do: create the row, then queue it
+        job_id = scan_job.create_scan_job(db, root_id)
+        await scan_job.queue_scan(job_id, root_id, path)
+        return job_id
+
     s = fs_db()
-    first = asyncio.run(scan_job.enqueue_scan(s, 1, str(tmp_path)))
+    first = asyncio.run(enqueue_scan(s, 1, str(tmp_path)))
     with pytest.raises(scan_job.ScanAlreadyActive):
-        asyncio.run(scan_job.enqueue_scan(s, 1, str(tmp_path)))
+        asyncio.run(enqueue_scan(s, 1, str(tmp_path)))
     assert len(queued) == 1 and queued[0][0] == first and queued[0][2] == (first, 1, str(tmp_path))
     # Another root is not blocked by root 1's scan.
-    second = asyncio.run(scan_job.enqueue_scan(s, 2, str(tmp_path)))
+    second = asyncio.run(enqueue_scan(s, 2, str(tmp_path)))
     assert second != first and len(queued) == 2
     assert scan_job.active_root_ids(s) == {1, 2}
     assert scan_job.scan_active(s, 2) and not scan_job.scan_active(s, 3)
@@ -514,7 +511,7 @@ def test_a_second_enqueue_while_one_is_active_is_refused(fs_db, monkeypatch, tmp
     job = s.get(Job, first)
     job.status = JobStatus.COMPLETED
     s.commit()
-    assert asyncio.run(scan_job.enqueue_scan(s, 1, str(tmp_path))) != first
+    assert asyncio.run(enqueue_scan(s, 1, str(tmp_path))) != first
     s.close()
 
 

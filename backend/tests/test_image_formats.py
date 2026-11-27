@@ -145,3 +145,21 @@ def test_organize_details_for_heic(tmp_path):
     assert details["width"] == 40
     assert details["height"] == 20
     assert details["codec"] == "heif"
+
+
+def test_displayed_size_swaps_width_and_height_for_a_quarter_turn(tmp_path):
+    path = tmp_path / "rot.jpg"
+    Image.new("RGB", (40, 20), "red").save(path, "JPEG", exif=make_exif(6).tobytes())
+    with Image.open(path) as img:
+        assert image_formats.displayed_size(img) == (20, 40, 6)
+
+
+def test_displayed_size_keeps_an_upright_image_and_reports_no_orientation(tmp_path):
+    path = tmp_path / "plain.png"
+    Image.new("RGB", (40, 20), "red").save(path)
+    with Image.open(path) as img:
+        assert image_formats.displayed_size(img) == (40, 20, None)
+    upright = tmp_path / "up.jpg"
+    Image.new("RGB", (40, 20), "red").save(upright, "JPEG", exif=make_exif(1).tobytes())
+    with Image.open(upright) as img:
+        assert image_formats.displayed_size(img) == (40, 20, 1)

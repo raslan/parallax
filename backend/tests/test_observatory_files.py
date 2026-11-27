@@ -36,6 +36,7 @@ def obs(client, obs_db, tmp_path, monkeypatch):
 
     app.dependency_overrides[get_obs_db] = override
     monkeypatch.setattr(of, "THUMB_DIR", str(tmp_path / "thumbs"))
+    monkeypatch.setattr(of, "AUDIO_DIR", str(tmp_path / "audio"))
     of._placeholder.cache_clear()
     client.db = obs_db
     yield client
@@ -429,3 +430,150 @@ def test_stream_prepare_takes_the_root(obs, tree, streams, tmp_path):
 @pytest.mark.parametrize("route", ROUTES)
 def test_anonymous_is_refused(anon_client, route):
     assert _hit(anon_client, route, "a.jpg").status_code == 401
+
+
+# --- audio a browser cannot play -----------------------------------------------------------
+
+
+def _add_audio(obs, tree, name, data=b"wma-bytes"):
+    (tree / name).write_bytes(data)
+    obs.db.execute(insert(ObsEntry), [_row(name, "audio")])
+    obs.db.commit()
+
+
+@pytest.fixture
+def converter(monkeypatch):
+    """A fake ffmpeg: writes the 'mp3' and records each source it was asked to convert."""
+    seen = []
+
+    def fake(src, tmp):
+        seen.append(src)
+        with open(tmp, "wb") as fh:
+            fh.write(b"ID3-mp3-bytes" * 10)
+        return True
+
+    monkeypatch.setattr(of, "convert_to_mp3", fake)
+    return seen
+
+
+def test_audio_a_browser_cannot_play_is_sent_as_an_mp3_copy(obs, tree, converter):
+    _add_audio(obs, tree, "old.wma")
+    r = obs.get(f"{API}/file", params={"path": "old.wma"})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "audio/mpeg"
+    assert r.content == b"ID3-mp3-bytes" * 10
+    assert (
+        r.headers["cache-control"] == "no-store"
+        and r.headers["x-content-type-options"] == "nosniff"
+    )
+
+
+def test_the_mp3_copy_is_made_once_and_serves_a_range(obs, tree, converter):
+    _add_audio(obs, tree, "old.wma")
+    obs.get(f"{API}/file", params={"path": "old.wma"})
+    r = obs.get(f"{API}/file", params={"path": "old.wma"}, headers={"Range": "bytes=0-2"})
+    assert r.status_code == 206 and r.content == b"ID3"
+    assert len(converter) == 1  # the player can seek because the copy is a real file
+
+
+def test_a_changed_file_gets_a_new_mp3_copy(obs, tree, converter):
+    _add_audio(obs, tree, "old.wma")
+    obs.get(f"{API}/file", params={"path": "old.wma"})
+    obs.db.execute(ObsEntry.__table__.update().where(ObsEntry.rel_path == "old.wma").values(size=2))
+    st = os.stat(tree / "old.wma")
+    os.utime(tree / "old.wma", ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+    obs.get(f"{API}/file", params={"path": "old.wma"})
+    assert len(converter) == 2
+
+
+def test_audio_that_will_not_convert_is_a_422_and_is_not_retried(obs, tree, monkeypatch):
+    _add_audio(obs, tree, "broken.wma")
+    calls = []
+    monkeypatch.setattr(of, "convert_to_mp3", lambda src, tmp: calls.append(src) and False)
+    for _ in range(2):
+        r = obs.get(f"{API}/file", params={"path": "broken.wma"})
+        assert r.status_code == 422
+    assert len(calls) == 1  # a failed marker stops the retries
+
+
+def test_audio_browsers_play_is_not_converted(obs, tree, converter):
+    r = obs.get(f"{API}/file", params={"path": "a.mp3"})
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg"
+    assert r.content == b"0123456789" * 10 and converter == []
+
+
+@pytest.mark.parametrize(
+    ("name", "mime"),
+    [
+        ("a.wma", "audio/x-ms-wma"),
+        ("a.aiff", "audio/aiff"),
+        ("v.ogv", "video/ogg"),
+        ("v.3gp", "video/3gpp"),
+    ],
+)
+def test_every_catalogued_format_has_a_content_type(name, mime):
+    assert of.MIME_TYPES[os.path.splitext(name)[1]] == mime
+
+
+def test_every_scanned_media_extension_has_a_content_type():
+    from app.services.audio_scanner import AUDIO_EXTENSIONS
+    from app.services.image_scanner import SUPPORTED_EXTENSIONS
+    from app.services.scanner import VIDEO_EXTENSIONS
+
+    missing = {
+        e
+        for e in AUDIO_EXTENSIONS | VIDEO_EXTENSIONS | SUPPORTED_EXTENSIONS
+        if e not in of.MIME_TYPES and e not in {".heic", ".heif"}  # HEIC is sent as a JPEG copy
+    }
+    assert missing == set()
+
+
+# --- trimming the caches -------------------------------------------------------------------
+
+
+def test_the_thumbnail_pattern_matches_only_our_own_files():
+    key = "a" * 40
+    for name in (f"{key}.webp", f"{key}.webp.failed", f"{key}.12.tmp.webp", f"{key}.12.frame.jpg"):
+        assert of.THUMB_NAME.fullmatch(name), name
+    for name in (f"{key}.mp3", "notes.txt", f"{key}.webp.bak", "short.webp"):
+        assert not of.THUMB_NAME.fullmatch(name), name
+    assert of.AUDIO_NAME.fullmatch(f"{key}.mp3") and not of.AUDIO_NAME.fullmatch(f"{key}.webp")
+
+
+def test_old_thumbnails_and_failed_markers_are_trimmed_but_audio_copies_are_left(obs, tree):
+    from app.services import thumbnail_common as tc
+
+    obs.get(f"{API}/thumbnail", params={"path": "a.jpg"})
+    thumbs = of.THUMB_DIR
+    fresh = [n for n in os.listdir(thumbs) if n.endswith(".webp")][0]
+    old = os.path.join(thumbs, "b" * 40 + ".webp")
+    old_marker = os.path.join(thumbs, "c" * 40 + ".webp.failed")
+    for p in (old, old_marker):
+        open(p, "wb").close()
+        os.utime(p, (1, 1))
+    os.makedirs(of.AUDIO_DIR)
+    audio = os.path.join(of.AUDIO_DIR, "d" * 40 + ".mp3")
+    open(audio, "wb").close()
+    os.utime(audio, (1, 1))
+    assert tc.evict(thumbs, of.THUMB_NAME) == 2
+    assert not os.path.exists(old) and not os.path.exists(old_marker)
+    assert os.path.exists(os.path.join(thumbs, fresh)) and os.path.exists(audio)
+
+
+def test_a_thumbnail_request_starts_a_throttled_sweep(obs, tree, monkeypatch):
+    starts = []
+    monkeypatch.setattr(
+        of, "start_sweep_if_due", lambda state, d, pattern, **kw: starts.append((d, pattern))
+    )
+    obs.get(f"{API}/thumbnail", params={"path": "a.jpg"})
+    assert starts == [(of.THUMB_DIR, of.THUMB_NAME)]
+
+
+def test_converting_audio_starts_a_sweep_with_the_larger_audio_cap(
+    obs, tree, converter, monkeypatch
+):
+    _add_audio(obs, tree, "old.wma")
+    seen = []
+    monkeypatch.setattr(of, "start_sweep_if_due", lambda state, d, p, **kw: seen.append((d, kw)))
+    obs.get(f"{API}/file", params={"path": "old.wma"})
+    assert seen == [(of.AUDIO_DIR, {"max_bytes": of.AUDIO_MAX_BYTES})]

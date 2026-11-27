@@ -10,6 +10,7 @@ import functools
 import hashlib
 import io
 import os
+import re
 import stat
 import threading
 import time
@@ -21,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.config import DATA_DIR
 from app.models.observatory import ObsEntry
 from app.services import image_formats  # noqa: F401  (registers HEIC/HEIF/AVIF with Pillow)
+from app.services.media_serve_common import convert_to_mp3, is_native_audio
 from app.services.observatory_roots import CatalogueError, find_root
 from app.services.observatory_user_data import normalize_rel
 from app.services.sandbox_common import InvalidPath, PathNotFound, resolve_inside
@@ -28,10 +30,22 @@ from app.services.scanner import grab_frame
 from app.services.thumbnail_common import (
     IMAGE_THUMB_SEMAPHORE,
     VIDEO_THUMB_SEMAPHORE,
+    SweepState,
     get_or_create,
+    start_sweep_if_due,
+    touch_if_stale,
 )
 
 THUMB_DIR = os.path.join(DATA_DIR, "observatory-thumbnails")
+AUDIO_DIR = os.path.join(DATA_DIR, "observatory-audio")  # MP3 copies of audio browsers cannot play
+AUDIO_MAX_BYTES = 2 * 1024**3
+# Only our own cache entries: sha1.webp, sha1.<tid>.tmp.webp, sha1.<tid>.frame.jpg, sha1.mp3, and
+# their .failed markers. A thumbnail pattern and an audio pattern, never one sweeping both.
+THUMB_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.(tmp\.webp|frame\.jpg)|\.webp)(\.failed)?")
+AUDIO_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.mp3(\.failed)?")
+_thumb_sweep = SweepState()
+_audio_sweep = SweepState()
+_AUDIO_SEMAPHORE = threading.Semaphore(2)
 THUMB_SIZES = (240, 480, 960)  # longest edge in px
 DEFAULT_SIZE = 480
 FAILED_TTL = 86400  # a `.failed` marker older than this is ignored, so a later fix can recover
@@ -53,14 +67,31 @@ MIME_TYPES = {
     ".webm": "video/webm",
     ".mkv": "video/x-matroska",
     ".avi": "video/x-msvideo",
+    ".wmv": "video/x-ms-wmv",
+    ".flv": "video/x-flv",
+    ".mpg": "video/mpeg",
+    ".mpeg": "video/mpeg",
+    ".ts": "video/mp2t",
+    ".m2ts": "video/mp2t",
+    ".mts": "video/mp2t",
+    ".vob": "video/mpeg",
+    ".3gp": "video/3gpp",
+    ".ogv": "video/ogg",
+    ".rmvb": "application/vnd.rn-realmedia-vbr",
+    ".divx": "video/x-msvideo",
     ".mp3": "audio/mpeg",
     ".m4a": "audio/mp4",
     ".m4b": "audio/mp4",
     ".aac": "audio/aac",
     ".ogg": "audio/ogg",
+    ".oga": "audio/ogg",
     ".opus": "audio/ogg",
     ".wav": "audio/wav",
     ".flac": "audio/flac",
+    ".wma": "audio/x-ms-wma",
+    ".aiff": "audio/aiff",
+    ".aif": "audio/aiff",
+    ".alac": "audio/mp4",
 }
 
 
@@ -185,9 +216,8 @@ def thumbnail_file(served: Served, size: int) -> tuple[str, str] | None:
     key = cache_key(served.root_id, served.rel, size, served.mtime_ns)
     out = os.path.join(THUMB_DIR, f"{key}.webp")
     failed = f"{out}.failed"
-    with contextlib.suppress(OSError):
-        if time.time() - os.path.getmtime(failed) > FAILED_TTL:
-            os.remove(failed)
+    _expire_failed(failed)
+    start_sweep_if_due(_thumb_sweep, THUMB_DIR, THUMB_NAME)
 
     def generate() -> bool:
         os.makedirs(THUMB_DIR, exist_ok=True)
@@ -219,7 +249,51 @@ def thumbnail_file(served: Served, size: int) -> tuple[str, str] | None:
             semaphore=VIDEO_THUMB_SEMAPHORE if served.kind == "video" else IMAGE_THUMB_SEMAPHORE,
             lock=lambda: _LOCKS[int(key, 16) % len(_LOCKS)],
             failed_path=failed,
+            on_hit=touch_if_stale,
         )
         return None if path is None else (path, key)
+    except OSError:
+        return None
+
+
+def _expire_failed(failed: str) -> None:
+    """Forget a `.failed` marker older than FAILED_TTL, so a later fix can recover."""
+    with contextlib.suppress(OSError):
+        if time.time() - os.path.getmtime(failed) > FAILED_TTL:
+            os.remove(failed)
+
+
+def needs_audio_conversion(served: Served) -> bool:
+    """True for audio whose format browsers cannot play (WMA, AIFF, ALAC, ...)."""
+    return served.kind == "audio" and not is_native_audio(served.real)
+
+
+def audio_mp3_file(served: Served) -> str | None:
+    """Path of an MP3 copy of a non-native audio file, converting it first when missing; None
+    when ffmpeg cannot convert it. A copy is a normal file, so the player can seek in it. The
+    first request for a long recording waits for the whole conversion. Blocking."""
+    key = cache_key(served.root_id, served.rel, served.size, served.mtime_ns)
+    out = os.path.join(AUDIO_DIR, f"{key}.mp3")
+    failed = f"{out}.failed"
+    _expire_failed(failed)
+    start_sweep_if_due(_audio_sweep, AUDIO_DIR, AUDIO_NAME, max_bytes=AUDIO_MAX_BYTES)
+
+    def generate() -> bool:
+        os.makedirs(AUDIO_DIR, exist_ok=True)
+        tmp = os.path.join(AUDIO_DIR, f"{key}.{threading.get_ident()}.tmp.mp3")
+        if not convert_to_mp3(served.real, tmp):
+            return False
+        os.replace(tmp, out)
+        return True
+
+    try:
+        return get_or_create(
+            out,
+            generate,
+            semaphore=_AUDIO_SEMAPHORE,
+            lock=lambda: _LOCKS[int(key, 16) % len(_LOCKS)],
+            failed_path=failed,
+            on_hit=touch_if_stale,
+        )
     except OSError:
         return None

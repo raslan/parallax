@@ -76,13 +76,6 @@ async def queue_scan(job_id: int, root_id: int, path: str) -> None:
     await enqueue(job_id, run_scan_job, job_id, root_id, path)
 
 
-async def enqueue_scan(db, root_id: int, path: str) -> int:
-    """Create the PENDING job and queue it; `ScanAlreadyActive` if one is already active."""
-    job_id = create_scan_job(db, root_id)
-    await queue_scan(job_id, root_id, path)
-    return job_id
-
-
 def run_scan_job(job_id: int, root_id: int, path: str) -> None:
     """Job body (runs in a queue worker thread): scan, record the root's outcome, end its own
     Job row. `path` is the folder the scan was queued for; if the root points elsewhere by the

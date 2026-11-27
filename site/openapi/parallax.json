@@ -3046,7 +3046,7 @@
       "get": {
         "tags": ["observatory"],
         "summary": "A file's bytes",
-        "description": "Serves a photo, video or audio file Observatory has listed, with Range support so a\nplayer can seek. Only listed media is served; anything else is refused. HEIC and HEIF\nphotos are sent as a JPEG copy, which browsers can show.",
+        "description": "Serves a photo, video or audio file Observatory has listed, with Range support so a\nplayer can seek. Only listed media is served; anything else is refused. HEIC and HEIF\nphotos are sent as a JPEG copy, which browsers can show. Audio a browser cannot play (WMA,\nAIFF and the like) is sent as an MP3 copy, made on the first request.",
         "operationId": "read_file_api_observatory_file_get",
         "parameters": [
           {

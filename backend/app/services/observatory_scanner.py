@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.models.observatory import ObsEntry, ObsRoot
 from app.services import audio_scanner, scanner
 from app.services.image_exif import read_exif
+from app.services.image_formats import displayed_size
 from app.services.observatory_keys import name_key
 from app.services.observatory_user_data import InvalidRelPath, normalize_rel
 from app.services.sandbox_common import is_hidden, kind_of
@@ -27,9 +28,6 @@ from app.services.sandbox_common import is_hidden, kind_of
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 300
-_EXIF_ORIENTATION = 0x0112
-# Orientations 5 to 8 are the 90 degree turns: the stored pixels are the other way round.
-_SWAPPED = {5, 6, 7, 8}
 
 
 @dataclass
@@ -160,17 +158,9 @@ def _probe_audio(path: str) -> dict:
 def _probe_image(path: str) -> dict:
     """Header read only: size, EXIF orientation and date. Never decodes the pixels."""
     with Image.open(path) as img:
-        width, height = img.size
-        orientation = img.getexif().get(_EXIF_ORIENTATION)
+        width, height, orientation = displayed_size(img)
         taken = read_exif(img).date
-    if orientation in _SWAPPED:
-        width, height = height, width
-    return {
-        "width": width,
-        "height": height,
-        "orientation": orientation if isinstance(orientation, int) else None,
-        "taken_at": taken,
-    }
+    return {"width": width, "height": height, "orientation": orientation, "taken_at": taken}
 
 
 def _probe(kind: str, path: str) -> dict:

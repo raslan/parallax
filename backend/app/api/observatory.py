@@ -13,6 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy.orm import Session
 
+from app.api.utils import heif_jpeg_response
 from app.database import get_db
 from app.observatory_db import ObservatoryUnavailable, get_obs_db
 from app.schemas import (
@@ -40,7 +41,7 @@ from app.services import observatory_files as files
 from app.services import observatory_live as live
 from app.services import observatory_user_data as ud
 from app.services import stream_cache
-from app.services.image_formats import is_heif, render_jpeg
+from app.services.image_formats import is_heif
 from app.services.observatory_peaks_job import peaks_state, queue_peaks
 from app.services.observatory_roots import add_root, find_root, list_roots, scope_id
 from app.services.observatory_scan_job import (
@@ -185,20 +186,21 @@ def read_file(
 ):
     """Serves a photo, video or audio file Observatory has listed, with Range support so a
     player can seek. Only listed media is served; anything else is refused. HEIC and HEIF
-    photos are sent as a JPEG copy, which browsers can show."""
+    photos are sent as a JPEG copy, which browsers can show. Audio a browser cannot play (WMA,
+    AIFF and the like) is sent as an MP3 copy, made on the first request."""
     served = files.resolve(db, root, path)
     if is_heif(served.real):
-        try:
-            content = render_jpeg(served.real)
-        except ValueError:
-            raise HTTPException(422, "Could not decode this image") from None
-        return Response(
-            content, media_type="image/jpeg", headers={"Cache-Control": "no-store", **_NO_SNIFF}
-        )
-    ext = os.path.splitext(served.real)[1].lower()
+        return heif_jpeg_response(served.real, {"Cache-Control": "no-store", **_NO_SNIFF})
+    real, media_type = served.real, None
+    if files.needs_audio_conversion(served):
+        converted = files.audio_mp3_file(served)
+        if converted is None:
+            raise HTTPException(422, "Could not convert this audio file")
+        real, media_type = converted, "audio/mpeg"
+    ext = os.path.splitext(real)[1].lower()
     return FileResponse(
-        served.real,
-        media_type=files.MIME_TYPES.get(ext, "application/octet-stream"),
+        real,
+        media_type=media_type or files.MIME_TYPES.get(ext, "application/octet-stream"),
         headers={"Cache-Control": "no-store", "Content-Disposition": "inline", **_NO_SNIFF},
     )
 
