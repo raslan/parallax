@@ -218,12 +218,37 @@ def test_a_vanished_cover_file_still_saves_with_no_colour(obs, media):
 # --- the automatic cover and its colour ---------------------------------------------------
 
 
-def test_the_auto_cover_is_the_first_image_else_the_first_video(obs, media):
+def test_the_auto_cover_is_the_newest_photo_or_video_inside(obs, media):
+    obs.db.query(ObsEntry).filter_by(rel_path="trip/c.mp4").update({"mtime": 5.0})
+    obs.db.commit()
     v = _view(obs, "")
     by = {f["relPath"]: f for f in v["subfolders"]}
-    assert by["trip"]["cover"] == "trip/a.png"  # an image beats the video that sorts first
+    assert by["trip"]["cover"] == "trip/c.mp4"  # the newest file, whatever its kind
     assert by["vids"]["cover"] == "vids/v.mp4"
-    assert v["folder"]["cover"] is None  # the root holds no files of its own
+    assert v["folder"]["cover"] == "trip/c.mp4"  # a folder with no files of its own, too
+
+
+def test_equally_new_files_fall_back_to_the_first_by_path(obs, media):
+    assert _view(obs, "trip")["folder"]["cover"] == "trip/a.png"
+
+
+def test_capture_time_beats_a_newer_modified_time(obs, media):
+    obs.db.query(ObsEntry).filter_by(rel_path="trip/b.png").update({"taken_at": 900.0})
+    obs.db.query(ObsEntry).filter_by(rel_path="trip/a.png").update({"mtime": 500.0})
+    obs.db.commit()
+    assert _view(obs, "trip")["folder"]["cover"] == "trip/b.png"
+
+
+def test_the_glow_colour_comes_from_the_picture_the_card_shows(obs, media):
+    # The newest file is the green b.png, though a.png sorts first by name: the colour is green.
+    obs.db.query(ObsEntry).filter_by(rel_path="trip/b.png").update({"mtime": 50.0})
+    obs.db.commit()
+    f = _view(obs, "trip")["folder"]
+    assert f["cover"] == "trip/b.png" and _rgb(f["color"])[1] > 150
+    assert obs.db.get(ObsFolderColor, (1, "trip")).cover_rel_path == "trip/b.png"
+    # A file deep inside a subfolder is what the parent shows, so the parent's colour is its.
+    root = _view(obs, "")["folder"]
+    assert root["cover"] == "trip/b.png" and _rgb(root["color"])[1] > 150
 
 
 def test_the_auto_cover_skips_missing_and_paired_clips(obs, media):
@@ -269,9 +294,12 @@ def test_a_new_auto_cover_entry_recomputes_the_colour(obs, media):
     assert f["cover"] == "trip/b.png" and _rgb(f["color"])[1] > 150
 
 
-def test_a_listing_decodes_at_most_one_folder(obs, media):
-    v = _view(obs, "")  # three subfolders, none cached: nothing decoded for the root itself
-    assert obs.calls == []  # the opened folder has no cover of its own; subfolders are not decoded
+def test_a_listing_decodes_at_most_one_folder(obs, media, monkeypatch):
+    tried = []
+    real = cover.entry_color
+    monkeypatch.setattr(cover, "entry_color", lambda *a: tried.append(a) or real(*a))
+    v = _view(obs, "")  # three subfolders, none cached: only the opened folder is decoded
+    assert len(tried) == 1
     assert {f["relPath"] for f in v["subfolders"]} == {"trip", "vids", "bad"}
 
 
@@ -303,7 +331,7 @@ def test_colours_are_cached_per_root(obs, media, tmp_path):
 def test_the_scan_fills_new_folders_within_its_budget(obs, media):
     done = cover.fill_colors(obs.db, 1, lambda: False, budget=2)
     assert done == 2 and obs.db.query(ObsFolderColor).count() == 2
-    assert cover.fill_colors(obs.db, 1, lambda: False, budget=10) == 1  # only the rest
+    assert cover.fill_colors(obs.db, 1, lambda: False, budget=10) == 2  # only the rest
     assert cover.fill_colors(obs.db, 1, lambda: False, budget=10) == 0  # all cached
 
 
@@ -317,7 +345,7 @@ def test_the_scan_fill_skips_user_covered_folders_and_survives_bad_images(obs, m
     _put(obs, "trip", "trip/a.png")
     cover.fill_colors(obs.db, 1, lambda: False, budget=10)
     rows = {r.folder: r.color for r in obs.db.query(ObsFolderColor)}
-    assert set(rows) == {"vids", "bad"} and rows["bad"] is None
+    assert set(rows) == {"", "vids", "bad"} and rows["bad"] is None
 
 
 def test_an_existing_database_gets_the_colour_table_without_losing_user_data(obs_db):

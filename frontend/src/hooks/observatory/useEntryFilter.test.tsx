@@ -68,7 +68,6 @@ describe("useEntryFilter", () => {
       alias,
       cover: null,
       coverPicked: false,
-      latest: null,
       color: null,
       counts: { video: 0, image: 0, audio: 1, folders: 0 },
     });

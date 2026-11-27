@@ -57,9 +57,14 @@ describe("observatoryApi (fixtures)", () => {
   it("sets and clears a folder cover", async () => {
     const cover = "Travel/Iceland/black-sand-beach.jpg";
     await observatoryApi.setCover("Travel/Iceland", cover);
-    expect((await observatoryApi.folder("Travel/Iceland")).folder.cover).toBe(cover);
+    const picked = (await observatoryApi.folder("Travel/Iceland")).folder;
+    expect(picked).toMatchObject({ cover, coverPicked: true });
     await observatoryApi.setCover("Travel/Iceland", null);
-    expect((await observatoryApi.folder("Travel/Iceland")).folder.cover).toBeNull();
+    // Back to automatic: the newest photo or video inside, which is some other file.
+    const auto = (await observatoryApi.folder("Travel/Iceland")).folder;
+    expect(auto.coverPicked).toBe(false);
+    expect(auto.cover).not.toBeNull();
+    expect(auto.cover).not.toBe(cover);
   });
 
   it("keeps a missing file's favorite flag", async () => {

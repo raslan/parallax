@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverColor, coverStyle, entryAspect, folderImage } from "./observatoryMedia";
+import { coverColor, coverStyle, entryAspect } from "./observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
 
 describe("coverColor", () => {
@@ -38,19 +38,5 @@ describe("entryAspect", () => {
 
   it("is square when a size is missing", () => {
     expect(entryAspect(e({ width: null, height: null }))).toBe(1);
-  });
-});
-
-describe("folderImage", () => {
-  const f = { cover: "a/auto.jpg", coverPicked: false, latest: "a/newest.mp4" };
-
-  it("shows the cover you picked over everything", () => {
-    expect(folderImage({ ...f, cover: "a/mine.jpg", coverPicked: true })).toBe("a/mine.jpg");
-  });
-
-  it("else the newest photo or video, else the automatic cover, else nothing", () => {
-    expect(folderImage(f)).toBe("a/newest.mp4");
-    expect(folderImage({ ...f, latest: null })).toBe("a/auto.jpg");
-    expect(folderImage({ cover: null, coverPicked: false, latest: null })).toBeNull();
   });
 });

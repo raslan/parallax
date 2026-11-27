@@ -49,7 +49,7 @@ function folderOf(relPath: string): ObsFolder {
   for (const p of db.folders.keys()) if (p !== "" && parentOf(p) === relPath) counts.folders++;
   const coverPicked = meta.cover !== null;
   const liveClips = new Set(Object.values(LIVE_PAIRS));
-  const latest = db.entries
+  const newest = db.entries
     .filter(
       (e) =>
         (relPath === "" || e.relPath.startsWith(`${relPath}/`)) &&
@@ -62,8 +62,8 @@ function folderOf(relPath: string): ObsFolder {
     relPath,
     name: relPath === "" ? "Library" : baseName(relPath),
     ...meta,
+    cover: meta.cover ?? newest?.relPath ?? null, // the pick, else the newest file inside
     coverPicked,
-    latest: latest?.relPath ?? null,
     counts,
   };
 }

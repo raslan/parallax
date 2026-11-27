@@ -764,21 +764,17 @@ class ObsFolderOut(ObsModel):
     alias: str | None = None
     cover: str | None = Field(
         default=None,
-        description="The cover you chose, else the folder's first photo or video (null if none).",
+        description="The picture the folder shows: the cover you chose, else the newest photo or "
+        "video anywhere inside it (by capture time, else modified time), or null when it has "
+        "none. Never a missing file or a paired Live clip.",
     )
     cover_picked: bool = Field(
         default=False, description="True when `cover` is the one you chose, not the automatic one."
     )
-    latest: str | None = Field(
-        default=None,
-        description="The newest photo or video anywhere inside the folder (by capture time, "
-        "else modified time), or null when it has none. Never a missing file or a paired Live "
-        "clip.",
-    )
     color: str | None = Field(
         default=None,
-        description="The cover's dominant colour as #rrggbb, or null when not known yet or the "
-        "image cannot be read.",
+        description="The dominant colour of `cover` as #rrggbb, or null when not known yet or "
+        "the image cannot be read.",
     )
     counts: ObsCounts = Field(description="Direct children only.")
 

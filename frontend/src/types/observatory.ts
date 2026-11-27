@@ -42,14 +42,13 @@ export type ObsFolder = {
   relPath: string;
   name: string;
   alias: string | null;
-  /** relPath of the cover: the one the user picked, else the folder's first photo or video. */
+  /** relPath of the picture the folder shows: the one the user picked, else the newest photo or
+   * video anywhere inside it (by capture time, else mtime). Never a missing file or a paired
+   * Live Photo clip. The server makes this choice; screens just show it. */
   cover: string | null;
   /** True only when `cover` is the user's own pick (not the automatic one). */
   coverPicked: boolean;
-  /** The newest photo or video anywhere inside the folder (by capture time, else mtime): the
-   * thumbnail its card shows. Never a missing file or a paired Live Photo clip. */
-  latest: string | null;
-  /** The cover's dominant colour as `#rrggbb`, null when unknown or unreadable. */
+  /** The dominant colour of `cover` as `#rrggbb`, null when unknown or unreadable. */
   color: string | null;
   /** Direct children only. */
   counts: { video: number; image: number; audio: number; folders: number };

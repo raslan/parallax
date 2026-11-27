@@ -349,7 +349,6 @@ export function Audio() {
                     alias: null,
                     cover: null,
                     coverPicked: false,
-                    latest: null,
                     color: null,
                     counts: { video: 0, image: 0, audio: count, folders: 0 },
                   }

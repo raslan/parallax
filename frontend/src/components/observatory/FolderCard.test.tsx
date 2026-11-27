@@ -10,9 +10,8 @@ const folder = (over: Partial<ObsFolder> = {}): ObsFolder => ({
   relPath: "Travel/Iceland",
   name: "Iceland",
   alias: null,
-  cover: "Travel/Iceland/beach.jpg",
+  cover: "Travel/Iceland/waterfall drone.mp4",
   coverPicked: false,
-  latest: "Travel/Iceland/waterfall drone.mp4",
   color: "#3a7bd5",
   counts: { video: 2, image: 3, audio: 1, folders: 0 },
   ...over,
@@ -24,23 +23,24 @@ const imgSrc = (container: HTMLElement) => {
 };
 
 describe("FolderCard", () => {
-  it("shows the folder's latest file as its thumbnail", () => {
+  it("shows the folder's cover as its thumbnail", () => {
     const { container } = render(<FolderCard folder={folder()} onOpen={() => {}} />);
     expect(imgSrc(container)).toContain("Travel/Iceland/waterfall drone.mp4");
     expect(imgSrc(container)).toContain("thumbnail");
   });
 
-  it("keeps the user's picked cover over the latest file", () => {
+  it("shows the picked cover just the same: the server already chose which one", () => {
     const { container } = render(
-      <FolderCard folder={folder({ coverPicked: true })} onOpen={() => {}} />,
+      <FolderCard
+        folder={folder({ cover: "Travel/Iceland/beach.jpg", coverPicked: true })}
+        onOpen={() => {}}
+      />,
     );
     expect(imgSrc(container)).toContain("Travel/Iceland/beach.jpg");
   });
 
   it("falls back to the tint with no image at all", () => {
-    const { container } = render(
-      <FolderCard folder={folder({ cover: null, latest: null })} onOpen={() => {}} />,
-    );
+    const { container } = render(<FolderCard folder={folder({ cover: null })} onOpen={() => {}} />);
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByRole("button", { name: /Iceland/ })).toBeTruthy();
   });
@@ -60,7 +60,7 @@ describe("FolderCard", () => {
   });
 
   it("keeps the tint behind a missing thumbnail", () => {
-    render(<FolderCard folder={folder({ cover: null, latest: null })} onOpen={() => {}} />);
+    render(<FolderCard folder={folder({ cover: null })} onOpen={() => {}} />);
     expect(screen.getByRole("button", { name: /Iceland/ }).style.background).toContain("color-mix");
   });
 
@@ -84,7 +84,6 @@ describe("FolderCard", () => {
         folder={folder({
           counts: { video: 0, image: 0, audio: 3, folders: 0 },
           cover: null,
-          latest: null,
         })}
         onOpen={() => {}}
       />,

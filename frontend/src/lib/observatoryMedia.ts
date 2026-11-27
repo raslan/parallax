@@ -1,5 +1,5 @@
 import { observatoryUrl } from "@/lib/api/observatory";
-import type { ObsEntry, ObsFolder, ObsThumbSize } from "@/types/observatory";
+import type { ObsEntry, ObsThumbSize } from "@/types/observatory";
 
 /** A WebP preview (longest edge `size`): 240 filmstrip, 480 grid tile, 960 hero or large cover. */
 export function thumbnailUrl(relPath: string, size: ObsThumbSize, rootId?: number): string {
@@ -39,14 +39,6 @@ export function coverColor(color: string | null): string | undefined {
 export function coverStyle(color: string | null): React.CSSProperties {
   const c = coverColor(color);
   return c ? ({ "--ob-cover": c } as React.CSSProperties) : {};
-}
-
-/**
- * The picture a folder shows: the cover you picked, else its newest photo or video, else the
- * automatic cover. The one place this choice is made.
- */
-export function folderImage(f: Pick<ObsFolder, "cover" | "coverPicked" | "latest">): string | null {
-  return f.coverPicked ? f.cover : (f.latest ?? f.cover);
 }
 
 /** Width over height as displayed: the scanner already stores the size after EXIF rotation. */

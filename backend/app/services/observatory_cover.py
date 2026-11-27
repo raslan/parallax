@@ -7,9 +7,10 @@ between 0.15 and 0.95) provided it covers at least 12% of the pixels; otherwise 
 colour of all, so a near-greyscale picture gives its average grey. An image that cannot be read
 (corrupt, empty, truncated, a decompression bomb) gives None; nothing here raises.
 
-A folder's cover is the one the user picked, else its first image (by name key), else its first
-video, among its OWN listed entries (never a missing file or a paired Live Photo clip). The user's
-pick stores its colour in `obs_folder_cover`; the automatic cover's colour is derived data in
+A folder's cover is the one the user picked, else the newest photo or video anywhere inside it by
+capture time (else modified time; never a missing file or a paired Live Photo clip). The glow
+colour is always taken from the picture the card shows. The user's pick stores its colour in
+`obs_folder_cover`; the automatic cover's colour is derived data in
 `obs_folder_color`, rebuildable, recomputed when the cover entry's size or mtime changes, and
 filled by the scan (`fill_colors`, bounded) or lazily for the one folder a request opens. No
 database session is held while an image is decoded.
@@ -19,12 +20,13 @@ import colorsys
 from dataclasses import dataclass
 
 from PIL import Image
-from sqlalchemy import case, func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.observatory import ObsEntry, ObsFolderColor, ObsFolderCover
 from app.services import observatory_files as files
+from app.services.observatory_keys import under
 from app.services.observatory_live import signature
 from app.services.observatory_roots import CatalogueError
 from app.services.sandbox_common import InvalidPath
@@ -92,18 +94,22 @@ class Auto:
     color: str | None = None
 
 
-def _first_entries(db: Session, root_id: int, folders: list[str] | None) -> dict[str, Auto]:
-    rank = case((ObsEntry.kind == "image", 0), else_=1)
-    rn = (
-        func.row_number()
-        .over(partition_by=ObsEntry.folder, order_by=(rank, ObsEntry.name_key, ObsEntry.rel_path))
-        .label("rn")
-    )
-    stmt = select(ObsEntry.folder, ObsEntry.rel_path, ObsEntry.size, ObsEntry.mtime, rn).where(
-        ObsEntry.root_id == root_id,
-        ObsEntry.kind.in_(("image", "video")),
-        ObsEntry.missing.is_(False),
-        ObsEntry.live_of.is_(None),
+def _newest_entries(db: Session, root_id: int, folders: list[str] | None) -> dict[str, Auto]:
+    """Each folder's newest photo or video anywhere inside it, by capture time (else modified
+    time): the automatic cover, which the card shows and the glow colour is taken from. `folders`
+    None means every folder of the root. One query per chunk of folders however many they are,
+    read newest first; an entry is credited to every wanted folder that contains it, itself and
+    each ancestor. A missing file and a paired Live clip are never picked."""
+    stamp = func.coalesce(ObsEntry.taken_at, ObsEntry.mtime)
+    stmt = (
+        select(ObsEntry.folder, ObsEntry.rel_path, ObsEntry.size, ObsEntry.mtime)
+        .where(
+            ObsEntry.root_id == root_id,
+            ObsEntry.kind.in_(("image", "video")),
+            ObsEntry.missing.is_(False),
+            ObsEntry.live_of.is_(None),
+        )
+        .order_by(stamp.desc(), ObsEntry.rel_path)
     )
     out: dict[str, Auto] = {}
     chunks = (
@@ -112,16 +118,31 @@ def _first_entries(db: Session, root_id: int, folders: list[str] | None) -> dict
         else [folders[i : i + _CHUNK] for i in range(0, len(folders), _CHUNK)]
     )
     for chunk in chunks:
-        sub = (stmt if chunk is None else stmt.where(ObsEntry.folder.in_(chunk))).subquery()
-        for folder, rel, size, mtime, _ in db.execute(select(sub).where(sub.c.rn == 1)):
-            out[folder] = Auto(rel, signature(size, mtime))
+        scoped = (
+            stmt if chunk is None else stmt.where(or_(*[under(ObsEntry.folder, f) for f in chunk]))
+        )
+        wanted = None if chunk is None else set(chunk)
+        seen: set[str] = set()
+        for folder, rel, size, mtime in db.execute(scoped):
+            if wanted is not None and seen.issuperset(wanted):
+                break  # every wanted folder has its newest file: the rest of the rows are older
+            # Rows are newest first, so each folder, including every ancestor of the entry's own
+            # folder, takes the first entry it sees that sits anywhere beneath it.
+            target = folder
+            while True:
+                if (wanted is None or target in wanted) and target not in seen:
+                    seen.add(target)
+                    out[target] = Auto(rel, signature(size, mtime))
+                if target == "":
+                    break
+                target = target.rpartition("/")[0]
     return out
 
 
 def auto_covers(db: Session, root_id: int, folders: list[str]) -> dict[str, Auto]:
     """The automatic cover of each given folder that has one, with its cached colour when valid
     (same cover entry, same size and mtime). One or two queries however many folders."""
-    found = _first_entries(db, root_id, folders)
+    found = _newest_entries(db, root_id, folders)
     if not found:
         return {}
     cached: dict[str, ObsFolderColor] = {}
@@ -182,7 +203,7 @@ def fill_colors(db: Session, root_id: int, should_cancel, budget: int = SCAN_BUD
             )
         )
     )
-    wanted = [f for f in sorted(_first_entries(db, root_id, None)) if f not in picked]
+    wanted = [f for f in sorted(_newest_entries(db, root_id, None)) if f not in picked]
     todo = auto_covers(db, root_id, wanted)
     done = 0
     for folder in wanted:

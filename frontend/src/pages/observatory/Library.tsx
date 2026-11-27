@@ -26,7 +26,7 @@ import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
 import { useViewer } from "@/hooks/observatory/useViewer";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
-import { entryAspect, folderImage } from "@/lib/observatoryMedia";
+import { entryAspect } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
 
 const SHELL = "mx-auto max-w-7xl space-y-5 px-4 py-6";
@@ -118,7 +118,7 @@ export function Library() {
 
   const { folder: open, breadcrumbs, entries: all } = folder.data;
   const { subfolders } = v;
-  const coverPath = folderImage(open);
+  const coverPath = open.cover;
 
   return (
     <div ref={topRef} className={SHELL}>
@@ -262,7 +262,7 @@ export function Library() {
                 key={g.relPath}
                 label={folderLabel(g.relPath, favoriteFolders)}
                 entries={g.entries}
-                image={known ? folderImage(known) : null}
+                image={known?.cover ?? null}
                 color={known?.color ?? null}
                 index={i}
                 onOpen={() => goToFolder(g.relPath)}

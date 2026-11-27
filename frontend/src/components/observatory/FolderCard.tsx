@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { countParts } from "@/lib/observatoryCounts";
-import { folderImage, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import type { ObsFolder } from "@/types/observatory";
 import { Thumb } from "./Thumb";
 
@@ -22,7 +22,7 @@ export function FolderCard({
 }) {
   const parts = countParts(folder.counts);
   const name = folder.alias ?? folder.name;
-  const imagePath = folderImage(folder);
+  const imagePath = folder.cover;
   const src = imagePath ? thumbnailUrl(imagePath, 480) : null;
   // The tint only stands in for a missing thumbnail. The shared `stagger` utility (index.css)
   // spaces the enter delay; four steps at most, so a long list never waits on a late card.
