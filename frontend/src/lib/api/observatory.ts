@@ -5,6 +5,7 @@ import type {
   ObsFolderOptions,
   ObsFolderView,
   ObsLiveClips,
+  ObsSubtitleTracks,
   ObsRemovedRoot,
   ObsRoot,
   ObsRootAdded,
@@ -101,6 +102,9 @@ export const observatoryApi = {
       method: "POST",
       body: JSON.stringify({ paths, root: rootId }),
     }),
+  /** The subtitles beside a video: `SubtitleTrack`s whose urls serve WebVTT. */
+  subtitleTracks: (relPath: string, rootId: number) =>
+    req<ObsSubtitleTracks>(route("subtitle-tracks", { path: relPath, root: rootId })),
   /** Start the playback prep for a video. Stable, module-level. */
   streamPrepare: (relPath: string, rootId: number) =>
     req<StreamPrepareStatus>("/observatory/stream/prepare", {

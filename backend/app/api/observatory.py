@@ -43,10 +43,12 @@ from app.schemas import (
     ObsScanStarted,
     ObsSearchResult,
     ObsStreamBody,
+    ObsSubtitleTrack,
 )
 from app.services import observatory_catalogue as cat
 from app.services import observatory_files as files
 from app.services import observatory_live as live
+from app.services import observatory_subtitles as subs
 from app.services import observatory_user_data as ud
 from app.services import stream_cache
 from app.services.image_formats import is_heif
@@ -481,6 +483,51 @@ def live_clips(body: ObsLiveClipsBody, db: Session = Depends(get_obs_db)):
     keys = {path: ud.normalize_rel(path) for path in body.paths}
     found = live.pair_requested(db, body.root, sorted({k for k in keys.values() if k}))
     return ObsLiveClipsOut(clips={path: found.get(rel) for path, rel in keys.items()})
+
+
+@router.get(
+    "/subtitle-tracks",
+    response_model=list[ObsSubtitleTrack],
+    summary="The subtitles beside a video",
+)
+def subtitle_tracks(
+    path: str = Query(description="The video's path, relative to its folder."),
+    root: RootId = None,
+    db: Session = Depends(get_obs_db),
+):
+    """The subtitle files that belong to a listed video, found on disk with the same rules
+    Parallax uses: the file name starts with the video's name, an optional language and
+    labels follow, in the video's folder or any folder below it. Files are only read."""
+    served = files.resolve(db, root, path)
+    if served.kind != "video":
+        raise HTTPException(415, "Not a video file")
+    return [
+        ObsSubtitleTrack(
+            lang=t.lang,
+            label=t.label,
+            hearing_impaired=t.hearing_impaired,
+            machine_made=t.machine_made,
+            url=subs.track_url(served, t),
+        )
+        for t in subs.tracks_of(served)
+    ]
+
+
+@router.get("/subtitle", summary="One subtitle of a video, as WebVTT")
+def read_subtitle(
+    path: str = Query(description="The video's path, relative to its folder."),
+    sub: str = Query(description="The subtitle's path relative to the video's folder."),
+    root: RootId = None,
+    db: Session = Depends(get_obs_db),
+):
+    """Only a subtitle that `GET /subtitle-tracks` lists for that video is served."""
+    served = files.resolve(db, root, path)
+    if served.kind != "video":
+        raise HTTPException(415, "Not a video file")
+    vtt = subs.vtt_of(served, sub)
+    if vtt is None:
+        raise HTTPException(404, "That subtitle is not there")
+    return Response(vtt, media_type="text/vtt; charset=utf-8", headers={**_NO_SNIFF})
 
 
 @router.get("/folder", response_model=ObsFolderView, summary="One folder: subfolders and files")

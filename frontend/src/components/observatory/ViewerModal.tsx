@@ -23,6 +23,8 @@ import { fileUrl } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
 
 // Video.js and its skin load on first open so they stay out of the main bundle.
+import { useSubtitleTracks } from "@/hooks/observatory/useSubtitleTracks";
+
 const VideoJsPlayer = lazy(() => import("@/components/VideoJsPlayer"));
 
 const OPEN_MS = 240;
@@ -68,11 +70,12 @@ function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId: number }) {
     prepareFn,
     statusFn,
   });
+  const tracks = useSubtitleTracks(entry.relPath, rootId);
   if (status === "checking" || status === "running") return spinner;
   return (
     <div data-ob-player>
       <Suspense fallback={spinner}>
-        <VideoJsPlayer streamUrl={fileUrl(entry.relPath, rootId)} hlsUrl={hlsUrl} tracks={[]} />
+        <VideoJsPlayer streamUrl={fileUrl(entry.relPath, rootId)} hlsUrl={hlsUrl} tracks={tracks} />
       </Suspense>
     </div>
   );

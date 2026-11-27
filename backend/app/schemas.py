@@ -751,6 +751,14 @@ class ObsLiveClipsOut(ObsModel):
     )
 
 
+class ObsSubtitleTrack(ObsModel):
+    lang: str = Field(description="Language code, or 'und' when the file name has none.")
+    label: str = Field(description="What a player shows, such as 'English (hearing impaired)'.")
+    hearing_impaired: bool
+    machine_made: bool = Field(description="Generated or machine-translated.")
+    url: str = Field(description="Where the track is served as WebVTT.")
+
+
 class ObsCounts(ObsModel):
     video: int = 0
     image: int = 0

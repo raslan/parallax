@@ -3627,6 +3627,141 @@
         }
       }
     },
+    "/api/observatory/subtitle-tracks": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "The subtitles beside a video",
+        "description": "The subtitle files that belong to a listed video, found on disk with the same rules\nParallax uses: the file name starts with the video's name, an optional language and\nlabels follow, in the video's folder or any folder below it. Files are only read.",
+        "operationId": "subtitle_tracks_api_observatory_subtitle_tracks_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The video's path, relative to its folder.",
+              "title": "Path"
+            },
+            "description": "The video's path, relative to its folder."
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObsSubtitleTrack"
+                  },
+                  "title": "Response Subtitle Tracks Api Observatory Subtitle Tracks Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/subtitle": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "One subtitle of a video, as WebVTT",
+        "description": "Only a subtitle that `GET /subtitle-tracks` lists for that video is served.",
+        "operationId": "read_subtitle_api_observatory_subtitle_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The video's path, relative to its folder.",
+              "title": "Path"
+            },
+            "description": "The video's path, relative to its folder."
+          },
+          {
+            "name": "sub",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The subtitle's path relative to the video's folder.",
+              "title": "Sub"
+            },
+            "description": "The subtitle's path relative to the video's folder."
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/observatory/folder": {
       "get": {
         "tags": ["observatory"],
@@ -12640,6 +12775,37 @@
         "type": "object",
         "required": ["path"],
         "title": "ObsStreamBody"
+      },
+      "ObsSubtitleTrack": {
+        "properties": {
+          "lang": {
+            "type": "string",
+            "title": "Lang",
+            "description": "Language code, or 'und' when the file name has none."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What a player shows, such as 'English (hearing impaired)'."
+          },
+          "hearingImpaired": {
+            "type": "boolean",
+            "title": "Hearingimpaired"
+          },
+          "machineMade": {
+            "type": "boolean",
+            "title": "Machinemade",
+            "description": "Generated or machine-translated."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Where the track is served as WebVTT."
+          }
+        },
+        "type": "object",
+        "required": ["lang", "label", "hearingImpaired", "machineMade", "url"],
+        "title": "ObsSubtitleTrack"
       },
       "OrganizeCounts": {
         "properties": {

@@ -196,5 +196,7 @@ export const qk = {
       ["observatory", "peaks", relPath, rootId] as const,
     liveClip: (relPath: string, rootId?: number | null) =>
       ["observatory", "liveClip", relPath, rootId] as const,
+    subtitles: (relPath: string, rootId?: number | null) =>
+      ["observatory", "subtitles", relPath, rootId] as const,
   },
 } as const;

@@ -35,6 +35,15 @@ export type ObsEntry = {
   liveChecked?: boolean;
 };
 
+/** `GET /subtitle-tracks`: the shape the video player takes (`SubtitleTrack`), camelCase on the wire. */
+export type ObsSubtitleTracks = {
+  lang: string;
+  label: string;
+  hearingImpaired: boolean;
+  machineMade: boolean;
+  url: string;
+}[];
+
 /** `POST /live-clips`: each asked path to its Live Photo clip's path, or null. */
 export type ObsLiveClips = { clips: Record<string, string | null> };
 

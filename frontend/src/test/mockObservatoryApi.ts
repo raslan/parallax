@@ -19,6 +19,7 @@ import type {
   ObsRemovedRoot,
   ObsRoot,
   ObsSearchResult,
+  ObsSubtitleTracks,
   ObsSort,
 } from "@/types/observatory";
 import type { StreamPrepareStatus } from "@/types/stream";
@@ -86,6 +87,19 @@ function dbOf(rootId: number): ObservatoryFixtures {
 }
 
 /** The one Live Photo in the fixtures: its clip is not an entry, since the Library hides clips. */
+/** Subtitles found beside a video, by path. */
+const SUBTITLES: Record<string, ObsSubtitleTracks> = {
+  "Travel/clip.mp4": [
+    {
+      lang: "en",
+      label: "English",
+      hearingImpaired: false,
+      machineMade: false,
+      url: "/api/observatory/subtitle?path=x&root=1&sub=tokyo%20walk.en.srt",
+    },
+  ],
+};
+
 const LIVE_PAIRS: Record<string, string> = {
   "Travel/Iceland/black-sand-beach.jpg": "Travel/Iceland/black-sand-beach.mov",
 };
@@ -328,6 +342,10 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
     return {
       clips: Object.fromEntries(paths.map((p) => [p, LIVE_PAIRS[p] ?? null])),
     };
+  },
+  subtitleTracks: async (relPath, rootId) => {
+    dbOf(rootId);
+    return SUBTITLES[relPath] ?? [];
   },
   streamPrepare: async (_relPath, rootId) => {
     dbOf(rootId);

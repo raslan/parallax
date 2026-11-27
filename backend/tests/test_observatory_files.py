@@ -612,3 +612,65 @@ def test_converting_audio_starts_a_sweep_with_the_larger_audio_cap(
     monkeypatch.setattr(of, "start_sweep_if_due", lambda state, d, p, **kw: seen.append((d, kw)))
     obs.get(f"{API}/file", params={"path": "old.wma"})
     assert seen == [(oc.audio_dir(1), {"max_bytes": of.AUDIO_MAX_BYTES})]
+
+
+SRT = "1\n00:00:01,000 --> 00:00:02,000\nHello\n"
+
+
+def _subs(tree):
+    (tree / "v.srt").write_text(SRT)
+    (tree / "v.en.srt").write_text(SRT)
+    (tree / "v.fr.hi.vtt").write_text("WEBVTT\n\n00:01.000 --> 00:02.000\nSalut\n")
+    (tree / "v.mp4.original.srt").write_text(SRT)  # a sync backup, never a track
+    (tree / "vv.srt").write_text(SRT)  # another video's name
+    (tree / "sub" / "v.de.srt").write_text(SRT)
+
+
+def test_a_video_lists_the_subtitles_beside_it(obs, tree):
+    _subs(tree)
+    res = obs.get(f"{API}/subtitle-tracks", params={"path": "v.mp4"})
+    assert res.status_code == 200
+    tracks = res.json()
+    langs = sorted(t["lang"] for t in tracks)
+    assert langs == ["de", "en", "fr", "und"]
+    fr = next(t for t in tracks if t["lang"] == "fr")
+    assert fr["hearingImpaired"] is True
+    assert all(
+        t["url"].startswith("/api/observatory/subtitle?path=v.mp4&root=1&sub=") for t in tracks
+    )
+
+
+def test_a_listed_subtitle_is_served_as_webvtt(obs, tree):
+    _subs(tree)
+    for t in obs.get(f"{API}/subtitle-tracks", params={"path": "v.mp4"}).json():
+        res = obs.get(t["url"])
+        assert res.status_code == 200
+        assert res.headers["content-type"].startswith("text/vtt")
+        assert res.text.startswith("WEBVTT")
+        assert res.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize(
+    "sub", ["../notes.txt", "notes.txt", "vv.srt", "v.mp4.original.srt", "/etc/passwd"]
+)
+def test_only_the_videos_own_tracks_are_served(obs, tree, sub):
+    _subs(tree)
+    res = obs.get(f"{API}/subtitle", params={"path": "v.mp4", "sub": sub})
+    assert res.status_code == 404
+
+
+def test_a_subtitle_link_pointing_outside_the_folder_is_left_out(obs, tree, tmp_path):
+    outside = tmp_path / "media" / "secret.srt"
+    outside.write_text(SRT)
+    (tree / "v.es.srt").symlink_to(outside)
+    assert obs.get(f"{API}/subtitle-tracks", params={"path": "v.mp4"}).json() == []
+    assert (
+        obs.get(f"{API}/subtitle", params={"path": "v.mp4", "sub": "v.es.srt"}).status_code == 404
+    )
+
+
+def test_subtitles_are_only_for_listed_videos(obs, tree):
+    _subs(tree)
+    assert obs.get(f"{API}/subtitle-tracks", params={"path": "a.jpg"}).status_code == 415
+    assert obs.get(f"{API}/subtitle-tracks", params={"path": "nope.mp4"}).status_code == 404
+    assert obs.get(f"{API}/subtitle-tracks", params={"path": "../x.mp4"}).status_code == 400

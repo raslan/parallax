@@ -8,6 +8,7 @@ import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { observatoryWrapper } from "@/test/observatoryWrapper";
 import { useCurrentRoot } from "./useCurrentRoot";
 import { useFolderAlias } from "./useFolderAlias";
+import { useSubtitleTracks } from "./useSubtitleTracks";
 
 mockObservatoryApi();
 
@@ -85,5 +86,28 @@ describe("observatory hooks", () => {
       wrapper: wrapperFor(),
     });
     expect(result.current.fetchStatus).toBe("idle");
+  });
+});
+
+describe("useSubtitleTracks", () => {
+  it("gives the player the subtitles beside a video", async () => {
+    const { result } = renderHook(() => useSubtitleTracks("Travel/clip.mp4", 1), {
+      wrapper: wrapperFor(),
+    });
+    expect(result.current).toEqual([]);
+    await waitFor(() => expect(result.current).toHaveLength(1));
+    expect(result.current[0]).toMatchObject({
+      lang: "en",
+      label: "English",
+      hearing_impaired: false,
+    });
+  });
+
+  it("is empty for a video with none", async () => {
+    const { result } = renderHook(() => useSubtitleTracks("Travel/none.mp4", 1), {
+      wrapper: wrapperFor(),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(result.current).toEqual([]);
   });
 });
