@@ -1,5 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { countGoingClips, liveClipConfirmNote, liveClipNote } from "./liveClips";
+import {
+  countGoingClips,
+  liveClipAsk,
+  liveClipConfirmNote,
+  liveClipDeletedNote,
+  liveClipNote,
+} from "./liveClips";
+
+const clip = (shared: boolean) => ({ clip_name: "x", clip_size: 1, shared });
+
+describe("liveClipAsk", () => {
+  it("is the counted note for going clips when ready", () => {
+    expect(liveClipAsk([1, 2], { 1: clip(false), 2: clip(false) }, true)).toBe(liveClipNote(2));
+  });
+  it("is empty for none, only shared clips, or a lookup that is not ready", () => {
+    expect(liveClipAsk([1], {}, true)).toBe("");
+    expect(liveClipAsk([1], { 1: clip(true) }, true)).toBe("");
+    expect(liveClipAsk([1], { 1: clip(false) }, false)).toBe("");
+  });
+});
+
+describe("liveClipDeletedNote", () => {
+  it("phrases the clips as deleted", () => {
+    expect(liveClipDeletedNote(0)).toBe("");
+    expect(liveClipDeletedNote(1)).toBe("1 of these is a Live Photo; its clip is deleted with it.");
+    expect(liveClipDeletedNote(3)).toBe(
+      "3 of these are Live Photos; their clips are deleted with them.",
+    );
+  });
+});
 
 describe("liveClipConfirmNote", () => {
   it("warns without a count when the lookup is not ready", () => {

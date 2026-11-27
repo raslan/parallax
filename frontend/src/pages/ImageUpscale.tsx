@@ -18,6 +18,8 @@ import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useLiveClips } from "@/hooks/useLiveClips";
+import { countGoingClips, liveClipDeletedNote, liveClipNote } from "@/lib/liveClips";
 import { LibraryBar } from "@/components/LibraryBar";
 import { RadioToggle } from "@/components/RadioToggle";
 import { GridSizeControl } from "@/components/GridSizeControl";
@@ -156,6 +158,14 @@ export function ImageUpscale() {
   );
   const selectedBytes = sumSizeOf(selectedFiles, selected);
   const convertedCount = countConvertedToJpeg(selectedFiles);
+  // A not-ready lookup counts as none: never block or prompt on it.
+  const { clips: liveClips, ready: liveReady } = useLiveClips(selectedFiles.map((f) => f.id));
+  const goingClips = liveReady
+    ? countGoingClips(
+        selectedFiles.map((f) => f.id),
+        liveClips,
+      )
+    : 0;
 
   // The largest selected image decides the "→ W×H" line and the 150 MP guard.
   const largest = useMemo(
@@ -229,9 +239,28 @@ export function ImageUpscale() {
           convertedCount > 0
             ? ` ${convertedCount} of them (HEIC, HEIF or AVIF) will be deleted and replaced by a JPEG named after it.`
             : ""
+        }${
+          liveReady
+            ? goingClips > 0
+              ? ` ${liveClipDeletedNote(goingClips)}`
+              : ""
+            : " Any Live Photo clips beside these are deleted with them."
         } Choose "Replace" instead to move them to quarantine.`,
         confirmText: "Replace",
         destructive: true,
+      }))
+    )
+      return;
+    // Replace (quarantine) moves each Live Photo's clip along with it, so say so.
+    if (
+      replace &&
+      keepOriginal &&
+      goingClips > 0 &&
+      !(await confirm({
+        title: "Replace and quarantine clips too?",
+        description: `${liveClipNote(goingClips)} They go to _quarantine/ with their photos and can be restored.`,
+        confirmText: "Replace",
+        destructive: false,
       }))
     )
       return;

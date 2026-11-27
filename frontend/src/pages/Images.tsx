@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { useLiveClips } from "@/hooks/useLiveClips";
+import { useConfirm } from "@/hooks/useConfirm";
+import { liveClipAsk } from "@/lib/liveClips";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
@@ -114,6 +116,7 @@ function ImageCard({
 
 export function Images() {
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const [gridSize, setGridSize] = useGridSize(140);
   const {
     sortKey: sortBy,
@@ -161,8 +164,25 @@ export function Images() {
     setSelectedIds(new Set());
   };
 
+  // Keyed on every loaded image, not the search-filtered ones, so typing in
+  // the search box never changes the lookup (no refetch, no badge flicker).
+  const { clips: liveClips, ready: liveReady } = useLiveClips(images.map((i) => i.id));
+
+  // Quarantine moves a Live Photo's clip with it, so say so first.
+  async function confirmClips(ids: number[]): Promise<boolean> {
+    const note = liveClipAsk(ids, liveClips, liveReady);
+    if (!note) return true;
+    return confirm({
+      title: "Quarantine with their clips?",
+      description: `${note} You can restore both from Quarantined.`,
+      confirmText: "Quarantine",
+      destructive: false,
+    });
+  }
+
   async function quarantineSelected() {
     if (!selectedIds.size) return;
+    if (!(await confirmClips([...selectedIds]))) return;
     setQuarantining(true);
     try {
       await imageApi.quarantineBulk([...selectedIds]);
@@ -175,6 +195,7 @@ export function Images() {
   }
 
   async function quarantineOne(id: number) {
+    if (!(await confirmClips([id]))) return;
     await imageApi.quarantineImage(id).catch(() => {});
     reload();
   }
@@ -184,9 +205,6 @@ export function Images() {
     setOrder,
     visibleImages.map((i) => i.id),
   );
-  // Keyed on every loaded image, not the search-filtered ones, so typing in
-  // the search box never changes the lookup (no refetch, no badge flicker).
-  const { clips: liveClips } = useLiveClips(images.map((i) => i.id));
 
   return (
     <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
