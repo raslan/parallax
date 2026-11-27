@@ -5,7 +5,7 @@ import type { ObsEntry } from "@/types/observatory";
 
 /**
  * A folder that holds favorites: a 2x2 collage of the first four, its name and how many. The
- * folder's own latest file (or picked cover) fills a cell whose favorite is missing.
+ * folder's cover fills a cell whose favorite is missing.
  */
 export function FavoriteFolderTile({
   label,
@@ -18,7 +18,7 @@ export function FavoriteFolderTile({
   label: string;
   /** The folder's cover colour (`#rrggbb`), null when unknown: the glow keeps the accent. */
   color?: string | null;
-  /** The folder's own latest file or picked cover: a fallback thumbnail, and the tint source. */
+  /** The folder's cover: a fallback thumbnail, and the tint source. */
   image?: string | null;
   /** All of the folder's favorites; the first four fill the collage. */
   entries: ObsEntry[];

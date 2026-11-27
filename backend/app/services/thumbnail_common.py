@@ -118,7 +118,7 @@ def evict(
                     st = e.stat(follow_symlinks=False)
                 except OSError:
                     continue
-                if ".tmp." in e.name and now - st.st_mtime < TMP_GRACE:
+                if (".tmp." in e.name or ".frame." in e.name) and now - st.st_mtime < TMP_GRACE:
                     continue  # a generation still writing it; os.replace() would race
                 entries.append((st.st_mtime, st.st_size, e.path))
     except OSError:

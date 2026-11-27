@@ -6,8 +6,8 @@ import { Thumb } from "./Thumb";
 
 /**
  * A subfolder to step into: a 4:3 tile that is wholly its newest file's thumbnail, with the name
- * and what is directly inside over a dark scrim. The user's own cover wins the image; otherwise
- * the folder's latest file is shown. It fills its cell of the wrapping grid, so it never forces
+ * and what is directly inside over a dark scrim. The image is the folder's `cover`, which the
+ * server picks (the user's choice, else the newest file inside). It fills its cell of the wrapping grid, so it never forces
  * the page to scroll sideways.
  */
 export function FolderCard({

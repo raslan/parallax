@@ -52,6 +52,8 @@ FAILED_TTL = 86400  # a `.failed` marker older than this is ignored, so a later 
 MEDIA_KINDS = ("image", "video", "audio")
 
 _LOCKS = [threading.Lock() for _ in range(64)]
+# A conversion holds its lock for minutes; sharing the thumbnails' stripes would stall them.
+_AUDIO_LOCKS = [threading.Lock() for _ in range(16)]
 
 # Content types come from the extension, never from sniffing the bytes.
 MIME_TYPES = {
@@ -287,13 +289,17 @@ def audio_mp3_file(served: Served) -> str | None:
         return True
 
     try:
-        return get_or_create(
-            out,
-            generate,
-            semaphore=_AUDIO_SEMAPHORE,
-            lock=lambda: _LOCKS[int(key, 16) % len(_LOCKS)],
-            failed_path=failed,
-            on_hit=touch_if_stale,
-        )
+        for _ in range(2):  # a sweep may remove the copy between "made" and "opened": make it again
+            path = get_or_create(
+                out,
+                generate,
+                semaphore=_AUDIO_SEMAPHORE,
+                lock=lambda: _AUDIO_LOCKS[int(key, 16) % len(_AUDIO_LOCKS)],  # not the thumbnails'
+                failed_path=failed,
+                on_hit=touch_if_stale,
+            )
+            if path is None or os.path.exists(path):
+                return path
+        return None
     except OSError:
         return None

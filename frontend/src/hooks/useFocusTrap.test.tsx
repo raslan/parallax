@@ -79,6 +79,19 @@ describe("useFocusTrap", () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves an Escape that something inside already handled alone", () => {
+    const onEscape = vi.fn();
+    render(<Dialog onEscape={onEscape} />);
+    const handled = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    handled.preventDefault();
+    document.dispatchEvent(handled);
+    expect(onEscape).not.toHaveBeenCalled();
+  });
+
   it("does nothing while disabled, so a dialog stacked on top owns the keys", () => {
     const onEscape = vi.fn();
     render(<Dialog onEscape={onEscape} enabled={false} />);

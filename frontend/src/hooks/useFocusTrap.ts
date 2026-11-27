@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE =
-  "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
+  "button:not(:disabled), a[href], input:not(:disabled):not([type='hidden']), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
 
 /** What can take focus inside `root`, in document order, skipping anything hidden. */
 function focusables(root: HTMLElement): HTMLElement[] {
@@ -30,7 +30,7 @@ export function useFocusTrap(
     const onKey = (e: KeyboardEvent) => {
       const dialog = ref.current;
       if (e.key === "Escape") {
-        escapeRef.current?.();
+        if (!e.defaultPrevented) escapeRef.current?.(); // a menu inside already used the key
         return;
       }
       if (e.key !== "Tab" || !dialog) return;

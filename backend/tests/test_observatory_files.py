@@ -502,6 +502,30 @@ def test_audio_browsers_play_is_not_converted(obs, tree, converter):
     assert r.content == b"0123456789" * 10 and converter == []
 
 
+def test_a_copy_swept_away_before_it_is_opened_is_made_again(obs, tree, monkeypatch):
+    _add_audio(obs, tree, "old.wma")
+    made = []
+    real = of.get_or_create
+
+    def sweeping(out, generate, **kw):
+        path = real(out, generate, **kw)
+        if not made:  # the first answer's file vanishes, as a size sweep could cause
+            os.remove(path)
+        made.append(path)
+        return path
+
+    monkeypatch.setattr(of, "get_or_create", sweeping)
+
+    def fake(src, tmp):
+        with open(tmp, "wb") as fh:
+            fh.write(b"ID3-mp3")
+        return True
+
+    monkeypatch.setattr(of, "convert_to_mp3", fake)
+    r = obs.get(f"{API}/file", params={"path": "old.wma"})
+    assert r.status_code == 200 and r.content == b"ID3-mp3" and len(made) == 2
+
+
 @pytest.mark.parametrize(
     ("name", "mime"),
     [

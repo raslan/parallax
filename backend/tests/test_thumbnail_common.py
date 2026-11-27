@@ -263,3 +263,11 @@ def test_sweep_starts_at_most_once_per_interval(monkeypatch, tmp_path):
     assert len(started) == 2
     other = tc.SweepState()  # each cache has its own clock
     assert tc.start_sweep_if_due(other, str(tmp_path), _NAME, now=_NOW + 60) is True
+
+
+def test_evict_spares_a_young_video_frame_being_decoded(tmp_path):
+    name = re.compile(r"[0-9a-f]{40}(\.\d+\.frame\.jpg)?")
+    frame = tmp_path / ("a" * 40 + ".7.frame.jpg")
+    frame.write_bytes(b"x")
+    os.utime(frame, (_NOW, _NOW))
+    assert tc.evict(str(tmp_path), name, max_bytes=0, now=_NOW) == 0 and frame.exists()

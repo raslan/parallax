@@ -169,6 +169,10 @@ describe("Live Photos", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Play Live Photo" })).toBeTruthy(),
     );
+    // Finding the clip refreshes the listings; that must not refetch this lookup in a loop.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
