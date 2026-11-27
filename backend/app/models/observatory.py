@@ -46,6 +46,11 @@ class ObsRoot(ObsBase):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     last_scan_at: Mapped[str | None] = mapped_column(String(32), nullable=True)  # ISO time
     last_scan_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Set when the library is removed but its favorites and names are kept; such a root is hidden
+    # everywhere and its folder may be added again (which revives this row).
+    removed_at: Mapped[str | None] = mapped_column(String(32), nullable=True)  # ISO time
+    # Where the Audio page starts for this library (a folder path); null until chosen.
+    audio_start: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ObsEntry(ObsBase):

@@ -5,6 +5,9 @@ are never changed. Plain `def` routes run in the threadpool; the two that queue 
 `async` because the job queue is, and do their blocking work in `run_in_threadpool`.
 """
 
+import contextlib
+import json
+import logging
 import os
 from typing import Annotated, Literal
 
@@ -15,9 +18,11 @@ from sqlalchemy.orm import Session
 
 from app.api.utils import heif_jpeg_response
 from app.database import get_db
+from app.models.job import Job, JobStatus, JobType
 from app.observatory_db import ObservatoryUnavailable, get_obs_db
 from app.schemas import (
     ObsAliasBody,
+    ObsCacheCleared,
     ObsCoverBody,
     ObsEntryOut,
     ObsFavoriteBody,
@@ -26,12 +31,15 @@ from app.schemas import (
     ObsFolderView,
     ObsLiveClipsBody,
     ObsLiveClipsOut,
+    ObsRemovedRoot,
     ObsRootAddBody,
     ObsRootAdded,
     ObsRootBody,
     ObsRootChanged,
     ObsRootItem,
     ObsRootOut,
+    ObsRootPatchBody,
+    ObsRootsRemoved,
     ObsScanStarted,
     ObsSearchResult,
     ObsStreamBody,
@@ -42,8 +50,20 @@ from app.services import observatory_live as live
 from app.services import observatory_user_data as ud
 from app.services import stream_cache
 from app.services.image_formats import is_heif
+from app.services.observatory_cache import clear_all, remove_library_cache
 from app.services.observatory_peaks_job import peaks_state, queue_peaks
-from app.services.observatory_roots import add_root, find_root, list_roots, scope_id
+from app.services.observatory_roots import (
+    LibraryRemoving,
+    add_root,
+    delete_removed_data,
+    find_root,
+    flag_removed,
+    list_roots,
+    purge_removed,
+    removed_roots,
+    restore_root,
+    scope_id,
+)
 from app.services.observatory_scan_job import (
     ScanAlreadyActive,
     active_root_ids,
@@ -51,7 +71,10 @@ from app.services.observatory_scan_job import (
     queue_scan,
     scan_active,
 )
+from app.services.observatory_user_data import normalize_rel
 from app.services.sandbox_common import validate_root
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/observatory", tags=["observatory"])
 
@@ -63,7 +86,7 @@ RootId = Annotated[
 ]
 
 
-def _root_item(root, active: bool) -> ObsRootItem:
+def _root_item(root, active: bool, file_count: int = 0) -> ObsRootItem:
     return ObsRootItem(
         id=root.id,
         path=root.path,
@@ -72,6 +95,8 @@ def _root_item(root, active: bool) -> ObsRootItem:
         last_scan_at=root.last_scan_at,
         last_scan_status=root.last_scan_status,
         scan_active=active,
+        audio_start=root.audio_start,
+        file_count=file_count,
     )
 
 
@@ -103,10 +128,152 @@ OBSERVATORY_ERRORS = (
 )
 
 
-@router.get("/roots", response_model=list[ObsRootItem], summary="Every Observatory folder")
-def read_roots(db: Session = Depends(get_obs_db), main: Session = Depends(get_db)):
+@router.get(
+    "/roots",
+    response_model=list[ObsRootItem] | list[ObsRemovedRoot],
+    summary="Every Observatory folder",
+)
+def read_roots(
+    removed: bool = Query(
+        default=False,
+        description="List the removed libraries (with the favorites and names kept for each) "
+        "instead of the live ones.",
+    ),
+    db: Session = Depends(get_obs_db),
+    main: Session = Depends(get_db),
+):
+    if removed:
+        return [ObsRemovedRoot(**vars(r)) for r in removed_roots(db)]
     active = active_root_ids(main)
-    return [_root_item(r, r.id in active) for r in list_roots(db)]
+    counts = cat.file_counts(db)
+    return [_root_item(r, r.id in active, counts.get(r.id, 0)) for r in list_roots(db)]
+
+
+@router.patch("/roots/{root_id}", response_model=ObsRootItem, summary="Change a library's settings")
+def patch_root(
+    root_id: int,
+    body: ObsRootPatchBody,
+    db: Session = Depends(get_obs_db),
+    main: Session = Depends(get_db),
+):
+    """Sets (or clears, with null or an empty string) the folder the Audio page opens in."""
+    root = find_root(db, root_id)
+    folder = normalize_rel(body.audio_start) if body.audio_start else ""
+    if folder and not cat.folder_known(db, root.id, folder):
+        raise HTTPException(400, "That folder is not in this library")
+    root.audio_start = folder or None
+    db.commit()
+    count = cat.file_counts(db).get(root.id, 0)
+    return _root_item(root, root.id in active_root_ids(main), count)
+
+
+@router.post("/cache/clear", response_model=ObsCacheCleared, summary="Clear the cached previews")
+def clear_cache():
+    """Deletes every library's thumbnails and MP3 copies (best effort); they are made again on
+    demand."""
+    return ObsCacheCleared(removed=clear_all())
+
+
+def _cancel_library_jobs(main: Session, root_id: int) -> None:
+    """Cancel the library's pending or running scan and waveform jobs, the way the Jobs page's
+    cancel does."""
+    from app.api.jobs import cancel_job
+
+    live = [JobStatus.PENDING, JobStatus.RUNNING]
+    types = [JobType.OBSERVATORY_SCAN, JobType.OBSERVATORY_PEAKS]
+    for job_id, settings in main.query(Job.id, Job.settings).filter(
+        Job.type.in_(types), Job.status.in_(live)
+    ):
+        try:
+            if json.loads(settings or "{}").get("root_id") != root_id:
+                continue
+        except ValueError:
+            continue
+        with contextlib.suppress(HTTPException):  # it ended in the meantime
+            cancel_job(job_id, main)
+
+
+def _remove_library(db: Session, main: Session, root_id: int, keep: bool) -> None:
+    """Flag it removed first (committed: every route 404s from then on), then cancel its jobs,
+    delete its index and last its cache files. A job still winding down cleans up after itself
+    when it ends. The media files themselves are never touched."""
+    flag_removed(db, root_id)  # 404 for an unknown or already removed one
+    _cancel_library_jobs(main, root_id)
+    purge_removed(db, root_id, keep)
+    remove_library_cache(root_id)
+
+
+def _scan_or_unrevive(db: Session, main: Session, root_id: int) -> int:
+    """Queue the scan of a just-added or revived library. A revived one whose old scan is still
+    winding down is hidden again and refused, rather than left revived with an error."""
+    try:
+        return create_scan_job(main, root_id)
+    except ScanAlreadyActive:
+        flag_removed(db, root_id)
+        raise LibraryRemoving(
+            "That library is still being removed. Try again in a moment."
+        ) from None
+
+
+Keep = Annotated[
+    bool,
+    Query(description="Keep the favorites and folder names (they come back if it is added again)."),
+]
+
+
+@router.delete("/roots", response_model=ObsRootsRemoved, summary="Remove every Observatory library")
+def remove_all_roots(
+    keep: Keep, db: Session = Depends(get_obs_db), main: Session = Depends(get_db)
+):
+    """Removes each library exactly as removing it one by one does (best effort: one that fails
+    does not stop the rest). Media files are never touched."""
+    removed = 0
+    for root in list_roots(db):
+        try:
+            _remove_library(db, main, root.id, keep)
+            removed += 1
+        except Exception:
+            logger.exception("could not remove Observatory library %s", root.id)
+            db.rollback()
+    return ObsRootsRemoved(removed=removed)
+
+
+@router.delete("/roots/{root_id}", status_code=204, summary="Remove an Observatory library")
+def remove_root_route(
+    root_id: int, keep: Keep, db: Session = Depends(get_obs_db), main: Session = Depends(get_db)
+):
+    """Removes the library from Observatory and deletes its thumbnails and MP3 copies; the
+    media files are never touched."""
+    _remove_library(db, main, root_id, keep)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/roots/{root_id}/restore", response_model=ObsRootAdded, summary="Bring a library back"
+)
+async def restore_root_route(
+    root_id: int, db: Session = Depends(get_obs_db), main: Session = Depends(get_db)
+):
+    """Revives a removed library (its kept favorites and names return) and scans it."""
+
+    def prepare() -> tuple[ObsRootAdded, str]:
+        root = restore_root(db, root_id)
+        job_id = _scan_or_unrevive(db, main, root.id)
+        return ObsRootAdded(**_root_item(root, True).model_dump(), job_id=job_id), root.path
+
+    result, path = await run_in_threadpool(prepare)
+    await queue_scan(result.job_id, result.id, path)
+    return result
+
+
+@router.delete(
+    "/roots/{root_id}/data", status_code=204, summary="Forget a removed library's kept data"
+)
+def delete_removed_root_data(root_id: int, db: Session = Depends(get_obs_db)):
+    """Deletes the favorites and folder names kept for a removed library. A live library is
+    refused (409 `not_removed`)."""
+    delete_removed_data(db, root_id)
+    return Response(status_code=204)
 
 
 @router.post("/roots", response_model=ObsRootAdded, summary="Add an Observatory folder")
@@ -118,7 +285,7 @@ async def add_root_route(
 
     def prepare() -> tuple[ObsRootAdded, str]:
         root = add_root(db, validate_root(body.path), body.name)
-        job_id = create_scan_job(main, root.id)
+        job_id = _scan_or_unrevive(db, main, root.id)
         item = _root_item(root, True)
         return ObsRootAdded(**item.model_dump(), job_id=job_id), root.path
 

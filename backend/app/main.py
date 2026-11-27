@@ -198,6 +198,26 @@ def _reap_orphaned_jobs():
         db.close()
 
 
+def _sweep_observatory_cache():
+    """In the background: delete Observatory cache files that belong to no live library (the old
+    flat layout, a removed library's leftovers). Skipped when the library list cannot be read,
+    so a failure never wipes a live library's cache."""
+
+    def run():
+        from app.observatory_db import ObsSession
+        from app.services import observatory_cache
+        from app.services.observatory_roots import list_roots
+
+        try:
+            with ObsSession() as db:
+                active = {r.id for r in list_roots(db)}
+            observatory_cache.sweep_strays(active)
+        except Exception:
+            logging.getLogger(__name__).exception("Observatory cache sweep skipped")
+
+    threading.Thread(target=run, daemon=True, name="observatory-cache-sweep").start()
+
+
 def _migrate_video_columns():
     """Add clip_embedding to files table if missing."""
     import sqlalchemy as sa
@@ -280,7 +300,8 @@ def safe_static_file(static_dir: str, full_path: str) -> str | None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    init_observatory_db()
+    if init_observatory_db():
+        _sweep_observatory_cache()
     _boot_auth()
     gpu_accel.apply_env()  # before any worker is spawned
     os.makedirs(GALLERY_DL_DIR, exist_ok=True)

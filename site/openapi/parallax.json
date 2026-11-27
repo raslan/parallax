@@ -2879,17 +2879,92 @@
         "tags": ["observatory"],
         "summary": "Every Observatory folder",
         "operationId": "read_roots_api_observatory_roots_get",
+        "parameters": [
+          {
+            "name": "removed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "List the removed libraries (with the favorites and names kept for each) instead of the live ones.",
+              "default": false,
+              "title": "Removed"
+            },
+            "description": "List the removed libraries (with the favorites and names kept for each) instead of the live ones."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ObsRootItem"
-                  },
-                  "type": "array",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ObsRootItem"
+                      }
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ObsRemovedRoot"
+                      }
+                    }
+                  ],
                   "title": "Response Read Roots Api Observatory Roots Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["observatory"],
+        "summary": "Remove every Observatory library",
+        "description": "Removes each library exactly as removing it one by one does (best effort: one that fails\ndoes not stop the rest). Media files are never touched.",
+        "operationId": "remove_all_roots_api_observatory_roots_delete",
+        "parameters": [
+          {
+            "name": "keep",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean",
+              "description": "Keep the favorites and folder names (they come back if it is added again).",
+              "title": "Keep"
+            },
+            "description": "Keep the favorites and folder names (they come back if it is added again)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsRootsRemoved"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2902,14 +2977,14 @@
         "description": "Add another folder and scan it. A folder that is, holds or sits inside one already added\nis refused, since its files would be listed twice.",
         "operationId": "add_root_route_api_observatory_roots_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ObsRootAddBody"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -2921,6 +2996,195 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/roots/{root_id}": {
+      "patch": {
+        "tags": ["observatory"],
+        "summary": "Change a library's settings",
+        "description": "Sets (or clears, with null or an empty string) the folder the Audio page opens in.",
+        "operationId": "patch_root_api_observatory_roots__root_id__patch",
+        "parameters": [
+          {
+            "name": "root_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Root Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsRootPatchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsRootItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["observatory"],
+        "summary": "Remove an Observatory library",
+        "description": "Removes the library from Observatory and deletes its thumbnails and MP3 copies; the\nmedia files are never touched.",
+        "operationId": "remove_root_route_api_observatory_roots__root_id__delete",
+        "parameters": [
+          {
+            "name": "root_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Root Id"
+            }
+          },
+          {
+            "name": "keep",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean",
+              "description": "Keep the favorites and folder names (they come back if it is added again).",
+              "title": "Keep"
+            },
+            "description": "Keep the favorites and folder names (they come back if it is added again)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/cache/clear": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Clear the cached previews",
+        "description": "Deletes every library's thumbnails and MP3 copies (best effort); they are made again on\ndemand.",
+        "operationId": "clear_cache_api_observatory_cache_clear_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsCacheCleared"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/roots/{root_id}/restore": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Bring a library back",
+        "description": "Revives a removed library (its kept favorites and names return) and scans it.",
+        "operationId": "restore_root_route_api_observatory_roots__root_id__restore_post",
+        "parameters": [
+          {
+            "name": "root_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Root Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsRootAdded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/roots/{root_id}/data": {
+      "delete": {
+        "tags": ["observatory"],
+        "summary": "Forget a removed library's kept data",
+        "description": "Deletes the favorites and folder names kept for a removed library. A live library is\nrefused (409 `not_removed`).",
+        "operationId": "delete_removed_root_data_api_observatory_roots__root_id__data_delete",
+        "parameters": [
+          {
+            "name": "root_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Root Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -11572,6 +11836,18 @@
         "required": ["relPath", "name"],
         "title": "ObsBreadcrumb"
       },
+      "ObsCacheCleared": {
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "title": "Removed",
+            "description": "How many cached files were deleted."
+          }
+        },
+        "type": "object",
+        "required": ["removed"],
+        "title": "ObsCacheCleared"
+      },
       "ObsCounts": {
         "properties": {
           "video": {
@@ -11927,6 +12203,35 @@
         "required": ["clips"],
         "title": "ObsLiveClipsOut"
       },
+      "ObsRemovedRoot": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "favorites": {
+            "type": "integer",
+            "title": "Favorites",
+            "description": "Favorites kept for this removed library."
+          },
+          "names": {
+            "type": "integer",
+            "title": "Names",
+            "description": "Folder names kept for this removed library."
+          }
+        },
+        "type": "object",
+        "required": ["id", "path", "name", "favorites", "names"],
+        "title": "ObsRemovedRoot"
+      },
       "ObsRootAddBody": {
         "properties": {
           "path": {
@@ -11995,6 +12300,24 @@
             "type": "boolean",
             "title": "Scanactive",
             "default": false
+          },
+          "audioStart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiostart",
+            "description": "The folder the Audio page opens in; null for the library's top."
+          },
+          "fileCount": {
+            "type": "integer",
+            "title": "Filecount",
+            "description": "Files listed in the library.",
+            "default": 0
           },
           "jobId": {
             "type": "integer",
@@ -12125,6 +12448,24 @@
             "type": "boolean",
             "title": "Scanactive",
             "default": false
+          },
+          "audioStart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiostart",
+            "description": "The folder the Audio page opens in; null for the library's top."
+          },
+          "fileCount": {
+            "type": "integer",
+            "title": "Filecount",
+            "description": "Files listed in the library.",
+            "default": 0
           }
         },
         "type": "object",
@@ -12175,6 +12516,36 @@
         },
         "type": "object",
         "title": "ObsRootOut"
+      },
+      "ObsRootPatchBody": {
+        "properties": {
+          "audioStart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiostart",
+            "description": "A folder of this library; null or an empty string clears it."
+          }
+        },
+        "type": "object",
+        "title": "ObsRootPatchBody"
+      },
+      "ObsRootsRemoved": {
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "title": "Removed",
+            "description": "How many libraries were removed."
+          }
+        },
+        "type": "object",
+        "required": ["removed"],
+        "title": "ObsRootsRemoved"
       },
       "ObsScanStarted": {
         "properties": {

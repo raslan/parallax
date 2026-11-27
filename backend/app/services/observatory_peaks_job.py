@@ -24,6 +24,7 @@ from app.services.observatory_peaks import (
     compute_peaks,
     decode_timeout,
 )
+from app.services.observatory_roots import is_live, purge_if_removed
 from app.services.sandbox_common import SandboxError
 
 BUCKETS = 1024
@@ -140,6 +141,8 @@ def _stale_files(root_id: int, folder: str) -> list[tuple[str, str, int, int, fl
 def _store(root_id: int, rel: str, buckets: bytes | None, size: int, mtime_ns: int) -> None:
     obs = ObsSession()
     try:
+        if not is_live(obs, root_id):  # the library was removed while this decoded
+            return
         row = obs.get(ObsPeaks, (root_id, rel))
         if row is None:
             row = ObsPeaks(root_id=root_id, rel_path=rel)
@@ -149,6 +152,21 @@ def _store(root_id: int, rel: str, buckets: bytes | None, size: int, mtime_ns: i
         row.src_size = size
         row.src_mtime_ns = mtime_ns
         obs.commit()
+    finally:
+        obs.close()
+
+
+def _purge_if_removed(root_id: int) -> None:
+    """A library removed while this ran: delete anything the job wrote late (favorites and names
+    are kept)."""
+    from app.services.observatory_cache import remove_library_cache
+
+    obs = ObsSession()
+    try:
+        if purge_if_removed(obs, root_id):
+            remove_library_cache(root_id)
+    except Exception:  # noqa: BLE001 - the start-up sweep still catches the cache files
+        pass
     finally:
         obs.close()
 
@@ -268,3 +286,4 @@ def run_peaks_job(job_id: int, root_id: int, folder: str) -> None:
             db.close()
     finally:
         clear_cancel(job_id)
+        _purge_if_removed(root_id)

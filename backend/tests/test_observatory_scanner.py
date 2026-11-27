@@ -795,3 +795,67 @@ def test_boot_fails_orphaned_observatory_scan_jobs(fs_db):
         (JobStatus.CANCELLED, "Interrupted by container restart"),
         (JobStatus.COMPLETED, None),
     ]
+
+
+# --- a library removed while its scan runs --------------------------------------------------
+
+
+def test_a_scan_that_outlives_its_removal_leaves_nothing_behind(
+    job_env, obs_db, tmp_path, monkeypatch
+):
+    from app.models.observatory import ObsFolderColor, ObsPeaks
+
+    root = str(tmp_path / "r")
+    _write(root, "a.mp4")
+    rid = _rid(obs_db, root)
+    ud.set_alias(obs_db, rid, "", "Home")
+    obs_db.add(ObsFavorite(root_id=rid, rel_path="a.mp4"))
+    obs_db.commit()
+    jid = _new_job(job_env, rid)
+    real_scan = scan_job.scan_root
+
+    def scan_then_get_removed(root_id, db, should_cancel, on_progress=None):
+        result = real_scan(root_id, db, should_cancel, on_progress)
+        roots.remove_root(db, root_id, keep=True)  # the owner removes it mid-scan...
+        db.add(  # ...and the scan's last batch still lands
+            ObsEntry(
+                root_id=root_id,
+                rel_path="late.mp4",
+                folder="",
+                name="late.mp4",
+                name_key="late.mp4",
+                kind="video",
+            )
+        )
+        db.add(ObsFolderColor(root_id=root_id, folder="", cover_rel_path="late.mp4", src_sig="1"))
+        db.add(ObsPeaks(root_id=root_id, rel_path="late.mp3", failed=False))
+        db.add(ObsFolderCover(root_id=root_id, folder="x", cover_rel_path="late.mp4"))
+        db.commit()
+        return result
+
+    monkeypatch.setattr(scan_job, "scan_root", scan_then_get_removed)
+    scan_job.run_scan_job(jid, rid, root)
+
+    for model in (ObsEntry, ObsFolderColor, ObsPeaks, ObsFolderCover):
+        assert obs_db.query(model).filter_by(root_id=rid).count() == 0, model
+    row = obs_db.get(ObsRoot, rid)
+    assert row.removed_at is not None
+    assert row.last_scan_at is None and row.last_scan_status is None
+    assert obs_db.query(ObsFavorite).filter_by(root_id=rid).count() == 1
+    assert obs_db.query(ObsFolderAlias).filter_by(root_id=rid).count() == 1
+
+
+def test_the_scan_stops_writing_once_its_library_is_flagged_removed(obs_db, tmp_path):
+    root = str(tmp_path)
+    for i in range(sc.BATCH_SIZE + 5):
+        _write(root, f"f{i}.mp4")
+    rid = _rid(obs_db, root)
+
+    def cancel():
+        if obs_db.query(ObsEntry).filter_by(root_id=rid).count() >= sc.BATCH_SIZE:
+            roots.flag_removed(obs_db, rid)  # removed between the first and second batch
+        return False
+
+    res = sc.scan_root(rid, obs_db, cancel)
+    assert res.cancelled
+    assert obs_db.query(ObsEntry).filter_by(root_id=rid).count() == sc.BATCH_SIZE

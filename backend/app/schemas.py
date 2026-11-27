@@ -834,6 +834,21 @@ class ObsRootItem(ObsModel):
     last_scan_at: str | None = None
     last_scan_status: Literal["ok", "unavailable", "root_changed"] | None = None
     scan_active: bool = False
+    audio_start: str | None = Field(
+        default=None, description="The folder the Audio page opens in; null for the library's top."
+    )
+    file_count: int = Field(default=0, description="Files listed in the library.")
+
+
+class ObsRootPatchBody(ObsModel):
+    audio_start: str | None = Field(
+        default=None,
+        description="A folder of this library; null or an empty string clears it.",
+    )
+
+
+class ObsCacheCleared(ObsModel):
+    removed: int = Field(description="How many cached files were deleted.")
 
 
 class ObsRootAddBody(ObsModel):
@@ -843,6 +858,18 @@ class ObsRootAddBody(ObsModel):
 
 class ObsRootAdded(ObsRootItem):
     job_id: int = Field(description="The scan the new folder started.")
+
+
+class ObsRemovedRoot(ObsModel):
+    id: int
+    path: str
+    name: str
+    favorites: int = Field(description="Favorites kept for this removed library.")
+    names: int = Field(description="Folder names kept for this removed library.")
+
+
+class ObsRootsRemoved(ObsModel):
+    removed: int = Field(description="How many libraries were removed.")
 
 
 class ObsFavoriteBody(ObsModel):

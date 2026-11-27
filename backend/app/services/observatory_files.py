@@ -36,6 +36,8 @@ from app.services.thumbnail_common import (
     touch_if_stale,
 )
 
+# The base cache folders; each library's files live in a folder named by its id under them
+# (`observatory_cache.thumb_dir` / `audio_dir`).
 THUMB_DIR = os.path.join(DATA_DIR, "observatory-thumbnails")
 AUDIO_DIR = os.path.join(DATA_DIR, "observatory-audio")  # MP3 copies of audio browsers cannot play
 AUDIO_MAX_BYTES = 2 * 1024**3
@@ -43,8 +45,9 @@ AUDIO_MAX_BYTES = 2 * 1024**3
 # their .failed markers. A thumbnail pattern and an audio pattern, never one sweeping both.
 THUMB_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.(tmp\.webp|frame\.jpg)|\.webp)(\.failed)?")
 AUDIO_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.mp3(\.failed)?")
-_thumb_sweep = SweepState()
-_audio_sweep = SweepState()
+# Trimming is per library folder, so each library has its own throttle.
+_thumb_sweeps: dict[int, SweepState] = {}
+_audio_sweeps: dict[int, SweepState] = {}
 _AUDIO_SEMAPHORE = threading.Semaphore(2)
 THUMB_SIZES = (240, 480, 960)  # longest edge in px
 DEFAULT_SIZE = 480
@@ -215,17 +218,20 @@ def thumbnail_file(served: Served, size: int) -> tuple[str, str] | None:
     when it cannot be decoded. The one place thumbnails are made. Blocking."""
     if served.kind == "audio":
         raise NotServable("Audio has no thumbnail; the UI draws a waveform instead")
+    from app.services.observatory_cache import thumb_dir
+
     key = cache_key(served.root_id, served.rel, size, served.mtime_ns)
-    out = os.path.join(THUMB_DIR, f"{key}.webp")
+    folder = thumb_dir(served.root_id)
+    out = os.path.join(folder, f"{key}.webp")
     failed = f"{out}.failed"
     _expire_failed(failed)
-    start_sweep_if_due(_thumb_sweep, THUMB_DIR, THUMB_NAME)
+    start_sweep_if_due(_thumb_sweeps.setdefault(served.root_id, SweepState()), folder, THUMB_NAME)
 
     def generate() -> bool:
-        os.makedirs(THUMB_DIR, exist_ok=True)
+        os.makedirs(folder, exist_ok=True)
         tid = threading.get_ident()
-        tmp = os.path.join(THUMB_DIR, f"{key}.{tid}.tmp.webp")
-        frame = os.path.join(THUMB_DIR, f"{key}.{tid}.frame.jpg")
+        tmp = os.path.join(folder, f"{key}.{tid}.tmp.webp")
+        frame = os.path.join(folder, f"{key}.{tid}.frame.jpg")
         try:
             if served.kind == "video":
                 if not grab_frame(served.real, frame, width=size) or not os.path.exists(frame):
@@ -274,15 +280,23 @@ def audio_mp3_file(served: Served) -> str | None:
     """Path of an MP3 copy of a non-native audio file, converting it first when missing; None
     when ffmpeg cannot convert it. A copy is a normal file, so the player can seek in it. The
     first request for a long recording waits for the whole conversion. Blocking."""
+    from app.services.observatory_cache import audio_dir
+
     key = cache_key(served.root_id, served.rel, served.size, served.mtime_ns)
-    out = os.path.join(AUDIO_DIR, f"{key}.mp3")
+    folder = audio_dir(served.root_id)
+    out = os.path.join(folder, f"{key}.mp3")
     failed = f"{out}.failed"
     _expire_failed(failed)
-    start_sweep_if_due(_audio_sweep, AUDIO_DIR, AUDIO_NAME, max_bytes=AUDIO_MAX_BYTES)
+    start_sweep_if_due(
+        _audio_sweeps.setdefault(served.root_id, SweepState()),
+        folder,
+        AUDIO_NAME,
+        max_bytes=AUDIO_MAX_BYTES,
+    )
 
     def generate() -> bool:
-        os.makedirs(AUDIO_DIR, exist_ok=True)
-        tmp = os.path.join(AUDIO_DIR, f"{key}.{threading.get_ident()}.tmp.mp3")
+        os.makedirs(folder, exist_ok=True)
+        tmp = os.path.join(folder, f"{key}.{threading.get_ident()}.tmp.mp3")
         if not convert_to_mp3(served.real, tmp):
             return False
         os.replace(tmp, out)

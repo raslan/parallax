@@ -212,6 +212,16 @@ def _favorite_join():
     return and_(ObsFavorite.root_id == ObsEntry.root_id, ObsFavorite.rel_path == ObsEntry.rel_path)
 
 
+def file_counts(db: Session) -> dict[int, int]:
+    """Listed files (not missing, not a Live clip) per library, in one grouped query."""
+    rows = db.execute(
+        select(ObsEntry.root_id, func.count())
+        .where(ObsEntry.missing.is_(False), _listed())
+        .group_by(ObsEntry.root_id)
+    )
+    return {root_id: n for root_id, n in rows}
+
+
 def folder_known(db: Session, root_id: int, rel: str) -> bool:
     return (
         rel == ""

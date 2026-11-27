@@ -866,6 +866,8 @@ def test_roots_lists_every_folder_in_order(two):
             "lastScanAt": None,
             "lastScanStatus": None,
             "scanActive": False,
+            "audioStart": None,
+            "fileCount": 2,
         },
         {
             "id": 2,
@@ -875,6 +877,8 @@ def test_roots_lists_every_folder_in_order(two):
             "lastScanAt": None,
             "lastScanStatus": None,
             "scanActive": False,
+            "audioStart": None,
+            "fileCount": 1,
         },
     ]
 
@@ -1080,5 +1084,257 @@ def test_every_route_needs_signing_in(anon_client):
         ("GET", "/api/observatory/search"),
         ("GET", "/api/observatory/favorites"),
         ("PUT", "/api/observatory/aliases"),
+        ("GET", "/api/observatory/roots?removed=true"),
+        ("DELETE", "/api/observatory/roots"),
+        ("DELETE", "/api/observatory/roots/1"),
+        ("POST", "/api/observatory/roots/1/restore"),
+        ("DELETE", "/api/observatory/roots/1/data"),
+        ("PATCH", "/api/observatory/roots/1"),
+        ("POST", "/api/observatory/cache/clear"),
     ]:
         assert anon_client.request(method, path).status_code == 401
+
+
+# --- library lifecycle -------------------------------------------------------------------
+
+
+@pytest.fixture
+def libs(obs, tmp_path, monkeypatch):
+    """Two libraries added through the API (scans queued, not run) plus a cache probe."""
+    from app.services import observatory_files as of
+
+    monkeypatch.setattr(of, "THUMB_DIR", str(tmp_path / "thumbs"))
+    monkeypatch.setattr(of, "AUDIO_DIR", str(tmp_path / "audio"))
+    obs.folders = []
+    for name in ("one", "two"):
+        folder = tmp_path / name
+        folder.mkdir()
+        obs.folders.append(folder)
+        assert obs.post("/api/observatory/roots", json={"path": str(folder)}).status_code == 200
+    _finish_jobs(obs)
+    return obs
+
+
+def _cache_file(root_id):
+    from app.services import observatory_cache as oc
+
+    path = f"{oc.thumb_dir(root_id)}/{'a' * 40}.webp"
+    import os
+
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "wb").close()
+    return path
+
+
+def test_a_removed_library_is_404_and_lists_with_its_counts(libs):
+    _seed(libs.db, "x.jpg")
+    libs.put("/api/observatory/favorites", json={"path": "x.jpg", "on": True, "root": 1})
+    r = libs.delete("/api/observatory/roots/1?keep=true")
+    assert r.status_code == 204
+    assert libs.get("/api/observatory/folder", params={"root": 1}).status_code == 404
+    assert [x["id"] for x in libs.get("/api/observatory/roots").json()] == [2]
+    removed = libs.get("/api/observatory/roots?removed=true").json()
+    assert removed == [
+        {
+            "id": 1,
+            "path": str(libs.folders[0].resolve()),
+            "name": "one",
+            "favorites": 1,
+            "names": 0,
+        }
+    ]
+
+
+def test_removing_a_library_deletes_its_cache_and_leaves_the_folder(libs):
+    import os
+
+    mine, other = _cache_file(1), _cache_file(2)
+    libs.delete("/api/observatory/roots/1?keep=false")
+    assert not os.path.exists(mine) and os.path.exists(other)
+    assert libs.folders[0].exists()
+    assert libs.get("/api/observatory/roots?removed=true").json() == []
+
+
+def test_removing_an_unknown_library_is_404(libs):
+    assert libs.delete("/api/observatory/roots/99?keep=true").status_code == 404
+
+
+def test_removing_cancels_the_librarys_pending_scan(obs, tmp_path):
+    folder = tmp_path / "pending"
+    folder.mkdir()
+    job_id = obs.post("/api/observatory/roots", json={"path": str(folder)}).json()["jobId"]
+    assert obs.delete("/api/observatory/roots/1?keep=true").status_code == 204
+    from app.database import get_db
+
+    s = next(app.dependency_overrides[get_db]())
+    try:
+        assert s.get(Job, job_id).status == JobStatus.CANCELLED
+    finally:
+        s.close()
+
+
+def test_removing_the_only_library_leaves_the_first_run_shape(obs, tmp_path):
+    obs.post("/api/observatory/roots", json={"path": str(tmp_path)})
+    obs.delete("/api/observatory/roots/1?keep=true")
+    assert obs.get("/api/observatory/root").json() == {
+        "root": None,
+        "lastScanAt": None,
+        "lastScanStatus": None,
+        "scanActive": False,
+    }
+
+
+def test_restore_revives_a_library_and_starts_a_scan(libs):
+    libs.delete("/api/observatory/roots/1?keep=true")
+    before = len(libs.queued)
+    r = libs.post("/api/observatory/roots/1/restore")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["id"] == 1 and isinstance(body["jobId"], int) and body["scanActive"] is True
+    assert len(libs.queued) == before + 1
+    assert libs.get("/api/observatory/folder", params={"root": 1}).status_code == 200
+
+
+def test_restore_of_a_vanished_folder_is_a_409_in_plain_words(libs):
+    libs.delete("/api/observatory/roots/1?keep=true")
+    libs.folders[0].rmdir()
+    r = libs.post("/api/observatory/roots/1/restore")
+    assert r.status_code == 409 and "no longer there" in r.json()["detail"]
+
+
+def test_deleting_the_data_of_a_live_library_is_409_not_removed(libs):
+    r = libs.delete("/api/observatory/roots/1/data")
+    assert r.status_code == 409 and r.json()["code"] == "not_removed"
+
+
+def test_deleting_a_removed_librarys_kept_data(libs):
+    _seed(libs.db, "x.jpg")
+    libs.put("/api/observatory/favorites", json={"path": "x.jpg", "on": True, "root": 1})
+    libs.delete("/api/observatory/roots/1?keep=true")
+    assert libs.delete("/api/observatory/roots/1/data").status_code == 204
+    assert libs.get("/api/observatory/roots?removed=true").json() == []
+
+
+def test_removing_every_library_at_once(libs):
+    mine, other = _cache_file(1), _cache_file(2)
+    r = libs.delete("/api/observatory/roots?keep=true")
+    assert r.status_code == 200 and r.json() == {"removed": 2}
+    import os
+
+    assert not os.path.exists(mine) and not os.path.exists(other)
+    assert libs.get("/api/observatory/roots").json() == []
+    assert len(libs.get("/api/observatory/roots?removed=true").json()) == 2
+
+
+def test_the_removed_flag_is_committed_before_the_jobs_are_cancelled(libs, monkeypatch):
+    import app.api.observatory as api
+
+    seen = []
+    real = api._cancel_library_jobs
+
+    def spy(main, root_id):
+        libs.db.expire_all()
+        seen.append(libs.db.get(ObsRoot, root_id).removed_at)
+        return real(main, root_id)
+
+    monkeypatch.setattr(api, "_cancel_library_jobs", spy)
+    assert libs.delete("/api/observatory/roots/1?keep=true").status_code == 204
+    assert len(seen) == 1 and seen[0] is not None
+
+
+def _running_scan(root_id):
+    from app.database import get_db
+
+    s = next(app.dependency_overrides[get_db]())
+    try:
+        s.add(
+            Job(
+                type=JobType.OBSERVATORY_SCAN,
+                status=JobStatus.RUNNING,
+                settings=f'{{"root_id": {root_id}}}',
+            )
+        )
+        s.commit()
+    finally:
+        s.close()
+
+
+def test_a_library_still_winding_down_cannot_be_revived(libs):
+    libs.delete("/api/observatory/roots/1?keep=true")
+    _running_scan(1)  # the old scan has not stopped yet
+    r = libs.post("/api/observatory/roots/1/restore")
+    assert r.status_code == 409 and "still being removed" in r.json()["detail"]
+    r = libs.post("/api/observatory/roots", json={"path": str(libs.folders[0])})
+    assert r.status_code == 409 and r.json()["code"] == "library_removing"
+    assert [x["id"] for x in libs.get("/api/observatory/roots").json()] == [2]
+    assert len(libs.get("/api/observatory/roots?removed=true").json()) == 1
+
+
+# --- audio start, file count, clear caches -----------------------------------------------
+
+
+def test_roots_count_listed_files_per_library_in_one_query(two):
+    from sqlalchemy import event
+
+    _seed(
+        two.db,
+        _row("gone.jpg", missing=True),
+        _row("clip.mov", kind="video", live_of="p.jpg"),
+        _row("b2.jpg", root_id=2),
+        _row("b3.jpg", root_id=2),
+    )
+    engine = two.db.get_bind()
+    statements = []
+
+    def tick(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", tick)
+    try:
+        roots_ = two.get("/api/observatory/roots").json()
+    finally:
+        event.remove(engine, "before_cursor_execute", tick)
+    assert [r["fileCount"] for r in roots_] == [2, 3]  # no missing file, no Live clip
+    assert sum("count(" in s.lower() for s in statements) == 1
+
+
+def test_audio_start_is_set_normalised_and_cleared(two):
+    import unicodedata
+
+    nfd = unicodedata.normalize("NFD", "Caf\u00e9")
+    _seed(two.db, _row(unicodedata.normalize("NFC", "Caf\u00e9/y.mp3")))
+    r = two.patch("/api/observatory/roots/1", json={"audioStart": nfd + "/"})
+    assert r.status_code == 200, r.text
+    assert r.json()["audioStart"] == unicodedata.normalize("NFC", "Caf\u00e9")
+    assert two.get("/api/observatory/roots").json()[0]["audioStart"] == r.json()["audioStart"]
+    for clear in (None, ""):
+        two.patch("/api/observatory/roots/1", json={"audioStart": "2023"})
+        r = two.patch("/api/observatory/roots/1", json={"audioStart": clear})
+        assert r.status_code == 200 and r.json()["audioStart"] is None
+
+
+def test_audio_start_refuses_an_unknown_folder(two):
+    r = two.patch("/api/observatory/roots/1", json={"audioStart": "nope"})
+    assert r.status_code == 400
+    assert r.json()["detail"] == "That folder is not in this library"
+    assert two.patch("/api/observatory/roots/1", json={"audioStart": "a/../b"}).status_code == 400
+    # a folder of the other library does not count
+    two.db.execute(insert(ObsEntry), [_row("only_b/x.jpg", root_id=2)])
+    two.db.commit()
+    assert two.patch("/api/observatory/roots/1", json={"audioStart": "only_b"}).status_code == 400
+
+
+def test_audio_start_on_a_removed_or_unknown_library_is_404(libs):
+    libs.delete("/api/observatory/roots/1?keep=false")
+    assert libs.patch("/api/observatory/roots/1", json={"audioStart": None}).status_code == 404
+    assert libs.patch("/api/observatory/roots/99", json={"audioStart": None}).status_code == 404
+
+
+def test_clear_caches_removes_every_librarys_files(libs):
+    first, second = _cache_file(1), _cache_file(2)
+    r = libs.post("/api/observatory/cache/clear")
+    assert r.status_code == 200 and r.json() == {"removed": 2}
+    import os
+
+    assert not os.path.exists(first) and not os.path.exists(second)
+    assert libs.post("/api/observatory/cache/clear").json() == {"removed": 0}

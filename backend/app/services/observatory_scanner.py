@@ -22,6 +22,7 @@ from app.services import audio_scanner, scanner
 from app.services.image_exif import read_exif
 from app.services.image_formats import displayed_size
 from app.services.observatory_keys import name_key
+from app.services.observatory_roots import is_live
 from app.services.observatory_user_data import InvalidRelPath, normalize_rel
 from app.services.sandbox_common import is_hidden, kind_of
 
@@ -247,7 +248,7 @@ def scan_root(
     ]
     done = 0
     for start in range(0, len(todo), BATCH_SIZE):
-        if should_cancel():
+        if should_cancel() or not is_live(db, root_id):  # removed meanwhile: write nothing more
             result.cancelled = True
             return result
         batch = todo[start : start + BATCH_SIZE]
@@ -285,7 +286,7 @@ def scan_root(
         and not any(rel.startswith(f"{d}/") for d in walk.unreadable)
     ]
     for start in range(0, len(gone), 500):
-        if should_cancel():
+        if should_cancel() or not is_live(db, root_id):
             result.cancelled = True
             return result
         chunk = gone[start : start + 500]

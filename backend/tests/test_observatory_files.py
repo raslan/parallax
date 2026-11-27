@@ -13,6 +13,7 @@ from sqlalchemy.orm import sessionmaker
 from app.main import app
 from app.models.observatory import ObsEntry
 from app.observatory_db import get_obs_db
+from app.services import observatory_cache as oc
 from app.services import observatory_files as of
 from app.services import observatory_roots as roots
 from app.services import stream_cache
@@ -322,14 +323,24 @@ def test_same_path_in_two_roots_gets_two_cache_files(obs, tree, tmp_path):
     a = _webp(obs.get(f"{API}/thumbnail", params={"path": "a.jpg"}))
     b = _webp(obs.get(f"{API}/thumbnail", params={"path": "a.jpg", "root": 2}))
     assert a.size == (40, 20) and b.size == (10, 10)
-    assert len([n for n in os.listdir(of.THUMB_DIR) if n.endswith(".webp")]) == 2
+    for root_id in (1, 2):  # two libraries never share a cache folder
+        folder = oc.thumb_dir(root_id)
+        assert len([n for n in os.listdir(folder) if n.endswith(".webp")]) == 1
+    assert not [n for n in os.listdir(of.THUMB_DIR) if n.endswith(".webp")]
+
+
+def test_a_converted_mp3_lands_in_its_librarys_audio_folder(obs, tree, converter):
+    _add_audio(obs, tree, "old.wma")
+    assert obs.get(f"{API}/file", params={"path": "old.wma"}).status_code == 200
+    assert [n for n in os.listdir(oc.audio_dir(1)) if n.endswith(".mp3")]
+    assert not [n for n in os.listdir(of.AUDIO_DIR) if n.endswith(".mp3")]
 
 
 # --- bad media ----------------------------------------------------------------------------
 
 
 def _markers():
-    return [n for n in os.listdir(of.THUMB_DIR) if n.endswith(".failed")]
+    return [n for n in os.listdir(oc.thumb_dir(1)) if n.endswith(".failed")]
 
 
 def test_undecodable_image_gets_a_placeholder_and_one_decode_attempt(obs, tree, monkeypatch):
@@ -385,7 +396,7 @@ def test_video_poster_is_resized_from_the_frame(obs, tree, monkeypatch):
 def test_a_stale_marker_is_retried(obs, tree, monkeypatch):
     monkeypatch.setattr(of, "_render_image", lambda *a, **k: False)
     obs.get(f"{API}/thumbnail", params={"path": "bad.jpg"})
-    marker = os.path.join(of.THUMB_DIR, _markers()[0])
+    marker = os.path.join(oc.thumb_dir(1), _markers()[0])
     old = os.path.getmtime(marker) - of.FAILED_TTL - 10
     os.utime(marker, (old, old))
     calls = []
@@ -568,15 +579,15 @@ def test_old_thumbnails_and_failed_markers_are_trimmed_but_audio_copies_are_left
     from app.services import thumbnail_common as tc
 
     obs.get(f"{API}/thumbnail", params={"path": "a.jpg"})
-    thumbs = of.THUMB_DIR
+    thumbs = oc.thumb_dir(1)
     fresh = [n for n in os.listdir(thumbs) if n.endswith(".webp")][0]
     old = os.path.join(thumbs, "b" * 40 + ".webp")
     old_marker = os.path.join(thumbs, "c" * 40 + ".webp.failed")
     for p in (old, old_marker):
         open(p, "wb").close()
         os.utime(p, (1, 1))
-    os.makedirs(of.AUDIO_DIR)
-    audio = os.path.join(of.AUDIO_DIR, "d" * 40 + ".mp3")
+    os.makedirs(oc.audio_dir(1))
+    audio = os.path.join(oc.audio_dir(1), "d" * 40 + ".mp3")
     open(audio, "wb").close()
     os.utime(audio, (1, 1))
     assert tc.evict(thumbs, of.THUMB_NAME) == 2
@@ -590,7 +601,7 @@ def test_a_thumbnail_request_starts_a_throttled_sweep(obs, tree, monkeypatch):
         of, "start_sweep_if_due", lambda state, d, pattern, **kw: starts.append((d, pattern))
     )
     obs.get(f"{API}/thumbnail", params={"path": "a.jpg"})
-    assert starts == [(of.THUMB_DIR, of.THUMB_NAME)]
+    assert starts == [(oc.thumb_dir(1), of.THUMB_NAME)]
 
 
 def test_converting_audio_starts_a_sweep_with_the_larger_audio_cap(
@@ -600,4 +611,4 @@ def test_converting_audio_starts_a_sweep_with_the_larger_audio_cap(
     seen = []
     monkeypatch.setattr(of, "start_sweep_if_due", lambda state, d, p, **kw: seen.append((d, kw)))
     obs.get(f"{API}/file", params={"path": "old.wma"})
-    assert seen == [(of.AUDIO_DIR, {"max_bytes": of.AUDIO_MAX_BYTES})]
+    assert seen == [(oc.audio_dir(1), {"max_bytes": of.AUDIO_MAX_BYTES})]
