@@ -6,8 +6,10 @@ import { useSearchModal } from "@/hooks/observatory/useSearchModal";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { AudioEngine } from "@/lib/audio/engine";
 import { cn } from "@/lib/utils";
+import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { AudioDockContainer } from "./AudioDockContainer";
 import { AudioPlayerProvider } from "./AudioPlayerProvider";
+import { CurrentRootProvider } from "./CurrentRootProvider";
 import { ObservatoryBottomBar } from "./ObservatoryBottomBar";
 import { ObservatoryHeader } from "./ObservatoryHeader";
 import { SearchModalContainer } from "./SearchModalContainer";
@@ -15,9 +17,11 @@ import { SearchModalContainer } from "./SearchModalContainer";
 /** Observatory's own shell: a fixed header, the page, a slot for the dock, and a bottom bar below `md`. */
 export function ObservatoryLayout({ engine }: { engine?: AudioEngine }) {
   return (
-    <AudioPlayerProvider engine={engine}>
-      <Shell />
-    </AudioPlayerProvider>
+    <CurrentRootProvider>
+      <AudioPlayerProvider engine={engine}>
+        <Shell />
+      </AudioPlayerProvider>
+    </CurrentRootProvider>
   );
 }
 
@@ -26,6 +30,7 @@ function Shell() {
   // The dock's real height (0 while nothing is queued): the phone page pads itself by it.
   const [dockHeight, dockRef] = useElementHeight();
   const { open, openSearch, closeSearch } = useSearchModal();
+  const { rootId, notice } = useCurrentRoot();
 
   useEffect(() => {
     document.title = "Observatory · Parallax";
@@ -43,6 +48,14 @@ function Shell() {
         Skip to content
       </a>
       <ObservatoryHeader onOpenSearch={openSearch} />
+      {notice && (
+        <p
+          role="status"
+          className="shrink-0 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground"
+        >
+          {notice}
+        </p>
+      )}
       <main
         id="main-content"
         tabIndex={-1}
@@ -73,7 +86,7 @@ function Shell() {
         <AudioDockContainer />
       </div>
       {!desktop && <ObservatoryBottomBar onOpenSearch={openSearch} />}
-      {open && <SearchModalContainer onClose={closeSearch} />}
+      {open && rootId !== null && <SearchModalContainer rootId={rootId} onClose={closeSearch} />}
     </div>
   );
 }

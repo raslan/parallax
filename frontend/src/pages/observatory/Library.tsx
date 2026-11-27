@@ -16,6 +16,7 @@ import { JustifiedRows } from "@/components/observatory/JustifiedRows";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
+import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
 import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
 import { useFolderAlias } from "@/hooks/observatory/useFolderAlias";
@@ -51,11 +52,12 @@ export function Library() {
   const desktop = useMediaQuery("(min-width: 768px)");
   const [aliasOpen, setAliasOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
-  const { root, folder } = v;
+  const { rootId, isLoading, error, refetch } = useCurrentRoot();
+  const { folder } = v;
   const setFavorite = useSetFavorite();
   const setAlias = useFolderAlias();
   const setCover = useFolderCover();
-  const favoriteFolders = useFavoriteFolders(v.favoriteGroups.length > 0);
+  const favoriteFolders = useFavoriteFolders(v.favoriteGroups.length > 0, rootId);
 
   const { mutate: mutateFavorite } = setFavorite;
   const toggleFavorite = useCallback(
@@ -88,15 +90,15 @@ export function Library() {
   const viewer = useViewer(viewable);
   const focusId = useFocusEntry(rows, v.folder.data !== undefined);
 
-  if (root.isPending) return <LoadingState />;
-  if (root.isError) {
+  if (isLoading) return <LoadingState />;
+  if (error) {
     return (
       <div className={SHELL}>
-        <QueryError error={root.error} onRetry={() => root.refetch()} />
+        <QueryError error={error} onRetry={refetch} />
       </div>
     );
   }
-  if (!root.data.root) {
+  if (rootId === null) {
     return (
       <div className={SHELL}>
         <ChooseFolderState what="photos and videos" />
@@ -125,6 +127,7 @@ export function Library() {
       <ScanBar />
       <FolderHero
         folder={open}
+        rootId={rootId}
         breadcrumbs={breadcrumbs}
         coverPath={coverPath}
         onNavigate={v.openFolder}
@@ -146,6 +149,7 @@ export function Library() {
         open={coverOpen}
         onOpenChange={setCoverOpen}
         entries={all}
+        rootId={rootId}
         cover={open.coverPicked ? open.cover : null}
         onChoose={(relPath) => setCover.mutate({ folder: open.relPath, relPath })}
       />
@@ -183,7 +187,13 @@ export function Library() {
           {subfolders.length > 0 && (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
               {subfolders.map((f, i) => (
-                <FolderCard key={f.relPath} folder={f} index={i} onOpen={v.openFolder} />
+                <FolderCard
+                  key={f.relPath}
+                  folder={f}
+                  rootId={rootId}
+                  index={i}
+                  onOpen={v.openFolder}
+                />
               ))}
             </div>
           )}
@@ -197,6 +207,7 @@ export function Library() {
               renderItem={(item, _size, index) => (
                 <EntryTile
                   entry={item.entry}
+                  rootId={rootId}
                   onOpen={viewer.open}
                   highlighted={item.id === focusId}
                   enterIndex={index}
@@ -242,6 +253,7 @@ export function Library() {
             return (
               <EntryTile
                 entry={item.entry}
+                rootId={rootId}
                 onOpen={viewer.open}
                 enterIndex={index}
                 onToggleFavorite={toggleFavorite}
@@ -261,6 +273,7 @@ export function Library() {
               <FavoriteFolderTile
                 key={g.relPath}
                 label={folderLabel(g.relPath, favoriteFolders)}
+                rootId={rootId}
                 entries={g.entries}
                 image={known?.cover ?? null}
                 color={known?.color ?? null}
@@ -277,6 +290,7 @@ export function Library() {
           index={viewer.index}
           onIndexChange={(i) => viewer.step(i - (viewer.index ?? i))}
           onClose={viewer.close}
+          rootId={rootId}
           onToggleFavorite={toggleFavorite}
         />
       )}

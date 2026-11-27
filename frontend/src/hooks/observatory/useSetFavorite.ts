@@ -2,15 +2,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { observatoryApi, qk } from "@/lib/api";
 import type { ObsEntry, ObsFolderView, ObsSearchResult } from "@/types/observatory";
 import { invalidateObservatory } from "./invalidateObservatory";
+import { useCurrentRoot } from "./useCurrentRoot";
 
-type Vars = { relPath: string; on: boolean; rootId?: number };
+type Vars = { relPath: string; on: boolean };
 
 // Where `qk.observatory` puts the root id in a cached key (see queryKeys.ts).
 const ROOT_AT: Record<string, number> = { folder: 4, search: 3, favorites: 2 };
 
-/** Does this cached query belong to the root being starred in (undefined = the default root)? */
-const sameRoot = (key: readonly unknown[], rootId: number | undefined) =>
-  (key[ROOT_AT[String(key[1])] ?? -1] ?? undefined) === rootId;
+/** Does this cached query belong to the library being starred in? */
+const sameRoot = (key: readonly unknown[], rootId: number) =>
+  key[ROOT_AT[String(key[1])] ?? -1] === rootId;
 
 const flag = (list: ObsEntry[], { relPath, on }: Vars) =>
   list.map((e) => (e.relPath === relPath ? { ...e, favorite: on } : e));
@@ -40,23 +41,29 @@ function patch(kind: unknown, data: unknown, vars: Vars, known: ObsEntry | undef
 }
 
 /**
- * Stars or un-stars one file. The flag flips in every cached view at once and is put back if the
- * request fails; either way the observatory queries are refetched afterwards.
+ * Stars or un-stars one file of the current library. The flag flips in every cached view of that
+ * library at once and is put back if the request fails; either way the observatory queries are
+ * refetched afterwards.
  */
 export function useSetFavorite() {
   const qc = useQueryClient();
+  const { rootId } = useCurrentRoot();
   return useMutation({
-    mutationFn: ({ relPath, on, rootId }: Vars) => observatoryApi.setFavorite(relPath, on, rootId),
+    mutationFn: ({ relPath, on }: Vars) => {
+      if (rootId === null) throw new Error("No library is chosen");
+      return observatoryApi.setFavorite(relPath, on, rootId);
+    },
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey: qk.observatory.all() });
       const before = qc.getQueriesData({ queryKey: qk.observatory.all() });
+      if (rootId === null) return { before };
       let known: ObsEntry | undefined;
       for (const [key, data] of before) {
-        if (key[1] !== "folder" || !data || !sameRoot(key, vars.rootId)) continue;
+        if (key[1] !== "folder" || !data || !sameRoot(key, rootId)) continue;
         known ??= (data as ObsFolderView).entries.find((e) => e.relPath === vars.relPath);
       }
       for (const [key, data] of before) {
-        if (data !== undefined && sameRoot(key, vars.rootId)) {
+        if (data !== undefined && sameRoot(key, rootId)) {
           qc.setQueryData(key, patch(key[1], data, vars, known));
         }
       }

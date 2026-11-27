@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { observatoryApi, qk } from "@/lib/api";
 import type { ObsFolder } from "@/types/observatory";
 
@@ -9,10 +9,13 @@ const toMap = (folders: ObsFolder[]) => new Map(folders.map((f) => [f.relPath, f
  * The folders that hold favorites, by relPath, so their alias and name can be shown: one request.
  * Pass `enabled` false while no favorites view is open.
  */
-export function useFavoriteFolders(enabled: boolean, rootId?: number): Map<string, ObsFolder> {
+export function useFavoriteFolders(
+  enabled: boolean,
+  rootId: number | null,
+): Map<string, ObsFolder> {
   const { data } = useQuery({
     queryKey: qk.observatory.favoriteFolders(rootId),
-    queryFn: () => observatoryApi.favoriteFolders(rootId),
+    queryFn: rootId === null ? skipToken : () => observatoryApi.favoriteFolders(rootId),
     enabled,
     select: toMap,
   });

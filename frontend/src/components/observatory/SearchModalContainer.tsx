@@ -9,12 +9,12 @@ import { SearchModal } from "./SearchModal";
 
 const DEBOUNCE_MS = 250;
 
-/** Wires the search modal to the query, the shared audio player and the router. */
-export function SearchModalContainer({ onClose }: { onClose: () => void }) {
+/** Wires the search modal to the query, the shared audio player and the router, for one library. */
+export function SearchModalContainer({ rootId, onClose }: { rootId: number; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const typed = query.trim();
   const settled = useDebouncedValue(typed, DEBOUNCE_MS);
-  const search = useObservatorySearch(settled);
+  const search = useObservatorySearch(settled, rootId);
   const navigate = useNavigate();
   const player = useAudioPlayer();
   const { current, playing, toggle, playQueue } = player;
@@ -29,15 +29,17 @@ export function SearchModalContainer({ onClose }: { onClose: () => void }) {
         playQueue(
           queue,
           queue.findIndex((e) => e.relPath === entry.relPath),
+          rootId,
         );
     },
-    [current, toggle, playQueue],
+    [current, toggle, playQueue, rootId],
   );
 
   const goToFile = useCallback(
     (entry: ObsEntry) => {
       const folder = folderHref(
         entry.relPath.slice(0, Math.max(0, entry.relPath.lastIndexOf("/"))),
+        rootId,
         entry.kind === "audio",
       );
       navigate(
@@ -45,12 +47,13 @@ export function SearchModalContainer({ onClose }: { onClose: () => void }) {
       );
       onClose();
     },
-    [navigate, onClose],
+    [navigate, onClose, rootId],
   );
 
   return (
     <SearchModal
       query={query}
+      rootId={rootId}
       onQueryChange={setQuery}
       pending={pending}
       error={search.isError ? search.error : null}

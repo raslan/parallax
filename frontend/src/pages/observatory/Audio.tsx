@@ -21,6 +21,7 @@ import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
 import { useAudioView } from "@/hooks/observatory/useAudioView";
 import { useFolderAlias } from "@/hooks/observatory/useFolderAlias";
 import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
+import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { countParts } from "@/lib/observatoryCounts";
@@ -59,12 +60,14 @@ type ListRow = { id: string; folder: ObsFolder } | { id: string; entry: ObsEntry
 /** One recording row; `list` is the queue a click plays from. */
 function PlayableRow({
   entry,
+  rootId,
   list,
   highlighted,
   folderLabel,
   onOpenFolder,
 }: {
   entry: ObsEntry;
+  rootId: number;
   list: ObsEntry[];
   highlighted: boolean;
   /** Set in the flat favorites list: names the folder the recording lives in. */
@@ -84,7 +87,8 @@ function PlayableRow({
         : { label: folderLabel, onOpen: () => onOpenFolder(parentOf(entry.relPath)) },
     [folderLabel, onOpenFolder, entry.relPath],
   );
-  const current = player.current?.relPath === entry.relPath;
+  // The same path in another library is another file.
+  const current = player.current?.relPath === entry.relPath && player.queueRootId === rootId;
   const { toggle, playQueue } = player;
   const onPlay = useCallback(() => {
     if (current) {
@@ -96,8 +100,9 @@ function PlayableRow({
     playQueue(
       queue,
       queue.findIndex((e) => e.relPath === entry.relPath),
+      rootId,
     );
-  }, [current, toggle, playQueue, list, entry.relPath]);
+  }, [current, toggle, playQueue, list, entry.relPath, rootId]);
   const props = {
     entry,
     current,
@@ -115,12 +120,14 @@ function PlayableRow({
 function AudioList({
   subfolders,
   entries,
+  rootId,
   onOpenFolder,
   focusId,
   folders,
 }: {
   subfolders: ObsFolder[];
   entries: ObsEntry[];
+  rootId: number;
   onOpenFolder: (relPath: string) => void;
   /** Set in the flat favorites list: each row names its folder from here. */
   folders?: Map<string, ObsFolder>;
@@ -150,6 +157,7 @@ function AudioList({
           ) : (
             <PlayableRow
               entry={row.entry}
+              rootId={rootId}
               list={entries}
               highlighted={row.entry.relPath === focusId}
               folderLabel={folders && folderLabel(parentOf(row.entry.relPath), folders)}
@@ -165,7 +173,8 @@ function AudioList({
 export function Audio() {
   const v = useAudioView();
   const topRef = usePageScrollTop(v.path);
-  const { root, folder } = v;
+  const { rootId, isLoading, error, refetch } = useCurrentRoot();
+  const { folder } = v;
   const setAlias = useFolderAlias();
   const [aliasOpen, setAliasOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -174,7 +183,7 @@ export function Audio() {
     () => (v.browse === "browse" ? v.entries : v.favoriteEntries),
     [v.browse, v.entries, v.favoriteEntries],
   );
-  const favoriteFolders = useFavoriteFolders(v.favoriteGroups.length > 0);
+  const favoriteFolders = useFavoriteFolders(v.favoriteGroups.length > 0, rootId);
   // From a favorites view, a folder link means "show me that folder", not more favorites.
   const { openFolder, setBrowse } = v;
   const goToFolder = useCallback(
@@ -189,15 +198,15 @@ export function Audio() {
     v.browse === "browse" ? folder.data !== undefined : !v.favorites.isPending,
   );
 
-  if (root.isPending) return <LoadingState />;
-  if (root.isError) {
+  if (isLoading) return <LoadingState />;
+  if (error) {
     return (
       <div className={SHELL}>
-        <QueryError error={root.error} onRetry={() => root.refetch()} />
+        <QueryError error={error} onRetry={refetch} />
       </div>
     );
   }
-  if (!root.data.root) {
+  if (rootId === null) {
     return (
       <div className={SHELL}>
         <ChooseFolderState what="recordings" />
@@ -312,6 +321,7 @@ export function Audio() {
           <AudioList
             subfolders={subfolders}
             entries={entries}
+            rootId={rootId}
             onOpenFolder={v.openFolder}
             focusId={focusId}
           />
@@ -330,6 +340,7 @@ export function Audio() {
         <AudioList
           subfolders={NO_FOLDERS}
           entries={v.favoriteEntries}
+          rootId={rootId}
           onOpenFolder={goToFolder}
           focusId={focusId}
           folders={favoriteFolders}

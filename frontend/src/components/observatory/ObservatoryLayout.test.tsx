@@ -97,7 +97,7 @@ function Starter() {
     <button
       type="button"
       onClick={() => {
-        p.playQueue([rain], 0);
+        p.playQueue([rain], 0, 1);
       }}
     >
       start rain
@@ -239,5 +239,19 @@ describe("ObservatoryLayout", () => {
     expect(
       within(bar).getAllByRole("link").length + within(bar).getAllByRole("button").length,
     ).toBe(3);
+  });
+});
+
+describe("ObservatoryLayout current library", () => {
+  it("says so when the library in the link is gone, and shows the first one", async () => {
+    renderAt("/observatory?root=9");
+    const note = await screen.findByRole("status");
+    expect(note.textContent).toBe("That library is no longer there. Showing Observatory.");
+  });
+
+  it("shows no notice for a library that exists", async () => {
+    renderAt("/observatory?root=2");
+    await screen.findByRole("button", { name: "Switch library" });
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

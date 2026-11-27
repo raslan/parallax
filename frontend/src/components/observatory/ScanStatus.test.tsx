@@ -15,7 +15,6 @@ function show(lastScanAt: string | null) {
       progress={null}
       rescanPending={false}
       onRescan={noop}
-      onChooseFolder={noop}
     />,
   );
 }
@@ -45,7 +44,6 @@ describe("ScanStatus unavailable", () => {
           progress={null}
           rescanPending={false}
           onRescan={noop}
-          onChooseFolder={noop}
         />,
       );
       expect(screen.getByRole("alert").textContent).toMatch(/last updated 2 hours ago/);

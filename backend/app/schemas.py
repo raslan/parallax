@@ -838,6 +838,8 @@ class ObsRootItem(ObsModel):
         default=None, description="The folder the Audio page opens in; null for the library's top."
     )
     file_count: int = Field(default=0, description="Files listed in the library.")
+    favorites: int = Field(default=0, description="Favorites a removal could keep.")
+    names: int = Field(default=0, description="Folder names a removal could keep.")
 
 
 class ObsRootPatchBody(ObsModel):

@@ -11,10 +11,13 @@ const REACH = 12;
 export function Filmstrip({
   entries,
   index,
+  rootId,
   onSelect,
 }: {
   entries: ObsEntry[];
   index: number;
+  /** The library the entries are in (their thumbnails are read from there). */
+  rootId: number;
   onSelect: (index: number) => void;
 }) {
   const size = REACH * 2 + 1;
@@ -29,7 +32,7 @@ export function Filmstrip({
     >
       {shown.map((e, i) => {
         const at = start + i;
-        const src = e.missing ? null : thumbnailUrl(e.relPath, 240);
+        const src = e.missing ? null : thumbnailUrl(e.relPath, 240, rootId);
         return (
           <button
             key={e.relPath}

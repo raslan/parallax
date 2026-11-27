@@ -17,7 +17,7 @@ function setup(relPath: string | null) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useAudioPeaks(relPath), { wrapper });
+  return renderHook(() => useAudioPeaks(relPath, 1), { wrapper });
 }
 
 describe("useAudioPeaks", () => {

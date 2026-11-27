@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
+import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { observatoryApi } from "@/lib/api";
 import { fixtureObservatoryApi, mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Library } from "./Library";
@@ -46,11 +47,11 @@ const TOAST = "Family/missing-birthday-toast.mp4";
 afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
-  await fixtureObservatoryApi.setAlias(JAPAN, null);
-  await fixtureObservatoryApi.setCover(JAPAN, null);
-  await fixtureObservatoryApi.setFavorite(TORII, false);
-  await fixtureObservatoryApi.setFavorite("Family/Birthday party.mp4", true);
-  await fixtureObservatoryApi.setFavorite(TOAST, true);
+  await fixtureObservatoryApi.setAlias(JAPAN, null, 1);
+  await fixtureObservatoryApi.setCover(JAPAN, null, 1);
+  await fixtureObservatoryApi.setFavorite(TORII, false, 1);
+  await fixtureObservatoryApi.setFavorite("Family/Birthday party.mp4", true, 1);
+  await fixtureObservatoryApi.setFavorite(TOAST, true, 1);
 });
 
 function LocationProbe() {
@@ -64,9 +65,11 @@ function renderAt(url: string) {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <LocationProbe />
-        <div style={{ overflowY: "auto" }}>
-          <Library />
-        </div>
+        <CurrentRootProvider>
+          <div style={{ overflowY: "auto" }}>
+            <Library />
+          </div>
+        </CurrentRootProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -189,8 +192,8 @@ describe("folder alias and cover", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("heading", { name: "Spring in Kyoto" })).toBeTruthy();
     // The path in the URL and on every entry is the real one.
-    expect(screen.getByTestId("loc").textContent).toContain("path=Travel%2FJapan%202023");
-    const view = await observatoryApi.folder(JAPAN);
+    expect(screen.getByTestId("loc").textContent).toContain("path=Travel%2FJapan+2023");
+    const view = await observatoryApi.folder(JAPAN, {}, 1);
     expect(view.folder.relPath).toBe(JAPAN);
     expect(view.folder.name).toBe("Japan 2023");
     expect(view.entries.every((e) => e.relPath.startsWith(`${JAPAN}/`))).toBe(true);
@@ -205,7 +208,7 @@ describe("folder alias and cover", () => {
   });
 
   it("the alias shows on the favorites tile and in the All label", async () => {
-    await observatoryApi.setAlias(JAPAN, "Trip of a lifetime");
+    await observatoryApi.setAlias(JAPAN, "Trip of a lifetime", 1);
     renderAt("/observatory");
     await screen.findByRole("heading", { name: "Library" });
     await showFavorites("By folder");
@@ -226,13 +229,13 @@ describe("folder alias and cover", () => {
     const dialog = await screen.findByRole("dialog", { name: "Choose cover" });
     fireEvent.click(within(dialog).getByRole("button", { name: "torii gate.jpg" }));
     await waitFor(() => expect(hero.getAttribute("data-cover")).toBe(TORII));
-    expect((await observatoryApi.folder(JAPAN)).folder.cover).toBe(TORII);
+    expect((await observatoryApi.folder(JAPAN, {}, 1)).folder.cover).toBe(TORII);
 
-    await observatoryApi.setAlias(JAPAN, "Trip");
+    await observatoryApi.setAlias(JAPAN, "Trip", 1);
     await openMenu("Reset name and cover");
     await waitFor(() => expect(screen.getByRole("heading", { name: "Japan 2023" })).toBeTruthy());
     await waitFor(() => expect(hero.getAttribute("data-cover")).toBe(`${JAPAN}/Tokyo Tower.jpg`));
-    expect((await observatoryApi.folder(JAPAN)).folder.alias).toBeNull();
+    expect((await observatoryApi.folder(JAPAN, {}, 1)).folder.alias).toBeNull();
   });
 
   it("the menu says the rename is display only", async () => {

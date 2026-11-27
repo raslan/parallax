@@ -24,7 +24,7 @@ const entry = (over: Partial<ObsEntry> = {}): ObsEntry => ({
 
 describe("EntryTile", () => {
   it("puts the file name under the thumbnail, truncated, with the full name as its title", () => {
-    render(<EntryTile entry={entry()} onOpen={() => {}} />);
+    render(<EntryTile rootId={1} entry={entry()} onOpen={() => {}} />);
     const name = screen.getByTitle("black-sand-beach.jpg");
     expect(name.textContent).toBe("black-sand-beach.jpg");
     expect(name.className).toContain("truncate");
@@ -35,14 +35,16 @@ describe("EntryTile", () => {
 
   it("keeps a 300-character non-ASCII name whole in the title and one ellipsised line", () => {
     const long = `${"日本語のファイル名 — café ".repeat(12)}end.jpg`.slice(0, 300);
-    render(<EntryTile entry={entry({ name: long })} onOpen={() => {}} />);
+    render(<EntryTile rootId={1} entry={entry({ name: long })} onOpen={() => {}} />);
     const name = screen.getByTitle(long);
     expect(name.textContent).toBe(long);
     expect(name.className).toContain("truncate");
   });
 
   it("enters with a capped stagger and lifts on hover, except a missing file", () => {
-    const { unmount } = render(<EntryTile entry={entry()} enterIndex={9} onOpen={() => {}} />);
+    const { unmount } = render(
+      <EntryTile rootId={1} entry={entry()} enterIndex={9} onOpen={() => {}} />,
+    );
     const tile = document.querySelector(".animate-ob-rise") as HTMLElement;
     expect(tile.className).toContain("stagger");
     expect(tile.className).toContain("ob-lift");
@@ -50,7 +52,7 @@ describe("EntryTile", () => {
     expect(tile.className).not.toContain("hover:animate");
     expect(tile.style.getPropertyValue("--stagger")).toBe("4");
     unmount();
-    render(<EntryTile entry={entry({ missing: true })} onOpen={() => {}} />);
+    render(<EntryTile rootId={1} entry={entry({ missing: true })} onOpen={() => {}} />);
     const missing = document.querySelector(".animate-ob-rise") as HTMLElement;
     expect(missing.className).toContain("opacity-40");
     expect(missing.className).not.toContain("ob-lift");
@@ -58,7 +60,7 @@ describe("EntryTile", () => {
 
   it("opens the entry from its name or its thumbnail", () => {
     const onOpen = vi.fn();
-    render(<EntryTile entry={entry()} onOpen={onOpen} />);
+    render(<EntryTile rootId={1} entry={entry()} onOpen={onOpen} />);
     screen.getByRole("button", { name: "black-sand-beach.jpg" }).click();
     expect(onOpen).toHaveBeenCalledTimes(1);
   });

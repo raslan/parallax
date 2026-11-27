@@ -9,6 +9,7 @@ import type { ObsEntry } from "@/types/observatory";
  */
 export function FavoriteFolderTile({
   label,
+  rootId,
   entries,
   image = null,
   color = null,
@@ -16,6 +17,8 @@ export function FavoriteFolderTile({
   onOpen,
 }: {
   label: string;
+  /** The library the folder is in (its thumbnails are read from there). */
+  rootId: number;
   /** The folder's cover colour (`#rrggbb`), null when unknown: the glow keeps the accent. */
   color?: string | null;
   /** The folder's cover: a fallback thumbnail, and the tint source. */
@@ -27,7 +30,7 @@ export function FavoriteFolderTile({
   onOpen: () => void;
 }) {
   const shown = entries.slice(0, 4);
-  const fallback = image ? thumbnailUrl(image, 240) : null;
+  const fallback = image ? thumbnailUrl(image, 240, rootId) : null;
   const style = { "--stagger": Math.min(index, 4) } as CSSProperties;
   return (
     <button
@@ -43,7 +46,7 @@ export function FavoriteFolderTile({
       >
         {Array.from({ length: 4 }, (_, i) => {
           const e = shown[i];
-          const own = e && !e.missing ? thumbnailUrl(e.relPath, 240) : null;
+          const own = e && !e.missing ? thumbnailUrl(e.relPath, 240, rootId) : null;
           const src = own ?? fallback;
           return (
             <span

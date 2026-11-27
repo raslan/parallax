@@ -9,7 +9,7 @@ import type { ObsEntry } from "@/types/observatory";
  * (`POST /live-clips`) when the photo is opened, and refreshes the listings if a clip turns up,
  * since the Library then hides it.
  */
-export function useLiveClip(entry: ObsEntry, rootId?: number): string | null {
+export function useLiveClip(entry: ObsEntry, rootId: number): string | null {
   const qc = useQueryClient();
   const isPhoto = entry.kind === "image" && !entry.missing;
   const ask = isPhoto && entry.liveChecked === false;

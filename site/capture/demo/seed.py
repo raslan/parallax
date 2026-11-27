@@ -400,13 +400,12 @@ def obs_warm() -> None:
     if status != 200:
         sys.exit(f"observatory: GET folder root -> {status}: {root_view}")
     for sub in root_view["subfolders"]:
-        shown = sub["cover"] if sub["coverPicked"] else (sub["latest"] or sub["cover"])
-        if shown:
-            obs_warm_thumbnail(shown, 480)
+        if sub["cover"]:
+            obs_warm_thumbnail(sub["cover"], 480)
             thumbs += 1
     # The root hero shows the root's own newest file.
-    if root_view["folder"]["latest"]:
-        obs_warm_thumbnail(root_view["folder"]["latest"], 960)
+    if root_view["folder"]["cover"]:
+        obs_warm_thumbnail(root_view["folder"]["cover"], 960)
         thumbs += 1
     for cover in OBS_COVERS.values():
         obs_warm_thumbnail(cover, 960)  # the folder hero shows its cover large

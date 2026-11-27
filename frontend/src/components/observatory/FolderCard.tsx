@@ -12,10 +12,13 @@ import { Thumb } from "./Thumb";
  */
 export function FolderCard({
   folder,
+  rootId,
   index = 0,
   onOpen,
 }: {
   folder: ObsFolder;
+  /** The library the folder is in (its thumbnail is read from there). */
+  rootId: number;
   /** Position in the grid: drives the short, capped enter stagger. */
   index?: number;
   onOpen: (relPath: string) => void;
@@ -23,7 +26,7 @@ export function FolderCard({
   const parts = countParts(folder.counts);
   const name = folder.alias ?? folder.name;
   const imagePath = folder.cover;
-  const src = imagePath ? thumbnailUrl(imagePath, 480) : null;
+  const src = imagePath ? thumbnailUrl(imagePath, 480, rootId) : null;
   // The tint only stands in for a missing thumbnail. The shared `stagger` utility (index.css)
   // spaces the enter delay; four steps at most, so a long list never waits on a late card.
   const style = {

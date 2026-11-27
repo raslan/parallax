@@ -180,19 +180,21 @@ export const qk = {
   // ── observatory ──
   observatory: {
     all: () => ["observatory"] as const,
-    root: () => ["observatory", "root"] as const,
     roots: () => ["observatory", "roots"] as const,
-    // The root id is the LAST element of each key (undefined = the default root), so the kind
+    removedRoots: () => ["observatory", "removedRoots"] as const,
+    // The root id is the LAST element of each key (null or undefined while no library is chosen yet), so the kind
     // stays at index 1 and the path at index 2, which the favorite patching relies on.
-    folder: (path?: string, opts?: ObsFolderOptions, rootId?: number) =>
+    folder: (path?: string, opts?: ObsFolderOptions, rootId?: number | null) =>
       path === undefined
         ? (["observatory", "folder"] as const)
         : (["observatory", "folder", path, opts ?? {}, rootId] as const),
-    search: (q: string, rootId?: number) => ["observatory", "search", q, rootId] as const,
-    favorites: (rootId?: number) => ["observatory", "favorites", rootId] as const,
-    favoriteFolders: (rootId?: number) => ["observatory", "favoriteFolders", rootId] as const,
-    peaks: (relPath: string, rootId?: number) => ["observatory", "peaks", relPath, rootId] as const,
-    liveClip: (relPath: string, rootId?: number) =>
+    search: (q: string, rootId?: number | null) => ["observatory", "search", q, rootId] as const,
+    favorites: (rootId?: number | null) => ["observatory", "favorites", rootId] as const,
+    favoriteFolders: (rootId?: number | null) =>
+      ["observatory", "favoriteFolders", rootId] as const,
+    peaks: (relPath: string, rootId?: number | null) =>
+      ["observatory", "peaks", relPath, rootId] as const,
+    liveClip: (relPath: string, rootId?: number | null) =>
       ["observatory", "liveClip", relPath, rootId] as const,
   },
 } as const;

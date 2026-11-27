@@ -222,6 +222,19 @@ def file_counts(db: Session) -> dict[int, int]:
     return {root_id: n for root_id, n in rows}
 
 
+def kept_counts(db: Session) -> tuple[dict[int, int], dict[int, int]]:
+    """Favorites and folder names per library (what a removal could keep), one query each."""
+    favorites = dict(
+        db.execute(select(ObsFavorite.root_id, func.count()).group_by(ObsFavorite.root_id)).all()
+    )
+    names = dict(
+        db.execute(
+            select(ObsFolderAlias.root_id, func.count()).group_by(ObsFolderAlias.root_id)
+        ).all()
+    )
+    return favorites, names
+
+
 def folder_known(db: Session, root_id: int, rel: str) -> bool:
     return (
         rel == ""

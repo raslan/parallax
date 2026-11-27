@@ -70,10 +70,7 @@ export type ObsSearchResult = {
   audio: ObsEntry[];
 };
 
-/**
- * One media folder Observatory browses (`GET /api/observatory/roots`). The app shows the first
- * one today; every API call takes an optional `rootId` that defaults to it.
- */
+/** One media folder (library) Observatory browses (`GET /api/observatory/roots`). Every API call names its `id`. */
 export type ObsRoot = {
   id: number;
   path: string;
@@ -82,20 +79,27 @@ export type ObsRoot = {
   lastScanAt: string | null;
   lastScanStatus: ObsScanStatus | null;
   scanActive: boolean;
+  /** The folder the Audio page opens in; null for the library's top. */
+  audioStart: string | null;
+  fileCount: number;
+  /** What a removal could keep: favorites and folder names stored for this library. */
+  favorites: number;
+  names: number;
+};
+
+/** `POST /roots/{id}/restore`: the revived library plus the scan it started. */
+export type ObsRootAdded = ObsRoot & { jobId: number };
+
+/** A removed library and what is kept for it (`GET /roots?removed=true`). */
+export type ObsRemovedRoot = {
+  id: number;
+  path: string;
+  name: string;
+  favorites: number;
+  names: number;
 };
 
 type ObsScanStatus = "ok" | "unavailable" | "root_changed";
-
-/** `GET /api/observatory/root`: the first folder and how its last scan went. */
-export type ObsRootState = {
-  root: string | null;
-  lastScanAt: string | null;
-  lastScanStatus: ObsScanStatus | null;
-  scanActive: boolean;
-};
-
-/** `PUT /root`: the state after the change, plus the scan it started (null when none). */
-export type ObsRootChanged = ObsRootState & { jobId: number | null };
 
 /** `POST /scan`: the queued scan job. */
 export type ObsScanStarted = { jobId: number };

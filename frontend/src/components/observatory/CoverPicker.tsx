@@ -14,12 +14,15 @@ export function CoverPicker({
   open,
   onOpenChange,
   entries,
+  rootId,
   cover,
   onChoose,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   entries: ObsEntry[];
+  /** The library the entries are in (their thumbnails are read from there). */
+  rootId: number;
   /** relPath of the cover the user picked; null while it is automatic (nothing is marked). */
   cover: string | null;
   onChoose: (relPath: string | null) => void;
@@ -38,7 +41,7 @@ export function CoverPicker({
         {choices.length === 0 ? (
           <p className="text-sm text-muted-foreground">There are no photos or videos here.</p>
         ) : (
-          <CoverGrid choices={choices} cover={cover} onPick={choose} />
+          <CoverGrid choices={choices} rootId={rootId} cover={cover} onPick={choose} />
         )}
         <div className="mt-4 flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => choose(null)}>
@@ -59,10 +62,12 @@ export function CoverPicker({
  */
 function CoverGrid({
   choices,
+  rootId,
   cover,
   onPick,
 }: {
   choices: ObsEntry[];
+  rootId: number;
   cover: string | null;
   onPick: (relPath: string) => void;
 }) {
@@ -84,7 +89,7 @@ function CoverGrid({
       className="grid max-h-[60vh] grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-2 overflow-y-auto p-0.5"
     >
       {choices.slice(0, shown).map((e, i) => {
-        const src = e.missing ? null : thumbnailUrl(e.relPath, 240);
+        const src = e.missing ? null : thumbnailUrl(e.relPath, 240, rootId);
         return (
           <button
             key={e.relPath}

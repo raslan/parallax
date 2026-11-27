@@ -52,6 +52,7 @@ function Harness({ start }: { start: number }) {
       ))}
       {index !== null && (
         <ViewerModal
+          rootId={1}
           entries={entries}
           index={index}
           onIndexChange={setIndex}
@@ -175,6 +176,7 @@ describe("ViewerModal", () => {
           <button onClick={() => setOpen(true)}>opener</button>
           {open && (
             <ViewerModal
+              rootId={1}
               entries={entries}
               index={0}
               onIndexChange={() => {}}
@@ -195,7 +197,15 @@ describe("ViewerModal", () => {
 
   it("windows the filmstrip for a large folder", () => {
     const big = Array.from({ length: 7000 }, (_, i) => mk(`p${i}.jpg`, "image"));
-    render(<ViewerModal entries={big} index={3500} onIndexChange={() => {}} onClose={() => {}} />);
+    render(
+      <ViewerModal
+        rootId={1}
+        entries={big}
+        index={3500}
+        onIndexChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
     expect(screen.getByText("3501 of 7000")).toBeTruthy();
     expect(screen.getAllByTestId("filmstrip-thumb").length).toBeLessThan(60);
   });

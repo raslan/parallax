@@ -5,9 +5,9 @@ import type {
   ObsFolderOptions,
   ObsFolderView,
   ObsLiveClips,
+  ObsRemovedRoot,
   ObsRoot,
-  ObsRootChanged,
-  ObsRootState,
+  ObsRootAdded,
   ObsScanStarted,
   ObsSearchResult,
 } from "@/types/observatory";
@@ -48,16 +48,33 @@ export class PeaksPending extends Error {
 const PEAK_BUCKETS = 1024;
 
 export const observatoryApi = {
-  root: () => req<ObsRootState>("/observatory/root"),
   /** Every Observatory folder, ordered by position. */
   roots: () => req<ObsRoot[]>("/observatory/roots"),
-  /** Choose the first folder and scan it; `confirm` acknowledges a rebuild once user data exists. */
-  setRoot: (path: string, confirm = false) =>
-    req<ObsRootChanged>("/observatory/root", json({ path, confirm })),
-  // Every method below takes an optional trailing `rootId` (undefined = the first folder).
-  scan: (rootId?: number) =>
+  /** The removed libraries, with the favorites and folder names kept for each. */
+  removedRoots: () => req<ObsRemovedRoot[]>(route("roots", { removed: true })),
+  /** Add a folder as a library and scan it (refused when it overlaps one already added). */
+  addRoot: (path: string) =>
+    req<ObsRootAdded>("/observatory/roots", { method: "POST", body: JSON.stringify({ path }) }),
+  /** Remove one library; `keep` holds on to its favorites and folder names. */
+  removeRoot: (id: number, keep: boolean) =>
+    req<void>(route(`roots/${id}`, { keep }), { method: "DELETE" }),
+  /** Remove every library the same way. */
+  removeAllRoots: (keep: boolean) =>
+    req<{ removed: number }>(route("roots", { keep }), { method: "DELETE" }),
+  /** Bring a removed library back (its kept favorites and names return) and scan it. */
+  restoreRoot: (id: number) =>
+    req<ObsRootAdded>(`/observatory/roots/${id}/restore`, { method: "POST" }),
+  /** Forget what was kept for a removed library. */
+  deleteRootData: (id: number) => req<void>(`/observatory/roots/${id}/data`, { method: "DELETE" }),
+  /** Set (or, with null, clear) the folder the Audio page opens in. */
+  patchRoot: (id: number, body: { audioStart: string | null }) =>
+    req<ObsRoot>(`/observatory/roots/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  /** Delete every library's cached previews and converted audio. */
+  clearCache: () => req<{ removed: number }>("/observatory/cache/clear", { method: "POST" }),
+  // Every method below takes the library's id (`rootId`), which becomes `?root=` or `root` in the body.
+  scan: (rootId: number) =>
     req<ObsScanStarted>(route("scan", { root: rootId }), { method: "POST" }),
-  folder: (path: string, opts: ObsFolderOptions = {}, rootId?: number) =>
+  folder: (path: string, opts: ObsFolderOptions, rootId: number) =>
     req<ObsFolderView>(
       route("folder", {
         path,
@@ -67,42 +84,38 @@ export const observatoryApi = {
         root: rootId,
       }),
     ),
-  search: (q: string, rootId?: number) =>
-    req<ObsSearchResult>(route("search", { q, root: rootId })),
-  favorites: (rootId?: number) => req<ObsEntry[]>(route("favorites", { root: rootId })),
+  search: (q: string, rootId: number) => req<ObsSearchResult>(route("search", { q, root: rootId })),
+  favorites: (rootId: number) => req<ObsEntry[]>(route("favorites", { root: rootId })),
   /** The folders that hold favorites (one request instead of one per folder). */
-  favoriteFolders: (rootId?: number) =>
+  favoriteFolders: (rootId: number) =>
     req<ObsFolder[]>(route("favorites/folders", { root: rootId })),
-  setFavorite: (relPath: string, on: boolean, rootId?: number) =>
-    req<ObsFavoriteResult>(
-      "/observatory/favorites",
-      json({ path: relPath, on, root: rootId ?? null }),
-    ),
-  setAlias: (folder: string, name: string | null, rootId?: number) =>
-    req<ObsFolder>("/observatory/aliases", json({ folder, name, root: rootId ?? null })),
-  setCover: (folder: string, relPath: string | null, rootId?: number) =>
-    req<ObsFolder>("/observatory/covers", json({ folder, path: relPath, root: rootId ?? null })),
+  setFavorite: (relPath: string, on: boolean, rootId: number) =>
+    req<ObsFavoriteResult>("/observatory/favorites", json({ path: relPath, on, root: rootId })),
+  setAlias: (folder: string, name: string | null, rootId: number) =>
+    req<ObsFolder>("/observatory/aliases", json({ folder, name, root: rootId })),
+  setCover: (folder: string, relPath: string | null, rootId: number) =>
+    req<ObsFolder>("/observatory/covers", json({ folder, path: relPath, root: rootId })),
   /** The Live Photo clip of each photo path (at most 500), or null; pairs and caches lazily. */
-  liveClips: (paths: string[], rootId?: number) =>
+  liveClips: (paths: string[], rootId: number) =>
     req<ObsLiveClips>("/observatory/live-clips", {
       method: "POST",
-      body: JSON.stringify({ paths, root: rootId ?? null }),
+      body: JSON.stringify({ paths, root: rootId }),
     }),
   /** Start the playback prep for a video. Stable, module-level. */
-  streamPrepare: (relPath: string, rootId?: number) =>
+  streamPrepare: (relPath: string, rootId: number) =>
     req<StreamPrepareStatus>("/observatory/stream/prepare", {
       method: "POST",
-      body: JSON.stringify({ path: relPath, root: rootId ?? null }),
+      body: JSON.stringify({ path: relPath, root: rootId }),
     }),
   /** Poll the prep started by `streamPrepare`. Stable, module-level. */
-  streamStatus: (relPath: string, rootId?: number) =>
+  streamStatus: (relPath: string, rootId: number) =>
     req<StreamPrepareStatus>(route("stream/prepare-status", { path: relPath, root: rootId })),
   /**
    * 1024 amplitude buckets (0-255) of an audio file. Throws `PeaksPending` on a 202 (the query
    * retries). A file that cannot be decoded answers flat zeros (`X-Peaks-Failed`), which the
    * waveform draws as its flat placeholder; a 404 throws like any other error.
    */
-  peaks: async (relPath: string, rootId?: number): Promise<number[]> => {
+  peaks: async (relPath: string, rootId: number): Promise<number[]> => {
     const res = await rawReq(route("peaks", { path: relPath, root: rootId }));
     if (res.status === 202) {
       const wait = Number(res.headers.get("Retry-After"));

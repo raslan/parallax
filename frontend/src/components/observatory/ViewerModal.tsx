@@ -52,7 +52,7 @@ function findTile(relPath: string): HTMLElement | null {
   return found;
 }
 
-function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId?: number }) {
+function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId: number }) {
   // `useVideoSource` wants stable functions: these close over the root and change only with it.
   const prepareFn = useCallback(
     (path: string) => observatoryApi.streamPrepare(path, rootId),
@@ -90,8 +90,8 @@ export function ViewerModal(props: {
   onClose: () => void;
   /** Adds the favorite star to the header. */
   onToggleFavorite?: (entry: ObsEntry) => void;
-  /** Which Observatory folder the entries belong to (undefined = the first). */
-  rootId?: number;
+  /** The library the entries belong to. */
+  rootId: number;
 }) {
   const entry = props.entries[props.index];
   return entry ? <ViewerBody {...props} entry={entry} /> : null;
@@ -112,7 +112,7 @@ function ViewerBody({
   onIndexChange: (index: number) => void;
   onClose: () => void;
   onToggleFavorite?: (entry: ObsEntry) => void;
-  rootId?: number;
+  rootId: number;
 }) {
   const { claim, registerPause } = useMediaFocus();
   const dialog = useRef<HTMLDivElement>(null);
@@ -358,7 +358,7 @@ function ViewerBody({
         <p className="text-center text-xs text-white/70">
           {index + 1} of {entries.length}
         </p>
-        <Filmstrip entries={entries} index={index} onSelect={go} />
+        <Filmstrip entries={entries} index={index} rootId={rootId} onSelect={go} />
       </div>
     </div>
   );

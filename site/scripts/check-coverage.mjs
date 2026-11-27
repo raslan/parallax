@@ -58,6 +58,7 @@ const NON_NAV_ROUTES = [
   "/setup",
   "/observatory",
   "/observatory/audio",
+  "/observatory/settings",
 ];
 
 /** The only places the two download tools may be named (all kept out of crawlers by robots.txt). Each entry is a

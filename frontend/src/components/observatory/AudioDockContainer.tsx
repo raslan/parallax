@@ -11,7 +11,7 @@ import { FullScreenPlayer } from "./FullScreenPlayer";
 export function AudioDockContainer() {
   const p = useAudioPlayer();
   const { position, duration } = useAudioPosition();
-  const peaks = useAudioPeaks(p.current?.relPath ?? null);
+  const peaks = useAudioPeaks(p.current?.relPath ?? null, p.queueRootId);
   const [from, setFrom] = useState<{ rect: DOMRect | null } | null>(null);
   const expandRef = useRef<HTMLButtonElement>(null);
 

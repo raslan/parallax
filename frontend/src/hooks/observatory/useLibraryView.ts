@@ -7,7 +7,7 @@ import { useEntryFilter } from "./useEntryFilter";
 import { useEntrySort } from "./useEntrySort";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
 import { useObservatoryFolder } from "./useObservatoryFolder";
-import { useObservatoryRoot } from "./useObservatoryRoot";
+import { useCurrentRoot } from "./useCurrentRoot";
 
 /**
  * The Library page's state: the open folder and open entry live in the URL (`?path=`,
@@ -23,9 +23,9 @@ export function useLibraryView() {
   const [favoritesLayout, setFavoritesLayout] = useState<FavoritesLayout>("folders");
   const filter = useEntryFilter(libraryFields, path);
 
-  const root = useObservatoryRoot();
-  const folder = useObservatoryFolder(path, { sort, dir });
-  const favorites = useObservatoryFavorites();
+  const { rootId } = useCurrentRoot();
+  const folder = useObservatoryFolder(path, { sort, dir }, rootId);
+  const favorites = useObservatoryFavorites(rootId);
 
   const { matches } = filter;
   const visible = useCallback(
@@ -47,14 +47,18 @@ export function useLibraryView() {
 
   const openFolder = useCallback(
     (relPath: string) => {
-      setParams(relPath ? { path: relPath } : {});
+      // Opening a folder keeps the library in the URL and drops everything else (`open`, `focus`).
+      const next: Record<string, string> = {};
+      if (rootId !== null) next.root = String(rootId);
+      if (relPath) next.path = relPath;
+      setParams(next);
     },
-    [setParams],
+    [rootId, setParams],
   );
 
   return {
     path,
-    root,
+    rootId,
     folder,
     favorites,
     entries,

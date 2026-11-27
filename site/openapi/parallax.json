@@ -12319,6 +12319,18 @@
             "description": "Files listed in the library.",
             "default": 0
           },
+          "favorites": {
+            "type": "integer",
+            "title": "Favorites",
+            "description": "Favorites a removal could keep.",
+            "default": 0
+          },
+          "names": {
+            "type": "integer",
+            "title": "Names",
+            "description": "Folder names a removal could keep.",
+            "default": 0
+          },
           "jobId": {
             "type": "integer",
             "title": "Jobid",
@@ -12465,6 +12477,18 @@
             "type": "integer",
             "title": "Filecount",
             "description": "Files listed in the library.",
+            "default": 0
+          },
+          "favorites": {
+            "type": "integer",
+            "title": "Favorites",
+            "description": "Favorites a removal could keep.",
+            "default": 0
+          },
+          "names": {
+            "type": "integer",
+            "title": "Names",
+            "description": "Folder names a removal could keep.",
             "default": 0
           }
         },

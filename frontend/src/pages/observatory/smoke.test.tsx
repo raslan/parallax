@@ -52,7 +52,9 @@ beforeAll(() => {
 afterEach(cleanup);
 
 function mount(path: string) {
-  const engine = new AudioEngine(fakeAudio() as unknown as HTMLAudioElement, null, fileUrl);
+  const engine = new AudioEngine(fakeAudio() as unknown as HTMLAudioElement, null, (p) =>
+    fileUrl(p, 1),
+  );
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>

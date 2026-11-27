@@ -238,7 +238,7 @@ describe("Observatory search modal", () => {
     const dialog = await screen.findByRole("dialog", { name: "Search" });
     fireEvent.click(await within(dialog).findByRole("link", { name: "Travel" }));
     expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
-    expect(screen.getByTestId("loc").textContent).toBe("/observatory?path=Travel");
+    expect(screen.getByTestId("loc").textContent).toBe("/observatory?root=1&path=Travel");
   });
 
   it("Go to file navigates with ?focus, and the library scrolls to and highlights the file", async () => {
@@ -247,7 +247,7 @@ describe("Observatory search modal", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Go to file .*Kyoto rain\.mp4/ }));
     expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
     expect(screen.getByTestId("loc").textContent).toBe(
-      "/observatory?path=Travel%2FJapan%202023&focus=Travel%2FJapan%202023%2FKyoto%20rain.mp4",
+      "/observatory?root=1&path=Travel%2FJapan%202023&focus=Travel%2FJapan%202023%2FKyoto%20rain.mp4",
     );
     const tile = await screen.findByRole("button", { name: "Kyoto rain.mp4" });
     await waitFor(() => expect(tile.getAttribute("data-highlighted")).toBe("true"));

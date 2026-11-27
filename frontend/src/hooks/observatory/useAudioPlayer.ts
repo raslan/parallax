@@ -25,6 +25,8 @@ type Actions = Pick<
 
 export interface AudioPlayer {
   queue: ObsEntry[];
+  /** The library the queue plays from: it keeps playing after another library is chosen. Null with no queue. */
+  queueRootId: number | null;
   current: ObsEntry | null;
   playing: boolean;
   speed: number;
@@ -35,7 +37,7 @@ export interface AudioPlayer {
   volume: number;
   /** True once the current file failed to load. */
   failed: boolean;
-  playQueue: (entries: ObsEntry[], index: number) => void;
+  playQueue: (entries: ObsEntry[], index: number, rootId: number) => void;
   toggle: () => void;
   next: () => void;
   prev: () => void;
@@ -90,6 +92,8 @@ export function useAudioPlayerState(injected?: AudioEngine): {
   const { claim, registerPause } = useMediaFocus();
   const [initial] = useState(() => injected ?? loadPrefs());
   const [queue, setQueue] = useState<ObsEntry[]>([]);
+  const [queueRootId, setQueueRootId] = useState<number | null>(null);
+  const queueRootRef = useRef<number | null>(null);
   const [index, setIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
@@ -101,7 +105,13 @@ export function useAudioPlayerState(injected?: AudioEngine): {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const engine = injected ?? new AudioEngine(undefined, undefined, fileUrl);
+    const engine =
+      injected ??
+      new AudioEngine(undefined, undefined, (path) => {
+        const rootId = queueRootRef.current;
+        // No queue means no library: never build a URL from a bare path.
+        return rootId === null ? "" : fileUrl(path, rootId);
+      });
     engineRef.current = engine;
     const offs = [
       engine.on("play", () => {
@@ -147,7 +157,9 @@ export function useAudioPlayerState(injected?: AudioEngine): {
   // Every action only touches the engine ref and state setters, so one stable set serves all renders.
   const actions = useMemo<Actions>(
     () => ({
-      playQueue: (entries, start) => {
+      playQueue: (entries, start, rootId) => {
+        queueRootRef.current = rootId;
+        setQueueRootId(rootId);
         setQueue(entries);
         engineRef.current?.setQueue(
           entries.map((e) => e.relPath),
@@ -195,6 +207,8 @@ export function useAudioPlayerState(injected?: AudioEngine): {
       stop: () => {
         const engine = engineRef.current;
         engine?.clear();
+        queueRootRef.current = null;
+        setQueueRootId(null);
         setQueue([]);
         setIndex(-1);
         setPlaying(false);
@@ -225,6 +239,7 @@ export function useAudioPlayerState(injected?: AudioEngine): {
     () => ({
       ...actions,
       queue,
+      queueRootId,
       current: queue[index] ?? null,
       playing,
       speed,
@@ -233,7 +248,7 @@ export function useAudioPlayerState(injected?: AudioEngine): {
       volume,
       failed,
     }),
-    [actions, queue, index, playing, speed, boost, repeat, volume, failed],
+    [actions, queue, queueRootId, index, playing, speed, boost, repeat, volume, failed],
   );
   const progress = useMemo(() => ({ position, duration }), [position, duration]);
   return { player, progress };

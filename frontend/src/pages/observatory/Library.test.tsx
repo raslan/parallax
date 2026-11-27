@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
+import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { observatoryApi } from "@/lib/api";
 import { fixtureObservatoryApi, mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Library } from "./Library";
@@ -55,9 +56,11 @@ function renderAt(url: string) {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <LocationProbe />
-        <div style={{ overflowY: "auto" }}>
-          <Library />
-        </div>
+        <CurrentRootProvider>
+          <div style={{ overflowY: "auto" }}>
+            <Library />
+          </div>
+        </CurrentRootProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -250,7 +253,9 @@ describe("Library page", () => {
   it("links to the Audio page only when the folder has audio", async () => {
     const { unmount } = renderAt("/observatory?path=Audio%2FField%20recordings");
     const link = await screen.findByRole("link", { name: "3 recordings in Audio" });
-    expect(link.getAttribute("href")).toBe("/observatory/audio?path=Audio%2FField%20recordings");
+    expect(link.getAttribute("href")).toBe(
+      "/observatory/audio?root=1&path=Audio%2FField%20recordings",
+    );
     unmount();
     renderAt(JAPAN);
     await screen.findByRole("heading", { name: "Japan 2023" });
@@ -366,13 +371,28 @@ describe("Library page", () => {
   });
 
   it("explains an empty root", async () => {
-    vi.spyOn(observatoryApi, "root").mockResolvedValue({
-      root: null,
-      lastScanAt: null,
-      lastScanStatus: null,
-      scanActive: false,
-    });
+    vi.spyOn(observatoryApi, "roots").mockResolvedValue([]);
     renderAt("/observatory");
     expect(await screen.findByText("Choose your media folder")).toBeTruthy();
+  });
+
+  it("shows the library named in the URL, not the first, and every request names it", async () => {
+    const folder = vi.spyOn(observatoryApi, "folder");
+    const favorites = vi.spyOn(observatoryApi, "favorites");
+    renderAt("/observatory?root=2&path=Recipes");
+    expect(await screen.findByRole("heading", { name: "Kitchen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "pasta.jpg" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "torii gate.jpg" })).toBeNull();
+    expect(document.querySelector('img[src*="root=2"]')).toBeTruthy();
+    expect(document.querySelector('img[src*="root=1"]')).toBeNull();
+    for (const [, , rootId] of folder.mock.calls) expect(rootId).toBe(2);
+    for (const [rootId] of favorites.mock.calls) expect(rootId).toBe(2);
+  });
+
+  it("keeps the library in the URL when a folder opens", async () => {
+    renderAt("/observatory?root=2");
+    fireEvent.click(await screen.findByRole("button", { name: /Kitchen/ }));
+    expect(await screen.findByRole("heading", { name: "Kitchen" })).toBeTruthy();
+    expect(screen.getByTestId("loc").textContent).toBe("?root=2&path=Recipes");
   });
 });

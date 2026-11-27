@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { observatoryApi, qk } from "@/lib/api";
 import { isMissing } from "@/lib/api/client";
 import { PeaksPending } from "@/lib/api/observatory";
@@ -16,11 +16,11 @@ const MAX_PENDING_RETRIES = 150;
  * A 202 (still being drawn) is a retry after the server's `Retry-After`, so leaving the page
  * cancels it; a 404 is no waveform and is not retried.
  */
-export function useAudioPeaks(relPath: string | null, rootId?: number): number[] | null {
+export function useAudioPeaks(relPath: string | null, rootId: number | null): number[] | null {
   const { data } = useQuery({
     queryKey: qk.observatory.peaks(relPath ?? "", rootId),
-    queryFn: () => observatoryApi.peaks(relPath ?? "", rootId),
-    enabled: relPath !== null,
+    queryFn:
+      relPath === null || rootId === null ? skipToken : () => observatoryApi.peaks(relPath, rootId),
     retry: (count, err) =>
       err instanceof PeaksPending ? count < MAX_PENDING_RETRIES : !isMissing(err) && count < 1,
     retryDelay: (_count, err) =>

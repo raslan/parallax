@@ -86,7 +86,9 @@ RootId = Annotated[
 ]
 
 
-def _root_item(root, active: bool, file_count: int = 0) -> ObsRootItem:
+def _root_item(
+    root, active: bool, file_count: int = 0, favorites: int = 0, names: int = 0
+) -> ObsRootItem:
     return ObsRootItem(
         id=root.id,
         path=root.path,
@@ -97,6 +99,8 @@ def _root_item(root, active: bool, file_count: int = 0) -> ObsRootItem:
         scan_active=active,
         audio_start=root.audio_start,
         file_count=file_count,
+        favorites=favorites,
+        names=names,
     )
 
 
@@ -146,7 +150,13 @@ def read_roots(
         return [ObsRemovedRoot(**vars(r)) for r in removed_roots(db)]
     active = active_root_ids(main)
     counts = cat.file_counts(db)
-    return [_root_item(r, r.id in active, counts.get(r.id, 0)) for r in list_roots(db)]
+    favorites, names = cat.kept_counts(db)
+    return [
+        _root_item(
+            r, r.id in active, counts.get(r.id, 0), favorites.get(r.id, 0), names.get(r.id, 0)
+        )
+        for r in list_roots(db)
+    ]
 
 
 @router.patch("/roots/{root_id}", response_model=ObsRootItem, summary="Change a library's settings")
@@ -164,7 +174,14 @@ def patch_root(
     root.audio_start = folder or None
     db.commit()
     count = cat.file_counts(db).get(root.id, 0)
-    return _root_item(root, root.id in active_root_ids(main), count)
+    favorites, names = cat.kept_counts(db)
+    return _root_item(
+        root,
+        root.id in active_root_ids(main),
+        count,
+        favorites.get(root.id, 0),
+        names.get(root.id, 0),
+    )
 
 
 @router.post("/cache/clear", response_model=ObsCacheCleared, summary="Clear the cached previews")
@@ -259,7 +276,9 @@ async def restore_root_route(
     def prepare() -> tuple[ObsRootAdded, str]:
         root = restore_root(db, root_id)
         job_id = _scan_or_unrevive(db, main, root.id)
-        return ObsRootAdded(**_root_item(root, True).model_dump(), job_id=job_id), root.path
+        favorites, names = cat.kept_counts(db)  # the kept ones came back with it
+        item = _root_item(root, True, 0, favorites.get(root.id, 0), names.get(root.id, 0))
+        return ObsRootAdded(**item.model_dump(), job_id=job_id), root.path
 
     result, path = await run_in_threadpool(prepare)
     await queue_scan(result.job_id, result.id, path)

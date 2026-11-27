@@ -26,22 +26,14 @@ function sent(spy: ReturnType<typeof vi.fn>) {
 }
 
 describe("observatoryApi requests", () => {
-  it("reads and sets the root", async () => {
-    let spy = json({ root: "/m", lastScanAt: null, lastScanStatus: null, scanActive: false });
-    await observatoryApi.root();
-    expect(sent(spy)).toMatchObject({ url: "/api/observatory/root", method: "GET" });
-
-    spy = json({ root: "/m", jobId: 3 });
-    await observatoryApi.setRoot("/m");
+  it("adds a library", async () => {
+    const spy = json({ id: 5, path: "/m", jobId: 3 });
+    await observatoryApi.addRoot("/m");
     expect(sent(spy)).toEqual({
-      url: "/api/observatory/root",
-      method: "PUT",
-      body: { path: "/m", confirm: false },
+      url: "/api/observatory/roots",
+      method: "POST",
+      body: { path: "/m" },
     });
-
-    spy = json({ root: "/n", jobId: 4 });
-    await observatoryApi.setRoot("/n", true);
-    expect(sent(spy).body).toEqual({ path: "/n", confirm: true });
   });
 
   it("lists roots and starts a scan, mapping rootId to ?root=", async () => {
@@ -49,34 +41,82 @@ describe("observatoryApi requests", () => {
     await observatoryApi.roots();
     expect(sent(spy).url).toBe("/api/observatory/roots");
 
-    spy = json({ jobId: 1 });
-    expect(await observatoryApi.scan()).toEqual({ jobId: 1 });
-    expect(sent(spy)).toMatchObject({ url: "/api/observatory/scan", method: "POST" });
-
     spy = json({ jobId: 2 });
-    await observatoryApi.scan(5);
+    expect(await observatoryApi.scan(5)).toEqual({ jobId: 2 });
     expect(sent(spy)).toMatchObject({ url: "/api/observatory/scan?root=5", method: "POST" });
   });
 
-  it("builds the folder query: encoded path, options, root only when given", async () => {
+  it("lists the removed libraries", async () => {
+    const spy = json([{ id: 3, path: "/p", name: "Phone", favorites: 2, names: 1 }]);
+    expect(await observatoryApi.removedRoots()).toHaveLength(1);
+    expect(sent(spy)).toMatchObject({ url: "/api/observatory/roots?removed=true", method: "GET" });
+  });
+
+  it("removes, restores and forgets libraries", async () => {
+    let spy = respond(null, { status: 204 });
+    await observatoryApi.removeRoot(4, true);
+    expect(sent(spy)).toMatchObject({
+      url: "/api/observatory/roots/4?keep=true",
+      method: "DELETE",
+    });
+    spy = respond(null, { status: 204 });
+    await observatoryApi.removeRoot(4, false);
+    expect(sent(spy).url).toBe("/api/observatory/roots/4?keep=false");
+
+    spy = json({ removed: 2 });
+    expect(await observatoryApi.removeAllRoots(false)).toEqual({ removed: 2 });
+    expect(sent(spy)).toMatchObject({ url: "/api/observatory/roots?keep=false", method: "DELETE" });
+
+    spy = json({ id: 4, jobId: 9 });
+    await observatoryApi.restoreRoot(4);
+    expect(sent(spy)).toMatchObject({
+      url: "/api/observatory/roots/4/restore",
+      method: "POST",
+    });
+
+    spy = respond(null, { status: 204 });
+    await observatoryApi.deleteRootData(4);
+    expect(sent(spy)).toMatchObject({ url: "/api/observatory/roots/4/data", method: "DELETE" });
+  });
+
+  it("sets and clears the Audio start, and clears the cache", async () => {
+    let spy = json({ id: 1 });
+    await observatoryApi.patchRoot(1, { audioStart: "Audio/Podcasts" });
+    expect(sent(spy)).toEqual({
+      url: "/api/observatory/roots/1",
+      method: "PATCH",
+      body: { audioStart: "Audio/Podcasts" },
+    });
+    spy = json({ id: 1 });
+    await observatoryApi.patchRoot(1, { audioStart: null });
+    expect(sent(spy).body).toEqual({ audioStart: null });
+
+    spy = json({ removed: 12 });
+    expect(await observatoryApi.clearCache()).toEqual({ removed: 12 });
+    expect(sent(spy)).toMatchObject({ url: "/api/observatory/cache/clear", method: "POST" });
+  });
+
+  it("builds the folder query: encoded path, options, then the root", async () => {
     let spy = json({});
-    await observatoryApi.folder("Travel/日本 & co");
+    await observatoryApi.folder("Travel/日本 & co", {}, 1);
     expect(sent(spy).url).toBe(
-      `/api/observatory/folder?path=${encodeURIComponent("Travel/日本 & co")}`,
+      `/api/observatory/folder?path=${encodeURIComponent("Travel/日本 & co")}&root=1`,
     );
 
     spy = json({});
     await observatoryApi.folder("", { kind: "video", sort: "size" }, 2);
     expect(sent(spy).url).toBe("/api/observatory/folder?path=&kind=video&sort=size&root=2");
     spy = json({});
-    await observatoryApi.folder("a", { sort: "bitrate", dir: "asc" });
-    expect(sent(spy).url).toBe("/api/observatory/folder?path=a&sort=bitrate&dir=asc");
+    await observatoryApi.folder("a", { sort: "bitrate", dir: "asc" }, 1);
+    expect(sent(spy).url).toBe("/api/observatory/folder?path=a&sort=bitrate&dir=asc&root=1");
   });
 
-  it("searches, with the root when given", async () => {
+  it("searches, in one library", async () => {
     let spy = json({});
-    await observatoryApi.search("café déjà");
-    expect(sent(spy).url).toBe(`/api/observatory/search?q=${encodeURIComponent("café déjà")}`);
+    await observatoryApi.search("café déjà", 1);
+    expect(sent(spy).url).toBe(
+      `/api/observatory/search?q=${encodeURIComponent("café déjà")}&root=1`,
+    );
     spy = json({});
     await observatoryApi.search("x", 4);
     expect(sent(spy).url).toBe("/api/observatory/search?q=x&root=4");
@@ -84,9 +124,6 @@ describe("observatoryApi requests", () => {
 
   it("reads favorites and the folders that hold them", async () => {
     let spy = json([]);
-    await observatoryApi.favorites();
-    expect(sent(spy).url).toBe("/api/observatory/favorites");
-    spy = json([]);
     await observatoryApi.favorites(3);
     expect(sent(spy).url).toBe("/api/observatory/favorites?root=3");
     spy = json([]);
@@ -96,14 +133,14 @@ describe("observatoryApi requests", () => {
 
   it("puts favorites, aliases and covers with the root in the body", async () => {
     let spy = json({ relPath: "a/b.jpg", favorite: true });
-    expect(await observatoryApi.setFavorite("a/b.jpg", true)).toEqual({
+    expect(await observatoryApi.setFavorite("a/b.jpg", true, 1)).toEqual({
       relPath: "a/b.jpg",
       favorite: true,
     });
     expect(sent(spy)).toEqual({
       url: "/api/observatory/favorites",
       method: "PUT",
-      body: { path: "a/b.jpg", on: true, root: null },
+      body: { path: "a/b.jpg", on: true, root: 1 },
     });
 
     spy = json({ relPath: "a/b.jpg", favorite: false });
@@ -119,11 +156,11 @@ describe("observatoryApi requests", () => {
     });
 
     spy = json({ relPath: "a" });
-    await observatoryApi.setCover("a", null);
+    await observatoryApi.setCover("a", null, 6);
     expect(sent(spy)).toEqual({
       url: "/api/observatory/covers",
       method: "PUT",
-      body: { folder: "a", path: null, root: null },
+      body: { folder: "a", path: null, root: 6 },
     });
   });
 
@@ -138,14 +175,11 @@ describe("observatoryApi requests", () => {
     spy = json({ status: "running" });
     await observatoryApi.streamStatus("v.mkv", 2);
     expect(sent(spy).url).toBe("/api/observatory/stream/prepare-status?path=v.mkv&root=2");
-    spy = json({ status: "running" });
-    await observatoryApi.streamStatus("v.mkv");
-    expect(sent(spy).url).toBe("/api/observatory/stream/prepare-status?path=v.mkv");
   });
 
   it("turns an error response into the shared '<status>: <body>' error", async () => {
     respond('{"detail":"No folder chosen yet"}', { status: 400 });
-    const err = await observatoryApi.scan().catch((e: unknown) => e);
+    const err = await observatoryApi.scan(1).catch((e: unknown) => e);
     expect((err as Error).message).toBe('400: {"detail":"No folder chosen yet"}');
     expect(httpStatus(err)).toBe(400);
   });
@@ -160,41 +194,43 @@ describe("observatoryApi.peaks", () => {
 
   it("throws PeaksPending with the server's wait on a 202", async () => {
     respond('{"status":"computing"}', { status: 202, headers: { "Retry-After": "3" } });
-    const err = await observatoryApi.peaks("a.flac").catch((e: unknown) => e);
+    const err = await observatoryApi.peaks("a.flac", 1).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(PeaksPending);
     expect((err as PeaksPending).retryAfter).toBe(3);
   });
 
   it("defaults the wait to 2 seconds when the header is missing", async () => {
     respond("{}", { status: 202 });
-    const err = await observatoryApi.peaks("a.flac").catch((e: unknown) => e);
+    const err = await observatoryApi.peaks("a.flac", 1).catch((e: unknown) => e);
     expect((err as PeaksPending).retryAfter).toBe(2);
   });
 
   it("returns a flat array for a failed decode", async () => {
     respond(new Uint8Array([9, 9, 9]), { status: 200, headers: { "X-Peaks-Failed": "1" } });
-    const peaks = await observatoryApi.peaks("a.flac");
+    const peaks = await observatoryApi.peaks("a.flac", 1);
     expect(peaks).toHaveLength(1024);
     expect(new Set(peaks)).toEqual(new Set([0]));
   });
 
   it("propagates a 404 as the shared error", async () => {
     respond('{"detail":"File not found"}', { status: 404 });
-    const err = await observatoryApi.peaks("gone.flac").catch((e: unknown) => e);
+    const err = await observatoryApi.peaks("gone.flac", 1).catch((e: unknown) => e);
     expect(httpStatus(err)).toBe(404);
   });
 });
 
 describe("media URLs", () => {
-  it("builds the file URL, adding root only when given", () => {
-    expect(fileUrl("a b/ü.jpg")).toBe(
-      `/api/observatory/file?path=${encodeURIComponent("a b/ü.jpg")}`,
+  it("builds the file URL with its library", () => {
+    expect(fileUrl("a b/ü.jpg", 1)).toBe(
+      `/api/observatory/file?path=${encodeURIComponent("a b/ü.jpg")}&root=1`,
     );
     expect(fileUrl("a.jpg", 3)).toBe("/api/observatory/file?path=a.jpg&root=3");
   });
 
   it("builds the thumbnail URL with its size", () => {
-    expect(thumbnailUrl("a.jpg", 480)).toBe("/api/observatory/thumbnail?path=a.jpg&size=480");
+    expect(thumbnailUrl("a.jpg", 480, 2)).toBe(
+      "/api/observatory/thumbnail?path=a.jpg&size=480&root=2",
+    );
     expect(thumbnailUrl("a#b.jpg", 960, 1)).toBe(
       "/api/observatory/thumbnail?path=a%23b.jpg&size=960&root=1",
     );

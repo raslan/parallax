@@ -34,6 +34,7 @@ describe("CoverPicker", () => {
     const onChoose = vi.fn();
     render(
       <CoverPicker
+        rootId={1}
         open
         onOpenChange={() => {}}
         entries={entries}
@@ -51,7 +52,14 @@ describe("CoverPicker", () => {
   it("mounts a window of a 7,000-entry folder and reveals more on request", () => {
     const many = Array.from({ length: 7000 }, (_, i) => e(`p${i}.jpg`));
     render(
-      <CoverPicker open onOpenChange={() => {}} entries={many} cover={null} onChoose={() => {}} />,
+      <CoverPicker
+        rootId={1}
+        open
+        onOpenChange={() => {}}
+        entries={many}
+        cover={null}
+        onChoose={() => {}}
+      />,
     );
     const grid = () => screen.getAllByRole("button", { name: /^p\d+\.jpg$/ }).length;
     expect(grid()).toBe(200);
@@ -63,6 +71,7 @@ describe("CoverPicker", () => {
     const many = Array.from({ length: 450 }, (_, i) => e(`p${i}.jpg`));
     const ui = (open: boolean) => (
       <CoverPicker
+        rootId={1}
         open={open}
         onOpenChange={() => {}}
         entries={many}
@@ -82,6 +91,7 @@ describe("CoverPicker", () => {
     const many = Array.from({ length: 1000 }, (_, i) => e(`p${i}.jpg`));
     render(
       <CoverPicker
+        rootId={1}
         open
         onOpenChange={() => {}}
         entries={many}
@@ -97,7 +107,14 @@ describe("CoverPicker", () => {
   it("moves focus to the first new tile when the window grows", () => {
     const many = Array.from({ length: 450 }, (_, i) => e(`p${i}.jpg`));
     render(
-      <CoverPicker open onOpenChange={() => {}} entries={many} cover={null} onChoose={() => {}} />,
+      <CoverPicker
+        rootId={1}
+        open
+        onOpenChange={() => {}}
+        entries={many}
+        cover={null}
+        onChoose={() => {}}
+      />,
     );
     fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "p200.jpg" }));
@@ -108,7 +125,14 @@ describe("CoverPicker", () => {
 
   it("explains an empty folder", () => {
     render(
-      <CoverPicker open onOpenChange={() => {}} entries={[]} cover={null} onChoose={() => {}} />,
+      <CoverPicker
+        rootId={1}
+        open
+        onOpenChange={() => {}}
+        entries={[]}
+        cover={null}
+        onChoose={() => {}}
+      />,
     );
     expect(screen.getByText("There are no photos or videos here.")).toBeTruthy();
   });
@@ -117,6 +141,7 @@ describe("CoverPicker", () => {
     const onChoose = vi.fn();
     render(
       <CoverPicker
+        rootId={1}
         open
         onOpenChange={() => {}}
         entries={entries}

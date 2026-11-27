@@ -25,6 +25,7 @@ describe("the cover colour reaches the hero and the favorite tile", () => {
     const { container } = render(
       <MemoryRouter>
         <FolderHero
+          rootId={1}
           folder={folder("#aa5500")}
           breadcrumbs={[{ relPath: "", name: "Library" }]}
           coverPath={null}
@@ -40,7 +41,13 @@ describe("the cover colour reaches the hero and the favorite tile", () => {
 
   it("FavoriteFolderTile sets --ob-cover from its colour", () => {
     const { container } = render(
-      <FavoriteFolderTile label="Trips" entries={[]} color="#00aa88" onOpen={() => {}} />,
+      <FavoriteFolderTile
+        rootId={1}
+        label="Trips"
+        entries={[]}
+        color="#00aa88"
+        onOpen={() => {}}
+      />,
     );
     expect(cover(container.querySelector("[data-ob-collage]") as HTMLElement)).toBe("#00aa88");
   });

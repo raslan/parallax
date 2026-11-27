@@ -57,7 +57,7 @@ export function LivePhoto({
 }: {
   entry: ObsEntry;
   clip: string;
-  rootId?: number;
+  rootId: number;
   playing: boolean;
   onPlayingChange: (playing: boolean) => void;
 }) {

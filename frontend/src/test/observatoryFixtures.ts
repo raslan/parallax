@@ -182,3 +182,26 @@ export function buildObservatoryFixtures(): ObservatoryFixtures {
   folders.get("Audio")!.alias = "Sounds";
   return { entries, folders };
 }
+
+/**
+ * A second, much smaller library ("Podcasts", id 2). Its tree is different, so a request that
+ * forgets its library id answers with the wrong files and a test notices. One path is in both
+ * libraries on purpose: a flag or a "now playing" mark must not cross over on a shared path.
+ */
+export function buildSecondLibraryFixtures(): ObservatoryFixtures {
+  const entries = [
+    audio("Episodes/Pilot.mp3", 1500, { favorite: true }),
+    audio("Episodes/Finale.mp3", 2400),
+    image("Recipes/pasta.jpg", 4000, 3000, { takenAt: BASE + 10 * DAY }),
+    video("Recipes/dough.mp4", 1920, 1080, 95, { takenAt: BASE + 11 * DAY }),
+    image("Travel/Japan 2023/torii gate.jpg", 3000, 4000, { takenAt: BASE + 12 * DAY }),
+  ];
+  const folders = new Map<string, FixtureFolderMeta>([
+    ["", { alias: null, cover: null, color: null }],
+    ["Episodes", { alias: null, cover: null, color: null }],
+    ["Recipes", { alias: "Kitchen", cover: null, color: null }],
+    ["Travel", { alias: null, cover: null, color: null }],
+    ["Travel/Japan 2023", { alias: null, cover: null, color: null }],
+  ]);
+  return { entries, folders };
+}

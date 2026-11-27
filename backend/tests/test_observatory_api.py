@@ -868,6 +868,8 @@ def test_roots_lists_every_folder_in_order(two):
             "scanActive": False,
             "audioStart": None,
             "fileCount": 2,
+            "favorites": 0,
+            "names": 0,
         },
         {
             "id": 2,
@@ -879,6 +881,8 @@ def test_roots_lists_every_folder_in_order(two):
             "scanActive": False,
             "audioStart": None,
             "fileCount": 1,
+            "favorites": 0,
+            "names": 0,
         },
     ]
 
@@ -1295,7 +1299,42 @@ def test_roots_count_listed_files_per_library_in_one_query(two):
     finally:
         event.remove(engine, "before_cursor_execute", tick)
     assert [r["fileCount"] for r in roots_] == [2, 3]  # no missing file, no Live clip
-    assert sum("count(" in s.lower() for s in statements) == 1
+    # One grouped count each for files, favorites and names, however many libraries there are.
+    assert sum("count(" in s.lower() for s in statements) == 3
+
+
+def test_roots_report_the_favorites_and_names_a_removal_could_keep(two):
+    from sqlalchemy import event
+
+    two.db.add_all(
+        [
+            ObsFavorite(root_id=1, rel_path="a.jpg"),
+            ObsFavorite(root_id=1, rel_path="b.jpg"),
+            ObsFavorite(root_id=2, rel_path="c.jpg"),
+            ObsFolderAlias(root_id=2, folder="x", name="Ex"),
+            ObsFolderAlias(root_id=2, folder="y", name="Why"),
+        ]
+    )
+    two.db.commit()
+    engine = two.db.get_bind()
+    statements = []
+
+    def tick(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", tick)
+    try:
+        roots_ = two.get("/api/observatory/roots").json()
+    finally:
+        event.remove(engine, "before_cursor_execute", tick)
+    assert [(r["favorites"], r["names"]) for r in roots_] == [(2, 0), (1, 2)]
+    assert sum("count(" in s.lower() for s in statements) == 3
+    # The same meaning as the removed list's counts.
+    two.delete("/api/observatory/roots/2?keep=true")
+    kept = two.get("/api/observatory/roots?removed=true").json()
+    assert [(k["favorites"], k["names"]) for k in kept] == [(1, 2)]
+    back = two.post("/api/observatory/roots/2/restore").json()
+    assert (back["favorites"], back["names"]) == (1, 2)
 
 
 def test_audio_start_is_set_normalised_and_cleared(two):

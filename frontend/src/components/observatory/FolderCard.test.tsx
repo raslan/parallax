@@ -24,7 +24,7 @@ const imgSrc = (container: HTMLElement) => {
 
 describe("FolderCard", () => {
   it("shows the folder's cover as its thumbnail", () => {
-    const { container } = render(<FolderCard folder={folder()} onOpen={() => {}} />);
+    const { container } = render(<FolderCard rootId={1} folder={folder()} onOpen={() => {}} />);
     expect(imgSrc(container)).toContain("Travel/Iceland/waterfall drone.mp4");
     expect(imgSrc(container)).toContain("thumbnail");
   });
@@ -32,6 +32,7 @@ describe("FolderCard", () => {
   it("shows the picked cover just the same: the server already chose which one", () => {
     const { container } = render(
       <FolderCard
+        rootId={1}
         folder={folder({ cover: "Travel/Iceland/beach.jpg", coverPicked: true })}
         onOpen={() => {}}
       />,
@@ -40,13 +41,15 @@ describe("FolderCard", () => {
   });
 
   it("falls back to the tint with no image at all", () => {
-    const { container } = render(<FolderCard folder={folder({ cover: null })} onOpen={() => {}} />);
+    const { container } = render(
+      <FolderCard rootId={1} folder={folder({ cover: null })} onOpen={() => {}} />,
+    );
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByRole("button", { name: /Iceland/ })).toBeTruthy();
   });
 
   it("is wholly the thumbnail: no card colour, no separate label block", () => {
-    const { container } = render(<FolderCard folder={folder()} onOpen={() => {}} />);
+    const { container } = render(<FolderCard rootId={1} folder={folder()} onOpen={() => {}} />);
     const card = screen.getByRole("button", { name: /Iceland/ });
     expect(card.className).toContain("aspect-4/3");
     expect(card.style.getPropertyValue("--ob-cover")).toBe("");
@@ -60,20 +63,22 @@ describe("FolderCard", () => {
   });
 
   it("keeps the tint behind a missing thumbnail", () => {
-    render(<FolderCard folder={folder({ cover: null })} onOpen={() => {}} />);
+    render(<FolderCard rootId={1} folder={folder({ cover: null })} onOpen={() => {}} />);
     expect(screen.getByRole("button", { name: /Iceland/ }).style.background).toContain("color-mix");
   });
 
   it("truncates a long name, keeping the full name as its title", () => {
     const long = "a very long folder name that keeps going and going and going";
-    render(<FolderCard folder={folder({ alias: long })} onOpen={() => {}} />);
+    render(<FolderCard rootId={1} folder={folder({ alias: long })} onOpen={() => {}} />);
     const name = screen.getByTitle(long);
     expect(name.textContent).toBe(long);
     expect(name.className).toContain("truncate");
   });
 
   it("names the folder in non-ASCII exactly, and counts what is inside", () => {
-    render(<FolderCard folder={folder({ alias: "日本 2023 — café" })} onOpen={() => {}} />);
+    render(
+      <FolderCard rootId={1} folder={folder({ alias: "日本 2023 — café" })} onOpen={() => {}} />,
+    );
     expect(screen.getByTitle("日本 2023 — café").textContent).toBe("日本 2023 — café");
     expect(screen.getByText("3 photos, 2 videos, 1 recording")).toBeTruthy();
   });
@@ -81,6 +86,7 @@ describe("FolderCard", () => {
   it("gives an audio-only folder a counts line so every card has the same label block", () => {
     render(
       <FolderCard
+        rootId={1}
         folder={folder({
           counts: { video: 0, image: 0, audio: 3, folders: 0 },
           cover: null,
@@ -92,7 +98,7 @@ describe("FolderCard", () => {
   });
 
   it("enters with a capped stagger and lifts by transition, so hover-off never replays the enter", () => {
-    render(<FolderCard folder={folder()} index={9} onOpen={() => {}} />);
+    render(<FolderCard rootId={1} folder={folder()} index={9} onOpen={() => {}} />);
     const card = screen.getByRole("button", { name: /Iceland/ });
     expect(card.className).toContain("animate-ob-rise");
     expect(card.className).toContain("stagger");
@@ -103,7 +109,7 @@ describe("FolderCard", () => {
 
   it("opens the folder when clicked", () => {
     const onOpen = vi.fn();
-    render(<FolderCard folder={folder()} onOpen={onOpen} />);
+    render(<FolderCard rootId={1} folder={folder()} onOpen={onOpen} />);
     screen.getByRole("button", { name: /Iceland/ }).click();
     expect(onOpen).toHaveBeenCalledWith("Travel/Iceland");
   });

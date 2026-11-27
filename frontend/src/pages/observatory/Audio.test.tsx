@@ -8,6 +8,7 @@ import { observatoryApi } from "@/lib/api";
 import { AudioEngine } from "@/lib/audio/engine";
 import { fakeAudio } from "@/lib/audio/testFakes";
 import type { ObsEntry, ObsFolderView } from "@/types/observatory";
+import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { fileUrl } from "@/lib/observatoryMedia";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Audio } from "./Audio";
@@ -60,17 +61,19 @@ function LocationProbe() {
 
 function renderAt(url: string) {
   audio = fakeAudio();
-  const engine = new AudioEngine(audio as unknown as HTMLAudioElement, null, fileUrl);
+  const engine = new AudioEngine(audio as unknown as HTMLAudioElement, null, (p) => fileUrl(p, 1));
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <LocationProbe />
-        <AudioPlayerProvider engine={engine}>
-          <div style={{ overflowY: "auto" }}>
-            <Audio />
-          </div>
-        </AudioPlayerProvider>
+        <CurrentRootProvider>
+          <AudioPlayerProvider engine={engine}>
+            <div style={{ overflowY: "auto" }}>
+              <Audio />
+            </div>
+          </AudioPlayerProvider>
+        </CurrentRootProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

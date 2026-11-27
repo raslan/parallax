@@ -1,7 +1,8 @@
 import { Link, useLocation } from "react-router";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { OBSERVATORY_TABS, observatoryTab } from "./observatory-nav";
+import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
+import { observatoryTab, observatoryTabs } from "./observatory-nav";
 
 const ITEM =
   "flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium transition-colors";
@@ -9,13 +10,14 @@ const ITEM =
 /** Small-screen bar: Library, Audio and Search, all within thumb reach. */
 export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => void }) {
   const active = observatoryTab(useLocation().pathname);
+  const { rootId } = useCurrentRoot();
 
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(var(--ob-bar-h)+env(safe-area-inset-bottom))] items-stretch border-t border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] pb-[env(safe-area-inset-bottom)]"
       aria-label="Observatory sections"
     >
-      {OBSERVATORY_TABS.map((t) => (
+      {observatoryTabs(rootId).map((t) => (
         <Link
           key={t.id}
           to={t.to}

@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { countParts, plural } from "@/lib/observatoryCounts";
+import { folderHref } from "@/lib/observatoryRoutes";
 import { coverStyle, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import type { ObsBreadcrumb, ObsFolder } from "@/types/observatory";
 import { Thumb } from "./Thumb";
@@ -15,6 +16,7 @@ import { Thumb } from "./Thumb";
 /** The open folder: cover with a scrim, crumbs, title, counts and the way to its recordings. */
 export function FolderHero({
   folder,
+  rootId,
   breadcrumbs,
   coverPath,
   onNavigate,
@@ -23,6 +25,8 @@ export function FolderHero({
   onReset,
 }: {
   folder: ObsFolder;
+  /** The library the folder is in. */
+  rootId: number;
   /** Ancestors first; the last one is the folder itself and is not shown as a crumb. */
   breadcrumbs: ObsBreadcrumb[];
   /** relPath of the entry shown as the cover, null when the folder has nothing to show. */
@@ -35,7 +39,7 @@ export function FolderHero({
 }) {
   const { audio } = folder.counts;
   const counts = countParts(folder.counts, { audio: null });
-  const src = coverPath ? thumbnailUrl(coverPath, 960) : null;
+  const src = coverPath ? thumbnailUrl(coverPath, 960, rootId) : null;
 
   return (
     <section
@@ -91,10 +95,7 @@ export function FolderHero({
           {counts.join(", ")}
           {counts.length > 0 && audio > 0 && ". "}
           {audio > 0 && (
-            <Link
-              to={`/observatory/audio?path=${encodeURIComponent(folder.relPath)}`}
-              className="underline"
-            >
+            <Link to={folderHref(folder.relPath, rootId, true)} className="underline">
               {plural(audio, "recording", "recordings")} in Audio
             </Link>
           )}

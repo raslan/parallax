@@ -46,7 +46,7 @@ describe("useAudioPlayer", () => {
     const { result } = renderHook(() => useAudioPlayer(), { wrapper });
     expect(result.current.current).toBeNull();
     act(() => {
-      result.current.playQueue([entry("a.mp3"), entry("b.mp3")], 1);
+      result.current.playQueue([entry("a.mp3"), entry("b.mp3")], 1, 1);
     });
     expect(result.current.current?.name).toBe("b.mp3");
     expect(result.current.playing).toBe(true);
@@ -65,7 +65,7 @@ describe("useAudioPlayer", () => {
     const { wrapper } = setup();
     const { result } = renderHook(() => useAudioPlayer(), { wrapper });
     act(() => {
-      result.current.playQueue([entry("a.mp3")], 0);
+      result.current.playQueue([entry("a.mp3")], 0, 1);
     });
     act(() => {
       result.current.stop();
@@ -94,7 +94,7 @@ describe("useAudioPlayer", () => {
     const pauseVideo = vi.fn();
     const off = result.current.f.registerPause("video", pauseVideo);
     act(() => {
-      result.current.p.playQueue([entry("a.mp3")], 0);
+      result.current.p.playQueue([entry("a.mp3")], 0, 1);
     });
     expect(pauseVideo).toHaveBeenCalledTimes(1);
     expect(result.current.p.playing).toBe(true);
@@ -125,7 +125,7 @@ describe("AudioPlayerProvider under StrictMode", () => {
       ),
     });
     act(() => {
-      result.current.playQueue([entry("a.mp3")], 0);
+      result.current.playQueue([entry("a.mp3")], 0, 1);
     });
     expect(play).toHaveBeenCalled();
     expect(result.current.current?.name).toBe("a.mp3");
@@ -163,7 +163,7 @@ describe("position ticks", () => {
           <button
             type="button"
             onClick={() => {
-              p.playQueue([entry("a.mp3")], 0);
+              p.playQueue([entry("a.mp3")], 0, 1);
             }}
           >
             go
@@ -207,7 +207,7 @@ describe("AudioPlayerProvider", () => {
       const p = useAudioPlayer();
       return (
         <>
-          <button type="button" onClick={() => p.playQueue([entry("a.mp3")], 0)}>
+          <button type="button" onClick={() => p.playQueue([entry("a.mp3")], 0, 1)}>
             go
           </button>
           <span data-testid="now">{p.current?.name ?? "none"}</span>

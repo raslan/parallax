@@ -36,7 +36,13 @@ function open(entry: ObsEntry) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ViewerModal entries={[entry]} index={0} onIndexChange={() => {}} onClose={() => {}} />
+      <ViewerModal
+        rootId={1}
+        entries={[entry]}
+        index={0}
+        onIndexChange={() => {}}
+        onClose={() => {}}
+      />
     </QueryClientProvider>,
   );
 }
@@ -64,9 +70,9 @@ afterEach(() => {
 
 describe("Live Photos", () => {
   it("shows a Live badge on a tile that has a clip, and none otherwise", () => {
-    const { rerender } = render(<EntryTile entry={live} onOpen={() => {}} />);
+    const { rerender } = render(<EntryTile rootId={1} entry={live} onOpen={() => {}} />);
     expect(screen.getByText("Live")).toBeTruthy();
-    rerender(<EntryTile entry={photo()} onOpen={() => {}} />);
+    rerender(<EntryTile rootId={1} entry={photo()} onOpen={() => {}} />);
     expect(screen.queryByText("Live")).toBeNull();
   });
 
@@ -146,7 +152,13 @@ describe("Live Photos", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <Audio />
-        <ViewerModal entries={[live]} index={0} onIndexChange={() => {}} onClose={() => {}} />
+        <ViewerModal
+          rootId={1}
+          entries={[live]}
+          index={0}
+          onIndexChange={() => {}}
+          onClose={() => {}}
+        />
       </QueryClientProvider>,
     );
     expect(pauseAudio).not.toHaveBeenCalled();
@@ -165,7 +177,7 @@ describe("Live Photos", () => {
       .spyOn(observatoryApi, "liveClips")
       .mockResolvedValue({ clips: { "trip/a.jpg": "trip/a.MOV" } });
     open(photo({ liveChecked: false }));
-    expect(ask).toHaveBeenCalledWith(["trip/a.jpg"], undefined);
+    expect(ask).toHaveBeenCalledWith(["trip/a.jpg"], 1);
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Play Live Photo" })).toBeTruthy(),
     );

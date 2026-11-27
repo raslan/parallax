@@ -31,11 +31,13 @@ const parentOf = (relPath: string) => relPath.slice(0, Math.max(0, relPath.lastI
 /** The folder an item sits in, as links to each level. */
 function PathLinks({
   relPath,
+  rootId,
   audio,
   onNavigate,
   className,
 }: {
   relPath: string;
+  rootId: number;
   audio: boolean;
   onNavigate: () => void;
   className?: string;
@@ -48,7 +50,7 @@ function PathLinks({
         <span key={i} className="flex items-center gap-1">
           {i > 0 && <span aria-hidden>/</span>}
           <Link
-            to={folderHref(parts.slice(0, i + 1).join("/"), audio)}
+            to={folderHref(parts.slice(0, i + 1).join("/"), rootId, audio)}
             onClick={onNavigate}
             className="truncate rounded-sm underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -113,6 +115,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
  */
 export function SearchModal({
   query,
+  rootId,
   onQueryChange,
   pending,
   error,
@@ -125,6 +128,8 @@ export function SearchModal({
   onClose,
 }: {
   query: string;
+  /** The library being searched: its files, links and previews. */
+  rootId: number;
   onQueryChange: (q: string) => void;
   /** Typing has not settled or the request is in flight. */
   pending: boolean;
@@ -263,7 +268,7 @@ export function SearchModal({
                     {folders.map((f) => (
                       <Link
                         key={f.relPath}
-                        to={folderHref(f.relPath)}
+                        to={folderHref(f.relPath, rootId)}
                         onClick={onClose}
                         className="inline-flex min-h-9 items-center gap-2 rounded-(--ob-radius-pill) border border-border px-3 text-sm hover:bg-foreground/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
@@ -280,11 +285,12 @@ export function SearchModal({
                     {shownVideos.map((e) => (
                       <div key={e.relPath} className="min-w-0 space-y-1.5">
                         <div className="aspect-video">
-                          <EntryTile entry={e} onOpen={open} />
+                          <EntryTile entry={e} rootId={rootId} onOpen={open} />
                         </div>
                         <GoToFile entry={e} onGo={onGoToFile} />
                         <PathLinks
                           relPath={e.relPath}
+                          rootId={rootId}
                           audio={false}
                           onNavigate={onClose}
                           className="text-muted-foreground"
@@ -309,7 +315,12 @@ export function SearchModal({
                     gap={8}
                     renderItem={(item, _size, index) => (
                       <div className="group relative size-full">
-                        <EntryTile entry={item.entry} onOpen={open} enterIndex={index} />
+                        <EntryTile
+                          entry={item.entry}
+                          rootId={rootId}
+                          onOpen={open}
+                          enterIndex={index}
+                        />
                         <div className="absolute inset-x-0 top-0 flex flex-col gap-0.5 rounded-t-xl bg-black/60 px-2 py-1.5 text-white opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
                           <GoToFile
                             entry={item.entry}
@@ -318,6 +329,7 @@ export function SearchModal({
                           />
                           <PathLinks
                             relPath={item.entry.relPath}
+                            rootId={rootId}
                             audio={false}
                             onNavigate={onClose}
                           />
@@ -371,6 +383,7 @@ export function SearchModal({
                               <GoToFile entry={e} onGo={onGoToFile} />
                               <PathLinks
                                 relPath={e.relPath}
+                                rootId={rootId}
                                 audio
                                 onNavigate={onClose}
                                 className="text-muted-foreground"
@@ -402,6 +415,7 @@ export function SearchModal({
           index={viewerIndex}
           onIndexChange={(i) => setOpenPath(viewable[i]?.relPath ?? null)}
           onClose={() => setOpenPath(null)}
+          rootId={rootId}
         />
       )}
     </div>

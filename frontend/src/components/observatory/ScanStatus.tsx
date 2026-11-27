@@ -1,8 +1,10 @@
-import { FolderCog, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
+import { Link } from "react-router";
+import { Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatRelative, parseServerDate } from "@/lib/format";
-import type { ObsRootState } from "@/types/observatory";
+import { SETTINGS_PATH } from "@/lib/observatoryRoutes";
+import type { ObsRoot } from "@/types/observatory";
 
 /**
  * How the folder scan is doing, as a quiet line plus a Rescan button. The warnings only add to
@@ -14,15 +16,13 @@ export function ScanStatus({
   progress,
   rescanPending,
   onRescan,
-  onChooseFolder,
 }: {
-  state: Pick<ObsRootState, "lastScanAt" | "lastScanStatus">;
+  state: Pick<ObsRoot, "lastScanAt" | "lastScanStatus">;
   scanning: boolean;
   /** 0-100, or null when the scan runs without a number. */
   progress: number | null;
   rescanPending: boolean;
   onRescan: () => void;
-  onChooseFolder: () => void;
 }) {
   const { lastScanAt, lastScanStatus } = state;
   const busy = scanning || rescanPending;
@@ -63,16 +63,6 @@ export function ScanStatus({
             variant="ghost"
             size="sm"
             className="h-7 gap-1.5 px-2 text-xs"
-            onClick={onChooseFolder}
-            disabled={scanning}
-          >
-            <FolderCog className="h-3.5 w-3.5" />
-            Change folder
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 px-2 text-xs"
             onClick={onRescan}
             disabled={busy}
           >
@@ -94,9 +84,9 @@ export function ScanStatus({
         <Alert>
           <TriangleAlert className="h-4 w-4" />
           <div className="flex items-center justify-between gap-3">
-            <span>The folder changed. Choose it again to rescan.</span>
-            <Button size="sm" variant="outline" className="shrink-0" onClick={onChooseFolder}>
-              Choose folder
+            <span>The folder changed. Remove this library and add the folder again to rescan.</span>
+            <Button asChild size="sm" variant="outline" className="shrink-0">
+              <Link to={SETTINGS_PATH}>Manage libraries</Link>
             </Button>
           </div>
         </Alert>
