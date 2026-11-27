@@ -70,6 +70,7 @@ describe("useEntryFilter", () => {
       coverPicked: false,
       color: null,
       counts: { video: 0, image: 0, audio: 1, folders: 0 },
+      inside: { video: 0, image: 0, audio: 1 },
     });
     const { result } = renderHook(() => useEntryFilter(audioFields, "a"));
     act(() => result.current.setQuickText("birds"));

@@ -362,6 +362,7 @@ export function Audio() {
                     coverPicked: false,
                     color: null,
                     counts: { video: 0, image: 0, audio: count, folders: 0 },
+                    inside: { video: 0, image: 0, audio: count },
                   }
                 }
                 detail={`${count} ${count === 1 ? "favorite" : "favorites"}`}

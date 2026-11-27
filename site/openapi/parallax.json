@@ -12251,6 +12251,10 @@
           "counts": {
             "$ref": "#/components/schemas/ObsCounts",
             "description": "Direct children only."
+          },
+          "inside": {
+            "$ref": "#/components/schemas/ObsInside",
+            "description": "Files at any depth inside, by kind (Live Photo clips not counted)."
           }
         },
         "type": "object",
@@ -12287,6 +12291,27 @@
         "type": "object",
         "required": ["folder", "breadcrumbs", "subfolders", "entries"],
         "title": "ObsFolderView"
+      },
+      "ObsInside": {
+        "properties": {
+          "video": {
+            "type": "integer",
+            "title": "Video",
+            "default": 0
+          },
+          "image": {
+            "type": "integer",
+            "title": "Image",
+            "default": 0
+          },
+          "audio": {
+            "type": "integer",
+            "title": "Audio",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "ObsInside"
       },
       "ObsLiveClipsBody": {
         "properties": {

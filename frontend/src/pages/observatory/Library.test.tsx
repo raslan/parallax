@@ -161,6 +161,17 @@ describe("Library page", () => {
     expect(screen.queryByRole("button", { name: "Kyoto rain.mp4" })).toBeNull();
   });
 
+  it("the kind switch also leaves out folders with none of that kind inside", async () => {
+    renderAt("/observatory");
+    await screen.findByRole("button", { name: /Travel/ });
+    expect(screen.getByRole("button", { name: /^Sounds/ })).toBeTruthy(); // only recordings inside
+    fireEvent.click(screen.getByRole("radio", { name: "Videos" }));
+    expect(screen.queryByRole("button", { name: /^Sounds/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Travel/ })).toBeTruthy(); // videos two levels down
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(screen.getByRole("button", { name: /^Sounds/ })).toBeTruthy();
+  });
+
   it("a filename filter narrows the rows", async () => {
     renderAt(JAPAN);
     await screen.findByRole("button", { name: "torii gate.jpg" });

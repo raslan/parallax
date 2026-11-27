@@ -128,6 +128,9 @@ class _Tree:
 
     root_rel: str
     direct: dict[str, dict[str, int]] = field(default_factory=dict)
+    # Everything inside each folder, at any depth: file counts per kind, total size and duration,
+    # the newest capture (or modified) time and the newest added time. What a folder sorts by.
+    deep: dict[str, dict[str, float]] = field(default_factory=dict)
     children: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
 
     @property
@@ -138,14 +141,32 @@ class _Tree:
 def _tree(db: Session, root_id: int, rel: str) -> _Tree:
     tree = _Tree(rel)
     rows = db.execute(
-        select(ObsEntry.folder, ObsEntry.kind, func.count())
+        select(
+            ObsEntry.folder,
+            ObsEntry.kind,
+            func.count(),
+            func.sum(ObsEntry.size),
+            func.sum(ObsEntry.duration),
+            func.max(func.coalesce(ObsEntry.taken_at, ObsEntry.mtime)),
+            func.max(func.coalesce(ObsEntry.added_at, ObsEntry.mtime)),
+        )
         .where(ObsEntry.root_id == root_id, under(ObsEntry.folder, rel), _listed())
         .group_by(ObsEntry.folder, ObsEntry.kind)
     ).all()
-    for folder, kind, n in rows:
+    for folder, kind, n, size, duration, date, added in rows:
         tree.direct.setdefault(folder, {})[kind] = n
         cur = folder
-        while cur != rel:
+        while True:
+            d = tree.deep.setdefault(
+                cur, {"video": 0, "image": 0, "audio": 0, "size": 0, "duration": 0}
+            )
+            d[kind] = d.get(kind, 0) + n
+            d["size"] += size or 0
+            d["duration"] += duration or 0
+            d["date"] = max(d.get("date", date), date)
+            d["added"] = max(d.get("added", added), added)
+            if cur == rel:
+                break
             parent = cur.rpartition("/")[0]
             tree.children[parent].add(cur)
             cur = parent
@@ -198,6 +219,7 @@ def _folder(tree: _Tree, aliases: dict, covers: dict, autos: dict, rel: str) -> 
             "audio": counts.get("audio", 0),
             "folders": len(tree.children.get(rel, ())),
         },
+        "inside": {k: int(tree.deep.get(rel, {}).get(k, 0)) for k in ("video", "image", "audio")},
     }
 
 
@@ -271,6 +293,21 @@ def _sort_value(e: ObsEntry, sort: str) -> float | str | None:
     return e.taken_at if e.taken_at is not None else e.mtime  # "date"
 
 
+def _folder_sort_value(deep: dict[str, float] | None, sort: str) -> float | None:
+    """What a folder sorts by: the same key as its files, over everything inside it."""
+    if not deep:
+        return None
+    if sort == "size":
+        return deep["size"] or None
+    if sort == "duration":
+        return deep["duration"] or None
+    if sort == "bitrate":
+        return deep["size"] * 8 / deep["duration"] if deep["duration"] else None
+    if sort == "added":
+        return deep.get("added")
+    return deep.get("date")  # "date"
+
+
 def _sorted_entries(rows: list, sort: str, descending: bool | None) -> list:
     """`rows` are (ObsEntry, favorite) pairs. The natural name is the tiebreak for every key, and
     a file with no value for the key stays last in either direction."""
@@ -302,10 +339,24 @@ def folder_view(
     subfolders = [_folder(tree, aliases, covers, autos, c) for c in children]
     # A folder has a name and nothing else to sort by: name and extension order it in the chosen
     # direction, every other key leaves it A to Z.
+    desc = _is_descending(sort, descending)
     subfolders.sort(
         key=lambda f: (_natural_key(_display(f)), f["rel_path"]),
-        reverse=sort in _ASCENDING_FIRST and _is_descending(sort, descending),
+        reverse=sort in _ASCENDING_FIRST and desc,
     )
+    if sort not in _ASCENDING_FIRST:
+        # By what is inside (total size or length, newest picture, newest arrival); a folder
+        # with no value stays last, A to Z, like a file with none.
+        values = {
+            f["rel_path"]: _folder_sort_value(tree.deep.get(f["rel_path"]), sort)
+            for f in subfolders
+        }
+        valued = sorted(
+            (f for f in subfolders if values[f["rel_path"]] is not None),
+            key=lambda f: values[f["rel_path"]],
+            reverse=desc,
+        )  # stable: equal values keep the name order
+        subfolders = valued + [f for f in subfolders if values[f["rel_path"]] is None]
 
     stmt = (
         select(ObsEntry, ObsFavorite.rel_path)

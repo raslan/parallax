@@ -16,6 +16,7 @@ const folder = (color: string | null): ObsFolder => ({
   coverPicked: false,
   color,
   counts: { video: 0, image: 2, audio: 0, folders: 0 },
+  inside: { video: 0, image: 2, audio: 0 },
 });
 
 const cover = (el: HTMLElement) => el.style.getPropertyValue("--ob-cover");

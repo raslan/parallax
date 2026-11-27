@@ -115,6 +115,11 @@ function folderOf(db: ObservatoryFixtures, relPath: string): ObsFolder {
   const counts = { video: 0, image: 0, audio: 0, folders: 0 };
   for (const e of db.entries) if (parentOf(e.relPath) === relPath) counts[e.kind]++;
   for (const p of db.folders.keys()) if (p !== "" && parentOf(p) === relPath) counts.folders++;
+  const inside = { video: 0, image: 0, audio: 0 };
+  for (const e of db.entries) {
+    const clip = Object.values(LIVE_PAIRS).includes(e.relPath); // a Live Photo's clip is not counted
+    if (!clip && (relPath === "" || e.relPath.startsWith(`${relPath}/`))) inside[e.kind]++;
+  }
   const coverPicked = meta.cover !== null;
   const liveClips = new Set(Object.values(LIVE_PAIRS));
   const newest = db.entries
@@ -133,6 +138,7 @@ function folderOf(db: ObservatoryFixtures, relPath: string): ObsFolder {
     cover: meta.cover ?? newest?.relPath ?? null, // the pick, else the newest file inside
     coverPicked,
     counts,
+    inside,
   };
 }
 

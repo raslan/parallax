@@ -288,6 +288,7 @@ def test_root_view_lists_folders_and_entries(obs):
         "coverPicked": False,
         "color": None,  # nothing on disk here to take a colour from
         "counts": {"video": 0, "image": 1, "audio": 0, "folders": 2},
+        "inside": {"video": 1, "image": 7, "audio": 1},
     }
     assert v["breadcrumbs"] == [{"relPath": "", "name": "Library"}]
     assert [f["relPath"] for f in v["subfolders"]] == ["trips", "Zed"]
@@ -424,9 +425,49 @@ def test_subfolders_follow_the_name_sort_direction(obs):
     assert folders(sort="name", dir="desc") == ["C", "b", "a10", "a2", "a"]
     # Extension means nothing for a folder: it sorts by name, in the chosen direction.
     assert folders(sort="extension", dir="desc") == ["C", "b", "a10", "a2", "a"]
-    # Every other key has no value for a folder, so folders stay A to Z whichever way it runs.
+    # With nothing to tell them apart, every other key leaves them A to Z.
     assert folders(sort="size") == ["a", "a2", "a10", "b", "C"]
     assert folders(sort="duration", dir="asc") == ["a", "a2", "a10", "b", "C"]
+
+
+def test_subfolders_sort_by_what_is_inside(obs):
+    _seed(
+        obs.db,
+        _row("m/small/x.jpg", size=1, mtime=300.0, added_at=9.0),
+        _row("m/big/x.jpg", size=40, mtime=100.0, added_at=1.0),
+        _row("m/big/deep/y.mp4", kind="video", size=60, mtime=200.0, duration=100.0, added_at=2.0),
+        _row("m/mid/x.mp4", kind="video", size=10, mtime=50.0, taken_at=900.0, duration=5.0),
+        _row("m/none/x.jpg", size=0, mtime=0.0),
+    )
+
+    def folders(**params):
+        v = obs.get("/api/observatory/folder", params={"path": "m", **params}).json()
+        return [f["name"] for f in v["subfolders"]]
+
+    assert folders(sort="size") == ["big", "mid", "small", "none"]  # everything inside, deep too
+    assert folders(sort="size", dir="asc") == ["small", "mid", "big", "none"]
+    assert folders(sort="date") == ["mid", "small", "big", "none"]  # the newest picture inside
+    assert folders(sort="added") == ["mid", "small", "big", "none"]  # no added time: modified time
+    # A folder with no length stays last either way, A to Z.
+    assert folders(sort="duration") == ["big", "mid", "none", "small"]
+    assert folders(sort="duration", dir="asc") == ["mid", "big", "none", "small"]
+    assert folders(sort="bitrate")[:2] == ["mid", "big"]
+
+
+def test_a_folder_reports_what_is_inside_at_any_depth(obs):
+    _seed(
+        obs.db,
+        "m/a/x.jpg",
+        "m/a/deep/y.jpg",
+        _row("m/a/deep/z.mp4", kind="video"),
+        _row("m/b/s.mp3", kind="audio"),
+    )
+    v = obs.get("/api/observatory/folder", params={"path": "m"}).json()
+    by = {f["name"]: f for f in v["subfolders"]}
+    assert by["a"]["inside"] == {"video": 1, "image": 2, "audio": 0}
+    assert by["a"]["counts"]["image"] == 1  # direct children only
+    assert by["b"]["inside"] == {"video": 0, "image": 0, "audio": 1}
+    assert v["folder"]["inside"] == {"video": 1, "image": 2, "audio": 1}
 
 
 def test_folder_sort_rejects_an_unknown_key_or_direction(obs):

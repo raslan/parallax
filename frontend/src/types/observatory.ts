@@ -61,6 +61,8 @@ export type ObsFolder = {
   color: string | null;
   /** Direct children only. */
   counts: { video: number; image: number; audio: number; folders: number };
+  /** Files at any depth inside, by kind (Live Photo clips not counted). */
+  inside: { video: number; image: number; audio: number };
 };
 
 export type ObsBreadcrumb = { relPath: string; name: string };

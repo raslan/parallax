@@ -14,6 +14,7 @@ const folder = (over: Partial<ObsFolder> = {}): ObsFolder => ({
   coverPicked: false,
   color: "#3a7bd5",
   counts: { video: 2, image: 3, audio: 1, folders: 0 },
+  inside: { video: 2, image: 3, audio: 1 },
   ...over,
 });
 
@@ -89,6 +90,7 @@ describe("FolderCard", () => {
         rootId={1}
         folder={folder({
           counts: { video: 0, image: 0, audio: 3, folders: 0 },
+          inside: { video: 0, image: 0, audio: 3 },
           cover: null,
         })}
         onOpen={() => {}}

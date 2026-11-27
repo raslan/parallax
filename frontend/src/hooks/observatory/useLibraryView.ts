@@ -36,8 +36,13 @@ export function useLibraryView() {
   const entries = useMemo(() => folder.data?.entries.filter(visible) ?? [], [folder.data, visible]);
   const { folderMatches } = filter;
   const subfolders = useMemo(
-    () => folder.data?.subfolders.filter(folderMatches) ?? [],
-    [folder.data, folderMatches],
+    // Photos or Videos leaves the folders that hold none, at any depth; the other conditions are
+    // about a file's own size, date and so on, which a folder has no value for.
+    () =>
+      folder.data?.subfolders.filter(
+        (f) => folderMatches(f) && (kind === "all" || f.inside[kind] > 0),
+      ) ?? [],
+    [folder.data, folderMatches, kind],
   );
   const favoriteEntries = useMemo(
     () => favorites.data?.filter(visible) ?? [],

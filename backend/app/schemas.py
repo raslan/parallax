@@ -766,6 +766,12 @@ class ObsCounts(ObsModel):
     folders: int = 0
 
 
+class ObsInside(ObsModel):
+    video: int = 0
+    image: int = 0
+    audio: int = 0
+
+
 class ObsFolderOut(ObsModel):
     rel_path: str
     name: str
@@ -785,6 +791,10 @@ class ObsFolderOut(ObsModel):
         "the image cannot be read.",
     )
     counts: ObsCounts = Field(description="Direct children only.")
+    inside: ObsInside = Field(
+        default_factory=ObsInside,
+        description="Files at any depth inside, by kind (Live Photo clips not counted).",
+    )
 
 
 class ObsBreadcrumb(ObsModel):
