@@ -40,8 +40,9 @@ _POLL_SECONDS = 0.05
 _TERMINATE_GRACE_SECONDS = 3
 
 # Codecs browsers can decode natively in an HTML5 <video> element — anything
-# else (AC3/DTS/TrueHD etc, common in movie rips) plays with no audio.
-_WEB_SAFE_AUDIO_CODECS = {"aac", "mp3", "opus", "vorbis", "flac"}
+# else (AC3/DTS/TrueHD etc, common in movie rips) plays with no audio. Compress's Auto audio mode
+# uses the same set, so it re-encodes exactly the tracks playback would have had to convert.
+WEB_SAFE_AUDIO_CODECS = {"aac", "mp3", "opus", "vorbis", "flac"}
 
 # ffprobe `format_name` values (the container read from the bytes) a browser can open as-is.
 # Anything else (MPEG-TS, AVI, FLV, ASF...) goes through the HLS path even with web-safe audio,
@@ -373,7 +374,7 @@ def needs_prepare(video_path: str) -> dict:
     _, audio, container = _probe_codecs(video_path)
     if container is not None and container not in _BROWSER_CONTAINERS:
         return dict(_NOT_STARTED)
-    if audio is None or audio in _WEB_SAFE_AUDIO_CODECS:
+    if audio is None or audio in WEB_SAFE_AUDIO_CODECS:
         return dict(_DIRECT)
     return dict(_NOT_STARTED)
 

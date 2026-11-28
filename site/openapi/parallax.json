@@ -7324,6 +7324,24 @@
         }
       }
     },
+    "/api/compress/audio-options": {
+      "get": {
+        "tags": ["compress"],
+        "summary": "Audio Options",
+        "description": "The audio choices Compress offers, and the codecs Auto leaves alone.",
+        "operationId": "audio_options_api_compress_audio_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/compress/codecs": {
       "get": {
         "tags": ["compress"],
@@ -9730,6 +9748,106 @@
         "required": ["file_ids"],
         "title": "AudioToolboxStartRequest"
       },
+      "AudioTrack": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "codec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codec"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          },
+          "sample_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Rate"
+          },
+          "bitrate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bitrate"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "default": {
+            "type": "boolean",
+            "title": "Default",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "AudioTrack",
+        "description": "One audio stream of a video file, as the scan recorded it."
+      },
       "AuthStatus": {
         "properties": {
           "enabled": {
@@ -9936,6 +10054,21 @@
               }
             ],
             "title": "Max Resolution"
+          },
+          "audio_mode": {
+            "type": "string",
+            "title": "Audio Mode",
+            "default": "auto"
+          },
+          "audio_quality": {
+            "type": "string",
+            "title": "Audio Quality",
+            "default": "medium"
+          },
+          "audio_stereo": {
+            "type": "boolean",
+            "title": "Audio Stereo",
+            "default": false
           }
         },
         "type": "object",
@@ -10543,6 +10676,56 @@
               }
             ],
             "title": "Shared Audio"
+          },
+          "container": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Container"
+          },
+          "audio_tracks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AudioTrack"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Tracks"
+          },
+          "subtitle_tracks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SubtitleTrack"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle Tracks"
+          },
+          "attachment_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Count"
           }
         },
         "type": "object",
@@ -14883,6 +15066,67 @@
           "first_event"
         ],
         "title": "StatsSummary"
+      },
+      "SubtitleTrack": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "codec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codec"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "default": {
+            "type": "boolean",
+            "title": "Default",
+            "default": false
+          },
+          "forced": {
+            "type": "boolean",
+            "title": "Forced",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "SubtitleTrack",
+        "description": "One embedded subtitle stream of a video file, as the scan recorded it."
       },
       "SyncFileRequest": {
         "properties": {

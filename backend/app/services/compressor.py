@@ -24,8 +24,9 @@ from app.services.common import (
 )
 from app.services.encoder import _get_encoders, family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
-from app.services.scanner import is_cover_art, rescan_file
+from app.services.scanner import _int_or_none, is_cover_art, rescan_file
 from app.services.stats import note_bytes
+from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
 
 _SOURCE_EFFICIENCY: dict[str, float] = {
     "h264": 1.0,
@@ -61,6 +62,80 @@ _MP4_FAMILY = {".mp4", ".m4v", ".mov"}
 _MP4_TEXT_SUBS = {"subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "text"}
 
 
+AUDIO_MODES = ("auto", "copy", "reencode")
+# AAC bitrate per quality for a stereo track; a surround track gets double (a 5.1 mix at 192k
+# sounds worse than the stereo one at the same rate).
+AUDIO_QUALITY_KBPS: dict[str, int] = {"low": 128, "medium": 192, "high": 256}
+# Source codecs that carry no bitrate worth matching: re-encoding them is never an up-conversion.
+_LOSSLESS_AUDIO = {"flac", "alac", "truehd", "mlp", "wavpack", "tta"}
+
+
+class AudioOptions(NamedTuple):
+    """What the user picked for audio on the Compress page.
+
+    `auto` copies every track the browser can play and re-encodes the rest to AAC, `copy` never
+    touches audio, `reencode` converts every track to AAC (a track already at or under the target
+    is copied, so audio is never up-converted). `stereo` also folds surround tracks to two channels.
+    """
+
+    mode: str = "auto"
+    quality: str = "medium"
+    stereo: bool = False
+
+
+def audio_target_kbps(quality: str, channels: int | None) -> int:
+    base = AUDIO_QUALITY_KBPS.get(quality, AUDIO_QUALITY_KBPS["medium"])
+    return base * 2 if channels and channels > 2 else base
+
+
+def _audio_choice(s: dict, opts: AudioOptions, force: bool) -> tuple[int | None, int | None]:
+    """What to do with one audio stream: `(kbps, channels)` to encode as AAC, or `(None, None)`
+    to copy it. `force` means the container is changing and every track is converted."""
+    mode = "reencode" if force else opts.mode
+    codec = (s.get("codec_name") or "").lower()
+    if mode == "copy":
+        return None, None
+    if mode == "auto" and codec in WEB_SAFE_AUDIO_CODECS:
+        return None, None
+    src_ch = s.get("channels")
+    out_ch = 2 if opts.stereo and src_ch and src_ch > 2 else src_ch
+    target = audio_target_kbps(opts.quality, out_ch)
+    # Round half up, as the frontend's Math.round does (Python's round() goes to even).
+    src_kbps = int(s["bit_rate"] / 1000 + 0.5) if s.get("bit_rate") else None
+    if mode == "reencode" and not force:
+        # Already AAC at or under the target (a re-encode could only lower its quality).
+        if codec == "aac" and src_kbps and src_kbps <= target * 1.15 and out_ch == src_ch:
+            return None, None
+    if src_kbps and codec not in _LOSSLESS_AUDIO:
+        target = min(target, src_kbps)
+    return target, (out_ch if out_ch != src_ch else None)
+
+
+def estimate_audio_bytes(
+    tracks: list[dict] | None, duration: float | None, audio: AudioOptions
+) -> tuple[int, int]:
+    """Bytes the audio takes now and after `audio`, for tracks as the scan records them (`codec`,
+    `channels`, `bitrate` in bits per second). A track with no known bitrate counts as nothing in
+    both, so it stays part of the rest of the file. Mirrors `estimateAudioBytes` in the frontend's
+    `compressAudio.ts`: keep the arithmetic identical."""
+    if not tracks or not duration or duration <= 0:
+        return 0, 0
+    before = after = 0.0
+    for t in tracks:
+        if not t.get("bitrate"):
+            continue
+        kept = t["bitrate"] * duration / 8
+        before += kept
+        stream = {
+            "codec_name": t.get("codec"),
+            "channels": t.get("channels"),
+            "bit_rate": t["bitrate"],
+        }
+        kbps, _ = _audio_choice(stream, audio, False)
+        after += kept if kbps is None else kbps * 1000 * duration / 8
+    return int(before), int(after)
+
+
 def _probe_streams(path: str) -> list[dict] | None:
     """Every stream of `path` as `{index, codec_type, codec_name, cover}`, or None when ffprobe
     fails (the caller then plans without per-stream knowledge). `cover` marks a picture that
@@ -72,8 +147,8 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "-v",
                 "error",
                 "-show_entries",
-                "stream=index,codec_type,codec_name,codec_tag_string:stream_tags=mimetype,title"
-                ":stream_disposition=attached_pic",
+                "stream=index,codec_type,codec_name,codec_tag_string,channels,bit_rate"
+                ":stream_tags=mimetype,title,BPS:stream_disposition=attached_pic",
                 "-of",
                 "json",
                 path,
@@ -93,6 +168,12 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "titled": any(str(k).lower() == "title" for k in (s.get("tags") or {})),
                 "chapter_track": s.get("codec_type") == "data"
                 and s.get("codec_tag_string") == "text",
+                "channels": s.get("channels"),
+                # MKV muxers often leave the stream's own bit_rate out and write a BPS tag.
+                "bit_rate": _int_or_none(s.get("bit_rate"))
+                or _int_or_none(
+                    {k.lower(): v for k, v in (s.get("tags") or {}).items()}.get("bps")
+                ),
             }
             for s in json.loads(result.stdout).get("streams", [])
         ]
@@ -105,9 +186,18 @@ class StreamPlan(NamedTuple):
     stream_args: list[str]  # per-stream args: mov_text for subtitles, attached_pic for a cover
     video_ordinals: list[int]  # which output video streams are the picture, to be re-encoded
     notes: list[str]  # what was converted or left out, for the job log
+    info: list[str] = []  # what happens to each audio track, for the job log
+    # AAC kbps for every audio track, only when the streams could not be read (a per-track plan
+    # is impossible then); None means copy.
+    audio_kbps: int | None = None
 
 
-def _plan_streams(out_ext: str, streams: list[dict] | None) -> StreamPlan:
+def _plan_streams(
+    out_ext: str,
+    streams: list[dict] | None,
+    audio: AudioOptions | None = None,
+    force_audio: bool = False,
+) -> StreamPlan:
     """Which streams the output keeps and which of them get encoded.
 
     Compress changes only what was picked, so every video, audio and subtitle stream and every
@@ -117,14 +207,24 @@ def _plan_streams(out_ext: str, streams: list[dict] | None) -> StreamPlan:
     Streams the target container cannot hold are not mapped, and each is named in `notes`.
     """
     mp4 = out_ext in _MP4_FAMILY
+    audio = audio or AudioOptions()
     if streams is None:
         maps = ["-map", "0:v", "-map", "0:a?"] + ([] if mp4 else ["-map", "0:s?", "-map", "0:t?"])
         notes = ["subtitles and attachments left out: the file's streams could not be read"]
-        return StreamPlan(maps, [], [0], notes if mp4 else [])
+        # Without the tracks nothing can be judged, so only an explicit re-encode (or a changed
+        # container) converts, and every track alike.
+        kbps = (
+            audio_target_kbps(audio.quality, None)
+            if force_audio or audio.mode == "reencode"
+            else None
+        )
+        return StreamPlan(maps, [], [0], notes if mp4 else [], [], kbps)
 
     maps: list[str] = []
     notes: list[str] = []
+    info: list[str] = []
     stream_args: list[str] = []
+    audios = 0
     ordinals: list[int] = []
     videos = 0
     titled = 0
@@ -138,6 +238,17 @@ def _plan_streams(out_ext: str, streams: list[dict] | None) -> StreamPlan:
                 stream_args += [f"-disposition:v:{videos}", "attached_pic"]
         elif kind == "video":
             ordinals.append(videos)
+        elif kind == "audio":
+            kbps, channels = _audio_choice(s, audio, force_audio)
+            if kbps:
+                stream_args += [f"-c:a:{audios}", "aac", f"-b:a:{audios}", f"{kbps}k"]
+                if channels:
+                    stream_args += [f"-ac:a:{audios}", str(channels)]
+                info.append(
+                    f"audio stream {idx} ({codec}, {s.get('channels') or '?'} ch) re-encoded to"
+                    f" AAC {kbps}k" + (f" in {channels} ch" if channels else "")
+                )
+            audios += 1
         elif kind == "subtitle" and mp4:
             if codec in _MP4_TEXT_SUBS:
                 mov_text = True
@@ -172,7 +283,7 @@ def _plan_streams(out_ext: str, streams: list[dict] | None) -> StreamPlan:
         notes.append(f"{titled} track title(s) cannot be kept in {out_ext} (languages are kept)")
     if mov_text:
         stream_args += ["-c:s", "mov_text"]
-    return StreamPlan(maps, stream_args, ordinals or [0], notes)
+    return StreamPlan(maps, stream_args, ordinals or [0], notes, info)
 
 
 # Long-standing resolution-name convention: the number names the SHORT side in
@@ -276,10 +387,20 @@ def estimate_size(
     source_width: int | None = None,
     source_height: int | None = None,
     max_resolution: int | None = None,
+    audio_tracks: list[dict] | None = None,
+    duration: float | None = None,
+    audio: AudioOptions | None = None,
 ) -> int:
-    """Estimate compressed size in bytes. Approximate: ±20% of actual result."""
+    """Estimate compressed size in bytes. Approximate: ±20% of actual result.
+
+    The audio is taken out of the source first and added back at what `audio` makes of it, so a
+    surround track converted to stereo AAC shows up as the saving it is."""
     if not source_size:
         return 0
+    audio_before, audio_after = estimate_audio_bytes(
+        audio_tracks, duration, audio or AudioOptions()
+    )
+    audio_before = min(audio_before, source_size)
     src_eff = _SOURCE_EFFICIENCY.get((source_codec or "h264").lower(), 1.0)
     tgt_eff = _TARGET_EFFICIENCY.get(target_codec, 1.0)
     default_crf = _DEFAULT_CRF.get(target_codec, 23)
@@ -287,7 +408,7 @@ def estimate_size(
     crf_factor = 2 ** (-crf_delta / 6)
     factor = max((tgt_eff / src_eff) * crf_factor, 0.05)
     res_factor = _resolution_scale_factor(source_width, source_height, max_resolution)
-    return int(source_size * factor * res_factor)
+    return int((source_size - audio_before) * factor * res_factor + audio_after)
 
 
 def _resolve_encoder(codec: str) -> str:
@@ -323,7 +444,7 @@ def _build_compress_cmd(
     codec: str,
     crf: int,
     speed: str,
-    reencode_audio: bool = False,
+    audio_kbps: int | None = None,
     gpu: GPUDevice | None = None,
     vf: str | None = None,
     map_args: list[str] | None = None,
@@ -377,7 +498,9 @@ def _build_compress_cmd(
         else []
     )
 
-    audio_args = ["-c:a", "aac", "-b:a", "192k"] if reencode_audio else ["-c:a", "copy"]
+    # Per-track audio choices come in `stream_args` (`-c:a:K`, more specific, so they win); this is
+    # the default for every other track, or for all of them when the tracks could not be read.
+    audio_args = ["-c:a", "aac", "-b:a", f"{audio_kbps}k"] if audio_kbps else ["-c:a", "copy"]
     filter_args = [a for k in ordinals for a in (f"-filter:v:{k}", vf)] if vf else []
 
     return [
@@ -394,10 +517,12 @@ def _build_compress_cmd(
         "-c",
         "copy",
         *video_args,
+        # ffmpeg lets the LAST matching option win, whatever its specifier, so the all-audio
+        # default goes first and the per-track `-c:a:K` choices in `stream_args` after it.
+        *audio_args,
         *(stream_args or []),
         *filter_args,
         *tag_args,
-        *audio_args,
         "-progress",
         "pipe:1",
         "-nostats",
@@ -416,6 +541,7 @@ def _compress_one(
     gpu: GPUDevice | None = None,
     max_resolution: int | None = None,
     note_cb: Callable[[str, str], None] | None = None,
+    audio: AudioOptions | None = None,
 ) -> tuple[bool, str | None, str | None]:
     """Compress one file in-place. Returns (success, error_msg, final_path).
 
@@ -442,8 +568,11 @@ def _compress_one(
     tmp = temp_sibling_path(src, out_ext, "compressing")
     dst = src if out_ext == ext.lower() else (base + out_ext)
 
-    plan = _plan_streams(out_ext, _probe_streams(src))
+    # A changed container converts every audio track (as before), whatever the user picked.
+    plan = _plan_streams(out_ext, _probe_streams(src), audio, force_audio=changing_container)
     if note_cb:
+        for line in plan.info:
+            note_cb("info", line)
         for note in plan.notes:
             note_cb("warning", note)
 
@@ -507,7 +636,7 @@ def _compress_one(
                 codec,
                 crf,
                 speed,
-                reencode_audio=changing_container,
+                audio_kbps=plan.audio_kbps,
                 gpu=gpu,
                 vf=vf,
                 map_args=plan.map_args,
@@ -630,6 +759,7 @@ def run_compress_job(
     speed: str,
     keep_original: bool = True,
     max_resolution: int | None = None,
+    audio: AudioOptions | None = None,
 ) -> None:
     from app.models.settings import get_setting
 
@@ -692,6 +822,7 @@ def run_compress_job(
                 keep_original=keep_original,
                 gpu=gpu,
                 max_resolution=max_resolution,
+                audio=audio,
                 # Only the first try reports what it left out; the retry would repeat it.
                 note_cb=lambda level, msg: log_q.put((level, f"{fname}: {msg}")),
             )
@@ -715,6 +846,7 @@ def run_compress_job(
                     keep_original=keep_original,
                     gpu=gpu,
                     max_resolution=max_resolution,
+                    audio=audio,
                 )
             if gpu is not None:
                 gpu_pool.release(gpu)

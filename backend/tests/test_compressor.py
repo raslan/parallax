@@ -3,7 +3,7 @@ from sqlalchemy.orm import sessionmaker
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
-from app.services.compressor import _build_compress_cmd, _resolve_encoder
+from app.services.compressor import AudioOptions, _build_compress_cmd, _resolve_encoder
 from app.services.gpu_pool import GPUDevice
 
 
@@ -144,6 +144,7 @@ def test_run_compress_job_retries_on_hwaccel_failure_then_succeeds(engine, tmp_p
         gpu=None,
         max_resolution=None,
         note_cb=None,
+        audio=None,
     ):
         calls.append(gpu.index if gpu else None)
         if len(calls) == 1:
@@ -200,6 +201,7 @@ def test_run_compress_job_scales_total_workers_by_gpu_count(engine, tmp_path, mo
         gpu=None,
         max_resolution=None,
         note_cb=None,
+        audio=None,
     ):
         barrier.wait()  # only returns once all 4 workers are running at once
         return True, None, path
@@ -238,6 +240,7 @@ def test_run_compress_job_zero_gpus_behaves_like_before(engine, tmp_path, monkey
         gpu=None,
         max_resolution=None,
         note_cb=None,
+        audio=None,
     ):
         calls.append(gpu)
         return True, None, path
@@ -297,7 +300,7 @@ def test_plan_for_matroska_keeps_every_kind_of_stream_and_a_cover_copied():
         ".mkv",
         _streams(
             (0, "video", "hevc"),
-            (1, "audio", "ac3"),
+            (1, "audio", "aac"),
             (2, "subtitle", "ass"),
             (3, "video", "mjpeg", "cover"),
             (4, "attachment", "ttf"),
@@ -376,10 +379,10 @@ def test_plan_without_stream_info_keeps_what_it_can_and_says_so_for_mp4():
     assert mp4.video_ordinals == mkv.video_ordinals == [0]
 
 
-def c_plan(ext, streams):
+def c_plan(ext, streams, audio=None, force_audio=False):
     from app.services.compressor import _plan_streams
 
-    return _plan_streams(ext, streams)
+    return _plan_streams(ext, streams, audio, force_audio)
 
 
 # --- end to end with the real ffmpeg ----------------------------------------
@@ -428,8 +431,9 @@ def _dual_audio_mkv(tmp_path):
             "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-map_chapters", "4",
             "-c:v", "libx264", "-c:a:0", "ac3", "-c:a:1", "aac", "-c:s", "srt",
             "-metadata:s:a:0", "language=jpn", "-metadata:s:a:1", "language=eng",
-            "-disposition:a:1", "default", "-attach", str(font), "-attach", str(cover),
-            "-metadata:s:t:0", "mimetype=font/ttf", "-metadata:s:t:1", "mimetype=image/jpeg",
+            "-disposition:a:1", "default", "-attach", str(cover), "-attach", str(font),
+            "-metadata:s:t:0", "mimetype=image/jpeg",
+            "-metadata:s:t:1", "mimetype=application/x-truetype-font",
             str(out),
         ],
         check=True,
@@ -437,11 +441,11 @@ def _dual_audio_mkv(tmp_path):
     return str(out)
 
 
-def _run_cmd(c, src, dst, **kw):
+def _run_cmd(c, src, dst, audio=None, **kw):
     import subprocess
 
     streams = c._probe_streams(src)
-    plan = c._plan_streams(c.os.path.splitext(dst)[1], streams)
+    plan = c._plan_streams(c.os.path.splitext(dst)[1], streams, audio)
     cmd = c._build_compress_cmd(
         src,
         dst,
@@ -466,7 +470,7 @@ def test_compress_keeps_every_track_flag_font_and_chapter_of_a_dual_audio_mkv(
     src = _dual_audio_mkv(tmp_path)
     dst = str(tmp_path / "out.mkv")
 
-    _run_cmd(c, src, dst, vf="scale=-2:120")
+    _run_cmd(c, src, dst, audio=AudioOptions(mode="copy"), vf="scale=-2:120")
 
     probed = _ffprobe(dst)
     kinds = [(s["codec_type"], s.get("codec_name")) for s in probed["streams"]]
@@ -476,7 +480,7 @@ def test_compress_keeps_every_track_flag_font_and_chapter_of_a_dual_audio_mkv(
         ("audio", "aac"),
         ("subtitle", "subrip"),
         ("video", "mjpeg"),  # the cover picture: copied, not turned into HEVC video
-        ("attachment", None),
+        ("attachment", "ttf"),
     ]
     langs = [
         s.get("tags", {}).get("language") for s in probed["streams"] if s["codec_type"] == "audio"
@@ -499,10 +503,220 @@ def test_compress_to_mp4_converts_text_subs_and_leaves_out_what_mp4_cannot_hold(
     src = _dual_audio_mkv(tmp_path)
     dst = str(tmp_path / "out.mp4")
 
-    _run_cmd(c, src, dst)
+    _run_cmd(c, src, dst, audio=AudioOptions(mode="copy"))
 
     kinds = [(s["codec_type"], s.get("codec_name")) for s in _ffprobe(dst)["streams"]]
     assert kinds[0] == ("video", "hevc")
     assert [k for k in kinds if k[0] == "audio"] == [("audio", "ac3"), ("audio", "aac")]
     assert ("subtitle", "mov_text") in kinds
     assert all(k[0] != "attachment" for k in kinds)
+
+
+# --- audio options ----------------------------------------------------------
+
+
+def _audio(index, codec, channels=2, kbps=None):
+    return {
+        "index": index,
+        "codec_type": "audio",
+        "codec_name": codec,
+        "cover": False,
+        "channels": channels,
+        "bit_rate": kbps * 1000 if kbps else None,
+    }
+
+
+def _aplan(streams, **opts):
+    video = {"index": 0, "codec_type": "video", "codec_name": "h264", "cover": False}
+    return c_plan(".mkv", [video, *streams], AudioOptions(**opts))
+
+
+def test_audio_auto_copies_what_the_browser_plays_and_converts_the_rest_per_track():
+    plan = _aplan([_audio(1, "aac", 2, 128), _audio(2, "ac3", 6, 640), _audio(3, "mp3", 2, 192)])
+
+    # only the second track (output audio stream 1) is converted; surround gets double the rate
+    assert plan.stream_args == ["-c:a:1", "aac", "-b:a:1", "384k"]
+    assert plan.info == ["audio stream 2 (ac3, 6 ch) re-encoded to AAC 384k"]
+
+
+def test_audio_copy_never_touches_audio_even_when_the_browser_cannot_play_it():
+    plan = _aplan([_audio(1, "eac3", 6, 640)], mode="copy")
+
+    assert plan.stream_args == [] and plan.info == []
+
+
+def test_audio_reencode_converts_every_track_but_never_up_converts():
+    plan = _aplan(
+        [_audio(1, "ac3", 2, 192), _audio(2, "aac", 2, 96), _audio(3, "aac", 2, 160)],
+        mode="reencode",
+        quality="high",
+    )
+
+    # ac3 192k -> AAC at the source rate (target 256k would be an up-conversion);
+    # AAC 96k is under the target, so it is left alone; AAC 160k likewise
+    assert plan.stream_args == ["-c:a:0", "aac", "-b:a:0", "192k"]
+
+
+def test_audio_reencode_can_fold_surround_to_stereo_and_lowers_the_rate_with_it():
+    plan = _aplan([_audio(1, "dts", 6, 1509)], mode="reencode", quality="medium", stereo=True)
+
+    assert plan.stream_args == ["-c:a:0", "aac", "-b:a:0", "192k", "-ac:a:0", "2"]
+
+
+def test_audio_reencode_of_lossless_has_no_source_rate_to_stay_under():
+    plan = _aplan([_audio(1, "flac", 2, 900)], mode="reencode", quality="low")
+
+    assert plan.stream_args == ["-c:a:0", "aac", "-b:a:0", "128k"]
+
+
+def test_a_container_change_converts_every_track_whatever_the_mode():
+    plan = c_plan(
+        ".mkv",
+        [_streams((0, "video", "h264"))[0], _audio(1, "aac", 2, 128)],
+        None,
+        True,
+    )
+
+    assert plan.stream_args == ["-c:a:0", "aac", "-b:a:0", "128k"]  # capped at the source rate
+
+
+def test_unreadable_streams_only_convert_audio_on_an_explicit_reencode():
+    assert c_plan(".mkv", None, AudioOptions(mode="auto")).audio_kbps is None
+    assert c_plan(".mkv", None, AudioOptions(mode="reencode", quality="high")).audio_kbps == 256
+    assert c_plan(".mkv", None, None, True).audio_kbps == 192
+
+
+def test_build_cmd_converts_all_audio_by_default_only_when_given_a_rate(monkeypatch):
+    import app.services.compressor as c
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "libx264", "hevc": "libx265"})
+
+    plain = _build_compress_cmd("/i.mkv", "/o.mkv", "hevc", 28, "fast")
+    assert plain[plain.index("-c:a") + 1] == "copy"
+    cmd = _build_compress_cmd("/i.mkv", "/o.mkv", "hevc", 28, "fast", audio_kbps=256)
+    assert cmd[cmd.index("-c:a") + 1 : cmd.index("-c:a") + 4] == ["aac", "-b:a", "256k"]
+
+
+def _mixed_audio_mkv(tmp_path):
+    """An AAC stereo track (English, default) next to an AC3 5.1 one (Japanese), plus a subtitle."""
+    import subprocess
+
+    srt = tmp_path / "a.srt"
+    srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n")
+    out = tmp_path / "mixed.mkv"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc=d=2:s=320x240:r=24",
+            "-f", "lavfi", "-i", "sine=d=2", "-f", "lavfi", "-i", "sine=f=600:d=2",
+            "-i", str(srt),
+            "-map", "0", "-map", "1", "-map", "2", "-map", "3",
+            "-c:v", "libx264", "-c:a:0", "aac", "-b:a:0", "128k", "-ac:a:0", "2",
+            "-c:a:1", "ac3", "-b:a:1", "384k", "-ac:a:1", "6", "-c:s", "srt",
+            "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=jpn",
+            "-metadata:s:a:1", "title=Surround", "-disposition:a:0", "default", str(out),
+        ],
+        check=True,
+    )  # fmt: skip
+    return str(out)
+
+
+def _audio_info(path):
+    import json
+    import subprocess
+
+    out = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
+            "stream=codec_name,channels,bit_rate:stream_tags=language,title"
+            ":stream_disposition=default",
+            "-of", "json", path,
+        ],
+        capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    return json.loads(out)["streams"]
+
+
+def test_auto_converts_only_the_ac3_track_and_keeps_both_languages_and_the_default(
+    tmp_path, monkeypatch
+):
+    import app.services.compressor as c
+    from app.services.splice import software_encoder
+
+    monkeypatch.setattr(c, "_resolve_encoder", software_encoder)
+    src = _mixed_audio_mkv(tmp_path)
+    dst = str(tmp_path / "out.mkv")
+
+    _run_cmd(c, src, dst, audio=AudioOptions())
+
+    first, second = _audio_info(dst)
+    assert (first["codec_name"], first["channels"]) == ("aac", 2)  # copied
+    assert (second["codec_name"], second["channels"]) == ("aac", 6)  # AC3 5.1 -> AAC 5.1
+    assert (first["tags"]["language"], second["tags"]["language"]) == ("eng", "jpn")
+    assert second["tags"]["title"] == "Surround"
+    assert (first["disposition"]["default"], second["disposition"]["default"]) == (1, 0)
+
+
+def test_reencode_stereo_folds_the_surround_track_and_keeps_the_stereo_one(tmp_path, monkeypatch):
+    import app.services.compressor as c
+    from app.services.splice import software_encoder
+
+    monkeypatch.setattr(c, "_resolve_encoder", software_encoder)
+    src = _mixed_audio_mkv(tmp_path)
+    dst = str(tmp_path / "out.mkv")
+
+    _run_cmd(c, src, dst, audio=AudioOptions(mode="reencode", quality="high", stereo=True))
+
+    first, second = _audio_info(dst)
+    assert first["channels"] == 2 and second["channels"] == 2
+    assert second["tags"]["language"] == "jpn"
+
+
+# --- the audio options API --------------------------------------------------
+
+
+def test_audio_options_lists_modes_qualities_and_the_codecs_auto_leaves_alone(client):
+    body = client.get("/api/compress/audio-options").json()
+
+    assert body["modes"] == ["auto", "copy", "reencode"]
+    assert body["qualities"] == [
+        {"id": "low", "kbps": 128},
+        {"id": "medium", "kbps": 192},
+        {"id": "high", "kbps": 256},
+    ]
+    assert "aac" in body["web_safe_codecs"] and "ac3" not in body["web_safe_codecs"]
+
+
+def test_start_rejects_an_unknown_audio_mode_or_quality(client):
+    for bad in ({"audio_mode": "loud"}, {"audio_quality": "ultra"}):
+        r = client.post("/api/compress/start", json={"file_ids": [1], **bad})
+        assert r.status_code == 422, bad
+
+
+def test_estimate_audio_bytes_matches_the_frontends_arithmetic():
+    from app.services.compressor import estimate_audio_bytes
+
+    tracks = [
+        {"codec": "aac", "channels": 2, "bitrate": 128_000},
+        {"codec": "ac3", "channels": 6, "bitrate": 640_000},
+        {"codec": "ac3", "channels": 6, "bitrate": None},  # no bitrate: counts as nothing
+    ]
+
+    # the same numbers frontend/src/lib/compressAudio.test.ts asserts
+    assert estimate_audio_bytes(tracks, 100, AudioOptions(mode="copy")) == (9_600_000, 9_600_000)
+    assert estimate_audio_bytes(tracks, 100, AudioOptions()) == (9_600_000, 1_600_000 + 4_800_000)
+    assert estimate_audio_bytes(None, 100, AudioOptions()) == (0, 0)
+
+
+def test_estimate_size_takes_the_audio_out_before_shrinking_the_video():
+    from app.services.compressor import estimate_size
+
+    tracks = [{"codec": "ac3", "channels": 6, "bitrate": 640_000}]
+    plain = estimate_size(10_000_000, "h264", "hevc", 28)
+    with_audio = estimate_size(
+        10_000_000, "h264", "hevc", 28, audio_tracks=tracks, duration=100, audio=AudioOptions()
+    )
+
+    # 8 MB of the 10 MB is the AC3 track, which becomes 4.8 MB of AAC; only the other 2 MB shrinks
+    assert with_audio == int(2_000_000 * 0.55 + 4_800_000)
+    assert plain == int(10_000_000 * 0.55)
