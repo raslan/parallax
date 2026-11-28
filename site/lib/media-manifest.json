@@ -118,18 +118,18 @@
     "src": "features/compress/select.webp",
     "width": 1184,
     "height": 520,
-    "bytes": 127144,
+    "bytes": 130238,
     "quality": 90
   },
   "features/compress/settings": {
     "id": "features/compress/settings",
     "kind": "still",
-    "alt": "The encoding settings drawer: video format, encoding speed, quality slider, maximum resolution, and the estimated size and saving.",
+    "alt": "The encoding settings drawer: video format, encoding speed, quality slider, maximum resolution, audio handling, and the estimated size and saving.",
     "route": "/compress",
     "src": "features/compress/settings.webp",
     "width": 608,
-    "height": 900,
-    "bytes": 67756,
+    "height": 1180,
+    "bytes": 98644,
     "quality": 90
   },
   "features/toolbox/fixes": {
@@ -673,8 +673,8 @@
     "poster": "landing/beats/compress.poster.webp",
     "width": 2000,
     "height": 1500,
-    "bytes": 449912,
-    "duration": 12.87,
+    "bytes": 501552,
+    "duration": 13.47,
     "camera": [
       {
         "t": 0,
@@ -684,56 +684,56 @@
         "h": 1
       },
       {
-        "t": 0.71,
+        "t": 0.76,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 1.51,
+        "t": 1.56,
         "x": 0.605,
         "y": 0.2389,
         "w": 0.395,
         "h": 0.1067
       },
       {
-        "t": 2.56,
+        "t": 2.62,
         "x": 0.605,
         "y": 0.2389,
         "w": 0.395,
         "h": 0.1067
       },
       {
-        "t": 3.36,
+        "t": 3.42,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 5.89,
+        "t": 6.56,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 6.69,
+        "t": 7.36,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 11.54,
+        "t": 12.09,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.34,
+        "t": 12.89,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -2281,88 +2281,8 @@
     "poster": "landing/beats/compress.elegance.poster.webp",
     "width": 2000,
     "height": 1500,
-    "bytes": 446030,
-    "duration": 12.93,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.71,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.51,
-        "x": 0.605,
-        "y": 0.2389,
-        "w": 0.395,
-        "h": 0.1067
-      },
-      {
-        "t": 2.62,
-        "x": 0.605,
-        "y": 0.2389,
-        "w": 0.395,
-        "h": 0.1067
-      },
-      {
-        "t": 3.42,
-        "x": 0.5075,
-        "y": 0.3333,
-        "w": 0.4792,
-        "h": 0.1667
-      },
-      {
-        "t": 6.01,
-        "x": 0.5075,
-        "y": 0.3333,
-        "w": 0.4792,
-        "h": 0.1667
-      },
-      {
-        "t": 6.81,
-        "x": 0.5075,
-        "y": 0.7111,
-        "w": 0.4792,
-        "h": 0.2333
-      },
-      {
-        "t": 11.68,
-        "x": 0.5075,
-        "y": 0.7111,
-        "w": 0.4792,
-        "h": 0.2333
-      },
-      {
-        "t": 12.48,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/compress.graphite": {
-    "id": "landing/beats/compress.graphite",
-    "kind": "clip",
-    "alt": "On the Compress page, the encoding settings drawer opens and the quality slider is moved. The estimated output size and savings change as it moves.",
-    "route": "/compress",
-    "theme": "graphite",
-    "baseId": "landing/beats/compress",
-    "src": "landing/beats/compress.graphite.mp4",
-    "poster": "landing/beats/compress.graphite.poster.webp",
-    "width": 2000,
-    "height": 1500,
-    "bytes": 442423,
-    "duration": 12.87,
+    "bytes": 492490,
+    "duration": 13.4,
     "camera": [
       {
         "t": 0,
@@ -2386,42 +2306,122 @@
         "h": 0.1067
       },
       {
-        "t": 2.58,
+        "t": 2.61,
         "x": 0.605,
         "y": 0.2389,
         "w": 0.395,
         "h": 0.1067
       },
       {
-        "t": 3.38,
+        "t": 3.41,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 5.98,
+        "t": 6.6,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 6.78,
+        "t": 7.4,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 11.61,
+        "t": 12.11,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.41,
+        "t": 12.91,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/compress.graphite": {
+    "id": "landing/beats/compress.graphite",
+    "kind": "clip",
+    "alt": "On the Compress page, the encoding settings drawer opens and the quality slider is moved. The estimated output size and savings change as it moves.",
+    "route": "/compress",
+    "theme": "graphite",
+    "baseId": "landing/beats/compress",
+    "src": "landing/beats/compress.graphite.mp4",
+    "poster": "landing/beats/compress.graphite.poster.webp",
+    "width": 2000,
+    "height": 1500,
+    "bytes": 515901,
+    "duration": 13.4,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.72,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.52,
+        "x": 0.605,
+        "y": 0.2389,
+        "w": 0.395,
+        "h": 0.1067
+      },
+      {
+        "t": 2.61,
+        "x": 0.605,
+        "y": 0.2389,
+        "w": 0.395,
+        "h": 0.1067
+      },
+      {
+        "t": 3.41,
+        "x": 0.5075,
+        "y": 0.3333,
+        "w": 0.4792,
+        "h": 0.1667
+      },
+      {
+        "t": 6.59,
+        "x": 0.5075,
+        "y": 0.3333,
+        "w": 0.4792,
+        "h": 0.1667
+      },
+      {
+        "t": 7.39,
+        "x": 0.5075,
+        "y": 0.7111,
+        "w": 0.4792,
+        "h": 0.2333
+      },
+      {
+        "t": 12.14,
+        "x": 0.5075,
+        "y": 0.7111,
+        "w": 0.4792,
+        "h": 0.2333
+      },
+      {
+        "t": 12.94,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -2441,8 +2441,8 @@
     "poster": "landing/beats/compress.rose.poster.webp",
     "width": 2000,
     "height": 1500,
-    "bytes": 454665,
-    "duration": 12.73,
+    "bytes": 503911,
+    "duration": 13.27,
     "camera": [
       {
         "t": 0,
@@ -2452,14 +2452,94 @@
         "h": 1
       },
       {
-        "t": 0.73,
+        "t": 0.72,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 1.53,
+        "t": 1.52,
+        "x": 0.605,
+        "y": 0.2389,
+        "w": 0.395,
+        "h": 0.1067
+      },
+      {
+        "t": 2.59,
+        "x": 0.605,
+        "y": 0.2389,
+        "w": 0.395,
+        "h": 0.1067
+      },
+      {
+        "t": 3.39,
+        "x": 0.5075,
+        "y": 0.3333,
+        "w": 0.4792,
+        "h": 0.1667
+      },
+      {
+        "t": 6.46,
+        "x": 0.5075,
+        "y": 0.3333,
+        "w": 0.4792,
+        "h": 0.1667
+      },
+      {
+        "t": 7.26,
+        "x": 0.5075,
+        "y": 0.7111,
+        "w": 0.4792,
+        "h": 0.2333
+      },
+      {
+        "t": 11.97,
+        "x": 0.5075,
+        "y": 0.7111,
+        "w": 0.4792,
+        "h": 0.2333
+      },
+      {
+        "t": 12.77,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/compress.oled": {
+    "id": "landing/beats/compress.oled",
+    "kind": "clip",
+    "alt": "On the Compress page, the encoding settings drawer opens and the quality slider is moved. The estimated output size and savings change as it moves.",
+    "route": "/compress",
+    "theme": "oled",
+    "baseId": "landing/beats/compress",
+    "src": "landing/beats/compress.oled.mp4",
+    "poster": "landing/beats/compress.oled.poster.webp",
+    "width": 2000,
+    "height": 1500,
+    "bytes": 514754,
+    "duration": 13.37,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.72,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.52,
         "x": 0.605,
         "y": 0.2389,
         "w": 0.395,
@@ -2480,108 +2560,28 @@
         "h": 0.1667
       },
       {
-        "t": 6,
+        "t": 6.58,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 6.8,
+        "t": 7.38,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 11.47,
+        "t": 12.06,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.27,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/compress.oled": {
-    "id": "landing/beats/compress.oled",
-    "kind": "clip",
-    "alt": "On the Compress page, the encoding settings drawer opens and the quality slider is moved. The estimated output size and savings change as it moves.",
-    "route": "/compress",
-    "theme": "oled",
-    "baseId": "landing/beats/compress",
-    "src": "landing/beats/compress.oled.mp4",
-    "poster": "landing/beats/compress.oled.poster.webp",
-    "width": 2000,
-    "height": 1500,
-    "bytes": 460706,
-    "duration": 12.97,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.71,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.51,
-        "x": 0.605,
-        "y": 0.2389,
-        "w": 0.395,
-        "h": 0.1067
-      },
-      {
-        "t": 2.57,
-        "x": 0.605,
-        "y": 0.2389,
-        "w": 0.395,
-        "h": 0.1067
-      },
-      {
-        "t": 3.37,
-        "x": 0.5075,
-        "y": 0.3333,
-        "w": 0.4792,
-        "h": 0.1667
-      },
-      {
-        "t": 5.98,
-        "x": 0.5075,
-        "y": 0.3333,
-        "w": 0.4792,
-        "h": 0.1667
-      },
-      {
-        "t": 6.78,
-        "x": 0.5075,
-        "y": 0.7111,
-        "w": 0.4792,
-        "h": 0.2333
-      },
-      {
-        "t": 11.58,
-        "x": 0.5075,
-        "y": 0.7111,
-        "w": 0.4792,
-        "h": 0.2333
-      },
-      {
-        "t": 12.38,
+        "t": 12.86,
         "x": 0,
         "y": 0,
         "w": 1,

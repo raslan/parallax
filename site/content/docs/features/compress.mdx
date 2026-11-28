@@ -39,6 +39,18 @@ Click the bar that says **Encoding settings** to open the settings drawer. The p
 
 **Max resolution** is optional. If you pick 1080p, for example, any video bigger than that is scaled down to fit, and videos already at or below it are left alone. This looks at the shorter side of the picture, so tall phone videos are handled correctly too. Leave it on **Original** if you only want to reduce file size.
 
+**Audio** decides what happens to the sound. It is looked at one track at a time, so a file with two languages keeps both, with their names and which one plays by default.
+
+- **Auto** is the default. Every track a web browser can play is copied untouched, and only the ones it cannot play (AC3, DTS, TrueHD and similar) are converted to AAC. Most files end up with their audio exactly as it was.
+- **Copy** never touches the audio.
+- **Re-encode** converts every track to AAC at the quality you pick. A track that is already AAC at or below that quality is copied, and no track is ever made bigger than it was.
+
+When tracks are converted, **Low**, **Medium** and **High** mean 128, 192 and 256 kbps for a stereo track, and twice that for a surround track. **Keep channels** leaves surround tracks as they are, and **Fold to stereo** turns them into two channels for a smaller file. Hover the small "i" next to an option for a reminder.
+
+Choosing **Re-encode** is you saying you want the audio changed. Otherwise Parallax only converts it when it has to.
+
+Everything you did not choose to change is kept: all the other audio tracks, subtitles, chapters, fonts, cover art and the file's tags. If the new file type cannot hold something (an MP4 has no place for fonts, for example), the job log says what was left out.
+
 </Tab>
 <Tab value="Audio">
 
@@ -55,7 +67,7 @@ A file that is already at or below the bitrate you pick is skipped, so a file is
 
 ## The estimates
 
-The boxes at the bottom of the drawer show the size of the library, the size of what you have selected, what it should come to afterwards, and the saving. These are estimates, and can be out by around 20 percent for video and 5 percent for audio. If it says your files would grow, move the quality or bitrate toward the smaller end.
+The boxes at the bottom of the drawer show the size of the library, the size of what you have selected, what it should come to afterwards, and the saving. These are estimates, and can be out by around 20 percent for video and 5 percent for audio. For video, the audio setting is included. If it says your files would grow, move the quality or bitrate toward the smaller end.
 
 ## Choosing files
 

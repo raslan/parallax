@@ -240,6 +240,13 @@ export default [
         await sleep(170);
       }
       await sleep(500);
+      // The drawer now has an Audio block, so the estimate sits below the fold: scroll it into view.
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll("[role=dialog], [role=dialog] *")) {
+          if (el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight;
+        }
+      });
+      await sleep(500);
       await focus({ x: 849, y: 640, width: 575, height: 210 }, { pad: { x: 0, y: 0 } });
       await sleep(900);
       for (let i = 0; i < 18; i++) {

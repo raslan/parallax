@@ -58,7 +58,8 @@ export default [
     id: "features/compress/settings",
     kind: "still",
     route: "/compress",
-    alt: "The encoding settings drawer: video format, encoding speed, quality slider, maximum resolution, and the estimated size and saving.",
+    alt: "The encoding settings drawer: video format, encoding speed, quality slider, maximum resolution, audio handling, and the estimated size and saving.",
+    viewport: { width: 1440, height: 1180 }, // tall enough for the whole drawer, Audio block and estimates included
     waitFor: [/Encoding settings/],
     setup: async (page) => {
       await page.getByText("Encoding settings").first().click();

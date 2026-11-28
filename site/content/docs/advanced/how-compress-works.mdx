@@ -46,13 +46,44 @@ For hardware encoders the same number is passed as a constant-quality target, an
 - HEVC in MP4, M4V and MOV files is tagged `hvc1` so Apple devices and many players accept it.
 - `.m4v` files are written as `.mp4` when the new codec is HEVC or AV1, because the M4V muxer refuses them.
 - `.avi`, `.wmv`, `.flv` and `.webm` files are written as `.mkv`, since those containers cannot hold what the encoders produce. The file name changes accordingly, and the library entry follows it.
-- Audio is copied as it is, and only converted to AAC when the new container cannot hold the original format.
+- A container change (`.avi`, `.wmv`, `.flv`, `.webm`, or `.m4v` for HEVC) converts every audio track to AAC, whatever the audio setting says, since the new container cannot be trusted with the old formats.
+
+## Streams, chapters and tags
+
+Compress changes only what you picked. The command maps every video, audio and subtitle stream and every attachment by its index, copies chapters and tags (`-map_metadata 0 -map_chapters 0`), copies everything (`-c copy`), and re-encodes only the real picture. The encoder, scale filter and HEVC tag are set per video stream, because a cover image rides along as a second video stream and must be copied. A Matroska cover (`cover.jpg`) is listed by ffprobe as an ordinary video stream with no cover flag, so the scan recognises it by its `MIMETYPE` tag instead. Languages, titles and the default and forced flags travel with each stream.
+
+The plan comes from a probe of the file at job time, not from the scan, so a file changed since it was scanned is still handled correctly.
+
+MP4, M4V and MOV outputs cannot hold everything Matroska can:
+
+- Fonts and other attachments, and bitmap subtitles, are left out.
+- A cover is kept only when it can be flagged as an attached picture.
+- Text subtitles become `mov_text`, which loses ASS styling.
+- A track's title has no field, so it is lost (languages survive).
+- The chapter track is rebuilt from the chapters rather than copied, otherwise each compress would add another.
+
+Each of these is written to the job log as a warning. Nothing is dropped silently.
+
+## Audio, track by track
+
+The audio setting is applied to each audio track on its own, from a probe of that track.
+
+- **Auto** copies a track in AAC, MP3, Opus, Vorbis or FLAC (the same list playback uses to decide what a browser can play) and converts anything else to AAC.
+- **Re-encode** converts every track to AAC but copies an AAC track already at or under the target rate plus 15 percent with the same channel count.
+- The target is the quality's stereo rate (128, 192 or 256 kbps), doubled for surround. A converted track is never given a higher rate than its source, except lossless sources, which have no rate to stay under.
+- **Fold to stereo** also folds converted surround tracks to two channels.
+
+ffmpeg takes the last matching option, whatever its stream specifier, so the default `-c:a copy` is written before the per-track `-c:a:N aac` options. The other way round, the default would override every choice.
+
+MKV files written by mkvmerge carry size statistics tags (`BPS`, `NUMBER_OF_BYTES` and friends) that become wrong once a stream is re-encoded. They are cleared on every stream Compress re-encodes and left alone on copied streams, so the library never shows the old numbers.
 
 ## The estimates
 
 Estimates are calculated in your browser. Every source codec has an efficiency figure (for example H.264 is 1.0, HEVC 0.55, AV1 0.45, and old formats like MPEG-2 are well above 1) and so does the target codec. The estimate is
 
 `source size × (target efficiency ÷ source efficiency) × 2^(−(CRF − default CRF) ÷ 6) × speed factor × resolution factor`
+
+For video, the file's audio is taken out of that first and added back at what your audio setting would make of it, using the scan's record of each track's rate and channels.
 
 - The **speed factor** is 0.92 for slow, 1.0 for medium and 1.08 for fast.
 - The **resolution factor** is the square of the scale (the new short side divided by the old one), because the pixel count falls with the square of the size, and is 1 if no scaling happens.
