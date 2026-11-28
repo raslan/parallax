@@ -69,6 +69,25 @@ AUDIO_QUALITY_KBPS: dict[str, int] = {"low": 128, "medium": 192, "high": 256}
 # Source codecs that carry no bitrate worth matching: re-encoding them is never an up-conversion.
 _LOSSLESS_AUDIO = {"flac", "alac", "truehd", "mlp", "wavpack", "tta"}
 
+# mkvmerge writes size statistics onto each Matroska track. Metadata is carried over, so a stream
+# that is re-encoded would keep its OLD bitrate, byte count and frame count (a 256k track now at
+# 128k still says BPS=256000, and the scan trusts that tag). Cleared on re-encoded streams only; a
+# copied stream's statistics are still true.
+_STALE_STATS_TAGS = (
+    "BPS",
+    "DURATION",
+    "NUMBER_OF_FRAMES",
+    "NUMBER_OF_BYTES",
+    "_STATISTICS_TAGS",
+    "_STATISTICS_WRITING_APP",
+    "_STATISTICS_WRITING_DATE_UTC",
+)
+
+
+def _clear_stale_stats(kind: str, ordinal: int) -> list[str]:
+    """ffmpeg args that drop the statistics tags of one output stream (`kind` is `v` or `a`)."""
+    return [a for tag in _STALE_STATS_TAGS for a in (f"-metadata:s:{kind}:{ordinal}", f"{tag}=")]
+
 
 class AudioOptions(NamedTuple):
     """What the user picked for audio on the Compress page.
@@ -244,6 +263,7 @@ def _plan_streams(
                 stream_args += [f"-c:a:{audios}", "aac", f"-b:a:{audios}", f"{kbps}k"]
                 if channels:
                     stream_args += [f"-ac:a:{audios}", str(channels)]
+                stream_args += _clear_stale_stats("a", audios)
                 info.append(
                     f"audio stream {idx} ({codec}, {s.get('channels') or '?'} ch) re-encoded to"
                     f" AAC {kbps}k" + (f" in {channels} ch" if channels else "")
@@ -502,6 +522,7 @@ def _build_compress_cmd(
     # the default for every other track, or for all of them when the tracks could not be read.
     audio_args = ["-c:a", "aac", "-b:a", f"{audio_kbps}k"] if audio_kbps else ["-c:a", "copy"]
     filter_args = [a for k in ordinals for a in (f"-filter:v:{k}", vf)] if vf else []
+    filter_args += [a for k in ordinals for a in _clear_stale_stats("v", k)]
 
     return [
         "ffmpeg",

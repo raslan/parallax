@@ -535,7 +535,7 @@ def test_audio_auto_copies_what_the_browser_plays_and_converts_the_rest_per_trac
     plan = _aplan([_audio(1, "aac", 2, 128), _audio(2, "ac3", 6, 640), _audio(3, "mp3", 2, 192)])
 
     # only the second track (output audio stream 1) is converted; surround gets double the rate
-    assert plan.stream_args == ["-c:a:1", "aac", "-b:a:1", "384k"]
+    assert _no_stats(plan.stream_args) == ["-c:a:1", "aac", "-b:a:1", "384k"]
     assert plan.info == ["audio stream 2 (ac3, 6 ch) re-encoded to AAC 384k"]
 
 
@@ -554,19 +554,19 @@ def test_audio_reencode_converts_every_track_but_never_up_converts():
 
     # ac3 192k -> AAC at the source rate (target 256k would be an up-conversion);
     # AAC 96k is under the target, so it is left alone; AAC 160k likewise
-    assert plan.stream_args == ["-c:a:0", "aac", "-b:a:0", "192k"]
+    assert _no_stats(plan.stream_args) == ["-c:a:0", "aac", "-b:a:0", "192k"]
 
 
 def test_audio_reencode_can_fold_surround_to_stereo_and_lowers_the_rate_with_it():
     plan = _aplan([_audio(1, "dts", 6, 1509)], mode="reencode", quality="medium", stereo=True)
 
-    assert plan.stream_args == ["-c:a:0", "aac", "-b:a:0", "192k", "-ac:a:0", "2"]
+    assert _no_stats(plan.stream_args) == ["-c:a:0", "aac", "-b:a:0", "192k", "-ac:a:0", "2"]
 
 
 def test_audio_reencode_of_lossless_has_no_source_rate_to_stay_under():
     plan = _aplan([_audio(1, "flac", 2, 900)], mode="reencode", quality="low")
 
-    assert plan.stream_args == ["-c:a:0", "aac", "-b:a:0", "128k"]
+    assert _no_stats(plan.stream_args) == ["-c:a:0", "aac", "-b:a:0", "128k"]
 
 
 def test_a_container_change_converts_every_track_whatever_the_mode():
@@ -577,7 +577,12 @@ def test_a_container_change_converts_every_track_whatever_the_mode():
         True,
     )
 
-    assert plan.stream_args == ["-c:a:0", "aac", "-b:a:0", "128k"]  # capped at the source rate
+    assert _no_stats(plan.stream_args) == [
+        "-c:a:0",
+        "aac",
+        "-b:a:0",
+        "128k",
+    ]  # capped at the source rate
 
 
 def test_unreadable_streams_only_convert_audio_on_an_explicit_reencode():
@@ -720,3 +725,59 @@ def test_estimate_size_takes_the_audio_out_before_shrinking_the_video():
     # 8 MB of the 10 MB is the AC3 track, which becomes 4.8 MB of AAC; only the other 2 MB shrinks
     assert with_audio == int(2_000_000 * 0.55 + 4_800_000)
     assert plain == int(10_000_000 * 0.55)
+
+
+def _no_stats(args):
+    """`args` without the `-metadata:s:X:N TAG=` pairs that clear a re-encoded stream's stats."""
+    out, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a.startswith("-metadata:s:"):
+            skip = True
+        else:
+            out.append(a)
+    return out
+
+
+def test_a_converted_track_and_the_encoded_picture_drop_their_old_statistics_tags():
+    plan = _aplan([_audio(1, "ac3", 6, 640), _audio(2, "aac", 2, 128)])
+
+    cleared = [a for a in plan.stream_args if a.startswith("-metadata:s:")]
+    assert set(cleared) == {"-metadata:s:a:0"}  # only the converted track, not the copied AAC one
+    assert "BPS=" in plan.stream_args and "NUMBER_OF_BYTES=" in plan.stream_args
+
+    cmd = _build_compress_cmd("/i.mkv", "/o.mkv", "hevc", 28, "fast", video_ordinals=[0])
+    assert cmd[cmd.index("-metadata:s:v:0") + 1] == "BPS="
+
+
+def test_the_old_bitrate_tag_does_not_survive_a_conversion_but_a_copied_track_keeps_its_own(
+    tmp_path, monkeypatch
+):
+    import json
+    import subprocess
+
+    import app.services.compressor as c
+    from app.services.splice import software_encoder
+
+    monkeypatch.setattr(c, "_resolve_encoder", software_encoder)
+    base = _mixed_audio_mkv(tmp_path)
+    src = str(tmp_path / "tagged.mkv")
+    # what mkvmerge leaves on every track: a size statistic that goes stale once re-encoded
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", base, "-map", "0", "-c", "copy",
+         "-metadata:s:a:0", "BPS=128000", "-metadata:s:a:1", "BPS=640000", src],
+        check=True,
+    )  # fmt: skip
+    dst = str(tmp_path / "out.mkv")
+
+    _run_cmd(c, src, dst, audio=AudioOptions())
+
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream_tags=BPS",
+         "-of", "json", dst],
+        capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    tags = [s.get("tags", {}) for s in json.loads(out)["streams"]]
+    assert tags[0].get("BPS") == "128000"  # copied: still true
+    assert "BPS" not in tags[1]  # converted from 640k AC3: the old figure is gone
