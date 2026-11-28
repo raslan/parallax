@@ -6,6 +6,7 @@ files under each Observatory root, so wiping the index never touches what the us
 
 import logging
 import os
+import sqlite3
 import time
 
 from sqlalchemy import inspect, text
@@ -62,6 +63,44 @@ _COLUMN_GUARDS: list[tuple[str, str, str]] = [
     ("obs_root", "removed_at", "VARCHAR(32)"),
     ("obs_root", "audio_start", "TEXT"),
 ]
+
+
+_ROOT_COLUMNS = "id, path, name, position, last_scan_at, last_scan_status, removed_at, audio_start"
+
+
+def _make_root_ids_permanent(engine) -> None:
+    """Rebuild `obs_root` with AUTOINCREMENT when an older file made it without, so a removed
+    library's id is never given to a new one. Every row keeps its id, and foreign keys are off for
+    the swap, since dropping the old table would otherwise cascade-delete every library's index.
+    Runs on its own connection (a pragma cannot change inside a transaction) and all or nothing."""
+    path = engine.url.database
+    if not path:
+        return
+    con = sqlite3.connect(path, isolation_level=None, timeout=30)
+    try:
+        sql = con.execute("SELECT sql FROM sqlite_master WHERE name = 'obs_root'").fetchone()
+        if sql is None or "AUTOINCREMENT" in (sql[0] or "").upper():
+            return
+        con.execute("PRAGMA foreign_keys = OFF")
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            con.execute(
+                "CREATE TABLE obs_root_new (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "path TEXT NOT NULL UNIQUE, name TEXT NOT NULL, position INTEGER NOT NULL, "
+                "last_scan_at VARCHAR(32), last_scan_status VARCHAR(16), "
+                "removed_at VARCHAR(32), audio_start TEXT)"
+            )
+            con.execute(
+                f"INSERT INTO obs_root_new ({_ROOT_COLUMNS}) SELECT {_ROOT_COLUMNS} FROM obs_root"
+            )
+            con.execute("DROP TABLE obs_root")
+            con.execute("ALTER TABLE obs_root_new RENAME TO obs_root")
+            con.execute("COMMIT")
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
+    finally:
+        con.close()
 
 
 def _move_aside(engine) -> str | None:
@@ -121,4 +160,5 @@ def init_observatory_db(engine=None, guards=None) -> bool:
             have = {c["name"] for c in inspect(conn).get_columns(table)}
             if column not in have:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+    _make_root_ids_permanent(engine)
     return True

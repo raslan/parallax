@@ -158,10 +158,13 @@ def _tree(db: Session, root_id: int, rel: str) -> _Tree:
         cur = folder
         while True:
             d = tree.deep.setdefault(
-                cur, {"video": 0, "image": 0, "audio": 0, "size": 0, "duration": 0}
+                cur,
+                {"video": 0, "image": 0, "audio": 0, "size": 0, "timed_size": 0, "duration": 0},
             )
             d[kind] = d.get(kind, 0) + n
             d["size"] += size or 0
+            if kind != "image":  # bytes of what has a length, so bitrate never counts photos
+                d["timed_size"] += size or 0
             d["duration"] += duration or 0
             d["date"] = max(d.get("date", date), date)
             d["added"] = max(d.get("added", added), added)
@@ -302,7 +305,7 @@ def _folder_sort_value(deep: dict[str, float] | None, sort: str) -> float | None
     if sort == "duration":
         return deep["duration"] or None
     if sort == "bitrate":
-        return deep["size"] * 8 / deep["duration"] if deep["duration"] else None
+        return deep["timed_size"] * 8 / deep["duration"] if deep["duration"] else None
     if sort == "added":
         return deep.get("added")
     return deep.get("date")  # "date"

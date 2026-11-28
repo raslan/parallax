@@ -125,6 +125,8 @@ describe("Library page", () => {
     const grid = card.parentElement!;
     expect(grid.className).toContain("grid");
     expect(grid.style.gridTemplateColumns).toContain("auto-fill");
+    // A card never asks for more than the page has, so a big size cannot scroll a phone sideways.
+    expect(grid.style.gridTemplateColumns).toContain("min(");
     expect(grid.className).not.toContain("overflow-x-auto");
     expect(grid.className).not.toContain("flex");
   });

@@ -674,3 +674,24 @@ def test_subtitles_are_only_for_listed_videos(obs, tree):
     assert obs.get(f"{API}/subtitle-tracks", params={"path": "a.jpg"}).status_code == 415
     assert obs.get(f"{API}/subtitle-tracks", params={"path": "nope.mp4"}).status_code == 404
     assert obs.get(f"{API}/subtitle-tracks", params={"path": "../x.mp4"}).status_code == 400
+
+
+def test_hidden_folders_and_unplayable_formats_are_not_offered(obs, tree):
+    (tree / ".trash").mkdir()
+    (tree / ".trash" / "v.en.srt").write_text(SRT)  # Observatory never looks in hidden folders
+    (tree / "v.ja.ass").write_text("[Script Info]\n")  # cannot convert: would show blank captions
+    (tree / "v.fr.srt").write_text(SRT)
+    tracks = obs.get(f"{API}/subtitle-tracks", params={"path": "v.mp4"}).json()
+    assert [t["lang"] for t in tracks] == ["fr"]
+    served = obs.get(f"{API}/subtitle", params={"path": "v.mp4", "sub": ".trash/v.en.srt"})
+    assert served.status_code == 404
+
+
+def test_the_subtitle_search_stops_a_few_folders_down(obs, tree):
+    deep = tree / "sub" / "a" / "b" / "c"
+    deep.mkdir(parents=True)
+    (deep / "v.en.srt").write_text(SRT)  # four folders below the video: out of reach
+    near = tree / "sub" / "a"
+    (near / "v.fr.srt").write_text(SRT)
+    langs = [t["lang"] for t in obs.get(f"{API}/subtitle-tracks", params={"path": "v.mp4"}).json()]
+    assert langs == ["fr"]

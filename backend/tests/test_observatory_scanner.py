@@ -296,18 +296,63 @@ def test_a_probe_failure_on_a_rescan_keeps_known_metadata(obs_db, tmp_path, prob
     assert row.mtime == 2_000_000 and (row.duration, row.width) == (5.0, 100)
 
 
-def test_favorites_and_user_data_survive_a_rescan(obs_db, tmp_path):
+def test_a_rescan_drops_stars_of_files_that_are_gone_and_keeps_the_rest(obs_db, tmp_path):
     root = str(tmp_path)
+    _write(root, "old name/x.mp4")
+    _write(root, "kept/y.mp4")
+    _scan(root, obs_db, NEVER)
+    rid = _rid(obs_db, root)
+    ud.set_favorite(obs_db, rid, "old name/x.mp4", True)
+    ud.set_favorite(obs_db, rid, "kept/y.mp4", True)
+    ud.set_alias(obs_db, rid, "kept", "Mine")
+    os.rename(os.path.join(root, "old name"), os.path.join(root, "new name"))
+    res = _scan(root, obs_db, NEVER)
+
+    assert res.favorites_removed == 1
+    assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["kept/y.mp4"]
+    assert [a.name for a in obs_db.query(ObsFolderAlias)] == ["Mine"]  # names are not stars
+
+
+def test_stars_under_an_unreadable_folder_are_kept(obs_db, tmp_path):
+    root = str(tmp_path)
+    _write(root, "open/a.mp4")
+    _write(root, "locked/b.mp4")
+    _scan(root, obs_db, NEVER)
+    ud.set_favorite(obs_db, _rid(obs_db, root), "locked/b.mp4", True)
+    os.chmod(os.path.join(root, "locked"), 0)
+    try:
+        res = _scan(root, obs_db, NEVER)
+    finally:
+        os.chmod(os.path.join(root, "locked"), 0o755)
+    assert res.favorites_removed == 0
+    assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["locked/b.mp4"]
+
+
+def test_an_unavailable_root_drops_no_stars(obs_db, tmp_path):
+    root = str(tmp_path / "media")
     _write(root, "a/x.mp4")
     _scan(root, obs_db, NEVER)
     ud.set_favorite(obs_db, _rid(obs_db, root), "a/x.mp4", True)
-    os.remove(os.path.join(root, "a", "x.mp4"))
-    _write(root, "other.mp4")
-    _scan(root, obs_db, NEVER)
+    os.remove(os.path.join(root, "a", "x.mp4"))  # an empty root is "unavailable", not "deleted"
+    res = _scan(root, obs_db, NEVER)
+    assert res.status == "unavailable"
+    assert obs_db.query(ObsFavorite).count() == 1
 
-    assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["a/x.mp4"]
-    fav = ud.list_favorites(obs_db, _rid(obs_db, root))[0]
-    assert fav.missing is True
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can stat anything")
+def test_a_file_that_cannot_be_inspected_is_kept_not_deleted(obs_db, tmp_path):
+    root = str(tmp_path)
+    _write(root, "dir/a.mp4")
+    _write(root, "other/b.mp4")
+    _scan(root, obs_db, NEVER)
+    ud.set_favorite(obs_db, _rid(obs_db, root), "dir/a.mp4", True)
+    os.chmod(os.path.join(root, "dir"), 0o444)  # names can be listed, files cannot be stat'ed
+    try:
+        res = _scan(root, obs_db, NEVER)
+    finally:
+        os.chmod(os.path.join(root, "dir"), 0o755)
+    assert res.removed == 0 and res.favorites_removed == 0
+    assert "dir/a.mp4" in _rows(obs_db)
 
 
 def test_a_big_tree_scans_in_batches_and_cancel_is_honoured_between_them(
@@ -859,7 +904,7 @@ def test_the_scan_stops_writing_once_its_library_is_flagged_removed(obs_db, tmp_
     assert obs_db.query(ObsEntry).filter_by(root_id=rid).count() == sc.BATCH_SIZE
 
 
-def test_a_renamed_folder_leaves_no_trace_but_its_user_data(obs_db, tmp_path):
+def test_a_renamed_folder_leaves_no_trace_not_even_its_stars(obs_db, tmp_path):
     root = str(tmp_path)
     _write(root, "Old/a.jpg")
     _write(root, "Old/deep/b.jpg")
@@ -872,7 +917,7 @@ def test_a_renamed_folder_leaves_no_trace_but_its_user_data(obs_db, tmp_path):
 
     assert (res.added, res.removed) == (2, 2)
     assert set(_rows(obs_db)) == {"New/a.jpg", "New/deep/b.jpg", "stay/c.jpg"}
-    assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["Old/a.jpg"]
+    assert obs_db.query(ObsFavorite).count() == 0  # the old name is not left in Favorites
 
 
 def test_rows_flagged_missing_by_an_older_scan_are_cleared(obs_db, tmp_path):

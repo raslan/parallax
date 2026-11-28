@@ -2,10 +2,10 @@
 
 Read-only on the media root. Keys are written exactly as `normalize_rel` writes user-data keys
 (NFC, "/" separators, "" for the root folder) so favorites match. A file that vanishes has its row
-(and waveform peaks) deleted, so a renamed folder does not linger; favorites, names and covers
-live in their own tables and survive. An unreachable or suspiciously empty root changes nothing
-at all (an unmounted NAS looks exactly like "every file was deleted"), and nothing under an
-unreadable folder is touched.
+(and waveform peaks) and its favorite deleted, so a renamed folder does not linger; names and
+covers live in their own tables and survive. An unreachable or suspiciously empty root changes
+nothing at all (an unmounted NAS looks exactly like "every file was deleted"), and nothing under
+an unreadable folder, or in a folder holding a file it could not inspect, is touched.
 """
 
 import logging
@@ -19,7 +19,7 @@ from PIL import Image
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models.observatory import ObsEntry, ObsPeaks, ObsRoot
+from app.models.observatory import ObsEntry, ObsFavorite, ObsPeaks, ObsRoot
 from app.services import audio_scanner, scanner
 from app.services.image_exif import read_exif
 from app.services.image_formats import displayed_size
@@ -55,6 +55,7 @@ class ScanResult:
     added: int = 0
     updated: int = 0
     removed: int = 0
+    favorites_removed: int = 0  # stars of files that no longer exist
     status: Literal["ok", "unavailable"] = "ok"
     # Files left out: a name that cannot be a key (backslash, control character) or a second
     # file whose NFC key an earlier file already took.
@@ -77,6 +78,9 @@ class _Item:
 class _Walk:
     items: list[_Item] = field(default_factory=list)
     unreadable: list[str] = field(default_factory=list)  # folders we could not list
+    # Folders holding an entry we could list but not inspect (permissions, a flaky mount): the
+    # files directly in them are kept, never taken for deleted.
+    unsure: set[str] = field(default_factory=set)
     skipped: int = 0
     root_ok: bool = True
     cancelled: bool = False
@@ -114,6 +118,7 @@ def _walk(root: str, should_cancel: Callable[[], bool]) -> _Walk:
                 is_dir = entry.is_dir(follow_symlinks=False)
                 is_file = entry.is_file(follow_symlinks=False)
             except OSError:
+                walk.unsure.add(normalize_rel(folder))
                 continue
             raw = f"{folder}/{entry.name}" if folder else entry.name
             try:
@@ -133,6 +138,7 @@ def _walk(root: str, should_cancel: Callable[[], bool]) -> _Walk:
             try:
                 st = entry.stat(follow_symlinks=False)
             except OSError:
+                walk.unsure.add(normalize_rel(folder))
                 continue
             taken.add(rel)
             disk_rel = raw if raw != rel else None
@@ -280,11 +286,16 @@ def scan_root(
             on_progress(done, len(todo), batch[-1].rel)
 
     seen = {i.rel for i in walk.items}
-    gone = [
-        rel
-        for rel in existing
-        if rel not in seen and not any(rel.startswith(f"{d}/") for d in walk.unreadable)
-    ]
+
+    def vanished(rel: str) -> bool:
+        """Gone for certain: not seen, and not under a folder the walk could not read."""
+        return (
+            rel not in seen
+            and rel.rpartition("/")[0] not in walk.unsure
+            and not any(rel.startswith(f"{d}/") for d in walk.unreadable)
+        )
+
+    gone = [rel for rel in existing if vanished(rel)]
     for start in range(0, len(gone), 500):
         if should_cancel() or not is_live(db, root_id):
             result.cancelled = True
@@ -298,6 +309,23 @@ def scan_root(
         )
         db.commit()
         result.removed += len(chunk)
+    # A star of a file that no longer exists goes too (a renamed folder would otherwise leave its
+    # old name in Favorites for good). Names and covers are not stars and stay.
+    starred = db.scalars(select(ObsFavorite.rel_path).where(ObsFavorite.root_id == root_id)).all()
+    stale = [rel for rel in starred if vanished(rel)]
+    db.commit()  # end the read: a scan never leaves a transaction open behind it
+    for start in range(0, len(stale), 500):
+        if should_cancel() or not is_live(db, root_id):
+            result.cancelled = True
+            return result
+        chunk = stale[start : start + 500]
+        db.execute(
+            delete(ObsFavorite).where(
+                ObsFavorite.root_id == root_id, ObsFavorite.rel_path.in_(chunk)
+            )
+        )
+        db.commit()
+        result.favorites_removed += len(chunk)
     return result
 
 

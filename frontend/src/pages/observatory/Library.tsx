@@ -94,7 +94,7 @@ export function Library() {
 
   const [gridSize, setGridSize] = useGridSize();
   const grid = GRID_SIZES[gridSize];
-  const folderColumns = `repeat(auto-fill, minmax(${grid.cardWidth}px, 1fr))`;
+  const folderColumns = `repeat(auto-fill, minmax(min(${grid.cardWidth}px, 100%), 1fr))`;
 
   if (isLoading) return <LoadingState />;
   if (error) {

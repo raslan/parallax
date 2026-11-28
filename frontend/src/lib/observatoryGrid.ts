@@ -21,5 +21,5 @@ export const GRID_SIZES: Record<
 export const GRID_STORAGE_KEY = "parallax-observatory-grid";
 
 export function isGridSize(v: unknown): v is GridSize {
-  return typeof v === "string" && v in GRID_SIZES;
+  return typeof v === "string" && Object.prototype.hasOwnProperty.call(GRID_SIZES, v);
 }

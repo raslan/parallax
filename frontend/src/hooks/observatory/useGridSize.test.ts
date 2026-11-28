@@ -26,4 +26,9 @@ describe("useGridSize", () => {
     localStorage.setItem(GRID_STORAGE_KEY, "gigantic");
     expect(renderHook(() => useGridSize()).result.current[0]).toBe("s");
   });
+
+  it("does not take an inherited property name for a size", () => {
+    localStorage.setItem(GRID_STORAGE_KEY, "constructor");
+    expect(renderHook(() => useGridSize()).result.current[0]).toBe("s");
+  });
 });

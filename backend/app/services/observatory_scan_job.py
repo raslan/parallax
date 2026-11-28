@@ -153,7 +153,8 @@ def run_scan_job(job_id: int, root_id: int, path: str) -> None:
                 db,
                 job_id,
                 f"Scan complete: {result.added} added, {result.updated} updated, "
-                f"{result.removed} removed, {result.skipped} skipped",
+                f"{result.removed} removed, {result.favorites_removed} favorites dropped, "
+                f"{result.skipped} skipped",
             )
     except Exception as e:  # noqa: BLE001 - the row must end FAILED, never stay RUNNING
         fail_job(db, job, e)

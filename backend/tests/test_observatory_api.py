@@ -778,7 +778,7 @@ def test_favorite_folders_use_a_constant_number_of_queries(obs):
     assert len(count) <= 8  # constant: the auto covers and their colours are two more queries
 
 
-def test_user_data_survives_a_rescan(obs, tmp_path):
+def test_names_and_covers_survive_a_rescan_but_stars_of_gone_files_do_not(obs, tmp_path):
     root = tmp_path / "media"
     (root / "sub").mkdir(parents=True)
     Image.new("RGB", (8, 8)).save(root / "sub" / "p.jpg")
@@ -791,10 +791,9 @@ def test_user_data_survives_a_rescan(obs, tmp_path):
 
     sc.scan_root(rid, obs.db, NEVER)
     (root / "sub" / "p.jpg").unlink()
-    sc.scan_root(rid, obs.db, NEVER)  # the file and its folder are gone; the user's data stays
+    sc.scan_root(rid, obs.db, NEVER)  # the file and its folder are gone; its star goes too
 
-    favs = obs.get("/api/observatory/favorites").json()
-    assert [(e["relPath"], e["missing"]) for e in favs] == [("sub/p.jpg", True)]
+    assert obs.get("/api/observatory/favorites").json() == []
     assert obs.get("/api/observatory/folder", params={"path": "sub"}).status_code == 404
     assert [a.name for a in obs.db.query(ObsFolderAlias)] == ["Mine"]
     assert obs.db.query(ObsFolderCover).count() == 1
@@ -1419,3 +1418,11 @@ def test_clear_caches_removes_every_librarys_files(libs):
 
     assert not os.path.exists(first) and not os.path.exists(second)
     assert libs.post("/api/observatory/cache/clear").json() == {"removed": 0}
+
+
+def test_a_folder_bitrate_ignores_the_bytes_of_photos(obs, tmp_path):
+    from app.services.observatory_catalogue import _folder_sort_value
+
+    deep = {"size": 2_000_000_000, "timed_size": 1_000_000, "duration": 10.0}
+    assert _folder_sort_value(deep, "bitrate") == 1_000_000 * 8 / 10.0
+    assert _folder_sort_value({"size": 5, "timed_size": 0, "duration": 0}, "bitrate") is None

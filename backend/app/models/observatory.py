@@ -39,6 +39,9 @@ class ObsRoot(ObsBase):
     root's, so one file is indexed once."""
 
     __tablename__ = "obs_root"
+    # AUTOINCREMENT: a removed library's id is never given to a later one, so a scan or waveform
+    # job still ending for the old id can never act on a new library.
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     path: Mapped[str] = mapped_column(Text, unique=True, nullable=False)

@@ -143,6 +143,8 @@ def _store(root_id: int, rel: str, buckets: bytes | None, size: int, mtime_ns: i
     try:
         if not is_live(obs, root_id):  # the library was removed while this decoded
             return
+        if obs.get(ObsEntry, (root_id, rel)) is None:  # a rescan deleted the file meanwhile
+            return
         row = obs.get(ObsPeaks, (root_id, rel))
         if row is None:
             row = ObsPeaks(root_id=root_id, rel_path=rel)

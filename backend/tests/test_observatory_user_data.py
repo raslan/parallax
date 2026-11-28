@@ -357,3 +357,44 @@ def test_writers_share_the_key_rule(obs_db, rid):
 
 def test_foreign_keys_pragma_on(obs_db):
     assert obs_db.execute(text("PRAGMA foreign_keys")).scalar() == 1
+
+
+def test_an_older_roots_table_gets_permanent_ids_and_loses_nothing(tmp_path):
+    from app.models.observatory import ObsFavorite, ObsRoot
+
+    path = tmp_path / "old-roots.db"
+    e = make_sqlite_engine(str(path))
+    init_observatory_db(e)
+    with e.begin() as conn:  # rebuild obs_root the way an older build made it: no AUTOINCREMENT
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        conn.exec_driver_sql("ALTER TABLE obs_root RENAME TO obs_root_aut")
+        conn.exec_driver_sql(
+            "CREATE TABLE obs_root (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, "
+            "name TEXT NOT NULL, position INTEGER NOT NULL, last_scan_at VARCHAR(32), "
+            "last_scan_status VARCHAR(16), removed_at VARCHAR(32), audio_start TEXT)"
+        )
+        conn.exec_driver_sql("DROP TABLE obs_root_aut")
+        conn.exec_driver_sql(
+            "INSERT INTO obs_root (id, path, name, position) VALUES (7, '/a', 'A', 0)"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO obs_favorite (root_id, rel_path, created_at) "
+            "VALUES (7, 'x.jpg', '2026-01-01')"
+        )
+    e.dispose()
+
+    e = make_sqlite_engine(str(path))
+    init_observatory_db(e)
+    init_observatory_db(e)  # a second start changes nothing
+    from sqlalchemy.orm import sessionmaker
+
+    db = sessionmaker(bind=e)()
+    assert [(r.id, r.name) for r in db.query(ObsRoot)] == [(7, "A")]
+    assert db.query(ObsFavorite).count() == 1  # the swap did not cascade anything away
+    db.delete(db.get(ObsRoot, 7))
+    db.commit()
+    db.add(ObsRoot(path="/b", name="B", position=0))
+    db.commit()
+    assert db.query(ObsRoot).one().id == 8  # the removed library's id is not handed out again
+    db.close()
+    e.dispose()
