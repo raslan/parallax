@@ -13,7 +13,7 @@ from app.models.file import File, FileStatus
 from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
 from app.services import common, scanner
-from tests.media_fakes import video_probe
+from tests.media_fakes import audio_stream, subtitle_stream, video_probe
 
 # --- helpers ----------------------------------------------------------------
 
@@ -120,6 +120,97 @@ def test_probe_metadata_maps_every_column(probes, tmp_path):
     assert meta["file_fps"] == 23.976
     assert meta["video_bitrate"] == 800_000
     assert meta["file_mtime"] == os.path.getmtime(p)
+
+
+def test_probe_metadata_records_every_audio_and_subtitle_track(probes, tmp_path):
+    p = _touch(tmp_path / "dual.mkv")
+    probes[p] = video_probe(
+        format_name="matroska,webm",
+        extra_streams=[
+            audio_stream(1, "ac3", channels=6, language="jpn", bps_tag=640_000),
+            audio_stream(2, "aac", language="eng", bit_rate=192_000, default=True),
+            subtitle_stream(3, "ass", language="eng"),
+            subtitle_stream(4, "subrip", language="eng", forced=True),
+            {"index": 5, "codec_type": "attachment", "codec_name": "ttf"},
+        ],
+    )
+
+    meta = scanner.probe_metadata(p)
+
+    assert meta["container"] == "matroska,webm"
+    audio = json.loads(meta["audio_tracks"])
+    assert [(t["index"], t["codec"], t["channels"], t["language"]) for t in audio] == [
+        (1, "ac3", 6, "jpn"),
+        (2, "aac", 2, "eng"),
+    ]
+    # MKV usually has no stream bit_rate: the BPS tag stands in, a real bit_rate wins.
+    assert [t["bitrate"] for t in audio] == [640_000, 192_000]
+    assert [t["default"] for t in audio] == [False, True]
+    subs = json.loads(meta["subtitle_tracks"])
+    assert [(t["codec"], t["forced"]) for t in subs] == [("ass", False), ("subrip", True)]
+    assert meta["attachment_count"] == 1
+
+
+def test_probe_metadata_with_no_audio_records_an_empty_list_not_none(probes, tmp_path):
+    p = _touch(tmp_path / "silent.mp4")
+    probes[p] = video_probe()
+
+    meta = scanner.probe_metadata(p)
+
+    assert json.loads(meta["audio_tracks"]) == []
+    assert json.loads(meta["subtitle_tracks"]) == []
+    assert meta["attachment_count"] == 0
+
+
+def test_probe_metadata_ignores_cover_art_as_the_video(probes, tmp_path):
+    p = _touch(tmp_path / "cover.mkv")
+    cover = {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "mjpeg",
+        "width": 500,
+        "height": 500,
+        "disposition": {"attached_pic": 1},
+    }
+    real = video_probe(codec="hevc", width=1920, height=1080)["streams"][0] | {"index": 1}
+    probes[p] = {"streams": [cover, real], "format": {"duration": "5", "size": "10"}}
+
+    meta = scanner.probe_metadata(p)
+
+    assert (meta["codec_name"], meta["file_width"]) == ("hevc", 1920)
+
+
+def test_a_matroska_cover_attachment_is_not_the_video_and_counts_as_an_attachment(probes, tmp_path):
+    # ffprobe lists an MKV `cover.jpg` as an mjpeg video stream with attached_pic 0, flagged only
+    # by its MIMETYPE tag (keys come back uppercase).
+    p = _touch(tmp_path / "anime.mkv")
+    cover = {
+        "index": 5,
+        "codec_type": "video",
+        "codec_name": "mjpeg",
+        "width": 640,
+        "height": 360,
+        "disposition": {"attached_pic": 0},
+        "tags": {"FILENAME": "cover.jpg", "MIMETYPE": "image/jpeg"},
+    }
+    # the cover is listed first so only the tag can tell it from the picture
+    probes[p] = video_probe(codec="hevc", width=1920, height=1080)
+    probes[p]["streams"].insert(0, cover)
+
+    meta = scanner.probe_metadata(p)
+
+    assert (meta["codec_name"], meta["file_width"]) == ("hevc", 1920)
+    assert meta["attachment_count"] == 1
+
+
+def test_a_failed_probe_reports_no_tracks_so_a_rescan_keeps_the_old_ones(probes, tmp_path):
+    p = _touch(tmp_path / "gone.mkv")  # no entry in `probes`: ffprobe fails
+
+    meta = scanner.probe_metadata(p)
+
+    # `probe_ok` False is what stops the callers writing these over a good row.
+    assert meta["probe_ok"] is False
+    assert meta["audio_tracks"] is None and meta["container"] is None
 
 
 @pytest.mark.parametrize(

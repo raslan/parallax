@@ -26,6 +26,15 @@ class File(Base):
     status: Mapped[str] = mapped_column(String(32), default=FileStatus.UNKNOWN)
     codec_name: Mapped[str] = mapped_column(String(64), nullable=True)
     video_bitrate: Mapped[int] = mapped_column(Integer, nullable=True)
+    # Container as ffprobe names it (`format_name`, e.g. "matroska,webm"), judged from the bytes,
+    # not the extension.
+    container: Mapped[str] = mapped_column(String(128), nullable=True)
+    # JSON lists, one entry per stream in file order: audio `{index, codec, channels, layout,
+    # sample_rate, bitrate, language, title, default}`, subtitle `{index, codec, language, title,
+    # default, forced}`. Written by the scan and the watcher; Compress plans from them.
+    audio_tracks: Mapped[str] = mapped_column(Text, nullable=True)
+    subtitle_tracks: Mapped[str] = mapped_column(Text, nullable=True)
+    attachment_count: Mapped[int] = mapped_column(Integer, nullable=True)
     scan_error: Mapped[str] = mapped_column(String(2048), nullable=True)
     scanned_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
     transcoded_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)

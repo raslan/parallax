@@ -61,12 +61,13 @@ def probe_file(path: str) -> dict:
                 "ffprobe",
                 "-v",
                 "error",
-                "-select_streams",
-                "v:0",
                 "-show_entries",
-                "stream=codec_name,codec_type,duration,bit_rate,width,height,r_frame_rate",
+                "stream=index,codec_name,codec_type,duration,bit_rate,width,height,"
+                "r_frame_rate,sample_rate,channels,channel_layout"
+                ":stream_tags=language,title,BPS,mimetype"
+                ":stream_disposition=default,forced,attached_pic",
                 "-show_entries",
-                "format=size,duration,bit_rate,tags",
+                "format=size,duration,bit_rate,tags,format_name",
                 "-of",
                 "json",
                 path,
@@ -289,6 +290,61 @@ def get_or_create_thumbnail(
     )
 
 
+# The File columns a probe fills in. One list for the scan, `rescan_file` and the watcher, so a new
+# probed column cannot be added to one and forgotten in another.
+PROBED_COLUMNS = (
+    "duration",
+    "codec_name",
+    "video_bitrate",
+    "file_width",
+    "file_height",
+    "file_fps",
+    "container",
+    "audio_tracks",
+    "subtitle_tracks",
+    "attachment_count",
+)
+
+
+def is_cover_art(stream: dict) -> bool:
+    """True for a cover picture ffprobe lists as a video stream: an MP4 or MP3-style attached
+    picture (`attached_pic`), or a Matroska attachment (`cover.jpg`), which ffprobe reports as a
+    plain mjpeg or png video stream flagged only by its MIMETYPE tag (`attached_pic` is 0)."""
+    if (stream.get("disposition") or {}).get("attached_pic"):
+        return True
+    tags = {str(k).lower(): v for k, v in (stream.get("tags") or {}).items()}
+    return str(tags.get("mimetype", "")).startswith("image/")
+
+
+def _int_or_none(value) -> int | None:
+    try:
+        return int(value)
+    except (ValueError, TypeError):
+        return None
+
+
+def _track(s: dict, kind: str) -> dict:
+    """One audio or subtitle stream as the small dict stored in the file row."""
+    tags = s.get("tags") or {}
+    disp = s.get("disposition") or {}
+    track = {
+        "index": s.get("index"),
+        "codec": s.get("codec_name"),
+        "language": tags.get("language"),
+        "title": tags.get("title"),
+        "default": bool(disp.get("default")),
+    }
+    if kind == "audio":
+        track["channels"] = _int_or_none(s.get("channels"))
+        track["layout"] = s.get("channel_layout")
+        track["sample_rate"] = _int_or_none(s.get("sample_rate"))
+        # MKV writers rarely set the stream's own bit_rate; the muxer's BPS tag stands in.
+        track["bitrate"] = _int_or_none(s.get("bit_rate")) or _int_or_none(tags.get("BPS"))
+    else:
+        track["forced"] = bool(disp.get("forced"))
+    return track
+
+
 def probe_metadata(path: str) -> dict:
     """Probe a video file and return a flat dict of File-column values.
 
@@ -305,6 +361,10 @@ def probe_metadata(path: str) -> dict:
         "file_width": None,
         "file_height": None,
         "file_fps": None,
+        "container": None,
+        "audio_tracks": None,
+        "subtitle_tracks": None,
+        "attachment_count": None,
         # False means ffprobe failed outright — callers updating an existing
         # row should leave the metadata fields above untouched rather than
         # null them out over a transient probe failure.
@@ -325,8 +385,22 @@ def probe_metadata(path: str) -> dict:
             result["duration"] = float(fmt["duration"])
         if fmt.get("size"):
             result["size"] = int(fmt["size"])
-        if streams:
-            s = streams[0]
+        if fmt.get("format_name"):
+            result["container"] = fmt["format_name"]
+        audio = [_track(s, "audio") for s in streams if s.get("codec_type") == "audio"]
+        subs = [_track(s, "subtitle") for s in streams if s.get("codec_type") == "subtitle"]
+        result["audio_tracks"] = json.dumps(audio)
+        result["subtitle_tracks"] = json.dumps(subs)
+        # A cover picture is an attachment of the file even though ffprobe lists it as video.
+        result["attachment_count"] = sum(
+            1 for s in streams if s.get("codec_type") == "attachment" or is_cover_art(s)
+        )
+        # The video is the first real video stream: cover art is not the picture.
+        # A probe with no stream typed "video" falls back to the first stream, as before.
+        video = [s for s in streams if s.get("codec_type") == "video"] or streams
+        video = [s for s in video if not is_cover_art(s)] or video
+        if video:
+            s = video[0]
             if s.get("codec_name"):
                 result["codec_name"] = s["codec_name"]
             br = s.get("bit_rate") or fmt.get("bit_rate")
@@ -388,14 +462,7 @@ def rescan_file(db, file_obj: File) -> None:
         # but re-reading it here would make "File added" jump to whenever
         # Parallax last re-encoded the file instead of staying at the value
         # from the original scan — not what that filter is for.
-        for key in (
-            "duration",
-            "codec_name",
-            "video_bitrate",
-            "file_width",
-            "file_height",
-            "file_fps",
-        ):
+        for key in PROBED_COLUMNS:
             setattr(file_obj, key, meta[key])
 
     file_obj.scanned_at = _now()
@@ -570,14 +637,7 @@ def scan_library(library_id: int):
                         if meta["size"] is not None:
                             file_obj.size = meta["size"]
                         if meta["probe_ok"]:
-                            for key in (
-                                "duration",
-                                "codec_name",
-                                "video_bitrate",
-                                "file_width",
-                                "file_height",
-                                "file_fps",
-                            ):
+                            for key in PROBED_COLUMNS:
                                 setattr(file_obj, key, meta[key])
                         file_obj.file_mtime = meta["file_mtime"]
                         file_obj.file_date = meta["file_date"]

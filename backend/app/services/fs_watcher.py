@@ -157,51 +157,28 @@ def _folder_missing(kind: str, library) -> bool:
 def _refresh_video_file(db, f, path: str, *, is_new: bool) -> None:
     """Re-probe one video row and commit it only if something really changed."""
     from app.services.scanner import (
+        PROBED_COLUMNS,
         _now,
         clear_thumbnail_failed_marker,
         probe_metadata,
         thumbnail_path,
     )
 
-    before = (
-        f.size,
-        f.duration,
-        f.codec_name,
-        f.video_bitrate,
-        f.file_width,
-        f.file_height,
-        f.file_fps,
-        f.file_date,
-        f.file_mtime,
-    )
+    def snapshot() -> tuple:
+        return (f.size, f.file_date, f.file_mtime, *(getattr(f, k) for k in PROBED_COLUMNS))
+
+    before = snapshot()
 
     meta = probe_metadata(path)
     if meta["size"] is not None:
         f.size = meta["size"]
     if meta["probe_ok"]:
-        for key in (
-            "duration",
-            "codec_name",
-            "video_bitrate",
-            "file_width",
-            "file_height",
-            "file_fps",
-        ):
+        for key in PROBED_COLUMNS:
             setattr(f, key, meta[key])
     f.file_mtime = meta["file_mtime"]
     f.file_date = meta["file_date"]
 
-    after = (
-        f.size,
-        f.duration,
-        f.codec_name,
-        f.video_bitrate,
-        f.file_width,
-        f.file_height,
-        f.file_fps,
-        f.file_date,
-        f.file_mtime,
-    )
+    after = snapshot()
 
     if is_new or before != after:
         f.scanned_at = _now()

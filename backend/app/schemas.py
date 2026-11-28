@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -85,6 +86,31 @@ class OriginalsSummary(BaseModel):
     total_savings_bytes: int
 
 
+class AudioTrack(BaseModel):
+    """One audio stream of a video file, as the scan recorded it."""
+
+    index: int | None = None
+    codec: str | None = None
+    channels: int | None = None
+    layout: str | None = None
+    sample_rate: int | None = None
+    bitrate: int | None = None
+    language: str | None = None
+    title: str | None = None
+    default: bool = False
+
+
+class SubtitleTrack(BaseModel):
+    """One embedded subtitle stream of a video file, as the scan recorded it."""
+
+    index: int | None = None
+    codec: str | None = None
+    language: str | None = None
+    title: str | None = None
+    default: bool = False
+    forced: bool = False
+
+
 class FileRead(BaseModel):
     id: int
     library_id: int
@@ -109,8 +135,24 @@ class FileRead(BaseModel):
     phash_frames: str | None = None
     byte_hash: str | None = None
     shared_audio: str | None = None
+    container: str | None = None
+    # None means the file was scanned before tracks were recorded; [] means it has none.
+    audio_tracks: list[AudioTrack] | None = None
+    subtitle_tracks: list[SubtitleTrack] | None = None
+    attachment_count: int | None = None
 
     model_config = {"from_attributes": True}
+
+    @field_validator("audio_tracks", "subtitle_tracks", mode="before")
+    @classmethod
+    def _tracks_from_json(cls, v: str | list | None) -> list | None:
+        # The columns hold JSON text.
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except ValueError:
+                return None
+        return v
 
     @field_validator("phash", mode="before")
     @classmethod

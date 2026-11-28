@@ -88,6 +88,10 @@ def _to_file_read(f: File) -> FileRead:
         phash_frames=f.phash_frames,
         byte_hash=f.byte_hash,
         shared_audio=f.shared_audio,
+        container=f.container,
+        audio_tracks=f.audio_tracks,
+        subtitle_tracks=f.subtitle_tracks,
+        attachment_count=f.attachment_count,
     )
 
 
