@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Manage the temporary demo library.
 
-    python3 -P site/capture/demo/demo.py reset    # build library/ (and the small field/) from pristine/ (~320 MB)
+    python3 -P site/capture/demo/demo.py reset    # build library/ (and the small field/) from pristine/ (~340 MB)
     python3 -P site/capture/demo/demo.py clean    # delete library/ and field/ (steady state: only pristine/ on disk)
     python3 -P site/capture/demo/demo.py status   # sizes + whether library/ exists
     python3 -P site/capture/demo/demo.py reset-auth  # forget the demo account (auth shots only)
