@@ -86,7 +86,9 @@ export function LivePhoto({
 
   return (
     <div
-      className="relative flex max-h-full max-w-full touch-none select-none items-center justify-center [-webkit-touch-callout:none]"
+      // The root fills the stage (a definite height, so the picture's max-height resolves and a
+      // tall photo fits); only the picture itself takes presses, not the empty space around it.
+      className="pointer-events-none relative flex h-full w-full touch-none select-none items-center justify-center [-webkit-touch-callout:none]"
       onPointerDown={(e) => {
         if (e.button !== 0 || reducedMotion()) return;
         // Keep the pointer so a drifting finger still ends the hold on release, not on leave.
@@ -106,7 +108,7 @@ export function LivePhoto({
         alt={entry.name}
         decoding="async"
         draggable={false}
-        className="max-h-full max-w-full object-contain"
+        className="pointer-events-auto max-h-full max-w-full object-contain"
       />
       {playing && (
         <video
@@ -119,7 +121,7 @@ export function LivePhoto({
           data-testid="live-clip"
           onEnded={() => onPlayingChange(false)}
           onPause={() => onPlayingChange(false)}
-          className="absolute inset-0 h-full w-full bg-black object-contain"
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
         />
       )}
     </div>

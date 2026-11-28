@@ -27,6 +27,7 @@ export default function VideoJsPlayer({
   seekRequest,
   onTime,
   compact,
+  videoClassName,
 }: {
   streamUrl: string;
   /** Live HLS playlist for files whose audio the browser can't decode; replaces `streamUrl`. */
@@ -41,6 +42,8 @@ export default function VideoJsPlayer({
   onTime?: (seconds: number) => void;
   /** For a small panel: the video is capped at a third of the screen instead of nearly all of it. */
   compact?: boolean;
+  /** Replaces the default height cap on the video (a Tailwind `[&_video]:max-h-*` class). */
+  videoClassName?: string;
 }) {
   const all = extraTracks?.length ? [...tracks, ...extraTracks] : tracks;
   const shown = extraTracks?.length ? tracks.length : defaultTrackIndex(tracks);
@@ -87,7 +90,9 @@ export default function VideoJsPlayer({
         <NeutralVideoSkin
           className={cn(
             "bg-black",
-            compact ? "[&_video]:max-h-[35dvh]" : "[&_video]:max-h-[calc(100vh-8rem)]",
+            compact
+              ? "[&_video]:max-h-[35dvh]"
+              : (videoClassName ?? "[&_video]:max-h-[calc(100vh-8rem)]"),
           )}
           style={MEDIA_THEME_STYLE}
         >

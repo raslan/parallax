@@ -76,6 +76,16 @@ describe("Live Photos", () => {
     expect(screen.queryByText("Live")).toBeNull();
   });
 
+  it("fills the stage so a tall photo is bounded by it, and only the picture takes a press", () => {
+    open(live);
+    const img = screen.getByRole("img", { name: "a.jpg" });
+    const box = img.parentElement as HTMLElement;
+    // A content-sized box would make the picture's max-height resolve to none and overflow.
+    expect(box.className).toContain("h-full");
+    expect(box.className).toContain("pointer-events-none");
+    expect(img.className).toContain("pointer-events-auto");
+  });
+
   it("plays the clip while the picture is held and stops on release", () => {
     open(live);
     const img = screen.getByRole("img", { name: "a.jpg" });

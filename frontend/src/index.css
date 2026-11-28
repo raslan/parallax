@@ -309,3 +309,9 @@
     background: transparent;
   }
 }
+
+/* The players cap a video's height so a tall one fits the page (VideoJsPlayer). Fullscreen has the
+   whole screen, so the cap must not apply there or the video stays small inside it. */
+:is(:fullscreen, :-webkit-full-screen) video {
+  max-height: none !important;
+}

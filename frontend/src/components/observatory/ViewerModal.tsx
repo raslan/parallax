@@ -54,6 +54,9 @@ function findTile(relPath: string): HTMLElement | null {
   return found;
 }
 
+/** A video's tallest size inside the viewer: the viewport less its title bar, counter and filmstrip. */
+const VIDEO_FIT = "[&_video]:max-h-[calc(100dvh-15rem)]";
+
 function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId: number }) {
   // `useVideoSource` wants stable functions: these close over the root and change only with it.
   const prepareFn = useCallback(
@@ -75,7 +78,12 @@ function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId: number }) {
   return (
     <div data-ob-player>
       <Suspense fallback={spinner}>
-        <VideoJsPlayer streamUrl={fileUrl(entry.relPath, rootId)} hlsUrl={hlsUrl} tracks={tracks} />
+        <VideoJsPlayer
+          streamUrl={fileUrl(entry.relPath, rootId)}
+          hlsUrl={hlsUrl}
+          tracks={tracks}
+          videoClassName={VIDEO_FIT}
+        />
       </Suspense>
     </div>
   );
