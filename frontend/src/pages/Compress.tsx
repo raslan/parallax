@@ -9,6 +9,8 @@ import { useJobPoll } from "@/hooks/useJobPoll";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import type { VideoFile } from "@/types/file";
+import type { CompressAudioOptions } from "@/types/compress";
+import { DEFAULT_AUDIO_PICK, estimateAudioBytes, type AudioPick } from "@/lib/compressAudio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
@@ -66,32 +68,37 @@ function resolutionScaleFactor(f: VideoFile, maxShortSide: number | null): numbe
   return scale * scale; // pixel area scales with the square of the linear scale
 }
 
-function estimateSize(
-  f: VideoFile,
-  codec: string,
-  crf: number,
-  speed = "medium",
-  maxShortSide: number | null = null,
-): number {
+/** Everything the estimate depends on: the video settings plus what is picked for audio. */
+type EncodeSettings = {
+  codec: string;
+  crf: number;
+  speed: string;
+  maxShortSide: number | null;
+  audio: AudioPick;
+  audioOptions: CompressAudioOptions | undefined;
+};
+
+// The video part of a file shrinks by the codec, CRF, speed and resolution factors; its audio is
+// taken out first and added back at what the audio pick makes of it (`estimateAudioBytes`).
+function estimateSize(f: VideoFile, enc: EncodeSettings): number {
   if (!f.size) return 0;
+  const { codec, crf, speed, maxShortSide } = enc;
   const srcEff = SRC_EFF[f.codec_name?.toLowerCase() ?? "h264"] ?? 1.0;
   const tgtEff = TGT_EFF[codec] ?? 1.0;
   const crfDelta = crf - (DEFAULT_CRF[codec] ?? 23);
   const speedF = SPEED_FACTOR[speed] ?? 1.0;
   const resF = resolutionScaleFactor(f, maxShortSide);
+  const audio = estimateAudioBytes(f.audio_tracks, f.duration, enc.audio, enc.audioOptions);
+  const audioBefore = Math.min(audio.before, f.size);
   return Math.round(
-    f.size * Math.max((tgtEff / srcEff) * Math.pow(2, -crfDelta / 6) * speedF * resF, 0.05),
+    (f.size - audioBefore) *
+      Math.max((tgtEff / srcEff) * Math.pow(2, -crfDelta / 6) * speedF * resF, 0.05) +
+      audio.after,
   );
 }
 
-function savingsPct(
-  f: VideoFile,
-  codec: string,
-  crf: number,
-  speed = "medium",
-  maxShortSide: number | null = null,
-): number {
-  const est = estimateSize(f, codec, crf, speed, maxShortSide);
+function savingsPct(f: VideoFile, enc: EncodeSettings): number {
+  const est = estimateSize(f, enc);
   return f.size > 0 ? Math.round((1 - est / f.size) * 100) : 0;
 }
 
@@ -103,10 +110,7 @@ function sortFiles(
   files: VideoFile[],
   key: SortKey,
   dir: SortDir,
-  codec: string,
-  crf: number,
-  speed: string,
-  maxShortSide: number | null,
+  enc: EncodeSettings,
 ): VideoFile[] {
   const sorted = [...files].sort((a, b) => {
     let va: number | string, vb: number | string;
@@ -128,8 +132,8 @@ function sortFiles(
         vb = b.size;
         break;
       case "savings":
-        va = savingsPct(a, codec, crf, speed, maxShortSide);
-        vb = savingsPct(b, codec, crf, speed, maxShortSide);
+        va = savingsPct(a, enc);
+        vb = savingsPct(b, enc);
         break;
     }
     return va < vb ? -1 : va > vb ? 1 : 0;
@@ -148,6 +152,7 @@ export function Compress() {
   const [speed, setSpeed] = useState("medium");
   const [keepOriginal, setKeepOriginal] = useState(true);
   const [maxResolution, setMaxResolution] = useState<string>("original");
+  const [audioPick, setAudioPick] = useState<AudioPick>(DEFAULT_AUDIO_PICK);
 
   const {
     selected,
@@ -178,9 +183,17 @@ export function Compress() {
     queryKey: qk.compressResolutions(),
     queryFn: () => compressApi.resolutions(),
   });
+  const { data: audioOptions } = useQuery({
+    queryKey: qk.compressAudioOptions(),
+    queryFn: () => compressApi.audioOptions(),
+  });
   const maxShortSide = useMemo(
     () => resolutions.find((r) => r.id === maxResolution)?.max_short_side ?? null,
     [resolutions, maxResolution],
+  );
+  const enc = useMemo<EncodeSettings>(
+    () => ({ codec, crf, speed, maxShortSide, audio: audioPick, audioOptions }),
+    [codec, crf, speed, maxShortSide, audioPick, audioOptions],
   );
 
   // Default to the first library once they load.
@@ -240,8 +253,8 @@ export function Compress() {
   }, [codec, codecs]);
 
   const displayFiles = useMemo(
-    () => (files ? sortFiles(files, sortKey, sortDir, codec, crf, speed, maxShortSide) : null),
-    [files, sortKey, sortDir, codec, crf, speed, maxShortSide],
+    () => (files ? sortFiles(files, sortKey, sortDir, enc) : null),
+    [files, sortKey, sortDir, enc],
   );
   const filteredFiles = useMemo(
     () => (displayFiles ? filterByFilename(displayFiles, search) : null),
@@ -264,7 +277,7 @@ export function Compress() {
         ids: picked.map((f) => f.id),
         count: picked.length,
         bytes: picked.reduce((s, f) => s + f.size, 0),
-        estBytes: picked.reduce((s, f) => s + estimateSize(f, codec, crf, speed, maxShortSide), 0),
+        estBytes: picked.reduce((s, f) => s + estimateSize(f, enc), 0),
       };
     };
     const codecLabel = codecs.find((c) => c.id === codec)?.label ?? codec.toUpperCase();
@@ -285,7 +298,7 @@ export function Compress() {
         : []),
       set("big", "over 1 GB", "Files larger than 1 GB", (f) => f.size > 1024 ** 3),
     ];
-  }, [filteredFiles, codecs, codec, crf, speed, maxShortSide, resolutions, maxResolution]);
+  }, [filteredFiles, codecs, codec, enc, maxShortSide, resolutions, maxResolution]);
   const smartOptions: SmartSelectOption[] = smartSets.map(({ ids, ...s }) => ({
     ...s,
     active: ids.length > 0 && ids.length === selected.size && ids.every((id) => selected.has(id)),
@@ -298,10 +311,7 @@ export function Compress() {
 
   // Selection stats
   const totalSourceSize = selectedFiles.reduce((s, f) => s + f.size, 0);
-  const totalEstSize = selectedFiles.reduce(
-    (s, f) => s + estimateSize(f, codec, crf, speed, maxShortSide),
-    0,
-  );
+  const totalEstSize = selectedFiles.reduce((s, f) => s + estimateSize(f, enc), 0);
   const totalSavingsPct =
     totalSourceSize > 0
       ? Math.round(((totalSourceSize - totalEstSize) / totalSourceSize) * 100)
@@ -310,8 +320,8 @@ export function Compress() {
   // Library-wide stats (all loaded files, not just selected)
   const libraryTotalSize = useMemo(() => (files ?? []).reduce((s, f) => s + f.size, 0), [files]);
   const libraryEstSize = useMemo(
-    () => (files ?? []).reduce((s, f) => s + estimateSize(f, codec, crf, speed, maxShortSide), 0),
-    [files, codec, crf, speed, maxShortSide],
+    () => (files ?? []).reduce((s, f) => s + estimateSize(f, enc), 0),
+    [files, enc],
   );
   const librarySavingsPct =
     libraryTotalSize > 0
@@ -365,6 +375,9 @@ export function Compress() {
         speed,
         keep_original: keepOriginal,
         max_resolution: maxResolution === "original" ? null : maxResolution,
+        audio_mode: audioPick.mode,
+        audio_quality: audioPick.quality,
+        audio_stereo: audioPick.stereo,
       });
       startJobPoll(job_id);
     } catch (e: unknown) {
@@ -423,6 +436,9 @@ export function Compress() {
         resolutions={resolutions}
         maxResolution={maxResolution}
         onMaxResolutionChange={setMaxResolution}
+        audioOptions={audioOptions}
+        audio={audioPick}
+        onAudioChange={setAudioPick}
         files={files}
         selectedCount={selected.size}
         libraryTotalSize={libraryTotalSize}
@@ -510,16 +526,16 @@ export function Compress() {
                       <span
                         className={cn(
                           "text-3xs font-semibold px-1.5 py-0.5 rounded bg-black/60 font-mono",
-                          estimateSize(f, codec, crf, speed, maxShortSide) > f.size
+                          estimateSize(f, enc) > f.size
                             ? "text-red-400"
-                            : savingsPct(f, codec, crf, speed, maxShortSide) > 0
+                            : savingsPct(f, enc) > 0
                               ? "text-green-400"
                               : "text-muted-foreground/60",
                         )}
                       >
                         {(() => {
-                          const est = estimateSize(f, codec, crf, speed, maxShortSide);
-                          const pct = savingsPct(f, codec, crf, speed, maxShortSide);
+                          const est = estimateSize(f, enc);
+                          const pct = savingsPct(f, enc);
                           const growing = est > f.size;
                           return growing ? `+${Math.abs(pct)}%` : pct > 0 ? `-${pct}%` : "—";
                         })()}
@@ -608,26 +624,26 @@ export function Compress() {
                           <span
                             className={cn(
                               "text-xs shrink-0 w-16 text-right font-mono",
-                              estimateSize(f, codec, crf, speed, maxShortSide) > f.size
+                              estimateSize(f, enc) > f.size
                                 ? "text-red-400"
                                 : "text-muted-foreground/70",
                             )}
                           >
-                            {formatSize(estimateSize(f, codec, crf, speed, maxShortSide))}
+                            {formatSize(estimateSize(f, enc))}
                           </span>
                           <span
                             className={cn(
                               "text-xs shrink-0 w-14 text-right font-semibold",
-                              estimateSize(f, codec, crf, speed, maxShortSide) > f.size
+                              estimateSize(f, enc) > f.size
                                 ? "text-red-400"
-                                : savingsPct(f, codec, crf, speed, maxShortSide) > 0
+                                : savingsPct(f, enc) > 0
                                   ? "text-green-400"
                                   : "text-muted-foreground/50",
                             )}
                           >
                             {(() => {
-                              const est = estimateSize(f, codec, crf, speed, maxShortSide);
-                              const pct = savingsPct(f, codec, crf, speed, maxShortSide);
+                              const est = estimateSize(f, enc);
+                              const pct = savingsPct(f, enc);
                               const growing = est > f.size;
                               return growing ? `+${Math.abs(pct)}%` : pct > 0 ? `-${pct}%` : "—";
                             })()}

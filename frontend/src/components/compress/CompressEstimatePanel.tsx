@@ -2,7 +2,8 @@ import { useState } from "react";
 import { SlidersHorizontal, ChevronRight } from "lucide-react";
 import type { Library } from "@/types/library";
 import type { VideoFile } from "@/types/file";
-import type { CompressCodec, ResolutionPreset } from "@/types/compress";
+import type { CompressAudioOptions, CompressCodec, ResolutionPreset } from "@/types/compress";
+import type { AudioPick } from "@/lib/compressAudio";
 import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
 import { RadioToggle } from "@/components/RadioToggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -51,6 +52,30 @@ function getCrfTier(codec: string, crf: number): QualityTier {
   return tiers.find((t) => crf <= t.max) ?? tiers[tiers.length - 1]!;
 }
 
+const AUDIO_MODE_OPTIONS = [
+  {
+    id: "auto",
+    label: "Auto",
+    hint: "Copies every track a browser can play and converts only the rest (AC3, DTS, TrueHD and similar) to AAC. Nothing else changes.",
+  },
+  {
+    id: "copy",
+    label: "Copy",
+    hint: "Leaves every audio track exactly as it is.",
+  },
+  {
+    id: "reencode",
+    label: "Re-encode",
+    hint: "Converts every track to AAC at the quality below. A track already AAC at or under that quality is copied, so audio is never made worse for nothing.",
+  },
+];
+
+const AUDIO_QUALITY_LABELS: Record<string, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+};
+
 // ── Panel ─────────────────────────────────────────────────────────────────────
 
 export function CompressEstimatePanel({
@@ -70,6 +95,9 @@ export function CompressEstimatePanel({
   resolutions,
   maxResolution,
   onMaxResolutionChange,
+  audioOptions,
+  audio,
+  onAudioChange,
   files,
   selectedCount,
   libraryTotalSize,
@@ -95,6 +123,9 @@ export function CompressEstimatePanel({
   resolutions: ResolutionPreset[];
   maxResolution: string;
   onMaxResolutionChange: (id: string) => void;
+  audioOptions: CompressAudioOptions | undefined;
+  audio: AudioPick;
+  onAudioChange: (a: AudioPick) => void;
   files: VideoFile[] | null;
   selectedCount: number;
   libraryTotalSize: number;
@@ -181,6 +212,7 @@ export function CompressEstimatePanel({
                   {selectedResolution && selectedResolution.id !== "original" && (
                     <> · max {selectedResolution.label}</>
                   )}
+                  {" · "}audio {AUDIO_MODE_OPTIONS.find((m) => m.id === audio.mode)?.label}
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
@@ -285,6 +317,56 @@ export function CompressEstimatePanel({
                     onChange={onMaxResolutionChange}
                     options={resolutions.map((r) => ({ id: r.id, label: r.label }))}
                   />
+                </div>
+
+                {/* Audio: applies to every audio track, each judged on its own */}
+                <div className="space-y-3 px-4 py-4">
+                  <div>
+                    <p className="text-xs font-medium text-foreground">Audio</p>
+                    <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                      Decided per track, so a file with two languages keeps both. Everything else in
+                      the file is kept as is.
+                    </p>
+                  </div>
+                  <RadioToggle
+                    value={audio.mode}
+                    onChange={(mode) => onAudioChange({ ...audio, mode })}
+                    options={AUDIO_MODE_OPTIONS}
+                  />
+                  {audio.mode !== "copy" && audioOptions && (
+                    <>
+                      <div className="space-y-2">
+                        <p className="text-2xs text-muted-foreground/60">
+                          Converted tracks become AAC at this quality: per stereo track, double for
+                          surround, and never above a track's own bitrate.
+                        </p>
+                        <RadioToggle
+                          value={audio.quality}
+                          onChange={(quality) => onAudioChange({ ...audio, quality })}
+                          options={audioOptions.qualities.map((q) => ({
+                            id: q.id,
+                            label: AUDIO_QUALITY_LABELS[q.id] ?? q.id,
+                            detail: `${q.kbps}k`,
+                          }))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-2xs text-muted-foreground/60">Surround tracks</p>
+                        <RadioToggle
+                          value={audio.stereo ? "stereo" : "keep"}
+                          onChange={(v) => onAudioChange({ ...audio, stereo: v === "stereo" })}
+                          options={[
+                            { id: "keep", label: "Keep channels" },
+                            {
+                              id: "stereo",
+                              label: "Fold to stereo",
+                              hint: "Smaller, and plays the same on any device. 5.1 and 7.1 tracks being converted become two channels.",
+                            },
+                          ]}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 

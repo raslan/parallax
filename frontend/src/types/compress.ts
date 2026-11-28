@@ -13,3 +13,10 @@ export interface ResolutionPreset {
   label: string;
   max_short_side: number | null;
 }
+
+export interface CompressAudioOptions {
+  modes: string[];
+  qualities: { id: string; kbps: number }[];
+  /** Codecs a browser plays: Auto copies these tracks and re-encodes the rest. */
+  web_safe_codecs: string[];
+}

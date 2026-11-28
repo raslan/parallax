@@ -50,6 +50,10 @@ function file(id: number, overrides: Partial<VideoFile> = {}): VideoFile {
     phash_frames: null,
     byte_hash: null,
     shared_audio: null,
+    container: null,
+    audio_tracks: null,
+    subtitle_tracks: null,
+    attachment_count: null,
     ...overrides,
   };
 }
