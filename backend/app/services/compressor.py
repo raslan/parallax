@@ -1,4 +1,5 @@
 import concurrent.futures as _cf
+import json
 import os
 import queue as _queue
 import shutil
@@ -6,6 +7,7 @@ import subprocess
 import tempfile
 import threading
 from collections.abc import Callable
+from typing import NamedTuple
 
 from app.database import SessionLocal
 from app.models.file import File
@@ -22,7 +24,7 @@ from app.services.common import (
 )
 from app.services.encoder import _get_encoders, family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
-from app.services.scanner import rescan_file
+from app.services.scanner import is_cover_art, rescan_file
 from app.services.stats import note_bytes
 
 _SOURCE_EFFICIENCY: dict[str, float] = {
@@ -52,6 +54,126 @@ _DEFAULT_CRF: dict[str, int] = {
 }
 
 _NEEDS_REMUX = {".webm", ".flv", ".avi", ".wmv"}
+
+# Containers that cannot hold what Matroska can: no attachments (fonts, cover files), no data
+# streams, and only text subtitles (stored as mov_text).
+_MP4_FAMILY = {".mp4", ".m4v", ".mov"}
+_MP4_TEXT_SUBS = {"subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "text"}
+
+
+def _probe_streams(path: str) -> list[dict] | None:
+    """Every stream of `path` as `{index, codec_type, codec_name, cover}`, or None when ffprobe
+    fails (the caller then plans without per-stream knowledge). `cover` marks a picture that
+    ffprobe lists as video (see `scanner.is_cover_art`)."""
+    try:
+        result = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=index,codec_type,codec_name,codec_tag_string:stream_tags=mimetype,title"
+                ":stream_disposition=attached_pic",
+                "-of",
+                "json",
+                path,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if result.returncode != 0:
+            return None
+        return [
+            {
+                "index": s.get("index"),
+                "codec_type": s.get("codec_type"),
+                "codec_name": s.get("codec_name"),
+                "cover": is_cover_art(s),
+                "titled": any(str(k).lower() == "title" for k in (s.get("tags") or {})),
+                "chapter_track": s.get("codec_type") == "data"
+                and s.get("codec_tag_string") == "text",
+            }
+            for s in json.loads(result.stdout).get("streams", [])
+        ]
+    except Exception:
+        return None
+
+
+class StreamPlan(NamedTuple):
+    map_args: list[str]
+    stream_args: list[str]  # per-stream args: mov_text for subtitles, attached_pic for a cover
+    video_ordinals: list[int]  # which output video streams are the picture, to be re-encoded
+    notes: list[str]  # what was converted or left out, for the job log
+
+
+def _plan_streams(out_ext: str, streams: list[dict] | None) -> StreamPlan:
+    """Which streams the output keeps and which of them get encoded.
+
+    Compress changes only what was picked, so every video, audio and subtitle stream and every
+    attachment is mapped, with chapters, metadata and dispositions riding along (`-map_metadata`,
+    `-map_chapters` in the command). Only the real picture is encoded: a cover picture is mapped
+    too but copied, and `video_ordinals` says which output video streams are the real ones.
+    Streams the target container cannot hold are not mapped, and each is named in `notes`.
+    """
+    mp4 = out_ext in _MP4_FAMILY
+    if streams is None:
+        maps = ["-map", "0:v", "-map", "0:a?"] + ([] if mp4 else ["-map", "0:s?", "-map", "0:t?"])
+        notes = ["subtitles and attachments left out: the file's streams could not be read"]
+        return StreamPlan(maps, [], [0], notes if mp4 else [])
+
+    maps: list[str] = []
+    notes: list[str] = []
+    stream_args: list[str] = []
+    ordinals: list[int] = []
+    videos = 0
+    titled = 0
+    mov_text = False
+    for s in streams:
+        kind, idx, codec = s["codec_type"], s["index"], s["codec_name"]
+        keep = True
+        if kind == "video" and s["cover"]:
+            if mp4:
+                # MP4 holds a cover only as an attached picture; a Matroska cover.jpg is not one.
+                stream_args += [f"-disposition:v:{videos}", "attached_pic"]
+        elif kind == "video":
+            ordinals.append(videos)
+        elif kind == "subtitle" and mp4:
+            if codec in _MP4_TEXT_SUBS:
+                mov_text = True
+                if codec != "mov_text":
+                    notes.append(
+                        f"subtitle stream {idx} ({codec}) converted to mov_text: styling is lost"
+                    )
+            else:
+                keep = False
+                notes.append(
+                    f"subtitle stream {idx} ({codec}) left out: {out_ext} cannot hold it"
+                    " (use .mkv to keep it)"
+                )
+        elif kind == "attachment" and mp4:
+            keep = False
+            notes.append(f"attachment stream {idx} left out: {out_ext} cannot hold it")
+        elif kind == "data" and s.get("chapter_track"):
+            # MP4's chapter track: the muxer writes a new one from `-map_chapters`, so copying
+            # this too would add another on every compress.
+            keep = False
+        elif kind == "data" and mp4:
+            pass  # camera telemetry (gpmd) and timecode tracks copy into MP4
+        elif kind not in ("video", "audio", "subtitle", "attachment"):
+            keep = False
+            notes.append(f"{kind} stream {idx} left out: {out_ext} cannot hold it")
+        if keep:
+            maps += ["-map", f"0:{idx}"]
+            videos += kind == "video"
+            titled += mp4 and kind in ("audio", "subtitle") and s.get("titled", False)
+    if titled:
+        # MP4 keeps a stream's language but has no field for its title ("English", "Commentary").
+        notes.append(f"{titled} track title(s) cannot be kept in {out_ext} (languages are kept)")
+    if mov_text:
+        stream_args += ["-c:s", "mov_text"]
+    return StreamPlan(maps, stream_args, ordinals or [0], notes)
+
 
 # Long-standing resolution-name convention: the number names the SHORT side in
 # landscape orientation (1080p = 1920x1080, height 1080 is the short side; 4K =
@@ -204,6 +326,9 @@ def _build_compress_cmd(
     reencode_audio: bool = False,
     gpu: GPUDevice | None = None,
     vf: str | None = None,
+    map_args: list[str] | None = None,
+    stream_args: list[str] | None = None,
+    video_ordinals: list[int] | None = None,
 ) -> list[str]:
     encoder = _resolve_encoder(codec)
 
@@ -231,15 +356,29 @@ def _build_compress_cmd(
     else:
         hwaccel_args = []
 
-    video_args = _encoder_args(encoder, codec, crf, speed, gpu)
+    # Only the real picture is encoded: the encoder, scale filter and tag are set per output video
+    # stream (`:K`), so a cover picture mapped beside it is copied through untouched. Splice
+    # shares `_encoder_args` and keeps its plain `-c:v`.
+    ordinals = video_ordinals or [0]
+    enc_args = _encoder_args(encoder, codec, crf, speed, gpu)
+    at = enc_args.index("-c:v")
+    video_args = [
+        *enc_args[:at],
+        *(a for k in ordinals for a in (f"-c:v:{k}", encoder)),
+        *enc_args[at + 2 :],
+    ]
 
     # MP4/M4V/MOV containers require the hvc1 tag to signal HEVC; without it
     # the muxer rejects the stream ("codec not currently supported in container").
     out_ext = os.path.splitext(output_path)[1].lower()
-    tag_args = ["-tag:v", "hvc1"] if is_hevc and out_ext in {".mp4", ".m4v", ".mov"} else []
+    tag_args = (
+        [a for k in ordinals for a in (f"-tag:v:{k}", "hvc1")]
+        if is_hevc and out_ext in _MP4_FAMILY
+        else []
+    )
 
     audio_args = ["-c:a", "aac", "-b:a", "192k"] if reencode_audio else ["-c:a", "copy"]
-    filter_args = ["-vf", vf] if vf else []
+    filter_args = [a for k in ordinals for a in (f"-filter:v:{k}", vf)] if vf else []
 
     return [
         "ffmpeg",
@@ -247,7 +386,15 @@ def _build_compress_cmd(
         *hwaccel_args,
         "-i",
         input_path,
+        *(map_args or ["-map", "0"]),
+        "-map_metadata",
+        "0",
+        "-map_chapters",
+        "0",
+        "-c",
+        "copy",
         *video_args,
+        *(stream_args or []),
         *filter_args,
         *tag_args,
         *audio_args,
@@ -268,6 +415,7 @@ def _compress_one(
     keep_original: bool = True,
     gpu: GPUDevice | None = None,
     max_resolution: int | None = None,
+    note_cb: Callable[[str, str], None] | None = None,
 ) -> tuple[bool, str | None, str | None]:
     """Compress one file in-place. Returns (success, error_msg, final_path).
 
@@ -293,6 +441,11 @@ def _compress_one(
         changing_container = False
     tmp = temp_sibling_path(src, out_ext, "compressing")
     dst = src if out_ext == ext.lower() else (base + out_ext)
+
+    plan = _plan_streams(out_ext, _probe_streams(src))
+    if note_cb:
+        for note in plan.notes:
+            note_cb("warning", note)
 
     duration = 0.0
     try:
@@ -357,6 +510,9 @@ def _compress_one(
                 reencode_audio=changing_container,
                 gpu=gpu,
                 vf=vf,
+                map_args=plan.map_args,
+                stream_args=plan.stream_args,
+                video_ordinals=plan.video_ordinals,
             ),
             stdout=subprocess.PIPE,
             stderr=err_fd,
@@ -536,6 +692,8 @@ def run_compress_job(
                 keep_original=keep_original,
                 gpu=gpu,
                 max_resolution=max_resolution,
+                # Only the first try reports what it left out; the retry would repeat it.
+                note_cb=lambda level, msg: log_q.put((level, f"{fname}: {msg}")),
             )
             if not ok and gpu is not None and is_hwaccel_failure(err or ""):
                 log_q.put(
