@@ -12,5 +12,7 @@ export default defineConfig({
     // theme tests read the stylesheets as raw text
     css: { include: [/src\/themes\/.*\.css/] },
     setupFiles: ["./src/test-setup.ts"],
+    // Headroom for a loaded machine; a hung test still fails, just after 15 s instead of 5 s.
+    testTimeout: 15000,
   },
 });

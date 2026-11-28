@@ -6,14 +6,8 @@ import { QueryError } from "@/components/QueryError";
 import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
 import { api, compressApi, qk, spliceApi } from "@/lib/api";
 import type { VideoFile } from "@/types/file";
-import {
-  ColHeader,
-  FileGridCard,
-  FileListRow,
-  applySortDir,
-  filterByFilename,
-  type SortDir,
-} from "@/components/FileSelectGrid";
+import { ColHeader, FileGridCard, FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { LibraryBar } from "@/components/LibraryBar";

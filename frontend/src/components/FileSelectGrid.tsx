@@ -1,22 +1,15 @@
 import type { ReactNode } from "react";
-import { Check, Play, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import { Check, Play, ArrowUpDown } from "lucide-react";
+import { SortDirIcon } from "@/components/SortDir";
 import { Card } from "@/components/ui/card";
-import { RowContextMenu, RowMoreMenu, buildRowActions, type RowAction } from "@/components/RowMenu";
+import { RowContextMenu, RowMoreMenu, type RowAction } from "@/components/RowMenu";
+import { buildRowActions } from "@/lib/rowActions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { cn } from "@/lib/utils";
 import { formatSize, formatDuration } from "@/lib/format";
 
 export type SortDir = "asc" | "desc";
-
-export function applySortDir<T>(arr: T[], dir: SortDir): T[] {
-  return dir === "desc" ? [...arr].reverse() : arr;
-}
-
-export function filterByFilename<T extends { filename: string }>(files: T[], search: string): T[] {
-  const q = search.trim().toLowerCase();
-  return q ? files.filter((f) => f.filename.toLowerCase().includes(q)) : files;
-}
 
 export function FileGridCard({
   file,
@@ -170,11 +163,7 @@ export function ColHeader<K extends string>({
     >
       {label}
       {active ? (
-        dir === "asc" ? (
-          <ArrowUp className="h-3 w-3" />
-        ) : (
-          <ArrowDown className="h-3 w-3" />
-        )
+        <SortDirIcon dir={dir} className="h-3 w-3" />
       ) : (
         <ArrowUpDown className="h-3 w-3 opacity-30" />
       )}

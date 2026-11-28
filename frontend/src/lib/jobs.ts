@@ -26,6 +26,8 @@ const TYPE_LABEL: Record<string, string> = {
   image_upscale: "Image Upscale",
   image_compress: "Image Compress",
   thumbnail_warm: "Generating thumbnails",
+  observatory_scan: "Observatory scan",
+  observatory_peaks: "Observatory waveforms",
   // Stat-only kind: files removed by Cleanup, duplicates or image delete (no queue job).
   delete: "Cleanup",
 };
@@ -37,7 +39,7 @@ export function jobLabel(type: string): string {
 
 const ACTIVE = new Set(["running", "pending"]);
 // Housekeeping that runs on its own after scans; a "finished" toast for it is noise.
-const SILENT_TYPES = new Set(["thumbnail_warm"]);
+const SILENT_TYPES = new Set(["thumbnail_warm", "observatory_peaks"]);
 
 /**
  * Jobs that went from running/pending (in `prev`) to completed in `jobs`. A job

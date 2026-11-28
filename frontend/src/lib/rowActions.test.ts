@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Trash2 } from "lucide-react";
-import { buildRowActions } from "./RowMenu";
+import { buildRowActions } from "./rowActions";
 
 describe("buildRowActions", () => {
   it("offers Play and Copy path, then page-specific actions in order", () => {

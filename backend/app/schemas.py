@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic.alias_generators import to_camel
 
 
 class DuplicateCriteriaRequest(BaseModel):
@@ -704,3 +705,214 @@ class ImageCompressStartResponse(BaseModel):
     skipped: list[ImageCompressSkipped] = Field(
         description="Images left out before the job started."
     )
+
+
+class ObsModel(BaseModel):
+    """Observatory bodies and results are camelCase on the wire (the app's own JSON)."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class ObsEntryOut(ObsModel):
+    rel_path: str = Field(description="Path from the Observatory folder, `/`-separated.")
+    name: str
+    kind: Literal["video", "image", "audio"]
+    size: int
+    mtime: float = Field(description="Seconds since the epoch.")
+    width: int | None = None
+    height: int | None = None
+    duration: float | None = None
+    orientation: int | None = None
+    taken_at: float | None = None
+    missing: bool = Field(description="The file is gone from disk; it keeps its favorite.")
+    favorite: bool
+    live_clip: str | None = Field(
+        default=None,
+        description="A Live Photo's clip (a path from the Observatory folder). Null when the "
+        "photo has none or has not been checked yet (see `liveChecked`).",
+    )
+    live_checked: bool = Field(
+        default=True,
+        description="False for a photo whose clip has not been looked for yet; ask "
+        "`POST /observatory/live-clips`.",
+    )
+
+
+class ObsLiveClipsBody(ObsModel):
+    paths: list[str] = Field(max_length=500, description="Photo paths (at most 500).")
+    root: int | None = Field(default=None, description="Which folder; the first when left out.")
+
+
+class ObsLiveClipsOut(ObsModel):
+    clips: dict[str, str | None] = Field(
+        description="Each requested path to its Live Photo clip's path, or null."
+    )
+
+
+class ObsSubtitleTrack(ObsModel):
+    lang: str = Field(description="Language code, or 'und' when the file name has none.")
+    label: str = Field(description="What a player shows, such as 'English (hearing impaired)'.")
+    hearing_impaired: bool
+    machine_made: bool = Field(description="Generated or machine-translated.")
+    url: str = Field(description="Where the track is served as WebVTT.")
+
+
+class ObsCounts(ObsModel):
+    video: int = 0
+    image: int = 0
+    audio: int = 0
+    folders: int = 0
+
+
+class ObsInside(ObsModel):
+    video: int = 0
+    image: int = 0
+    audio: int = 0
+
+
+class ObsFolderOut(ObsModel):
+    rel_path: str
+    name: str
+    alias: str | None = None
+    cover: str | None = Field(
+        default=None,
+        description="The picture the folder shows: the cover you chose, else the newest photo or "
+        "video anywhere inside it (by capture time, else modified time), or null when it has "
+        "none. Never a missing file or a paired Live clip.",
+    )
+    cover_picked: bool = Field(
+        default=False, description="True when `cover` is the one you chose, not the automatic one."
+    )
+    color: str | None = Field(
+        default=None,
+        description="The dominant colour of `cover` as #rrggbb, or null when not known yet or "
+        "the image cannot be read.",
+    )
+    counts: ObsCounts = Field(description="Direct children only.")
+    inside: ObsInside = Field(
+        default_factory=ObsInside,
+        description="Files at any depth inside, by kind (Live Photo clips not counted).",
+    )
+
+
+class ObsBreadcrumb(ObsModel):
+    rel_path: str
+    name: str
+
+
+class ObsFolderView(ObsModel):
+    folder: ObsFolderOut
+    breadcrumbs: list[ObsBreadcrumb]
+    subfolders: list[ObsFolderOut]
+    entries: list[ObsEntryOut]
+
+
+class ObsSearchResult(ObsModel):
+    folders: list[ObsFolderOut]
+    video: list[ObsEntryOut]
+    image: list[ObsEntryOut]
+    audio: list[ObsEntryOut]
+
+
+class ObsRootOut(ObsModel):
+    root: str | None = None
+    last_scan_at: str | None = None
+    last_scan_status: Literal["ok", "unavailable", "root_changed"] | None = None
+    scan_active: bool = False
+
+
+class ObsRootChanged(ObsRootOut):
+    job_id: int | None = Field(default=None, description="The scan this change started.")
+
+
+class ObsRootBody(ObsModel):
+    path: str
+    confirm: bool = Field(
+        default=False,
+        description="Acknowledge that the file list is rebuilt for a different folder.",
+    )
+
+
+class ObsScanStarted(ObsModel):
+    job_id: int
+
+
+_ROOT_FIELD = Field(
+    default=None, description="Which folder to use (its id); the first one when left out."
+)
+
+
+class ObsRootItem(ObsModel):
+    id: int
+    path: str
+    name: str
+    position: int
+    last_scan_at: str | None = None
+    last_scan_status: Literal["ok", "unavailable", "root_changed"] | None = None
+    scan_active: bool = False
+    audio_start: str | None = Field(
+        default=None, description="The folder the Audio page opens in; null for the library's top."
+    )
+    file_count: int = Field(default=0, description="Files listed in the library.")
+    favorites: int = Field(default=0, description="Favorites a removal could keep.")
+    names: int = Field(default=0, description="Folder names a removal could keep.")
+
+
+class ObsRootPatchBody(ObsModel):
+    audio_start: str | None = Field(
+        default=None,
+        description="A folder of this library; null or an empty string clears it.",
+    )
+
+
+class ObsCacheCleared(ObsModel):
+    removed: int = Field(description="How many cached files were deleted.")
+
+
+class ObsRootAddBody(ObsModel):
+    path: str
+    name: str | None = Field(default=None, max_length=120)
+
+
+class ObsRootAdded(ObsRootItem):
+    job_id: int = Field(description="The scan the new folder started.")
+
+
+class ObsRemovedRoot(ObsModel):
+    id: int
+    path: str
+    name: str
+    favorites: int = Field(description="Favorites kept for this removed library.")
+    names: int = Field(description="Folder names kept for this removed library.")
+
+
+class ObsRootsRemoved(ObsModel):
+    removed: int = Field(description="How many libraries were removed.")
+
+
+class ObsFavoriteBody(ObsModel):
+    path: str
+    on: bool
+    root: int | None = _ROOT_FIELD
+
+
+class ObsStreamBody(ObsModel):
+    path: str = Field(description="The video's path, relative to its folder.")
+    root: int | None = _ROOT_FIELD
+
+
+class ObsFavoriteOut(ObsModel):
+    rel_path: str
+    favorite: bool
+
+
+class ObsAliasBody(ObsModel):
+    folder: str
+    name: str | None = Field(default=None, max_length=120)
+    root: int | None = _ROOT_FIELD
+
+
+class ObsCoverBody(ObsModel):
+    folder: str
+    path: str | None = None
+    root: int | None = _ROOT_FIELD

@@ -1,0 +1,92 @@
+import { Suspense, useEffect, type CSSProperties } from "react";
+import { Outlet } from "react-router";
+import { PageSkeleton } from "@/components/Skeletons";
+import { useElementHeight } from "@/hooks/observatory/useElementHeight";
+import { useSearchModal } from "@/hooks/observatory/useSearchModal";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import type { AudioEngine } from "@/lib/audio/engine";
+import { cn } from "@/lib/utils";
+import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
+import { AudioDockContainer } from "./AudioDockContainer";
+import { AudioPlayerProvider } from "./AudioPlayerProvider";
+import { CurrentRootProvider } from "./CurrentRootProvider";
+import { ObservatoryBottomBar } from "./ObservatoryBottomBar";
+import { ObservatoryHeader } from "./ObservatoryHeader";
+import { SearchModalContainer } from "./SearchModalContainer";
+
+/** Observatory's own shell: a fixed header, the page, a slot for the dock, and a bottom bar below `md`. */
+export function ObservatoryLayout({ engine }: { engine?: AudioEngine }) {
+  return (
+    <CurrentRootProvider>
+      <AudioPlayerProvider engine={engine}>
+        <Shell />
+      </AudioPlayerProvider>
+    </CurrentRootProvider>
+  );
+}
+
+function Shell() {
+  const desktop = useMediaQuery("(min-width: 768px)");
+  // The dock's real height (0 while nothing is queued): the phone page pads itself by it.
+  const [dockHeight, dockRef] = useElementHeight();
+  const { open, openSearch, closeSearch } = useSearchModal();
+  const { rootId, notice } = useCurrentRoot();
+
+  useEffect(() => {
+    document.title = "Observatory · Parallax";
+  }, []);
+
+  return (
+    <div
+      className="ob-shell flex h-dvh flex-col overflow-hidden bg-background"
+      style={{ "--ob-dock-h": `${desktop ? 0 : dockHeight}px` } as CSSProperties}
+    >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-100 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+      >
+        Skip to content
+      </a>
+      <ObservatoryHeader onOpenSearch={openSearch} />
+      {notice && (
+        <p
+          role="status"
+          className="shrink-0 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground"
+        >
+          {notice}
+        </p>
+      )}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        // The phone bottom bar (and the dock above it) are fixed, so the page clears them itself.
+        className="flex-1 overflow-y-auto outline-hidden"
+        style={
+          desktop
+            ? undefined
+            : {
+                paddingBottom:
+                  "calc(var(--ob-bar-h) + var(--ob-dock-h) + env(safe-area-inset-bottom))",
+              }
+        }
+      >
+        <Suspense fallback={<PageSkeleton />}>
+          <Outlet />
+        </Suspense>
+      </main>
+      {/* Wide: in flow under the page. Phone: floats right above the fixed bottom bar (same height). */}
+      <div
+        ref={dockRef}
+        data-slot="observatory-dock"
+        className={cn(!desktop && "fixed inset-x-0 z-30")}
+        style={
+          !desktop ? { bottom: "calc(var(--ob-bar-h) + env(safe-area-inset-bottom))" } : undefined
+        }
+      >
+        <AudioDockContainer />
+      </div>
+      {!desktop && <ObservatoryBottomBar onOpenSearch={openSearch} />}
+      {open && rootId !== null && <SearchModalContainer rootId={rootId} onClose={closeSearch} />}
+    </div>
+  );
+}

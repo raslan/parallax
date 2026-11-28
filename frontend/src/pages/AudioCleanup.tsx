@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { Scissors, Loader2, Trash2, ArrowUp, ArrowDown } from "lucide-react";
+import { Scissors, Loader2, Trash2 } from "lucide-react";
+import { SortDirButton } from "@/components/SortDir";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/Skeletons";
@@ -34,7 +35,7 @@ import { audioCleanupFields } from "@/lib/audioCleanupFields";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { PageTitle } from "@/components/PageTitle";
 
 function CleanupColumns({ file }: { file: AudioFile }) {
@@ -262,17 +263,10 @@ export function AudioCleanup() {
                   ))}
                 </SelectContent>
               </Select>
-              <button
-                onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-                className="h-8 w-8 flex items-center justify-center rounded-md border border-input text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                title={sortDir === "asc" ? "Ascending" : "Descending"}
-              >
-                {sortDir === "asc" ? (
-                  <ArrowUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ArrowDown className="h-3.5 w-3.5" />
-                )}
-              </button>
+              <SortDirButton
+                dir={sortDir}
+                onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              />
             </div>
           </div>
           <SelectionBar

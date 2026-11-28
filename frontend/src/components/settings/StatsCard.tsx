@@ -3,7 +3,7 @@ import { BarChart3, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { qk, statsApi } from "@/lib/api";
 import { formatSize } from "@/lib/format";
 

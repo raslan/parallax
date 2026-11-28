@@ -13,11 +13,8 @@ import os
 import re
 import shutil
 import stat
-import subprocess
 import threading
-import time
 from collections import OrderedDict
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image
@@ -31,7 +28,8 @@ from app.services import (  # noqa: F401  (image_formats registers HEIC/HEIF wit
     scanner,
     stats,
 )
-from app.services.organize_sandbox import (
+from app.services.organize_scan import Counts
+from app.services.sandbox_common import (
     DeleteFailed,
     FolderNotEmpty,
     InvalidPath,
@@ -40,18 +38,20 @@ from app.services.organize_sandbox import (
     kind_of,
     resolve_inside,
 )
-from app.services.organize_scan import Counts
 from app.services.scanner import grab_frame
 from app.services.thumbnail_common import (
     IMAGE_THUMB_SEMAPHORE,
+    MAX_AGE,
+    MAX_BYTES,
     VIDEO_THUMB_SEMAPHORE,
+    SweepState,
+    evict,
     get_or_create,
+    start_sweep_if_due,
+    touch_if_stale,
 )
 
 THUMB_DIR = os.path.join(DATA_DIR, "organize-thumbnails")
-
-# Formats browsers play natively; anything else is served via /audio (mp3 transcode).
-NATIVE_AUDIO_EXTENSIONS = {".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac"}
 
 _LOCK_STRIPES = [threading.Lock() for _ in range(64)]
 
@@ -118,9 +118,6 @@ def _media_details(path: str, kind: str) -> dict | None:
     }
 
 
-_EXIF_ORIENTATION = 0x0112
-
-
 def _image_details(path: str) -> dict | None:
     """Displayed width/height + format from the image header only (no pixel decode).
 
@@ -133,11 +130,8 @@ def _image_details(path: str) -> dict | None:
     # DecompressionBombError (> 2x the limit) is caught below.
     try:
         with Image.open(path) as im:
-            width, height = im.size
+            width, height, _ = image_formats.displayed_size(im)
             fmt = im.format
-            with contextlib.suppress(Exception):
-                if im.getexif().get(_EXIF_ORIENTATION) in (5, 6, 7, 8):
-                    width, height = height, width
     except Exception:
         return None
     return {
@@ -577,7 +571,7 @@ def thumbnail_for(path: str) -> str | None:
             semaphore=IMAGE_THUMB_SEMAPHORE if kind == "image" else VIDEO_THUMB_SEMAPHORE,
             lock=lambda: _LOCK_STRIPES[int(key.hexdigest(), 16) % len(_LOCK_STRIPES)],
             failed_path=f"{out}.failed",
-            on_hit=_touch,
+            on_hit=touch_if_stale,
         )
     except OSError:  # e.g. the .failed marker could not be written: just no thumbnail
         return None
@@ -585,65 +579,20 @@ def thumbnail_for(path: str) -> str | None:
 
 # ── thumbnail cache eviction ─────────────────────────────────────────────────
 
-_MAX_THUMB_AGE = 30 * 86400  # unused (mtime untouched) this long -> evicted
-_MAX_THUMB_BYTES = 500 * 1024 * 1024
-_EVICT_INTERVAL = 6 * 3600  # lazy sweep at most this often
-_TOUCH_AFTER = 86400  # refresh a hit's mtime at most once a day
-_TMP_GRACE = 3600  # in-flight .tmp files younger than this are never evicted
 # Only our own cache entries: sha1.jpg, sha1.jpg.failed, sha1.<tid>.tmp.jpg
 _THUMB_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.jpg(\.failed)?")
-_evict_lock = threading.Lock()
-_last_evict = 0.0
-
-
-def _touch(path: str) -> None:
-    """Mark a cache hit as used so age eviction keeps it (throttled to one write a day)."""
-    with contextlib.suppress(OSError):
-        if time.time() - os.stat(path).st_mtime > _TOUCH_AFTER:
-            os.utime(path)
+_sweep = SweepState()
 
 
 def evict_thumbnails(
     directory: str | None = None,
     *,
-    max_age: float = _MAX_THUMB_AGE,
-    max_bytes: int = _MAX_THUMB_BYTES,
+    max_age: float = MAX_AGE,
+    max_bytes: int = MAX_BYTES,
     now: float | None = None,
 ) -> int:
-    """Delete cache entries older than ``max_age`` (by mtime), then the oldest until
-    the cache is under ``max_bytes``. Only regular files named like cache entries
-    directly inside ``directory`` (no recursion, no symlinks). Never raises.
-    Returns the number of entries removed."""
-    directory = directory or THUMB_DIR
-    now = time.time() if now is None else now
-    entries: list[tuple[float, int, str]] = []
-    try:
-        with os.scandir(directory) as it:
-            for e in it:
-                try:
-                    if not _THUMB_NAME.fullmatch(e.name) or not e.is_file(follow_symlinks=False):
-                        continue
-                    st = e.stat(follow_symlinks=False)
-                except OSError:
-                    continue
-                if ".tmp." in e.name and now - st.st_mtime < _TMP_GRACE:
-                    continue  # a generation still writing it; os.replace() would race
-                entries.append((st.st_mtime, st.st_size, e.path))
-    except OSError:
-        return 0
-    entries.sort()
-    total = sum(size for _, size, _ in entries)
-    removed = 0
-    for mtime, size, path in entries:
-        if now - mtime <= max_age and total <= max_bytes:
-            break  # sorted oldest first: everything after is newer and fits
-        try:
-            os.remove(path)
-        except OSError:
-            continue
-        removed += 1
-        total -= size
-    return removed
+    """Trim Organize's thumbnail cache by age and size (see ``thumbnail_common.evict``)."""
+    return evict(directory or THUMB_DIR, _THUMB_NAME, max_age=max_age, max_bytes=max_bytes, now=now)
 
 
 def clear_thumbnail_cache() -> int:
@@ -654,38 +603,7 @@ def clear_thumbnail_cache() -> int:
     return 0
 
 
-def _evict_quietly(directory: str) -> None:
-    with contextlib.suppress(Exception):
-        evict_thumbnails(directory)
-
-
 def maybe_evict_thumbnails(now: float | None = None) -> bool:
-    """Start a background eviction sweep unless one ran in the last ``_EVICT_INTERVAL``.
-    Never blocks the caller (called at startup and on thumbnail requests)."""
-    global _last_evict
-    now = time.time() if now is None else now
-    with _evict_lock:
-        if now - _last_evict < _EVICT_INTERVAL:
-            return False
-        _last_evict = now
-    threading.Thread(target=_evict_quietly, args=(THUMB_DIR,), daemon=True).start()
-    return True
-
-
-def stream_audio_mp3(path: str) -> Iterator[bytes]:
-    """Yield an on-the-fly mp3 transcode of ``path`` (ffmpeg stdout)."""
-    proc = subprocess.Popen(
-        ["ffmpeg", "-v", "error", "-i", path, "-vn", "-c:a", "libmp3lame", "-b:a", "192k"]
-        + ["-f", "mp3", "pipe:1"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        assert proc.stdout is not None
-        while chunk := proc.stdout.read(64 * 1024):
-            yield chunk
-    finally:
-        proc.kill()
-        proc.wait()
-        if proc.stdout:
-            proc.stdout.close()
+    """Start a background sweep unless one ran in the last ``EVICT_INTERVAL``. Never blocks
+    the caller (called on thumbnail requests)."""
+    return start_sweep_if_due(_sweep, THUMB_DIR, _THUMB_NAME, now=now)

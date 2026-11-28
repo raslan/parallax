@@ -11,7 +11,8 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { useTheme } from "@/components/ThemeProvider";
+import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
+import { useTheme } from "@/hooks/useTheme";
 import { THEME_META } from "@/themes/registry";
 import { SECTIONS, filterSectionItems, useSectionNav } from "./nav-config";
 
@@ -80,6 +81,13 @@ export function CommandPalette({
             <CommandItem value="Open Home overview" onSelect={() => run(() => navigate("/"))}>
               <House />
               Home
+            </CommandItem>
+            <CommandItem
+              value="Open Observatory"
+              onSelect={() => run(() => navigate("/observatory"))}
+            >
+              <ObservatoryMark size={16} />
+              Open Observatory
             </CommandItem>
             <CommandItem value="Open Jobs" onSelect={() => run(() => navigate("/jobs"))}>
               <Activity />

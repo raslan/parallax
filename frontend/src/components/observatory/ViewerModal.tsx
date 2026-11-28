@@ -1,0 +1,376 @@
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
+import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { FavoriteStar } from "@/components/observatory/FavoriteStar";
+import { Filmstrip } from "@/components/observatory/Filmstrip";
+import { LivePhoto, LiveToggle } from "@/components/observatory/LivePhoto";
+import { useLiveClip } from "@/hooks/observatory/useLiveClip";
+import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
+import { useVideoSource } from "@/hooks/useVideoSource";
+import { observatoryApi } from "@/lib/api";
+import { flipFrom } from "@/lib/flip";
+import { fileUrl } from "@/lib/observatoryMedia";
+import type { ObsEntry } from "@/types/observatory";
+
+// Video.js and its skin load on first open so they stay out of the main bundle.
+import { useSubtitleTracks } from "@/hooks/observatory/useSubtitleTracks";
+
+const VideoJsPlayer = lazy(() => import("@/components/VideoJsPlayer"));
+
+const OPEN_MS = 240;
+const CLOSE_MS = 180;
+const SWIPE_PX = 50;
+// The player owns these keys and drags (seek, volume); the viewer must not also navigate.
+// `[data-ob-player]` wraps the video player: Video.js 10's skin carries no `.video-js` class.
+const OWN_KEYS = "input, [role='slider'], video, [data-ob-player]";
+const OWN_TOUCH = "[role='slider'], input, [data-ob-player]";
+
+const spinner = (
+  <div className="flex justify-center py-24">
+    <Loader2 className="h-6 w-6 animate-spin text-white/70" aria-label="Loading" />
+  </div>
+);
+
+/**
+ * The grid tile of an entry, when it is mounted (a virtualised row may be off screen). The last
+ * match wins: a viewer opened from the search modal should return to the modal's tile, which
+ * comes after the page's own.
+ */
+function findTile(relPath: string): HTMLElement | null {
+  let found: HTMLElement | null = null;
+  for (const el of document.querySelectorAll<HTMLElement>("[data-ob-entry]")) {
+    if (el.dataset.obEntry === relPath) found = el;
+  }
+  return found;
+}
+
+/** A video's tallest size inside the viewer: the viewport less its title bar, counter and filmstrip. */
+const VIDEO_FIT = "[&_video]:max-h-[calc(100dvh-15rem)]";
+
+function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId: number }) {
+  // `useVideoSource` wants stable functions: these close over the root and change only with it.
+  const prepareFn = useCallback(
+    (path: string) => observatoryApi.streamPrepare(path, rootId),
+    [rootId],
+  );
+  const statusFn = useCallback(
+    (path: string) => observatoryApi.streamStatus(path, rootId),
+    [rootId],
+  );
+  const { status, hlsUrl } = useVideoSource({
+    path: entry.relPath,
+    streamUrl: fileUrl(entry.relPath, rootId),
+    prepareFn,
+    statusFn,
+  });
+  const tracks = useSubtitleTracks(entry.relPath, rootId);
+  if (status === "checking" || status === "running") return spinner;
+  return (
+    <div data-ob-player>
+      <Suspense fallback={spinner}>
+        <VideoJsPlayer
+          streamUrl={fileUrl(entry.relPath, rootId)}
+          hlsUrl={hlsUrl}
+          tracks={tracks}
+          videoClassName={VIDEO_FIT}
+        />
+      </Suspense>
+    </div>
+  );
+}
+
+/**
+ * Photos and videos in one full-screen viewer. Opens by growing out of the clicked thumbnail
+ * and closes back into it (a plain fade under reduced motion); Escape closes and focus returns
+ * to the thumbnail. Nothing here changes a file.
+ */
+export function ViewerModal(props: {
+  entries: ObsEntry[];
+  index: number;
+  onIndexChange: (index: number) => void;
+  onClose: () => void;
+  /** Adds the favorite star to the header. */
+  onToggleFavorite?: (entry: ObsEntry) => void;
+  /** The library the entries belong to. */
+  rootId: number;
+}) {
+  const entry = props.entries[props.index];
+  return entry ? <ViewerBody {...props} entry={entry} /> : null;
+}
+
+function ViewerBody({
+  entries,
+  index,
+  entry,
+  onIndexChange,
+  onClose,
+  onToggleFavorite,
+  rootId,
+}: {
+  entries: ObsEntry[];
+  index: number;
+  entry: ObsEntry;
+  onIndexChange: (index: number) => void;
+  onClose: () => void;
+  onToggleFavorite?: (entry: ObsEntry) => void;
+  rootId: number;
+}) {
+  const { claim, registerPause } = useMediaFocus();
+  const dialog = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const latest = useRef(entry.relPath);
+  const closing = useRef(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  // A press that starts on the backdrop: only a still click (not a drag or a swipe) closes.
+  const press = useRef<{ x: number; y: number } | null>(null);
+  // A swipe navigates; the click a browser may dispatch afterwards must not also close.
+  const suppressClick = useRef(false);
+  const titleId = useId();
+
+  useEffect(() => {
+    latest.current = entry.relPath;
+  }, [entry.relPath]);
+
+  // Capture the opener before the dialog takes focus; restore to the tile, else the opener,
+  // else any mounted tile, when the viewer goes away.
+  useLayoutEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (panel.current) {
+      flipFrom(findTile(latest.current)?.getBoundingClientRect() ?? null, panel.current, {
+        duration: OPEN_MS,
+      });
+    }
+    dialog.current?.focus({ preventScroll: true });
+    return () => {
+      const back =
+        findTile(latest.current) ??
+        (opener?.isConnected ? opener : null) ??
+        document.querySelector<HTMLElement>("[data-ob-entry]");
+      back?.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const clip = useLiveClip(entry, rootId);
+  const [livePlaying, setLivePlaying] = useState<string | null>(null);
+  const playing = clip !== null && livePlaying === entry.relPath;
+  const setPlaying = useCallback((on: boolean) => setLivePlaying(on ? latest.current : null), []);
+
+  useEffect(() => {
+    if (entry.kind === "video" || playing) claim("video");
+  }, [entry.kind, entry.relPath, playing, claim]);
+
+  useEffect(
+    () =>
+      registerPause("video", () =>
+        dialog.current?.querySelectorAll("video").forEach((v) => v.pause()),
+      ),
+    [registerPause],
+  );
+
+  const close = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    const anim = panel.current
+      ? flipFrom(findTile(latest.current)?.getBoundingClientRect() ?? null, panel.current, {
+          duration: CLOSE_MS,
+          reverse: true,
+        })
+      : null;
+    if (anim) anim.finished.then(onClose, onClose);
+    else onClose();
+  }, [onClose]);
+
+  const go = useCallback(
+    (to: number) => {
+      if (to >= 0 && to < entries.length) onIndexChange(to);
+    },
+    [entries.length, onIndexChange],
+  );
+
+  /**
+   * Close only on a genuine backdrop click: the target must be outside the media itself (the
+   * picture's own box, or a video's player box, so the letterbox around a portrait photo is
+   * backdrop), outside the chrome (title, counters, filmstrip) and outside every control; and
+   * the press must be a still click with no text selected, so a swipe or a drag that ends on
+   * the backdrop never closes it.
+   */
+  const onBackdropClick = useCallback(
+    (e: ReactMouseEvent<HTMLDivElement>) => {
+      if (suppressClick.current) {
+        suppressClick.current = false;
+        return;
+      }
+      const from = press.current;
+      press.current = null;
+      if (closing.current) return;
+      if (window.getSelection()?.toString()) return;
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      const media =
+        panel.current?.querySelectorAll<HTMLElement>("img, video, [data-ob-player]") ?? [];
+      if ([...media].some((m) => m.contains(target))) return;
+      if (
+        target.closest("[data-ob-chrome]") ||
+        target.closest("button, a, input, [role='slider'], [data-ob-player]")
+      ) {
+        return;
+      }
+      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) return;
+      close();
+    },
+    [close],
+  );
+
+  useFocusTrap(dialog, { onEscape: close });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Tab") return;
+      const t = e.target;
+      if (t instanceof HTMLElement && t.closest(OWN_KEYS)) return;
+      if (e.key === "ArrowLeft") go(index - 1);
+      else if (e.key === "ArrowRight") go(index + 1);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [close, go, index]);
+
+  const arrow =
+    "absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-opacity hover:bg-black/70 disabled:opacity-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring touch:opacity-100";
+
+  return (
+    <div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 outline-hidden"
+      onClick={onBackdropClick}
+      onMouseDown={(e) => {
+        press.current = { x: e.clientX, y: e.clientY };
+      }}
+      onTouchStart={(e) => {
+        const t = e.target;
+        const t0 = e.touches[0];
+        const own = t instanceof HTMLElement && t.closest(OWN_TOUCH);
+        if (e.touches.length === 1 && t0) press.current = { x: t0.clientX, y: t0.clientY };
+        touchStart.current =
+          e.touches.length === 1 && t0 && !own ? { x: t0.clientX, y: t0.clientY } : null;
+      }}
+      onTouchEnd={(e) => {
+        const from = touchStart.current;
+        touchStart.current = null;
+        const t0 = e.changedTouches[0];
+        if (!from || !t0) return;
+        const dx = t0.clientX - from.x;
+        const dy = t0.clientY - from.y;
+        if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+          // The click a browser may dispatch after this swipe must not also close the viewer.
+          suppressClick.current = true;
+          window.setTimeout(() => {
+            suppressClick.current = false;
+          }, 400);
+          go(index + (dx < 0 ? 1 : -1));
+        }
+      }}
+    >
+      <div data-ob-chrome className="flex shrink-0 items-center justify-between gap-4 px-4 py-3">
+        <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
+          {entry.name}
+        </p>
+        <div className="flex shrink-0 items-center gap-3">
+          {clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
+          {onToggleFavorite && (
+            <FavoriteStar
+              favorite={entry.favorite}
+              label={entry.name}
+              onToggle={() => onToggleFavorite(entry)}
+              className="text-white"
+            />
+          )}
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close viewer"
+            className="text-white/70 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
+      <div
+        data-ob-stage
+        className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-14"
+      >
+        <button
+          type="button"
+          aria-label="Previous"
+          disabled={index === 0}
+          onClick={() => go(index - 1)}
+          className={`${arrow} left-3`}
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <div
+          ref={panel}
+          className={
+            entry.kind === "video"
+              ? "w-full max-w-5xl"
+              : // A definite height: a content-sized wrapper makes the photo's max-height
+                // resolve to none, so a tall photo overflowed above the title bar.
+                "flex h-full w-full items-center justify-center"
+          }
+        >
+          {entry.kind === "video" ? (
+            <VideoStage key={entry.relPath} entry={entry} rootId={rootId} />
+          ) : clip ? (
+            <LivePhoto
+              key={entry.relPath}
+              entry={entry}
+              clip={clip}
+              rootId={rootId}
+              playing={playing}
+              onPlayingChange={setPlaying}
+            />
+          ) : (
+            <img
+              key={entry.relPath}
+              src={fileUrl(entry.relPath, rootId)}
+              alt={entry.name}
+              decoding="async"
+              className="max-h-full max-w-full object-contain"
+            />
+          )}
+        </div>
+        <button
+          type="button"
+          aria-label="Next"
+          disabled={index === entries.length - 1}
+          onClick={() => go(index + 1)}
+          className={`${arrow} right-3`}
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div data-ob-chrome className="shrink-0">
+        <p className="text-center text-xs text-white/70">
+          {index + 1} of {entries.length}
+        </p>
+        <Filmstrip entries={entries} index={index} rootId={rootId} onSelect={go} />
+      </div>
+    </div>
+  );
+}

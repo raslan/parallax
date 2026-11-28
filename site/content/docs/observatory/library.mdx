@@ -1,0 +1,76 @@
+---
+title: Library
+description: Browse your photos and videos by folder, give folders friendly names and covers, and open anything in a viewer.
+---
+
+Library is the photos and videos side of Observatory. It shows one folder at a time, starting at the top of the library you are in. With more than one library, the switcher in the top bar changes which one; see [Libraries and settings](/docs/observatory/libraries). Audio has its own page, and a folder that holds recordings offers a link straight to them.
+
+<Shot id="observatory/library/folders" />
+
+## The folder you are in
+
+At the top is the open folder as a wide cover, with its name, a short count of what it holds, and a trail of links to the folders above it. The trail and the browser's Back button both work. Opening a folder puts it in the address, so you can bookmark a place you come back to.
+
+Below the cover, each subfolder shows as a large picture card with its name and what it holds written over a darkened bottom edge. The picture is the folder's cover, and the open folder's wide cover at the top shows the same one. Cards wrap to fit the width, so the layout works the same on a phone and on a wide screen.
+
+<ThemedShot id="observatory/library/folder" />
+
+The pictures and videos that sit directly in the open folder fill the rest of the page, in rows that keep each picture's shape. Under each one is its file name, cut short if it is long. Rest the pointer on it to read the whole name.
+
+## Friendly folder names
+
+The folder's own name can be long, numbered or cryptic. You can give it a name of your own without touching the folder on disk.
+
+Open the folder, then click the three dots on its cover and choose **Rename**. Type the new name and save it. The editor says it plainly: this is a display name only, and files are not renamed. Everywhere Observatory shows that folder, including search, it uses your name. Clear the field to go back to the folder's own name.
+
+The same menu has **Reset name and cover**, which clears both at once.
+
+## Covers and colours
+
+Each folder has one cover, shown on its card and at the top when you open it. Until you pick one, Observatory uses the first picture in the folder, or the first video when there are no pictures. You can pick a different one.
+
+In the same three dots menu, choose **Choose cover**. Pick any photo or video directly in that folder. **Auto** clears your choice and returns to the automatic cover.
+
+The colour behind a folder's cover is taken from the picture the cover shows, so each folder gets a soft glow that belongs to it. When a folder has no picture to use, a plain tint stands in.
+
+## Photos, videos, sort and filters
+
+Above the files are these controls:
+
+- **All**, **Photos** and **Videos** decide which kinds you see. Library never shows audio. Picking **Photos** or **Videos** also hides the folders that hold none of that kind anywhere inside them.
+- **Filter by name** is a quick box: type part of a name and the files and the folder cards narrow as you type (a folder you renamed matches on its new name). Capital letters and accents do not matter. The small × (or Escape) clears it, and it empties by itself when you open another folder. It only looks at the open folder; to find a file anywhere, use [search](/docs/observatory/search-and-filters).
+- **Sort** orders by **Name**, **Extension**, **Size**, **Duration**, **Bitrate**, **Date** or **Date added**, the same choices as Parallax's file pages. Name and Extension start A to Z and the others start with the largest, longest or newest. The arrow button next to it reverses the order: a down arrow is ascending (A, the smallest or the oldest first, so the values grow as you read down) and an up arrow is descending, the same way Excel and Google Sheets draw it. Hover the button to see the order in words. Folder cards sort the same way, using everything inside each folder, at any depth: **Size** and **Duration** add it all up, **Bitrate** is that total size over that total length, and **Date** and **Date added** use the newest file inside. A folder with nothing to compare, such as a folder of photos when you sort by Duration, goes to the end, A to Z. **Date** uses the date the picture or video was taken and falls back to the file's own date. **Date added** is when Observatory first saw the file. **Bitrate** is the file's average, its size over its length. A photo has no length, so it stays at the end when you sort by Duration or Bitrate.
+- **Filters** opens the filter sheet, which is described in [Search and filters](/docs/observatory/search-and-filters). Its conditions (size, date, dimensions and so on) apply to files only, because a folder has no size or date of its own to test.
+- **Tile size** has four choices, **S**, **M**, **L** and **XL**. Larger sizes make the pictures taller and the folder cards wider, so fewer fit in a row, and the page grows wider too, with XL using the whole width. Observatory remembers the size on each device you use. Audio and search keep their own sizes.
+
+<Shot id="observatory/library/tile-size" />
+
+A folder that only holds subfolders shows the cards and no "empty" message. If a kind, the name box or a filter hides everything, the page says **Nothing matches**.
+
+## Opening a photo or video
+
+Click a picture or a video and it grows out of its tile into a full-screen viewer over a dark backdrop.
+
+<Shot id="observatory/library/open-viewer" />
+
+- Step through the folder with the **Previous** and **Next** arrows, the left and right arrow keys, or a swipe on a phone.
+- The filmstrip along the bottom shows the nearby pictures and videos. Click one to jump to it.
+- Click the dark space around the picture, press **Esc**, or use the close button to return to the grid.
+- A video plays with its own controls. Opening a video pauses anything playing in the Audio page, so only one thing plays at a time.
+- **Subtitles** beside a video show up under the **CC** button, found the same way Parallax finds them: a file with the video's name and `.srt` or `.vtt`, a language such as `name.en.srt`, or one in a folder below it (Observatory looks three levels down and skips hidden folders). Only `.srt` and `.vtt` files can play. `.ass`, `.ssa` and `.sub` files are ignored here, as they are in Parallax.
+
+<Shot id="observatory/library/viewer-photo" />
+
+<Shot id="observatory/library/viewer-video" />
+
+A star in the viewer works the same as the star on a tile. See [Favorites](/docs/observatory/favorites).
+
+## Live Photos
+
+An iPhone Live Photo is a picture with a short video saved beside it. Observatory spots the pair and puts a small **Live** badge on the tile. It never lists the short clip as a separate file and never touches either one.
+
+Open the picture and press and hold it to play the clip for as long as you hold. Or use the **Live** button in the viewer, which turns the clip on and keeps it playing until you press it again. Both play it with no sound. If your device or browser asks for reduced motion, the press and hold is turned off and the button is the way to play it.
+
+## Folders that also hold recordings
+
+A folder can mix pictures, videos and audio. Library shows the pictures and videos, and next to the counts on the cover it adds a link such as **12 recordings in Audio**. The link opens the same folder on the [Audio page](/docs/observatory/audio).

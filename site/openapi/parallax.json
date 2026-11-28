@@ -2874,6 +2874,1317 @@
         }
       }
     },
+    "/api/observatory/roots": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "Every Observatory folder",
+        "operationId": "read_roots_api_observatory_roots_get",
+        "parameters": [
+          {
+            "name": "removed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "List the removed libraries (with the favorites and names kept for each) instead of the live ones.",
+              "default": false,
+              "title": "Removed"
+            },
+            "description": "List the removed libraries (with the favorites and names kept for each) instead of the live ones."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ObsRootItem"
+                      }
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ObsRemovedRoot"
+                      }
+                    }
+                  ],
+                  "title": "Response Read Roots Api Observatory Roots Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["observatory"],
+        "summary": "Remove every Observatory library",
+        "description": "Removes each library exactly as removing it one by one does (best effort: one that fails\ndoes not stop the rest). Media files are never touched.",
+        "operationId": "remove_all_roots_api_observatory_roots_delete",
+        "parameters": [
+          {
+            "name": "keep",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean",
+              "description": "Keep the favorites and folder names (they come back if it is added again).",
+              "title": "Keep"
+            },
+            "description": "Keep the favorites and folder names (they come back if it is added again)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsRootsRemoved"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Add an Observatory folder",
+        "description": "Add another folder and scan it. A folder that is, holds or sits inside one already added\nis refused, since its files would be listed twice.",
+        "operationId": "add_root_route_api_observatory_roots_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsRootAddBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsRootAdded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/roots/{root_id}": {
+      "patch": {
+        "tags": ["observatory"],
+        "summary": "Change a library's settings",
+        "description": "Sets (or clears, with null or an empty string) the folder the Audio page opens in.",
+        "operationId": "patch_root_api_observatory_roots__root_id__patch",
+        "parameters": [
+          {
+            "name": "root_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Root Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsRootPatchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsRootItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["observatory"],
+        "summary": "Remove an Observatory library",
+        "description": "Removes the library from Observatory and deletes its thumbnails and MP3 copies; the\nmedia files are never touched.",
+        "operationId": "remove_root_route_api_observatory_roots__root_id__delete",
+        "parameters": [
+          {
+            "name": "root_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Root Id"
+            }
+          },
+          {
+            "name": "keep",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean",
+              "description": "Keep the favorites and folder names (they come back if it is added again).",
+              "title": "Keep"
+            },
+            "description": "Keep the favorites and folder names (they come back if it is added again)."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/cache/clear": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Clear the cached previews",
+        "description": "Deletes every library's thumbnails and MP3 copies (best effort); they are made again on\ndemand.",
+        "operationId": "clear_cache_api_observatory_cache_clear_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsCacheCleared"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/roots/{root_id}/restore": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Bring a library back",
+        "description": "Revives a removed library (its kept favorites and names return) and scans it.",
+        "operationId": "restore_root_route_api_observatory_roots__root_id__restore_post",
+        "parameters": [
+          {
+            "name": "root_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Root Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsRootAdded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/roots/{root_id}/data": {
+      "delete": {
+        "tags": ["observatory"],
+        "summary": "Forget a removed library's kept data",
+        "description": "Deletes the favorites and folder names kept for a removed library. A live library is\nrefused (409 `not_removed`).",
+        "operationId": "delete_removed_root_data_api_observatory_roots__root_id__data_delete",
+        "parameters": [
+          {
+            "name": "root_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Root Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/root": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "The chosen folder and its last scan",
+        "description": "The first folder (the one the app shows today).",
+        "operationId": "read_root_api_observatory_root_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsRootOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["observatory"],
+        "summary": "Choose the Observatory folder",
+        "description": "Choose the first folder to browse and scan it. A different folder rebuilds the file list\nbut keeps your favorites, names and covers; once any exist it needs `confirm`.",
+        "operationId": "write_root_api_observatory_root_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsRootBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsRootChanged"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/scan": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Rescan a folder",
+        "operationId": "start_scan_api_observatory_scan_post",
+        "parameters": [
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsScanStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/file": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "A file's bytes",
+        "description": "Serves a photo, video or audio file Observatory has listed, with Range support so a\nplayer can seek. Only listed media is served; anything else is refused. HEIC and HEIF\nphotos are sent as a JPEG copy, which browsers can show. Audio a browser cannot play (WMA,\nAIFF and the like) is sent as an MP3 copy, made on the first request.",
+        "operationId": "read_file_api_observatory_file_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The file's path, relative to its folder.",
+              "title": "Path"
+            },
+            "description": "The file's path, relative to its folder."
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/thumbnail": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "A small preview of a photo or video",
+        "description": "A WebP preview (a video's frame about a tenth in). A file that cannot be decoded gets a\nplain grey placeholder (not cached by the browser) and is not tried again for a day.",
+        "operationId": "read_thumbnail_api_observatory_thumbnail_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The file's path, relative to its folder.",
+              "title": "Path"
+            },
+            "description": "The file's path, relative to its folder."
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Longest edge: 240, 480 or 960.",
+              "default": 480,
+              "title": "Size"
+            },
+            "description": "Longest edge: 240, 480 or 960."
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/peaks": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "An audio file's waveform",
+        "description": "The waveform of a listed audio file. The first request starts a background job and\nanswers 202; once it is done the same request returns the stored peaks. A changed file is\ndrawn again.",
+        "operationId": "read_peaks_api_observatory_peaks_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The audio file's path, relative to its folder.",
+              "title": "Path"
+            },
+            "description": "The audio file's path, relative to its folder."
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exactly 1024 bytes, one 0 to 255 peak per slice of the file. A file that cannot be decoded gets 1024 zero bytes and `X-Peaks-Failed: 1`.",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "202": {
+            "description": "Being drawn; ask again after `Retry-After` seconds."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/stream/prepare": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Get a video ready to play",
+        "description": "Starts (or reports) the preparation a video may need before it plays smoothly. Same\nresponse as the player's own prepare call.",
+        "operationId": "stream_prepare_api_observatory_stream_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsStreamBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/stream/prepare-status": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "Check on a video being prepared",
+        "operationId": "stream_prepare_status_api_observatory_stream_prepare_status_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The video's path, relative to its folder.",
+              "title": "Path"
+            },
+            "description": "The video's path, relative to its folder."
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/live-clips": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Find the clips of Live Photos",
+        "description": "For each listed photo, the video clip that belongs to it (an iPhone Live Photo), or null.\nA clip is paired only when it is provable, and the files are only read. Clips are left out of\nthe folder views and search, since the photo plays them.",
+        "operationId": "live_clips_api_observatory_live_clips_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsLiveClipsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsLiveClipsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/subtitle-tracks": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "The subtitles beside a video",
+        "description": "The subtitle files that belong to a listed video, found on disk with the same rules\nParallax uses: the file name starts with the video's name, an optional language and\nlabels follow, in the video's folder or any folder below it. Files are only read.",
+        "operationId": "subtitle_tracks_api_observatory_subtitle_tracks_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The video's path, relative to its folder.",
+              "title": "Path"
+            },
+            "description": "The video's path, relative to its folder."
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObsSubtitleTrack"
+                  },
+                  "title": "Response Subtitle Tracks Api Observatory Subtitle Tracks Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/subtitle": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "One subtitle of a video, as WebVTT",
+        "description": "Only a subtitle that `GET /subtitle-tracks` lists for that video is served.",
+        "operationId": "read_subtitle_api_observatory_subtitle_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The video's path, relative to its folder.",
+              "title": "Path"
+            },
+            "description": "The video's path, relative to its folder."
+          },
+          {
+            "name": "sub",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The subtitle's path relative to the video's folder.",
+              "title": "Sub"
+            },
+            "description": "The subtitle's path relative to the video's folder."
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/folder": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "One folder: subfolders and files",
+        "description": "`dir` defaults to the key's natural direction: name and extension A to Z, everything else\nlargest, newest or longest first. A file with no value for the key stays last either way.\nFolders sort by name in that direction for `name` and `extension`, and stay A to Z for the\nother keys.",
+        "operationId": "read_folder_api_observatory_folder_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Path"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["video", "image", "audio"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["name", "extension", "size", "duration", "bitrate", "date", "added"],
+              "type": "string",
+              "default": "name",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["asc", "desc"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dir"
+            }
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsFolderView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/search": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "Search folders and files by name",
+        "description": "Searches one folder (the first unless `root` is given).",
+        "operationId": "search_api_observatory_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsSearchResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/favorites": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "Your favorites, newest first",
+        "operationId": "read_favorites_api_observatory_favorites_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["video", "image", "audio"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObsEntryOut"
+                  },
+                  "title": "Response Read Favorites Api Observatory Favorites Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["observatory"],
+        "summary": "Star or unstar a file",
+        "operationId": "write_favorite_api_observatory_favorites_put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsFavoriteBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsFavoriteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/favorites/folders": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "The folders that hold your favorites",
+        "operationId": "read_favorite_folders_api_observatory_favorites_folders_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["video", "image", "audio"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObsFolderOut"
+                  },
+                  "title": "Response Read Favorite Folders Api Observatory Favorites Folders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/aliases": {
+      "put": {
+        "tags": ["observatory"],
+        "summary": "Give a folder a display name",
+        "description": "Only the name Observatory shows; the folder on disk is never renamed. Blank clears it.",
+        "operationId": "write_alias_api_observatory_aliases_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsAliasBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsFolderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/observatory/covers": {
+      "put": {
+        "tags": ["observatory"],
+        "summary": "Choose a folder's cover",
+        "description": "Pick a photo or video from the folder or beneath it; a null path goes back to automatic.",
+        "operationId": "write_cover_api_observatory_covers_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsCoverBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsFolderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audio-originals": {
       "get": {
         "tags": ["audio-originals"],
@@ -10610,6 +11921,917 @@
         ],
         "title": "NvidiaPackage"
       },
+      "ObsAliasBody": {
+        "properties": {
+          "folder": {
+            "type": "string",
+            "title": "Folder"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "root": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root",
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        },
+        "type": "object",
+        "required": ["folder"],
+        "title": "ObsAliasBody"
+      },
+      "ObsBreadcrumb": {
+        "properties": {
+          "relPath": {
+            "type": "string",
+            "title": "Relpath"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": ["relPath", "name"],
+        "title": "ObsBreadcrumb"
+      },
+      "ObsCacheCleared": {
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "title": "Removed",
+            "description": "How many cached files were deleted."
+          }
+        },
+        "type": "object",
+        "required": ["removed"],
+        "title": "ObsCacheCleared"
+      },
+      "ObsCounts": {
+        "properties": {
+          "video": {
+            "type": "integer",
+            "title": "Video",
+            "default": 0
+          },
+          "image": {
+            "type": "integer",
+            "title": "Image",
+            "default": 0
+          },
+          "audio": {
+            "type": "integer",
+            "title": "Audio",
+            "default": 0
+          },
+          "folders": {
+            "type": "integer",
+            "title": "Folders",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "ObsCounts"
+      },
+      "ObsCoverBody": {
+        "properties": {
+          "folder": {
+            "type": "string",
+            "title": "Folder"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "root": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root",
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        },
+        "type": "object",
+        "required": ["folder"],
+        "title": "ObsCoverBody"
+      },
+      "ObsEntryOut": {
+        "properties": {
+          "relPath": {
+            "type": "string",
+            "title": "Relpath",
+            "description": "Path from the Observatory folder, `/`-separated."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["video", "image", "audio"],
+            "title": "Kind"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "mtime": {
+            "type": "number",
+            "title": "Mtime",
+            "description": "Seconds since the epoch."
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "orientation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orientation"
+          },
+          "takenAt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takenat"
+          },
+          "missing": {
+            "type": "boolean",
+            "title": "Missing",
+            "description": "The file is gone from disk; it keeps its favorite."
+          },
+          "favorite": {
+            "type": "boolean",
+            "title": "Favorite"
+          },
+          "liveClip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liveclip",
+            "description": "A Live Photo's clip (a path from the Observatory folder). Null when the photo has none or has not been checked yet (see `liveChecked`)."
+          },
+          "liveChecked": {
+            "type": "boolean",
+            "title": "Livechecked",
+            "description": "False for a photo whose clip has not been looked for yet; ask `POST /observatory/live-clips`.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": ["relPath", "name", "kind", "size", "mtime", "missing", "favorite"],
+        "title": "ObsEntryOut"
+      },
+      "ObsFavoriteBody": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "root": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root",
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        },
+        "type": "object",
+        "required": ["path", "on"],
+        "title": "ObsFavoriteBody"
+      },
+      "ObsFavoriteOut": {
+        "properties": {
+          "relPath": {
+            "type": "string",
+            "title": "Relpath"
+          },
+          "favorite": {
+            "type": "boolean",
+            "title": "Favorite"
+          }
+        },
+        "type": "object",
+        "required": ["relPath", "favorite"],
+        "title": "ObsFavoriteOut"
+      },
+      "ObsFolderOut": {
+        "properties": {
+          "relPath": {
+            "type": "string",
+            "title": "Relpath"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "alias": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover",
+            "description": "The picture the folder shows: the cover you chose, else the newest photo or video anywhere inside it (by capture time, else modified time), or null when it has none. Never a missing file or a paired Live clip."
+          },
+          "coverPicked": {
+            "type": "boolean",
+            "title": "Coverpicked",
+            "description": "True when `cover` is the one you chose, not the automatic one.",
+            "default": false
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color",
+            "description": "The dominant colour of `cover` as #rrggbb, or null when not known yet or the image cannot be read."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ObsCounts",
+            "description": "Direct children only."
+          },
+          "inside": {
+            "$ref": "#/components/schemas/ObsInside",
+            "description": "Files at any depth inside, by kind (Live Photo clips not counted)."
+          }
+        },
+        "type": "object",
+        "required": ["relPath", "name", "counts"],
+        "title": "ObsFolderOut"
+      },
+      "ObsFolderView": {
+        "properties": {
+          "folder": {
+            "$ref": "#/components/schemas/ObsFolderOut"
+          },
+          "breadcrumbs": {
+            "items": {
+              "$ref": "#/components/schemas/ObsBreadcrumb"
+            },
+            "type": "array",
+            "title": "Breadcrumbs"
+          },
+          "subfolders": {
+            "items": {
+              "$ref": "#/components/schemas/ObsFolderOut"
+            },
+            "type": "array",
+            "title": "Subfolders"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ObsEntryOut"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": ["folder", "breadcrumbs", "subfolders", "entries"],
+        "title": "ObsFolderView"
+      },
+      "ObsInside": {
+        "properties": {
+          "video": {
+            "type": "integer",
+            "title": "Video",
+            "default": 0
+          },
+          "image": {
+            "type": "integer",
+            "title": "Image",
+            "default": 0
+          },
+          "audio": {
+            "type": "integer",
+            "title": "Audio",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "ObsInside"
+      },
+      "ObsLiveClipsBody": {
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Paths",
+            "description": "Photo paths (at most 500)."
+          },
+          "root": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root",
+            "description": "Which folder; the first when left out."
+          }
+        },
+        "type": "object",
+        "required": ["paths"],
+        "title": "ObsLiveClipsBody"
+      },
+      "ObsLiveClipsOut": {
+        "properties": {
+          "clips": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Clips",
+            "description": "Each requested path to its Live Photo clip's path, or null."
+          }
+        },
+        "type": "object",
+        "required": ["clips"],
+        "title": "ObsLiveClipsOut"
+      },
+      "ObsRemovedRoot": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "favorites": {
+            "type": "integer",
+            "title": "Favorites",
+            "description": "Favorites kept for this removed library."
+          },
+          "names": {
+            "type": "integer",
+            "title": "Names",
+            "description": "Folder names kept for this removed library."
+          }
+        },
+        "type": "object",
+        "required": ["id", "path", "name", "favorites", "names"],
+        "title": "ObsRemovedRoot"
+      },
+      "ObsRootAddBody": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": ["path"],
+        "title": "ObsRootAddBody"
+      },
+      "ObsRootAdded": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "lastScanAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanat"
+          },
+          "lastScanStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["ok", "unavailable", "root_changed"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanstatus"
+          },
+          "scanActive": {
+            "type": "boolean",
+            "title": "Scanactive",
+            "default": false
+          },
+          "audioStart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiostart",
+            "description": "The folder the Audio page opens in; null for the library's top."
+          },
+          "fileCount": {
+            "type": "integer",
+            "title": "Filecount",
+            "description": "Files listed in the library.",
+            "default": 0
+          },
+          "favorites": {
+            "type": "integer",
+            "title": "Favorites",
+            "description": "Favorites a removal could keep.",
+            "default": 0
+          },
+          "names": {
+            "type": "integer",
+            "title": "Names",
+            "description": "Folder names a removal could keep.",
+            "default": 0
+          },
+          "jobId": {
+            "type": "integer",
+            "title": "Jobid",
+            "description": "The scan the new folder started."
+          }
+        },
+        "type": "object",
+        "required": ["id", "path", "name", "position", "jobId"],
+        "title": "ObsRootAdded"
+      },
+      "ObsRootBody": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "description": "Acknowledge that the file list is rebuilt for a different folder.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["path"],
+        "title": "ObsRootBody"
+      },
+      "ObsRootChanged": {
+        "properties": {
+          "root": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root"
+          },
+          "lastScanAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanat"
+          },
+          "lastScanStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["ok", "unavailable", "root_changed"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanstatus"
+          },
+          "scanActive": {
+            "type": "boolean",
+            "title": "Scanactive",
+            "default": false
+          },
+          "jobId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jobid",
+            "description": "The scan this change started."
+          }
+        },
+        "type": "object",
+        "title": "ObsRootChanged"
+      },
+      "ObsRootItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "lastScanAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanat"
+          },
+          "lastScanStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["ok", "unavailable", "root_changed"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanstatus"
+          },
+          "scanActive": {
+            "type": "boolean",
+            "title": "Scanactive",
+            "default": false
+          },
+          "audioStart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiostart",
+            "description": "The folder the Audio page opens in; null for the library's top."
+          },
+          "fileCount": {
+            "type": "integer",
+            "title": "Filecount",
+            "description": "Files listed in the library.",
+            "default": 0
+          },
+          "favorites": {
+            "type": "integer",
+            "title": "Favorites",
+            "description": "Favorites a removal could keep.",
+            "default": 0
+          },
+          "names": {
+            "type": "integer",
+            "title": "Names",
+            "description": "Folder names a removal could keep.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": ["id", "path", "name", "position"],
+        "title": "ObsRootItem"
+      },
+      "ObsRootOut": {
+        "properties": {
+          "root": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root"
+          },
+          "lastScanAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanat"
+          },
+          "lastScanStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["ok", "unavailable", "root_changed"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastscanstatus"
+          },
+          "scanActive": {
+            "type": "boolean",
+            "title": "Scanactive",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ObsRootOut"
+      },
+      "ObsRootPatchBody": {
+        "properties": {
+          "audioStart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiostart",
+            "description": "A folder of this library; null or an empty string clears it."
+          }
+        },
+        "type": "object",
+        "title": "ObsRootPatchBody"
+      },
+      "ObsRootsRemoved": {
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "title": "Removed",
+            "description": "How many libraries were removed."
+          }
+        },
+        "type": "object",
+        "required": ["removed"],
+        "title": "ObsRootsRemoved"
+      },
+      "ObsScanStarted": {
+        "properties": {
+          "jobId": {
+            "type": "integer",
+            "title": "Jobid"
+          }
+        },
+        "type": "object",
+        "required": ["jobId"],
+        "title": "ObsScanStarted"
+      },
+      "ObsSearchResult": {
+        "properties": {
+          "folders": {
+            "items": {
+              "$ref": "#/components/schemas/ObsFolderOut"
+            },
+            "type": "array",
+            "title": "Folders"
+          },
+          "video": {
+            "items": {
+              "$ref": "#/components/schemas/ObsEntryOut"
+            },
+            "type": "array",
+            "title": "Video"
+          },
+          "image": {
+            "items": {
+              "$ref": "#/components/schemas/ObsEntryOut"
+            },
+            "type": "array",
+            "title": "Image"
+          },
+          "audio": {
+            "items": {
+              "$ref": "#/components/schemas/ObsEntryOut"
+            },
+            "type": "array",
+            "title": "Audio"
+          }
+        },
+        "type": "object",
+        "required": ["folders", "video", "image", "audio"],
+        "title": "ObsSearchResult"
+      },
+      "ObsStreamBody": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "The video's path, relative to its folder."
+          },
+          "root": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root",
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        },
+        "type": "object",
+        "required": ["path"],
+        "title": "ObsStreamBody"
+      },
+      "ObsSubtitleTrack": {
+        "properties": {
+          "lang": {
+            "type": "string",
+            "title": "Lang",
+            "description": "Language code, or 'und' when the file name has none."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What a player shows, such as 'English (hearing impaired)'."
+          },
+          "hearingImpaired": {
+            "type": "boolean",
+            "title": "Hearingimpaired"
+          },
+          "machineMade": {
+            "type": "boolean",
+            "title": "Machinemade",
+            "description": "Generated or machine-translated."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Where the track is served as WebVTT."
+          }
+        },
+        "type": "object",
+        "required": ["lang", "label", "hearingImpaired", "machineMade", "url"],
+        "title": "ObsSubtitleTrack"
+      },
       "OrganizeCounts": {
         "properties": {
           "files": {
@@ -13498,6 +15720,10 @@
     {
       "name": "organize",
       "description": "Browse any folder and move, rename or delete what is in it."
+    },
+    {
+      "name": "observatory",
+      "description": "Browse a chosen folder as a library: folders, favorites, names and covers."
     },
     {
       "name": "downloads",

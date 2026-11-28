@@ -78,6 +78,38 @@
      `motion-safe:`, so nothing moves when the visitor asks for less motion. */
   --animate-star-fall: star-fall var(--fall, 90s) linear infinite;
   --animate-twinkle: twinkle 5s ease-in-out infinite;
+  /* Observatory vocabulary (shell tokens below). Orbit and glow are ambient: slow, low amplitude. */
+  --animate-ob-orbit: ob-orbit 24s linear infinite;
+  --animate-ob-rise: ob-rise 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --animate-ob-ring: ob-ring 2.2s ease-out forwards;
+
+  @keyframes ob-orbit {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes ob-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes ob-ring {
+    0%,
+    55% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 
   @keyframes fade-in {
     from {
@@ -145,6 +177,27 @@
   }
 }
 
+/* Cover-aware halos. Utilities, not tokens on `.ob-shell`: a custom property that reads
+   `--ob-cover` is resolved once on the shell, so it would never see the `--ob-cover` an element
+   sets from its data; a property declared here resolves on the element itself. Cover (hero) and
+   small (the favorite folder tiles in the page flow). */
+@utility ob-glow-cover {
+  box-shadow: 0 12px 34px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 22%, transparent);
+}
+@utility ob-glow-cover-sm {
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 25%, transparent);
+}
+/* Hover lift for a tile. A transition, not an animation: an `animation` on :hover replaces the
+   enter animation (`animate-ob-rise`) on the same element, so moving the pointer off restarted
+   the enter from opacity 0 and the tile flashed out. A transition leaves it alone. */
+@utility ob-lift {
+  transition: transform 150ms ease-out;
+  &:hover,
+  &:focus-visible {
+    transform: translateY(-2px) scale(1.02);
+  }
+}
+
 /* Staggered enter for a list of `animate-*` items: set `--stagger` to the item's
    index (inline style) and the delay steps 28ms per item, capped at the 14th.
    `backwards` holds the first keyframe during the delay so nothing flashes. */
@@ -168,6 +221,24 @@
      rendering — without this, Windows paints <select>/<option> with the OS light
      theme regardless of our CSS */
   color-scheme: dark;
+}
+
+/* Observatory's shell root. Re-scaling --radius makes the shadcn primitives inside it rounder
+   without editing them; small controls keep their smaller step (--radius-md/-sm derive from it).
+   Colours come from --px-* tokens (no hex here; observatory-tokens.test.ts enforces it).
+   --ob-cover is set per element from data (a cover colour), falling back to the accent. */
+.ob-shell {
+  --radius: 1rem;
+  --ob-radius-card: 1rem;
+  --ob-radius-pill: 999px;
+  /* Phone bottom bar height (without the safe-area inset): the bar, the dock's offset and the
+     page's bottom padding derive from it. --ob-dock-h (the dock's measured px height) is written
+     on the shell root by ObservatoryLayout, never fixed here. */
+  --ob-bar-h: 3.5rem;
+  /* Darkens the bottom of a thumbnail so text over it stays readable. */
+  --ob-scrim: linear-gradient(0deg, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0) 60%);
+  /* Elevation: a short, soft coloured halo, not a page-wide glow. */
+  --ob-glow: 0 8px 28px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 20%, transparent);
 }
 
 @layer base {
@@ -237,4 +308,10 @@
   ::-webkit-scrollbar-corner {
     background: transparent;
   }
+}
+
+/* The players cap a video's height so a tall one fits the page (VideoJsPlayer). Fullscreen has the
+   whole screen, so the cap must not apply there or the video stays small inside it. */
+:is(:fullscreen, :-webkit-full-screen) video {
+  max-height: none !important;
 }

@@ -14,7 +14,7 @@ import logging
 import os
 
 from app.services import fs_watcher
-from app.services.organize_sandbox import kind_of
+from app.services.sandbox_common import kind_of
 
 logger = logging.getLogger(__name__)
 

@@ -20,7 +20,7 @@ import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
 import { LIVE_QUIET_MS, ignoreLiveStream } from "@/lib/duplicateCriteria";
 import { keeperFirst, pickImageKeep } from "@/lib/pickKeep";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { PageTitle } from "@/components/PageTitle";
 
 function ImageCard({

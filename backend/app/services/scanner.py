@@ -105,8 +105,11 @@ def generate_thumbnail(file_path: str, file_id: int, duration: float | None = No
     return grab_frame(file_path, out_path, duration)
 
 
-def grab_frame(file_path: str, out_path: str, duration: float | None = None) -> bool:
-    """ffmpeg a 320px-wide frame at 10% into the video to ``out_path``. DB-id free."""
+def grab_frame(
+    file_path: str, out_path: str, duration: float | None = None, width: int = 320
+) -> bool:
+    """ffmpeg a ``width``-px-wide (default 320) frame at 10% into the video to ``out_path``.
+    DB-id free."""
     try:
         if duration is None:
             data = probe_file(file_path)
@@ -132,7 +135,7 @@ def grab_frame(file_path: str, out_path: str, duration: float | None = None) -> 
                 "-vframes",
                 "1",
                 "-vf",
-                "scale=320:-1",
+                f"scale={width}:-1",
                 "-q:v",
                 "5",
                 out_path,

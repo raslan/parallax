@@ -13,7 +13,7 @@ import stat
 from concurrent.futures import ThreadPoolExecutor
 
 from app.services.exiftool_run import arg, run
-from app.services.organize_sandbox import is_hidden, kind_of
+from app.services.sandbox_common import is_hidden, kind_of
 
 TAG_FIELDS: tuple[str, ...] = (
     "title",

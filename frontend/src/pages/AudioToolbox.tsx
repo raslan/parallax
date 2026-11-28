@@ -7,13 +7,8 @@ import { ToolbarSearch } from "@/components/DataToolbar";
 import { api, audioFilesApi, audioLibrariesApi, audioToolboxApi, qk } from "@/lib/api";
 import type { AudioToolboxStartBody } from "@/lib/api/audioToolbox";
 import type { AudioFile } from "@/types/audio";
-import {
-  FileListRow,
-  filterByFilename,
-  ColHeader,
-  applySortDir,
-  type SortDir,
-} from "@/components/FileSelectGrid";
+import { FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
+import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";

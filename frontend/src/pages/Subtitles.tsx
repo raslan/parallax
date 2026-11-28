@@ -10,7 +10,7 @@ import {
   TITLE_FILE_SORTS,
   type TitleFileSort,
 } from "@/lib/subtitleGroups";
-import { filterByFilename } from "@/components/FileSelectGrid";
+import { filterByFilename } from "@/lib/fileGrid";
 import type { ViewMode } from "@/components/DataToolbar";
 import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";

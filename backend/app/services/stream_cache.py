@@ -43,6 +43,11 @@ _TERMINATE_GRACE_SECONDS = 3
 # else (AC3/DTS/TrueHD etc, common in movie rips) plays with no audio.
 _WEB_SAFE_AUDIO_CODECS = {"aac", "mp3", "opus", "vorbis", "flac"}
 
+# ffprobe `format_name` values (the container read from the bytes) a browser can open as-is.
+# Anything else (MPEG-TS, AVI, FLV, ASF...) goes through the HLS path even with web-safe audio,
+# because the file's extension (often `.mp4`) is what the browser is told.
+_BROWSER_CONTAINERS = {"mov,mp4,m4a,3gp,3g2,mj2", "matroska,webm", "ogg"}
+
 _SID_RE = re.compile(r"[0-9a-f]{8}")
 _SEGMENT_RE = re.compile(r"seg_(\d{5})\.m4s")
 _MASTER = "master.m3u8"
@@ -68,8 +73,11 @@ _state: dict = {
 }
 
 
-def _probe_codecs(video_path: str) -> tuple[str | None, str | None]:
-    """(video codec, audio codec) of the first stream of each kind; None where absent."""
+def _probe_codecs(video_path: str) -> tuple[str | None, str | None, str | None]:
+    """(video codec, audio codec, container) of the first stream of each kind; None where absent.
+
+    The container is ffprobe's `format_name` read from the bytes, not the file extension: a
+    transport stream saved as `.mp4` is `mpegts`."""
     try:
         result = subprocess.run(
             [
@@ -79,20 +87,21 @@ def _probe_codecs(video_path: str) -> tuple[str | None, str | None]:
                 "-print_format",
                 "json",
                 "-show_entries",
-                "stream=codec_type,codec_name",
+                "stream=codec_type,codec_name:format=format_name",
                 video_path,
             ],
             capture_output=True,
             text=True,
             timeout=30,
         )
-        streams = json.loads(result.stdout).get("streams") or []
+        probed = json.loads(result.stdout)
     except Exception:
-        return None, None
+        return None, None, None
     found: dict[str, str] = {}
-    for s in streams:
+    for s in probed.get("streams") or []:
         found.setdefault(s.get("codec_type"), s.get("codec_name"))
-    return found.get("video"), found.get("audio")
+    container = (probed.get("format") or {}).get("format_name")
+    return found.get("video"), found.get("audio"), container
 
 
 def _session_dir(sid: str) -> str:
@@ -361,7 +370,9 @@ def needs_prepare(video_path: str) -> dict:
             _state["touched"] = time.time()
             return _status_locked()
 
-    _, audio = _probe_codecs(video_path)
+    _, audio, container = _probe_codecs(video_path)
+    if container is not None and container not in _BROWSER_CONTAINERS:
+        return dict(_NOT_STARTED)
     if audio is None or audio in _WEB_SAFE_AUDIO_CODECS:
         return dict(_DIRECT)
     return dict(_NOT_STARTED)
@@ -374,7 +385,7 @@ def start_prepare(video_path: str) -> dict:
     if status["status"] != "not_started":
         return status
 
-    video, _ = _probe_codecs(video_path)
+    video, _, _ = _probe_codecs(video_path)
     with _lock:
         # Re-check inside the lock in case another request just started it.
         if _state["path"] == video_path and _state["status"] in ("planning", "ready"):

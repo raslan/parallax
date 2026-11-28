@@ -5,6 +5,7 @@ AVIF needs nothing: Pillow 13 reads it natively. Every module that opens a user'
 image imports this one, so a new `Image.open` call site is covered by importing it.
 """
 
+import contextlib
 import io
 import os
 import threading
@@ -19,6 +20,23 @@ AVIF_EXTENSION = ".avif"
 
 # A 48 MP picture is ~150 MB decoded; two at a time bounds what a burst of viewer requests can hold.
 _render_slots = threading.BoundedSemaphore(2)
+
+
+_EXIF_ORIENTATION = 0x0112
+_SWAPPED_ORIENTATIONS = {5, 6, 7, 8}  # rotated 90 or 270 degrees: width and height trade places
+
+
+def displayed_size(img: Image.Image) -> tuple[int, int, int | None]:
+    """(width, height, EXIF orientation) of an open image as a viewer shows it, from the header
+    alone (no pixel decode). Orientation is None when absent or unreadable."""
+    width, height = img.size
+    orientation = None
+    with contextlib.suppress(Exception):
+        value = img.getexif().get(_EXIF_ORIENTATION)
+        orientation = value if isinstance(value, int) else None
+    if orientation in _SWAPPED_ORIENTATIONS:
+        width, height = height, width
+    return width, height, orientation
 
 
 def is_heif(path: str) -> bool:

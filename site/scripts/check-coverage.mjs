@@ -50,7 +50,16 @@ function walk(dir, filter = () => true) {
  *  which the app reads to show its "Documentation" link, so the two cannot disagree. Routes outside the nav (Home, Jobs,
  *  Settings) are listed there too. */
 const ROUTE_DOCS = JSON.parse(read(path.join(repo, "frontend/src/lib/docsRoutes.json"))).routes;
-const NON_NAV_ROUTES = ["/", "/jobs", "/settings", "/login", "/setup"];
+const NON_NAV_ROUTES = [
+  "/",
+  "/jobs",
+  "/settings",
+  "/login",
+  "/setup",
+  "/observatory",
+  "/observatory/audio",
+  "/observatory/settings",
+];
 
 /** The only places the two download tools may be named (all kept out of crawlers by robots.txt). Each entry is a
  *  URL path prefix and the source files that produce it. */
@@ -100,15 +109,26 @@ for (const [route, page] of Object.entries(ROUTE_DOCS)) {
 // 2. Docs pages <-> shots
 
 const manifest = JSON.parse(read(path.join(site, "lib/media-manifest.json")));
+// Plain <Shot> ids and <ThemedShot> ids are tracked apart: only a ThemedShot renders the other
+// theme takes, so a plain <Shot> of a base id must not hide an unused variant.
 const usedShots = new Set();
+const themedShots = new Set();
 const mdxFiles = walk(docsDir, (f) => f.endsWith(".mdx"));
 const pagesWithShots = new Set();
 for (const file of mdxFiles) {
-  for (const m of read(file).matchAll(/<Shot\s+id="([^"]+)"/g)) {
-    usedShots.add(m[1]);
-    pagesWithShots.add(path.relative(docsDir, file).replace(/\.mdx$/, ""));
-    if (!manifest[m[1]])
-      fail(`${rel(file)}: <Shot id="${m[1]}" /> is not in lib/media-manifest.json`);
+  const source = read(file);
+  for (const [pattern, set] of [
+    [/<Shot\s+id="([^"]+)"/g, usedShots],
+    [/<ThemedShot\s+id="([^"]+)"/g, themedShots],
+  ]) {
+    for (const m of source.matchAll(pattern)) {
+      set.add(m[1]);
+      pagesWithShots.add(path.relative(docsDir, file).replace(/\.mdx$/, ""));
+      if (!manifest[m[1]])
+        fail(
+          `${rel(file)}: <${set === themedShots ? "ThemedShot" : "Shot"} id="${m[1]}" /> is not in lib/media-manifest.json`,
+        );
+    }
   }
 }
 for (const [id, entry] of Object.entries(manifest)) {
@@ -117,7 +137,14 @@ for (const [id, entry] of Object.entries(manifest)) {
       fail(`manifest ${id}: public/media/${entry[key]} is missing`);
     }
   }
-  if (!usedShots.has(id) && !id.startsWith("landing/"))
+  // A ThemedShot renders every take of its base id, so a theme variant counts as used only when
+  // its base is named by a ThemedShot. A plain <Shot id="base"> leaves the variants unused (and
+  // warned), which is what we want. Landing shots are checked for their theme takes separately.
+  const covered =
+    usedShots.has(id) ||
+    themedShots.has(id) ||
+    (entry.baseId !== undefined && themedShots.has(entry.baseId));
+  if (!covered && !id.startsWith("landing/"))
     warn(`shot ${id} is in the manifest but no page uses it`);
 }
 // Landing shots are filmed once per theme on the colour strip: each one needs a take for every theme, or that
@@ -146,13 +173,23 @@ for (const base of landingBases) {
   const listed = new Set([...featuresSource.matchAll(/href: "(\/docs\/[^"]+)"/g)].map((m) => m[1]));
   const userFacing = mdxFiles
     .map((f) => path.relative(docsDir, f).replace(/\.mdx$/, ""))
-    .filter((p) => /^(features|general-concepts|tools)\//.test(p) && p !== "tools/index");
+    .filter(
+      (p) => /^(features|general-concepts|tools|observatory)\//.test(p) && p !== "tools/index",
+    );
   for (const p of userFacing) {
-    if (!listed.has(`/docs/${p}`))
+    // A section's index page is listed as its directory (`observatory/index` -> `/docs/observatory`).
+    const href = `/docs/${p.replace(/\/index$/, "")}`;
+    if (!listed.has(href))
       fail(`docs page ${p} is not in lib/features.ts, so the docs home page does not list it`);
   }
   const existing = new Set(
-    mdxFiles.map((f) => `/docs/${path.relative(docsDir, f).replace(/\.mdx$/, "")}`),
+    mdxFiles.map(
+      (f) =>
+        `/docs/${path
+          .relative(docsDir, f)
+          .replace(/\.mdx$/, "")
+          .replace(/\/index$/, "")}`,
+    ),
   );
   for (const href of listed) {
     if (!existing.has(href)) fail(`lib/features.ts links to ${href}, which is not a docs page`);

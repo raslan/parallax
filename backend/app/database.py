@@ -1,27 +1,14 @@
 import os
 
-from sqlalchemy import create_engine, text
-from sqlalchemy import event as _sa_event
+from sqlalchemy import text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+from app.services.sqlite_common import make_sqlite_engine
 
 DATA_DIR = os.environ.get("DATA_DIR", "/app/data")
 os.makedirs(DATA_DIR, exist_ok=True)
 
-DATABASE_URL = f"sqlite:///{DATA_DIR}/transcoder.db"
-
-engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False},
-)
-
-
-@_sa_event.listens_for(engine, "connect")
-def _set_sqlite_pragma(dbapi_conn, _record):
-    cursor = dbapi_conn.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.execute("PRAGMA journal_mode=WAL")
-    cursor.execute("PRAGMA busy_timeout=30000")
-    cursor.close()
+engine = make_sqlite_engine(f"{DATA_DIR}/transcoder.db")
 
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

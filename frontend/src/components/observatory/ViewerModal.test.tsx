@@ -1,0 +1,295 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { useEffect, useState } from "react";
+import type { ObsEntry } from "@/types/observatory";
+
+vi.mock("@/components/VideoJsPlayer", () => ({
+  // The real skin's own elements carry no `.video-js` class, so a control is just a nested node.
+  default: () => (
+    <div data-testid="player" tabIndex={0}>
+      <span data-testid="player-control" />
+    </div>
+  ),
+}));
+
+// These tests are about navigation and focus, not Live Photos (LivePhoto.test.tsx covers those).
+vi.mock("@/hooks/observatory/useLiveClip", () => ({ useLiveClip: () => null }));
+vi.mock("@/hooks/observatory/useSubtitleTracks", () => ({ useSubtitleTracks: () => [] }));
+
+import { ViewerModal } from "./ViewerModal";
+import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
+
+const mk = (relPath: string, kind: ObsEntry["kind"]): ObsEntry => ({
+  relPath,
+  name: relPath,
+  kind,
+  size: 1,
+  mtime: 1,
+  width: 100,
+  height: 100,
+  duration: kind === "video" ? 5 : null,
+  orientation: null,
+  takenAt: null,
+  missing: false,
+  favorite: false,
+});
+
+const entries = [mk("a.jpg", "image"), mk("b.mp4", "video"), mk("c.jpg", "image")];
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = () => {};
+});
+afterEach(cleanup);
+
+function Harness({ start }: { start: number }) {
+  const [index, setIndex] = useState<number | null>(start);
+  return (
+    <>
+      {entries.map((e) => (
+        <button key={e.relPath} data-ob-entry={e.relPath}>
+          thumb {e.relPath}
+        </button>
+      ))}
+      {index !== null && (
+        <ViewerModal
+          rootId={1}
+          entries={entries}
+          index={index}
+          onIndexChange={setIndex}
+          onClose={() => setIndex(null)}
+        />
+      )}
+    </>
+  );
+}
+
+describe("ViewerModal", () => {
+  it("shows the position and steps through photos and videos together", async () => {
+    render(<Harness start={1} />);
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+    expect(await screen.findByTestId("player")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("3 of 3")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "c.jpg" })).toBeTruthy();
+  });
+
+  it("keeps a photo inside the stage so it cannot cover the title bar", () => {
+    render(<Harness start={2} />);
+    const img = screen.getByRole("img", { name: "c.jpg" });
+    // The stage needs a definite height, or the photo's max-height resolves to none and a tall
+    // photo grows past it, drawing over the title bar (and the close button) above.
+    const stage = img.parentElement!;
+    expect(stage.className).toContain("h-full");
+    expect(stage.className).toContain("w-full");
+    expect(img.className).toContain("max-h-full");
+  });
+
+  it("next from the last video lands on a photo", () => {
+    render(<Harness start={1} />);
+    fireEvent.keyDown(document, { key: "ArrowRight" });
+    expect(screen.getByText("3 of 3")).toBeTruthy();
+    expect(screen.queryByTestId("player")).toBeNull();
+  });
+
+  it("arrow keys stop at the ends", () => {
+    render(<Harness start={0} />);
+    fireEvent.keyDown(document, { key: "ArrowLeft" });
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Previous" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it("Escape closes and returns focus to the thumbnail", async () => {
+    render(<Harness start={2} />);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "thumb c.jpg" }));
+  });
+
+  it("opening a video claims video focus (pausing audio)", async () => {
+    const pause = vi.fn();
+    function Probe() {
+      const { registerPause } = useMediaFocus();
+      useEffect(() => registerPause("audio", pause), [registerPause]);
+      return null;
+    }
+    render(
+      <>
+        <Probe />
+        <Harness start={1} />
+      </>,
+    );
+    await waitFor(() => expect(pause).toHaveBeenCalled());
+  });
+
+  const touch = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] });
+  const end = (x: number, y: number) => ({ changedTouches: [{ clientX: x, clientY: y }] });
+
+  it("a horizontal swipe on the stage navigates; a mostly vertical one does not", () => {
+    render(<Harness start={0} />);
+    const dialog = screen.getByRole("dialog");
+    fireEvent.touchStart(dialog, touch(200, 100));
+    fireEvent.touchEnd(dialog, end(200, 300));
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    fireEvent.touchStart(dialog, touch(200, 100));
+    fireEvent.touchEnd(dialog, end(80, 200));
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    fireEvent.touchStart(dialog, touch(200, 100));
+    fireEvent.touchEnd(dialog, end(80, 110));
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+  });
+
+  it("a swipe that starts inside the player does not navigate", async () => {
+    render(<Harness start={1} />);
+    const player = await screen.findByTestId("player");
+    fireEvent.touchStart(player, touch(200, 100));
+    fireEvent.touchEnd(player, end(80, 100));
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+  });
+
+  it("arrow keys inside the player seek, they do not change entry", async () => {
+    render(<Harness start={1} />);
+    const player = await screen.findByTestId("player");
+    fireEvent.keyDown(player, { key: "ArrowRight" });
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+  });
+
+  it("Tab from the last focusable wraps to the first", () => {
+    render(<Harness start={1} />);
+    const items = [
+      ...screen.getByRole("dialog").querySelectorAll<HTMLElement>("button:not(:disabled)"),
+    ];
+    const last = items[items.length - 1]!;
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0]!, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("close restores focus to the captured opener when the tile is gone", async () => {
+    function Gone() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>opener</button>
+          {open && (
+            <ViewerModal
+              rootId={1}
+              entries={entries}
+              index={0}
+              onIndexChange={() => {}}
+              onClose={() => setOpen(false)}
+            />
+          )}
+        </>
+      );
+    }
+    render(<Gone />);
+    const opener = screen.getByRole("button", { name: "opener" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("windows the filmstrip for a large folder", () => {
+    const big = Array.from({ length: 7000 }, (_, i) => mk(`p${i}.jpg`, "image"));
+    render(
+      <ViewerModal
+        rootId={1}
+        entries={big}
+        index={3500}
+        onIndexChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText("3501 of 7000")).toBeTruthy();
+    expect(screen.getAllByTestId("filmstrip-thumb").length).toBeLessThan(60);
+  });
+
+  it("shows each filmstrip item's name under its thumbnail, truncated with the full title", () => {
+    render(<Harness start={1} />);
+    const thumb = screen.getAllByTestId("filmstrip-thumb")[0]!;
+    const name = within(thumb).getByTitle("a.jpg");
+    expect(name.textContent).toBe("a.jpg");
+    expect(name.className).toContain("truncate");
+  });
+
+  describe("closing from the backdrop", () => {
+    const stage = () => screen.getByRole("dialog").querySelector<HTMLElement>("[data-ob-stage]")!;
+
+    it("a click on the backdrop closes the viewer", async () => {
+      render(<Harness start={2} />);
+      fireEvent.mouseDown(stage(), { clientX: 4, clientY: 4 });
+      fireEvent.click(stage(), { clientX: 4, clientY: 4 });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("a click inside the media box does not close it", () => {
+      render(<Harness start={2} />);
+      fireEvent.click(screen.getByRole("img", { name: "c.jpg" }));
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("a click beside a portrait photo (the letterbox) closes it", async () => {
+      render(<Harness start={2} />);
+      // The stage centres the photo; the space around it is backdrop, not media.
+      const beside = screen.getByRole("img", { name: "c.jpg" }).parentElement!;
+      fireEvent.mouseDown(beside, { clientX: 4, clientY: 4 });
+      fireEvent.click(beside, { clientX: 4, clientY: 4 });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("clicks on the video player's own controls do not close it", async () => {
+      render(<Harness start={1} />);
+      const player = await screen.findByTestId("player");
+      fireEvent.mouseDown(player, { clientX: 4, clientY: 4 });
+      fireEvent.click(player, { clientX: 4, clientY: 4 });
+      const control = screen.getByTestId("player-control");
+      fireEvent.mouseDown(control, { clientX: 4, clientY: 4 });
+      fireEvent.click(control, { clientX: 4, clientY: 4 });
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("clicks on the title and the filmstrip do not close it", () => {
+      render(<Harness start={1} />);
+      fireEvent.click(screen.getByText("2 of 3"));
+      fireEvent.click(screen.getAllByTestId("filmstrip-thumb")[0]!);
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("a swipe that ends on the backdrop does not also close it", () => {
+      render(<Harness start={0} />);
+      const dialog = screen.getByRole("dialog");
+      fireEvent.touchStart(dialog, touch(200, 100));
+      fireEvent.touchEnd(dialog, end(80, 110));
+      fireEvent.click(stage(), { clientX: 80, clientY: 110 });
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("a drag that ends on the backdrop does not close it", () => {
+      render(<Harness start={2} />);
+      fireEvent.mouseDown(stage(), { clientX: 100, clientY: 100 });
+      fireEvent.click(stage(), { clientX: 100, clientY: 300 });
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("does not close while text is selected", () => {
+      const selection = vi.spyOn(window, "getSelection").mockReturnValue({
+        toString: () => "selected text",
+      } as Selection);
+      try {
+        render(<Harness start={2} />);
+        fireEvent.mouseDown(stage(), { clientX: 4, clientY: 4 });
+        fireEvent.click(stage(), { clientX: 4, clientY: 4 });
+        expect(screen.getByRole("dialog")).toBeTruthy();
+      } finally {
+        selection.mockRestore();
+      }
+    });
+  });
+});

@@ -1,5 +1,11 @@
 // Global stubs for the jsdom test environment. Node-env tests ignore this (no window).
 if (typeof window !== "undefined") {
+  // Testing Library's default 1 s wait for findBy*/waitFor is shorter than a typing debounce plus
+  // a mocked query takes on a loaded machine (the full suite runs ~180 files in parallel), which
+  // made correct tests fail now and then. A passing test never waits longer than it needs to.
+  const { configure } = await import("@testing-library/react");
+  configure({ asyncUtilTimeout: 5000 });
+
   if (!("matchMedia" in window)) {
     // Minimal stub — auto-animate only reads `.matches` for prefers-reduced-motion.
     Object.defineProperty(window, "matchMedia", {
@@ -18,6 +24,16 @@ if (typeof window !== "undefined") {
       }),
     });
   }
+}
+
+if (typeof HTMLMediaElement !== "undefined") {
+  // jsdom does not implement media playback and logs "Not implemented" for each call; tests that
+  // care about playback use a fake element (lib/audio/testFakes.ts).
+  Object.assign(HTMLMediaElement.prototype, {
+    play: () => Promise.resolve(),
+    pause() {},
+    load() {},
+  });
 }
 
 if (!("EventSource" in globalThis)) {

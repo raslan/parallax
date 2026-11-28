@@ -7,10 +7,12 @@ import { api } from "@/lib/api";
 interface DirPickerProps {
   onSelect: (path: string) => void;
   onClose: () => void;
+  /** Where to start browsing; `/media` when omitted. */
+  initialPath?: string;
 }
 
-export function DirPicker({ onSelect, onClose }: DirPickerProps) {
-  const [currentPath, setCurrentPath] = useState("/media");
+export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPickerProps) {
+  const [currentPath, setCurrentPath] = useState(initialPath);
   const [dirs, setDirs] = useState<string[]>([]);
   const [parent, setParent] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -37,7 +39,9 @@ export function DirPicker({ onSelect, onClose }: DirPickerProps) {
   useEffect(() => {
     // Browse is async and calls setState in callback
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    browse("/media");
+    browse(initialPath);
+    // Browses once on mount; a later `initialPath` change must not reset the user's place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleManualGo = () => {

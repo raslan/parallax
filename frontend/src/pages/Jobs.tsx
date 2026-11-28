@@ -41,7 +41,13 @@ const STATUS_ICON: Record<string, React.ReactNode> = {
 };
 
 // Job types whose `current_file` is shown bare (a scan's file is just a name).
-const BARE_FILE_TYPES = new Set(["scan", "audio_scan", "image_scan", "subtitle_search"]);
+const BARE_FILE_TYPES = new Set([
+  "scan",
+  "audio_scan",
+  "image_scan",
+  "subtitle_search",
+  "observatory_scan",
+]);
 
 // Verb shown before `current_file`; anything unlisted reads "Processing".
 const FILE_VERB: Record<string, string> = {
@@ -60,6 +66,8 @@ const FILE_VERB: Record<string, string> = {
   image_compress: "Compressing",
   subtitle_translate: "Translating",
   subtitle_generate: "Transcribing",
+  observatory_scan: "Scanning",
+  observatory_peaks: "Analysing",
 };
 
 function JobProgress({ value }: { value: number }) {

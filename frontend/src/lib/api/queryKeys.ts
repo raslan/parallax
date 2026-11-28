@@ -10,6 +10,7 @@
  */
 
 import type { ImageCompressFormat } from "@/types/imageCompress";
+import type { ObsFolderOptions } from "@/types/observatory";
 
 export const qk = {
   // ── auth (who is signed in; drives AuthGate) ──
@@ -175,4 +176,27 @@ export const qk = {
   identifyEpisodes: (tmdbId: number) => ["identify", "episodes", tmdbId] as const,
   identifySeason: (tmdbId: number, season: number) =>
     ["identify", "episodes", tmdbId, season] as const,
+
+  // ── observatory ──
+  observatory: {
+    all: () => ["observatory"] as const,
+    roots: () => ["observatory", "roots"] as const,
+    removedRoots: () => ["observatory", "removedRoots"] as const,
+    // The root id is the LAST element of each key (null or undefined while no library is chosen yet), so the kind
+    // stays at index 1 and the path at index 2, which the favorite patching relies on.
+    folder: (path?: string, opts?: ObsFolderOptions, rootId?: number | null) =>
+      path === undefined
+        ? (["observatory", "folder"] as const)
+        : (["observatory", "folder", path, opts ?? {}, rootId] as const),
+    search: (q: string, rootId?: number | null) => ["observatory", "search", q, rootId] as const,
+    favorites: (rootId?: number | null) => ["observatory", "favorites", rootId] as const,
+    favoriteFolders: (rootId?: number | null) =>
+      ["observatory", "favoriteFolders", rootId] as const,
+    peaks: (relPath: string, rootId?: number | null) =>
+      ["observatory", "peaks", relPath, rootId] as const,
+    liveClip: (relPath: string, rootId?: number | null) =>
+      ["observatory", "liveClip", relPath, rootId] as const,
+    subtitles: (relPath: string, rootId?: number | null) =>
+      ["observatory", "subtitles", relPath, rootId] as const,
+  },
 } as const;

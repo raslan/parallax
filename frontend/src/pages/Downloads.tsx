@@ -112,19 +112,21 @@ export function Downloads() {
 
   // Persist impersonate + extra args as they change (survives a page refresh)
   useEffect(() => {
-    const sub = optsForm.watch((v) => {
-      const put = (k: string, val: string | undefined) =>
-        val ? sessionStorage.setItem(k, val) : sessionStorage.removeItem(k);
-      put("dl_impersonate", v.impersonate);
-      put("dl_extra_args", v.extraArgs);
-      put("dl_referer_mode", v.refererMode);
-      put("dl_referer", v.referer);
-      put(
-        "dl_throttled_rate",
-        v.throttledRateValue ? `${v.throttledRateValue}${v.throttledRateUnit}` : "",
-      );
+    return optsForm.subscribe({
+      formState: { values: true },
+      callback: ({ values: v }) => {
+        const put = (k: string, val: string | undefined) =>
+          val ? sessionStorage.setItem(k, val) : sessionStorage.removeItem(k);
+        put("dl_impersonate", v.impersonate);
+        put("dl_extra_args", v.extraArgs);
+        put("dl_referer_mode", v.refererMode);
+        put("dl_referer", v.referer);
+        put(
+          "dl_throttled_rate",
+          v.throttledRateValue ? `${v.throttledRateValue}${v.throttledRateUnit}` : "",
+        );
+      },
     });
-    return () => sub.unsubscribe();
   }, [optsForm]);
 
   // Load default output dir from settings (one-time seed of the form field)

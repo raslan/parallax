@@ -32,6 +32,8 @@ from app.api.images import router as images_router
 from app.api.jobs import router as jobs_router
 from app.api.libraries import router as libraries_router
 from app.api.models import router as models_router
+from app.api.observatory import OBSERVATORY_ERRORS, observatory_error_handler
+from app.api.observatory import router as observatory_router
 from app.api.organize import router as organize_router
 from app.api.organize import sandbox_error_handler
 from app.api.originals import router as originals_router
@@ -50,11 +52,12 @@ from app.api.toolbox import router as toolbox_router
 from app.auth import AuthMiddleware, auth_enabled, install_openapi_security
 from app.config import GALLERY_DL_DIR
 from app.database import SessionLocal, init_db
+from app.observatory_db import init_observatory_db
 from app.queue import start_worker
 from app.services import gpu_accel
 from app.services.auth import AuthError
 from app.services.encoder import detect_encoder
-from app.services.organize_sandbox import SandboxError
+from app.services.sandbox_common import SandboxError
 from app.services.subtitle_files import SubtitleFileError
 
 logging.basicConfig(
@@ -195,6 +198,26 @@ def _reap_orphaned_jobs():
         db.close()
 
 
+def _sweep_observatory_cache():
+    """In the background: delete Observatory cache files that belong to no live library (the old
+    flat layout, a removed library's leftovers). Skipped when the library list cannot be read,
+    so a failure never wipes a live library's cache."""
+
+    def run():
+        from app.observatory_db import ObsSession
+        from app.services import observatory_cache
+        from app.services.observatory_roots import list_roots
+
+        try:
+            with ObsSession() as db:
+                active = {r.id for r in list_roots(db)}
+            observatory_cache.sweep_strays(active)
+        except Exception:
+            logging.getLogger(__name__).exception("Observatory cache sweep skipped")
+
+    threading.Thread(target=run, daemon=True, name="observatory-cache-sweep").start()
+
+
 def _migrate_video_columns():
     """Add clip_embedding to files table if missing."""
     import sqlalchemy as sa
@@ -277,6 +300,8 @@ def safe_static_file(static_dir: str, full_path: str) -> str | None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    if init_observatory_db():
+        _sweep_observatory_cache()
     _boot_auth()
     gpu_accel.apply_env()  # before any worker is spawned
     os.makedirs(GALLERY_DL_DIR, exist_ok=True)
@@ -439,6 +464,10 @@ _OPENAPI_TAGS = [
         "name": "organize",
         "description": "Browse any folder and move, rename or delete what is in it.",
     },
+    {
+        "name": "observatory",
+        "description": "Browse a chosen folder as a library: folders, favorites, names and covers.",
+    },
     {"name": "downloads", "description": "Save videos and audio from links."},
     {"name": "galleries", "description": "Fetch galleries and albums of images and clips."},
     {"name": "models", "description": "Content detection models: list, download, remove."},
@@ -467,6 +496,8 @@ install_openapi_security(app)
 
 # Typed service errors mapped to status + {"detail": ...} once (CODE_CONVENTIONS B3).
 app.add_exception_handler(SandboxError, sandbox_error_handler)
+for _observatory_error in OBSERVATORY_ERRORS:
+    app.add_exception_handler(_observatory_error, observatory_error_handler)
 app.add_exception_handler(AuthError, auth_error_handler)
 app.add_exception_handler(SubtitleFileError, subtitle_file_error_handler)
 
@@ -480,6 +511,7 @@ app.include_router(jobs_router, prefix="/api")
 app.include_router(settings_router, prefix="/api")
 app.include_router(originals_router, prefix="/api")
 app.include_router(organize_router, prefix="/api")
+app.include_router(observatory_router, prefix="/api")
 app.include_router(audio_originals_router, prefix="/api")
 app.include_router(identify_router, prefix="/api")
 app.include_router(image_libraries_router, prefix="/api")

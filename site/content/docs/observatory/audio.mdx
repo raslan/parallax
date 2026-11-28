@@ -1,0 +1,61 @@
+---
+title: Audio
+description: Listen to the recordings in your folder, with a dock that follows you and a player at full size.
+---
+
+Audio is the recordings side of Observatory. It shows the same folders as Library, one at a time, with each recording as a row instead of a tile. Play something and a player stays with you while you keep browsing.
+
+<Shot id="observatory/audio/rows" />
+
+## Finding a recording
+
+With no folder in the address, the page opens in the folder you chose under **Audio starts in** on the [settings page](/docs/observatory/libraries), or at the top of the library if you did not choose one. Folders come first, then the recordings directly inside the open folder. Each row has a play button, the file name, its length and a star. Audio has the same **Browse** and **Favorites** switch as Library, and the same **By folder** and **All** layouts for favorites.
+
+Above the list are the same controls as in Library, without the kind switch: a **Filter by name** box, **Sort** (the same choices as Library, with an arrow button to reverse the order) and **Filters**. Type part of a name to narrow the folders and recordings as you type, and the × clears it. It empties by itself when you open another folder. The queue follows what you see, so **Next** stays among the matches. The filter sheet for recordings offers Name, File size, Date modified and Duration.
+
+Click a row to play it. Observatory queues the rest of the folder from that row, so **Next** carries on down the list.
+
+The waveform is not drawn in the list, so a long name gets the full width of the row. It shows in the dock and in the full-screen player.
+
+To give an open folder a friendlier name, click the three dots beside its title and choose **Rename**. It is a display name only and no file is renamed. **Reset name** goes back to the folder's own name. The name is shared with Library, so it shows in both places.
+
+## The dock
+
+Once something is playing, a dock appears along the bottom of the page and stays there as you move around Observatory.
+
+<ThemedShot id="observatory/audio/dock" />
+
+The dock shows the waveform across the top, the recording's name, and the controls you need most:
+
+- Play and pause, or press **Space** when the dock has focus.
+- Previous and next. Previous restarts the recording when you are more than a few seconds into it.
+- Back 5 seconds and forward 5 seconds.
+- The playback speed, which cycles through the choices below.
+- The repeat button, which cycles through off, the whole list, and this one recording.
+- Volume, on a wide screen.
+- The expand button, which opens the player at full size.
+
+You can click anywhere on the waveform to jump, or drag along it to scrub.
+
+## The player at full size
+
+The expand button turns the dock into the player at full size, growing out of the dock's waveform.
+
+<ThemedShot id="observatory/audio/player" />
+
+The player has a large waveform you can seek on, then the same transport controls, and these settings:
+
+- The speed button cycles through 0.5×, 0.75×, 1×, 1.25×, 1.5× and 2×. Speech and long recordings are often easier at 1.25× or 1.5×.
+- The repeat button cycles through off, the whole list, and one recording. In the one-recording mode, the recording starts again when it ends.
+- The volume slider goes from 0 to 100.
+- **Boost** goes from 100 percent to 500 percent. Anything above 100 runs through a limiter, so loud parts soften instead of clipping. The word **limited** appears whenever boost is above 100 percent. Boost goes back to normal when the next recording starts.
+
+Press **Space** to play or pause, and **Esc** or the close button to go back to the page. Focus returns to the expand button.
+
+<Shot id="observatory/audio/expand" />
+
+Your speed, repeat and volume choices are remembered, so the next recording starts the way you left them. Boost is not remembered: each new recording starts at normal volume.
+
+## Where the waveform comes from
+
+The waveform is drawn from the recording as you play it the first time, and kept so it is ready next time. A long recording can take a moment on its first play. You do not need to wait before pressing play: the sound starts and the waveform fills in behind it.

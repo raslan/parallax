@@ -139,8 +139,11 @@ function TagCell({
   );
 }
 
-/** Chrome plays these natively; the backend 400s `/organize/audio` for them. */
-const NATIVE_AUDIO = new Set(["mp3", "m4a", "aac", "ogg", "opus", "wav", "flac"]);
+/**
+ * Browsers play these natively; the backend 400s `/organize/audio` for them. Keep in step with
+ * `NATIVE_AUDIO_EXTENSIONS` in `backend/app/services/media_serve_common.py`.
+ */
+const NATIVE_AUDIO = new Set(["mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "flac"]);
 
 // Real heights of the shared FileGridCard footer (filename + one meta line) and
 // FileListRow (~48px + border); Compress/Toolbox use the same numbers.

@@ -9,7 +9,7 @@ import { AddLibraryDialog } from "@/components/libraries/AddLibraryDialog";
 import type { AddDialogProps, LibraryKind, ScanControlProps } from "@/components/libraries/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 
 const DEFAULT_SCAN_OPTS: ImageScanRequest = {
   run_phash: true,

@@ -14,7 +14,7 @@ import os
 import threading
 from dataclasses import asdict, dataclass, field, fields
 
-from app.services.organize_sandbox import is_hidden, kind_of
+from app.services.sandbox_common import is_hidden, kind_of
 
 _KIND_FIELD = {"image": "images", "video": "videos", "audio": "audio", "other": "other"}
 

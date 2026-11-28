@@ -302,7 +302,7 @@ def test_bulk_delete_keeps_going_and_commits_on_failure(
     assert "p1.jpg" in r.json()["detail"]
     assert os.listdir(tmp_path) == ["p1.jpg"]
     assert calls == [("removal", "image", 2, 40)]
-    rest = client.get("/api/images", params={"page_size": 10}).json()
+    rest = client.get("/api/images", params={"page_size": 10000}).json()
     assert [i["filename"] for i in rest["items"] if i["id"] in ids] == ["p1.jpg"]
 
 
@@ -321,7 +321,7 @@ def test_bulk_delete_survives_a_thumbnail_that_will_not_go(
     assert r.json() == {"deleted": 3}
     assert [p for p in os.listdir(tmp_path) if p != "thumbs"] == []
     assert calls == [("removal", "image", 3, 60)]
-    rest = client.get("/api/images", params={"page_size": 10}).json()
+    rest = client.get("/api/images", params={"page_size": 10000}).json()
     assert [i for i in rest["items"] if i["id"] in ids] == []
 
 

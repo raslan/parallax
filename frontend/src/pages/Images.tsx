@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Images as ImagesIcon, FolderX, ArrowUp, ArrowDown, Maximize2, Search } from "lucide-react";
-import { RowContextMenu, buildRowActions } from "@/components/RowMenu";
+import { Images as ImagesIcon, FolderX, Maximize2, Search } from "lucide-react";
+import { SortDirButton } from "@/components/SortDir";
+import { RowContextMenu } from "@/components/RowMenu";
+import { buildRowActions } from "@/lib/rowActions";
 import { SelectionBar } from "@/components/SelectionBar";
 import { sumSizeOf } from "@/lib/format";
 import { imageApi, qk } from "@/lib/api";
@@ -11,10 +13,12 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { useLiveClips } from "@/hooks/useLiveClips";
+import { useConfirm } from "@/hooks/useConfirm";
+import { liveClipAsk } from "@/lib/liveClips";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
-import { filterByFilename } from "@/components/FileSelectGrid";
+import { filterByFilename } from "@/lib/fileGrid";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { useGridSize } from "@/hooks/useGridSize";
@@ -112,6 +116,7 @@ function ImageCard({
 
 export function Images() {
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const [gridSize, setGridSize] = useGridSize(140);
   const {
     sortKey: sortBy,
@@ -159,8 +164,25 @@ export function Images() {
     setSelectedIds(new Set());
   };
 
+  // Keyed on every loaded image, not the search-filtered ones, so typing in
+  // the search box never changes the lookup (no refetch, no badge flicker).
+  const { clips: liveClips, ready: liveReady } = useLiveClips(images.map((i) => i.id));
+
+  // Quarantine moves a Live Photo's clip with it, so say so first.
+  async function confirmClips(ids: number[]): Promise<boolean> {
+    const note = liveClipAsk(ids, liveClips, liveReady);
+    if (!note) return true;
+    return confirm({
+      title: "Quarantine with their clips?",
+      description: `${note} You can restore both from Quarantined.`,
+      confirmText: "Quarantine",
+      destructive: false,
+    });
+  }
+
   async function quarantineSelected() {
     if (!selectedIds.size) return;
+    if (!(await confirmClips([...selectedIds]))) return;
     setQuarantining(true);
     try {
       await imageApi.quarantineBulk([...selectedIds]);
@@ -173,6 +195,7 @@ export function Images() {
   }
 
   async function quarantineOne(id: number) {
+    if (!(await confirmClips([id]))) return;
     await imageApi.quarantineImage(id).catch(() => {});
     reload();
   }
@@ -182,9 +205,6 @@ export function Images() {
     setOrder,
     visibleImages.map((i) => i.id),
   );
-  // Keyed on every loaded image, not the search-filtered ones, so typing in
-  // the search box never changes the lookup (no refetch, no badge flicker).
-  const { clips: liveClips } = useLiveClips(images.map((i) => i.id));
 
   return (
     <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
@@ -249,17 +269,10 @@ export function Images() {
               ))}
             </SelectContent>
           </Select>
-          <button
-            onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-            className="h-8 w-8 flex items-center justify-center rounded-md border border-input text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            title={sortDir === "asc" ? "Ascending" : "Descending"}
-          >
-            {sortDir === "asc" ? (
-              <ArrowUp className="h-3.5 w-3.5" />
-            ) : (
-              <ArrowDown className="h-3.5 w-3.5" />
-            )}
-          </button>
+          <SortDirButton
+            dir={sortDir}
+            onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+          />
           <button
             onClick={toggleSelectionMode}
             className={`h-8 px-2.5 flex items-center gap-1.5 rounded-md border text-xs font-medium transition-colors ${

@@ -121,6 +121,20 @@ def client(anon_client, engine):
 
 
 @pytest.fixture
+def obs_db(tmp_path):
+    """A private Observatory database (own file, production pragmas, tables created)."""
+    from app.observatory_db import init_observatory_db
+    from app.services.sqlite_common import make_sqlite_engine
+
+    e = make_sqlite_engine(str(tmp_path / "observatory.db"))
+    init_observatory_db(e)
+    session = sessionmaker(bind=e)()
+    yield session
+    session.close()
+    e.dispose()
+
+
+@pytest.fixture
 def probes(monkeypatch):
     """path -> fake ffprobe JSON for videos (see `tests/media_fakes.py`); a path with no entry is
     a failed probe ({}). The scanner's real field mapping (`probe_metadata`) still runs."""

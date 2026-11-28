@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from sqlalchemy.orm import Session
 
+from app.api.utils import heif_jpeg_response
 from app.database import get_db
 from app.models.settings import get_setting, set_setting
 from app.schemas import (
@@ -38,6 +39,7 @@ from app.schemas import (
     OrganizeTagsResult,
 )
 from app.services import (
+    media_serve_common,
     organize_files,
     organize_scan,
     organize_tag_plan,
@@ -46,8 +48,8 @@ from app.services import (
     organize_tags,
     stream_cache,
 )
-from app.services.image_formats import is_heif, render_jpeg
-from app.services.organize_sandbox import (
+from app.services.image_formats import is_heif
+from app.services.sandbox_common import (
     DeleteFailed,
     FolderNotEmpty,
     InvalidPath,
@@ -260,30 +262,20 @@ def read_file(path: str, db: Session = Depends(get_db)):
     real = _servable(db, path)
     if kind_of(real) == "other":  # media only: never serve e.g. HTML same-origin
         raise HTTPException(415, "Not a media file")
+    headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
     if is_heif(real):  # browsers cannot show HEIC/HEIF: send a JPEG copy, as the image viewer does
-        try:
-            content = render_jpeg(real)
-        except ValueError:
-            raise HTTPException(422, "Could not decode this image") from None
-        return Response(
-            content,
-            media_type="image/jpeg",
-            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
-        )
+        return heif_jpeg_response(real, headers)
     # FileResponse handles Range (206) for video/audio seeking.
-    return FileResponse(
-        real, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
-    )
+    return FileResponse(real, headers=headers)
 
 
 @router.get("/audio")
 def read_audio(path: str, db: Session = Depends(get_db)):
     real = _servable(db, path)
-    ext = os.path.splitext(real)[1].lower()
-    if kind_of(real) != "audio" or ext in organize_files.NATIVE_AUDIO_EXTENSIONS:
+    if kind_of(real) != "audio" or media_serve_common.is_native_audio(real):
         raise HTTPException(400, "Not a non-native audio file")
     return StreamingResponse(
-        organize_files.stream_audio_mp3(real),
+        media_serve_common.stream_audio_mp3(real),
         media_type="audio/mpeg",
         headers={"Cache-Control": "no-store"},
     )

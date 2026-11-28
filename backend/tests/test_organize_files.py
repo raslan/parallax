@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from app.services import audio_scanner, organize_files, organize_scan, scanner
+from app.services import audio_scanner, organize_files, organize_scan, scanner, thumbnail_common
 from app.services.organize_sandbox import FolderNotEmpty, InvalidPath, OutsideRoot, PathNotFound
 
 
@@ -635,19 +635,19 @@ def test_maybe_evict_runs_at_most_once_per_interval(tmp_path, monkeypatch, thumb
     started = []
 
     class FakeThread:
-        def __init__(self, target, args, daemon=None):
-            started.append(args)
+        def __init__(self, target, daemon=None):
+            started.append(target)
 
         def start(self):
             pass
 
-    monkeypatch.setattr(organize_files.threading, "Thread", FakeThread)
-    monkeypatch.setattr(organize_files, "_last_evict", 0.0)
+    monkeypatch.setattr(thumbnail_common.threading, "Thread", FakeThread)
+    monkeypatch.setattr(organize_files._sweep, "last", 0.0)
     assert organize_files.maybe_evict_thumbnails(now=_NOW) is True
     assert organize_files.maybe_evict_thumbnails(now=_NOW + 60) is False
-    later = _NOW + organize_files._EVICT_INTERVAL + 1
+    later = _NOW + thumbnail_common.EVICT_INTERVAL + 1
     assert organize_files.maybe_evict_thumbnails(now=later) is True
-    assert started == [(str(thumb_dir),), (str(thumb_dir),)]  # dir captured at spawn
+    assert len(started) == 2
 
 
 def test_thumbnail_none_for_audio_and_other(tmp_path, thumb_dir):

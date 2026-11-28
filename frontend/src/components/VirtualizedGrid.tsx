@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState, useLayoutEffect } from "react";
+import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMarquee } from "@/hooks/useMarquee";
+import { useScrollMargin } from "@/hooks/useScrollMargin";
 import { cn } from "@/lib/utils";
 
 export interface VirtualizedGridProps<T> {
@@ -59,6 +60,11 @@ export interface VirtualizedGridProps<T> {
    */
   scrollElement?: HTMLElement | null;
   /**
+   * Scroll the row holding the item with this key into the middle of the view, once per
+   * value. Pass `null` (or leave unset) for no scrolling.
+   */
+  scrollToKey?: string | number | null;
+  /**
    * Drag-to-select: called once when a drag begins (`additive` = a modifier key is
    * held, so the existing selection should be kept), then `onMarquee` with the keys
    * of every item under the box on each pointer move. Spread `marqueeProps` from
@@ -83,6 +89,7 @@ export function VirtualizedGrid<T>({
   maxHeight,
   resetKey,
   scrollElement,
+  scrollToKey,
   onMarqueeStart,
   onMarquee,
 }: VirtualizedGridProps<T>) {
@@ -92,30 +99,7 @@ export function VirtualizedGrid<T>({
   const [columnWidth, setColumnWidth] = useState(0);
   const shared = scrollElement !== undefined;
   // Distance from the top of the shared scroller's content to this grid's content.
-  const [offset, setOffset] = useState(0);
-  const scrollMargin = shared ? offset : 0;
-
-  // Content above the grid (headings, filters, other grids) can change height at any
-  // time, so re-measure when the scroller or any ancestor between it and us resizes.
-  useLayoutEffect(() => {
-    const content = contentRef.current;
-    if (!scrollElement || !content) return;
-    const measure = () => {
-      const next = Math.round(
-        content.getBoundingClientRect().top -
-          scrollElement.getBoundingClientRect().top +
-          scrollElement.scrollTop,
-      );
-      setOffset((prev) => (prev === next ? prev : next));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(scrollElement);
-    for (let el = content.parentElement; el && el !== scrollElement; el = el.parentElement) {
-      ro.observe(el);
-    }
-    return () => ro.disconnect();
-  }, [scrollElement]);
+  const scrollMargin = useScrollMargin(contentRef, shared ? scrollElement : null);
 
   // The marquee reads whichever element actually scrolls.
   const scrollRef = useMemo(
@@ -164,6 +148,9 @@ export function VirtualizedGrid<T>({
 
   const rowCount = Math.ceil(items.length / columnCount);
 
+  // TanStack Virtual returns functions the React Compiler cannot memoize, so it leaves this
+  // component alone (nothing to fix here); the rule just reports that.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => (shared ? scrollElement : parentRef.current),
@@ -190,6 +177,22 @@ export function VirtualizedGrid<T>({
     if (resetKey === undefined || shared) return;
     parentRef.current?.scrollTo({ top: 0 });
   }, [resetKey, shared]);
+
+  // Bring the row holding `scrollToKey` into the middle of the view, once per value (a later
+  // change of `items` does not scroll again, so the user's own scrolling is left alone).
+  const scrolledFor = useRef<string | number | null>(null);
+  useEffect(() => {
+    if (scrollToKey == null) {
+      scrolledFor.current = null;
+      return;
+    }
+    if (scrolledFor.current === scrollToKey) return;
+    const at = items.findIndex((it) => getKey(it) === scrollToKey);
+    if (at === -1) return;
+    scrolledFor.current = scrollToKey;
+    rowVirtualizer.scrollToIndex(Math.floor(at / columnCount), { align: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrollToKey, items]);
 
   const marquee = useMarquee({
     scrollRef,
@@ -250,9 +253,13 @@ export function VirtualizedGrid<T>({
         {rowVirtualizer.getVirtualItems().map((virtualRow) => {
           const start = virtualRow.index * columnCount;
           const rowItems = items.slice(start, start + columnCount);
+          // A list row is one item: key it by that item, so a re-sort or filter moves the same
+          // element (and keeps its focus) instead of rebuilding it under a new index.
+          const first = rowItems[0];
+          const rowKey = mode === "list" && first !== undefined ? getKey(first) : virtualRow.key;
           return (
             <div
-              key={virtualRow.key}
+              key={rowKey}
               data-index={virtualRow.index}
               ref={dynamicHeight ? rowVirtualizer.measureElement : undefined}
               style={{

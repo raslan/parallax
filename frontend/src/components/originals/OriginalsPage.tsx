@@ -12,14 +12,15 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/EmptyState";
-import { RowContextMenu, buildRowActions } from "@/components/RowMenu";
+import { RowContextMenu } from "@/components/RowMenu";
+import { buildRowActions } from "@/lib/rowActions";
 import { QueryError } from "@/components/QueryError";
 import { ListSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatSize, describeSelection } from "@/lib/format";
 import { StatPanel } from "@/components/StatPanel";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
 import type { Original as OriginalEntry } from "@/types/original";

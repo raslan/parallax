@@ -15,7 +15,7 @@ import { countGoingClips, liveClipConfirmNote } from "@/lib/liveClips";
 import type { ImageFile } from "@/types/image";
 import { formatSize, describeSelection } from "@/lib/format";
 import { StatPanel } from "@/components/StatPanel";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
 import { PageTitle } from "@/components/PageTitle";

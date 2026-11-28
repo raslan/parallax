@@ -34,6 +34,11 @@ describe("jobLabel", () => {
   it("labels image compress jobs", () => {
     expect(jobLabel("image_compress")).toBe("Image Compress");
   });
+
+  it("labels the Observatory jobs", () => {
+    expect(jobLabel("observatory_scan")).toBe("Observatory scan");
+    expect(jobLabel("observatory_peaks")).toBe("Observatory waveforms");
+  });
 });
 
 describe("newlyCompleted", () => {
@@ -63,6 +68,11 @@ describe("newlyCompleted", () => {
       job({ id: 3, status: "cancelled" }),
     ];
     expect(newlyCompleted(prev, jobs)).toEqual([]);
+  });
+
+  it("stays quiet for Observatory waveform jobs", () => {
+    const prev = new Map([[1, "running"]]);
+    expect(newlyCompleted(prev, [job({ id: 1, type: "observatory_peaks" })])).toEqual([]);
   });
 
   it("stays quiet for background thumbnail jobs", () => {

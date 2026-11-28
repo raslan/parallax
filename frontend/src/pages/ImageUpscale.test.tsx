@@ -29,6 +29,9 @@ vi.mock("@/components/VirtualizedGrid", () => ({
   ),
 }));
 vi.mock("@/components/ImageThumbnail", () => ({ ImageThumbnail: () => <div /> }));
+vi.mock("@/hooks/useLiveClips", () => ({
+  useLiveClips: vi.fn(() => ({ clips: {}, ready: true, settled: true })),
+}));
 
 class ResizeObserverStub {
   observe() {}
@@ -40,6 +43,15 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 import { api, imageApi, upscaleApi } from "@/lib/api";
 import { ImageUpscale } from "./ImageUpscale";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { useLiveClips } from "@/hooks/useLiveClips";
+import { liveClipDeletedNote, liveClipNote } from "@/lib/liveClips";
+
+const withClips = (ids: number[], shared = false, ready = true) =>
+  vi.mocked(useLiveClips).mockReturnValue({
+    clips: Object.fromEntries(ids.map((id) => [id, { clip_name: "x.mov", clip_size: 1, shared }])),
+    ready,
+    settled: true,
+  });
 
 const img = (id: number, name: string, w: number, h: number) => ({
   id,
@@ -272,6 +284,77 @@ describe("ImageUpscale", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
     await waitFor(() => expect(screen.queryByText(/permanently overwritten/i)).toBeNull());
     expect(upscaleApi.start).not.toHaveBeenCalled();
+  });
+
+  describe("Live Photo clips", () => {
+    afterEach(() => {
+      vi.mocked(useLiveClips).mockReturnValue({ clips: {}, ready: true, settled: true });
+    });
+
+    async function pick(mode: "Replace" | "Overwrite" | null) {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      if (mode) fireEvent.click(screen.getByRole("button", { name: mode }));
+      fireEvent.click(await screen.findByRole("button", { name: /Upscale 1/ }));
+    }
+
+    it("Replace asks about the clips first; confirming starts the job", async () => {
+      withClips([1]);
+      await pick("Replace");
+      expect(await screen.findByText(new RegExp(liveClipNote(1)))).toBeDefined();
+      expect(screen.getByText(/with their photos and can be restored/)).toBeDefined();
+      expect(upscaleApi.start).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /^Replace$/ }));
+      await waitFor(() =>
+        expect(upscaleApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ replace: true, keep_original: true }),
+        ),
+      );
+    });
+
+    it("cancelling the Replace ask starts nothing", async () => {
+      withClips([1]);
+      await pick("Replace");
+      fireEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
+      await waitFor(() =>
+        expect(screen.queryByText(/with their photos and can be restored/)).toBeNull(),
+      );
+      expect(upscaleApi.start).not.toHaveBeenCalled();
+    });
+
+    it("Keep both never asks", async () => {
+      withClips([1]);
+      await pick(null);
+      await waitFor(() => expect(upscaleApi.start).toHaveBeenCalled());
+      expect(screen.queryByText(/Live Photo/)).toBeNull();
+    });
+
+    it("Replace does not ask for a shared clip or a lookup that is not ready", async () => {
+      withClips([1], true);
+      await pick("Replace");
+      await waitFor(() => expect(upscaleApi.start).toHaveBeenCalledTimes(1));
+      cleanup();
+      withClips([1], false, false);
+      await pick("Replace");
+      await waitFor(() => expect(upscaleApi.start).toHaveBeenCalledTimes(2));
+    });
+
+    it("the Overwrite confirm also says the clips are deleted", async () => {
+      withClips([1]);
+      await pick("Overwrite");
+      expect(await screen.findByText(/permanently overwritten/i)).toBeDefined();
+      expect(screen.getByText(new RegExp(liveClipDeletedNote(1)))).toBeDefined();
+      expect(upscaleApi.start).not.toHaveBeenCalled();
+    });
+
+    it("the Overwrite confirm warns about clips even when the lookup is not ready", async () => {
+      withClips([1], false, false);
+      await pick("Overwrite");
+      expect(await screen.findByText(/permanently overwritten/i)).toBeDefined();
+      expect(
+        screen.getByText(/Any Live Photo clips beside these are deleted with them/),
+      ).toBeDefined();
+    });
   });
 
   it("switching to a model with a different native scale starts from that scale", async () => {

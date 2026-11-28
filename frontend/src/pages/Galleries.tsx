@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Download, Loader2, MonitorPlay, Settings2, ShieldCheck } from "lucide-react";
 import { api, qk } from "@/lib/api";
@@ -19,7 +19,7 @@ import { GalleryOptionsPanel } from "@/components/galleries/GalleryOptionsPanel"
 import { TwoColumnShell } from "@/components/TwoColumnShell";
 import { UrlInput } from "@/components/galleries/UrlInput";
 import { UrlListEditorDialog } from "@/components/galleries/UrlListEditorDialog";
-import { useConfirm } from "@/components/ConfirmProvider";
+import { useConfirm } from "@/hooks/useConfirm";
 import { YtdlOptionsSheet } from "@/components/galleries/YtdlOptionsSheet";
 import { ytdlSummary } from "@/lib/galleryYtdl";
 import { GalleryDlBanner } from "@/components/galleries/GalleryDlBanner";
@@ -129,25 +129,28 @@ export function Galleries() {
   useEffect(() => {
     if (!isSeeded) return;
     let t: ReturnType<typeof setTimeout>;
-    // form.watch trips the React Compiler lint (known false positive — rhf
-    // mutates refs the compiler can't track). Same as OptionsPanel on /downloads.
-    const sub = form.watch((v) => {
-      clearTimeout(t);
-      t = setTimeout(() => {
-        const parsed = galleryOptionsSchema.safeParse(v);
-        if (parsed.success) putOptions.mutate(parsed.data);
-      }, 600);
+    const unsubscribe = form.subscribe({
+      formState: { values: true },
+      callback: ({ values: v }) => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          const parsed = galleryOptionsSchema.safeParse(v);
+          if (parsed.success) putOptions.mutate(parsed.data);
+        }, 600);
+      },
     });
     return () => {
       clearTimeout(t);
-      sub.unsubscribe();
+      unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, isSeeded]);
 
   // ── File-mode URL lists ───────────────────────────────────────────────────
-  const inputMode = form.watch("inputMode");
-  const urlList = form.watch("urlList");
+  const inputMode = useWatch({ control: form.control, name: "inputMode" });
+  const urlList = useWatch({ control: form.control, name: "urlList" });
+  // The form starts from the full defaults, so every field is present at runtime.
+  const allOptions = useWatch({ control: form.control }) as GalleryOptions;
   const { data: listsData } = useQuery({
     queryKey: qk.galleryUrlLists(),
     queryFn: () => api.getGalleryUrlLists(),
@@ -361,7 +364,7 @@ export function Galleries() {
                 YouTube options
                 {isSeeded && (
                   <span className="font-mono text-3xs text-muted-foreground/50">
-                    {ytdlSummary(form.watch())}
+                    {ytdlSummary(allOptions)}
                   </span>
                 )}
                 <ChevronRight className="h-3 w-3 text-muted-foreground/50" />

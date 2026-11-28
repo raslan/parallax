@@ -167,6 +167,51 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     ],
   },
   {
+    id: "observatory",
+    title: "Observatory",
+    features: [
+      {
+        href: "/docs/observatory",
+        title: "Overview",
+        summary:
+          "A second part of Parallax for looking at and listening to your collection. It only reads.",
+        landing: "give your collection a place of its own",
+      },
+      {
+        href: "/docs/observatory/library",
+        title: "Library",
+        summary:
+          "Browse photos and videos by folder, give folders friendly names and covers, and open anything in a viewer.",
+      },
+      {
+        href: "/docs/observatory/audio",
+        title: "Audio",
+        summary:
+          "Play the recordings in your folder, with a dock that follows you and a player at full size.",
+      },
+      {
+        href: "/docs/observatory/search-and-filters",
+        title: "Search and filters",
+        summary: "Find a folder or file by name, or narrow the open folder with filters.",
+      },
+      {
+        href: "/docs/observatory/favorites",
+        title: "Favorites",
+        summary: "Star the things you like, then see them by folder or all together.",
+      },
+      {
+        href: "/docs/observatory/libraries",
+        title: "Libraries and settings",
+        summary: "Add folders, switch between them, and remove or restore a library.",
+      },
+      {
+        href: "/docs/observatory/setup-and-rescanning",
+        title: "Setting up and rescanning",
+        summary: "Understand a scan, what a rescan removes, and what to back up.",
+      },
+    ],
+  },
+  {
     id: "make-it-yours",
     title: "Make it yours",
     features: [
@@ -226,6 +271,7 @@ const LANDING_ORDER = [
   "/docs/features/content-review",
   "/docs/general-concepts/player",
   "/docs/general-concepts/home",
+  "/docs/observatory",
   "/docs/general-concepts/command-palette",
   "/docs/advanced/hardware-acceleration",
   "/docs/advanced/scanning-and-watcher",

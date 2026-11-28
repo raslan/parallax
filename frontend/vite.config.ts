@@ -12,7 +12,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/api": "http://localhost:7899",
+      "/api": process.env.PARALLAX_API ?? "http://localhost:7899",
     },
   },
 });

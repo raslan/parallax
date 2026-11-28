@@ -1,6 +1,5 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
-import { IconButton } from "@/components/IconButton";
 import type { SortDir } from "@/components/FileSelectGrid";
+import { SortDirButton } from "@/components/SortDir";
 import {
   Select,
   SelectContent,
@@ -30,7 +29,6 @@ export function SortSelect<K extends string>({
   dir: SortDir;
   onSort: (key: K) => void;
 }) {
-  const dirLabel = `${dir === "asc" ? "Ascending" : "Descending"}, click to reverse`;
   return (
     <div className="flex items-center gap-1">
       <Select
@@ -50,17 +48,7 @@ export function SortSelect<K extends string>({
           ))}
         </SelectContent>
       </Select>
-      <IconButton
-        label={dirLabel}
-        onClick={() => onSort(value)}
-        className="flex h-8 w-8 items-center justify-center rounded-md border border-input text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-      >
-        {dir === "asc" ? (
-          <ArrowUp key="asc" className="h-3.5 w-3.5 animate-pop" />
-        ) : (
-          <ArrowDown key="desc" className="h-3.5 w-3.5 animate-pop" />
-        )}
-      </IconButton>
+      <SortDirButton dir={dir} onToggle={() => onSort(value)} />
     </div>
   );
 }

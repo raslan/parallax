@@ -22,13 +22,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { estimateAudioSize, isAlreadyAtTarget } from "@/lib/audioCompress";
-import {
-  FileListRow,
-  filterByFilename,
-  ColHeader,
-  applySortDir,
-  type SortDir,
-} from "@/components/FileSelectGrid";
+import { FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
+import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { PageTitle } from "@/components/PageTitle";
 
 type SortKey = "filename" | "codec" | "duration" | "size" | "estimated";

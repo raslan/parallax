@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { qk } from "@/lib/api";
 import { CommandPalette } from "./CommandPalette";
 
@@ -18,6 +18,8 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
+const Where = () => <span data-testid="loc">{useLocation().pathname}</span>;
+
 const renderPalette = ({ video = 1, image = 1, audio = 1, open = true } = {}) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const seed = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i + 1 }));
@@ -29,6 +31,7 @@ const renderPalette = ({ video = 1, image = 1, audio = 1, open = true } = {}) =>
     <QueryClientProvider client={qc}>
       <MemoryRouter>
         <CommandPalette open={open} onOpenChange={onOpenChange} />
+        <Where />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -61,6 +64,13 @@ describe("CommandPalette", () => {
     renderPalette({ image: 0 });
     expect(screen.queryByText("Content Review")).toBeNull();
     expect(screen.getAllByText("Libraries").length).toBeGreaterThan(0);
+  });
+
+  it("opens Observatory from the palette", () => {
+    const { onOpenChange } = renderPalette();
+    fireEvent.click(screen.getByText("Open Observatory"));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.getByTestId("loc").textContent).toBe("/observatory");
   });
 
   it("toggles on Ctrl+K", () => {

@@ -5,6 +5,7 @@ import type { MDXComponents } from "mdx/types";
 import { CreditsList } from "./credits-list";
 import { FeatureGroup } from "./feature-list";
 import { Shot } from "./shot";
+import { ThemedShot } from "./themed-shot";
 
 export function getMDXComponents(components?: MDXComponents): MDXComponents {
   return {
@@ -14,6 +15,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     Step,
     Steps,
     Shot,
+    ThemedShot,
     CreditsList,
     FeatureGroup,
     ...components,

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, act, waitFor } from "@testing-library/react";
-import { ConfirmProvider, useConfirm, type ConfirmOptions } from "./ConfirmProvider";
+import { ConfirmProvider } from "./ConfirmProvider";
+import { useConfirm, type ConfirmOptions } from "@/hooks/useConfirm";
 
 afterEach(cleanup);
 
