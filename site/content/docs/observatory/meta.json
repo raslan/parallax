@@ -1,4 +1,12 @@
 {
   "title": "Observatory",
-  "pages": ["index", "library", "audio", "search-and-filters", "favorites", "setup-and-rescanning"]
+  "pages": [
+    "index",
+    "library",
+    "audio",
+    "search-and-filters",
+    "favorites",
+    "libraries",
+    "setup-and-rescanning"
+  ]
 }

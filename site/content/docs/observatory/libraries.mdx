@@ -1,0 +1,68 @@
+---
+title: Libraries and settings
+description: Add several folders to Observatory, switch between them, and remove, restore or tidy them from the settings page.
+---
+
+Observatory reads folders you give it. Each folder is a **library**: its own list of photos, videos and recordings, with its own favorites, folder names and covers. You can add as many as you like, such as one for family photos and another for field recordings.
+
+These are separate from your Parallax libraries, so you can point Observatory at a whole drive or at a folder Parallax has never seen. **Observatory only reads.** Adding, switching and removing a library never changes, moves or deletes a file.
+
+## Adding a library
+
+The very first time you open Library or Audio, the page asks you to **Choose your media folder**. Click **Choose folder**, browse the folders on the machine running Parallax, pick one and confirm. The scan starts by itself.
+
+To add another, open the settings page with the gear in the top bar, then click **Add library** under **Libraries**. The same picker opens, titled **Add a library**.
+
+A folder can only be in Observatory once. If it is the same as a library you already have, or holds one, or sits inside one, the picker says so and you choose another. Otherwise its files would be listed twice.
+
+## Switching between libraries
+
+With two or more libraries, a switcher appears in the top bar showing the library you are in. Click it to see the list, each with its folder, and pick one. On a phone it opens as a sheet from the bottom. The same page type opens in the new library, so if you were on Audio you stay on Audio.
+
+Observatory remembers your choice on this device and puts the library in the address, so a bookmark opens the library you bookmarked. Search, favorites and filters all work inside the current library only.
+
+With one library there is no switcher, and nothing changes from how it always looked.
+
+## The settings page
+
+Click the gear in the top bar, or **Manage libraries** at the end of the switcher. The page is called **Observatory settings** and has three parts.
+
+### Libraries
+
+Every library is listed with its name, its folder, how many files it holds and how its scan is doing. Each one offers:
+
+- **Make current** switches to it (the library you are in is marked **current**).
+- **Rescan** reads its folder again. See [Setting up and rescanning](/docs/observatory/setup-and-rescanning).
+- **Remove…** takes it out of Observatory, as described below.
+
+**Add library** adds another. With two or more libraries there is also **Remove all…**, which removes every one of them the same way.
+
+### Other settings
+
+- **Audio starts in** chooses the folder the Audio page opens in for each library, for instance the folder your podcasts live in. Click **Choose folder**, pick one of that library's folders, and **Clear** goes back to the top of the library.
+- **Clear cached previews and converted audio** deletes the thumbnails and the MP3 copies Observatory made for every library. Nothing is lost: they are made again as you browse and play. It tells you how many files it cleared.
+
+## Removing a library
+
+Click **Remove…** beside a library. A window asks what to do, and says plainly that your files are never touched. Removing deletes the library's file list, its previews, its converted audio and the covers you picked. What happens to the rest is your choice:
+
+- **Remove, keep favorites and names** keeps your favorites and the names you gave folders. The window shows how many of each: for example **Keeping: 12 favorites, 3 folder names**.
+- **Remove and delete them too** deletes those as well.
+
+**Cancel** leaves everything as it was.
+
+### Removed libraries
+
+A library you removed with its favorites and names kept is listed under **Removed libraries**. For each one:
+
+- **Restore** brings it back and scans it again, with its favorites and names. It needs the folder to still be there, and not to overlap a library you added since.
+- **Delete for good…** deletes the kept favorites and names, after a confirmation that says it cannot be undone. The library disappears from the list.
+
+Adding the same folder again through **Add library** works too, and brings the kept favorites and names back as well.
+
+## Advanced
+
+- Libraries are the `obs_root` rows in `observatory.db`. A removed library whose favorites and names are kept stays there as a hidden row until you restore it or delete it for good.
+- Removal hides the library at once, then cancels its scan and waveform jobs, deletes its index and deletes its two cache folders. A job that is still winding down deletes whatever it wrote late when it ends.
+- The cache is one folder per library under `data/observatory-thumbnails/` and `data/observatory-audio/`, named by the library's number. At start-up Observatory deletes any folder whose library is gone.
+- The server refuses an unsafe change with a plain message and a code: a folder already in Observatory (`root_exists`), one that overlaps another (`root_overlaps`), a restore whose folder is gone (`folder_gone`) or whose old scan is still ending (`library_removing`).

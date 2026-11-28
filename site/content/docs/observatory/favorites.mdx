@@ -33,10 +33,11 @@ An empty view says **No favorites here yet**, or **No favorite recordings yet** 
 
 ## What happens when files change
 
-Favorites are kept by the file's place inside the folder you chose, not by anything the scan made. That has three useful results:
+Favorites are kept by the file's place inside its library, not by anything the scan made. That has three useful results:
 
 - Running a scan again does not lose them.
 - Adding or removing other files does not affect them.
-- Changing Observatory's folder keeps them. Anything the new folder does not contain still shows, marked as missing, so you can see what changed and unstar it if you want.
+- A file that disappears from the folder keeps its favorite. The favorite still shows in Favorites, dimmed and marked as missing, so you can see what changed and unstar it if you want.
+- Removing a library can keep them too. You choose when you remove it, and they come back if you restore the library or add the same folder again. See [Libraries and settings](/docs/observatory/libraries).
 
-Nothing about a favorite is written into the file itself. A favorite lives only in Observatory, in the database described under [Setting up and rescanning](/docs/observatory/setup-and-rescanning#what-is-stored-and-what-to-back-up).
+Nothing about a favorite is written into the file itself. Each library has its own favorites. A favorite lives only in Observatory, in the database described under [Setting up and rescanning](/docs/observatory/setup-and-rescanning#what-is-stored-and-what-to-back-up).

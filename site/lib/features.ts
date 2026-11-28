@@ -200,10 +200,14 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         summary: "Star the things you like, then see them by folder or all together.",
       },
       {
+        href: "/docs/observatory/libraries",
+        title: "Libraries and settings",
+        summary: "Add folders, switch between them, and remove or restore a library.",
+      },
+      {
         href: "/docs/observatory/setup-and-rescanning",
         title: "Setting up and rescanning",
-        summary:
-          "Choose the folder Observatory reads, understand a scan, and know what to back up.",
+        summary: "Understand a scan, what a rescan removes, and what to back up.",
       },
     ],
   },

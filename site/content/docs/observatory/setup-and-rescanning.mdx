@@ -1,9 +1,9 @@
 ---
 title: Setting up and rescanning
-description: Choose the folder Observatory reads, understand what a scan does, and know what to back up.
+description: Understand what a scan does, how a rescan treats files that are gone, and know what to back up.
 ---
 
-Observatory needs one folder to read. It keeps its own list of what is inside, built by its own scan. That folder is separate from your Parallax libraries, so you can point it at the whole collection, a single drive, or a folder that is not a library at all.
+Observatory reads the folders you add as libraries. For each one it keeps its own list of what is inside, built by its own scan. A library is separate from your Parallax libraries, so you can point it at the whole collection, a single drive, or a folder that is not a Parallax library at all.
 
 **Observatory only reads.** Scanning, opening, starring and renaming never change, move or delete a file.
 
@@ -11,11 +11,9 @@ Observatory needs one folder to read. It keeps its own list of what is inside, b
 
 ## Choosing a folder
 
-The first time you open Library or Audio, the page asks you to **Choose your media folder**. Click **Choose folder** and browse the folders on the machine running Parallax. Pick the one you want and confirm.
+The first time you open Library or Audio, the page asks you to **Choose your media folder**. Click **Choose folder**, browse the folders on the machine running Parallax, pick one and confirm. The picker says it plainly: Observatory only reads this folder and never changes your files.
 
-The picker says it plainly: Observatory only reads this folder and never changes your files.
-
-Once a folder is chosen, the scan starts by itself.
+Once a folder is chosen, the scan starts by itself. To add more folders, switch between them or remove one, see [Libraries and settings](/docs/observatory/libraries).
 
 ## What a scan does
 
@@ -33,20 +31,19 @@ Scanning does not open every picture at full size or play every recording. Thumb
 
 ## Rescanning
 
-Above the folder on the Library page is a line about the scan. While a scan runs it says **Scanning your folder...** and, once a percentage is available, how far along it is. When it is done it says something like **Updated 5 minutes ago**.
+Above the folder on the Library page is a line about the scan. While a scan runs it says **Scanning your folder...** and, once a percentage is available, how far along it is. When it is done it says something like **Updated 5 minutes ago**. Each library has its own scan, and you can also start one from its row on the settings page.
 
-- **Rescan** reads the folder again. It picks up new files and changes, and leaves what it already knows alone where it can.
-- **Change folder** chooses a different folder, described below.
+**Rescan** reads the folder again from top to bottom. It looks at every file's size and date, so it picks up new files and changes, and it only reads the details of files that are new or different.
 
-A rescan never deletes your favorites. A file that is no longer in the folder is marked **Missing** instead: it still appears, dimmed, so you can see what changed. Unstar it if you no longer need it. A folder that cannot be read is left alone rather than being treated as empty.
+**A rescan removes what is gone.** A file that is no longer in the folder disappears from Observatory, and a folder disappears when nothing is left in it. This also covers a folder you renamed: the new name appears and the old one goes away.
+
+Your favorites, folder names and covers are kept separately, so a rescan never deletes them. A favorite whose file is gone stays in your Favorites, dimmed and marked **Missing**, until you unstar it. A folder that cannot be read is left alone rather than being treated as empty, so an unplugged drive never empties your library.
 
 ## When the folder is unavailable or has moved
 
 If the folder cannot be reached, for example because a drive is unplugged, Observatory keeps showing everything it knew from the last scan. A message says it cannot reach the folder right now and when it last updated. Plug the drive back in, or fix the path, then press **Rescan**.
 
-If the folder itself was moved or replaced, the scan stops and the line says **The folder changed. Choose it again to rescan**, with a **Choose folder** button.
-
-Changing the folder keeps your favorites, display names and covers. The folder's file list is replaced by the new folder's, and anything the new folder does not contain shows as missing. The confirmation before the switch says this.
+If the folder itself was moved or replaced, the scan stops and the line says **The folder changed. Remove this library and add the folder again to rescan.** A **Manage libraries** button opens the settings page. Removing a library and keeping its favorites and names, then adding the new folder, brings them back.
 
 ## What is stored and what to back up
 
@@ -57,13 +54,13 @@ Back up `observatory.db` if you want to keep:
 - your favorites,
 - the display names you gave folders,
 - the covers you chose and the colours taken from them,
-- the chosen folder and the list from the last scan.
+- which libraries you added, and the list from the last scan.
 
 The rest can be rebuilt. Thumbnails and waveforms are made again as you browse and play, and a rescan rebuilds the file list. None of this is written into your media files.
 
 ## Advanced
 
 - The database is `data/observatory.db` (`/app/data/observatory.db` in the container) and is separate from Parallax's `transcoder.db`. It uses the same SQLite setup, with its own schema version.
-- Favorites, folder names and covers are keyed by the path relative to the chosen folder, with no foreign key to the scanned list. That is why a rescan or a new folder path cannot orphan them.
-- The thumbnail cache (`data/observatory-thumbnails/`) is derived data: it is safe to delete while Observatory is stopped, and thumbnails are made again as you browse. The scanned list and the waveform peaks are tables inside `observatory.db`, next to your favorites, names and covers, so do not delete that file. A rescan and playing a recording rebuild the list and the peaks.
-- Scans run as jobs. They appear on the [Jobs page](/docs/general-concepts/jobs) as **Observatory scan**, and a second scan of the same folder is refused while one is running. Waveform work appears as **Observatory waveforms**.
+- Favorites, folder names and covers are keyed by the path relative to the chosen folder, with no foreign key to the scanned list. That is why a rescan cannot orphan them. A rescan deletes the file's row, never the favorite.
+- The thumbnail cache (`data/observatory-thumbnails/<library number>/`) is derived data: it is safe to delete, and thumbnails are made again as you browse. **Clear cached previews and converted audio** on the settings page does it for you. The scanned list and the waveform peaks are tables inside `observatory.db`, next to your favorites, names and covers, so do not delete that file. A rescan and playing a recording rebuild the list and the peaks.
+- Scans run as jobs. They appear on the [Jobs page](/docs/general-concepts/jobs) as **Observatory scan**, and a second scan of the same library is refused while one is running, though two different libraries can scan together. Waveform work appears as **Observatory waveforms**.
