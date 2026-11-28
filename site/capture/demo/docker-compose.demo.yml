@@ -29,6 +29,8 @@ services:
       # Media, settings and models live in the gitignored docs/demo/, not in site/.
       - ../../../docs/demo/data:/app/data
       - ../../../docs/demo/library:/media
+      # The second Observatory library (never inside /media, so the two do not overlap).
+      - ../../../docs/demo/field:/field
     user: "1000:1000"
     environment:
       - DATA_DIR=/app/data

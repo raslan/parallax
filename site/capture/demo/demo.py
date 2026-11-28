@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Manage the temporary demo library.
 
-    python3 -P site/capture/demo/demo.py reset    # build library/ from pristine/ (clean copy, ~320 MB)
-    python3 -P site/capture/demo/demo.py clean    # delete library/ (steady state: only pristine/ on disk)
+    python3 -P site/capture/demo/demo.py reset    # build library/ (and the small field/) from pristine/ (~320 MB)
+    python3 -P site/capture/demo/demo.py clean    # delete library/ and field/ (steady state: only pristine/ on disk)
     python3 -P site/capture/demo/demo.py status   # sizes + whether library/ exists
     python3 -P site/capture/demo/demo.py reset-auth  # forget the demo account (auth shots only)
 
@@ -23,6 +23,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[3] / "docs" / "demo"
 PRISTINE = HERE / "pristine"
 LIBRARY = HERE / "library"
+# A second, small Observatory library (mounted at /field) so the switcher and settings shots have
+# two to show. Built from pristine/ audio only; it never overlaps /media.
+FIELD = HERE / "field"
+FIELD_FILES = [
+    ("audio/Freesound/ambient_piano.flac", "ambient_piano.flac"),
+    ("audio/Kevin MacLeod/Disquiet.mp3", "Evenings/Disquiet.mp3"),
+    ("audio/Kevin MacLeod/Floating Cities.mp3", "Evenings/Floating Cities.mp3"),
+]
 
 
 def size(p: Path) -> str:
@@ -41,10 +49,14 @@ def main() -> None:
         # No -H: hard links in pristine/ become real separate files, as a scanner expects.
         subprocess.run(["rsync", "-a", "--delete", "--exclude", ".placeholder.mkv",
                         f"{PRISTINE}/", f"{LIBRARY}/"], check=True)
-        print(f"library/ ready ({size(LIBRARY)}) at {LIBRARY}")
+        for src, dest in FIELD_FILES:
+            (FIELD / dest).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(PRISTINE / src, FIELD / dest)
+        print(f"library/ ready ({size(LIBRARY)}) at {LIBRARY}; field/ ready at {FIELD}")
     elif cmd == "clean":
         shutil.rmtree(LIBRARY, ignore_errors=True)
-        print("library/ removed")
+        shutil.rmtree(FIELD, ignore_errors=True)
+        print("library/ and field/ removed")
     elif cmd == "reset-auth":
         # Forget the demo account (and its sessions) so the setup page can be filmed again.
         db = HERE / "data" / "transcoder.db"

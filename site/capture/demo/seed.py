@@ -3,7 +3,7 @@
 
 Reads TMDB_API_KEY from docs/demo/.env (never printed), sets key + theme, creates the three
 libraries if missing and starts a scan of each, points Organize at the media root, and gives
-Observatory a deterministic library: the root, an alias and cover, a known set of favorites, and
+Observatory two libraries (/media and a small /field) with an alias and cover, a known set of favorites, and
 warm thumbnails and waveforms so a capture never films a spinner. Stdlib only. Paths are as seen
 *inside* the container (library/ is mounted at /media).
 """
@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -253,7 +252,7 @@ OBS_SCAN_TIMEOUT_S = 600
 
 
 def obs_wait_scan(job_id: int | None) -> None:
-    """Wait until the scan settles: its job when there is one, else the root's scan flag."""
+    """Wait until the scan's job settles (without one, until no library is scanning)."""
     deadline = time.time() + OBS_SCAN_TIMEOUT_S
     while time.time() < deadline:
         if job_id is not None:
@@ -263,78 +262,58 @@ def obs_wait_scan(job_id: int | None) -> None:
                     sys.exit(f"observatory scan {job['status']}: {job.get('error')}")
                 return
         else:
-            status, root = request("GET", "/api/observatory/root")
-            if status == 200 and not root.get("scanActive"):
+            status, roots = request("GET", "/api/observatory/roots")
+            if status == 200 and not any(r["scanActive"] for r in roots):
                 return
         time.sleep(2)
     sys.exit("observatory: the scan did not finish in time")
 
 
-def obs_prune_missing() -> None:
-    """Forget catalogue rows the scan has flagged missing, in the demo's own scratch DB.
-
-    Observatory never deletes a vanished file (a rescan only marks it), which is right for a real
-    library but leaves a ghost folder card in the demo after `demo.py clean`. This only touches
-    derived rows (`obs_entry`, `obs_peaks`); favorites, names and covers are never deleted, and a
-    rescan re-adds a file that comes back. Skipped when the DB is not on this machine.
-    """
-    db = HERE / "data" / "observatory.db"
-    if not db.exists() or not any(h in URL for h in ("localhost", "127.0.0.1")):
-        return
-    con = sqlite3.connect(db, timeout=30)
-    try:
-        # Every catalogue table is keyed by (root_id, ...): only this demo root's rows may go.
-        found = con.execute("SELECT id FROM obs_root WHERE path = ?", (OBS_ROOT,)).fetchone()
-        if found is None:
-            return
-        (root_id,) = found
-        gone = con.execute(
-            "SELECT rel_path FROM obs_entry WHERE root_id = ? AND missing = 1", (root_id,)
-        ).fetchall()
-        if gone:
-            con.execute("DELETE FROM obs_entry WHERE root_id = ? AND missing = 1", (root_id,))
-            con.executemany(
-                "DELETE FROM obs_peaks WHERE root_id = ? AND rel_path = ?",
-                [(root_id, path) for (path,) in gone],
-            )
-            con.commit()
-            print(f"observatory: pruned {len(gone)} stale catalogue row(s)")
-    finally:
-        con.close()
+OBS_LIBRARIES = [("/media", "Library"), ("/field", "Field recordings")]
 
 
-def obs_set_root() -> None:
-    """Point Observatory at /media and scan, answering the needs_confirm 409 as a fresh demo may
-    carry user data from an earlier run (the catalogue rebuild is expected)."""
-    status, root = request("GET", "/api/observatory/root")
+def obs_set_libraries() -> None:
+    """Make sure both Observatory libraries exist and are scanned, in this order (the first is the
+    one every shot without `?root=` shows). Adding a folder that was removed revives it. Waits for
+    every scan to settle."""
+    status, roots = request("GET", "/api/observatory/roots")
     if status != 200:
-        sys.exit(f"observatory: GET /root -> {status}")
-    job_id = None
-    if root.get("root") != OBS_ROOT:
-        status, res = request("PUT", "/api/observatory/root", {"path": OBS_ROOT})
-        if status == 409 and (res or {}).get("code") == "needs_confirm":
-            status, res = request("PUT", "/api/observatory/root", {"path": OBS_ROOT, "confirm": True})
-        if status == 409 and (res or {}).get("code") == "scan_active":
-            obs_wait_scan(None)  # a scan on the old root must end before the root can change
-            status, res = request("PUT", "/api/observatory/root", {"path": OBS_ROOT, "confirm": True})
+        sys.exit(f"observatory: GET /roots -> {status}")
+    wanted = {path for path, _ in OBS_LIBRARIES}
+    for stray in [r for r in roots if r["path"] not in wanted]:
+        # A library an earlier manual look added (it may overlap the two below): remove it.
+        status, _ = request("DELETE", f"/api/observatory/roots/{stray['id']}?keep=false")
+        if status != 204:
+            sys.exit(f"observatory: DELETE /roots/{stray['id']} -> {status}")
+        print(f"observatory: removed stray library {stray['path']}")
+    status, removed = request("GET", "/api/observatory/roots?removed=true")
+    for old in removed if status == 200 else []:  # kept data of an earlier removal: forget it
+        request("DELETE", f"/api/observatory/roots/{old['id']}/data")
+    have = {r["path"]: r for r in roots if r["path"] in wanted}
+    jobs: list[int] = []
+    for path, name in OBS_LIBRARIES:
+        if path in have:
+            status, res = request("POST", f"/api/observatory/scan?root={have[path]['id']}", {})
+            if status == 200:
+                jobs.append(res["jobId"])
+            elif status != 409:  # 409: a scan of it is already running
+                sys.exit(f"observatory: POST /scan {path} -> {status}: {res}")
+            print(f"observatory: {path} (already)")
+            continue
+        status, res = request("POST", "/api/observatory/roots", {"path": path, "name": name})
         if status != 200:
-            sys.exit(f"observatory: PUT /root -> {status}: {res}")
-        job_id = res.get("jobId")
-        print(f"observatory: root={OBS_ROOT}")
-    else:
-        print(f"observatory: root={OBS_ROOT} (already)")
-    # A scan every run keeps the catalogue matching library/ (a reset changes mtimes); it is quick
-    # and changes nothing itself. 409 = one is already running, so wait for that one instead.
-    status, res = request("POST", "/api/observatory/scan", {})
-    if status == 200:
-        job_id = res["jobId"]
-    elif status == 409 and (res or {}).get("code") == "scan_active":
-        job_id = None
-    else:
-        sys.exit(f"observatory: POST /scan -> {status}: {res}")
-    obs_wait_scan(job_id)
-    print("observatory: scan finished")
-    obs_prune_missing()
+            sys.exit(f"observatory: POST /roots {path} -> {status}: {res}")
+        jobs.append(res["jobId"])
+        print(f"observatory: added {path}")
+    for job in jobs:
+        obs_wait_scan(job)
+    deadline = time.time() + OBS_SCAN_TIMEOUT_S
+    while time.time() < deadline:
+        status, roots = request("GET", "/api/observatory/roots")
+        if status == 200 and not any(r["scanActive"] for r in roots):
+            break
+        time.sleep(2)
+    print("observatory: scans finished")
 
 
 def obs_put(path: str, body: dict, label: str) -> None:
@@ -371,8 +350,19 @@ def obs_warm_peaks(path: str) -> None:
     sys.exit(f"observatory: peaks for {path!r} were not ready in time")
 
 
+def obs_field_data() -> None:
+    """One favorite and one folder name in the second library, so removing it has something to keep."""
+    status, roots = request("GET", "/api/observatory/roots")
+    field = next((r for r in roots if r["path"] == "/field"), None) if status == 200 else None
+    if field is None:
+        sys.exit("observatory: the /field library is missing")
+    obs_put("favorites", {"path": "Evenings/Disquiet.mp3", "on": True, "root": field["id"]}, "field favorite")
+    obs_put("aliases", {"folder": "Evenings", "name": "Quiet evenings", "root": field["id"]}, "field name")
+
+
 def obs_user_data() -> None:
     """The names, covers and favorites the shots rely on; every write is an idempotent PUT."""
+    obs_field_data()
     for folder, name in OBS_ALIASES.items():
         obs_put("aliases", {"folder": folder, "name": name}, f"alias {folder}")
     for folder, cover in OBS_COVERS.items():
@@ -435,7 +425,7 @@ def obs_warm() -> None:
 
 
 def seed_observatory() -> None:
-    obs_set_root()
+    obs_set_libraries()
     obs_user_data()
     obs_warm()
 

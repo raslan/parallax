@@ -6,7 +6,7 @@ export default [
     id: "observatory/library/folders",
     kind: "still",
     route: "/observatory",
-    alt: "Observatory's Library page: the Library folder's wide cover, and below it a wrapping grid of folder cards, each with its name and what it holds, and its newest photo or video where it has one.",
+    alt: "Observatory's Library page: the Library folder's wide cover, and below it a wrapping grid of folder cards, each with its name, what it holds and its cover picture.",
     waitFor: [/organize-sandbox/, /Weekend mix/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 760 } },
     settleMs: 1200,
@@ -229,5 +229,65 @@ export default [
     },
     budgetKB: 320,
     tailMs: 700,
+  },
+  {
+    id: "observatory/libraries/switcher",
+    kind: "still",
+    route: "/observatory",
+    alt: "Observatory's library switcher open in the top bar: a list of the two libraries, each with its name and folder and the current one ticked, and Manage libraries at the end.",
+    waitFor: [/organize-sandbox/],
+    setup: async (page) => {
+      await page.getByRole("button", { name: "Switch library" }).click();
+      await page.getByRole("menu").waitFor({ timeout: 15000 });
+    },
+    crop: { rect: { x: 640, y: 0, width: 800, height: 260 } },
+    settleMs: 500,
+  },
+  {
+    id: "observatory/libraries/settings",
+    kind: "still",
+    route: "/observatory/settings",
+    alt: "Observatory's settings page: the list of libraries with their folder, file count and scan state and the Make current, Rescan and Remove buttons, an Add library button, and below it the audio start folder for each library and the clear cache button.",
+    waitFor: [/Field recordings/, /Audio starts in/],
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 900 } },
+    settleMs: 900,
+    budgetKB: 260,
+  },
+  {
+    id: "observatory/libraries/add",
+    kind: "still",
+    route: "/observatory/settings",
+    alt: "The Add a library window: a folder picker that browses the folders on the machine running Parallax, with a button to use the folder.",
+    waitFor: [/Field recordings/],
+    setup: async (page) => {
+      await page.getByRole("button", { name: "Add library" }).click();
+      await page.getByRole("dialog").waitFor({ timeout: 15000 });
+      await page.waitForTimeout(800);
+    },
+    crop: { selectors: ['[role="dialog"]'], pad: 16 },
+    settleMs: 400,
+  },
+  {
+    id: "observatory/libraries/remove",
+    kind: "still",
+    route: "/observatory/settings",
+    alt: "The Remove window for a library: it says your files are never touched, shows how many favorites and folder names can be kept, and offers to remove and keep them, remove and delete them too, or cancel.",
+    waitFor: [/Field recordings/],
+    setup: async (page) => {
+      await page.getByRole("button", { name: /Remove….*Field recordings/ }).click();
+      await page.getByRole("dialog").waitFor({ timeout: 15000 });
+      await page.waitForTimeout(500);
+    },
+    crop: { selectors: ['[role="dialog"]'], pad: 16 },
+    settleMs: 400,
+  },
+  {
+    id: "observatory/library/tile-size",
+    kind: "still",
+    route: "/observatory?path=showcase",
+    alt: "The Library controls with the Tile size switch showing S, M, L and XL, beside the kind switch, the name box, sort and filters.",
+    waitFor: [/Weekend mix/, /Blue mosque\.jpg/],
+    crop: { rect: { x: 0, y: 340, width: 1440, height: 100 } },
+    settleMs: 900,
   },
 ];
