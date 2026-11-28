@@ -9,7 +9,9 @@ from app.services import image_compress_io as cio
 from app.services.image_compress_plan import capped_size
 from app.services.upscale_image_io import UnsupportedImage
 
-_SAMPLES = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "test_files")
+_SAMPLES = os.path.join(
+    os.path.dirname(__file__), "..", "..", "docs", "demo", "pristine", "images", "Tricky"
+)
 
 
 def _noisy(size=(120, 80)) -> Image.Image:
@@ -292,16 +294,13 @@ def test_strip_removes_makernote_and_camera_exif(tmp_path):
 
 
 def test_plain_jpeg_keeps_camera_fields(tmp_path):
-    exiftool = shutil.which("exiftool")
-    cands = []
-    for root, _d, files in os.walk(_SAMPLES):
-        cands += [os.path.join(root, f) for f in files if f.lower().endswith((".jpg", ".jpeg"))]
-    if not exiftool or not cands:
-        pytest.skip("no JPEG sample or exiftool")
-    src = cands[0]
+    if not shutil.which("exiftool"):
+        pytest.skip("exiftool missing")
+    src = str(tmp_path / "cam.jpg")
+    _noisy().save(src)
+    exiftool_run.run(["exiftool", "-overwrite_original", "-Make=Acme", src])
     make = exiftool_run.run(["exiftool", "-s3", "-Make", exiftool_run.arg(src)])
-    if not make or not make.strip():
-        pytest.skip("sample has no camera fields")
+    assert make and make.strip() == "Acme"
     out = tmp_path / "o.jpg"
     cio.encode_image(src, str(out), "jpeg", 85, None, False)
     assert exiftool_run.run(["exiftool", "-s3", "-Make", str(out)]).strip() == make.strip()
