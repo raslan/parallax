@@ -328,6 +328,20 @@ def test_stars_under_an_unreadable_folder_are_kept(obs_db, tmp_path):
     assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["locked/b.mp4"]
 
 
+def test_a_kept_library_added_back_while_its_drive_is_empty_keeps_its_stars(obs_db, tmp_path):
+    root = str(tmp_path / "media")
+    _write(root, "a/x.mp4")
+    _scan(root, obs_db, NEVER)
+    rid = _rid(obs_db, root)
+    ud.set_favorite(obs_db, rid, "a/x.mp4", True)
+    roots.remove_root(obs_db, rid, keep=True)  # entries go, the star stays
+    os.remove(os.path.join(root, "a", "x.mp4"))  # the folder is back but holds nothing yet
+    assert roots.add_root(obs_db, root).id == rid
+    res = sc.scan_root(rid, obs_db, NEVER)
+    assert res.status == "unavailable"
+    assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["a/x.mp4"]
+
+
 def test_an_unavailable_root_drops_no_stars(obs_db, tmp_path):
     root = str(tmp_path / "media")
     _write(root, "a/x.mp4")

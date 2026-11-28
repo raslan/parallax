@@ -8,6 +8,7 @@ nothing at all (an unmounted NAS looks exactly like "every file was deleted"), a
 an unreadable folder, or in a folder holding a file it could not inspect, is touched.
 """
 
+import contextlib
 import logging
 import os
 import time
@@ -118,7 +119,12 @@ def _walk(root: str, should_cancel: Callable[[], bool]) -> _Walk:
                 is_dir = entry.is_dir(follow_symlinks=False)
                 is_file = entry.is_file(follow_symlinks=False)
             except OSError:
+                # Could be a folder we cannot even tell is one: keep it, and all under it.
                 walk.unsure.add(normalize_rel(folder))
+                with contextlib.suppress(InvalidRelPath):
+                    walk.unreadable.append(
+                        normalize_rel(f"{folder}/{entry.name}" if folder else entry.name)
+                    )
                 continue
             raw = f"{folder}/{entry.name}" if folder else entry.name
             try:
@@ -244,9 +250,14 @@ def scan_root(
             ).where(ObsEntry.root_id == root_id)
         )
     }
+    has_stars = bool(
+        db.scalar(select(ObsFavorite.rel_path).where(ObsFavorite.root_id == root_id).limit(1))
+    )
     db.commit()  # end the read transaction: nothing is held while files are probed
-    if not walk.items and existing:
-        return ScanResult(status="unavailable")  # mounted but empty: do not touch a row
+    if not walk.items and (existing or has_stars):
+        # Mounted but empty, or a kept library added back while its drive is missing: a folder
+        # that lists nothing proves nothing, so touch no row and no star.
+        return ScanResult(status="unavailable")
 
     result = ScanResult(skipped=walk.skipped, total=len(walk.items))
     todo = [
