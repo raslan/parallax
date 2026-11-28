@@ -20,7 +20,14 @@ from PIL import Image
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models.observatory import ObsEntry, ObsFavorite, ObsPeaks, ObsRoot
+from app.models.observatory import (
+    ObsEntry,
+    ObsFavorite,
+    ObsFolderAlias,
+    ObsFolderCover,
+    ObsPeaks,
+    ObsRoot,
+)
 from app.services import audio_scanner, scanner
 from app.services.image_exif import read_exif
 from app.services.image_formats import displayed_size
@@ -57,6 +64,8 @@ class ScanResult:
     updated: int = 0
     removed: int = 0
     favorites_removed: int = 0  # stars of files that no longer exist
+    names_removed: int = 0  # folder names and covers of folders that no longer exist
+    empty_kept: int = 0  # folders that list as empty but held files: kept (a drive may be missing)
     status: Literal["ok", "unavailable"] = "ok"
     # Files left out: a name that cannot be a key (backslash, control character) or a second
     # file whose NFC key an earlier file already took.
@@ -82,6 +91,9 @@ class _Walk:
     # Folders holding an entry we could list but not inspect (permissions, a flaky mount): the
     # files directly in them are kept, never taken for deleted.
     unsure: set[str] = field(default_factory=set)
+    # Folders that list as completely empty. An unmounted drive leaves exactly that behind, so
+    # whatever was indexed under one is kept (treated as unreadable) rather than deleted.
+    empty: list[str] = field(default_factory=list)
     skipped: int = 0
     root_ok: bool = True
     cancelled: bool = False
@@ -109,6 +121,10 @@ def _walk(root: str, should_cancel: Callable[[], bool]) -> _Walk:
                 walk.root_ok = False
                 return walk
             walk.unreadable.append(normalize_rel(folder))  # keys are NFC
+            continue
+        if not entries and folder:
+            walk.unreadable.append(normalize_rel(folder))
+            walk.empty.append(normalize_rel(folder))
             continue
         for entry in entries:
             if is_hidden(entry.name):
@@ -307,6 +323,9 @@ def scan_root(
         )
 
     gone = [rel for rel in existing if vanished(rel)]
+    result.empty_kept = sum(
+        1 for d in walk.empty if any(rel.startswith(f"{d}/") for rel in existing)
+    )
     for start in range(0, len(gone), 500):
         if should_cancel() or not is_live(db, root_id):
             result.cancelled = True
@@ -337,7 +356,33 @@ def scan_root(
         )
         db.commit()
         result.favorites_removed += len(chunk)
+    _drop_names_of_gone_folders(db, root_id, result, should_cancel)
     return result
+
+
+def _drop_names_of_gone_folders(db, root_id: int, result: ScanResult, should_cancel) -> None:
+    """Delete the display names and covers of folders that no longer hold anything. A folder
+    exists while an entry sits in or under it, and entries kept for an unreadable or empty-looking
+    folder are still rows, so those folders (and their names) stay."""
+    live: set[str] = set()
+    for (folder,) in db.execute(
+        select(ObsEntry.folder).where(ObsEntry.root_id == root_id).distinct()
+    ):
+        while folder:
+            live.add(folder)
+            folder = folder.rpartition("/")[0]
+    for model in (ObsFolderAlias, ObsFolderCover):
+        named = db.scalars(select(model.folder).where(model.root_id == root_id)).all()
+        stale = [f for f in named if f and f not in live]
+        db.commit()  # end the read
+        for start in range(0, len(stale), 500):
+            if should_cancel() or not is_live(db, root_id):
+                result.cancelled = True
+                return
+            chunk = stale[start : start + 500]
+            db.execute(delete(model).where(model.root_id == root_id, model.folder.in_(chunk)))
+            db.commit()
+            result.names_removed += len(chunk)
 
 
 def _fields(rec: EntryRecord) -> dict:

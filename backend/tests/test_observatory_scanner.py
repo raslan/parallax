@@ -4,6 +4,7 @@ costs the catalogue a row. Tiny synthetic files in tmp dirs and a private obs da
 import asyncio
 import json
 import os
+import shutil
 import time
 import unicodedata
 
@@ -326,6 +327,69 @@ def test_stars_under_an_unreadable_folder_are_kept(obs_db, tmp_path):
         os.chmod(os.path.join(root, "locked"), 0o755)
     assert res.favorites_removed == 0
     assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["locked/b.mp4"]
+
+
+def test_a_folder_that_suddenly_lists_empty_keeps_its_rows_and_stars(obs_db, tmp_path):
+    root = str(tmp_path)
+    _write(root, "nas/a.mp4")
+    _write(root, "nas/deep/b.mp4")
+    _write(root, "local/c.mp4")
+    _scan(root, obs_db, NEVER)
+    ud.set_favorite(obs_db, _rid(obs_db, root), "nas/a.mp4", True)
+    shutil.rmtree(os.path.join(root, "nas"))
+    os.makedirs(os.path.join(root, "nas"))  # the mount point is there, the drive is not
+    res = _scan(root, obs_db, NEVER)
+
+    assert res.removed == 0 and res.favorites_removed == 0 and res.empty_kept == 1
+    assert {"nas/a.mp4", "nas/deep/b.mp4", "local/c.mp4"} <= set(_rows(obs_db))
+    assert obs_db.query(ObsFavorite).count() == 1
+
+
+def test_the_drive_coming_back_changes_nothing_and_a_removed_folder_clears_them(obs_db, tmp_path):
+    root = str(tmp_path)
+    _write(root, "nas/a.mp4")
+    _write(root, "local/c.mp4")
+    _scan(root, obs_db, NEVER)
+    shutil.rmtree(os.path.join(root, "nas"))
+    os.makedirs(os.path.join(root, "nas"))
+    _scan(root, obs_db, NEVER)
+    _write(root, "nas/a.mp4")  # the drive is back: nothing was lost
+    assert _scan(root, obs_db, NEVER).removed == 0
+    assert set(_rows(obs_db)) == {"nas/a.mp4", "local/c.mp4"}
+    shutil.rmtree(os.path.join(root, "nas"))  # now the folder itself is gone for good
+    assert _scan(root, obs_db, NEVER).removed == 1
+
+
+def test_names_and_covers_of_folders_that_are_gone_are_dropped(obs_db, tmp_path):
+    root = str(tmp_path)
+    _write(root, "Old/a.jpg")
+    _write(root, "kept/b.jpg")
+    _scan(root, obs_db, NEVER)
+    rid = _rid(obs_db, root)
+    ud.set_alias(obs_db, rid, "Old", "Holiday")
+    ud.set_alias(obs_db, rid, "kept", "Mine")
+    ud.set_cover(obs_db, rid, "Old", "Old/a.jpg", None)
+    os.rename(os.path.join(root, "Old"), os.path.join(root, "New"))
+    res = _scan(root, obs_db, NEVER)
+
+    assert res.names_removed == 2
+    assert [a.folder for a in obs_db.query(ObsFolderAlias)] == ["kept"]
+    assert obs_db.query(ObsFolderCover).count() == 0
+
+
+def test_names_stay_when_the_scan_could_not_see_the_folder(obs_db, tmp_path):
+    root = str(tmp_path)
+    _write(root, "locked/b.jpg")
+    _write(root, "open/a.jpg")
+    _scan(root, obs_db, NEVER)
+    ud.set_alias(obs_db, _rid(obs_db, root), "locked", "Private")
+    os.chmod(os.path.join(root, "locked"), 0)
+    try:
+        res = _scan(root, obs_db, NEVER)
+    finally:
+        os.chmod(os.path.join(root, "locked"), 0o755)
+    assert res.names_removed == 0
+    assert [a.folder for a in obs_db.query(ObsFolderAlias)] == ["locked"]
 
 
 def test_a_kept_library_added_back_while_its_drive_is_empty_keeps_its_stars(obs_db, tmp_path):
@@ -720,7 +784,7 @@ def test_scanning_one_root_never_touches_another(obs_db, tmp_path):
     _scan(b, obs_db, NEVER)
     rows_b = {k: (v.mtime, v.missing, v.size) for k, v in _rows(obs_db, b).items()}
 
-    os.remove(os.path.join(a, "2023", "Japan", "x.jpg"))
+    shutil.rmtree(os.path.join(a, "2023"))
     _write(a, "new_a.jpg")
     res = _scan(a, obs_db, NEVER)
 

@@ -1,6 +1,7 @@
 """Observatory catalogue and user-data routes. A private observatory database and tmp media
 trees only; the scan queue is faked, so nothing here touches the real data directory."""
 
+import shutil
 import threading
 import time
 
@@ -778,7 +779,7 @@ def test_favorite_folders_use_a_constant_number_of_queries(obs):
     assert len(count) <= 8  # constant: the auto covers and their colours are two more queries
 
 
-def test_names_and_covers_survive_a_rescan_but_stars_of_gone_files_do_not(obs, tmp_path):
+def test_stars_names_and_covers_of_a_gone_folder_go_on_a_rescan(obs, tmp_path):
     root = tmp_path / "media"
     (root / "sub").mkdir(parents=True)
     Image.new("RGB", (8, 8)).save(root / "sub" / "p.jpg")
@@ -790,13 +791,13 @@ def test_names_and_covers_survive_a_rescan_but_stars_of_gone_files_do_not(obs, t
     obs.put("/api/observatory/covers", json={"folder": "sub", "path": "sub/p.jpg"})
 
     sc.scan_root(rid, obs.db, NEVER)
-    (root / "sub" / "p.jpg").unlink()
-    sc.scan_root(rid, obs.db, NEVER)  # the file and its folder are gone; its star goes too
+    shutil.rmtree(root / "sub")
+    sc.scan_root(rid, obs.db, NEVER)  # the folder is gone; its star, name and cover go too
 
     assert obs.get("/api/observatory/favorites").json() == []
     assert obs.get("/api/observatory/folder", params={"path": "sub"}).status_code == 404
-    assert [a.name for a in obs.db.query(ObsFolderAlias)] == ["Mine"]
-    assert obs.db.query(ObsFolderCover).count() == 1
+    assert obs.db.query(ObsFolderAlias).count() == 0
+    assert obs.db.query(ObsFolderCover).count() == 0
 
 
 # --- aliases ------------------------------------------------------------------------------

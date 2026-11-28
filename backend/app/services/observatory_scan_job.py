@@ -154,7 +154,12 @@ def run_scan_job(job_id: int, root_id: int, path: str) -> None:
                 job_id,
                 f"Scan complete: {result.added} added, {result.updated} updated, "
                 f"{result.removed} removed, {result.favorites_removed} favorites dropped, "
-                f"{result.skipped} skipped",
+                f"{result.names_removed} folder names dropped, {result.skipped} skipped"
+                + (
+                    f", {result.empty_kept} empty folders kept (is a drive missing?)"
+                    if result.empty_kept
+                    else ""
+                ),
             )
     except Exception as e:  # noqa: BLE001 - the row must end FAILED, never stay RUNNING
         fail_job(db, job, e)

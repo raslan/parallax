@@ -37,7 +37,9 @@ Above the folder on the Library page is a line about the scan. While a scan runs
 
 **A rescan removes what is gone.** A file that is no longer in the folder disappears from Observatory, and a folder disappears when nothing is left in it. This also covers a folder you renamed: the new name appears and the old one goes away.
 
-The favorite of a file that is gone is removed with it, so a renamed folder leaves nothing behind in Favorites. Folder names and covers are kept separately and stay. A folder that cannot be read is left alone rather than being treated as empty, so an unplugged drive never empties your library or your favorites.
+What you set on something goes when the thing is gone. The favorite of a file that is gone is removed with it, and the name and cover you gave a folder are removed with the folder, so a renamed folder leaves nothing behind in Favorites or under its old name.
+
+A rescan will not do this when it cannot be sure. A folder it cannot read is left alone, and so is a folder that suddenly has nothing in it at all, because that is what an unplugged or unmounted drive looks like. The files and favorites that were in it stay until the folder has something in it again. If you really did empty a folder and want it cleared, delete the empty folder and rescan.
 
 ## When the folder is unavailable or has moved
 
@@ -61,6 +63,6 @@ The rest can be rebuilt. Thumbnails and waveforms are made again as you browse a
 ## Advanced
 
 - The database is `data/observatory.db` (`/app/data/observatory.db` in the container) and is separate from Parallax's `transcoder.db`. It uses the same SQLite setup, with its own schema version.
-- Favorites, folder names and covers are keyed by the path relative to the chosen folder, with no foreign key to the scanned list. That is why a rescan cannot orphan them. A rescan deletes the file's row, never the favorite.
+- Favorites, folder names and covers are keyed by the path relative to the library, with no foreign key to the scanned list, so deleting a file's row never cascades into them. A rescan deletes them itself, and only for files and folders it is sure are gone.
 - The thumbnail cache (`data/observatory-thumbnails/<library number>/`) is derived data: it is safe to delete, and thumbnails are made again as you browse. **Clear cached previews and converted audio** on the settings page does it for you. The scanned list and the waveform peaks are tables inside `observatory.db`, next to your favorites, names and covers, so do not delete that file. A rescan and playing a recording rebuild the list and the peaks.
 - Scans run as jobs. They appear on the [Jobs page](/docs/general-concepts/jobs) as **Observatory scan**, and a second scan of the same library is refused while one is running, though two different libraries can scan together. Waveform work appears as **Observatory waveforms**.
