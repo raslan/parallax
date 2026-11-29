@@ -2,6 +2,7 @@ import { Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PercentSlider } from "@/components/QueryBuilder";
+import { DateBasisChoice } from "@/components/duplicates/DateBasisChoice";
 import { SharedAudioEditor } from "@/components/duplicates/SharedAudioEditor";
 import type { DuplicateCriteria } from "@/types/duplicate";
 import { cn } from "@/lib/utils";
@@ -84,17 +85,21 @@ const CRITERIA: CritDef[] = [
   },
   {
     flag: "use_content_date",
-    label: "Content date",
+    label: "Date",
     category: "free",
-    hint: "Group files shot within a window of each other.",
-    summary: (c) => `±${Math.round(c.content_date_tolerance / 86400)}d`,
+    hint: "Group files whose content date, or date modified, is within a window of each other.",
+    summary: (c) =>
+      `${c.date_basis === "modified" ? "modified" : "content"} ±${Math.round(c.content_date_tolerance / 86400)}d`,
     editor: (c, onChange) => (
-      <ToleranceInput
-        value={c.content_date_tolerance / 86400}
-        onChange={(v) => onChange({ content_date_tolerance: v * 86400 })}
-        unit="days"
-        max={365}
-      />
+      <div className="space-y-2">
+        <DateBasisChoice value={c.date_basis} onChange={(date_basis) => onChange({ date_basis })} />
+        <ToleranceInput
+          value={c.content_date_tolerance / 86400}
+          onChange={(v) => onChange({ content_date_tolerance: v * 86400 })}
+          unit="days"
+          max={365}
+        />
+      </div>
     ),
   },
   {

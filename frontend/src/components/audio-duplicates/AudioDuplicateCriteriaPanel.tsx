@@ -1,5 +1,6 @@
 import { Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DateBasisChoice } from "@/components/duplicates/DateBasisChoice";
 import { SharedAudioEditor } from "@/components/duplicates/SharedAudioEditor";
 import type { AudioDuplicateCriteria } from "@/types/audioDuplicate";
 import { UnitInput } from "@/components/UnitInput";
@@ -67,16 +68,20 @@ const CRITERIA: CritDef[] = [
   },
   {
     flag: "use_content_date",
-    label: "Content date",
+    label: "Date",
     category: "free",
-    hint: "Group files shot within a window of each other.",
-    summary: (c) => `±${c.content_date_tolerance}s`,
+    hint: "Group files whose content date, or date modified, is within a window of each other.",
+    summary: (c) =>
+      `${c.date_basis === "modified" ? "modified" : "content"} ±${c.content_date_tolerance}s`,
     editor: (c, onChange) => (
-      <ToleranceInput
-        value={c.content_date_tolerance}
-        onChange={(v) => onChange({ content_date_tolerance: v })}
-        unit="seconds"
-      />
+      <div className="space-y-2">
+        <DateBasisChoice value={c.date_basis} onChange={(date_basis) => onChange({ date_basis })} />
+        <ToleranceInput
+          value={c.content_date_tolerance}
+          onChange={(v) => onChange({ content_date_tolerance: v })}
+          unit="seconds"
+        />
+      </div>
     ),
   },
   {

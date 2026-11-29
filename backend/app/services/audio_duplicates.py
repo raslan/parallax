@@ -33,6 +33,7 @@ def _funnel_criteria(criteria: dict) -> dict:
         "use_resolution": False,
         "use_content_date": criteria.get("use_content_date", False),
         "content_date_tolerance": criteria.get("content_date_tolerance", 60.0),
+        "date_basis": criteria.get("date_basis", "content"),
         "use_orientation": False,
         "use_bitrate": False,
         "bitrate_tolerance_pct": 10.0,
@@ -70,6 +71,7 @@ def find_audio_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
                 AudioFile.size,
                 AudioFile.duration,
                 AudioFile.file_date,
+                AudioFile.file_mtime,
                 AudioFile.filename,
             )
             .filter(AudioFile.library_id == library_id)
@@ -88,6 +90,7 @@ def find_audio_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
                     "file_width": None,
                     "file_height": None,
                     "file_date": r.file_date,
+                    "file_mtime": r.file_mtime,
                     "video_bitrate": None,
                     "filename": r.filename,
                 }

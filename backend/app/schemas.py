@@ -13,6 +13,7 @@ class DuplicateCriteriaRequest(BaseModel):
     use_resolution: bool = False
     use_content_date: bool = False
     content_date_tolerance: float = 86400.0
+    date_basis: Literal["content", "modified"] = "content"  # which date the date match compares
     use_orientation: bool = False
     use_bitrate: bool = False
     bitrate_tolerance_pct: float = 10.0
@@ -40,6 +41,7 @@ class AudioDuplicateCriteriaRequest(BaseModel):
     duration_tolerance: float = 2.0
     use_content_date: bool = False
     content_date_tolerance: float = 60.0
+    date_basis: Literal["content", "modified"] = "content"  # which date the date match compares
     use_audio: bool = True
     audio_threshold: float = 0.85
     # Below ~65% unrelated music starts to count as "the same audio" (measured on real files).

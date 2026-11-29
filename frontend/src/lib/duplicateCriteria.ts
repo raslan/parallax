@@ -16,6 +16,7 @@ export function defaultCriteria(): DuplicateCriteria {
     use_resolution: false,
     use_content_date: false,
     content_date_tolerance: 86400,
+    date_basis: "content",
     use_orientation: false,
     use_bitrate: false,
     bitrate_tolerance_pct: 10,
@@ -71,6 +72,10 @@ export function criteriaReachFurther(
     (!criteria.use_duration && last.use_duration) ||
     (!criteria.use_resolution && last.use_resolution) ||
     (!criteria.use_content_date && last.use_content_date) ||
+    // Another date makes other pairs candidates, as a looser tolerance does.
+    (criteria.use_content_date &&
+      last.use_content_date &&
+      criteria.date_basis !== last.date_basis) ||
     (!criteria.use_orientation && last.use_orientation) ||
     (!criteria.use_bitrate && last.use_bitrate) ||
     (!criteria.use_filename && last.use_filename) ||
@@ -90,7 +95,8 @@ export function audioCriteriaReachFurther(
     (criteria.use_audio && !last.use_audio) ||
     (!criteria.use_size && last.use_size) ||
     (!criteria.use_duration && last.use_duration) ||
-    (!criteria.use_content_date && last.use_content_date)
+    (!criteria.use_content_date && last.use_content_date) ||
+    (criteria.use_content_date && last.use_content_date && criteria.date_basis !== last.date_basis)
   );
 }
 

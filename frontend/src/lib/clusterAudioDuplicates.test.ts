@@ -9,6 +9,7 @@ const NONE: AudioDuplicateCriteria = {
   duration_tolerance: 2,
   use_content_date: false,
   content_date_tolerance: 60,
+  date_basis: "content",
   use_audio: false,
   audio_threshold: 0.85,
   audio_similarity: 0.75,
@@ -127,5 +128,23 @@ describe("clusterAudioDuplicates", () => {
     ];
     const groups = clusterAudioDuplicates(files, { ...NONE, use_size: true });
     expect(groups[0]!.keep_id).toBe(2);
+  });
+});
+
+describe("the date criterion's basis", () => {
+  const dated = [
+    f({ id: 1, file_date: 1000, file_mtime: 500000 }),
+    f({ id: 2, file_date: 900000, file_mtime: 500030 }),
+    f({ id: 3, file_date: 1030, file_mtime: 900000 }),
+  ];
+  const ids = (c: AudioDuplicateCriteria) =>
+    clusterAudioDuplicates(dated, c).map((g) => g.files.map((x) => x.id).sort());
+
+  it("compares the content date unless told otherwise", () => {
+    expect(ids({ ...NONE, use_content_date: true })).toEqual([[1, 3]]);
+  });
+
+  it("compares the date modified when asked", () => {
+    expect(ids({ ...NONE, use_content_date: true, date_basis: "modified" })).toEqual([[1, 2]]);
   });
 });
