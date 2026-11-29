@@ -2,7 +2,7 @@
 
 import io
 import os
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 from PIL import Image, ImageCms
@@ -12,7 +12,9 @@ from app.services.image_exif import read_exif
 from app.services.image_formats import render_jpeg
 from tests.image_samples import make_avif, make_exif, make_heic
 
-EXPECTED_DATE = datetime(2026, 10, 2, 9, 25, 33).timestamp()
+# EXIF times carry no zone; the date reader reads them as UTC so a server's own timezone never
+# changes a file's date.
+EXPECTED_DATE = datetime(2026, 10, 2, 9, 25, 33, tzinfo=UTC).timestamp()
 
 
 def test_heic_metadata_has_exif_date_camera_and_gps(tmp_path):
