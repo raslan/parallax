@@ -213,3 +213,10 @@ def test_find_duplicates_endpoint_guards(client, seeded, engine, tmp_path):
     r = client.post(f"/api/audio-libraries/{fresh_id}/find-duplicates", json={"use_audio": True})
     assert r.status_code == 202
     assert "job_id" in r.json()
+
+
+def test_the_audio_funnel_carries_the_date_basis():
+    from app.services.audio_duplicates import _funnel_criteria
+
+    assert _funnel_criteria({"use_content_date": True})["date_basis"] == "content"
+    assert _funnel_criteria({"date_basis": "modified"})["date_basis"] == "modified"

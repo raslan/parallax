@@ -43,7 +43,7 @@ const COLUMNS: {
 }[] = [
   {
     key: "added",
-    label: "Added",
+    label: "Date modified",
     width: "w-24",
     show: "lg",
     detail: false,

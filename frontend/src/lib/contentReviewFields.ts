@@ -1,7 +1,6 @@
 import type { FieldDef } from "@/hooks/useQueryBuilder";
 import type { ImageFile } from "@/types/image";
-import { dateCutoffSeconds, type DateValue } from "@/lib/dateValue";
-import { filenameField } from "@/lib/fileFieldFactories";
+import { createdAtSeconds, dateField, filenameField } from "@/lib/fileFieldFactories";
 
 const LABEL_GROUPS: { label: string; labels: string[] }[] = [
   {
@@ -101,20 +100,10 @@ const generalFields: FieldDef<ImageFile>[] = [
       return orientation === value;
     },
   },
-  {
-    key: "file_added",
-    label: "File added",
-    category: "numeric",
-    valueType: "date_offset",
-    operators: ["gt", "lt"], // gt = after, lt = before
-    defaultOperator: "lt",
-    defaultValue: { n: 30, unit: "days" },
-    test: (row, operator, value) => {
-      if (row.file_mtime == null) return false;
-      const cutoff = dateCutoffSeconds(value as DateValue);
-      return operator === "gt" ? row.file_mtime > cutoff : row.file_mtime < cutoff;
-    },
-  },
+  // A picture with no embedded date is judged by its date modified, as in Observatory.
+  dateField("date", "Content date", (r) => r.exif_date ?? r.file_mtime),
+  dateField("added", "Added to library", createdAtSeconds),
+  dateField("file_modified", "Date modified", (r) => r.file_mtime),
   filenameField((r) => r.filename),
   {
     key: "no_detections",

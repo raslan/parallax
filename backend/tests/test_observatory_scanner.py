@@ -7,6 +7,7 @@ import os
 import shutil
 import time
 import unicodedata
+from datetime import UTC, datetime
 
 import pytest
 from PIL import Image
@@ -935,8 +936,8 @@ def test_a_scan_that_outlives_its_removal_leaves_nothing_behind(
     jid = _new_job(job_env, rid)
     real_scan = scan_job.scan_root
 
-    def scan_then_get_removed(root_id, db, should_cancel, on_progress=None):
-        result = real_scan(root_id, db, should_cancel, on_progress)
+    def scan_then_get_removed(root_id, db, should_cancel, on_progress=None, refresh=False):
+        result = real_scan(root_id, db, should_cancel, on_progress, refresh=refresh)
         roots.remove_root(db, root_id, keep=True)  # the owner removes it mid-scan...
         db.add(  # ...and the scan's last batch still lands
             ObsEntry(
@@ -1008,3 +1009,185 @@ def test_rows_flagged_missing_by_an_older_scan_are_cleared(obs_db, tmp_path):
     _write(root, "b.jpg")
     assert _scan(root, obs_db, NEVER).removed == 1
     assert set(_rows(obs_db)) == {"b.jpg"}
+
+
+# --- the three dates --------------------------------------------------------
+
+
+def _utc(*args) -> float:
+    return datetime(*args, tzinfo=UTC).timestamp()
+
+
+def test_an_audio_files_embedded_date_is_stored_as_its_taken_time(obs_db, tmp_path, audio_probes):
+    root = str(tmp_path)
+    a = _write(root, "talk.mp3")
+    audio_probes[a] = audio_probe(tags={"date": "20190304"})
+    _scan(root, obs_db, NEVER)
+    assert _rows(obs_db)["talk.mp3"].taken_at == _utc(2019, 3, 4, 12)
+
+
+def test_a_downloader_style_video_date_is_stored_as_its_taken_time(obs_db, tmp_path, probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.webm")
+    probes[v] = video_probe(tags={"DATE": "20190304"})
+    _scan(root, obs_db, NEVER)
+    assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
+
+
+def test_a_file_with_no_embedded_date_has_no_taken_time(obs_db, tmp_path, probes, audio_probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.mp4")
+    a = _write(root, "talk.mp3")
+    probes[v] = video_probe()
+    audio_probes[a] = audio_probe()
+    _scan(root, obs_db, NEVER)
+    rows = _rows(obs_db)
+    assert rows["clip.mp4"].taken_at is None and rows["talk.mp3"].taken_at is None
+
+
+def test_a_rescan_stamps_rows_that_never_had_an_added_time(obs_db, tmp_path):
+    root = str(tmp_path)
+    _jpeg(root, "a.jpg")
+    _jpeg(root, "b.jpg")
+    _scan(root, obs_db, NEVER)
+    kept = _rows(obs_db)["b.jpg"].added_at
+    obs_db.query(ObsEntry).filter_by(rel_path="a.jpg").update({"added_at": None})
+    obs_db.commit()
+
+    before = time.time()
+    _scan(root, obs_db, NEVER)  # nothing changed on disk
+
+    rows = _rows(obs_db)
+    assert rows["a.jpg"].added_at is not None and rows["a.jpg"].added_at >= before
+    assert rows["b.jpg"].added_at == kept
+
+
+# --- refresh data -----------------------------------------------------------
+
+
+def _refresh(path, db, should_cancel=NEVER):
+    return sc.scan_root(_rid(db, path), db, should_cancel, None, refresh=True)
+
+
+def test_refresh_rereads_files_that_did_not_change(obs_db, tmp_path, probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.webm")
+    probes[v] = video_probe()
+    _scan(root, obs_db, NEVER)
+    assert _rows(obs_db)["clip.webm"].taken_at is None
+
+    probes[v] = video_probe(tags={"DATE": "20190304"})  # a better reader, an unchanged file
+    _scan(root, obs_db, NEVER)
+    assert _rows(obs_db)["clip.webm"].taken_at is None  # a plain rescan skips it
+
+    res = _refresh(root, obs_db)
+    assert res.status == "ok" and res.updated == 1
+    assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
+
+
+def test_refresh_keeps_stars_names_covers_and_every_row(obs_db, tmp_path, probes):
+    root = str(tmp_path)
+    v = _write(root, "trips/clip.webm")
+    _jpeg(root, "trips/pic.jpg")
+    probes[v] = video_probe()
+    _scan(root, obs_db, NEVER)
+    rid = _rid(obs_db, root)
+    ud.set_favorite(obs_db, rid, "trips/pic.jpg", True)
+    ud.set_alias(obs_db, rid, "trips", "Holiday")
+    ud.set_cover(obs_db, rid, "trips", "trips/pic.jpg", None)
+    before = {k: (e.size, e.mtime, e.added_at, e.width, e.height) for k, e in _rows(obs_db).items()}
+
+    res = _refresh(root, obs_db)
+
+    assert (res.added, res.removed, res.favorites_removed, res.names_removed) == (0, 0, 0, 0)
+    after = {k: (e.size, e.mtime, e.added_at, e.width, e.height) for k, e in _rows(obs_db).items()}
+    assert after == before
+    assert obs_db.query(ObsFavorite).count() == 1
+    assert obs_db.query(ObsFolderAlias).count() == 1
+    assert obs_db.query(ObsFolderCover).count() == 1
+
+
+def test_a_failed_reprobe_during_refresh_keeps_the_known_date(obs_db, tmp_path, probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.webm")
+    probes[v] = video_probe(tags={"DATE": "20190304"})
+    _scan(root, obs_db, NEVER)
+    assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
+
+    probes[v] = {}  # ffprobe fails this time
+    _refresh(root, obs_db)
+
+    assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
+
+
+def test_a_cancelled_refresh_stops_without_touching_what_is_there(obs_db, tmp_path):
+    root = str(tmp_path)
+    _jpeg(root, "a.jpg")
+    _scan(root, obs_db, NEVER)
+    res = _refresh(root, obs_db, lambda: True)
+    assert res.cancelled and obs_db.query(ObsEntry).count() == 1
+
+
+def test_a_refresh_job_logs_what_it_is_and_completes(job_env, obs_db, tmp_path, probes):
+    from app.models.job import JobLog
+
+    root = str(tmp_path / "r")
+    v = _write(root, "clip.webm")
+    probes[v] = video_probe()
+    rid = _rid(obs_db, root)
+    scan_job.run_scan_job(_new_job(job_env, rid), rid, root)
+    probes[v] = video_probe(tags={"DATE": "20190304"})
+
+    jid = scan_job.create_scan_job(job_env(), rid, refresh=True)
+    scan_job.run_scan_job(jid, rid, root, refresh=True)
+
+    status, error, _ = _state(job_env, jid)
+    assert status == JobStatus.COMPLETED and error is None
+    obs_db.expire_all()
+    assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
+    s = job_env()
+    try:
+        messages = [m.message for m in s.query(JobLog).filter(JobLog.job_id == jid)]
+    finally:
+        s.close()
+    assert any(m.startswith("Refreshing data") for m in messages)
+
+
+def test_refresh_clears_a_date_the_new_reader_no_longer_finds(obs_db, tmp_path, probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.webm")
+    probes[v] = video_probe(tags={"DATE": "20190304"})
+    _scan(root, obs_db, NEVER)
+    assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
+
+    probes[v] = video_probe()  # a good probe that finds no date this time
+    _refresh(root, obs_db)
+
+    assert _rows(obs_db)["clip.webm"].taken_at is None
+
+
+def test_a_changed_file_that_lost_its_date_tag_loses_its_content_date(obs_db, tmp_path, probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.webm")
+    probes[v] = video_probe(tags={"DATE": "20190304"})
+    _scan(root, obs_db, NEVER)
+
+    probes[v] = video_probe()
+    os.utime(v, (1_700_000_000, 1_700_000_000))  # the file changed on disk
+    _scan(root, obs_db, NEVER)
+
+    assert _rows(obs_db)["clip.webm"].taken_at is None
+
+
+def test_files_found_by_the_scan_that_stamps_old_rows_sort_above_those_rows(obs_db, tmp_path):
+    root = str(tmp_path)
+    _jpeg(root, "old.jpg")
+    _scan(root, obs_db, NEVER)
+    obs_db.query(ObsEntry).filter_by(rel_path="old.jpg").update({"added_at": None})
+    obs_db.commit()
+
+    _jpeg(root, "new.jpg")  # obtained after the upgrade, found by the same scan
+    _scan(root, obs_db, NEVER)
+
+    rows = _rows(obs_db)
+    assert rows["new.jpg"].added_at > rows["old.jpg"].added_at

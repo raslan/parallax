@@ -127,7 +127,7 @@ function JobRow({
         <div className="shrink-0">{STATUS_ICON[job.status] ?? <Clock className="h-4 w-4" />}</div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-medium">{jobLabel(job.type)}</span>
+            <span className="text-sm font-medium">{jobLabel(job.type, job.settings)}</span>
             <Badge variant="secondary" className="text-xs capitalize">
               {job.status}
             </Badge>

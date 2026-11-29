@@ -12,6 +12,7 @@ import { RemoveLibraryDialog } from "@/components/observatory/settings/RemoveLib
 import { RemovedLibraries } from "@/components/observatory/settings/RemovedLibraries";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useConfirm } from "@/hooks/useConfirm";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useLibraryActions } from "@/hooks/observatory/useLibraryActions";
 import { observatoryApi, qk } from "@/lib/api";
@@ -33,6 +34,7 @@ export function Settings() {
     queryFn: () => observatoryApi.removedRoots(),
   });
   const actions = useLibraryActions();
+  const confirm = useConfirm();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<ObsRoot | null>(null);
   const [removingAll, setRemovingAll] = useState(false);
@@ -57,6 +59,18 @@ export function Settings() {
   const removed = removedQuery.data ?? [];
   const { pending } = actions;
 
+  /** Refresh reads every file again, so it asks first (it is slow on a big library, not risky). */
+  const refreshAfterAsking = async (id: number) => {
+    const name = roots.find((r) => r.id === id)?.name ?? "this library";
+    const ok = await confirm({
+      title: `Refresh data for “${name}”?`,
+      description:
+        "Reads every file again for its dates and other details, even files that have not changed. This can take a while on a big library. Your favorites, folder names and covers stay.",
+      confirmText: "Refresh data",
+    });
+    if (ok) await actions.refreshData(id).catch(noop);
+  };
+
   return (
     <div className={SHELL}>
       <h1 className="text-2xl font-semibold">Observatory settings</h1>
@@ -70,6 +84,7 @@ export function Settings() {
           busy={pending}
           onMakeCurrent={select}
           onRescan={(id) => void actions.rescan(id).catch(noop)}
+          onRefresh={(id) => void refreshAfterAsking(id)}
           onRemove={setRemoving}
           onAdd={() => setAdding(true)}
           onRemoveAll={() => setRemovingAll(true)}

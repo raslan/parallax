@@ -90,6 +90,22 @@ export function useLibraryActions() {
       await qc.invalidateQueries({ queryKey: qk.observatory.roots() });
     },
   });
+  const refreshData = useMutation({
+    ...reported,
+    mutationFn: async (id: number) => {
+      try {
+        return await observatoryApi.refresh(id);
+      } catch (e) {
+        if (errorCode(e) === "scan_active") return null;
+        throw e;
+      }
+    },
+    onSuccess: async (started) => {
+      if (started) toast.success("Refreshing file data");
+      else toast.info("A scan is already running");
+      await qc.invalidateQueries({ queryKey: qk.observatory.roots() });
+    },
+  });
   const clearCache = useMutation({ mutationFn: () => observatoryApi.clearCache(), ...reported });
 
   return {
@@ -100,6 +116,7 @@ export function useLibraryActions() {
     deleteForGood: deleteForGood.mutateAsync,
     setAudioStart: (id: number, folder: string | null) => setAudioStart.mutateAsync({ id, folder }),
     rescan: rescan.mutateAsync,
+    refreshData: refreshData.mutateAsync,
     clearCache: clearCache.mutateAsync,
     /** Any change in flight (the buttons wait on it). */
     pending:
@@ -110,6 +127,7 @@ export function useLibraryActions() {
       deleteForGood.isPending ||
       setAudioStart.isPending ||
       rescan.isPending ||
+      refreshData.isPending ||
       clearCache.isPending,
     /** The last failed add, for the picker to show. */
     addError: add.error,

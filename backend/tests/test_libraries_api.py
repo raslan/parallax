@@ -531,3 +531,46 @@ def test_extraction_jobs_need_indexed_files_and_run_one_at_a_time(lib_env, route
 def test_scanner_module_thumbnail_dir_is_isolated(lib_env):
     """Guard for this file's own fixture: a test must never touch the real thumbnail cache."""
     assert scanner.thumbnail_path(1) == str(lib_env.thumbs / "1.jpg")
+
+
+def test_browse_sorts_by_each_of_the_three_dates(lib_env):
+    """The folder view has its own sort table; it must know the same date keys as the flat list."""
+    from datetime import datetime
+
+    root = lib_env.root / "m"
+    lib_id = _library(lib_env, root)
+    s = lib_env.Session()
+    try:
+        for name, content, modified, seen in [
+            ("a.mp4", 300.0, 100.0, datetime(2026, 1, 3)),
+            ("b.mp4", 100.0, 300.0, datetime(2026, 1, 1)),
+            ("c.mp4", 200.0, 200.0, datetime(2026, 1, 2)),
+            ("d.mp4", None, None, datetime(2026, 1, 4)),
+        ]:
+            _write(root / name)
+            s.add(
+                File(
+                    library_id=lib_id,
+                    path=str(root / name),
+                    filename=name,
+                    extension="mp4",
+                    size=1,
+                    file_date=content,
+                    file_mtime=modified,
+                    created_at=seen,
+                )
+            )
+        s.commit()
+    finally:
+        s.close()
+
+    def names(key, direction):
+        return [
+            f["filename"]
+            for f in _browse(lib_env, lib_id, sort_by=key, sort_dir=direction)["files"]
+        ]
+
+    assert names("file_date", "asc") == ["d.mp4", "b.mp4", "c.mp4", "a.mp4"]
+    assert names("file_date", "desc") == ["a.mp4", "c.mp4", "b.mp4", "d.mp4"]
+    assert names("file_mtime", "asc") == ["d.mp4", "a.mp4", "c.mp4", "b.mp4"]
+    assert names("created_at", "asc") == ["b.mp4", "c.mp4", "a.mp4", "d.mp4"]

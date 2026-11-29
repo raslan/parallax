@@ -39,6 +39,15 @@ describe("jobLabel", () => {
     expect(jobLabel("observatory_scan")).toBe("Observatory scan");
     expect(jobLabel("observatory_peaks")).toBe("Observatory waveforms");
   });
+
+  it("tells an Observatory refresh apart from a scan by the job's settings", () => {
+    expect(jobLabel("observatory_scan", '{"root_id":1,"refresh":true}')).toBe(
+      "Observatory refresh",
+    );
+    expect(jobLabel("observatory_scan", '{"root_id":1}')).toBe("Observatory scan");
+    expect(jobLabel("observatory_scan", "not json")).toBe("Observatory scan");
+    expect(jobLabel("observatory_scan", null)).toBe("Observatory scan");
+  });
 });
 
 describe("newlyCompleted", () => {

@@ -215,3 +215,30 @@ describe("ignoreLiveStream", () => {
     expect(ignoreLiveStream(false, 0, 1_000)).toBe(false);
   });
 });
+
+describe("the date criterion's basis", () => {
+  it("defaults to the content date, for the video and the audio page", () => {
+    expect(defaultCriteria().date_basis).toBe("content");
+    expect(DEFAULT_AUDIO_CRITERIA.date_basis).toBe("content");
+  });
+
+  it("gives criteria saved before the choice existed the content date", () => {
+    const { date_basis: _basis, ...old } = defaultCriteria();
+    expect(loadCriteria(store(JSON.stringify(old))).date_basis).toBe("content");
+  });
+
+  it("counts a changed basis as reaching further, only while the date match is on", () => {
+    const on = { ...defaultCriteria(), use_content_date: true };
+    expect(criteriaReachFurther({ ...on, date_basis: "modified" }, on)).toBe(true);
+    const off = defaultCriteria();
+    expect(criteriaReachFurther({ ...off, date_basis: "modified" }, off)).toBe(false);
+    const audioOn = { ...DEFAULT_AUDIO_CRITERIA, use_content_date: true };
+    expect(audioCriteriaReachFurther({ ...audioOn, date_basis: "modified" }, audioOn)).toBe(true);
+    expect(
+      audioCriteriaReachFurther(
+        { ...DEFAULT_AUDIO_CRITERIA, date_basis: "modified" },
+        DEFAULT_AUDIO_CRITERIA,
+      ),
+    ).toBe(false);
+  });
+});

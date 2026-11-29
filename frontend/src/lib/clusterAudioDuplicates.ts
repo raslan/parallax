@@ -94,7 +94,8 @@ export function clusterAudioDuplicates(
   }
 
   if (criteria.use_content_date) {
-    groups = splitByTolerance(groups, (f) => f.file_date, criteria.content_date_tolerance);
+    const date = criteria.date_basis === "modified" ? "file_mtime" : "file_date";
+    groups = splitByTolerance(groups, (f) => f[date], criteria.content_date_tolerance);
   }
 
   if (criteria.use_audio) {

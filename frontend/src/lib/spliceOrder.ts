@@ -1,7 +1,9 @@
+import { createdAtSeconds } from "@/lib/fileFieldFactories";
 import { naturalCompare } from "@/lib/naturalSort";
 import type { VideoFile } from "@/types/file";
 
-export type SortMode = "name" | "duration" | "date";
+/** `date` is the content date, `added` when the scanner first saw the file, `modified` the mtime. */
+export type SortMode = "name" | "duration" | "date" | "added" | "modified";
 
 export function sortOrder(
   ids: number[],
@@ -16,6 +18,8 @@ export function sortOrder(
     if (!fa || !fb) return 0;
     if (mode === "name") return naturalCompare(fa.filename, fb.filename);
     if (mode === "duration") return (fa.duration ?? 0) - (fb.duration ?? 0);
+    if (mode === "added") return createdAtSeconds(fa) - createdAtSeconds(fb);
+    if (mode === "modified") return (fa.file_mtime ?? 0) - (fb.file_mtime ?? 0);
     return (fa.file_date ?? 0) - (fb.file_date ?? 0);
   });
   return reverse ? sorted.reverse() : sorted;

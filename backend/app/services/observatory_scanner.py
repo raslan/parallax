@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from PIL import Image
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models.observatory import (
@@ -56,6 +56,10 @@ class EntryRecord:
     taken_at: float | None = None
     missing: bool = False
     disk_rel: str | None = None  # raw on-disk relative path, only when it differs from rel_path
+    # The probe read the file. Then every metadata field below is the truth, even a null one (a
+    # file that lost its date tag has no date any more); a failed probe says nothing, so the row
+    # keeps what an earlier scan learned.
+    probed: bool = False
 
 
 @dataclass
@@ -183,7 +187,11 @@ def _probe_video(path: str) -> dict:
 
 def _probe_audio(path: str) -> dict:
     meta = audio_scanner.probe_audio_metadata_guarded(path)
-    return {"duration": meta["duration"]} if meta["probe_ok"] else {}
+    if not meta["probe_ok"]:
+        return {}
+    # Like a video: a content date only when the file carries one (not just its mtime).
+    taken = meta["file_date"] if meta["file_date"] != meta["file_mtime"] else None
+    return {"duration": meta["duration"], "taken_at": taken}
 
 
 def _probe_image(path: str) -> dict:
@@ -215,6 +223,7 @@ def _record(item: _Item) -> EntryRecord:
         return rec
     for key, value in fields.items():
         setattr(rec, key, value)
+    rec.probed = bool(fields)  # an empty dict is a probe that failed without raising
     return rec
 
 
@@ -232,9 +241,9 @@ def _apply(row: ObsEntry, rec: EntryRecord) -> None:
     row.name_key = name_key(rec.name)
     row.size, row.mtime, row.missing = rec.size, rec.mtime, False
     row.disk_rel = rec.disk_rel
-    for key in _META_FIELDS:  # a failed re-probe keeps what an earlier scan learned
+    for key in _META_FIELDS:
         value = getattr(rec, key)
-        if value is not None:
+        if rec.probed or value is not None:  # a failed re-probe keeps what was learned before
             setattr(row, key, value)
 
 
@@ -243,8 +252,12 @@ def scan_root(
     db: Session,
     should_cancel: Callable[[], bool],
     on_progress: Callable[[int, int, str], None] | None = None,
+    refresh: bool = False,
 ) -> ScanResult:
-    """Scan the folder the `obs_root` row `root_id` points at; only that root's rows change."""
+    """Scan the folder the `obs_root` row `root_id` points at; only that root's rows change.
+
+    `refresh` re-probes every file, changed or not, and updates its row in place: nothing is
+    deleted, so stars, names and covers stay, and a failed re-probe keeps what is known."""
     row = db.get(ObsRoot, root_id)
     root = row.path if row is not None else ""
     db.commit()  # end the read transaction: nothing is held while the folder is walked
@@ -276,10 +289,14 @@ def scan_root(
         return ScanResult(status="unavailable")
 
     result = ScanResult(skipped=walk.skipped, total=len(walk.items))
+    # Rows with no added time are stamped with this, so files found later in the scan sort above.
+    scan_started = time.time()
     todo = [
         i
         for i in walk.items
-        if (cur := existing.get(i.rel)) is None or cur != (i.size, i.mtime, False, i.disk_rel)
+        if refresh
+        or (cur := existing.get(i.rel)) is None
+        or cur != (i.size, i.mtime, False, i.disk_rel)
     ]
     done = 0
     for start in range(0, len(todo), BATCH_SIZE):
@@ -289,7 +306,7 @@ def scan_root(
         batch = todo[start : start + BATCH_SIZE]
         records = [
             _record(i)
-            if (i.rel not in existing or existing[i.rel][:2] != (i.size, i.mtime))
+            if (refresh or i.rel not in existing or existing[i.rel][:2] != (i.size, i.mtime))
             else None
             for i in batch
         ]
@@ -311,6 +328,16 @@ def scan_root(
         done += len(batch)
         if on_progress:
             on_progress(done, len(todo), batch[-1].rel)
+
+    # A row from before `added_at` existed has no "first seen" time; this scan is the first
+    # that can say when it saw it, so every scan (changed files or not) stamps those rows. They
+    # get the moment the scan began, not now: files this very scan inserted came after them.
+    db.execute(
+        update(ObsEntry)
+        .where(ObsEntry.root_id == root_id, ObsEntry.added_at.is_(None))
+        .values(added_at=scan_started)
+    )
+    db.commit()
 
     seen = {i.rel for i in walk.items}
 

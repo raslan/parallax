@@ -13,6 +13,7 @@ class DuplicateCriteriaRequest(BaseModel):
     use_resolution: bool = False
     use_content_date: bool = False
     content_date_tolerance: float = 86400.0
+    date_basis: Literal["content", "modified"] = "content"  # which date the date match compares
     use_orientation: bool = False
     use_bitrate: bool = False
     bitrate_tolerance_pct: float = 10.0
@@ -40,6 +41,7 @@ class AudioDuplicateCriteriaRequest(BaseModel):
     duration_tolerance: float = 2.0
     use_content_date: bool = False
     content_date_tolerance: float = 60.0
+    date_basis: Literal["content", "modified"] = "content"  # which date the date match compares
     use_audio: bool = True
     audio_threshold: float = 0.85
     # Below ~65% unrelated music starts to count as "the same audio" (measured on real files).
@@ -765,7 +767,12 @@ class ObsEntryOut(ObsModel):
     height: int | None = None
     duration: float | None = None
     orientation: int | None = None
-    taken_at: float | None = None
+    taken_at: float | None = Field(
+        default=None, description="The content date the file carries; null when it has none."
+    )
+    added_at: float | None = Field(
+        default=None, description="When a scan first saw the file; null on an old row."
+    )
     missing: bool = Field(description="The file is gone from disk; it keeps its favorite.")
     favorite: bool
     live_clip: str | None = Field(

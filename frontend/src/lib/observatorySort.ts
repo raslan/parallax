@@ -7,8 +7,9 @@ export const SORT_OPTIONS: { value: ObsSort; label: string }[] = [
   { value: "size", label: "Size" },
   { value: "duration", label: "Duration" },
   { value: "bitrate", label: "Bitrate" },
-  { value: "date", label: "Date" },
-  { value: "added", label: "Date added" },
+  { value: "date", label: "Content date" },
+  { value: "added", label: "Added to library" },
+  { value: "modified", label: "Date modified" },
 ];
 
 /** The direction a key starts in (the backend's own default, written out so the arrow shows it). */

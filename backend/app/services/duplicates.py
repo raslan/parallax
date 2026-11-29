@@ -132,7 +132,9 @@ def scope_extraction_groups(files: list[dict], criteria: dict) -> list[list[dict
         return []
 
     if criteria["use_content_date"]:
-        groups = split_tolerance(lambda f: f["file_date"], criteria["content_date_tolerance"])
+        # The date match compares either the content date or the file's own modified date.
+        date_key = "file_mtime" if criteria.get("date_basis") == "modified" else "file_date"
+        groups = split_tolerance(lambda f: f.get(date_key), criteria["content_date_tolerance"])
     if not groups:
         return []
 
@@ -228,6 +230,7 @@ def find_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
                 "file_width": f.file_width,
                 "file_height": f.file_height,
                 "file_date": f.file_date,
+                "file_mtime": f.file_mtime,
                 "video_bitrate": f.video_bitrate,
                 "filename": f.filename,
                 # Read now: later commits expire the ORM rows, and a file deleted meanwhile

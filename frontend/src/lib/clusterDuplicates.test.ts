@@ -10,6 +10,7 @@ const BASE_CRITERIA: DuplicateCriteria = {
   use_resolution: false,
   use_content_date: false,
   content_date_tolerance: 86400,
+  date_basis: "content",
   use_orientation: false,
   use_bitrate: false,
   bitrate_tolerance_pct: 10,
@@ -273,5 +274,30 @@ describe("clusterDuplicates", () => {
     ];
     const groups = clusterDuplicates(files, { ...BASE_CRITERIA, use_size: true });
     expect(groups[0]!.keep_id).toBe(2);
+  });
+});
+
+describe("the date criterion's basis", () => {
+  const dated = [
+    file(1, { file_date: 1000, file_mtime: 500000 }),
+    file(2, { file_date: 900000, file_mtime: 500030 }), // modified 30s after file 1
+    file(3, { file_date: 1030, file_mtime: 900000 }), // content date 30s after file 1
+  ];
+  const ids = (c: DuplicateCriteria) =>
+    clusterDuplicates(dated, c).map((g) => g.files.map((f) => f.id).sort());
+
+  it("compares the content date unless told otherwise", () => {
+    const c = { ...BASE_CRITERIA, use_content_date: true, content_date_tolerance: 60 };
+    expect(ids(c)).toEqual([[1, 3]]);
+  });
+
+  it("compares the date modified when asked", () => {
+    const c = {
+      ...BASE_CRITERIA,
+      use_content_date: true,
+      content_date_tolerance: 60,
+      date_basis: "modified" as const,
+    };
+    expect(ids(c)).toEqual([[1, 2]]);
   });
 });

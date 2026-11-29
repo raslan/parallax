@@ -20,7 +20,7 @@ export const FOLDER_SORT_OPTIONS: { value: FolderSortKey; label: string }[] = [
 export const FILE_SORT_OPTIONS: { value: FileSortKey; label: string }[] = [
   { value: "name", label: "Name" },
   { value: "size", label: "Size" },
-  { value: "added", label: "File added" },
+  { value: "added", label: "Date modified" },
   { value: "kind", label: "Type" },
   { value: "duration", label: "Duration" },
   { value: "resolution", label: "Resolution" },

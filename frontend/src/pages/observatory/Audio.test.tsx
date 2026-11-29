@@ -354,8 +354,9 @@ describe("Audio page", () => {
         "Sort: Size",
         "Sort: Duration",
         "Sort: Bitrate",
-        "Sort: Date",
-        "Sort: Date added",
+        "Sort: Content date",
+        "Sort: Added to library",
+        "Sort: Date modified",
       ]);
       fireEvent.click(screen.getByRole("option", { name: "Sort: Duration" }));
       // A new key starts in its own direction (longest first), and the arrow says so.

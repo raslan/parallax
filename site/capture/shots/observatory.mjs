@@ -247,7 +247,7 @@ export default [
     id: "observatory/libraries/settings",
     kind: "still",
     route: "/observatory/settings",
-    alt: "Observatory's settings page: the list of libraries with their folder, file count and scan state and the Make current, Rescan and Remove buttons, an Add library button, and below it the audio start folder for each library and the clear cache button.",
+    alt: "Observatory's settings page: the list of libraries with their folder, file count and scan state and the Make current, Rescan, Refresh data and Remove buttons, an Add library button, and below it the audio start folder for each library and the clear cache button.",
     waitFor: [/Field recordings/, /Audio starts in/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 900 } },
     settleMs: 900,

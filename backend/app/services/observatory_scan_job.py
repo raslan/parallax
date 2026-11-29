@@ -53,16 +53,17 @@ class ScanAlreadyActive(Exception):
     code = "scan_active"
 
 
-def create_scan_job(db, root_id: int) -> int:
+def create_scan_job(db, root_id: int, refresh: bool = False) -> int:
     """Blocking: the active check and the PENDING row in one step (no gap for a second scan of
-    the same root); `ScanAlreadyActive` if one is already active. Call it off the event loop."""
+    the same root); `ScanAlreadyActive` if one is already active. Call it off the event loop.
+    A refresh is the same job type with `"refresh": true`, so it shares the one-per-root guard."""
     with _create_lock:
         if scan_active(db, root_id):
             raise ScanAlreadyActive("A scan is already running")
         job = Job(
             type=JobType.OBSERVATORY_SCAN,
             status=JobStatus.PENDING,
-            settings=json.dumps({"root_id": root_id}),
+            settings=json.dumps({"root_id": root_id, **({"refresh": True} if refresh else {})}),
         )
         db.add(job)
         db.commit()
@@ -70,13 +71,14 @@ def create_scan_job(db, root_id: int) -> int:
         return job.id
 
 
-async def queue_scan(job_id: int, root_id: int, path: str) -> None:
+async def queue_scan(job_id: int, root_id: int, path: str, refresh: bool = False) -> None:
     from app.queue import enqueue
 
-    await enqueue(job_id, run_scan_job, job_id, root_id, path)
+    extra = (True,) if refresh else ()  # a plain scan keeps its original three arguments
+    await enqueue(job_id, run_scan_job, job_id, root_id, path, *extra)
 
 
-def run_scan_job(job_id: int, root_id: int, path: str) -> None:
+def run_scan_job(job_id: int, root_id: int, path: str, refresh: bool = False) -> None:
     """Job body (runs in a queue worker thread): scan, record the root's outcome, end its own
     Job row. `path` is the folder the scan was queued for; if the root points elsewhere by the
     time it runs, nothing is scanned (the owner chooses the folder again, which resets it)."""
@@ -91,7 +93,8 @@ def run_scan_job(job_id: int, root_id: int, path: str) -> None:
         job.started_at = now()
         db.commit()
         arm_cancel(job_id)
-        log(db, job_id, f"Scanning Observatory folder: {path}")
+        verb = "Refreshing data for" if refresh else "Scanning"
+        log(db, job_id, f"{verb} Observatory folder: {path}")
 
         def progress(done: int, total: int, current: str) -> None:
             job.processed_files, job.total_files = done, total
@@ -112,7 +115,7 @@ def run_scan_job(job_id: int, root_id: int, path: str) -> None:
                 ),
             )
             return
-        result = scan_root(root_id, obs, lambda: should_cancel(job_id), progress)
+        result = scan_root(root_id, obs, lambda: should_cancel(job_id), progress, refresh=refresh)
 
         if result.cancelled:
             job.status = JobStatus.CANCELLED

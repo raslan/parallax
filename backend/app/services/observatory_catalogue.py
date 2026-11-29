@@ -95,6 +95,7 @@ def _entry(e: ObsEntry, favorite: bool) -> dict:
         "duration": e.duration,
         "orientation": e.orientation,
         "taken_at": e.taken_at,
+        "added_at": e.added_at,
         "missing": e.missing,
         "favorite": favorite,
     }
@@ -129,7 +130,7 @@ class _Tree:
     root_rel: str
     direct: dict[str, dict[str, int]] = field(default_factory=dict)
     # Everything inside each folder, at any depth: file counts per kind, total size and duration,
-    # the newest capture (or modified) time and the newest added time. What a folder sorts by.
+    # the newest content date, added time and modified time. What a folder sorts by.
     deep: dict[str, dict[str, float]] = field(default_factory=dict)
     children: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
 
@@ -149,11 +150,12 @@ def _tree(db: Session, root_id: int, rel: str) -> _Tree:
             func.sum(ObsEntry.duration),
             func.max(func.coalesce(ObsEntry.taken_at, ObsEntry.mtime)),
             func.max(func.coalesce(ObsEntry.added_at, ObsEntry.mtime)),
+            func.max(ObsEntry.mtime),
         )
         .where(ObsEntry.root_id == root_id, under(ObsEntry.folder, rel), _listed())
         .group_by(ObsEntry.folder, ObsEntry.kind)
     ).all()
-    for folder, kind, n, size, duration, date, added in rows:
+    for folder, kind, n, size, duration, date, added, modified in rows:
         tree.direct.setdefault(folder, {})[kind] = n
         cur = folder
         while True:
@@ -168,6 +170,7 @@ def _tree(db: Session, root_id: int, rel: str) -> _Tree:
             d["duration"] += duration or 0
             d["date"] = max(d.get("date", date), date)
             d["added"] = max(d.get("added", added), added)
+            d["modified"] = max(d.get("modified", modified), modified)
             if cur == rel:
                 break
             parent = cur.rpartition("/")[0]
@@ -293,6 +296,8 @@ def _sort_value(e: ObsEntry, sort: str) -> float | str | None:
         return e.size * 8 / e.duration if e.duration else None
     if sort == "added":
         return e.added_at if e.added_at is not None else e.mtime
+    if sort == "modified":
+        return e.mtime
     return e.taken_at if e.taken_at is not None else e.mtime  # "date"
 
 
@@ -308,6 +313,8 @@ def _folder_sort_value(deep: dict[str, float] | None, sort: str) -> float | None
         return deep["timed_size"] * 8 / deep["duration"] if deep["duration"] else None
     if sort == "added":
         return deep.get("added")
+    if sort == "modified":
+        return deep.get("modified")
     return deep.get("date")  # "date"
 
 

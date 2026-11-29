@@ -1,5 +1,6 @@
 import { Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DateBasisChoice } from "@/components/duplicates/DateBasisChoice";
 import { SharedAudioEditor } from "@/components/duplicates/SharedAudioEditor";
 import type { AudioDuplicateCriteria } from "@/types/audioDuplicate";
 import { UnitInput } from "@/components/UnitInput";
@@ -38,6 +39,8 @@ function ToleranceInput({
 type CritDef = {
   flag: keyof AudioDuplicateCriteria;
   label: string;
+  /** what the active chip says when it depends on the criteria (the date being compared) */
+  chipLabel?: (c: AudioDuplicateCriteria) => string;
   category: "free" | "extraction";
   summary?: (c: AudioDuplicateCriteria) => string | null;
   editor?: (c: AudioDuplicateCriteria, onChange: (p: Patch) => void) => React.ReactNode;
@@ -67,16 +70,20 @@ const CRITERIA: CritDef[] = [
   },
   {
     flag: "use_content_date",
-    label: "Content date",
+    label: "Date",
+    chipLabel: (c) => (c.date_basis === "modified" ? "Date modified" : "Content date"),
     category: "free",
-    hint: "Group files shot within a window of each other.",
+    hint: "Group files whose content date, or date modified, is within a window of each other.",
     summary: (c) => `±${c.content_date_tolerance}s`,
     editor: (c, onChange) => (
-      <ToleranceInput
-        value={c.content_date_tolerance}
-        onChange={(v) => onChange({ content_date_tolerance: v })}
-        unit="seconds"
-      />
+      <div className="space-y-2">
+        <DateBasisChoice value={c.date_basis} onChange={(date_basis) => onChange({ date_basis })} />
+        <ToleranceInput
+          value={c.content_date_tolerance}
+          onChange={(v) => onChange({ content_date_tolerance: v })}
+          unit="seconds"
+        />
+      </div>
     ),
   },
   {
@@ -111,6 +118,7 @@ export function AudioDuplicateCriteriaPanel({
     <div className="flex flex-wrap items-center gap-2">
       {active.map((def) => {
         const summary = def.summary?.(criteria) ?? null;
+        const chipName = def.chipLabel?.(criteria) ?? def.label;
         return (
           <div
             key={String(def.flag)}
@@ -121,7 +129,7 @@ export function AudioDuplicateCriteriaPanel({
               <Popover>
                 <PopoverTrigger asChild>
                   <button className="flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-muted/50">
-                    <span className="font-medium">{def.label}</span>
+                    <span className="font-medium">{chipName}</span>
                     {summary && (
                       <span className="font-mono text-xs text-muted-foreground">{summary}</span>
                     )}
@@ -135,13 +143,13 @@ export function AudioDuplicateCriteriaPanel({
               </Popover>
             ) : (
               <span className="px-3 py-1.5 font-medium" title={def.hint}>
-                {def.label}
+                {chipName}
               </span>
             )}
             <button
               type="button"
               onClick={() => patch({ [def.flag]: false } as Patch)}
-              title={`Remove ${def.label}`}
+              title={`Remove ${chipName}`}
               className="flex w-8 items-center justify-center border-l text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
             >
               <X className="h-3.5 w-3.5" />

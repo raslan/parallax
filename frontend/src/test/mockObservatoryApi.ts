@@ -162,7 +162,8 @@ function sortValue(e: ObsEntry, sort: ObsSort): number | string | null {
   if (sort === "size") return e.size;
   if (sort === "duration") return e.duration;
   if (sort === "bitrate") return e.duration ? (e.size * 8) / e.duration : null;
-  if (sort === "added") return e.mtime; // the fixtures carry no first-seen time
+  if (sort === "added") return e.addedAt ?? e.mtime;
+  if (sort === "modified") return e.mtime;
   return e.takenAt ?? e.mtime;
 }
 
@@ -274,6 +275,10 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
   scan: async (rootId) => {
     dbOf(rootId);
     return { jobId: 1 };
+  },
+  refresh: async (rootId) => {
+    dbOf(rootId);
+    return { jobId: 2 };
   },
   folder: async (path, opts, rootId): Promise<ObsFolderView> => {
     const db = dbOf(rootId);

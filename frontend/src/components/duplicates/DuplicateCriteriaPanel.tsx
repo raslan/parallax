@@ -2,6 +2,7 @@ import { Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PercentSlider } from "@/components/QueryBuilder";
+import { DateBasisChoice } from "@/components/duplicates/DateBasisChoice";
 import { SharedAudioEditor } from "@/components/duplicates/SharedAudioEditor";
 import type { DuplicateCriteria } from "@/types/duplicate";
 import { cn } from "@/lib/utils";
@@ -46,6 +47,8 @@ type CritDef = {
   /** the `use_*` boolean flag on DuplicateCriteria */
   flag: keyof DuplicateCriteria;
   label: string;
+  /** what the active chip says when it depends on the criteria (the date being compared) */
+  chipLabel?: (c: DuplicateCriteria) => string;
   category: "free" | "extraction";
   /** short value text shown on the active chip (null = no params) */
   summary?: (c: DuplicateCriteria) => string | null;
@@ -84,17 +87,21 @@ const CRITERIA: CritDef[] = [
   },
   {
     flag: "use_content_date",
-    label: "Content date",
+    label: "Date",
+    chipLabel: (c) => (c.date_basis === "modified" ? "Date modified" : "Content date"),
     category: "free",
-    hint: "Group files shot within a window of each other.",
+    hint: "Group files whose content date, or date modified, is within a window of each other.",
     summary: (c) => `±${Math.round(c.content_date_tolerance / 86400)}d`,
     editor: (c, onChange) => (
-      <ToleranceInput
-        value={c.content_date_tolerance / 86400}
-        onChange={(v) => onChange({ content_date_tolerance: v * 86400 })}
-        unit="days"
-        max={365}
-      />
+      <div className="space-y-2">
+        <DateBasisChoice value={c.date_basis} onChange={(date_basis) => onChange({ date_basis })} />
+        <ToleranceInput
+          value={c.content_date_tolerance / 86400}
+          onChange={(v) => onChange({ content_date_tolerance: v * 86400 })}
+          unit="days"
+          max={365}
+        />
+      </div>
     ),
   },
   {
@@ -211,6 +218,7 @@ export function DuplicateCriteriaPanel({
     <div className="flex flex-wrap items-center gap-2">
       {active.map((def) => {
         const summary = def.summary?.(criteria) ?? null;
+        const chipName = def.chipLabel?.(criteria) ?? def.label;
         return (
           <div
             key={String(def.flag)}
@@ -221,7 +229,7 @@ export function DuplicateCriteriaPanel({
               <Popover>
                 <PopoverTrigger asChild>
                   <button className="flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-muted/50">
-                    <span className="font-medium">{def.label}</span>
+                    <span className="font-medium">{chipName}</span>
                     {summary && (
                       <span className="font-mono text-xs text-muted-foreground">{summary}</span>
                     )}
@@ -235,13 +243,13 @@ export function DuplicateCriteriaPanel({
               </Popover>
             ) : (
               <span className="px-3 py-1.5 font-medium" title={def.hint}>
-                {def.label}
+                {chipName}
               </span>
             )}
             <button
               type="button"
               onClick={() => onChange({ [def.flag]: false } as Patch)}
-              title={`Remove ${def.label}`}
+              title={`Remove ${chipName}`}
               className="flex w-8 items-center justify-center border-l text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
             >
               <X className="h-3.5 w-3.5" />

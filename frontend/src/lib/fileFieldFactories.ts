@@ -1,5 +1,6 @@
 import type { FieldDef, Operator } from "@/hooks/useQueryBuilder";
 import { dateCutoffSeconds, type DateValue } from "@/lib/dateValue";
+import { parseServerDate } from "@/lib/format";
 
 /**
  * Field factories shared by the file filter registries (`cleanupFields`,
@@ -50,6 +51,11 @@ export function durationField<T>(get: (row: T) => Num): FieldDef<T> {
       return compare(d, operator, value as number);
     },
   };
+}
+
+/** When a scan first saw a row ("Added to library"): its `created_at` as unix seconds. */
+export function createdAtSeconds(row: { created_at: string }): number {
+  return parseServerDate(row.created_at).getTime() / 1000;
 }
 
 /** A date compared against an "N days ago" / absolute cutoff (gt = after, lt = before). */

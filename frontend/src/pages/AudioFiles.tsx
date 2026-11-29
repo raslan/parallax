@@ -12,6 +12,7 @@ import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { LibraryBar } from "@/components/LibraryBar";
 import { FileListRow, type SortDir } from "@/components/FileSelectGrid";
 import { applySortDir } from "@/lib/fileGrid";
+import { createdAtSeconds } from "@/lib/fileFieldFactories";
 import { useSort } from "@/hooks/useSort";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { formatSize, formatDuration, formatBitrate, formatUnixDate } from "@/lib/format";
@@ -60,7 +61,7 @@ function AudioFileListHeader() {
       <div className="w-16 shrink-0 text-right">Duration</div>
       <div className="w-20 shrink-0 text-right">Bitrate</div>
       <div className="w-24 shrink-0 text-right">Content date</div>
-      <div className="w-24 shrink-0 text-right">File added</div>
+      <div className="w-24 shrink-0 text-right">Date modified</div>
       <div className="w-16 shrink-0 text-right">Size</div>
     </div>
   );
@@ -68,14 +69,17 @@ function AudioFileListHeader() {
 
 // ─── Sorting ─────────────────────────────────────────────────────────────────
 
-type SortKey = "filename" | "size" | "duration" | "bitrate" | "file_date";
+type SortKey =
+  "filename" | "size" | "duration" | "bitrate" | "file_date" | "created_at" | "file_mtime";
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "filename", label: "Filename" },
   { value: "size", label: "Size" },
   { value: "duration", label: "Duration" },
   { value: "bitrate", label: "Bitrate" },
-  { value: "file_date", label: "Date" },
+  { value: "file_date", label: "Content date" },
+  { value: "created_at", label: "Added to library" },
+  { value: "file_mtime", label: "Date modified" },
 ];
 
 function sortAudioFiles(files: AudioFile[], key: SortKey, dir: SortDir): AudioFile[] {
@@ -101,6 +105,14 @@ function sortAudioFiles(files: AudioFile[], key: SortKey, dir: SortDir): AudioFi
       case "file_date":
         va = a.file_date ?? 0;
         vb = b.file_date ?? 0;
+        break;
+      case "created_at":
+        va = createdAtSeconds(a);
+        vb = createdAtSeconds(b);
+        break;
+      case "file_mtime":
+        va = a.file_mtime ?? 0;
+        vb = b.file_mtime ?? 0;
         break;
     }
     return va < vb ? -1 : va > vb ? 1 : 0;

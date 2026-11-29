@@ -10,7 +10,6 @@ import contextlib
 import json
 import os
 import subprocess
-from datetime import datetime
 
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
@@ -28,6 +27,7 @@ from app.services.common import (
     now,
     should_cancel,
 )
+from app.services.date_reader import CONTAINER_CREATION_TAGS, collect, content_date
 
 AUDIO_EXTENSIONS = {
     ".mp3",
@@ -98,9 +98,11 @@ def probe_audio(path: str) -> dict:
                 "-select_streams",
                 "a:0",
                 "-show_entries",
-                "stream=codec_name,sample_rate,channels,channel_layout,bit_rate",
+                "stream=codec_name,sample_rate,channels,channel_layout,bit_rate"
+                ":stream_tags=creation_time,date",
                 "-show_entries",
-                "format=size,duration,bit_rate,tags",
+                # `format_tags` returns the container's tags (`tags` inside `format=` returns none).
+                "format=size,duration,bit_rate:format_tags",
                 "-of",
                 "json",
                 path,
@@ -172,22 +174,18 @@ def probe_audio_metadata(path: str) -> dict:
             if s.get("channel_layout"):
                 result["channel_layout"] = str(s["channel_layout"])
 
-    tags = data.get("format", {}).get("tags", {}) if data else {}
-    creation_time_str = tags.get("creation_time") or tags.get("date")
+    # Every creation-type tag on the container and its first audio stream; the oldest valid one
+    # is the content date (time-only and zeroed values are junk), else the file's mtime.
+    tag_sets = [data.get("format", {}).get("tags")] if data else []
+    tag_sets += [s.get("tags") for s in data.get("streams", [])] if data else []
+    found = [v for tags in tag_sets for v in collect(tags, CONTAINER_CREATION_TAGS)]
     try:
         file_mtime = os.path.getmtime(path)
     except OSError:
         file_mtime = now().timestamp()
-    file_date = file_mtime
-    if creation_time_str:
-        try:
-            dt = datetime.fromisoformat(str(creation_time_str).replace("Z", "+00:00"))
-            file_date = dt.timestamp()
-        except (ValueError, TypeError):
-            pass
 
     result["file_mtime"] = file_mtime
-    result["file_date"] = file_date
+    result["file_date"] = content_date(found) or file_mtime
     return result
 
 

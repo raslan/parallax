@@ -34,7 +34,9 @@ import { PageTitle } from "@/components/PageTitle";
 const SORT_OPTIONS = [
   { value: "filename", label: "Name" },
   { value: "size", label: "Size" },
-  { value: "date", label: "Date" },
+  { value: "date", label: "Content date" },
+  { value: "created_at", label: "Added to library" },
+  { value: "file_mtime", label: "Date modified" },
   { value: "width", label: "Width" },
 ];
 

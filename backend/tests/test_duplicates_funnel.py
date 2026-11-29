@@ -129,3 +129,28 @@ def test_files_missing_required_field_are_excluded_from_that_stage():
     criteria = {**BASE_CRITERIA, "use_duration": True}
     result = scope_extraction_candidates(files, criteria)
     assert result == {2, 3}
+
+
+def test_the_date_match_can_compare_the_modified_date_instead_of_the_content_date():
+    files = [
+        _file(1, file_date=1000.0, file_mtime=500000.0),
+        _file(2, file_date=900000.0, file_mtime=500030.0),  # modified 30s after file 1
+        _file(3, file_date=1030.0, file_mtime=900000.0),  # content date 30s after file 1
+    ]
+    criteria = {**BASE_CRITERIA, "use_content_date": True, "content_date_tolerance": 60.0}
+    assert scope_extraction_candidates(files, criteria) == {1, 3}  # no basis: content date
+    assert scope_extraction_candidates(files, {**criteria, "date_basis": "content"}) == {1, 3}
+    assert scope_extraction_candidates(files, {**criteria, "date_basis": "modified"}) == {1, 2}
+
+
+def test_the_criteria_requests_default_to_the_content_date_and_refuse_other_bases():
+    import pytest
+    from pydantic import ValidationError
+
+    from app.schemas import AudioDuplicateCriteriaRequest, DuplicateCriteriaRequest
+
+    assert DuplicateCriteriaRequest().date_basis == "content"
+    assert AudioDuplicateCriteriaRequest().date_basis == "content"
+    assert DuplicateCriteriaRequest(date_basis="modified").date_basis == "modified"
+    with pytest.raises(ValidationError):
+        DuplicateCriteriaRequest(date_basis="added")

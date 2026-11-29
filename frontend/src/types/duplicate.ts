@@ -5,6 +5,8 @@ export interface DuplicateCriteria {
   use_resolution: boolean;
   use_content_date: boolean;
   content_date_tolerance: number;
+  /** Which date the date match compares: the content date or the file's own date modified. */
+  date_basis: "content" | "modified";
   use_orientation: boolean;
   use_bitrate: boolean;
   bitrate_tolerance_pct: number;
