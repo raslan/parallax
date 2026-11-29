@@ -26,6 +26,15 @@ def _utc(*args) -> float:
         ("UTC 2019-03-04 05:06:07", _utc(2019, 3, 4, 5, 6, 7)),
         ("2019-03-04 05:06:07 +0000", _utc(2019, 3, 4, 5, 6, 7)),
         (20190304, _utc(2019, 3, 4, 12)),
+        ("2019-03", _utc(2019, 3, 15, 12)),  # ID3v2.4 year-month
+        ("2019-03-04T05", _utc(2019, 3, 4, 5)),  # ID3v2.4 hour precision
+        ("2019-03-04T05:06", _utc(2019, 3, 4, 5, 6)),
+        ("2019-03-04T10:06:07+05", _utc(2019, 3, 4, 5, 6, 7)),  # an offset of whole hours
+        ("2019-03-04T05:06:07-0530", _utc(2019, 3, 4, 10, 36, 7)),
+        ("2019/03/04", _utc(2019, 3, 4, 12)),
+        ("2019/03/04 05:06:07", _utc(2019, 3, 4, 5, 6, 7)),
+        ("Mon, 04 Mar 2019 05:06:07 GMT", _utc(2019, 3, 4, 5, 6, 7)),  # the PNG standard's form
+        ("Mon, 04 Mar 2019 07:06:07 +0200", _utc(2019, 3, 4, 5, 6, 7)),
     ],
 )
 def test_parse_date_accepts_every_form(raw, expected):
@@ -47,6 +56,8 @@ def test_offset_and_naive_forms_of_one_instant_agree():
         "0",
         "",
         "abc",
+        "Mon, 04 Foo 2019 05:06:07 GMT",  # looks like the PNG form but is not a date
+        "2019-03-04T25",  # hour 25
         None,
     ],
 )

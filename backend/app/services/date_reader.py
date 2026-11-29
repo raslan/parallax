@@ -14,6 +14,7 @@ import re
 import time
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 
 # Lower-case names of the container-level tags that hold a creation date, as ffprobe spells them
 # (Matroska keeps its own case, so lookups go through `collect`, which ignores case).
@@ -35,11 +36,15 @@ _DAY = 86400
 
 _COMPACT = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
 _YEAR = re.compile(r"^(\d{4})$")
-_DATE_ONLY = re.compile(r"^(\d{4})[-:](\d{2})[-:](\d{2})$")
+_YEAR_MONTH = re.compile(r"^(\d{4})-(\d{2})$")
+_DATE_ONLY = re.compile(r"^(\d{4})[-:/](\d{2})[-:/](\d{2})$")
+# Hour is required, minutes and seconds are optional (ID3v2.4 allows `2019-03-04T05`), and an
+# offset may be whole hours (`+05`), `+0530` or `+05:30`.
 _DATE_TIME = re.compile(
-    r"^(\d{4})[-:](\d{2})[-:](\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?"
-    r"\s*(Z|[+-]\d{2}:?\d{2})?$"
+    r"^(\d{4})[-:/](\d{2})[-:/](\d{2})[T ](\d{2})(?::(\d{2})(?::(\d{2})(?:[.,]\d+)?)?)?"
+    r"\s*(Z|[+-]\d{2}(?::?\d{2})?)?$"
 )
+_RFC_1123 = re.compile(r"^[A-Za-z]{3}, \d{1,2} [A-Za-z]{3} \d{4} ")  # the PNG standard's form
 
 
 def _offset(raw: str | None) -> timezone:
@@ -47,12 +52,14 @@ def _offset(raw: str | None) -> timezone:
         return UTC
     sign = -1 if raw[0] == "-" else 1
     digits = raw[1:].replace(":", "")
-    return timezone(sign * timedelta(hours=int(digits[:2]), minutes=int(digits[2:])))
+    return timezone(sign * timedelta(hours=int(digits[:2]), minutes=int(digits[2:] or 0)))
 
 
 def _moment(text: str) -> datetime | None:
     if m := _COMPACT.match(text) or _DATE_ONLY.match(text):
         return datetime(int(m[1]), int(m[2]), int(m[3]), 12, tzinfo=UTC)
+    if m := _YEAR_MONTH.match(text):
+        return datetime(int(m[1]), int(m[2]), 15, 12, tzinfo=UTC)
     if m := _YEAR.match(text):
         return datetime(int(m[1]), 7, 1, 12, tzinfo=UTC)
     if m := _DATE_TIME.match(text):
@@ -61,10 +68,13 @@ def _moment(text: str) -> datetime | None:
             int(m[2]),
             int(m[3]),
             int(m[4]),
-            int(m[5]),
+            int(m[5] or 0),
             int(m[6] or 0),
             tzinfo=_offset(m[7]),
         )
+    if _RFC_1123.match(text):
+        moment = parsedate_to_datetime(text)
+        return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
     return None
 
 
