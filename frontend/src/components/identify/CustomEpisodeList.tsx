@@ -47,6 +47,9 @@ interface CustomEpisodeListProps {
   activeSort: "name" | "date" | "added" | "manual";
   datesLoading: boolean;
   datesUnavailable: boolean;
+  onSeasonNumberChange: (folderName: string | null, n: number) => void;
+  onSeasonReorder: (from: string | null, to: string | null) => void;
+  duplicateSeasons: number[];
 }
 
 const SORTS = [
@@ -221,6 +224,98 @@ function SeasonBlock({
   );
 }
 
+function SeasonNumberInput({
+  season,
+  onCommit,
+  duplicate,
+}: {
+  season: number;
+  onCommit: (n: number) => void;
+  duplicate: boolean;
+}) {
+  const [draft, setDraft] = useState(String(season));
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDraft(String(season));
+  }, [season]);
+
+  function commit() {
+    const n = Math.max(0, parseInt(draft, 10) || 0);
+    if (n !== season) onCommit(n);
+    setDraft(String(n));
+  }
+
+  return (
+    <input
+      type="number"
+      min={0}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onFocus={(e) => e.currentTarget.select()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+      title="Set this season's number (0 writes a Specials folder)"
+      className={`w-14 rounded-md border bg-px-elevated px-2 py-1 text-center font-mono text-sm font-semibold text-foreground transition-colors focus:outline-hidden focus:ring-1 focus:ring-primary ${
+        duplicate
+          ? "border-destructive"
+          : "border-primary/40 hover:border-primary focus:border-primary"
+      }`}
+    />
+  );
+}
+
+function SeasonHeader({
+  group,
+  duplicate,
+  onSeasonNumberChange,
+}: {
+  group: CustomSeasonGroup;
+  duplicate: boolean;
+  onSeasonNumberChange: (folderName: string | null, n: number) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: seasonKey(group.folderName),
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`flex items-center gap-2 ${isDragging ? "relative z-10" : ""}`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        className="shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
+        title="Drag to reorder seasons"
+      >
+        <GripVertical className="h-4 w-4" />
+      </button>
+      <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+        Season
+      </span>
+      <SeasonNumberInput
+        season={group.seasonNumber}
+        duplicate={duplicate}
+        onCommit={(n) => onSeasonNumberChange(group.folderName, n)}
+      />
+      {group.folderName && (
+        <span className="truncate text-xs normal-case tracking-normal text-muted-foreground/70">
+          {group.folderName}
+        </span>
+      )}
+      {duplicate && <span className="text-xs font-medium text-destructive">number used twice</span>}
+    </div>
+  );
+}
+
+/** A stable drag id for a season header — the loose-files group has no folder name. */
+function seasonKey(folderName: string | null): string {
+  return folderName === null ? "\u0000loose" : folderName;
+}
+
 export function CustomEpisodeList({
   groups,
   onTitleEdit,
@@ -236,9 +331,26 @@ export function CustomEpisodeList({
   activeSort,
   datesLoading,
   datesUnavailable,
+  onSeasonNumberChange,
+  onSeasonReorder,
+  duplicateSeasons,
 }: CustomEpisodeListProps) {
   const totalCount = groups.reduce((n, g) => n + g.rows.length, 0);
   const grouped = groupFoldersAsSeasons && groups.length > 1;
+  const seasonSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  function handleSeasonDragEnd(e: DragEndEvent) {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    const keyToFolder = new Map(groups.map((g) => [seasonKey(g.folderName), g.folderName]));
+    onSeasonReorder(
+      keyToFolder.get(String(active.id)) ?? null,
+      keyToFolder.get(String(over.id)) ?? null,
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -296,27 +408,67 @@ export function CustomEpisodeList({
       )}
 
       <div className="space-y-4">
-        {groups.map((group) => (
-          <div key={group.folderName ?? `__loose_${group.seasonNumber}`} className="space-y-1.5">
-            {grouped && (
-              <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-                Season {String(group.seasonNumber).padStart(2, "0")}
-                {group.folderName && (
-                  <span className="ml-1.5 normal-case tracking-normal text-muted-foreground/70">
-                    ({group.folderName})
-                  </span>
-                )}
-              </p>
-            )}
-            <SeasonBlock
-              group={group}
-              genericTitles={genericTitles}
-              onTitleEdit={onTitleEdit}
-              onReorder={onReorder}
-              onSetEpisode={onSetEpisode}
-            />
+        {groupFoldersAsSeasons && groups.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <span>
+              Drag a season heading to reorder. Type a number to renumber (0 is Specials).
+            </span>
           </div>
-        ))}
+        )}
+        {duplicateSeasons.length > 0 && (
+          <p className="text-xs font-medium text-destructive">
+            Season {duplicateSeasons.map((n) => String(n).padStart(2, "0")).join(", ")} is used more
+            than once. Give each season its own number before previewing.
+          </p>
+        )}
+        {groupFoldersAsSeasons && groups.length > 1 ? (
+          <DndContext
+            sensors={seasonSensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleSeasonDragEnd}
+          >
+            <SortableContext
+              items={groups.map((g) => seasonKey(g.folderName))}
+              strategy={verticalListSortingStrategy}
+            >
+              {groups.map((group) => (
+                <div key={seasonKey(group.folderName)} className="space-y-1.5">
+                  <SeasonHeader
+                    group={group}
+                    duplicate={duplicateSeasons.includes(group.seasonNumber)}
+                    onSeasonNumberChange={onSeasonNumberChange}
+                  />
+                  <SeasonBlock
+                    group={group}
+                    genericTitles={genericTitles}
+                    onTitleEdit={onTitleEdit}
+                    onReorder={onReorder}
+                    onSetEpisode={onSetEpisode}
+                  />
+                </div>
+              ))}
+            </SortableContext>
+          </DndContext>
+        ) : (
+          groups.map((group) => (
+            <div key={seasonKey(group.folderName)} className="space-y-1.5">
+              {groupFoldersAsSeasons && (
+                <SeasonHeader
+                  group={group}
+                  duplicate={false}
+                  onSeasonNumberChange={onSeasonNumberChange}
+                />
+              )}
+              <SeasonBlock
+                group={group}
+                genericTitles={genericTitles}
+                onTitleEdit={onTitleEdit}
+                onReorder={onReorder}
+                onSetEpisode={onSetEpisode}
+              />
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

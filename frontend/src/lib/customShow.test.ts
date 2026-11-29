@@ -6,6 +6,7 @@ import {
   hasSeasonFolders,
   groupBySeasonFolder,
   reorderWithinGroup,
+  applySeasonEdits,
 } from "./customShow";
 
 const names = (paths: string[]) => paths.map((p) => p.split("/").pop());
@@ -127,6 +128,34 @@ describe("groupBySeasonFolder", () => {
     const groups = groupBySeasonFolder(["/root/Playlist 1/Extras/a.mp4"], "/root");
     expect(groups).toHaveLength(1);
     expect(groups[0]!.folderName).toBe("Playlist 1");
+  });
+});
+
+describe("applySeasonEdits", () => {
+  const groups = [
+    { seasonNumber: 1, folderName: null, paths: ["/r/loose.mp4"] },
+    { seasonNumber: 2, folderName: "Playlist 2", paths: ["/r/Playlist 2/a.mp4"] },
+    { seasonNumber: 3, folderName: "Bonus", paths: ["/r/Bonus/b.mp4"] },
+  ];
+
+  it("leaves the groups alone when nothing was edited", () => {
+    expect(applySeasonEdits(groups, null, {})).toEqual(groups);
+  });
+
+  it("reorders by the folder order given, keeping derived numbers", () => {
+    const out = applySeasonEdits(groups, ["Bonus", null, "Playlist 2"], {});
+    expect(out.map((g) => g.folderName)).toEqual(["Bonus", null, "Playlist 2"]);
+    expect(out.map((g) => g.seasonNumber)).toEqual([1, 2, 3]);
+  });
+
+  it("applies a typed number, including 0", () => {
+    const out = applySeasonEdits(groups, null, { Bonus: 0 });
+    expect(out.map((g) => g.seasonNumber)).toEqual([1, 2, 0]);
+  });
+
+  it("keeps a folder's own order when a new folder appears", () => {
+    const out = applySeasonEdits(groups, ["Bonus"], {});
+    expect(out.map((g) => g.folderName)).toEqual(["Bonus", null, "Playlist 2"]);
   });
 });
 

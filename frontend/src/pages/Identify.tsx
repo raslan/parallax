@@ -30,6 +30,7 @@ import {
   hasSeasonFolders,
   groupBySeasonFolder,
   reorderWithinGroup,
+  applySeasonEdits,
 } from "@/lib/customShow";
 import { Link } from "react-router";
 import { PageTitle } from "@/components/PageTitle";
@@ -65,6 +66,8 @@ export function Identify() {
   const [fileMtimes, setFileMtimes] = useState<Record<string, number>>({});
   const [activeSort, setActiveSort] = useState<"name" | "date" | "added" | "manual">("name");
   const [loadingDates, setLoadingDates] = useState(false);
+  const [seasonOrder, setSeasonOrder] = useState<(string | null)[] | null>(null);
+  const [seasonOverrides, setSeasonOverrides] = useState<Record<string, number>>({});
 
   const [fileOps, setFileOps] = useState<RenameOp[]>([]);
   const [folderOps, setFolderOps] = useState<RenameOp[]>([]);
@@ -207,9 +210,46 @@ export function Identify() {
    * toggle — a single implicit season when off (or no subfolders present). */
   function currentSeasonGroups(currentOrder: string[]) {
     if (groupFoldersAsSeasons && hasSeasonFolders(files, folderPath)) {
-      return groupBySeasonFolder(currentOrder, folderPath);
+      return applySeasonEdits(
+        groupBySeasonFolder(currentOrder, folderPath),
+        seasonOrder,
+        seasonOverrides,
+      );
     }
     return [{ seasonNumber: season, folderName: null as string | null, paths: currentOrder }];
+  }
+
+  /** The source folder names currently shown as seasons, in display order. */
+  function currentSeasonFolderKeys(): (string | null)[] {
+    return currentSeasonGroups(order).map((g) => g.folderName);
+  }
+
+  function setSeasonNumber(folderName: string | null, n: number) {
+    setSeasonOverrides((prev) => ({ ...prev, [folderName ?? ""]: n }));
+    // Seed the order once the owner starts editing, so a reorder records what
+    // they were looking at rather than the derived order at that moment.
+    setSeasonOrder((prev) => prev ?? currentSeasonFolderKeys());
+  }
+
+  function reorderSeason(fromName: string | null, toName: string | null) {
+    if (fromName === toName) return;
+    const keys = seasonOrder ?? currentSeasonFolderKeys();
+    const from = keys.indexOf(fromName);
+    const to = keys.indexOf(toName);
+    if (from < 0 || to < 0) return;
+    const next = [...keys];
+    next.splice(to, 0, next.splice(from, 1)[0]!);
+    setSeasonOrder(next);
+  }
+
+  /** Season numbers assigned more than once; Preview is blocked until fixed. */
+  function duplicateSeasonNumbers(groups: { seasonNumber: number }[]): number[] {
+    const seen = new Map<number, number>();
+    for (const g of groups) seen.set(g.seasonNumber, (seen.get(g.seasonNumber) ?? 0) + 1);
+    return [...seen.entries()]
+      .filter(([, n]) => n > 1)
+      .map(([k]) => k)
+      .sort((a, b) => a - b);
   }
 
   async function sortBy(by: "name" | "date" | "added") {
@@ -338,6 +378,8 @@ export function Identify() {
     setOrder([]);
     setTitles({});
     setGroupFoldersAsSeasons(false);
+    setSeasonOrder(null);
+    setSeasonOverrides({});
     setFileDates(null);
     setFileMtimes({});
     setShowName("");
@@ -360,6 +402,8 @@ export function Identify() {
     setTitles({});
     setGenericTitles(false);
     setGroupFoldersAsSeasons(false);
+    setSeasonOrder(null);
+    setSeasonOverrides({});
     setFileDates(null);
     setFileMtimes({});
     setActiveSort("name");
@@ -379,9 +423,16 @@ export function Identify() {
   const customReady = mode === "custom" && files.length > 0;
   const workReady = mode === "custom" ? customReady : tmdbReady;
   const matched = Object.keys(assignments).length;
-  const canPreview = mode === "custom" ? customReady && showName.trim().length > 0 : tmdbReady;
-
   const showFoldersAsSeasonsToggle = hasSeasonFolders(files, folderPath);
+  const duplicateSeasons =
+    mode === "custom" && groupFoldersAsSeasons
+      ? duplicateSeasonNumbers(currentSeasonGroups(order))
+      : [];
+  const canPreview =
+    mode === "custom"
+      ? customReady && showName.trim().length > 0 && duplicateSeasons.length === 0
+      : tmdbReady;
+
   const customGroups: CustomSeasonGroup[] = currentSeasonGroups(order).map((g) => ({
     seasonNumber: g.seasonNumber,
     folderName: g.folderName,
@@ -456,6 +507,9 @@ export function Identify() {
             activeSort={activeSort}
             datesLoading={loadingDates}
             datesUnavailable={datesUnavailable}
+            onSeasonNumberChange={setSeasonNumber}
+            onSeasonReorder={reorderSeason}
+            duplicateSeasons={duplicateSeasons}
           />
         ) : mode !== "custom" && tmdbReady ? (
           <MatchBoard
