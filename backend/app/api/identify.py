@@ -85,6 +85,7 @@ class PreviewResponse(BaseModel):
     nfo_ops: list[NfoOp] = []
     image_paths: list[str] = []
     artwork: ArtworkSpec | None = None
+    unplaced_subtitles: list[str] = []
 
 
 class ApplyRequest(BaseModel):
@@ -231,7 +232,7 @@ def preview(body: PreviewRequest, db: Session = Depends(get_db)):
     ]
     if body.target_dir and not os.path.isdir(body.target_dir):
         raise HTTPException(400, "Target folder not found or is not a directory")
-    file_ops, folder_ops = renamer.compute_ops(
+    file_ops, folder_ops, unplaced_subtitles = renamer.compute_ops(
         body.folder_path, body.type, tmdb_data, mappings, body.target_dir
     )
     nfo_ops: list[NfoOp] = []
@@ -250,6 +251,7 @@ def preview(body: PreviewRequest, db: Session = Depends(get_db)):
         nfo_ops=nfo_ops,
         image_paths=image_paths,
         artwork=artwork,
+        unplaced_subtitles=unplaced_subtitles,
     )
 
 

@@ -53,7 +53,7 @@ def test_compute_ops_target_dir_moves_folder_into_it(tmp_path):
     dest = tmp_path / "Movies"
     dest.mkdir()
 
-    _file_ops, folder_ops = compute_ops(
+    _file_ops, folder_ops, _unplaced = compute_ops(
         str(src),
         "movie",
         {"title": "The Matrix", "year": 1999},
@@ -73,7 +73,7 @@ def test_compute_ops_no_target_dir_renames_in_place(tmp_path):
     movie = src / "movie.mkv"
     movie.touch()
 
-    _file_ops, folder_ops = compute_ops(
+    _file_ops, folder_ops, _unplaced = compute_ops(
         str(src),
         "movie",
         {"title": "The Matrix", "year": 1999},
@@ -91,7 +91,7 @@ def test_compute_ops_tv_folder_and_files_carry_the_year(tmp_path):
     ep = src / "ep1.mkv"
     ep.touch()
 
-    file_ops, folder_ops = compute_ops(
+    file_ops, folder_ops, _unplaced = compute_ops(
         str(src),
         "tv",
         {"title": "The Office", "year": 2005},
@@ -112,7 +112,7 @@ def test_compute_ops_tv_without_a_year_keeps_the_plain_name(tmp_path):
     ep = src / "ep1.mkv"
     ep.touch()
 
-    file_ops, folder_ops = compute_ops(
+    file_ops, folder_ops, _unplaced = compute_ops(
         str(src),
         "tv",
         {"title": "Show", "year": None},
@@ -133,7 +133,7 @@ def test_compute_ops_season_zero_is_not_coerced_to_one(tmp_path):
     ep = src / "special.mkv"
     ep.touch()
 
-    file_ops, _ = compute_ops(
+    file_ops, _folder_ops, _unplaced = compute_ops(
         str(src),
         "tv",
         {"title": "Show", "year": None},
@@ -174,6 +174,29 @@ def test_preview_season_zero_reaches_nfo_and_artwork(tmp_path, client):
     assert data["artwork"]["season"] == 0
     season_nfo = next(o for o in data["nfo_ops"] if o["path"].endswith("S00E01 - Episode 1.nfo"))
     assert "<season>0</season>" in season_nfo["content"]
+
+
+def test_preview_reports_unplaced_subtitles(tmp_path, client):
+    (tmp_path / "Subs").mkdir()
+    (tmp_path / "Subs" / "2_English.srt").touch()
+    (tmp_path / "a.mkv").touch()
+    (tmp_path / "b.mkv").touch()
+
+    resp = client.post(
+        "/api/identify/preview",
+        json={
+            "folder_path": str(tmp_path),
+            "type": "tv",
+            "title": "Show",
+            "mappings": [
+                {"file_path": str(tmp_path / "a.mkv"), "season_number": 1, "episode_number": 2},
+                {"file_path": str(tmp_path / "b.mkv"), "season_number": 2, "episode_number": 2},
+            ],
+        },
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["unplaced_subtitles"] == [str(tmp_path / "Subs" / "2_English.srt")]
 
 
 def test_list_files_route_includes_file_guesses(tmp_path, client):
