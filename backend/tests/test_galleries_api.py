@@ -543,3 +543,28 @@ def test_paste_mode_ignores_list_dir_override(client, engine, monkeypatch, tmp_p
     with Session(engine) as s:
         snap = GalleryOptions.model_validate_json(s.get(GalleryDownload, ids[0]).options)
     assert snap.baseDir == "/tmp/g"
+
+
+def test_paste_mode_cannot_use_a_lists_dir_when_global_is_empty(client, monkeypatch, tmp_path):
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("art", "https://x.com/a\n")
+    client.put("/api/galleries/urllists/art/dir", json={"baseDir": "/media/art"})
+    client.put(
+        "/api/galleries/options",
+        json={
+            **client.get("/api/galleries/options").json(),
+            "baseDir": "",
+            "inputMode": "paste",
+            "urlList": "art",
+        },
+    )
+    assert client.post("/api/galleries", json={"urls": ["https://x.com/p"]}).status_code == 400
+
+
+def test_load_list_dirs_drops_non_string_and_empty_entries(engine):
+    from app.services.gallery_options import load_list_dirs
+
+    with Session(engine) as s:
+        s.add(Setting(key="gallery_list_dirs", value='{"a": "/x", "b": 3, "c": "", "d": null}'))
+        s.commit()
+        assert load_list_dirs(s) == {"a": "/x"}
