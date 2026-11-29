@@ -31,6 +31,8 @@ def _seed(engine, tmp_path, n):
 
 
 def _run(engine, tmp_path, monkeypatch, paths, outcomes):
+    """`outcomes` maps a path to `(ok, err, gpu_failed)` — the runner works the files from
+    several threads, so an ordered iterator is not stable."""
     import app.services.compressor as c
 
     job_id, seeded_paths = paths
@@ -38,10 +40,9 @@ def _run(engine, tmp_path, monkeypatch, paths, outcomes):
     monkeypatch.setattr(c, "_resolve_encoder", lambda codec: "h264_nvenc")
     monkeypatch.setattr(c, "_rescan_after_job", lambda *a, **k: None)
     monkeypatch.setattr(c, "note_bytes", lambda *a, **k: None)
-    it = iter(outcomes)
 
     def fake_compress_one(path, *a, **kw):
-        ok, err, gpu = next(it)
+        ok, err, gpu = outcomes[path]
         return ok, err, (path if ok else None), gpu
 
     monkeypatch.setattr(c, "_compress_one", fake_compress_one)
@@ -58,7 +59,11 @@ def test_a_mostly_successful_job_keeps_completed_and_lists_only_the_failures(
         tmp_path,
         monkeypatch,
         (job_id, paths),
-        [(True, None, False), (False, "GPU encode failed: boom", True), (True, None, False)],
+        {
+            paths[0]: (True, None, False),
+            paths[1]: (False, "GPU encode failed: boom", True),
+            paths[2]: (True, None, False),
+        },
     )
     db = sessionmaker(bind=engine)()
     job = db.get(Job, jid)
@@ -75,7 +80,10 @@ def test_a_job_where_every_file_gpu_failed_is_failed(engine, tmp_path, monkeypat
         tmp_path,
         monkeypatch,
         (job_id, paths),
-        [(False, "GPU encode failed: x", True), (False, "GPU encode failed: y", True)],
+        {
+            paths[0]: (False, "GPU encode failed: x", True),
+            paths[1]: (False, "GPU encode failed: y", True),
+        },
     )
     db = sessionmaker(bind=engine)()
     job = db.get(Job, jid)

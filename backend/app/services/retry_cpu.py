@@ -94,6 +94,37 @@ def _settings(job: Job) -> dict:
     return parsed if isinstance(parsed, dict) else {}
 
 
+def _as_int(value) -> int | None:
+    """A job id that may have been persisted as a JSON number or a numeric string."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
+def _valid_paths(s: dict) -> bool:
+    """Whether a Compress job's settings can be rebuilt into a runnable job."""
+    from app.services.compressor import AUDIO_MODES, AUDIO_QUALITY_KBPS, RESOLUTION_PRESETS
+
+    preset = s.get("max_resolution")
+    if preset is not None and preset not in RESOLUTION_PRESETS:
+        return False
+    if s.get("audio_mode", "auto") not in AUDIO_MODES:
+        return False
+    if s.get("audio_quality", "medium") not in AUDIO_QUALITY_KBPS:
+        return False
+    if not isinstance(s.get("audio_stereo", False), bool):
+        return False
+    try:
+        int(s.get("crf", 28))
+    except (TypeError, ValueError):
+        return False
+    return isinstance(s.get("codec", "hevc"), str) and isinstance(s.get("speed", "medium"), str)
+
+
 def restart_job(job: Job, new_job_id: int, paths: list[str]) -> tuple[Callable, tuple]:
     """The runner and positional arguments that re-run `job` on the software encoder."""
     from app.services.compressor import RESOLUTION_PRESETS, AudioOptions, run_compress_job
@@ -161,14 +192,24 @@ def plan_retry(db, job_id: int) -> tuple[int, Callable, tuple]:
         .all()
     )
     for j in active:
-        if _settings(j).get("retry_of") == old.id:
+        if _as_int(_settings(j).get("retry_of")) == old.id:
             raise HTTPException(409, "A CPU retry of this job is already queued or running")
+
+    s = _settings(old)
+    # Validate before committing: a structurally corrupt settings blob must be a 409, never a
+    # traceback after the new PENDING row already exists (that would leave an orphan job).
+    if old.type == JobType.COMPRESS and not _valid_paths(s):
+        raise HTTPException(409, "This job's settings can no longer be read")
+    try:
+        args = restart_job(old, -1, paths)[1]
+    except (TypeError, ValueError, KeyError, AttributeError):
+        raise HTTPException(409, "This job's settings can no longer be read") from None
 
     new = Job(
         type=old.type,
         status=JobStatus.PENDING,
         library_id=old.library_id,
-        settings=json.dumps({**_settings(old), "force_cpu": True, "retry_of": old.id}),
+        settings=json.dumps({**s, "force_cpu": True, "retry_of": old.id}),
         total_files=len(paths),
     )
     db.add(new)

@@ -163,3 +163,65 @@ def test_a_splice_job_retries_from_its_source_ids(client, seeded, monkeypatch):
     s = json.loads(new.settings)
     db.close()
     assert s["force_cpu"] is True and s["retry_of"] == jid
+
+
+def test_corrupt_compress_settings_are_a_409_not_a_crash(client, seeded, monkeypatch):
+    Session, tmp = seeded
+
+    async def fake_enqueue(*a, **k):
+        pass
+
+    import app.queue
+
+    monkeypatch.setattr(app.queue, "enqueue", fake_enqueue)
+    jid = _job(
+        Session,
+        settings={"audio_mode": None, "gpu_failed": [str(tmp / "a.mkv")]},
+    )
+    assert client.post(f"/api/jobs/{jid}/retry-cpu").status_code == 409
+    # and no orphan job was left behind
+    db = Session()
+    assert db.query(Job).filter(Job.settings.like('%"retry_of"%')).count() == 0
+    db.close()
+
+
+def test_corrupt_splice_file_ids_are_a_409_not_a_crash(client, seeded, monkeypatch):
+    Session, _tmp = seeded
+
+    async def fake_enqueue(*a, **k):
+        pass
+
+    import app.queue
+
+    monkeypatch.setattr(app.queue, "enqueue", fake_enqueue)
+    jid = _job(
+        Session,
+        type=JobType.SPLICE_MERGE,
+        status=JobStatus.FAILED,
+        error="GPU encode failed: boom",
+        settings={"file_ids": "not-a-list"},
+    )
+    assert client.post(f"/api/jobs/{jid}/retry-cpu").status_code == 409
+
+
+def test_a_numeric_string_retry_of_still_blocks_a_second_retry(client, seeded, monkeypatch):
+    Session, tmp = seeded
+
+    async def fake_enqueue(*a, **k):
+        pass
+
+    import app.queue
+
+    monkeypatch.setattr(app.queue, "enqueue", fake_enqueue)
+    original = _job(Session, settings={"gpu_failed": [str(tmp / "a.mkv")]})
+    r = client.post(f"/api/jobs/{original}/retry-cpu")
+    new_id = r.json()["job_id"]
+    # a settings blob that stored the id as a JSON string must still count as a duplicate
+    db = Session()
+    new = db.get(Job, new_id)
+    s = json.loads(new.settings)
+    s["retry_of"] = str(original)
+    new.settings = json.dumps(s)
+    db.commit()
+    db.close()
+    assert client.post(f"/api/jobs/{original}/retry-cpu").status_code == 409

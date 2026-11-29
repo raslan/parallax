@@ -552,7 +552,12 @@ def _toolbox_fix_one(
             pool.release(gpu)
         _cleanup(tmp)
         _cleanup(err_path)
-        return False, str(e), None, False
+        # Failed before or during the encode itself: a hardware encoder that could not start
+        # (missing device, driver error) is still a GPU encode failure, and the error carries
+        # the marker so the banner offers the CPU retry. Cancels return earlier and never land
+        # here, so they are never marked.
+        message = str(e)
+        return (False, gpu_failure_message(message) if hw else message, None, hw)
 
 
 def run_toolbox_job(

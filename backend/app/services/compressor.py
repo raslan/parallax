@@ -732,7 +732,11 @@ def _compress_one(
                 pass
         _cleanup(tmp)
         _cleanup(err_path)
-        return False, str(e), None, False
+        # Failed before or during the encode itself: a hardware encoder that could not even
+        # start (missing device, driver error) is still a GPU encode failure, and the error
+        # must carry the marker so the banner can offer the CPU retry.
+        message = str(e)
+        return (False, gpu_failure_message(message) if hw else message, None, hw)
 
 
 def _cleanup(path: str) -> None:

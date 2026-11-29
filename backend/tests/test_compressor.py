@@ -847,3 +847,37 @@ def test_compress_one_does_not_flag_a_software_failure(monkeypatch, tmp_path):
 def test_build_cmd_uses_the_passed_encoder():
     cmd = _build_compress_cmd("in.mkv", "out.mkv", "h264", 23, "medium", encoder="libx264")
     assert "libx264" in cmd and "h264_nvenc" not in cmd
+
+
+def test_a_popen_failure_on_the_hardware_path_is_marked(monkeypatch, tmp_path):
+    """The encoder run never starts (driver/device error) — still a GPU encode failure."""
+
+    class _ExplodingPopen:
+        def __init__(self, *a, **k):
+            raise OSError("cannot open /dev/nvidia0")
+
+    src = tmp_path / "a.mkv"
+    src.write_bytes(b"x")
+    monkeypatch.setattr(c, "_probe_streams", lambda p: None)
+    monkeypatch.setattr(c.subprocess, "run", lambda *a, **k: _Completed())
+    monkeypatch.setattr(c.subprocess, "Popen", _ExplodingPopen)
+    ok, err, _final, gpu_failed = c._compress_one(
+        str(src), "h264", 23, "medium", 1, encoder="h264_nvenc"
+    )
+    assert not ok and gpu_failed and err.startswith("GPU encode failed")
+
+
+def test_a_popen_failure_on_the_software_path_is_not_marked(monkeypatch, tmp_path):
+    class _ExplodingPopen:
+        def __init__(self, *a, **k):
+            raise OSError("no such binary")
+
+    src = tmp_path / "a.mkv"
+    src.write_bytes(b"x")
+    monkeypatch.setattr(c, "_probe_streams", lambda p: None)
+    monkeypatch.setattr(c.subprocess, "run", lambda *a, **k: _Completed())
+    monkeypatch.setattr(c.subprocess, "Popen", _ExplodingPopen)
+    ok, err, _final, gpu_failed = c._compress_one(
+        str(src), "h264", 23, "medium", 1, encoder="libx264"
+    )
+    assert not ok and gpu_failed is False and not err.startswith("GPU encode failed")
