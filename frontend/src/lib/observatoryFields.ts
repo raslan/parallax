@@ -13,6 +13,14 @@ import {
 const shownWidth = (e: ObsEntry) => e.width;
 const shownHeight = (e: ObsEntry) => e.height;
 
+/** The three dates: what the file says, when a scan first saw it, the file's own mtime. A file
+ * with no content date or no scan time yet is judged by its modified time, as the sorts do. */
+const dateFields: FieldDef<ObsEntry>[] = [
+  dateField("takenAt", "Content date", (e) => e.takenAt ?? e.mtime),
+  dateField("addedAt", "Added to library", (e) => e.addedAt ?? e.mtime),
+  dateField("mtime", "Date modified", (e) => e.mtime),
+];
+
 /** Filters over the cheap catalogue fields only; nothing here needs a probe or a scan. */
 export const observatoryFields: FieldDef<ObsEntry>[] = [
   filenameField((e) => e.name, { label: "Name", nfc: true }),
@@ -39,7 +47,7 @@ export const observatoryFields: FieldDef<ObsEntry>[] = [
       { label: "1 GB", value: 1024 },
     ],
   }),
-  dateField("takenAt", "Date taken", (e) => e.takenAt),
+  ...dateFields,
   durationField((e) => e.duration),
   resolutionField(shownWidth, shownHeight),
   orientationField(shownWidth, shownHeight),
@@ -50,7 +58,7 @@ export const libraryFields: FieldDef<ObsEntry>[] = observatoryFields.map((f) =>
   f.key === "kind" ? { ...f, options: f.options?.filter((o) => o.value !== "audio") } : f,
 );
 
-/** What a recording has to filter on (no dimensions, no capture date): the Audio page's sheet. */
+/** What a recording has to filter on (no dimensions): the Audio page's sheet. */
 export const audioFields: FieldDef<ObsEntry>[] = [
   filenameField((e) => e.name, { label: "Name", nfc: true }),
   sizeField((e) => e.size, {
@@ -61,7 +69,7 @@ export const audioFields: FieldDef<ObsEntry>[] = [
       { label: "500 MB", value: 500 },
     ],
   }),
-  dateField("mtime", "Date modified", (e) => e.mtime),
+  ...dateFields,
   durationField((e) => e.duration),
 ];
 

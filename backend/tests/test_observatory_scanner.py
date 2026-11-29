@@ -7,6 +7,7 @@ import os
 import shutil
 import time
 import unicodedata
+from datetime import UTC, datetime
 
 import pytest
 from PIL import Image
@@ -1008,3 +1009,54 @@ def test_rows_flagged_missing_by_an_older_scan_are_cleared(obs_db, tmp_path):
     _write(root, "b.jpg")
     assert _scan(root, obs_db, NEVER).removed == 1
     assert set(_rows(obs_db)) == {"b.jpg"}
+
+
+# --- the three dates --------------------------------------------------------
+
+
+def _utc(*args) -> float:
+    return datetime(*args, tzinfo=UTC).timestamp()
+
+
+def test_an_audio_files_embedded_date_is_stored_as_its_taken_time(obs_db, tmp_path, audio_probes):
+    root = str(tmp_path)
+    a = _write(root, "talk.mp3")
+    audio_probes[a] = audio_probe(tags={"date": "20190304"})
+    _scan(root, obs_db, NEVER)
+    assert _rows(obs_db)["talk.mp3"].taken_at == _utc(2019, 3, 4, 12)
+
+
+def test_a_downloader_style_video_date_is_stored_as_its_taken_time(obs_db, tmp_path, probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.webm")
+    probes[v] = video_probe(tags={"DATE": "20190304"})
+    _scan(root, obs_db, NEVER)
+    assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
+
+
+def test_a_file_with_no_embedded_date_has_no_taken_time(obs_db, tmp_path, probes, audio_probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.mp4")
+    a = _write(root, "talk.mp3")
+    probes[v] = video_probe()
+    audio_probes[a] = audio_probe()
+    _scan(root, obs_db, NEVER)
+    rows = _rows(obs_db)
+    assert rows["clip.mp4"].taken_at is None and rows["talk.mp3"].taken_at is None
+
+
+def test_a_rescan_stamps_rows_that_never_had_an_added_time(obs_db, tmp_path):
+    root = str(tmp_path)
+    _jpeg(root, "a.jpg")
+    _jpeg(root, "b.jpg")
+    _scan(root, obs_db, NEVER)
+    kept = _rows(obs_db)["b.jpg"].added_at
+    obs_db.query(ObsEntry).filter_by(rel_path="a.jpg").update({"added_at": None})
+    obs_db.commit()
+
+    before = time.time()
+    _scan(root, obs_db, NEVER)  # nothing changed on disk
+
+    rows = _rows(obs_db)
+    assert rows["a.jpg"].added_at is not None and rows["a.jpg"].added_at >= before
+    assert rows["b.jpg"].added_at == kept

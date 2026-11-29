@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from PIL import Image
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models.observatory import (
@@ -183,7 +183,11 @@ def _probe_video(path: str) -> dict:
 
 def _probe_audio(path: str) -> dict:
     meta = audio_scanner.probe_audio_metadata_guarded(path)
-    return {"duration": meta["duration"]} if meta["probe_ok"] else {}
+    if not meta["probe_ok"]:
+        return {}
+    # Like a video: a content date only when the file carries one (not just its mtime).
+    taken = meta["file_date"] if meta["file_date"] != meta["file_mtime"] else None
+    return {"duration": meta["duration"], "taken_at": taken}
 
 
 def _probe_image(path: str) -> dict:
@@ -311,6 +315,15 @@ def scan_root(
         done += len(batch)
         if on_progress:
             on_progress(done, len(todo), batch[-1].rel)
+
+    # A row from before `added_at` existed has no "first seen" time; this scan is the first
+    # that can say when it saw it, so every scan (changed files or not) stamps those rows.
+    db.execute(
+        update(ObsEntry)
+        .where(ObsEntry.root_id == root_id, ObsEntry.added_at.is_(None))
+        .values(added_at=time.time())
+    )
+    db.commit()
 
     seen = {i.rel for i in walk.items}
 

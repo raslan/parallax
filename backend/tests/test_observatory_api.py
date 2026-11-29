@@ -306,6 +306,7 @@ def test_root_view_lists_folders_and_entries(obs):
         "duration",
         "orientation",
         "takenAt",
+        "addedAt",
         "missing",
         "favorite",
         "liveClip",
@@ -1427,3 +1428,31 @@ def test_a_folder_bitrate_ignores_the_bytes_of_photos(obs, tmp_path):
     deep = {"size": 2_000_000_000, "timed_size": 1_000_000, "duration": 10.0}
     assert _folder_sort_value(deep, "bitrate") == 1_000_000 * 8 / 10.0
     assert _folder_sort_value({"size": 5, "timed_size": 0, "duration": 0}, "bitrate") is None
+
+
+def test_folder_sort_by_modified_uses_the_files_own_mtime(obs):
+    _media_folder(obs)
+    # mtime: c 150, d 4, b 2, a 1 (newest first), whatever the scan stamped or the file says.
+    assert _sorted_names(obs, sort="modified") == ["c.jpg", "d.mp4", "b.flac", "a.mp3"]
+    assert _sorted_names(obs, sort="modified", dir="asc") == ["a.mp3", "b.flac", "d.mp4", "c.jpg"]
+
+
+def test_subfolders_sort_by_the_newest_modified_time_inside(obs):
+    _seed(
+        obs.db,
+        _row("m/small/x.jpg", size=1, mtime=300.0),
+        _row("m/big/x.jpg", size=40, mtime=100.0),
+        _row("m/big/deep/y.mp4", kind="video", size=60, mtime=200.0, duration=100.0),
+        _row("m/mid/x.mp4", kind="video", size=10, mtime=50.0, duration=5.0),
+        _row("m/none/x.jpg", size=0, mtime=0.0),
+    )
+    v = obs.get("/api/observatory/folder", params={"path": "m", "sort": "modified"}).json()
+    assert [f["name"] for f in v["subfolders"]] == ["small", "big", "mid", "none"]
+
+
+def test_entries_report_when_the_scan_first_saw_them(obs):
+    _seed(obs.db, _row("m/a.jpg", added_at=123.0), _row("m/b.jpg"))
+    entries = obs.get("/api/observatory/folder", params={"path": "m"}).json()["entries"]
+    by_name = {e["name"]: e for e in entries}
+    assert by_name["a.jpg"]["addedAt"] == 123.0
+    assert by_name["b.jpg"]["addedAt"] is None

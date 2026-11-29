@@ -765,7 +765,12 @@ class ObsEntryOut(ObsModel):
     height: int | None = None
     duration: float | None = None
     orientation: int | None = None
-    taken_at: float | None = None
+    taken_at: float | None = Field(
+        default=None, description="The content date the file carries; null when it has none."
+    )
+    added_at: float | None = Field(
+        default=None, description="When a scan first saw the file; null on an old row."
+    )
     missing: bool = Field(description="The file is gone from disk; it keeps its favorite.")
     favorite: bool
     live_clip: str | None = Field(

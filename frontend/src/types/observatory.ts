@@ -1,6 +1,7 @@
 export type ObsKind = "video" | "image" | "audio";
 
-export type ObsSort = "name" | "extension" | "size" | "duration" | "bitrate" | "date" | "added";
+export type ObsSort =
+  "name" | "extension" | "size" | "duration" | "bitrate" | "date" | "added" | "modified";
 export type ObsSortDir = "asc" | "desc";
 
 /** The Library page's All / Photos / Videos switch. */
@@ -24,8 +25,10 @@ export type ObsEntry = {
   duration: number | null;
   /** EXIF orientation 1-8 (5-8 display with width and height swapped); null when unknown. */
   orientation: number | null;
-  /** When the media was captured (seconds since the epoch), null when unknown. */
+  /** The content date the file carries (seconds since the epoch), null when it has none. */
   takenAt: number | null;
+  /** When a scan first saw the file (seconds since the epoch); null or absent on an old row. */
+  addedAt?: number | null;
   /** The file is gone from disk. A missing entry keeps its favorite flag. */
   missing: boolean;
   favorite: boolean;

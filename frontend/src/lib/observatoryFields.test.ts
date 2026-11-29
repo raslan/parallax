@@ -27,10 +27,34 @@ describe("observatoryFields", () => {
       "kind",
       "size",
       "takenAt",
+      "addedAt",
+      "mtime",
       "duration",
       "resolution",
       "orientation",
     ]);
+  });
+
+  it("names the three dates for what they mean", () => {
+    expect([F.takenAt!.label, F.addedAt!.label, F.mtime!.label]).toEqual([
+      "Content date",
+      "Added to library",
+      "Date modified",
+    ]);
+  });
+
+  it("filters each date on its own value, falling back to the file date when it has none", () => {
+    const now = Date.now() / 1000;
+    const recent = { n: 7, unit: "days" };
+    const old = now - 86400 * 30;
+    // A file with no content date or scan time is judged by its modified time.
+    expect(F.takenAt!.test!(row({ takenAt: null, mtime: now - 86400 }), "gt", recent)).toBe(true);
+    expect(F.addedAt!.test!(row({ addedAt: null, mtime: now - 86400 }), "gt", recent)).toBe(true);
+    // Each date answers for itself: an old content date, freshly added.
+    const shot = row({ takenAt: old, addedAt: now - 3600, mtime: now - 86400 * 2 });
+    expect(F.takenAt!.test!(shot, "gt", recent)).toBe(false);
+    expect(F.addedAt!.test!(shot, "gt", recent)).toBe(true);
+    expect(F.mtime!.test!(shot, "gt", recent)).toBe(true);
   });
 
   it("matches kind", () => {
@@ -72,8 +96,15 @@ describe("audioFields", () => {
       ...over,
     });
 
-  it("offers what a recording has: name, size, modified date and length", () => {
-    expect(audioFields.map((f) => f.key)).toEqual(["filename", "size", "mtime", "duration"]);
+  it("offers what a recording has: name, size, the three dates and length", () => {
+    expect(audioFields.map((f) => f.key)).toEqual([
+      "filename",
+      "size",
+      "takenAt",
+      "addedAt",
+      "mtime",
+      "duration",
+    ]);
   });
 
   it("filters by name, length and modified date", () => {

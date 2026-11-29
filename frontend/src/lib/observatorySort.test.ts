@@ -11,14 +11,21 @@ describe("observatorySort", () => {
       "bitrate",
       "date",
       "added",
+      "modified",
     ]);
-    expect(SORT_OPTIONS.find((o) => o.value === "added")!.label).toBe("Date added");
+  });
+
+  it("names the three dates for what they mean", () => {
+    const label = (key: string) => SORT_OPTIONS.find((o) => o.value === key)!.label;
+    expect(label("date")).toBe("Content date");
+    expect(label("added")).toBe("Added to library");
+    expect(label("modified")).toBe("Date modified");
   });
 
   it("starts names and extensions A to Z, and everything else largest, newest or longest first", () => {
     expect(defaultSortDir("name")).toBe("asc");
     expect(defaultSortDir("extension")).toBe("asc");
-    for (const key of ["size", "duration", "bitrate", "date", "added"] as const) {
+    for (const key of ["size", "duration", "bitrate", "date", "added", "modified"] as const) {
       expect(defaultSortDir(key)).toBe("desc");
     }
   });

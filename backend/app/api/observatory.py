@@ -534,7 +534,9 @@ def read_subtitle(
 def read_folder(
     path: str = "",
     kind: Kind | None = None,
-    sort: Literal["name", "extension", "size", "duration", "bitrate", "date", "added"] = "name",
+    sort: Literal[
+        "name", "extension", "size", "duration", "bitrate", "date", "added", "modified"
+    ] = "name",
     dir: Literal["asc", "desc"] | None = None,
     root: RootId = None,
     db: Session = Depends(get_obs_db),
