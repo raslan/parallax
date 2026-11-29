@@ -429,3 +429,41 @@ def test_corrupt_list_dir_blob_is_treated_as_empty(client, engine, monkeypatch, 
         "override": None,
         "effective": "",
     }
+
+
+def test_enqueue_file_mode_uses_the_lists_own_base_dir(client, engine, monkeypatch, tmp_path):
+    import app.api.galleries as mod
+    from app.schemas import GalleryOptions
+
+    async def _noop(*a, **k):
+        return None
+
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("art", "https://x.com/a\n")
+    lists.write_list("plain", "https://x.com/b\n")
+    monkeypatch.setattr(mod, "run_gallery", _noop)
+    client.put("/api/galleries/urllists/art/dir", json={"baseDir": "/media/art"})
+
+    def opts(name):
+        client.put(
+            "/api/galleries/options",
+            json={
+                **client.get("/api/galleries/options").json(),
+                "baseDir": "",  # the list is the only source of a directory
+                "inputMode": "file",
+                "urlList": name,
+            },
+        )
+
+    opts("art")
+    r = client.post("/api/galleries", json={"urls": []})
+    assert r.status_code == 200
+    rows = client.get("/api/galleries").json()
+    assert rows[0]["output_dir"] == "/media/art"
+    with Session(engine) as s:
+        row = s.get(GalleryDownload, r.json()["ids"][0])
+        snap = GalleryOptions.model_validate_json(row.options)
+    assert snap.baseDir == "/media/art"
+
+    opts("plain")  # no override, no global directory
+    assert client.post("/api/galleries", json={"urls": []}).status_code == 400

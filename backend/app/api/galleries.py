@@ -88,8 +88,6 @@ def list_galleries(db: Session = Depends(get_db)):
 @router.post("")
 async def enqueue(req: GalleryEnqueueRequest, db: Session = Depends(get_db)):
     opts = load_options(db)
-    if not opts.baseDir.strip():
-        raise HTTPException(400, "Pick a base directory in options first")
 
     # File mode expands the selected URL list into one row per line, snapshotted as paste mode,
     # so every URL gets its own ladder / progress / retry and shares the maxParallel semaphore.
@@ -103,6 +101,10 @@ async def enqueue(req: GalleryEnqueueRequest, db: Session = Depends(get_db)):
         opts = effective_options(db, opts, opts.urlList).model_copy(update={"inputMode": "paste"})
     else:
         urls = [u.strip() for u in req.urls if u.strip()]
+
+    # Checked after the list override is applied: a list may supply the only base directory.
+    if not opts.baseDir.strip():
+        raise HTTPException(400, "Pick a base directory in options first")
     snapshot = opts.model_dump_json()
     created: list[int] = []
 
