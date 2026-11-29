@@ -79,7 +79,7 @@ Audio has its own slider, **Concurrent audio transcodes**, because it always run
 
 ## If the card fails to start
 
-If a card cannot be initialised for a file, Parallax logs the failure, stops using that card for the rest of the job, and tries the file again on another card. Splice shows a **Retry with CPU** button when a hardware encode fails. The other tools do not have a retry button yet, so if all your cards fail they report the error.
+If a card cannot be initialised for a file, Parallax logs the failure, stops using that card for the rest of the job, and tries the file again on another card. If the encoder still fails, the job says so and offers **Retry with CPU**. Only the files that failed are re-run, on the processor, and your files are untouched until a run succeeds. Compress, Toolbox and Splice all offer this.
 
 ## Concurrent jobs
 

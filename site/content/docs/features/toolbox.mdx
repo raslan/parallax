@@ -55,6 +55,6 @@ Audio has three fixes:
 
 ## While it runs
 
-The job runs in the background, with a banner showing progress. You can cancel it, and it also appears on the [Jobs](/docs/getting-started/how-parallax-works#jobs) page. If you have given Docker a graphics card, video fixes that need re-encoding use it. See [Hardware acceleration](/docs/advanced/hardware-acceleration).
+The job runs in the background, with a banner showing progress. You can cancel it, and it also appears on the [Jobs](/docs/getting-started/how-parallax-works#jobs) page. If you have given Docker a graphics card, video fixes that need re-encoding use it. See [Hardware acceleration](/docs/advanced/hardware-acceleration). If the graphics card fails partway through, the banner offers **Retry with CPU**, which re-runs only the files that failed, on the processor.
 
 How many files a job handles at once is set by **Concurrent video transcodes (per GPU)** and **Concurrent audio transcodes** under **Settings → Transcoder**.
