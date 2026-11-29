@@ -415,45 +415,26 @@ def test_folder_sort_direction_flips_and_keeps_missing_values_last(obs):
     assert _sorted_names(obs, sort="bitrate", dir="asc") == ["b.flac", "a.mp3", "d.mp4", "c.jpg"]
 
 
-def test_subfolders_follow_the_name_sort_direction(obs):
-    _seed(obs.db, "m/b/x.jpg", "m/a/x.jpg", "m/C/x.jpg", "m/a10/x.jpg", "m/a2/x.jpg")
-    q = {"path": "m"}
-
-    def folders(**params):
-        v = obs.get("/api/observatory/folder", params={**q, **params}).json()
-        return [f["name"] for f in v["subfolders"]]
-
-    assert folders() == ["a", "a2", "a10", "b", "C"]
-    assert folders(sort="name", dir="desc") == ["C", "b", "a10", "a2", "a"]
-    # Extension means nothing for a folder: it sorts by name, in the chosen direction.
-    assert folders(sort="extension", dir="desc") == ["C", "b", "a10", "a2", "a"]
-    # With nothing to tell them apart, every other key leaves them A to Z.
-    assert folders(sort="size") == ["a", "a2", "a10", "b", "C"]
-    assert folders(sort="duration", dir="asc") == ["a", "a2", "a10", "b", "C"]
-
-
-def test_subfolders_sort_by_what_is_inside(obs):
+def test_subfolders_are_always_a_to_z(obs):
     _seed(
         obs.db,
-        _row("m/small/x.jpg", size=1, mtime=300.0, added_at=9.0),
-        _row("m/big/x.jpg", size=40, mtime=100.0, added_at=1.0),
-        _row("m/big/deep/y.mp4", kind="video", size=60, mtime=200.0, duration=100.0, added_at=2.0),
-        _row("m/mid/x.mp4", kind="video", size=10, mtime=50.0, taken_at=900.0, duration=5.0),
-        _row("m/none/x.jpg", size=0, mtime=0.0),
+        _row("m/b/x.jpg", size=1),
+        _row("m/a/x.jpg", size=40),
+        _row("m/C/x.jpg", size=5),
+        _row("m/a10/x.jpg", size=9),
+        _row("m/a2/x.jpg", size=2),
     )
 
     def folders(**params):
         v = obs.get("/api/observatory/folder", params={"path": "m", **params}).json()
         return [f["name"] for f in v["subfolders"]]
 
-    assert folders(sort="size") == ["big", "mid", "small", "none"]  # everything inside, deep too
-    assert folders(sort="size", dir="asc") == ["small", "mid", "big", "none"]
-    assert folders(sort="date") == ["mid", "small", "big", "none"]  # the newest picture inside
-    assert folders(sort="added") == ["mid", "small", "big", "none"]  # no added time: modified time
-    # A folder with no length stays last either way, A to Z.
-    assert folders(sort="duration") == ["big", "mid", "none", "small"]
-    assert folders(sort="duration", dir="asc") == ["mid", "big", "none", "small"]
-    assert folders(sort="bitrate")[:2] == ["mid", "big"]
+    expected = ["a", "a2", "a10", "b", "C"]
+    assert folders() == expected
+    # No sort key or direction reorders folders; those apply to files only.
+    for sort in ("name", "extension", "size", "duration", "bitrate", "date", "added", "modified"):
+        for d in ("asc", "desc"):
+            assert folders(sort=sort, dir=d) == expected
 
 
 def test_a_folder_reports_what_is_inside_at_any_depth(obs):
@@ -1422,32 +1403,11 @@ def test_clear_caches_removes_every_librarys_files(libs):
     assert libs.post("/api/observatory/cache/clear").json() == {"removed": 0}
 
 
-def test_a_folder_bitrate_ignores_the_bytes_of_photos(obs, tmp_path):
-    from app.services.observatory_catalogue import _folder_sort_value
-
-    deep = {"size": 2_000_000_000, "timed_size": 1_000_000, "duration": 10.0}
-    assert _folder_sort_value(deep, "bitrate") == 1_000_000 * 8 / 10.0
-    assert _folder_sort_value({"size": 5, "timed_size": 0, "duration": 0}, "bitrate") is None
-
-
 def test_folder_sort_by_modified_uses_the_files_own_mtime(obs):
     _media_folder(obs)
     # mtime: c 150, d 4, b 2, a 1 (newest first), whatever the scan stamped or the file says.
     assert _sorted_names(obs, sort="modified") == ["c.jpg", "d.mp4", "b.flac", "a.mp3"]
     assert _sorted_names(obs, sort="modified", dir="asc") == ["a.mp3", "b.flac", "d.mp4", "c.jpg"]
-
-
-def test_subfolders_sort_by_the_newest_modified_time_inside(obs):
-    _seed(
-        obs.db,
-        _row("m/small/x.jpg", size=1, mtime=300.0),
-        _row("m/big/x.jpg", size=40, mtime=100.0),
-        _row("m/big/deep/y.mp4", kind="video", size=60, mtime=200.0, duration=100.0),
-        _row("m/mid/x.mp4", kind="video", size=10, mtime=50.0, duration=5.0),
-        _row("m/none/x.jpg", size=0, mtime=0.0),
-    )
-    v = obs.get("/api/observatory/folder", params={"path": "m", "sort": "modified"}).json()
-    assert [f["name"] for f in v["subfolders"]] == ["small", "big", "mid", "none"]
 
 
 def test_entries_report_when_the_scan_first_saw_them(obs):

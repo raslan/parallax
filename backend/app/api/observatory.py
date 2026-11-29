@@ -557,8 +557,7 @@ def read_folder(
 ):
     """`dir` defaults to the key's natural direction: name and extension A to Z, everything else
     largest, newest or longest first. A file with no value for the key stays last either way.
-    Folders sort by name in that direction for `name` and `extension`, and stay A to Z for the
-    other keys."""
+    Folders always stay A to Z, whatever the key and direction."""
     return cat.folder_view(
         db,
         scope_id(db, root),

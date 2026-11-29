@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { FolderOpen } from "lucide-react";
+import { ArrowLeft, FolderOpen } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
 import { ScanBar } from "@/components/observatory/ScanBar";
 import { EmptyState } from "@/components/EmptyState";
@@ -32,7 +33,7 @@ import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { entryAspect } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
 
-const SHELL = "mx-auto max-w-7xl space-y-5 px-4 py-6";
+const SHELL = "mx-auto max-w-[1536px] space-y-5 px-4 py-6";
 
 function LoadingState() {
   return (
@@ -86,9 +87,18 @@ export function Library() {
         ? v.entries
         : v.favoritesLayout === "all"
           ? v.favoriteEntries
-          : v.favoriteGroups.flatMap((g) => g.entries);
+          : v.openFavoriteGroup
+            ? v.openFavoriteGroup.entries
+            : v.favoriteGroups.flatMap((g) => g.entries);
     return shown.filter((e) => !e.missing);
-  }, [v.browse, v.entries, v.favoritesLayout, v.favoriteEntries, v.favoriteGroups]);
+  }, [
+    v.browse,
+    v.entries,
+    v.favoritesLayout,
+    v.favoriteEntries,
+    v.favoriteGroups,
+    v.openFavoriteGroup,
+  ]);
   const viewer = useViewer(viewable);
   const focusId = useFocusEntry(rows, v.folder.data !== undefined);
 
@@ -129,7 +139,7 @@ export function Library() {
   const coverPath = open.cover;
 
   return (
-    <div ref={topRef} className={SHELL} style={{ maxWidth: grid.maxWidth ?? "none" }}>
+    <div ref={topRef} className={SHELL}>
       <ScanBar />
       <FolderHero
         folder={open}
@@ -176,6 +186,11 @@ export function Library() {
         onOpenFilters={() => setFiltersOpen(true)}
         gridSize={gridSize}
         onGridSize={setGridSize}
+        showSort={
+          v.browse === "browse"
+            ? all.some((e) => e.kind !== "audio")
+            : (v.favorites.data?.length ?? 0) > 0
+        }
       />
       <FilterSheet
         open={filtersOpen}
@@ -273,6 +288,41 @@ export function Library() {
             );
           }}
         />
+      ) : v.openFavoriteGroup ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              All favorite folders
+            </Button>
+            <h2 className="min-w-0 truncate text-sm font-medium">
+              {folderLabel(v.openFavoriteGroup.relPath, favoriteFolders)}
+            </h2>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => goToFolder(v.openFavoriteGroup!.relPath)}
+            >
+              <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
+              Open folder
+            </Button>
+          </div>
+          <JustifiedRows
+            items={toRows(v.openFavoriteGroup.entries)}
+            rowHeight={grid.rowHeight}
+            minHeight={grid.minHeight}
+            gap={8}
+            renderItem={(item, _size, index) => (
+              <EntryTile
+                entry={item.entry}
+                rootId={rootId}
+                onOpen={viewer.open}
+                enterIndex={index}
+                onToggleFavorite={toggleFavorite}
+              />
+            )}
+          />
+        </>
       ) : (
         <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns }}>
           {v.favoriteGroups.map((g, i) => {
@@ -286,7 +336,7 @@ export function Library() {
                 image={known?.cover ?? null}
                 color={known?.color ?? null}
                 index={i}
-                onOpen={() => goToFolder(g.relPath)}
+                onOpen={() => v.setFavoritesIn(g.relPath)}
               />
             );
           })}

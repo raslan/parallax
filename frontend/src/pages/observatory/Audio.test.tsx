@@ -284,16 +284,11 @@ describe("Audio page", () => {
       expect(await screen.findByText("Nothing matches")).toBeTruthy();
     });
 
-    it("the sort direction reverses the folder rows too", async () => {
+    it("hides the sort control on a page with only folders", async () => {
       renderAt("/observatory/audio?path=Audio");
       await screen.findByRole("button", { name: /Podcasts/ });
-      const rows = () =>
-        screen
-          .getAllByRole("button", { name: /Field recordings|Podcasts/ })
-          .map((b) => (/Podcasts/.test(b.textContent ?? "") ? "Podcasts" : "Field recordings"));
-      expect(rows()).toEqual(["Field recordings", "Podcasts"]);
-      fireEvent.click(screen.getByRole("button", { name: "Ascending: A to Z, smallest first" }));
-      await waitFor(() => expect(rows()).toEqual(["Podcasts", "Field recordings"]));
+      expect(screen.queryByRole("combobox", { name: "Sort" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^(Ascending|Descending)/ })).toBeNull();
     });
 
     it("matches accents however they are typed", async () => {

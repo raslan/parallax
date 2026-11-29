@@ -19,8 +19,18 @@ export function useLibraryView() {
 
   const [kind, setKind] = useState<LibraryKind>("all");
   const { sort, dir, setSort, toggleDir } = useEntrySort();
-  const [browse, setBrowse] = useState<LibraryBrowse>("browse");
-  const [favoritesLayout, setFavoritesLayout] = useState<FavoritesLayout>("folders");
+  const [browse, setBrowseState] = useState<LibraryBrowse>("browse");
+  const [favoritesLayout, setFavoritesLayoutState] = useState<FavoritesLayout>("folders");
+  // The folder whose favorites alone are shown (By folder layout); null shows every folder's tile.
+  const [favoritesIn, setFavoritesIn] = useState<string | null>(null);
+  const setBrowse = useCallback((v: LibraryBrowse) => {
+    setBrowseState(v);
+    setFavoritesIn(null);
+  }, []);
+  const setFavoritesLayout = useCallback((v: FavoritesLayout) => {
+    setFavoritesLayoutState(v);
+    setFavoritesIn(null);
+  }, []);
   const filter = useEntryFilter(libraryFields, path);
 
   const { rootId } = useCurrentRoot();
@@ -49,6 +59,11 @@ export function useLibraryView() {
     [favorites.data, visible],
   );
   const favoriteGroups = useMemo(() => groupByFolder(favoriteEntries), [favoriteEntries]);
+  // A folder that no longer has a favorite (or is filtered out) drops back to the tile grid.
+  const openFavoriteGroup = useMemo(
+    () => favoriteGroups.find((g) => g.relPath === favoritesIn) ?? null,
+    [favoriteGroups, favoritesIn],
+  );
 
   const openFolder = useCallback(
     (relPath: string) => {
@@ -70,6 +85,8 @@ export function useLibraryView() {
     subfolders,
     favoriteEntries,
     favoriteGroups,
+    openFavoriteGroup,
+    setFavoritesIn,
     kind,
     setKind,
     sort,

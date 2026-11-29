@@ -287,13 +287,6 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
       .filter((p) => p !== "" && parentOf(p) === path)
       .map((p) => folderOf(db, p))
       .sort((a, b) => (a.alias ?? a.name).localeCompare(b.alias ?? b.name));
-    // As the real route: only name and extension order folders, in the chosen direction.
-    if (
-      (opts.sort === undefined || opts.sort === "name" || opts.sort === "extension") &&
-      opts.dir === "desc"
-    ) {
-      subfolders.reverse();
-    }
     const direct = db.entries.filter(
       (e) => parentOf(e.relPath) === path && (!opts.kind || e.kind === opts.kind),
     );

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { FolderOpen, MoreHorizontal, Music } from "lucide-react";
+import { ArrowLeft, FolderOpen, MoreHorizontal, Music } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
@@ -180,8 +181,13 @@ export function Audio() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const desktop = useMediaQuery("(min-width: 768px)");
   const shown = useMemo(
-    () => (v.browse === "browse" ? v.entries : v.favoriteEntries),
-    [v.browse, v.entries, v.favoriteEntries],
+    () =>
+      v.browse === "browse"
+        ? v.entries
+        : v.favoritesLayout === "folders" && v.openFavoriteGroup
+          ? v.openFavoriteGroup.entries
+          : v.favoriteEntries,
+    [v.browse, v.entries, v.favoriteEntries, v.favoritesLayout, v.openFavoriteGroup],
   );
   const favoriteFolders = useFavoriteFolders(v.favoriteGroups.length > 0, rootId);
   // From a favorites view, a folder link means "show me that folder", not more favorites.
@@ -296,6 +302,9 @@ export function Audio() {
         onSortDir={v.toggleSortDir}
         filterCount={v.builder.clauses.length}
         onOpenFilters={() => setFiltersOpen(true)}
+        showSort={
+          v.browse === "browse" ? folder.data.entries.length > 0 : v.favoriteEntries.length > 0
+        }
       />
       <FilterSheet
         open={filtersOpen}
@@ -345,6 +354,33 @@ export function Audio() {
           focusId={focusId}
           folders={favoriteFolders}
         />
+      ) : v.openFavoriteGroup ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              All favorite folders
+            </Button>
+            <h2 className="min-w-0 truncate text-sm font-medium">
+              {folderLabel(v.openFavoriteGroup.relPath, favoriteFolders)}
+            </h2>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => goToFolder(v.openFavoriteGroup!.relPath)}
+            >
+              <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
+              Open folder
+            </Button>
+          </div>
+          <AudioList
+            subfolders={NO_FOLDERS}
+            entries={v.openFavoriteGroup.entries}
+            rootId={rootId}
+            onOpenFolder={goToFolder}
+            focusId={focusId}
+          />
+        </>
       ) : (
         <div>
           {v.favoriteGroups.map((g) => {
@@ -366,7 +402,7 @@ export function Audio() {
                   }
                 }
                 detail={`${count} ${count === 1 ? "favorite" : "favorites"}`}
-                onOpen={goToFolder}
+                onOpen={v.setFavoritesIn}
               />
             );
           })}
