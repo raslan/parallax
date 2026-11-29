@@ -1,6 +1,7 @@
 import type { FieldDef } from "@/hooks/useQueryBuilder";
 import type { VideoFile } from "@/types/file";
 import {
+  createdAtSeconds,
   dateField,
   durationField,
   filenameField,
@@ -27,7 +28,8 @@ export const cleanupFields: FieldDef<VideoFile>[] = [
     },
   },
   dateField("date", "Content date", (r) => r.file_date),
-  dateField("file_added", "File added", (r) => r.file_mtime),
+  dateField("added", "Added to library", createdAtSeconds),
+  dateField("file_modified", "Date modified", (r) => r.file_mtime),
   sizeField((r) => r.size, {
     defaultValue: 500,
     presets: [

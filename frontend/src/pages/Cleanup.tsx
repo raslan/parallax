@@ -193,6 +193,8 @@ export function Cleanup() {
     { value: "duration", label: "Duration" },
     { value: "video_bitrate", label: "Bitrate" },
     { value: "file_date", label: "Content date" },
+    { value: "created_at", label: "Added to library" },
+    { value: "file_mtime", label: "Date modified" },
   ] as const;
 
   const filteredResults = useMemo(() => {
@@ -390,7 +392,7 @@ export function Cleanup() {
                 <span className="hidden lg:block w-14 text-right shrink-0">FPS</span>
                 <span className="w-16 text-right shrink-0">Duration</span>
                 <span className="hidden lg:block w-24 text-right shrink-0">Content date</span>
-                <span className="hidden lg:block w-24 text-right shrink-0">File added</span>
+                <span className="hidden lg:block w-24 text-right shrink-0">Date modified</span>
                 <span className="w-16 text-right shrink-0">Size</span>
               </div>
               <div className="flex-1 min-h-0">

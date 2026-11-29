@@ -31,3 +31,33 @@ describe("Content Review filename filter", () => {
     expect(test("anything.png", "not_contains", "")).toBe(true);
   });
 });
+
+describe("Content Review dates", () => {
+  const byKey = Object.fromEntries(contentReviewFields.map((f) => [f.key, f]));
+  const NOW = Math.floor(Date.now() / 1000);
+  const recent = { n: 7, unit: "days" };
+
+  it("offers the three dates under their own names", () => {
+    expect([byKey.date!.label, byKey.added!.label, byKey.file_modified!.label]).toEqual([
+      "Content date",
+      "Added to library",
+      "Date modified",
+    ]);
+    expect(byKey.file_added).toBeUndefined();
+  });
+
+  it("filters each date on its own value and never matches a missing one", () => {
+    const fresh = new Date().toISOString().replace("Z", "");
+    const img = {
+      exif_date: NOW - 400 * 86400,
+      file_mtime: NOW - 300 * 86400,
+      created_at: fresh,
+    } as unknown as ImageFile;
+    expect(byKey.date!.test!(img, "gt", recent)).toBe(false);
+    expect(byKey.file_modified!.test!(img, "gt", recent)).toBe(false);
+    expect(byKey.added!.test!(img, "gt", recent)).toBe(true);
+    const none = { exif_date: null, file_mtime: null, created_at: fresh } as unknown as ImageFile;
+    expect(byKey.date!.test!(none, "lt", recent)).toBe(false);
+    expect(byKey.file_modified!.test!(none, "lt", recent)).toBe(false);
+  });
+});

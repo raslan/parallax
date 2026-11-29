@@ -117,7 +117,7 @@ export const organizeFields: FieldDef<OrganizeRow>[] = [
       { label: "1 GB", value: 1000 },
     ],
   }),
-  dateField("file_added", "File added", (r) => r.mtime),
+  dateField("file_modified", "Date modified", (r) => r.mtime),
   durationField((r) => r.details?.duration),
   resolutionField(
     (r) => r.details?.width,

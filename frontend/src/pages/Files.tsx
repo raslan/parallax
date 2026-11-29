@@ -176,7 +176,7 @@ function FileListHeader() {
         Content date
       </div>
       <div role="columnheader" className="hidden lg:block w-24 shrink-0 text-right">
-        File added
+        Date modified
       </div>
       <div role="columnheader" className="w-16 shrink-0 text-right">
         Size
@@ -469,7 +469,9 @@ const SORT_OPTIONS = [
   { value: "size", label: "Size" },
   { value: "duration", label: "Duration" },
   { value: "video_bitrate", label: "Bitrate" },
-  { value: "created_at", label: "Date added" },
+  { value: "file_date", label: "Content date" },
+  { value: "created_at", label: "Added to library" },
+  { value: "file_mtime", label: "Date modified" },
 ];
 
 const selectCls =

@@ -1,10 +1,18 @@
 import type { FieldDef } from "@/hooks/useQueryBuilder";
 import type { AudioFile } from "@/types/audio";
-import { dateField, durationField, filenameField, sizeField } from "@/lib/fileFieldFactories";
+import {
+  createdAtSeconds,
+  dateField,
+  durationField,
+  filenameField,
+  sizeField,
+} from "@/lib/fileFieldFactories";
 
 export const audioCleanupFields: FieldDef<AudioFile>[] = [
   durationField((r) => r.duration),
   dateField("date", "Content date", (r) => r.file_date),
+  dateField("added", "Added to library", createdAtSeconds),
+  dateField("file_modified", "Date modified", (r) => r.file_mtime),
   sizeField((r) => r.size, {
     defaultValue: 100,
     presets: [

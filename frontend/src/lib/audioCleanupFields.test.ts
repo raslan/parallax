@@ -35,10 +35,12 @@ function row(over: Partial<AudioFile>): AudioFile {
 }
 
 describe("audioCleanupFields", () => {
-  it("has exactly the four named fields", () => {
+  it("has exactly the six named fields", () => {
     expect(audioCleanupFields.map((f) => f.key).sort()).toEqual([
+      "added",
       "date",
       "duration",
+      "file_modified",
       "filename",
       "size",
     ]);
@@ -77,5 +79,31 @@ describe("audioCleanupFields", () => {
         threshold: 80,
       }),
     ).toBe(true);
+  });
+});
+
+describe("audioCleanupFields dates", () => {
+  const dates = Object.fromEntries(audioCleanupFields.map((f) => [f.key, f]));
+
+  it("offers the three dates under their own names", () => {
+    expect([dates.date!.label, dates.added!.label, dates.file_modified!.label]).toEqual([
+      "Content date",
+      "Added to library",
+      "Date modified",
+    ]);
+  });
+
+  it("filters each date on its own value", () => {
+    const now = Math.floor(Date.now() / 1000);
+    const recent = { n: 7, unit: "days" };
+    const fresh = new Date().toISOString().replace("Z", "");
+    const a = row({
+      file_date: now - 400 * 86400,
+      file_mtime: now - 300 * 86400,
+      created_at: fresh,
+    });
+    expect(dates.date!.test!(a, "gt", recent)).toBe(false);
+    expect(dates.file_modified!.test!(a, "gt", recent)).toBe(false);
+    expect(dates.added!.test!(a, "gt", recent)).toBe(true);
   });
 });

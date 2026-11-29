@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { Operator } from "@/hooks/useQueryBuilder";
 import {
   bigramSimilarity,
+  createdAtSeconds,
   dateField,
   durationField,
   filenameField,
@@ -145,5 +146,13 @@ describe("bigramSimilarity", () => {
     const score = bigramSimilarity("the office", "office");
     expect(score).toBeGreaterThan(0);
     expect(score).toBeLessThan(1);
+  });
+});
+
+describe("createdAtSeconds", () => {
+  it("reads the server's zone-less timestamp as UTC seconds", () => {
+    expect(createdAtSeconds({ created_at: "2026-01-02T03:04:05" })).toBe(
+      Date.UTC(2026, 0, 2, 3, 4, 5) / 1000,
+    );
   });
 });

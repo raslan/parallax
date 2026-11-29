@@ -44,7 +44,7 @@ describe("organizeFields keys", () => {
       "extension",
       "kind",
       "size",
-      "file_added",
+      "file_modified",
       "duration",
       "resolution",
       "orientation",
@@ -61,7 +61,7 @@ describe("organizeFields keys", () => {
     ]);
   });
   it("shares Cleanup's labels and operators where the fields overlap", () => {
-    expect(byKey.file_added!.label).toBe("File added");
+    expect(byKey.file_modified!.label).toBe("Date modified");
     expect(byKey.resolution!.unitLabel).toBe("px short side");
     expect(byKey.name!.operators).toEqual([
       "contains",
@@ -172,8 +172,8 @@ describe("numeric fields", () => {
   });
   it("file added (mtime) compares against an offset cutoff", () => {
     const old = row({ mtime: 1 });
-    expect(run("file_added", "lt", { n: 30, unit: "days" }, old)).toBe(true);
-    expect(run("file_added", "gt", { n: 30, unit: "days" }, old)).toBe(false);
+    expect(run("file_modified", "lt", { n: 30, unit: "days" }, old)).toBe(true);
+    expect(run("file_modified", "gt", { n: 30, unit: "days" }, old)).toBe(false);
   });
 });
 
