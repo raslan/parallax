@@ -16,7 +16,7 @@ import os
 import re
 
 from app.services.subtitle_files import _language_of
-from app.services.subtitle_names import subtitle_path
+from app.services.subtitle_names import parse_tag, subtitle_path
 from app.services.subtitle_service import SUBTITLE_EXTENSIONS
 
 # The folder names a release uses for its subtitles (compared case-insensitively).
@@ -92,10 +92,33 @@ def _subs_folders_for(videos: list[dict], root: str) -> list[str]:
             if entry.lower() not in _SUBS_FOLDER_NAMES:
                 continue
             candidate = os.path.join(parent, entry)
-            if os.path.isdir(candidate):
+            # One level above a video's folder is only in scope for the source root
+            # itself, so a sibling show's `Subs/` is never pulled in.
+            if os.path.isdir(candidate) and (parent == os.path.abspath(root) or parent in folders):
                 found.append(candidate)
     # A video's own folder last, so a same-name file in a Subs/ folder is matched first.
     return found + [f for f in folders if f not in found]
+
+
+def _parse_name(sub_path: str, video_path: str) -> tuple[str, bool, str | None]:
+    """(language, hearing_impaired, extra label) for a subtitle file.
+
+    A file already named in the app's own format (`<video stem>.en.hi.srt`,
+    `<video stem>.en.sdh.srt`) is read with `subtitle_names.parse_tag` so a re-run
+    keeps its language and marker. Anything else (`2_English.srt`, `English.srt`)
+    falls back to the loose-name reader, with the marker taken from the words in
+    the name."""
+    stem = _stem(sub_path)
+    video_stem = _stem(video_path)
+    if stem.startswith(video_stem + "."):
+        tag = parse_tag(stem[len(video_stem) + 1 :])
+        if tag.lang and tag.lang != _UNKNOWN_LANG:
+            return tag.lang, tag.hearing_impaired, tag.label
+    return (
+        _language_of(os.path.basename(sub_path)) or _UNKNOWN_LANG,
+        False,
+        _marker_of(sub_path),
+    )
 
 
 class SubsIndex:
@@ -113,21 +136,34 @@ class SubsIndex:
         for sub_path, video in self._matches:
             video_final = final_path(video["file_path"])
             ext = os.path.splitext(sub_path)[1].lower()
-            lang = _language_of(os.path.basename(sub_path)) or _UNKNOWN_LANG
-            marker = _marker_of(sub_path)
-            key = (video_final, lang, ext)
+            lang, hearing_impaired, marker = _parse_name(sub_path, video["file_path"])
+            key = (video_final, lang, ext, hearing_impaired)
             markers_used = taken.setdefault(key, set())
             token = self._token_for(marker, markers_used)
-            markers_used.add(token or "")
-            new_path = subtitle_path(
-                video_final,
-                lang,
-                token=token,
-                ext=ext,
+
+            # Never let a move land on a file that is already there: `shutil.move`
+            # would silently destroy it. An existing subtitle of the same language
+            # keeps its name and the newcomer takes a numbered one.
+            candidate = subtitle_path(
+                video_final, lang, hearing_impaired=hearing_impaired, token=token, ext=ext
             )
-            if os.path.abspath(sub_path) == os.path.abspath(new_path):
+            n = 2
+            while os.path.abspath(candidate) != os.path.abspath(sub_path) and os.path.exists(
+                candidate
+            ):
+                candidate = subtitle_path(
+                    video_final,
+                    lang,
+                    hearing_impaired=hearing_impaired,
+                    token=f"v{n}",
+                    ext=ext,
+                )
+                n += 1
+
+            markers_used.add(token or "")
+            if os.path.abspath(sub_path) == os.path.abspath(candidate):
                 continue
-            ops.append({"old_path": sub_path, "new_path": new_path})
+            ops.append({"old_path": sub_path, "new_path": candidate})
         return ops, list(self._unplaced)
 
     @staticmethod

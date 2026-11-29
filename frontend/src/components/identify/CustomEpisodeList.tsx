@@ -240,7 +240,8 @@ function SeasonNumberInput({
   }, [season]);
 
   function commit() {
-    const n = Math.max(0, parseInt(draft, 10) || 0);
+    const parsed = parseInt(draft, 10);
+    const n = Number.isNaN(parsed) ? season : Math.max(0, parsed);
     if (n !== season) onCommit(n);
     setDraft(String(n));
   }

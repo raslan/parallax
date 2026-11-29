@@ -112,6 +112,59 @@ def test_movie_subs_folder_adopts_every_subtitle(tmp_path):
     ]
 
 
+def test_an_existing_subtitle_at_the_target_is_never_overwritten(tmp_path):
+    """Re-running Identify over an organized show: the season folder already holds
+    `...en.srt`, and a new one in Subs/ must not clobber it."""
+    from app.services.subtitle_adopt import build_subs_index
+
+    season = tmp_path / "Season 01"
+    season.mkdir()
+    final_video = season / "Show - S01E01 - One.mkv"
+    final_video.touch()
+    (season / "Show - S01E01 - One.en.srt").touch()  # already there
+
+    subs = tmp_path / "Subs"
+    subs.mkdir()
+    (subs / "1_English.srt").touch()
+
+    index = build_subs_index(
+        [{"file_path": str(final_video), "season_number": 1, "episode_number": 1}],
+        str(tmp_path),
+    )
+    ops, _ = index.ops(lambda p: str(final_video))
+
+    assert ops[0]["new_path"] != str(season / "Show - S01E01 - One.en.srt")
+    assert ops[0]["new_path"] == str(season / "Show - S01E01 - One.en.v2.srt")
+
+
+def test_a_hearing_impaired_suffix_keeps_its_language_and_marker(tmp_path):
+    """`<stem>.en.hi.srt` is the app's own HI format; re-running Identify must not
+    flatten it to `.und`."""
+    from app.services.subtitle_adopt import build_subs_index
+
+    (tmp_path / "ep1.en.hi.srt").touch()
+    index = build_subs_index(
+        [{"file_path": str(tmp_path / "ep1.mkv"), "season_number": 1, "episode_number": 1}],
+        str(tmp_path),
+    )
+    ops, _ = index.ops(lambda p: "/f/Show - S01E01 - One.mkv")
+
+    assert ops[0]["new_path"] == "/f/Show - S01E01 - One.en.hi.srt"
+
+
+def test_a_sdh_suffix_keeps_its_language_and_marker(tmp_path):
+    from app.services.subtitle_adopt import build_subs_index
+
+    (tmp_path / "ep1.en.sdh.srt").touch()
+    index = build_subs_index(
+        [{"file_path": str(tmp_path / "ep1.mkv"), "season_number": 1, "episode_number": 1}],
+        str(tmp_path),
+    )
+    ops, _ = index.ops(lambda p: "/f/Show - S01E01 - One.mkv")
+
+    assert ops[0]["new_path"] == "/f/Show - S01E01 - One.en.sdh.srt"
+
+
 def test_subtitle_already_named_for_the_video_is_moved_unchanged(tmp_path):
     from app.services.subtitle_adopt import build_subs_index
 
