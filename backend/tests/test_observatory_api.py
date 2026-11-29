@@ -1456,3 +1456,29 @@ def test_entries_report_when_the_scan_first_saw_them(obs):
     by_name = {e["name"]: e for e in entries}
     assert by_name["a.jpg"]["addedAt"] == 123.0
     assert by_name["b.jpg"]["addedAt"] is None
+
+
+# --- refresh data -------------------------------------------------------------------------
+
+
+def test_refresh_without_a_root_is_a_400(obs):
+    r = obs.post("/api/observatory/refresh")
+    assert r.status_code == 400 and r.json()["detail"] == "No folder chosen yet"
+
+
+def test_refresh_queues_a_refresh_job_and_shares_the_scan_guard(obs, tmp_path):
+    roots.add_root(obs.db, str(tmp_path))
+    r = obs.post("/api/observatory/refresh")
+    assert r.status_code == 200 and isinstance(r.json()["jobId"], int)
+    assert len(obs.queued) == 1
+    job_id, fn, args = obs.queued[0]
+    assert fn is scan_job.run_scan_job and args[-1] is True  # refresh=True travels to the job
+    assert obs.post("/api/observatory/refresh").status_code == 409
+    again = obs.post("/api/observatory/scan")  # a scan and a refresh never overlap
+    assert again.status_code == 409 and again.json()["code"] == "scan_active"
+    assert len(obs.queued) == 1
+
+
+def test_refresh_of_an_unknown_library_is_404(two):
+    r = two.post("/api/observatory/refresh", params={"root": 99})
+    assert r.status_code == 404 and r.json()["detail"] == "Unknown folder"

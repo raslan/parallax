@@ -247,8 +247,12 @@ def scan_root(
     db: Session,
     should_cancel: Callable[[], bool],
     on_progress: Callable[[int, int, str], None] | None = None,
+    refresh: bool = False,
 ) -> ScanResult:
-    """Scan the folder the `obs_root` row `root_id` points at; only that root's rows change."""
+    """Scan the folder the `obs_root` row `root_id` points at; only that root's rows change.
+
+    `refresh` re-probes every file, changed or not, and updates its row in place: nothing is
+    deleted, so stars, names and covers stay, and a failed re-probe keeps what is known."""
     row = db.get(ObsRoot, root_id)
     root = row.path if row is not None else ""
     db.commit()  # end the read transaction: nothing is held while the folder is walked
@@ -283,7 +287,9 @@ def scan_root(
     todo = [
         i
         for i in walk.items
-        if (cur := existing.get(i.rel)) is None or cur != (i.size, i.mtime, False, i.disk_rel)
+        if refresh
+        or (cur := existing.get(i.rel)) is None
+        or cur != (i.size, i.mtime, False, i.disk_rel)
     ]
     done = 0
     for start in range(0, len(todo), BATCH_SIZE):
@@ -293,7 +299,7 @@ def scan_root(
         batch = todo[start : start + BATCH_SIZE]
         records = [
             _record(i)
-            if (i.rel not in existing or existing[i.rel][:2] != (i.size, i.mtime))
+            if (refresh or i.rel not in existing or existing[i.rel][:2] != (i.size, i.mtime))
             else None
             for i in batch
         ]

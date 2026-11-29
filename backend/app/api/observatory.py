@@ -347,19 +347,33 @@ async def write_root(
     return result
 
 
-@router.post("/scan", response_model=ObsScanStarted, summary="Rescan a folder")
-async def start_scan(
-    root: RootId = None, db: Session = Depends(get_obs_db), main: Session = Depends(get_db)
-):
+async def _queue_root_scan(root: int | None, db: Session, main: Session, refresh: bool):
     def prepare() -> tuple[int, int, str]:
         found = find_root(db, root)
         if found is None:
             raise cat.NoRoot("No folder chosen yet")
-        return create_scan_job(main, found.id), found.id, found.path
+        return create_scan_job(main, found.id, refresh), found.id, found.path
 
     job_id, root_id, path = await run_in_threadpool(prepare)
-    await queue_scan(job_id, root_id, path)
+    await queue_scan(job_id, root_id, path, refresh)
     return ObsScanStarted(job_id=job_id)
+
+
+@router.post("/scan", response_model=ObsScanStarted, summary="Rescan a folder")
+async def start_scan(
+    root: RootId = None, db: Session = Depends(get_obs_db), main: Session = Depends(get_db)
+):
+    return await _queue_root_scan(root, db, main, refresh=False)
+
+
+@router.post("/refresh", response_model=ObsScanStarted, summary="Refresh a folder's file data")
+async def start_refresh(
+    root: RootId = None, db: Session = Depends(get_obs_db), main: Session = Depends(get_db)
+):
+    """Re-reads dates and other details for every file in the folder, changed or not, and
+    updates them in place. Favorites, names and covers are kept. Refused (409) while a scan or
+    another refresh of the same folder is pending or running."""
+    return await _queue_root_scan(root, db, main, refresh=True)
 
 
 _NO_SNIFF = {"X-Content-Type-Options": "nosniff"}
