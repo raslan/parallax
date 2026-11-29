@@ -30,6 +30,12 @@ from app.services.common import (
 from app.services.compressor import _encoder_args, _resolve_encoder
 from app.services.encoder import family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool
+from app.services.retry_cpu import (  # noqa: F401 — re-exported for existing callers/tests
+    GPU_FAILED_PREFIX,
+    GpuEncodeFailed,
+    gpu_failure_message,
+    software_encoder,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -229,13 +235,6 @@ def duration_ok(actual: float, expected: float) -> bool:
     return abs(actual - expected) <= max(2.0, expected * 0.01)
 
 
-_SOFTWARE_ENCODERS = {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
-
-
-def software_encoder(codec: str) -> str:
-    return _SOFTWARE_ENCODERS.get(codec, "libx264")
-
-
 def pick_output_ext(verdict: str, first_ext: str, codec: str | None) -> str:
     ext = first_ext.lower()
     if verdict == "copy":
@@ -348,9 +347,6 @@ def build_reencode_cmd(
     return cmd
 
 
-GPU_FAILED_PREFIX = "GPU encode failed"  # job.error marker the UI/retry route key off
-
-
 # Final output paths currently owned by a running merge: two concurrent jobs to the same
 # folder + name would otherwise both pass the exists-check and the later move would
 # silently replace the earlier job's finished output.
@@ -360,10 +356,6 @@ _RESERVED_LOCK = threading.Lock()
 
 class SpliceCancelled(Exception):
     pass
-
-
-class GpuEncodeFailed(RuntimeError):
-    """A hardware-encoder ffmpeg run failed; the caller may offer a CPU retry."""
 
 
 def move_to_originals(path: str, file_id: int) -> str:
@@ -495,7 +487,7 @@ def perform_merge(
             _run_ffmpeg(cmd, total, progress_cb, is_cancelled)
         except RuntimeError as e:
             if used_hw_encoder:
-                raise GpuEncodeFailed(f"{GPU_FAILED_PREFIX}: {e}") from e
+                raise GpuEncodeFailed(gpu_failure_message(e)) from e
             raise
 
         if is_cancelled():
