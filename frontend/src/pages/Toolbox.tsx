@@ -23,6 +23,8 @@ import { SelectionBar } from "@/components/SelectionBar";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ProgressBar";
+import { RetryCpuButton } from "@/components/jobs/RetryCpuButton";
+import { canRetryCpu } from "@/lib/retryCpu";
 import { cn } from "@/lib/utils";
 import { PageTitle } from "@/components/PageTitle";
 
@@ -162,6 +164,7 @@ export function Toolbox() {
 
   const {
     jobId,
+    job,
     status: jobStatus,
     progress: jobProgress,
     currentFile: jobCurrentFile,
@@ -302,6 +305,9 @@ export function Toolbox() {
           <ProgressBar value={jobProgress} label="Job progress" />
           {(jobError || startError) && (
             <p className="text-xs text-red-400">{jobError || startError}</p>
+          )}
+          {isDone && canRetryCpu(job) && jobId != null && (
+            <RetryCpuButton jobId={jobId} onRetried={startJobPoll} />
           )}
         </div>
       )}

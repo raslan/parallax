@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cpu, Film, Loader2, Merge, SearchX } from "lucide-react";
+import { Film, Loader2, Merge, SearchX } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useJobPoll } from "@/hooks/useJobPoll";
+import { RetryCpuButton } from "@/components/jobs/RetryCpuButton";
+import { canRetryCpu } from "@/lib/retryCpu";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
@@ -34,9 +36,6 @@ import {
   type SortMode,
 } from "@/lib/spliceOrder";
 import { MergeSheet } from "./MergeSheet";
-
-// Mirrors `GPU_FAILED_PREFIX` in backend/app/services/splice.py.
-const GPU_FAILED_PREFIX = "GPU encode failed";
 
 const MERGE_LABELS = {
   done: "Merge complete",
@@ -92,7 +91,6 @@ export function MergeTab() {
   const [speed, setSpeed] = useState("medium");
   const [referenceId, setReferenceId] = useState<number | null>(null);
   const [forceCpu, setForceCpu] = useState(false);
-  const [retrying, setRetrying] = useState(false);
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
@@ -234,6 +232,7 @@ export function MergeTab() {
 
   const {
     jobId,
+    job,
     status: jobStatus,
     progress: jobProgress,
     currentFile: jobCurrentFile,
@@ -289,20 +288,6 @@ export function MergeTab() {
     }
   };
 
-  const handleRetryCpu = async () => {
-    if (jobId == null || retrying) return;
-    setRetrying(true);
-    setStartError(null);
-    try {
-      const { job_id } = await spliceApi.retryCpu(jobId);
-      startJobPoll(job_id);
-    } catch (e: unknown) {
-      setStartError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setRetrying(false);
-    }
-  };
-
   const handleCancel = async () => {
     if (jobId == null) return;
     try {
@@ -314,7 +299,6 @@ export function MergeTab() {
 
   const isRunning = jobStatus === "running" || jobStatus === "pending";
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
-  const gpuFailed = jobStatus === "failed" && !!jobError?.startsWith(GPU_FAILED_PREFIX);
 
   return (
     <div className="h-full flex flex-col gap-6">
@@ -364,16 +348,12 @@ export function MergeTab() {
             onCancel={handleCancel}
             labels={MERGE_LABELS}
           />
-          {gpuFailed && (
-            <div className="flex items-center gap-3">
-              <Button size="sm" variant="outline" onClick={handleRetryCpu} disabled={retrying}>
-                <Cpu className="h-3.5 w-3.5 mr-1.5" />
-                Retry with CPU
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                The GPU encoder failed. Your files are untouched.
-              </span>
-            </div>
+          {canRetryCpu(job) && jobId != null && (
+            <RetryCpuButton
+              jobId={jobId}
+              onRetried={startJobPoll}
+              helperText="The GPU encoder failed. Your files are untouched."
+            />
           )}
         </div>
       )}

@@ -1,5 +1,6 @@
 import { Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RetryCpuButton } from "@/components/jobs/RetryCpuButton";
 import { ProgressBar } from "@/components/ProgressBar";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,9 @@ export function CompressProgress({
   startError,
   onCancel,
   labels = COMPRESS_LABELS,
+  jobId = null,
+  canRetry = false,
+  onRetried,
 }: {
   isRunning: boolean;
   isDone: boolean;
@@ -34,6 +38,10 @@ export function CompressProgress({
   onCancel: () => void;
   /** Wording override for non-compress jobs (Splice) — defaults to compression copy. */
   labels?: typeof COMPRESS_LABELS;
+  /** Offer **Retry with CPU** for this job when `canRetry`. */
+  jobId?: number | null;
+  canRetry?: boolean;
+  onRetried?: (newJobId: number) => void;
 }) {
   return (
     <div
@@ -72,6 +80,9 @@ export function CompressProgress({
       </div>
       <ProgressBar value={jobProgress} label="Job progress" />
       {(jobError || startError) && <p className="text-xs text-red-400">{jobError || startError}</p>}
+      {isDone && canRetry && jobId != null && onRetried && (
+        <RetryCpuButton jobId={jobId} onRetried={onRetried} />
+      )}
     </div>
   );
 }

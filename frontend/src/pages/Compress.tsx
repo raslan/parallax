@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
+import { canRetryCpu } from "@/lib/retryCpu";
 import { FileGridCard, FileListRow, ColHeader, SortDir } from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
@@ -336,6 +337,7 @@ export function Compress() {
 
   const {
     jobId,
+    job,
     status: jobStatus,
     progress: jobProgress,
     currentFile: jobCurrentFile,
@@ -460,6 +462,9 @@ export function Compress() {
           jobError={jobError}
           startError={startError}
           onCancel={handleCancel}
+          jobId={jobId}
+          canRetry={canRetryCpu(job)}
+          onRetried={startJobPoll}
         />
       )}
 
