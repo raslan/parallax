@@ -100,7 +100,8 @@ const generalFields: FieldDef<ImageFile>[] = [
       return orientation === value;
     },
   },
-  dateField("date", "Content date", (r) => r.exif_date),
+  // A picture with no embedded date is judged by its date modified, as in Observatory.
+  dateField("date", "Content date", (r) => r.exif_date ?? r.file_mtime),
   dateField("added", "Added to library", createdAtSeconds),
   dateField("file_modified", "Date modified", (r) => r.file_mtime),
   filenameField((r) => r.filename),

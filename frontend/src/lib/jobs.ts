@@ -32,8 +32,21 @@ const TYPE_LABEL: Record<string, string> = {
   delete: "Cleanup",
 };
 
-/** Human label for a job type; falls back to the raw type string. */
-export function jobLabel(type: string): string {
+/**
+ * Human label for a job type; falls back to the raw type string. `settings` is the job's JSON
+ * parameters: an Observatory scan queued by "Refresh data" carries `refresh: true` and reads
+ * as a refresh.
+ */
+export function jobLabel(type: string, settings?: string | null): string {
+  if (type === "observatory_scan" && settings) {
+    try {
+      if ((JSON.parse(settings) as { refresh?: unknown }).refresh === true) {
+        return "Observatory refresh";
+      }
+    } catch {
+      // Not JSON: it is an ordinary scan.
+    }
+  }
   return TYPE_LABEL[type] ?? type;
 }
 

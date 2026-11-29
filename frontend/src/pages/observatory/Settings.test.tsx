@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { toast } from "sonner";
+import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { api, observatoryApi } from "@/lib/api";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
@@ -30,13 +31,15 @@ function renderSettings() {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/observatory/settings"]}>
-        <CurrentRootProvider>
-          <Where />
-          <Routes>
-            <Route path="/observatory/settings" element={<Settings />} />
-            <Route path="/observatory" element={<p>Library page</p>} />
-          </Routes>
-        </CurrentRootProvider>
+        <ConfirmProvider>
+          <CurrentRootProvider>
+            <Where />
+            <Routes>
+              <Route path="/observatory/settings" element={<Settings />} />
+              <Route path="/observatory" element={<p>Library page</p>} />
+            </Routes>
+          </CurrentRootProvider>
+        </ConfirmProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -70,13 +73,27 @@ describe("Observatory settings", () => {
     await waitFor(() => expect(scan).toHaveBeenCalledWith(2));
   });
 
-  it("Refresh data re-reads that library's files and says so", async () => {
+  it("Refresh data asks first, then re-reads that library's files and says so", async () => {
     const refresh = vi.spyOn(observatoryApi, "refresh");
     renderSettings();
     await waitForList();
     fireEvent.click(screen.getByRole("button", { name: /Refresh data Podcasts/ }));
+    expect(await screen.findByText("Refresh data for “Podcasts”?")).toBeTruthy();
+    expect(refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh data" }));
     await waitFor(() => expect(refresh).toHaveBeenCalledWith(2));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Refreshing file data"));
+  });
+
+  it("Cancelling the Refresh data question starts nothing", async () => {
+    const refresh = vi.spyOn(observatoryApi, "refresh");
+    renderSettings();
+    await waitForList();
+    fireEvent.click(screen.getByRole("button", { name: /Refresh data Podcasts/ }));
+    await screen.findByText("Refresh data for “Podcasts”?");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByText("Refresh data for “Podcasts”?")).toBeNull());
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("Refresh data waits while a scan of that library is running", async () => {

@@ -36,7 +36,7 @@ export function RightNow({
             <li key={j.id}>
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <Link to={`/jobs?focus=${j.id}`} className="hover:underline">
-                  {jobLabel(j.type)}
+                  {jobLabel(j.type, j.settings)}
                 </Link>
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">
                   {j.status === "pending" ? "queued" : `${Math.round(j.progress)}%`}
@@ -44,7 +44,7 @@ export function RightNow({
               </div>
               <ProgressBar
                 value={j.status === "pending" ? 0 : j.progress}
-                label={`${jobLabel(j.type)} progress`}
+                label={`${jobLabel(j.type, j.settings)} progress`}
                 className="mt-1.5"
               />
             </li>
@@ -59,7 +59,7 @@ export function RightNow({
           {recent.map((j) => (
             <li key={j.id} className="flex items-center gap-2 text-sm">
               <StatusDot status={DOT[j.status as keyof typeof DOT] ?? "idle"} />
-              <span className="flex-1 truncate">{jobLabel(j.type)}</span>
+              <span className="flex-1 truncate">{jobLabel(j.type, j.settings)}</span>
               <RelativeTime
                 iso={j.finished_at ?? j.created_at}
                 className="text-xs text-muted-foreground"

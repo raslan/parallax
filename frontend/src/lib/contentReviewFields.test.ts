@@ -46,6 +46,17 @@ describe("Content Review dates", () => {
     expect(byKey.file_added).toBeUndefined();
   });
 
+  it("judges a picture with no embedded date by its date modified", () => {
+    const recent = { n: 7, unit: "days" };
+    const img = {
+      exif_date: null,
+      file_mtime: NOW - 86400,
+      created_at: new Date().toISOString().replace("Z", ""),
+    } as unknown as ImageFile;
+    expect(byKey.date!.test!(img, "gt", recent)).toBe(true);
+    expect(byKey.date!.test!({ ...img, file_mtime: NOW - 400 * 86400 }, "gt", recent)).toBe(false);
+  });
+
   it("filters each date on its own value and never matches a missing one", () => {
     const fresh = new Date().toISOString().replace("Z", "");
     const img = {
