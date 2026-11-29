@@ -75,7 +75,8 @@ def test_images_sort_by_each_date(lib_env):
         for name, content, modified, seen in [
             ("a.jpg", 300.0, 100.0, datetime(2026, 1, 3)),
             ("b.jpg", 100.0, 300.0, datetime(2026, 1, 1)),
-            ("c.jpg", None, None, datetime(2026, 1, 2)),
+            ("c.jpg", None, 150.0, datetime(2026, 1, 2)),  # no embedded date: its mtime
+            ("d.jpg", None, None, datetime(2026, 1, 4)),  # no date at all
         ]:
             s.add(
                 ImageFile(
@@ -99,7 +100,8 @@ def test_images_sort_by_each_date(lib_env):
             lib_env.client, "/api/images", library_id=lib_id, sort_by=key, sort_dir=direction
         )
 
-    assert by("date") == ["b.jpg", "a.jpg", "c.jpg"]
-    assert by("file_mtime") == ["a.jpg", "b.jpg", "c.jpg"]
-    assert by("created_at") == ["b.jpg", "c.jpg", "a.jpg"]
-    assert by("created_at", "desc") == ["a.jpg", "c.jpg", "b.jpg"]
+    # A photo with no embedded date is placed by its mtime; one with neither goes last.
+    assert by("date") == ["b.jpg", "c.jpg", "a.jpg", "d.jpg"]
+    assert by("file_mtime") == ["a.jpg", "c.jpg", "b.jpg", "d.jpg"]
+    assert by("created_at") == ["b.jpg", "c.jpg", "a.jpg", "d.jpg"]
+    assert by("created_at", "desc") == ["d.jpg", "a.jpg", "c.jpg", "b.jpg"]

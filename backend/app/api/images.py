@@ -48,7 +48,8 @@ THUMBNAIL_DIR = os.path.join(DATA_DIR, "image-thumbnails")
 _SORT_COLUMNS = {
     "filename": ImageFile.filename,
     "size": ImageFile.size,
-    "date": ImageFile.exif_date,  # the content date
+    # The content date; a photo with no embedded date is placed by its mtime, as in Observatory.
+    "date": func.coalesce(ImageFile.exif_date, ImageFile.file_mtime),
     "created_at": ImageFile.created_at,  # when the scanner first saw the file
     "file_mtime": ImageFile.file_mtime,  # the file's own modified time
     "width": ImageFile.width,
