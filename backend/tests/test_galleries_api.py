@@ -467,3 +467,79 @@ def test_enqueue_file_mode_uses_the_lists_own_base_dir(client, engine, monkeypat
 
     opts("plain")  # no override, no global directory
     assert client.post("/api/galleries", json={"urls": []}).status_code == 400
+
+
+def test_list_overrides_reset_independently(client, monkeypatch, tmp_path):
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("a", "https://x.com/a\n")
+    types = {"typeVideo": False, "typeAudio": False, "typeImage": True, "typeAny": False}
+    client.put("/api/galleries/urllists/a/types", json=types)
+    client.put("/api/galleries/urllists/a/dir", json={"baseDir": "/media/a"})
+
+    client.delete("/api/galleries/urllists/a/types")
+    assert client.get("/api/galleries/urllists/a/dir").json()["override"] == "/media/a"
+
+    client.put("/api/galleries/urllists/a/types", json=types)
+    client.delete("/api/galleries/urllists/a/dir")
+    assert client.get("/api/galleries/urllists/a/types").json()["override"] == types
+
+
+def test_enqueue_uses_both_list_overrides_together(client, engine, monkeypatch, tmp_path):
+    import app.api.galleries as mod
+    from app.schemas import GalleryOptions
+
+    async def _noop(*a, **k):
+        return None
+
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("both", "https://x.com/a\n")
+    monkeypatch.setattr(mod, "run_gallery", _noop)
+    client.put(
+        "/api/galleries/urllists/both/types",
+        json={"typeVideo": False, "typeAudio": False, "typeImage": True, "typeAny": False},
+    )
+    client.put("/api/galleries/urllists/both/dir", json={"baseDir": "/media/both"})
+    client.put(
+        "/api/galleries/options",
+        json={
+            **client.get("/api/galleries/options").json(),
+            "baseDir": "/tmp/g",
+            "inputMode": "file",
+            "urlList": "both",
+        },
+    )
+
+    r = client.post("/api/galleries", json={"urls": []})
+    assert r.status_code == 200
+    assert client.get("/api/galleries").json()[0]["output_dir"] == "/media/both"
+    with Session(engine) as s:
+        row = s.get(GalleryDownload, r.json()["ids"][0])
+        snap = GalleryOptions.model_validate_json(row.options)
+    assert (snap.typeImage, snap.typeVideo, snap.baseDir) == (True, False, "/media/both")
+
+
+def test_paste_mode_ignores_list_dir_override(client, engine, monkeypatch, tmp_path):
+    import app.api.galleries as mod
+    from app.schemas import GalleryOptions
+
+    async def _noop(*a, **k):
+        return None
+
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("art", "https://x.com/a\n")
+    monkeypatch.setattr(mod, "run_gallery", _noop)
+    client.put("/api/galleries/urllists/art/dir", json={"baseDir": "/media/art"})
+    client.put(
+        "/api/galleries/options",
+        json={
+            **client.get("/api/galleries/options").json(),
+            "baseDir": "/tmp/g",
+            "inputMode": "paste",
+            "urlList": "art",
+        },
+    )
+    ids = client.post("/api/galleries", json={"urls": ["https://x.com/p"]}).json()["ids"]
+    assert client.get("/api/galleries").json()[0]["output_dir"] == "/tmp/g"
+    with Session(engine) as s:
+        snap = GalleryOptions.model_validate_json(s.get(GalleryDownload, ids[0]).options)
+    assert snap.baseDir == "/tmp/g"
