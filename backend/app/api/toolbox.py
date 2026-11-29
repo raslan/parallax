@@ -63,6 +63,9 @@ async def start_toolbox(req: ToolboxStartRequest):
             "normalize": req.normalize,
             "faststart": req.faststart,
             "sync_offset_ms": req.sync_offset_ms,
+            # Stored here so a CPU retry rebuilt from this row keeps the same choice; a job
+            # created before this key existed defaults to True, the route's own default.
+            "keep_original": req.keep_original,
         }
         job = Job(
             type=JobType.TOOLBOX_FIX,

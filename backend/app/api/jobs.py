@@ -85,6 +85,17 @@ def get_job(job_id: int, db: Session = Depends(get_db)):
     return job
 
 
+@router.post("/{job_id}/retry-cpu")
+async def retry_cpu(job_id: int, db: Session = Depends(get_db)):
+    """Re-run the files a GPU encode failure left untouched, on the software encoder."""
+    from app.queue import enqueue
+    from app.services.retry_cpu import plan_retry
+
+    new_id, fn, args = plan_retry(db, job_id)
+    await enqueue(new_id, fn, *args)
+    return {"job_id": new_id}
+
+
 @router.get("/{job_id}/logs")
 def get_job_logs(job_id: int, db: Session = Depends(get_db)):
     from app.models.job import JobLog

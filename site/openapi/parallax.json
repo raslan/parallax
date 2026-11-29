@@ -1757,6 +1757,45 @@
         }
       }
     },
+    "/api/jobs/{job_id}/retry-cpu": {
+      "post": {
+        "tags": ["jobs"],
+        "summary": "Retry Cpu",
+        "description": "Re-run the files a GPU encode failure left untouched, on the software encoder.",
+        "operationId": "retry_cpu_api_jobs__job_id__retry_cpu_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}/logs": {
       "get": {
         "tags": ["jobs"],
@@ -9118,44 +9157,6 @@
           },
           "required": true
         },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/splice/jobs/{job_id}/retry-cpu": {
-      "post": {
-        "tags": ["splice"],
-        "summary": "Retry On Cpu",
-        "operationId": "retry_on_cpu_api_splice_jobs__job_id__retry_cpu_post",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Job Id"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",

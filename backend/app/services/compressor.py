@@ -24,6 +24,7 @@ from app.services.common import (
 )
 from app.services.encoder import _get_encoders, family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
+from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
 from app.services.stats import note_bytes
 from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
@@ -470,8 +471,9 @@ def _build_compress_cmd(
     map_args: list[str] | None = None,
     stream_args: list[str] | None = None,
     video_ordinals: list[int] | None = None,
+    encoder: str | None = None,
 ) -> list[str]:
-    encoder = _resolve_encoder(codec)
+    encoder = encoder or _resolve_encoder(codec)
 
     nvenc = encoder in ("h264_nvenc", "hevc_nvenc")
     vaapi = encoder in ("h264_vaapi", "hevc_vaapi")
@@ -563,12 +565,16 @@ def _compress_one(
     max_resolution: int | None = None,
     note_cb: Callable[[str, str], None] | None = None,
     audio: AudioOptions | None = None,
-) -> tuple[bool, str | None, str | None]:
-    """Compress one file in-place. Returns (success, error_msg, final_path).
+    encoder: str | None = None,
+) -> tuple[bool, str | None, str | None, bool]:
+    """Compress one file in-place. Returns (success, error_msg, final_path, gpu_failed).
 
     final_path is the file's path after compression — usually unchanged, but
     differs from the input path when the container changed (e.g. .webm -> .mkv,
     .m4v -> .mp4 for HEVC/AV1 tagging). None when the compress failed.
+
+    `gpu_failed` is True only when a hardware encoder was in use, the run failed, and it was
+    not a cancel; the error then starts with `GPU_FAILED_PREFIX` so the UI offers a CPU retry.
     """
     if should_cancel(job_id):
         return False, "Cancelled", None
@@ -649,6 +655,8 @@ def _compress_one(
 
     proc = None
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="compress_")
+    enc = encoder or _resolve_encoder(codec)
+    hw = family_for_encoder(enc) != "software"
     try:
         proc = subprocess.Popen(
             _build_compress_cmd(
@@ -663,6 +671,7 @@ def _compress_one(
                 map_args=plan.map_args,
                 stream_args=plan.stream_args,
                 video_ordinals=plan.video_ordinals,
+                encoder=enc,
             ),
             stdout=subprocess.PIPE,
             stderr=err_fd,
@@ -677,7 +686,7 @@ def _compress_one(
                 proc.wait()
                 _cleanup(tmp)
                 _cleanup(err_path)
-                return False, "Cancelled", None
+                return False, "Cancelled", None, False
 
             line = line.strip()
             if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
@@ -693,11 +702,8 @@ def _compress_one(
         if proc.returncode != 0:
             stderr_text = _read_and_remove(err_path)
             _cleanup(tmp)
-            return (
-                False,
-                (stderr_text[-512:] if stderr_text else f"ffmpeg exit {proc.returncode}"),
-                None,
-            )
+            message = stderr_text[-512:] if stderr_text else f"ffmpeg exit {proc.returncode}"
+            return (False, gpu_failure_message(message) if hw else message, None, hw)
 
         _cleanup(err_path)
 
@@ -710,7 +716,7 @@ def _compress_one(
             os.remove(src)
 
         shutil.move(tmp, dst)
-        return True, None, dst
+        return True, None, dst, False
 
     except Exception as e:
         if err_fd != -1:
@@ -726,7 +732,11 @@ def _compress_one(
                 pass
         _cleanup(tmp)
         _cleanup(err_path)
-        return False, str(e), None
+        # Failed before or during the encode itself: a hardware encoder that could not even
+        # start (missing device, driver error) is still a GPU encode failure, and the error
+        # must carry the marker so the banner can offer the CPU retry.
+        message = str(e)
+        return (False, gpu_failure_message(message) if hw else message, None, hw)
 
 
 def _cleanup(path: str) -> None:
@@ -808,6 +818,7 @@ def run_compress_job(
         completed = 0
         failed = 0
         was_cancelled = False
+        gpu_failed_paths: list[str] = []
 
         arm_cancel(job_id)
 
@@ -833,7 +844,7 @@ def run_compress_job(
             except OSError:
                 src_size = 0
             gpu = gpu_pool.acquire_any() if gpu_pool else None
-            ok, err, final_path = _compress_one(
+            ok, err, final_path, gpu_failed = _compress_one(
                 path,
                 codec,
                 crf,
@@ -844,6 +855,7 @@ def run_compress_job(
                 gpu=gpu,
                 max_resolution=max_resolution,
                 audio=audio,
+                encoder=encoder,
                 # Only the first try reports what it left out; the retry would repeat it.
                 note_cb=lambda level, msg: log_q.put((level, f"{fname}: {msg}")),
             )
@@ -857,7 +869,7 @@ def run_compress_job(
                 gpu_pool.mark_degraded(gpu)
                 gpu_pool.release(gpu)
                 gpu = gpu_pool.acquire_any(exclude=frozenset({gpu.index}))
-                ok, err, final_path = _compress_one(
+                ok, err, final_path, gpu_failed = _compress_one(
                     path,
                     codec,
                     crf,
@@ -868,11 +880,14 @@ def run_compress_job(
                     gpu=gpu,
                     max_resolution=max_resolution,
                     audio=audio,
+                    encoder=encoder,
                 )
             if gpu is not None:
                 gpu_pool.release(gpu)
             with fracs_lock:
                 fracs.pop(path, None)
+                if gpu_failed:
+                    gpu_failed_paths.append(path)
             if ok and final_path:
                 _rescan_after_job(path, final_path)
                 try:
@@ -937,6 +952,10 @@ def run_compress_job(
                 log(db, job_id, msg, level)
             except _queue.Empty:
                 break
+
+        job.settings = json.dumps(
+            mark_gpu_failed(json.loads(job.settings or "{}"), gpu_failed_paths)
+        )
 
         if was_cancelled:
             job.status = JobStatus.CANCELLED

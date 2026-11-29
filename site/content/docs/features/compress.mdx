@@ -93,6 +93,6 @@ The new file keeps the old one's dates and permissions, so a media server or pho
 
 Compressing happens in the background. A banner on the page shows which file Parallax is working on and how far along it is, and you can cancel at any time. It also appears on the [Jobs](/docs/getting-started/how-parallax-works#jobs) page. The space you save is added to your totals on the Home page.
 
-If you have given Docker a graphics card, Parallax uses it to compress video faster. See [Hardware acceleration](/docs/advanced/hardware-acceleration) if you want to set that up.
+If you have given Docker a graphics card, Parallax uses it to compress video faster. See [Hardware acceleration](/docs/advanced/hardware-acceleration) if you want to set that up. If the graphics card fails partway through, the banner offers **Retry with CPU**, which re-runs only the files that failed, on the processor.
 
 To compress several files at the same time, change **Concurrent video transcodes (per GPU)** under **Settings → Transcoder**. Music has its own **Concurrent audio transcodes** setting on the same tab, because it always runs on the processor. These control how many files one job handles at once. **Concurrent jobs** in **Settings → General** is a different setting, for how many whole jobs run side by side.

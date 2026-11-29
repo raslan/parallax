@@ -159,6 +159,7 @@ def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
         queued["args"] = args
 
     monkeypatch.setattr("app.api.splice.enqueue", fake_enqueue)
+    monkeypatch.setattr("app.queue.enqueue", fake_enqueue)
     # a failed GPU job is retryable; settings gain force_cpu
     r = client.post(
         "/api/splice/merge",
@@ -173,7 +174,7 @@ def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
     job.error = "GPU encode failed: boom"
     db.commit()
     db.close()
-    r2 = client.post(f"/api/splice/jobs/{job_id}/retry-cpu")
+    r2 = client.post(f"/api/jobs/{job_id}/retry-cpu")
     assert r2.status_code == 200 and r2.json()["job_id"] != job_id
     assert queued["args"][-1]["force_cpu"] is True
     # a non-GPU failure is not retryable
@@ -182,8 +183,8 @@ def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
     job.error = "something else"
     db.commit()
     db.close()
-    assert client.post(f"/api/splice/jobs/{job_id}/retry-cpu").status_code == 409
-    assert client.post("/api/splice/jobs/999999/retry-cpu").status_code == 404
+    assert client.post(f"/api/jobs/{job_id}/retry-cpu").status_code == 409
+    assert client.post("/api/jobs/999999/retry-cpu").status_code == 404
 
 
 def test_merge_enqueues_job(client, seeded, monkeypatch):
@@ -328,6 +329,6 @@ def test_retry_cpu_twice_while_a_retry_is_active_is_a_409(client, seeded, monkey
     job.error = "GPU encode failed: boom"
     db.commit()
     db.close()
-    assert client.post(f"/api/splice/jobs/{job_id}/retry-cpu").status_code == 200
-    again = client.post(f"/api/splice/jobs/{job_id}/retry-cpu")
+    assert client.post(f"/api/jobs/{job_id}/retry-cpu").status_code == 200
+    again = client.post(f"/api/jobs/{job_id}/retry-cpu")
     assert again.status_code == 409 and "already" in again.json()["detail"]

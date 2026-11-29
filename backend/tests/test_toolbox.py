@@ -4,6 +4,7 @@ import subprocess
 
 import pytest
 
+import app.services.toolbox as tb
 from app.services.encoder import encoder_for_codec
 from app.services.gpu_pool import GPUDevice
 from app.services.toolbox import (
@@ -572,7 +573,7 @@ def test_toolbox_fix_one_force_reencode_when_keyframe_far(monkeypatch, tmp_path)
     monkeypatch.setattr(subprocess, "Popen", _FakePopen)
 
     notes = []
-    ok, err, final_path = _toolbox_fix_one(
+    ok, err, final_path, _gpu = _toolbox_fix_one(
         str(src),
         {"trim_start": 3.0},
         job_id=1,
@@ -594,7 +595,7 @@ def test_toolbox_fix_one_keeps_copy_when_keyframe_near(monkeypatch, tmp_path):
     monkeypatch.setattr(subprocess, "Popen", _FakePopen)
 
     notes = []
-    ok, err, final_path = _toolbox_fix_one(
+    ok, err, final_path, _gpu = _toolbox_fix_one(
         str(src),
         {"trim_start": 3.0},
         job_id=1,
@@ -615,7 +616,7 @@ def test_toolbox_fix_one_remuxes_webm_to_mkv_on_forced_reencode(monkeypatch, tmp
     )
     monkeypatch.setattr(subprocess, "Popen", _FakePopen)
 
-    ok, err, final_path = _toolbox_fix_one(str(src), {"trim_start": 3.0}, job_id=1)
+    ok, err, final_path, _gpu = _toolbox_fix_one(str(src), {"trim_start": 3.0}, job_id=1)
 
     assert ok is True
     expected_dst = str(tmp_path / "movie.mkv")
@@ -639,7 +640,7 @@ def test_toolbox_fix_one_extensionless_source_defaults_to_mkv(monkeypatch, tmp_p
     _patch_ffprobe_duration(monkeypatch, 60.0)
     monkeypatch.setattr(subprocess, "Popen", _FakePopen)
 
-    ok, err, final_path = _toolbox_fix_one(str(src), {"rotate_deg": 90}, job_id=1)
+    ok, err, final_path, _gpu = _toolbox_fix_one(str(src), {"rotate_deg": 90}, job_id=1)
 
     assert ok is True
     assert final_path == str(tmp_path / "movie.mkv")
@@ -651,7 +652,7 @@ def test_toolbox_fix_one_rotate_only_remux_no_pts_rebase(monkeypatch, tmp_path):
     _patch_ffprobe_duration(monkeypatch, 60.0)
     monkeypatch.setattr(subprocess, "Popen", _FakePopen)
 
-    ok, err, final_path = _toolbox_fix_one(str(src), {"rotate_deg": 90}, job_id=1)
+    ok, err, final_path, _gpu = _toolbox_fix_one(str(src), {"rotate_deg": 90}, job_id=1)
 
     assert ok is True
     expected_dst = str(tmp_path / "movie.mkv")
@@ -930,3 +931,29 @@ def test_build_cmd_vaapi_forced_reencode_without_filter_keeps_vaapi_frames(monke
 
     assert "-vf" not in cmd
     assert cmd[cmd.index("-hwaccel_output_format") + 1] == "vaapi"
+
+
+def test_build_cmd_uses_a_passed_encoder():
+    cmd = _build_toolbox_cmd(
+        "in.mkv",
+        "out.mkv",
+        10.0,
+        0,
+        0,
+        None,
+        90,
+        False,
+        False,
+        None,
+        source_codec="h264",
+        encoder="libx264",
+    )
+    assert "libx264" in cmd and "h264_nvenc" not in cmd
+
+
+def test_build_cmd_keeps_resolving_when_no_encoder_is_passed(monkeypatch):
+    monkeypatch.setattr(tb, "encoder_for_codec", lambda c: "h264_nvenc")
+    cmd = _build_toolbox_cmd(
+        "in.mkv", "out.mkv", 10.0, 0, 0, None, 90, False, False, None, source_codec="h264"
+    )
+    assert "h264_nvenc" in cmd
