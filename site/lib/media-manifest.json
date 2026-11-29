@@ -2854,12 +2854,12 @@
   "observatory/library/folders": {
     "id": "observatory/library/folders",
     "kind": "still",
-    "alt": "Observatory's Library page: the Library folder's wide cover, and below it a wrapping grid of folder cards, each with its name and what it holds, and its newest photo or video where it has one.",
+    "alt": "Observatory's Library page: the Library folder's wide cover, and below it a wrapping grid of folder cards, each with its name, what it holds and its cover picture.",
     "route": "/observatory",
     "src": "observatory/library/folders.webp",
     "width": 1440,
     "height": 760,
-    "bytes": 183790,
+    "bytes": 183192,
     "quality": 90
   },
   "observatory/library/folder": {
@@ -2870,7 +2870,7 @@
     "src": "observatory/library/folder.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 186706,
+    "bytes": 212736,
     "quality": 90
   },
   "observatory/library/folder.elegance": {
@@ -2883,7 +2883,7 @@
     "src": "observatory/library/folder.elegance.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 185364,
+    "bytes": 211194,
     "quality": 90
   },
   "observatory/library/folder.graphite": {
@@ -2896,7 +2896,7 @@
     "src": "observatory/library/folder.graphite.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 185384,
+    "bytes": 211346,
     "quality": 90
   },
   "observatory/library/folder.rose": {
@@ -2909,7 +2909,7 @@
     "src": "observatory/library/folder.rose.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 186102,
+    "bytes": 211832,
     "quality": 90
   },
   "observatory/library/folder.oled": {
@@ -2922,7 +2922,7 @@
     "src": "observatory/library/folder.oled.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 187120,
+    "bytes": 213192,
     "quality": 90
   },
   "observatory/library/viewer-photo": {
@@ -2933,7 +2933,7 @@
     "src": "observatory/library/viewer-photo.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 363996,
+    "bytes": 370476,
     "quality": 80
   },
   "observatory/library/viewer-video": {
@@ -2944,7 +2944,7 @@
     "src": "observatory/library/viewer-video.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 202670,
+    "bytes": 203982,
     "quality": 90
   },
   "observatory/audio/dock": {
@@ -3081,7 +3081,7 @@
     "src": "observatory/search/results.webp",
     "width": 1024,
     "height": 764,
-    "bytes": 148526,
+    "bytes": 148538,
     "quality": 90
   },
   "observatory/favorites/folders": {
@@ -3092,7 +3092,7 @@
     "src": "observatory/favorites/folders.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 179336,
+    "bytes": 169230,
     "quality": 90
   },
   "observatory/favorites/folders.elegance": {
@@ -3105,7 +3105,7 @@
     "src": "observatory/favorites/folders.elegance.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 177878,
+    "bytes": 168592,
     "quality": 90
   },
   "observatory/favorites/folders.graphite": {
@@ -3118,7 +3118,7 @@
     "src": "observatory/favorites/folders.graphite.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 177554,
+    "bytes": 167166,
     "quality": 90
   },
   "observatory/favorites/folders.rose": {
@@ -3131,7 +3131,7 @@
     "src": "observatory/favorites/folders.rose.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 179260,
+    "bytes": 169208,
     "quality": 90
   },
   "observatory/favorites/folders.oled": {
@@ -3144,7 +3144,7 @@
     "src": "observatory/favorites/folders.oled.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 179208,
+    "bytes": 169296,
     "quality": 90
   },
   "observatory/favorites/all": {
@@ -3155,7 +3155,7 @@
     "src": "observatory/favorites/all.webp",
     "width": 1440,
     "height": 800,
-    "bytes": 214406,
+    "bytes": 217480,
     "quality": 90
   },
   "observatory/header/observatory-pill": {
@@ -3215,7 +3215,7 @@
     "poster": "observatory/library/open-viewer.poster.webp",
     "width": 960,
     "height": 600,
-    "bytes": 471442,
+    "bytes": 516556,
     "crf": 26
   },
   "observatory/audio/rows": {
@@ -3281,7 +3281,7 @@
     "src": "observatory/library/tile-size.webp",
     "width": 1440,
     "height": 100,
-    "bytes": 55104,
+    "bytes": 53356,
     "quality": 90
   }
 }

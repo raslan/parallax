@@ -330,7 +330,7 @@ def test_stars_under_an_unreadable_folder_are_kept(obs_db, tmp_path):
     assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["locked/b.mp4"]
 
 
-def test_a_folder_that_suddenly_lists_empty_keeps_its_rows_and_stars(obs_db, tmp_path):
+def test_a_folder_that_lists_empty_loses_its_rows_and_stars(obs_db, tmp_path):
     root = str(tmp_path)
     _write(root, "nas/a.mp4")
     _write(root, "nas/deep/b.mp4")
@@ -338,27 +338,24 @@ def test_a_folder_that_suddenly_lists_empty_keeps_its_rows_and_stars(obs_db, tmp
     _scan(root, obs_db, NEVER)
     ud.set_favorite(obs_db, _rid(obs_db, root), "nas/a.mp4", True)
     shutil.rmtree(os.path.join(root, "nas"))
-    os.makedirs(os.path.join(root, "nas"))  # the mount point is there, the drive is not
+    os.makedirs(os.path.join(root, "nas"))  # the folder is there, everything in it is gone
     res = _scan(root, obs_db, NEVER)
 
-    assert res.removed == 0 and res.favorites_removed == 0 and res.empty_kept == 1
-    assert {"nas/a.mp4", "nas/deep/b.mp4", "local/c.mp4"} <= set(_rows(obs_db))
-    assert obs_db.query(ObsFavorite).count() == 1
+    assert res.removed == 2 and res.favorites_removed == 1
+    assert set(_rows(obs_db)) == {"local/c.mp4"}
+    assert obs_db.query(ObsFavorite).count() == 0
 
 
-def test_the_drive_coming_back_changes_nothing_and_a_removed_folder_clears_them(obs_db, tmp_path):
+def test_deleting_every_subfolder_clears_them_though_the_parent_is_left_empty(obs_db, tmp_path):
     root = str(tmp_path)
-    _write(root, "nas/a.mp4")
-    _write(root, "local/c.mp4")
+    _write(root, "p/a/1.mp4")
+    _write(root, "p/b/2.mp4")
+    _write(root, "top.mp4")
     _scan(root, obs_db, NEVER)
-    shutil.rmtree(os.path.join(root, "nas"))
-    os.makedirs(os.path.join(root, "nas"))
-    _scan(root, obs_db, NEVER)
-    _write(root, "nas/a.mp4")  # the drive is back: nothing was lost
-    assert _scan(root, obs_db, NEVER).removed == 0
-    assert set(_rows(obs_db)) == {"nas/a.mp4", "local/c.mp4"}
-    shutil.rmtree(os.path.join(root, "nas"))  # now the folder itself is gone for good
-    assert _scan(root, obs_db, NEVER).removed == 1
+    shutil.rmtree(os.path.join(root, "p", "a"))
+    shutil.rmtree(os.path.join(root, "p", "b"))
+    assert _scan(root, obs_db, NEVER).removed == 2
+    assert set(_rows(obs_db)) == {"top.mp4"}
 
 
 def test_names_and_covers_of_folders_that_are_gone_are_dropped(obs_db, tmp_path):

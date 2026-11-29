@@ -251,16 +251,17 @@ describe("Library page", () => {
     expect(order().at(-1)).toMatch(/\.jpg$/);
   });
 
-  it("the sort direction reverses the folder cards too, by name", async () => {
+  it("hides the sort control on a page with only folders", async () => {
     renderAt("/observatory?path=Travel");
     await screen.findByRole("button", { name: /Japan 2023/ });
-    const cards = () =>
-      screen
-        .getAllByRole("button", { name: /Iceland|Japan 2023/ })
-        .map((b) => (/Iceland/.test(b.textContent ?? "") ? "Iceland" : "Japan 2023"));
-    expect(cards()).toEqual(["Iceland", "Japan 2023"]);
-    fireEvent.click(screen.getByRole("button", { name: "Ascending: A to Z, smallest first" }));
-    await waitFor(() => expect(cards()).toEqual(["Japan 2023", "Iceland"]));
+    expect(screen.queryByRole("combobox", { name: "Sort" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Ascending|Descending)/ })).toBeNull();
+  });
+
+  it("keeps the sort control on a page with files", async () => {
+    renderAt(JAPAN);
+    await screen.findByRole("heading", { name: "Japan 2023" });
+    expect(screen.getByRole("combobox", { name: "Sort" })).toBeTruthy();
   });
 
   it("links to the Audio page only when the folder has audio", async () => {
@@ -327,6 +328,18 @@ describe("Library page", () => {
     fireEvent.click(layout.getByRole("radio", { name: "All" }));
     expect(screen.queryByRole("button", { name: /^Family/ })).toBeNull();
     expect(screen.getByRole("button", { name: "ramen.jpg" })).toBeTruthy();
+  });
+
+  it("a favorites folder tile shows only that folder's favorites, with a way back and out", async () => {
+    renderAt("/observatory");
+    await screen.findByRole("heading", { name: "Library" });
+    fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Japan 2023/ }));
+    expect(await screen.findByRole("button", { name: "ramen.jpg" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Family/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open folder" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All favorite folders" }));
+    expect(await screen.findByRole("button", { name: /^Family/ })).toBeTruthy();
   });
 
   it("shows a loading state while pending, and the error (not the skeleton) after a failure", async () => {

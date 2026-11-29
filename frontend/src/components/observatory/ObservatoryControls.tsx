@@ -41,6 +41,7 @@ export function ObservatoryControls({
   onOpenFilters,
   gridSize,
   onGridSize,
+  showSort = true,
 }: {
   browse: LibraryBrowse;
   onBrowse: (v: LibraryBrowse) => void;
@@ -61,77 +62,87 @@ export function ObservatoryControls({
   /** Library's tile size; leave both out on Audio. */
   gridSize?: GridSize;
   onGridSize?: (v: GridSize) => void;
+  /** False hides the sort control: sorting orders files only (folders are always A to Z). */
+  showSort?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
-      <PillSwitch
-        label="Browse or Favorites"
-        value={browse}
-        onChange={onBrowse}
-        options={[
-          { id: "browse", label: "Browse" },
-          { id: "favorites", label: "Favorites" },
-        ]}
-      />
-      {browse === "favorites" && (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
         <PillSwitch
-          label="Favorites layout"
-          value={favoritesLayout}
-          onChange={onFavoritesLayout}
+          label="Browse or Favorites"
+          value={browse}
+          onChange={onBrowse}
           options={[
-            { id: "folders", label: "By folder" },
-            { id: "all", label: "All" },
+            { id: "browse", label: "Browse" },
+            { id: "favorites", label: "Favorites" },
           ]}
         />
-      )}
-      {kind !== undefined && onKind && (
-        <PillSwitch
-          label="Kind"
-          value={kind}
-          onChange={onKind}
-          options={[
-            { id: "all", label: "All" },
-            { id: "image", label: "Photos" },
-            { id: "video", label: "Videos" },
-          ]}
-        />
-      )}
-      {gridSize !== undefined && onGridSize && (
-        <PillSwitch
-          label="Tile size"
-          value={gridSize}
-          onChange={onGridSize}
-          options={(Object.keys(GRID_SIZES) as GridSize[]).map((id) => ({
-            id,
-            label: GRID_SIZES[id].label,
-          }))}
-        />
-      )}
-      <QuickSearch value={search} onChange={onSearch} />
-      <Select value={sort} onValueChange={(v) => onSort(v as ObsSort)}>
-        <SelectTrigger aria-label="Sort" className="h-8 w-auto gap-2 text-xs">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {SORT_OPTIONS.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              Sort: {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <SortDirButton dir={sortDir} onToggle={onSortDir} />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-label="Filters"
-        onClick={onOpenFilters}
-      >
-        <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
-        Filters
-        {filterCount > 0 && <span className="ml-1.5 text-primary">{filterCount}</span>}
-      </Button>
+        {browse === "favorites" && (
+          <PillSwitch
+            label="Favorites layout"
+            value={favoritesLayout}
+            onChange={onFavoritesLayout}
+            options={[
+              { id: "folders", label: "By folder" },
+              { id: "all", label: "All" },
+            ]}
+          />
+        )}
+        {kind !== undefined && onKind && (
+          <PillSwitch
+            label="Kind"
+            value={kind}
+            onChange={onKind}
+            options={[
+              { id: "all", label: "All" },
+              { id: "image", label: "Photos" },
+              { id: "video", label: "Videos" },
+            ]}
+          />
+        )}
+        {gridSize !== undefined && onGridSize && (
+          <PillSwitch
+            label="Tile size"
+            value={gridSize}
+            onChange={onGridSize}
+            options={(Object.keys(GRID_SIZES) as GridSize[]).map((id) => ({
+              id,
+              label: GRID_SIZES[id].label,
+            }))}
+          />
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <QuickSearch value={search} onChange={onSearch} />
+        {showSort && (
+          <>
+            <Select value={sort} onValueChange={(v) => onSort(v as ObsSort)}>
+              <SelectTrigger aria-label="Sort" className="h-8 w-auto gap-2 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    Sort: {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <SortDirButton dir={sortDir} onToggle={onSortDir} />
+          </>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="Filters"
+          onClick={onOpenFilters}
+        >
+          <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+          Filters
+          {filterCount > 0 && <span className="ml-1.5 text-primary">{filterCount}</span>}
+        </Button>
+      </div>
     </div>
   );
 }
