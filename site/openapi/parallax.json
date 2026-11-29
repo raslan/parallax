@@ -3818,7 +3818,7 @@
       "get": {
         "tags": ["observatory"],
         "summary": "One folder: subfolders and files",
-        "description": "`dir` defaults to the key's natural direction: name and extension A to Z, everything else\nlargest, newest or longest first. A file with no value for the key stays last either way.\nFolders sort by name in that direction for `name` and `extension`, and stay A to Z for the\nother keys.",
+        "description": "`dir` defaults to the key's natural direction: name and extension A to Z, everything else\nlargest, newest or longest first. A file with no value for the key stays last either way.\nFolders always stay A to Z, whatever the key and direction.",
         "operationId": "read_folder_api_observatory_folder_get",
         "parameters": [
           {
