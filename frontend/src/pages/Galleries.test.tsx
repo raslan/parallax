@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 
@@ -111,7 +111,7 @@ describe("Galleries per-list content type", () => {
     renderPage();
     // the checkbox is enabled (global scope) before the seeded file mode lands, so wait for the
     // per-list scope toggle first, then for the list's types to load
-    await screen.findByText("This list");
+    await screen.findByRole("group", { name: "Content type scope" });
     await waitFor(() =>
       expect((screen.getByRole("checkbox", { name: "Image" }) as HTMLButtonElement).disabled).toBe(
         false,
@@ -127,7 +127,8 @@ describe("Galleries per-list content type", () => {
   it("All lists scope edits the global options instead", async () => {
     fileModeApi();
     renderPage();
-    fireEvent.click(await screen.findByText("All lists"));
+    const group = await screen.findByRole("group", { name: "Content type scope" });
+    fireEvent.click(within(group).getByText("All lists"));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Image" }));
     await waitFor(() => expect(api.putGalleryOptions).toHaveBeenCalled(), { timeout: 3000 });
     expect(vi.mocked(api.putGalleryOptions).mock.calls[0]?.[0].typeImage).toBe(true);
@@ -168,13 +169,14 @@ describe("Galleries per-list base directory", () => {
     vi.mocked(api.getGalleryListDir).mockClear();
     vi.mocked(api.putGalleryListDir).mockClear();
     vi.mocked(api.deleteGalleryListDir).mockClear();
+    vi.mocked(api.putGalleryOptions).mockClear();
   });
 
-  it("offers a per-list directory when the list has none", async () => {
+  it("shows the same scope toggle as content type", async () => {
     fileModeApi();
     renderPage();
-    expect(await screen.findByText("Set a directory for this list")).toBeTruthy();
-    expect(screen.queryByText(/This list:/)).toBeNull();
+    expect(await screen.findByRole("group", { name: "Base directory scope" })).toBeTruthy();
+    expect(screen.queryByText(/Overrides the global setting/)).toBeNull();
   });
 
   it("shows the override and clears it with Use global", async () => {
@@ -184,7 +186,7 @@ describe("Galleries per-list base directory", () => {
       effective: "/media/art",
     });
     renderPage();
-    expect(await screen.findByText(/Overrides the global directory/)).toBeTruthy();
+    expect(await screen.findByText(/Overrides the global setting for this list/)).toBeTruthy();
     fireEvent.click(screen.getByText("Use global"));
     await waitFor(() => expect(api.deleteGalleryListDir).toHaveBeenCalledWith("mine"));
   });
@@ -192,16 +194,33 @@ describe("Galleries per-list base directory", () => {
   it("saves a chosen folder to the list endpoint, not the global options", async () => {
     fileModeApi();
     renderPage();
-    fireEvent.click(await screen.findByText("Set a directory for this list"));
+    await screen.findByRole("group", { name: "Base directory scope" });
+    // the list's dir is still loading in list scope, so Change waits for it (as the types do)
+    await waitFor(() =>
+      expect((screen.getByText("Change") as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(screen.getByText("Change"));
     fireEvent.click(await screen.findByText("pick /media/art"));
     await waitFor(() => expect(api.putGalleryListDir).toHaveBeenCalledWith("mine", "/media/art"));
     expect(api.putGalleryOptions).not.toHaveBeenCalled();
   });
 
+  it("All lists scope writes the directory through the global options", async () => {
+    fileModeApi();
+    renderPage();
+    const group = await screen.findByRole("group", { name: "Base directory scope" });
+    fireEvent.click(within(group).getByText("All lists"));
+    fireEvent.click(screen.getByText("Change"));
+    fireEvent.click(await screen.findByText("pick /media/art"));
+    await waitFor(() => expect(api.putGalleryOptions).toHaveBeenCalled(), { timeout: 3000 });
+    expect(vi.mocked(api.putGalleryOptions).mock.calls[0]?.[0].baseDir).toBe("/media/art");
+    expect(api.putGalleryListDir).not.toHaveBeenCalled();
+  });
+
   it("has no per-list directory control in paste mode", async () => {
     renderPage();
     await screen.findByText("Base directory");
-    expect(screen.queryByText("Set a directory for this list")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Base directory scope" })).toBeNull();
     expect(api.getGalleryListDir).not.toHaveBeenCalled();
   });
 });
