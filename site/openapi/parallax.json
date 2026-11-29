@@ -683,6 +683,7 @@
                   "use_resolution": false,
                   "use_content_date": false,
                   "content_date_tolerance": 86400.0,
+                  "date_basis": "content",
                   "use_orientation": false,
                   "use_bitrate": false,
                   "bitrate_tolerance_pct": 10.0,
@@ -1155,6 +1156,7 @@
                   "duration_tolerance": 2.0,
                   "use_content_date": false,
                   "content_date_tolerance": 60.0,
+                  "date_basis": "content",
                   "use_audio": true,
                   "audio_threshold": 0.85,
                   "audio_similarity": 0.75,
@@ -3306,6 +3308,56 @@
         }
       }
     },
+    "/api/observatory/refresh": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Refresh a folder's file data",
+        "description": "Re-reads dates and other details for every file in the folder, changed or not, and\nupdates them in place. Favorites, names and covers are kept. Refused (409) while a scan or\nanother refresh of the same folder is pending or running.",
+        "operationId": "start_refresh_api_observatory_refresh_post",
+        "parameters": [
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsScanStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/observatory/file": {
       "get": {
         "tags": ["observatory"],
@@ -3801,7 +3853,16 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": ["name", "extension", "size", "duration", "bitrate", "date", "added"],
+              "enum": [
+                "name",
+                "extension",
+                "size",
+                "duration",
+                "bitrate",
+                "date",
+                "added",
+                "modified"
+              ],
               "type": "string",
               "default": "name",
               "title": "Sort"
@@ -9382,6 +9443,12 @@
             "title": "Content Date Tolerance",
             "default": 60.0
           },
+          "date_basis": {
+            "type": "string",
+            "enum": ["content", "modified"],
+            "title": "Date Basis",
+            "default": "content"
+          },
           "use_audio": {
             "type": "boolean",
             "title": "Use Audio",
@@ -10301,6 +10368,12 @@
             "type": "number",
             "title": "Content Date Tolerance",
             "default": 86400.0
+          },
+          "date_basis": {
+            "type": "string",
+            "enum": ["content", "modified"],
+            "title": "Date Basis",
+            "default": "content"
           },
           "use_orientation": {
             "type": "boolean",
@@ -12304,7 +12377,20 @@
                 "type": "null"
               }
             ],
-            "title": "Takenat"
+            "title": "Takenat",
+            "description": "The content date the file carries; null when it has none."
+          },
+          "addedAt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Addedat",
+            "description": "When a scan first saw the file; null on an old row."
           },
           "missing": {
             "type": "boolean",
