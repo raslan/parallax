@@ -91,12 +91,17 @@ def detect_encoder() -> str:
     return _get_encoders()["h264"]
 
 
+def codec_for_source(source_codec: str | None) -> str:
+    """The output codec a source is compressed to: HEVC for a source at least as
+    efficient as H.264, H.264 otherwise."""
+    if source_codec and source_codec.lower() in _EFFICIENT_CODECS:
+        return "hevc"
+    return "h264"
+
+
 def encoder_for_codec(source_codec: str | None) -> str:
     """Pick output encoder based on source codec efficiency tier."""
-    encoders = _get_encoders()
-    if source_codec and source_codec.lower() in _EFFICIENT_CODECS:
-        return encoders["hevc"]
-    return encoders["h264"]
+    return _get_encoders()[codec_for_source(source_codec)]
 
 
 def family_for_encoder(encoder_name: str) -> str:
