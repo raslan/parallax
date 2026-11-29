@@ -20,6 +20,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
       getGalleryListTypes: vi.fn(),
       putGalleryListTypes: vi.fn().mockResolvedValue({ override: null, effective: {} }),
       deleteGalleryListTypes: vi.fn().mockResolvedValue(undefined),
+      getGalleryListDir: vi.fn().mockResolvedValue({ override: null, effective: "" }),
+      putGalleryListDir: vi.fn().mockResolvedValue({ override: "/d", effective: "/d" }),
+      deleteGalleryListDir: vi.fn().mockResolvedValue(undefined),
       galleryDlInfo: vi.fn().mockResolvedValue({ installed: true, version: "1.27.0", path: "/x" }),
       galleryYtdlImpersonateTargets: vi.fn().mockResolvedValue({ targets: [] }),
     },
@@ -131,5 +134,54 @@ describe("Galleries per-list content type", () => {
     renderPage();
     fireEvent.click(await screen.findByText("Use global"));
     await waitFor(() => expect(api.deleteGalleryListTypes).toHaveBeenCalledWith("mine"));
+  });
+});
+
+describe("Galleries per-list base directory", () => {
+  function fileModeApi() {
+    vi.mocked(api.getGalleryOptions).mockResolvedValue({
+      inputMode: "file",
+      urlList: "mine",
+      baseDir: "/g",
+    } as never);
+    vi.mocked(api.getGalleryUrlLists).mockResolvedValue({ lists: [{ name: "mine", count: 1 }] });
+    vi.mocked(api.getGalleryListTypes).mockResolvedValue({
+      override: null,
+      effective: { typeVideo: true, typeAudio: false, typeImage: false, typeAny: false },
+    });
+    vi.mocked(api.getGalleryListDir).mockResolvedValue({ override: null, effective: "/g" });
+  }
+
+  afterEach(() => {
+    vi.mocked(api.getGalleryOptions).mockResolvedValue({} as never);
+    vi.mocked(api.getGalleryUrlLists).mockResolvedValue({ lists: [] });
+    vi.mocked(api.getGalleryListDir).mockResolvedValue({ override: null, effective: "" });
+    vi.mocked(api.putGalleryListDir).mockClear();
+    vi.mocked(api.deleteGalleryListDir).mockClear();
+  });
+
+  it("offers a per-list directory when the list has none", async () => {
+    fileModeApi();
+    renderPage();
+    expect(await screen.findByText("Set a directory for this list")).toBeTruthy();
+    expect(screen.queryByText(/This list:/)).toBeNull();
+  });
+
+  it("shows the override and clears it with Use global", async () => {
+    fileModeApi();
+    vi.mocked(api.getGalleryListDir).mockResolvedValue({
+      override: "/media/art",
+      effective: "/media/art",
+    });
+    renderPage();
+    expect(await screen.findByText(/Overrides the global directory/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Use global"));
+    await waitFor(() => expect(api.deleteGalleryListDir).toHaveBeenCalledWith("mine"));
+  });
+
+  it("has no per-list directory control in paste mode", async () => {
+    renderPage();
+    await screen.findByText("Base directory");
+    expect(screen.queryByText("Set a directory for this list")).toBeNull();
   });
 });

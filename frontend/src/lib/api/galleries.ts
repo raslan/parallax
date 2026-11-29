@@ -3,6 +3,7 @@ import type {
   ArchiveInfo,
   GalleryContentTypes,
   GalleryEnqueuePayload,
+  ListDirResponse,
   ListTypesResponse,
   UrlListInfo,
 } from "@/types/gallery";
@@ -49,6 +50,15 @@ export const galleriesApi = {
     }),
   deleteGalleryListTypes: (name: string) =>
     req<void>(`/galleries/urllists/${encodeURIComponent(name)}/types`, { method: "DELETE" }),
+  getGalleryListDir: (name: string) =>
+    req<ListDirResponse>(`/galleries/urllists/${encodeURIComponent(name)}/dir`),
+  putGalleryListDir: (name: string, baseDir: string) =>
+    req<ListDirResponse>(`/galleries/urllists/${encodeURIComponent(name)}/dir`, {
+      method: "PUT",
+      body: JSON.stringify({ baseDir }),
+    }),
+  deleteGalleryListDir: (name: string) =>
+    req<void>(`/galleries/urllists/${encodeURIComponent(name)}/dir`, { method: "DELETE" }),
   galleryDlInfo: () =>
     req<{ installed: boolean; version: string | null; path: string | null }>("/galleries/gdl/info"),
   galleryDlUpdate: () => req<{ message: string }>("/galleries/gdl/update", { method: "POST" }),

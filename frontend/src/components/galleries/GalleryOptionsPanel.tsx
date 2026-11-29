@@ -2,7 +2,12 @@ import { useState, type ReactNode } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { RotateCcw } from "lucide-react";
 import { formatSize } from "@/lib/format";
-import type { ArchiveInfo, GalleryContentTypes, ListTypesResponse } from "@/types/gallery";
+import type {
+  ArchiveInfo,
+  GalleryContentTypes,
+  ListDirResponse,
+  ListTypesResponse,
+} from "@/types/gallery";
 import { DirPicker } from "@/components/DirPicker";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -40,12 +45,20 @@ export function GalleryOptionsPanel({
   form,
   archive,
   onResetArchive,
+  listDir,
   listTypes,
 }: {
   form: UseFormReturn<GalleryOptions>;
   /** undefined while loading */
   archive: ArchiveInfo | undefined;
   onResetArchive: () => void;
+  /** File mode with a real selected list: the list's base-directory override. null = paste mode. */
+  listDir: {
+    /** undefined while loading */
+    data: ListDirResponse | undefined;
+    onSave: (path: string) => void;
+    onClear: () => void;
+  } | null;
   /** File mode with a real selected list: the list's content-type override. null = paste mode. */
   listTypes: {
     /** undefined while loading */
@@ -75,12 +88,12 @@ export function GalleryOptionsPanel({
     if (listScope) listTypes.onSave({ ...types, [key]: checked });
     else set(key, checked);
   };
-  const [showDirPicker, setShowDirPicker] = useState(false);
+  const [showDirPicker, setShowDirPicker] = useState<"global" | "list" | null>(null);
   const [showMin, setShowMin] = useState(o.minSizeValue != null);
 
   return (
     <div className="space-y-4">
-      {/* Base directory */}
+      {/* Base directory — global, with the selected list's own override below it */}
       <div className="space-y-1.5">
         <Label>Base directory</Label>
         <div className="flex items-center gap-2 rounded border border-border/50 bg-muted/20 px-3 py-2">
@@ -92,20 +105,55 @@ export function GalleryOptionsPanel({
           </span>
           <button
             type="button"
-            onClick={() => setShowDirPicker((v) => !v)}
+            onClick={() => setShowDirPicker((v) => (v === "global" ? null : "global"))}
             className="text-3xs text-primary/70 hover:text-primary underline underline-offset-2 shrink-0"
           >
             Change
           </button>
         </div>
-        {showDirPicker && (
+
+        {listDir?.data && !listDir.data.override && (
+          <button
+            type="button"
+            onClick={() => setShowDirPicker((v) => (v === "list" ? null : "list"))}
+            className="text-3xs text-primary/70 hover:text-primary underline underline-offset-2"
+          >
+            Set a directory for this list
+          </button>
+        )}
+        {listDir?.data?.override && (
+          <p className="text-3xs text-muted-foreground/70">
+            This list: <span className="font-mono">{listDir.data.effective}</span> · Overrides the
+            global directory ·{" "}
+            <button
+              type="button"
+              onClick={listDir.onClear}
+              className="text-primary/70 hover:text-primary underline underline-offset-2"
+            >
+              Use global
+            </button>
+          </p>
+        )}
+
+        {showDirPicker === "global" && (
           <div className="rounded border border-border/50 bg-background p-3">
             <DirPicker
               onSelect={(p) => {
                 set("baseDir", p);
-                setShowDirPicker(false);
+                setShowDirPicker(null);
               }}
-              onClose={() => setShowDirPicker(false)}
+              onClose={() => setShowDirPicker(null)}
+            />
+          </div>
+        )}
+        {showDirPicker === "list" && (
+          <div className="rounded border border-border/50 bg-background p-3">
+            <DirPicker
+              onSelect={(p) => {
+                listDir?.onSave(p);
+                setShowDirPicker(null);
+              }}
+              onClose={() => setShowDirPicker(null)}
             />
           </div>
         )}
