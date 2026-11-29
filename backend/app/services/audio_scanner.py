@@ -101,7 +101,8 @@ def probe_audio(path: str) -> dict:
                 "stream=codec_name,sample_rate,channels,channel_layout,bit_rate"
                 ":stream_tags=creation_time,date",
                 "-show_entries",
-                "format=size,duration,bit_rate,tags",
+                # `format_tags` returns the container's tags (`tags` inside `format=` returns none).
+                "format=size,duration,bit_rate:format_tags",
                 "-of",
                 "json",
                 path,

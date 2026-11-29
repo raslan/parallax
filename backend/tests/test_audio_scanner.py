@@ -1,5 +1,9 @@
+import shutil
+import subprocess
 from datetime import UTC, datetime
 from unittest.mock import patch
+
+import pytest
 
 from app.services import audio_scanner
 from tests.media_fakes import audio_probe
@@ -120,3 +124,15 @@ def test_audio_oldest_of_creation_time_and_date_wins(tmp_path, audio_probes):
 def test_audio_date_on_the_stream_is_read(tmp_path, audio_probes):
     p = _audio_file(tmp_path, audio_probes, stream_tags={"creation_time": "2017-05-06T07:08:09Z"})
     assert audio_scanner.probe_audio_metadata(p)["file_date"] == _utc(2017, 5, 6, 7, 8, 9)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_the_real_probe_reads_an_audio_date_tag(tmp_path):
+    path = tmp_path / "a.mp3"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", "-metadata",
+         "date=2019-03-04", str(path)],
+        check=True,
+    )  # fmt: skip
+    meta = audio_scanner.probe_audio_metadata(str(path))
+    assert meta["file_date"] == _utc(2019, 3, 4, 12)

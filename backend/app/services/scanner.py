@@ -68,7 +68,9 @@ def probe_file(path: str) -> dict:
                 ":stream_tags=language,title,BPS,mimetype,creation_time,date,encoded_date"
                 ":stream_disposition=default,forced,attached_pic",
                 "-show_entries",
-                "format=size,duration,bit_rate,tags,format_name",
+                # `format_tags` is the section that returns the container's tags; `tags` listed
+                # inside `format=` returns none, so a downloader's DATE tag was never read.
+                "format=size,duration,bit_rate,format_name:format_tags",
                 "-of",
                 "json",
                 path,

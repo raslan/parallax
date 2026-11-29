@@ -4,6 +4,7 @@ only the ffprobe / ffmpeg subprocesses are faked."""
 
 import json
 import os
+import shutil
 import subprocess
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -723,3 +724,37 @@ def test_clearing_a_failed_marker_is_idempotent(fs_db):
     scanner.clear_thumbnail_failed_marker(7)
 
     assert not os.path.exists(scanner._thumbnail_failed_marker_path(7))
+
+
+# --- the real ffprobe (generated media), not a fake probe --------------------
+
+needs_ffmpeg = pytest.mark.skipif(
+    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None, reason="ffmpeg not installed"
+)
+
+
+def _make_video(path, container_tag: str, fmt: str = "webm", codec: str = "libvpx") -> str:
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=10",
+            *(["-metadata", container_tag] if container_tag else []),
+            "-c:v", codec, "-f", fmt, str(path),
+        ],
+        check=True,
+    )  # fmt: skip
+    return str(path)
+
+
+@needs_ffmpeg
+def test_the_real_probe_reads_a_downloaders_date_tag(tmp_path):
+    p = _make_video(tmp_path / "a.webm", "DATE=20180102")
+    assert scanner.probe_metadata(p)["file_date"] == _utc(2018, 1, 2, 12)
+
+
+@needs_ffmpeg
+def test_the_real_probe_reads_creation_time_and_ignores_a_file_without_one(tmp_path):
+    tagged = _make_video(tmp_path / "a.mp4", "creation_time=2019-03-04T05:06:07Z", "mp4", "libx264")
+    assert scanner.probe_metadata(tagged)["file_date"] == _utc(2019, 3, 4, 5, 6, 7)
+    plain = _make_video(tmp_path / "b.mp4", "", "mp4", "libx264")
+    meta = scanner.probe_metadata(plain)
+    assert meta["file_date"] == meta["file_mtime"]
