@@ -8,16 +8,18 @@ This is the reference behind [Identify](/docs/tools/identify).
 ## TV shows
 
 ```
-Show Name/
+Show Name (2010)/
   Season 01/
-    Show Name - S01E01 - Episode Title.mkv
-    Show Name - S01E02 - Episode Title.mkv
+    Show Name (2010) - S01E01 - Episode Title.mkv
+    Show Name (2010) - S01E02 - Episode Title.mkv
   Unmatched/
     anything you left unassigned.mkv
 ```
 
-- The show folder and the show name in file names come from TMDB (or the name you typed in Custom mode).
+- The show folder and the show name in file names come from TMDB. The year is the show's first air year and appears in both places, so two shows with the same name stay apart.
+- Custom mode has no year, so it writes a plain `Show Name/` folder and `Show Name - S01E01 - ...` files.
 - Season folders are `Season 01`, `Season 02` and so on, with a two-digit number. Episode codes are `S01E01`.
+- Season 0 is written as `Season 00` with `S00E01` codes, the convention Jellyfin, Plex and Sonarr use for specials.
 - File extensions are kept, converted to lowercase.
 - Files with no episode are moved into `Unmatched` inside the show folder with their original name.
 
@@ -36,7 +38,15 @@ Anything a file system might refuse is dropped from names: `< > : " / \ | ? *` a
 
 ## Subtitles
 
-A subtitle file next to a video is renamed to match it. The part of its name after the video's name is kept, so `Show.S01E01.en.srt` becomes `Show Name - S01E01 - Episode Title.en.srt`.
+A subtitle file next to a video is renamed to match it. The part of its name after the video's name is kept, so `Show.S01E01.en.srt` becomes `Show Name (2010) - S01E01 - Episode Title.en.srt`.
+
+Many releases keep their subtitles in a separate `Subs` folder (also `Subtitles` or `Sub`). Identify moves those in too, next to their video:
+
+- A file is matched by a video's own name, by the episode number in its name (`2_English.srt` is episode 2), or, when only one video is nearby, to that video.
+- The language goes into the name (`English.srt` becomes `.en`, `French.srt` becomes `.fr`). A file whose name carries no language is kept as `.und` rather than skipped, and a second subtitle of the same language keeps its own label (`.sdh`, `.cc`, `.forced`, `.commentary`).
+- A DVD-style `.idx` and `.sub` pair is moved together.
+- Subtitles are **moved, not copied**, so there is no stale second copy left behind.
+- If a file's episode number matches more than one video (say a `Subs` folder at the show root and an episode 2 in two seasons), it is **not** guessed at. It stays where it is and the Preview lists it under **Not placed**, so you can sort it out yourself.
 
 ## Folder rename and move
 
@@ -51,6 +61,7 @@ Each file name is read for a season and episode number (using a name parser that
 Custom mode treats the folder as one season of a show you describe. In addition to renaming:
 
 - **Titles.** Each file's name is cleaned up for the title: bracketed tags and trailing `Part N` or `Episode N` are removed. The **Generic titles** option replaces them with `Episode N`.
+- **Seasons you control.** With **Folders are seasons** on, each season heading can be dragged to reorder it and has a number box to type its season number. Numbers start from the folder sort order but nothing is read out of the folder name, so `Season 2` and `Season 5` folders become seasons 1 and 2 until you say otherwise. Season 0 is allowed and is written as `Season 00`. Two seasons with the same number show a warning and block the Preview until you give them different numbers.
 - **`tvshow.nfo`** and one **episode `.nfo`** per file, in the format Kodi, Jellyfin and Plex read. Episode files include the air date and a description when the video has them stored inside it. The show file points at the artwork.
 - **Artwork**, generated from a frame about 30% into the first episode:
   - `poster.jpg` and `folder.jpg`, 1000 × 1500, with the frame blurred and darkened and the show name in a bold font over it.

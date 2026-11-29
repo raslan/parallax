@@ -3,7 +3,7 @@ title: Identify
 description: Turn a folder of badly named files into a tidy library that Plex, Jellyfin and Kodi recognise.
 ---
 
-Identify renames your videos so media servers know what they are. Files called `Pioneer.One.S01E03.720p.HDTV.x264-GROUP.mkv` become `Pioneer One - S01E03 - Alone in the Night.mkv`, in a properly named show folder with a folder for each season.
+Identify renames your videos so media servers know what they are. Files called `Pioneer.One.S01E03.720p.HDTV.x264-GROUP.mkv` become `Pioneer One (2010) - S01E03 - Alone in the Night.mkv`, in a properly named show folder with a folder for each season.
 
 Pick a folder, tell Identify what it is, check the new names, and apply. Nothing changes until you press **Apply renames**.
 
@@ -31,7 +31,7 @@ The preview shows every change as old name and new name, so you can see exactly 
 
 <Shot id="tools/identify/preview" />
 
-Files end up named like `Show - S01E03 - Episode Title.mkv`, inside a `Season 01` folder in a show folder named after the show. Anything you leave unassigned is moved into an `Unmatched` folder, so it is not lost and not mixed in with the rest.
+Files end up named like `Show Name (2010) - S01E03 - Episode Title.mkv`, inside a `Season 01` folder in a show folder named `Show Name (2010)`. The year is the show's first air year, so two same-named shows stay apart. Anything you leave unassigned is moved into an `Unmatched` folder, so it is not lost and not mixed in with the rest.
 
 ## Renaming a movie
 
@@ -40,6 +40,8 @@ Choose **Movie** instead of TV, search for the film, and apply. The result is a 
 ## Subtitles come along
 
 Subtitle files that sit next to a video, such as `movie.en.srt`, are renamed to match the new video name. The language tag is kept.
+
+Subtitles kept in a `Subs` folder (also `Subtitles` or `Sub`) are moved out and put next to their video, named the same way, with the language read from the file name. A file that cannot be matched to one video is left where it is and listed under **Not placed** in the Preview, so nothing is guessed at or lost.
 
 ## Moving as well as renaming
 
@@ -64,7 +66,7 @@ You can change the order:
 - **Upload date** uses the date stored inside the file, when it has one.
 - You can also drag rows, or type a new episode number into a row, which shifts the others to make room.
 
-**Generic titles** replaces the cleaned-up titles with plain `Episode 1`, `Episode 2` and so on. If the folder you picked has several folders inside it, **Folders are seasons** treats each one as its own season.
+**Generic titles** replaces the cleaned-up titles with plain `Episode 1`, `Episode 2` and so on. If the folder you picked has several folders inside it, **Folders are seasons** treats each one as its own season: drag a season heading to reorder it, or type a different number into its box. The numbers start from the folder order but nothing is read out of the folder name, so you are free to name the folders whatever you like. Season 0 is allowed and becomes `Season 00` for specials.
 
 Custom mode also adds a few things for media servers:
 

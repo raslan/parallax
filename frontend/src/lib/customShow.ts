@@ -134,11 +134,46 @@ export function groupBySeasonFolder(paths: string[], rootPath: string): SeasonGr
 }
 
 /**
- * Moves `fromPath` to `toIndex` within its own group (a season, under the
- * folders-are-seasons toggle, or the whole order otherwise), leaving every
- * other group's relative order untouched. Used by the per-row episode-number
- * input, which should only shift files within the same season.
+ * Applies the owner's manual season edits to the derived groups: `order` lists
+ * folder names (`null` for the loose-files group) in display order, and
+ * `overrides` gives a folder a typed season number (0 allowed). Folders absent
+ * from `order` keep their relative place after the listed ones. Groups without
+ * an override are renumbered consecutively from 1 in their new position,
+ * skipping any number an override already claims.
  */
+export function applySeasonEdits(
+  groups: SeasonGroup[],
+  order: (string | null)[] | null,
+  overrides: Record<string, number>,
+): SeasonGroup[] {
+  if (order === null && Object.keys(overrides).length === 0) return groups;
+
+  let ordered = groups;
+  if (order !== null) {
+    const rank = new Map<string | null, number>();
+    order.forEach((name, i) => rank.set(name, i));
+    const position = (g: SeasonGroup) => rank.get(g.folderName) ?? order.length;
+    ordered = [...groups]
+      .map((g, i) => ({ g, i }))
+      .sort((a, b) => position(a.g) - position(b.g) || a.i - b.i)
+      .map(({ g }) => g);
+  }
+
+  const claimed = new Set<number>();
+  for (const g of ordered) {
+    const n = overrides[g.folderName ?? ""];
+    if (n !== undefined) claimed.add(n);
+  }
+
+  let next = 1;
+  return ordered.map((g) => {
+    const typed = overrides[g.folderName ?? ""];
+    if (typed !== undefined) return { ...g, seasonNumber: typed };
+    while (claimed.has(next)) next++;
+    return { ...g, seasonNumber: next++ };
+  });
+}
+
 export function reorderWithinGroup(
   order: string[],
   groupPaths: string[],

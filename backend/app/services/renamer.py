@@ -5,7 +5,7 @@ import shutil
 from app.models.file import File
 from app.models.library import Library
 from app.services.scanner import VIDEO_EXTENSIONS
-from app.services.subtitle_service import SUBTITLE_EXTENSIONS
+from app.services.subtitle_adopt import build_subs_index
 
 
 def safe_name(s: str) -> str:
@@ -24,8 +24,16 @@ def movie_folder_name(title: str, year: int | None) -> str:
     return f"{safe_name(title)}{suffix}"
 
 
-def tv_file_name(show: str, season: int, episode: int, ep_title: str, ext: str) -> str:
-    return f"{safe_name(show)} - S{season:02d}E{episode:02d} - {safe_name(ep_title)}{ext}"
+def tv_folder_name(title: str, year: int | None) -> str:
+    suffix = f" ({year})" if year else ""
+    return f"{safe_name(title)}{suffix}"
+
+
+def tv_file_name(
+    show: str, year: int | None, season: int, episode: int, ep_title: str, ext: str
+) -> str:
+    suffix = f" ({year})" if year else ""
+    return f"{safe_name(show)}{suffix} - S{season:02d}E{episode:02d} - {safe_name(ep_title)}{ext}"
 
 
 def tv_season_folder_name(season: int) -> str:
@@ -104,47 +112,13 @@ def guess_file_episodes(files: list[str]) -> list[dict]:
     return results
 
 
-def find_subtitle_files(video_path: str) -> list[str]:
-    """Return subtitle files alongside video_path sharing its base name, e.g.
-    "episode1.srt" or "episode1.en.srt" next to "episode1.mp4"."""
-    directory = os.path.dirname(video_path)
-    stem = os.path.splitext(os.path.basename(video_path))[0]
-    results = []
-    try:
-        for name in os.listdir(directory):
-            if os.path.splitext(name)[1].lower() not in SUBTITLE_EXTENSIONS:
-                continue
-            name_stem = os.path.splitext(name)[0]
-            if name_stem == stem or name_stem.startswith(stem + "."):
-                results.append(os.path.join(directory, name))
-    except (PermissionError, FileNotFoundError, NotADirectoryError):
-        pass
-    return results
-
-
-def _subtitle_ops(fp: str, new_video_path: str) -> list[dict]:
-    """Rename any subtitle files matching fp's base name to follow new_video_path,
-    preserving a language tag suffix (e.g. ".en") if present."""
-    stem = os.path.splitext(os.path.basename(fp))[0]
-    new_stem = os.path.splitext(new_video_path)[0]
-    ops = []
-    for sub_path in find_subtitle_files(fp):
-        sub_ext = os.path.splitext(sub_path)[1]
-        sub_stem = os.path.splitext(os.path.basename(sub_path))[0]
-        suffix = sub_stem[len(stem) :]
-        new_sub_path = new_stem + suffix + sub_ext
-        if os.path.abspath(sub_path) != os.path.abspath(new_sub_path):
-            ops.append({"old_path": sub_path, "new_path": new_sub_path})
-    return ops
-
-
 def compute_ops(
     folder_path: str,
     media_type: str,
     tmdb_data: dict,
     mappings: list[dict],
     target_dir: str | None = None,
-) -> tuple[list[dict], list[dict]]:
+) -> tuple[list[dict], list[dict], list[str]]:
     """
     Compute file and folder rename operations without touching the filesystem.
 
@@ -153,8 +127,10 @@ def compute_ops(
     target_dir: optional destination the renamed folder is moved into; when None
         the folder is renamed in place under its current parent.
 
-    Returns (file_ops, folder_ops). Each op: {"old_path": str, "new_path": str}.
-    File ops must be applied before folder ops.
+    Returns (file_ops, folder_ops, unplaced_subtitles). Each op:
+    {"old_path": str, "new_path": str}. File ops must be applied before folder ops.
+    `unplaced_subtitles` are subtitle files found next to the videos that could not
+    be matched to one of them, so they are left where they are.
     """
     file_ops: list[dict] = []
     folder_ops: list[dict] = []
@@ -162,6 +138,7 @@ def compute_ops(
     year = tmdb_data.get("year")
     abs_folder = os.path.abspath(folder_path)
     dest_parent = os.path.abspath(target_dir) if target_dir else os.path.dirname(abs_folder)
+    final_by_src: dict[str, str] = {}
 
     if media_type == "movie":
         for m in mappings:
@@ -170,9 +147,9 @@ def compute_ops(
                 continue
             ext = os.path.splitext(fp)[1].lower()
             new_path = os.path.join(abs_folder, movie_file_name(title, year, ext))
+            final_by_src[fp] = new_path
             if os.path.abspath(fp) != os.path.abspath(new_path):
                 file_ops.append({"old_path": fp, "new_path": new_path})
-            file_ops.extend(_subtitle_ops(fp, new_path))
 
         new_folder = os.path.join(dest_parent, movie_folder_name(title, year))
         if abs_folder != os.path.abspath(new_folder):
@@ -183,28 +160,49 @@ def compute_ops(
             fp = m.get("file_path", "")
             ep_num = m.get("episode_number")
             ep_name = m.get("episode_name") or f"Episode {ep_num}"
-            season = m.get("season_number") or 1
+            season = m.get("season_number")
+            season = 1 if season is None else season
             if not fp:
                 continue
             if ep_num is None:
-                unmatched_dir = os.path.join(abs_folder, "Unmatched")
-                new_path = os.path.join(unmatched_dir, os.path.basename(fp))
+                new_path = os.path.join(abs_folder, "Unmatched", os.path.basename(fp))
+                final_by_src[fp] = new_path
                 if os.path.abspath(fp) != os.path.abspath(new_path):
                     file_ops.append({"old_path": fp, "new_path": new_path})
-                file_ops.extend(_subtitle_ops(fp, new_path))
                 continue
             ext = os.path.splitext(fp)[1].lower()
             season_dir = os.path.join(abs_folder, tv_season_folder_name(season))
-            new_path = os.path.join(season_dir, tv_file_name(title, season, ep_num, ep_name, ext))
+            new_path = os.path.join(
+                season_dir, tv_file_name(title, year, season, ep_num, ep_name, ext)
+            )
+            final_by_src[fp] = new_path
             if os.path.abspath(fp) != os.path.abspath(new_path):
                 file_ops.append({"old_path": fp, "new_path": new_path})
-            file_ops.extend(_subtitle_ops(fp, new_path))
 
-        new_folder = os.path.join(dest_parent, safe_name(title))
+        new_folder = os.path.join(dest_parent, tv_folder_name(title, year))
         if abs_folder != os.path.abspath(new_folder):
             folder_ops.append({"old_path": folder_path, "new_path": new_folder})
 
-    return file_ops, folder_ops
+    # Subtitles are matched to their final video path in one pass, so a file in a
+    # show-root Subs/ can still be told apart by its episode number.
+    index = build_subs_index(
+        [
+            {
+                "file_path": fp,
+                "season_number": m.get("season_number"),
+                "episode_number": m.get("episode_number"),
+            }
+            for m in mappings
+            if (fp := m.get("file_path", ""))
+        ],
+        abs_folder,
+    )
+    sub_ops, unplaced = index.ops(
+        lambda src: final_by_src.get(src, os.path.join(abs_folder, os.path.basename(src)))
+    )
+    file_ops.extend(sub_ops)
+
+    return file_ops, folder_ops, unplaced
 
 
 def apply_ops(

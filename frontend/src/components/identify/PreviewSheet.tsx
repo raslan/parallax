@@ -16,6 +16,7 @@ interface PreviewSheetProps {
   folderOps: RenameOp[];
   nfoOps: NfoOp[];
   imagePaths: string[];
+  unplacedSubtitles: string[];
   loadingApply: boolean;
   onApply: () => void;
   result: ApplyResult | null;
@@ -35,13 +36,18 @@ export function PreviewSheet({
   folderOps,
   nfoOps,
   imagePaths,
+  unplacedSubtitles,
   loadingApply,
   onApply,
   result,
   onReset,
   error,
 }: PreviewSheetProps) {
-  const nothingToDo = fileOps.length === 0 && folderOps.length === 0 && nfoOps.length === 0;
+  const nothingToDo =
+    fileOps.length === 0 &&
+    folderOps.length === 0 &&
+    nfoOps.length === 0 &&
+    unplacedSubtitles.length === 0;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -166,6 +172,28 @@ export function PreviewSheet({
                         title={op.path}
                       >
                         {basename(op.path)}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {unplacedSubtitles.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+                    Not placed ({unplacedSubtitles.length})
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    These subtitle files did not match one video, so they were left where they are.
+                  </p>
+                  <div className="overflow-hidden rounded-md border border-border">
+                    {unplacedSubtitles.map((p) => (
+                      <p
+                        key={p}
+                        className="truncate border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground last:border-0"
+                        title={p}
+                      >
+                        {p}
                       </p>
                     ))}
                   </div>
