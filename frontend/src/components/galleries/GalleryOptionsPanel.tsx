@@ -146,7 +146,7 @@ export function GalleryOptionsPanel({
             />
           </div>
         )}
-        {showDirPicker === "list" && (
+        {showDirPicker === "list" && listDir?.data && (
           <div className="rounded border border-border/50 bg-background p-3">
             <DirPicker
               onSelect={(p) => {

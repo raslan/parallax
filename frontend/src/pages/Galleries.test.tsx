@@ -29,6 +29,15 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 
+// The real picker browses the filesystem; the tests only need "a folder was chosen".
+vi.mock("@/components/DirPicker", () => ({
+  DirPicker: ({ onSelect }: { onSelect: (p: string) => void; onClose: () => void }) => (
+    <button type="button" onClick={() => onSelect("/media/art")}>
+      pick /media/art
+    </button>
+  ),
+}));
+
 // Radix Slider (in GalleryOptionsPanel) reads ResizeObserver, absent from jsdom.
 class ResizeObserverStub {
   observe() {}
@@ -156,6 +165,7 @@ describe("Galleries per-list base directory", () => {
     vi.mocked(api.getGalleryOptions).mockResolvedValue({} as never);
     vi.mocked(api.getGalleryUrlLists).mockResolvedValue({ lists: [] });
     vi.mocked(api.getGalleryListDir).mockResolvedValue({ override: null, effective: "" });
+    vi.mocked(api.getGalleryListDir).mockClear();
     vi.mocked(api.putGalleryListDir).mockClear();
     vi.mocked(api.deleteGalleryListDir).mockClear();
   });
@@ -179,9 +189,19 @@ describe("Galleries per-list base directory", () => {
     await waitFor(() => expect(api.deleteGalleryListDir).toHaveBeenCalledWith("mine"));
   });
 
+  it("saves a chosen folder to the list endpoint, not the global options", async () => {
+    fileModeApi();
+    renderPage();
+    fireEvent.click(await screen.findByText("Set a directory for this list"));
+    fireEvent.click(await screen.findByText("pick /media/art"));
+    await waitFor(() => expect(api.putGalleryListDir).toHaveBeenCalledWith("mine", "/media/art"));
+    expect(api.putGalleryOptions).not.toHaveBeenCalled();
+  });
+
   it("has no per-list directory control in paste mode", async () => {
     renderPage();
     await screen.findByText("Base directory");
     expect(screen.queryByText("Set a directory for this list")).toBeNull();
+    expect(api.getGalleryListDir).not.toHaveBeenCalled();
   });
 });
