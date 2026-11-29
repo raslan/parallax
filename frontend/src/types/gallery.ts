@@ -47,3 +47,9 @@ export interface ListTypesResponse {
   override: GalleryContentTypes | null;
   effective: GalleryContentTypes;
 }
+
+/** `GET /galleries/urllists/{name}/dir`; `override` null = the list inherits the global directory. */
+export interface ListDirResponse {
+  override: string | null;
+  effective: string;
+}

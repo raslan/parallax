@@ -10,6 +10,7 @@ from app.models.gallery_download import GalleryDownload, GalleryDownloadStatus
 from app.schemas import (
     ClearGalleriesRequest,
     GalleryEnqueueRequest,
+    GalleryListDir,
     GalleryListTypes,
     GalleryOptions,
     UrlFileBody,
@@ -26,12 +27,16 @@ from app.services.gallery_dl import (
     set_gallery_max_parallel,
 )
 from app.services.gallery_options import (
+    clear_list_dir,
     clear_list_types,
     effective_options,
+    load_list_dirs,
     load_list_types,
     load_options,
+    rename_list_dir,
     rename_list_types,
     save_options,
+    set_list_dir,
     set_list_types,
 )
 from app.services.gallery_urllists import (
@@ -83,8 +88,6 @@ def list_galleries(db: Session = Depends(get_db)):
 @router.post("")
 async def enqueue(req: GalleryEnqueueRequest, db: Session = Depends(get_db)):
     opts = load_options(db)
-    if not opts.baseDir.strip():
-        raise HTTPException(400, "Pick a base directory in options first")
 
     # File mode expands the selected URL list into one row per line, snapshotted as paste mode,
     # so every URL gets its own ladder / progress / retry and shares the maxParallel semaphore.
@@ -98,6 +101,10 @@ async def enqueue(req: GalleryEnqueueRequest, db: Session = Depends(get_db)):
         opts = effective_options(db, opts, opts.urlList).model_copy(update={"inputMode": "paste"})
     else:
         urls = [u.strip() for u in req.urls if u.strip()]
+
+    # Checked after the list override is applied: a list may supply the only base directory.
+    if not opts.baseDir.strip():
+        raise HTTPException(400, "Pick a base directory in options first")
     snapshot = opts.model_dump_json()
     created: list[int] = []
 
@@ -284,8 +291,9 @@ def delete_urllist(name: str, db: Session = Depends(get_db)):
         raise HTTPException(400, str(e)) from None
     except FileNotFoundError:
         raise HTTPException(404, f"URL list '{name}' not found") from None
-    # a list recreated under this name must not inherit the old content-type override
+    # a list recreated under this name must not inherit the old overrides
     clear_list_types(db, validate_name(name))
+    clear_list_dir(db, validate_name(name))
 
 
 @router.post("/urllists/{name}/rename")
@@ -293,6 +301,7 @@ def rename_urllist(name: str, body: UrlListRename, db: Session = Depends(get_db)
     try:
         new = rename_list(name, body.name)
         rename_list_types(db, validate_name(name), new)
+        rename_list_dir(db, validate_name(name), new)
         return {"name": new}
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
@@ -344,6 +353,31 @@ def put_urllist_types(name: str, body: GalleryListTypes, db: Session = Depends(g
 @router.delete("/urllists/{name}/types", status_code=204)
 def delete_urllist_types(name: str, db: Session = Depends(get_db)):
     clear_list_types(db, _checked_list_name(name))
+
+
+def _dir_view(db: Session, name: str) -> dict:
+    override = load_list_dirs(db).get(name)
+    return {"override": override, "effective": override or load_options(db).baseDir}
+
+
+@router.get("/urllists/{name}/dir")
+def get_urllist_dir(name: str, db: Session = Depends(get_db)):
+    return _dir_view(db, _checked_list_name(name))
+
+
+@router.put("/urllists/{name}/dir")
+def put_urllist_dir(name: str, body: GalleryListDir, db: Session = Depends(get_db)):
+    clean = _checked_list_name(name)
+    path = body.baseDir.strip()
+    if not path:
+        raise HTTPException(400, "Pick a directory for this list")
+    set_list_dir(db, clean, path)
+    return _dir_view(db, clean)
+
+
+@router.delete("/urllists/{name}/dir", status_code=204)
+def delete_urllist_dir(name: str, db: Session = Depends(get_db)):
+    clear_list_dir(db, _checked_list_name(name))
 
 
 @router.get("/gdl/info")

@@ -13,7 +13,9 @@ def _clean_gallery_state(engine):
     from a known-empty state regardless of ordering."""
     with Session(engine) as s:
         s.query(GalleryDownload).delete()
-        s.query(Setting).filter(Setting.key.in_(["gallery_options", "gallery_list_types"])).delete()
+        s.query(Setting).filter(
+            Setting.key.in_(["gallery_options", "gallery_list_types", "gallery_list_dirs"])
+        ).delete()
         s.commit()
     yield
 
@@ -374,3 +376,195 @@ def test_corrupt_list_types_blob_is_treated_as_empty(client, engine, monkeypatch
         s.add(Setting(key="gallery_list_types", value="{not json"))
         s.commit()
     assert client.get("/api/galleries/urllists/a/types").json()["override"] is None
+
+
+def test_list_dir_default_roundtrip_and_clear(client, monkeypatch, tmp_path):
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("mine", "https://x.com/a\n")
+    client.put(
+        "/api/galleries/options",
+        json={**client.get("/api/galleries/options").json(), "baseDir": "/global"},
+    )
+    url = "/api/galleries/urllists/mine/dir"
+
+    assert client.get(url).json() == {"override": None, "effective": "/global"}
+
+    got = client.put(url, json={"baseDir": "/media/artists"}).json()
+    assert got == {"override": "/media/artists", "effective": "/media/artists"}
+    assert client.get(url).json()["override"] == "/media/artists"
+
+    assert client.put(url, json={"baseDir": "  "}).status_code == 400
+
+    assert client.delete(url).status_code == 204
+    assert client.get(url).json() == {"override": None, "effective": "/global"}
+
+
+def test_list_dir_unknown_list_404_bad_name_400(client, monkeypatch, tmp_path):
+    _lists_in(monkeypatch, tmp_path)
+    assert client.get("/api/galleries/urllists/nope/dir").status_code == 404
+    assert client.put("/api/galleries/urllists/nope/dir", json={"baseDir": "/x"}).status_code == 404
+    assert client.get("/api/galleries/urllists/.hidden/dir").status_code == 400
+
+
+def test_list_dir_follows_rename_and_dies_with_delete(client, monkeypatch, tmp_path):
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("a", "https://x.com/a\n")
+    client.put("/api/galleries/urllists/a/dir", json={"baseDir": "/media/a"})
+
+    client.post("/api/galleries/urllists/a/rename", json={"name": "b"})
+    assert client.get("/api/galleries/urllists/b/dir").json()["override"] == "/media/a"
+
+    client.delete("/api/galleries/urllists/b")
+    lists.write_list("b", "https://x.com/a\n")  # recreated under the old name
+    assert client.get("/api/galleries/urllists/b/dir").json()["override"] is None
+
+
+def test_corrupt_list_dir_blob_is_treated_as_empty(client, engine, monkeypatch, tmp_path):
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("a", "https://x.com/a\n")
+    with Session(engine) as s:
+        s.add(Setting(key="gallery_list_dirs", value="{not json"))
+        s.commit()
+    assert client.get("/api/galleries/urllists/a/dir").json() == {
+        "override": None,
+        "effective": "",
+    }
+
+
+def test_enqueue_file_mode_uses_the_lists_own_base_dir(client, engine, monkeypatch, tmp_path):
+    import app.api.galleries as mod
+    from app.schemas import GalleryOptions
+
+    async def _noop(*a, **k):
+        return None
+
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("art", "https://x.com/a\n")
+    lists.write_list("plain", "https://x.com/b\n")
+    monkeypatch.setattr(mod, "run_gallery", _noop)
+    client.put("/api/galleries/urllists/art/dir", json={"baseDir": "/media/art"})
+
+    def opts(name):
+        client.put(
+            "/api/galleries/options",
+            json={
+                **client.get("/api/galleries/options").json(),
+                "baseDir": "",  # the list is the only source of a directory
+                "inputMode": "file",
+                "urlList": name,
+            },
+        )
+
+    opts("art")
+    r = client.post("/api/galleries", json={"urls": []})
+    assert r.status_code == 200
+    rows = client.get("/api/galleries").json()
+    assert rows[0]["output_dir"] == "/media/art"
+    with Session(engine) as s:
+        row = s.get(GalleryDownload, r.json()["ids"][0])
+        snap = GalleryOptions.model_validate_json(row.options)
+    assert snap.baseDir == "/media/art"
+
+    opts("plain")  # no override, no global directory
+    assert client.post("/api/galleries", json={"urls": []}).status_code == 400
+
+
+def test_list_overrides_reset_independently(client, monkeypatch, tmp_path):
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("a", "https://x.com/a\n")
+    types = {"typeVideo": False, "typeAudio": False, "typeImage": True, "typeAny": False}
+    client.put("/api/galleries/urllists/a/types", json=types)
+    client.put("/api/galleries/urllists/a/dir", json={"baseDir": "/media/a"})
+
+    client.delete("/api/galleries/urllists/a/types")
+    assert client.get("/api/galleries/urllists/a/dir").json()["override"] == "/media/a"
+
+    client.put("/api/galleries/urllists/a/types", json=types)
+    client.delete("/api/galleries/urllists/a/dir")
+    assert client.get("/api/galleries/urllists/a/types").json()["override"] == types
+
+
+def test_enqueue_uses_both_list_overrides_together(client, engine, monkeypatch, tmp_path):
+    import app.api.galleries as mod
+    from app.schemas import GalleryOptions
+
+    async def _noop(*a, **k):
+        return None
+
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("both", "https://x.com/a\n")
+    monkeypatch.setattr(mod, "run_gallery", _noop)
+    client.put(
+        "/api/galleries/urllists/both/types",
+        json={"typeVideo": False, "typeAudio": False, "typeImage": True, "typeAny": False},
+    )
+    client.put("/api/galleries/urllists/both/dir", json={"baseDir": "/media/both"})
+    client.put(
+        "/api/galleries/options",
+        json={
+            **client.get("/api/galleries/options").json(),
+            "baseDir": "/tmp/g",
+            "inputMode": "file",
+            "urlList": "both",
+        },
+    )
+
+    r = client.post("/api/galleries", json={"urls": []})
+    assert r.status_code == 200
+    assert client.get("/api/galleries").json()[0]["output_dir"] == "/media/both"
+    with Session(engine) as s:
+        row = s.get(GalleryDownload, r.json()["ids"][0])
+        snap = GalleryOptions.model_validate_json(row.options)
+    assert (snap.typeImage, snap.typeVideo, snap.baseDir) == (True, False, "/media/both")
+
+
+def test_paste_mode_ignores_list_dir_override(client, engine, monkeypatch, tmp_path):
+    import app.api.galleries as mod
+    from app.schemas import GalleryOptions
+
+    async def _noop(*a, **k):
+        return None
+
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("art", "https://x.com/a\n")
+    monkeypatch.setattr(mod, "run_gallery", _noop)
+    client.put("/api/galleries/urllists/art/dir", json={"baseDir": "/media/art"})
+    client.put(
+        "/api/galleries/options",
+        json={
+            **client.get("/api/galleries/options").json(),
+            "baseDir": "/tmp/g",
+            "inputMode": "paste",
+            "urlList": "art",
+        },
+    )
+    ids = client.post("/api/galleries", json={"urls": ["https://x.com/p"]}).json()["ids"]
+    assert client.get("/api/galleries").json()[0]["output_dir"] == "/tmp/g"
+    with Session(engine) as s:
+        snap = GalleryOptions.model_validate_json(s.get(GalleryDownload, ids[0]).options)
+    assert snap.baseDir == "/tmp/g"
+
+
+def test_paste_mode_cannot_use_a_lists_dir_when_global_is_empty(client, monkeypatch, tmp_path):
+    lists = _lists_in(monkeypatch, tmp_path)
+    lists.write_list("art", "https://x.com/a\n")
+    client.put("/api/galleries/urllists/art/dir", json={"baseDir": "/media/art"})
+    client.put(
+        "/api/galleries/options",
+        json={
+            **client.get("/api/galleries/options").json(),
+            "baseDir": "",
+            "inputMode": "paste",
+            "urlList": "art",
+        },
+    )
+    assert client.post("/api/galleries", json={"urls": ["https://x.com/p"]}).status_code == 400
+
+
+def test_load_list_dirs_drops_non_string_and_empty_entries(engine):
+    from app.services.gallery_options import load_list_dirs
+
+    with Session(engine) as s:
+        s.add(Setting(key="gallery_list_dirs", value='{"a": "/x", "b": 3, "c": "", "d": null}'))
+        s.commit()
+        assert load_list_dirs(s) == {"a": "/x"}

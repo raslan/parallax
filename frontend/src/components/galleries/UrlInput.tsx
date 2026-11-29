@@ -91,7 +91,7 @@ export function UrlInput({
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Select value={selected ? listName : undefined} onValueChange={onListChange}>
-                  <SelectTrigger className="h-8 w-64 max-w-full text-xs">
+                  <SelectTrigger className="h-8 w-64 max-w-full text-xs" aria-label="URL list">
                     <SelectValue placeholder={lists ? "Pick a list" : "Loading…"} />
                   </SelectTrigger>
                   <SelectContent>

@@ -109,6 +109,7 @@ export const qk = {
   galleryUrlLists: () => ["galleries", "urllists"] as const,
   galleryUrlList: (name: string) => ["galleries", "urllists", name] as const,
   galleryListTypes: (name: string) => ["galleries", "urllists", name, "types"] as const,
+  galleryListDir: (name: string) => ["galleries", "urllists", name, "dir"] as const,
 
   settings: () => ["settings"] as const,
 

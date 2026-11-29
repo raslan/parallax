@@ -189,6 +189,22 @@ export function Galleries() {
     onSuccess: () => qc.invalidateQueries({ queryKey: listTypesKey }),
   });
 
+  // Per-list base directory (file mode only), on its own endpoint and reset.
+  const listDirKey = qk.galleryListDir(urlList);
+  const { data: listDir } = useQuery({
+    queryKey: listDirKey,
+    queryFn: () => api.getGalleryListDir(urlList),
+    enabled: isSeeded && inputMode === "file" && selectedExists,
+  });
+  const saveListDir = useMutation({
+    mutationFn: (baseDir: string) => api.putGalleryListDir(urlList, baseDir),
+    onSuccess: (data) => qc.setQueryData(listDirKey, data),
+  });
+  const clearListDir = useMutation({
+    mutationFn: () => api.deleteGalleryListDir(urlList),
+    onSuccess: () => qc.invalidateQueries({ queryKey: listDirKey }),
+  });
+
   const [editor, setEditor] = useState<ListEditor | null>(null);
   const [savingList, setSavingList] = useState(false);
   const editorDirty =
@@ -281,7 +297,8 @@ export function Galleries() {
   // ── Submit ───────────────────────────────────────────────────────────────
   const doSubmit = async () => {
     setSubmitError(null);
-    const baseDir = form.getValues("baseDir").trim();
+    const baseDir =
+      form.getValues("baseDir").trim() || (inputMode === "file" ? (listDir?.effective ?? "") : "");
     if (!baseDir) {
       setSubmitError("Pick a base directory in options first →");
       return;
@@ -425,9 +442,19 @@ export function Galleries() {
           <div className="px-4 pb-4 pt-3">
             {isSeeded ? (
               <GalleryOptionsPanel
+                key={`${inputMode}:${urlList}`}
                 form={form}
                 archive={archive}
                 onResetArchive={() => void resetArchive()}
+                listDir={
+                  inputMode === "file" && selectedExists
+                    ? {
+                        data: listDir,
+                        onSave: (p) => saveListDir.mutate(p),
+                        onClear: () => clearListDir.mutate(),
+                      }
+                    : null
+                }
                 listTypes={
                   inputMode === "file" && selectedExists
                     ? {

@@ -2,7 +2,12 @@ import { useState, type ReactNode } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { RotateCcw } from "lucide-react";
 import { formatSize } from "@/lib/format";
-import type { ArchiveInfo, GalleryContentTypes, ListTypesResponse } from "@/types/gallery";
+import type {
+  ArchiveInfo,
+  GalleryContentTypes,
+  ListDirResponse,
+  ListTypesResponse,
+} from "@/types/gallery";
 import { DirPicker } from "@/components/DirPicker";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -36,16 +41,63 @@ const Label = ({ children }: { children: ReactNode }) => (
   </p>
 );
 
+/** "This list | All lists" — the one control both per-list overrides use. */
+const ScopeToggle = ({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: "list" | "all";
+  onChange: (v: "list" | "all") => void;
+}) => (
+  <div
+    role="group"
+    aria-label={label}
+    className="flex rounded border border-border/50 text-3xs overflow-hidden"
+  >
+    {(
+      [
+        ["list", "This list"],
+        ["all", "All lists"],
+      ] as const
+    ).map(([id, text]) => (
+      <button
+        key={id}
+        type="button"
+        aria-pressed={value === id}
+        onClick={() => onChange(id)}
+        className={cn(
+          "px-2 py-0.5 transition-colors",
+          value === id
+            ? "bg-primary/15 text-foreground"
+            : "text-muted-foreground hover:text-foreground",
+        )}
+      >
+        {text}
+      </button>
+    ))}
+  </div>
+);
+
 export function GalleryOptionsPanel({
   form,
   archive,
   onResetArchive,
+  listDir,
   listTypes,
 }: {
   form: UseFormReturn<GalleryOptions>;
   /** undefined while loading */
   archive: ArchiveInfo | undefined;
   onResetArchive: () => void;
+  /** File mode with a real selected list: the list's base-directory override. null = paste mode. */
+  listDir: {
+    /** undefined while loading */
+    data: ListDirResponse | undefined;
+    onSave: (path: string) => void;
+    onClear: () => void;
+  } | null;
   /** File mode with a real selected list: the list's content-type override. null = paste mode. */
   listTypes: {
     /** undefined while loading */
@@ -60,9 +112,9 @@ export function GalleryOptionsPanel({
     setValue(k, v as never, { shouldDirty: true });
   // Which content-type set the checkboxes edit. "All lists" is the form (global autosave);
   // "This list" bypasses the form so the global PUT can never absorb a list's values.
-  const [scope, setScope] = useState<"list" | "all">("list");
-  const listScope = !!listTypes && scope === "list";
-  const listData = listScope ? listTypes.data : undefined;
+  const [typeScope, setTypeScope] = useState<"list" | "all">("list");
+  const listTypeScope = !!listTypes && typeScope === "list";
+  const listData = listTypeScope ? listTypes.data : undefined;
   const types: GalleryContentTypes = listData
     ? (listData.override ?? listData.effective)
     : {
@@ -72,37 +124,63 @@ export function GalleryOptionsPanel({
         typeAny: o.typeAny,
       };
   const toggleType = (key: keyof GalleryContentTypes, checked: boolean) => {
-    if (listScope) listTypes.onSave({ ...types, [key]: checked });
+    if (listTypeScope) listTypes.onSave({ ...types, [key]: checked });
     else set(key, checked);
   };
+  // The same scope rule for the base directory; the two overrides still reset independently.
+  const [dirScope, setDirScope] = useState<"list" | "all">("list");
+  const listDirScope = !!listDir && dirScope === "list";
+  const dirData = listDirScope ? listDir.data : undefined;
+  const dirValue = dirData ? dirData.effective : o.baseDir;
   const [showDirPicker, setShowDirPicker] = useState(false);
   const [showMin, setShowMin] = useState(o.minSizeValue != null);
 
   return (
     <div className="space-y-4">
-      {/* Base directory */}
+      {/* Base directory — the selected list's own path or the global one, same scope rule */}
       <div className="space-y-1.5">
-        <Label>Base directory</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label>Base directory</Label>
+          {listDir && (
+            <ScopeToggle label="Base directory scope" value={dirScope} onChange={setDirScope} />
+          )}
+        </div>
         <div className="flex items-center gap-2 rounded border border-border/50 bg-muted/20 px-3 py-2">
           <span
             className="text-xs font-mono text-muted-foreground truncate flex-1"
-            title={o.baseDir}
+            title={dirValue}
           >
-            {o.baseDir || "Not set — pick one"}
+            {dirValue || "Not set — pick one"}
           </span>
           <button
             type="button"
+            disabled={listDirScope && !listDir.data}
             onClick={() => setShowDirPicker((v) => !v)}
-            className="text-3xs text-primary/70 hover:text-primary underline underline-offset-2 shrink-0"
+            className="text-3xs text-primary/70 hover:text-primary underline underline-offset-2 shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Change
           </button>
         </div>
+
+        {listDirScope && dirData?.override && (
+          <p className="text-3xs text-muted-foreground/70">
+            Overrides the global setting for this list ·{" "}
+            <button
+              type="button"
+              onClick={listDir.onClear}
+              className="text-primary/70 hover:text-primary underline underline-offset-2"
+            >
+              Use global
+            </button>
+          </p>
+        )}
+
         {showDirPicker && (
           <div className="rounded border border-border/50 bg-background p-3">
             <DirPicker
               onSelect={(p) => {
-                set("baseDir", p);
+                if (listDir && dirScope === "list" && listDir.data) listDir.onSave(p);
+                else set("baseDir", p);
                 setShowDirPicker(false);
               }}
               onClose={() => setShowDirPicker(false)}
@@ -132,28 +210,7 @@ export function GalleryOptionsPanel({
         <div className="flex items-center justify-between gap-2">
           <Label>Content type</Label>
           {listTypes && (
-            <div className="flex rounded border border-border/50 text-3xs overflow-hidden">
-              {(
-                [
-                  ["list", "This list"],
-                  ["all", "All lists"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setScope(id)}
-                  className={cn(
-                    "px-2 py-0.5 transition-colors",
-                    scope === id
-                      ? "bg-primary/15 text-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <ScopeToggle label="Content type scope" value={typeScope} onChange={setTypeScope} />
           )}
         </div>
         <div className="grid grid-cols-2 gap-1.5">
@@ -165,7 +222,8 @@ export function GalleryOptionsPanel({
               ["typeAny", "Any"],
             ] as const
           ).map(([key, label]) => {
-            const disabled = (key !== "typeAny" && types.typeAny) || (listScope && !listTypes.data);
+            const disabled =
+              (key !== "typeAny" && types.typeAny) || (listTypeScope && !listTypes.data);
             return (
               <label
                 key={key}
@@ -188,7 +246,7 @@ export function GalleryOptionsPanel({
             );
           })}
         </div>
-        {listScope && listTypes.data?.override && (
+        {listTypeScope && listTypes.data?.override && (
           <p className="text-3xs text-muted-foreground/70">
             Overrides the global setting for this list ·{" "}
             <button
