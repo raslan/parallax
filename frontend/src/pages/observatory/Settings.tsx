@@ -70,6 +70,7 @@ export function Settings() {
           busy={pending}
           onMakeCurrent={select}
           onRescan={(id) => void actions.rescan(id).catch(noop)}
+          onRefresh={(id) => void actions.refreshData(id).catch(noop)}
           onRemove={setRemoving}
           onAdd={() => setAdding(true)}
           onRemoveAll={() => setRemovingAll(true)}

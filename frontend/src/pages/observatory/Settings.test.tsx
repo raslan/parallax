@@ -70,6 +70,30 @@ describe("Observatory settings", () => {
     await waitFor(() => expect(scan).toHaveBeenCalledWith(2));
   });
 
+  it("Refresh data re-reads that library's files and says so", async () => {
+    const refresh = vi.spyOn(observatoryApi, "refresh");
+    renderSettings();
+    await waitForList();
+    fireEvent.click(screen.getByRole("button", { name: /Refresh data Podcasts/ }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith(2));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Refreshing file data"));
+  });
+
+  it("Refresh data waits while a scan of that library is running", async () => {
+    const listed = await observatoryApi.roots();
+    vi.spyOn(observatoryApi, "roots").mockResolvedValue(
+      listed.map((r) => (r.id === 2 ? { ...r, scanActive: true } : r)),
+    );
+    renderSettings();
+    await waitForList();
+    const busy = screen.getByRole("button", { name: /Refresh data Podcasts/ }) as HTMLButtonElement;
+    const idle = screen.getByRole("button", {
+      name: /Refresh data Observatory/,
+    }) as HTMLButtonElement;
+    expect(busy.disabled).toBe(true);
+    expect(idle.disabled).toBe(false);
+  });
+
   it("Remove asks first and nothing is removed until a button is pressed", async () => {
     const remove = vi.spyOn(observatoryApi, "removeRoot");
     renderSettings();

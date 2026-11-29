@@ -75,6 +75,9 @@ export const observatoryApi = {
   // Every method below takes the library's id (`rootId`), which becomes `?root=` or `root` in the body.
   scan: (rootId: number) =>
     req<ObsScanStarted>(route("scan", { root: rootId }), { method: "POST" }),
+  /** Re-read dates and other details for every file in place; favorites and names stay. */
+  refresh: (rootId: number) =>
+    req<ObsScanStarted>(route("refresh", { root: rootId }), { method: "POST" }),
   folder: (path: string, opts: ObsFolderOptions, rootId: number) =>
     req<ObsFolderView>(
       route("folder", {

@@ -276,6 +276,10 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
     dbOf(rootId);
     return { jobId: 1 };
   },
+  refresh: async (rootId) => {
+    dbOf(rootId);
+    return { jobId: 2 };
+  },
   folder: async (path, opts, rootId): Promise<ObsFolderView> => {
     const db = dbOf(rootId);
     const folder = folderOf(db, path);
