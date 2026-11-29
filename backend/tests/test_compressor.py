@@ -1,5 +1,6 @@
 from sqlalchemy.orm import sessionmaker
 
+import app.services.compressor as c
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
@@ -145,11 +146,12 @@ def test_run_compress_job_retries_on_hwaccel_failure_then_succeeds(engine, tmp_p
         max_resolution=None,
         note_cb=None,
         audio=None,
+        encoder=None,
     ):
         calls.append(gpu.index if gpu else None)
         if len(calls) == 1:
-            return False, "Error initializing CUDA device: no CUDA-capable device", None
-        return True, None, path
+            return False, "Error initializing CUDA device: no CUDA-capable device", None, False
+        return True, None, path, False
 
     monkeypatch.setattr(c, "_compress_one", fake_compress_one)
     monkeypatch.setattr(c, "_rescan_after_job", lambda *a, **k: None)
@@ -202,9 +204,10 @@ def test_run_compress_job_scales_total_workers_by_gpu_count(engine, tmp_path, mo
         max_resolution=None,
         note_cb=None,
         audio=None,
+        encoder=None,
     ):
         barrier.wait()  # only returns once all 4 workers are running at once
-        return True, None, path
+        return True, None, path, False
 
     monkeypatch.setattr(c, "_compress_one", fake_compress_one)
     monkeypatch.setattr(c, "_rescan_after_job", lambda *a, **k: None)
@@ -241,9 +244,10 @@ def test_run_compress_job_zero_gpus_behaves_like_before(engine, tmp_path, monkey
         max_resolution=None,
         note_cb=None,
         audio=None,
+        encoder=None,
     ):
         calls.append(gpu)
-        return True, None, path
+        return True, None, path, False
 
     monkeypatch.setattr(c, "_compress_one", fake_compress_one)
     monkeypatch.setattr(c, "_rescan_after_job", lambda *a, **k: None)
@@ -781,3 +785,65 @@ def test_the_old_bitrate_tag_does_not_survive_a_conversion_but_a_copied_track_ke
     tags = [s.get("tags", {}) for s in json.loads(out)["streams"]]
     assert tags[0].get("BPS") == "128000"  # copied: still true
     assert "BPS" not in tags[1]  # converted from 640k AC3: the old figure is gone
+
+
+class _Completed:
+    stdout = ""
+
+    def __init__(self, *a, **k):
+        pass
+
+
+class _FailingPopen:
+    """An ffmpeg run that exits 1 with whatever stderr `_read_and_remove` is stubbed to give.
+
+    `stdout` is an attribute, not a method, as on a real Popen: the runner reads
+    `proc.stdout.readline`.
+    """
+
+    returncode = 1
+
+    def __init__(self, *a, **k):
+        self.stdout = self
+
+    def readline(self):
+        return ""
+
+    def wait(self):
+        return 1
+
+    def kill(self):
+        pass
+
+
+def _stub_failing_run(monkeypatch, stderr: str):
+    """The duration probe answers empty; the encode run fails with `stderr`."""
+    monkeypatch.setattr(c, "_probe_streams", lambda p: None)
+    monkeypatch.setattr(c.subprocess, "run", lambda *a, **k: _Completed())
+    monkeypatch.setattr(c.subprocess, "Popen", _FailingPopen)
+    monkeypatch.setattr(c, "_read_and_remove", lambda p: stderr)
+
+
+def test_compress_one_reports_a_gpu_failure(monkeypatch, tmp_path):
+    src = tmp_path / "a.mkv"
+    src.write_bytes(b"x")
+    _stub_failing_run(monkeypatch, "CUDA error: no device")
+    ok, err, _final, gpu_failed = c._compress_one(
+        str(src), "h264", 23, "medium", 1, encoder="h264_nvenc"
+    )
+    assert not ok and gpu_failed and err.startswith("GPU encode failed")
+
+
+def test_compress_one_does_not_flag_a_software_failure(monkeypatch, tmp_path):
+    src = tmp_path / "a.mkv"
+    src.write_bytes(b"x")
+    _stub_failing_run(monkeypatch, "Invalid argument")
+    ok, err, _final, gpu_failed = c._compress_one(
+        str(src), "h264", 23, "medium", 1, encoder="libx264"
+    )
+    assert not ok and gpu_failed is False and not err.startswith("GPU encode failed")
+
+
+def test_build_cmd_uses_the_passed_encoder():
+    cmd = _build_compress_cmd("in.mkv", "out.mkv", "h264", 23, "medium", encoder="libx264")
+    assert "libx264" in cmd and "h264_nvenc" not in cmd

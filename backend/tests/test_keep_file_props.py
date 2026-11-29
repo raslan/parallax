@@ -57,7 +57,7 @@ def test_video_compress_keeps_the_original_dates_and_mode(tmp_path, monkeypatch)
             args=["-c:v", "libx264", "-pix_fmt", "yuv420p"],
         )
     )
-    ok, error, final = c._compress_one(src, "h264", 35, "ultrafast", 1, keep_original=False)
+    ok, error, final, _gpu = c._compress_one(src, "h264", 35, "ultrafast", 1, keep_original=False)
     assert ok, error
     _kept(final)
 
@@ -71,7 +71,7 @@ def test_video_toolbox_keeps_the_original_dates_and_mode(tmp_path):
             args=["-c:v", "libx264", "-pix_fmt", "yuv420p"],
         )
     )
-    ok, error, final = tb._toolbox_fix_one(src, {"faststart": True}, 1, keep_original=False)
+    ok, error, final, _gpu = tb._toolbox_fix_one(src, {"faststart": True}, 1, keep_original=False)
     assert ok, error
     _kept(final)
 
