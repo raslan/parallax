@@ -20,10 +20,11 @@ Once a folder is chosen, the scan starts by itself. To add more folders, switch 
 A scan walks the chosen folder and everything under it. For each photo, video and recording it notes:
 
 - the name and where it sits,
-- the size and the date,
+- the size and the file's own date on disk,
 - the width and height of a picture or video,
 - how long a video or recording is,
-- the date a photo was taken, when the file carries one.
+- the date stored inside the file, such as when a photo was taken or a video was uploaded, when the file carries one,
+- when Observatory first saw the file.
 
 It skips hidden files and links to other places. It also ignores Live Photo clips as separate files, because they belong to their picture.
 
@@ -35,11 +36,21 @@ Above the folder on the Library page is a line about the scan. While a scan runs
 
 **Rescan** reads the folder again from top to bottom. It looks at every file's size and date, so it picks up new files and changes, and it only reads the details of files that are new or different.
 
+A rescan also fills in **Added to library** for any file that does not have one yet, such as files scanned before that date existed. They all get the time of that scan, so they sort together, and only files you add from then on come before them.
+
 **A rescan removes what is gone.** A file that is no longer in the folder disappears from Observatory, and a folder disappears when nothing is left in it. This also covers a folder you renamed: the new name appears and the old one goes away.
 
 What you set on something goes when the thing is gone. The favorite of a file that is gone is removed with it, and the name and cover you gave a folder are removed with the folder, so a renamed folder leaves nothing behind in Favorites or under its old name.
 
 A rescan will not do this when it cannot be sure. A folder it cannot read is left alone, and so is a folder that suddenly has nothing in it at all, because that is what an unplugged or unmounted drive looks like. The files and favorites that were in it stay until the folder has something in it again. If you really did empty a folder and want it cleared, delete the empty folder and rescan.
+
+## Refreshing data
+
+A rescan only reads files that are new or different, so it will not notice that Observatory has learned to read something new from the files it already knows. **Refresh data** reads every file again, whether or not it changed, and updates what is stored about it. Find it next to **Rescan** on the settings page, one per library.
+
+It never removes anything. Your favorites, folder names and covers stay exactly as they are, and a file Observatory cannot read this time keeps what it knew before. On a big library it takes about as long as the first scan, and you can keep browsing while it runs. If a scan of that library is already running, you are told so and nothing starts.
+
+Use it after an update that adds new kinds of dates to read, such as the date a video was uploaded. After it finishes, **Content date** is filled in for those files.
 
 ## When the folder is unavailable or has moved
 

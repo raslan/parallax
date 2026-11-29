@@ -21,13 +21,21 @@ The picker at the top left decides which videos you see:
 - **All libraries (flat)** lists every video from every library in one long view.
 - Picking a single library lets you browse it folder by folder, like a file manager. Folders appear as cards at the top, and a trail of links above them takes you back up.
 
-You can sort by name, extension, size, duration, bitrate or the date a file was added, and switch between a grid and a list. In the grid, a slider sets how big the cards are. That size is remembered and is shared by every page that has a grid.
+You can sort by name, extension, size, duration, bitrate or any of the three dates below, and switch between a grid and a list. In the grid, a slider sets how big the cards are. That size is remembered and is shared by every page that has a grid.
 
-The list view adds columns for the date the video was recorded or made, and the date the file was added.
+The list view adds columns for the **Content date** and the **Date modified**.
 
 <Shot id="features/files/list" />
 
-The two dates are not the same thing. **Content date** comes from the information stored inside the file, and falls back to the file's date on disk when there is none. **File added** is the file's date on disk. A video downloaded today can have a content date from years ago.
+Parallax keeps three dates for every file, and they are not the same thing:
+
+- **Content date** comes from the information stored inside the file, such as when a video was uploaded or a photo was taken. When the file carries none, it falls back to the file's date on disk.
+- **Added to library** is when Parallax first saw the file. Sort by it, newest first, to see what you obtained most recently, whatever dates the files carry.
+- **Date modified** is the file's own date on disk.
+
+A video downloaded today can have a content date from years ago.
+
+Dates stored inside a file are read when a library is added. To pick up dates that an older version could not read, remove the library and add it again.
 
 Click a video to play it. If there are subtitle files next to it, a captions button appears and you can choose the language.
 
@@ -43,7 +51,7 @@ Along the top you can:
 - Filter by **status** (all, scanned, or failed to read).
 - Filter by **detections**: all images, ones with detections, exposed only, or no detections. These use the same information as [Content Review](/docs/features/content-review).
 - Search by file name.
-- Sort by name, size, date or width, and flip the order.
+- Sort by name, size, content date, added to library, date modified or width, and flip the order. A photo with no date stored inside it has no content date, so it goes last when you sort by that.
 - Change the size of the thumbnails with the slider.
 - Use **Select** to pick several pictures at once.
 
@@ -58,7 +66,7 @@ A picture with a small **LIVE** badge is an iPhone Live Photo. It has a short vi
 
 Audio files are shown as a list rather than a grid, because there are no pictures to show. Pick a library at the top, and each row shows the file's name, format, length, bitrate, dates and size.
 
-You can sort by file name, size, duration, bitrate or date. Press the play button on a row to listen to it right in the browser.
+You can sort by file name, size, duration, bitrate, content date, added to library or date modified. Press the play button on a row to listen to it right in the browser.
 
 </Tab>
 </Tabs>
