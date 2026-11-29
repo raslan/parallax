@@ -261,7 +261,7 @@
     "src": "tools/identify/tv-match.webp",
     "width": 1184,
     "height": 760,
-    "bytes": 106948,
+    "bytes": 108650,
     "quality": 90
   },
   "tools/identify/preview": {
@@ -272,18 +272,18 @@
     "src": "tools/identify/preview.webp",
     "width": 576,
     "height": 490,
-    "bytes": 73510,
+    "bytes": 79814,
     "quality": 90
   },
   "tools/identify/custom": {
     "id": "tools/identify/custom",
     "kind": "still",
-    "alt": "Identify in Custom mode: a folder of videos ordered into one season by upload date, with cleaned-up titles and sort options for name, added date and upload date.",
+    "alt": "Identify in Custom mode with folders treated as seasons: each season heading has a drag handle and a number box, one set to Season 02, above its episodes ordered with cleaned-up titles.",
     "route": "/identify",
     "src": "tools/identify/custom.webp",
     "width": 1184,
-    "height": 700,
-    "bytes": 96418,
+    "height": 760,
+    "bytes": 102690,
     "quality": 90
   },
   "tools/subtitles/scan": {

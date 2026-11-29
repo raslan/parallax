@@ -48,20 +48,24 @@ export default [
     id: "tools/identify/custom",
     kind: "still",
     route: "/identify",
-    alt: "Identify in Custom mode: a folder of videos ordered into one season by upload date, with cleaned-up titles and sort options for name, added date and upload date.",
+    alt: "Identify in Custom mode with folders treated as seasons: each season heading has a drag handle and a number box, one set to Season 02, above its episodes ordered with cleaned-up titles.",
     waitFor: [/Identify & Rename/],
     setup: async (page) => {
       // Pick the mode first: in TV mode a search dialog opens as soon as a folder is chosen.
       await page.getByRole("button", { name: "Custom", exact: true }).click();
-      await pickFolder(page, "identify-incoming", "Backyard Astronomy");
+      await pickFolder(page, "identify-incoming", "Backyard Astronomy, Seasoned", "Observing");
       await page
         .getByText(/Generic titles/)
         .first()
         .waitFor({ timeout: 20000 });
-      await page.getByRole("button", { name: "Upload date" }).click();
-      await page.waitForTimeout(2500);
+      await page.getByRole("checkbox", { name: /Folders are seasons/ }).click();
+      await page
+        .getByText(/Drag a season heading/)
+        .first()
+        .waitFor({ timeout: 20000 });
+      await page.waitForTimeout(1000);
     },
-    crop: { rect: { x: 240, y: 80, width: 1184, height: 700 } },
+    crop: { rect: { x: 240, y: 80, width: 1184, height: 760 } },
     budgetKB: 220,
   },
   {
