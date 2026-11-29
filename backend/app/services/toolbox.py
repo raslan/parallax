@@ -1,4 +1,5 @@
 import concurrent.futures as _cf
+import json
 import os
 import queue as _queue
 import re
@@ -21,8 +22,9 @@ from app.services.common import (
     temp_sibling_path,
 )
 from app.services.compressor import _NEEDS_REMUX, _cleanup, _read_and_remove, _rescan_after_job
-from app.services.encoder import encoder_for_codec, family_for_encoder
+from app.services.encoder import codec_for_source, encoder_for_codec, family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
+from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed, software_encoder
 
 _HEVC_ENCODERS = {"libx265", "hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_vaapi"}
 
@@ -54,6 +56,7 @@ def _build_toolbox_cmd(
     copy_seek_start: float | None = None,  # actual keyframe-snapped seek point, copy-mode only
     rebase_pts: bool = False,  # matroska-family output needs pts rezeroed after a trimmed reencode
     gpu: GPUDevice | None = None,
+    encoder: str | None = None,  # resolved by the caller; falls back to the source's tier
 ) -> list[str]:
     needs_video_reencode = rotate_deg is not None or force_video_reencode
     needs_audio_reencode = audio_channel is not None or normalize or rebase_pts
@@ -62,7 +65,7 @@ def _build_toolbox_cmd(
     reencode_encoder: str | None = None
     hwaccel_args: list[str] = []
     if needs_video_reencode:
-        reencode_encoder = encoder_for_codec(source_codec)
+        reencode_encoder = encoder or encoder_for_codec(source_codec)
         nvenc = reencode_encoder in ("h264_nvenc", "hevc_nvenc")
         vaapi = reencode_encoder in ("h264_vaapi", "hevc_vaapi")
         if nvenc:
@@ -256,16 +259,20 @@ def _toolbox_fix_one(
     note_cb: Callable[[str], None] | None = None,
     keep_original: bool = True,
     gpu_pools: dict[str, GpuPool] | None = None,
-) -> tuple[bool, str | None, str | None]:
+    force_cpu: bool = False,
+) -> tuple[bool, str | None, str | None, bool]:
     """Apply the configured fix(es) to one file in-place.
 
-    Returns (success, error_msg, final_path). final_path is the file's path after
-    the fix — usually unchanged, but differs from the input path when a forced
-    video reencode required remuxing out of a container that can't hold the
-    chosen encoder (e.g. .webm -> .mkv). None when the fix failed.
+    Returns (success, error_msg, final_path, gpu_failed). final_path is the file's path after
+    the fix — usually unchanged, but differs from the input path when a forced video reencode
+    required remuxing out of a container that can't hold the chosen encoder (e.g. .webm ->
+    .mkv). None when the fix failed.
+
+    `gpu_failed` is True only when a hardware encoder was in use, the run failed, and it was
+    not a cancel; a fix set that never re-encodes video can never set it.
     """
     if should_cancel(job_id):
-        return False, "Cancelled", None
+        return False, "Cancelled", None, False
     src = file_path
     base, ext = os.path.splitext(src)
 
@@ -297,13 +304,13 @@ def _toolbox_fix_one(
     if (trim_start > 0 or trim_end > 0) and (
         duration <= 0 or duration - trim_start - trim_end < 1.0
     ):
-        return False, "Could not determine file duration or trim exceeds duration", None
+        return False, "Could not determine file duration or trim exceeds duration", None, False
 
     force_video_reencode = False
     nearest_kf: float | None = None
     if trim_start > 0:
         if should_cancel(job_id):
-            return False, "Cancelled", None
+            return False, "Cancelled", None, False
         nearest_kf = _nearest_keyframe_at_or_before(src, trim_start)
         if nearest_kf is None or (trim_start - nearest_kf) > _TRIM_KEYFRAME_TOLERANCE:
             force_video_reencode = True
@@ -336,7 +343,7 @@ def _toolbox_fix_one(
         audio_channel = _resolve_audio_channel(src, audio_setting)
     except Exception:
         if audio_setting == "auto":
-            return False, "Could not detect louder audio channel", None
+            return False, "Could not detect louder audio channel", None, False
         audio_channel = None
 
     if audio_channel == "right":
@@ -364,7 +371,7 @@ def _toolbox_fix_one(
         except Exception:
             pass
         if channel_count < 2:
-            return False, "Source has no right channel — file is mono", None
+            return False, "Source has no right channel — file is mono", None, False
 
     source_codec = None
     if settings.get("rotate_deg") is not None or force_video_reencode:
@@ -393,12 +400,19 @@ def _toolbox_fix_one(
 
     gpu = None
     pool = None
-    if needs_video_reencode and gpu_pools:
-        reencode_encoder = encoder_for_codec(source_codec)
-        family = family_for_encoder(reencode_encoder)
-        pool = gpu_pools.get(family)
-        if pool:
-            gpu = pool.acquire_any()
+    reencode_encoder = None
+    hw = False
+    if needs_video_reencode:
+        reencode_encoder = (
+            software_encoder(codec_for_source(source_codec))
+            if force_cpu
+            else encoder_for_codec(source_codec)
+        )
+        hw = family_for_encoder(reencode_encoder) != "software"
+        if gpu_pools:
+            pool = gpu_pools.get(family_for_encoder(reencode_encoder))
+            if pool:
+                gpu = pool.acquire_any()
 
     cmd = _build_toolbox_cmd(
         src,
@@ -416,6 +430,7 @@ def _toolbox_fix_one(
         copy_seek_start=nearest_kf,
         rebase_pts=rebase_pts,
         gpu=gpu,
+        encoder=reencode_encoder,
     )
 
     proc = None
@@ -433,7 +448,7 @@ def _toolbox_fix_one(
                 _cleanup(err_path)
                 if gpu is not None and pool:
                     pool.release(gpu)
-                return False, "Cancelled", None
+                return False, "Cancelled", None, False
 
             line = line.strip()
             if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
@@ -471,6 +486,7 @@ def _toolbox_fix_one(
                     copy_seek_start=nearest_kf,
                     rebase_pts=rebase_pts,
                     gpu=retry_gpu,
+                    encoder=reencode_encoder,
                 )
                 retry_err_fd, retry_err_path = tempfile.mkstemp(suffix=".log", prefix="toolbox_")
                 retry_proc = subprocess.Popen(
@@ -492,24 +508,18 @@ def _toolbox_fix_one(
                 if retry_proc.returncode != 0:
                     retry_stderr = _read_and_remove(retry_err_path)
                     _cleanup(tmp)
-                    return (
-                        False,
-                        (
-                            retry_stderr[-512:]
-                            if retry_stderr
-                            else f"ffmpeg exit {retry_proc.returncode}"
-                        ),
-                        None,
+                    message = (
+                        retry_stderr[-512:]
+                        if retry_stderr
+                        else f"ffmpeg exit {retry_proc.returncode}"
                     )
+                    return (False, gpu_failure_message(message) if hw else message, None, hw)
                 _cleanup(retry_err_path)
             else:
                 if gpu is not None and pool:
                     pool.release(gpu)
-                return (
-                    False,
-                    (stderr_text[-512:] if stderr_text else f"ffmpeg exit {proc.returncode}"),
-                    None,
-                )
+                message = stderr_text[-512:] if stderr_text else f"ffmpeg exit {proc.returncode}"
+                return (False, gpu_failure_message(message) if hw else message, None, hw)
         else:
             _cleanup(err_path)
             if gpu is not None and pool:
@@ -524,7 +534,7 @@ def _toolbox_fix_one(
             os.remove(src)
 
         shutil.move(tmp, dst)
-        return True, None, dst
+        return True, None, dst, False
 
     except Exception as e:
         if err_fd != -1:
@@ -542,7 +552,7 @@ def _toolbox_fix_one(
             pool.release(gpu)
         _cleanup(tmp)
         _cleanup(err_path)
-        return False, str(e), None
+        return False, str(e), None, False
 
 
 def run_toolbox_job(
@@ -576,6 +586,7 @@ def run_toolbox_job(
         completed = 0
         failed = 0
         was_cancelled = False
+        gpu_failed_paths: list[str] = []
 
         arm_cancel(job_id)
 
@@ -600,7 +611,7 @@ def run_toolbox_job(
         def do_one(path: str) -> tuple[str, bool, str | None]:
             fname = os.path.basename(path)
             log_q.put(("info", f"Fixing: {fname}"))
-            ok, err, final_path = _toolbox_fix_one(
+            ok, err, final_path, gpu_failed = _toolbox_fix_one(
                 path,
                 settings,
                 job_id,
@@ -608,9 +619,12 @@ def run_toolbox_job(
                 note_cb=lambda msg: log_q.put(("info", msg)),
                 keep_original=keep_original,
                 gpu_pools=gpu_pools,
+                force_cpu=bool(settings.get("force_cpu")),
             )
             with fracs_lock:
                 fracs.pop(path, None)
+                if gpu_failed:
+                    gpu_failed_paths.append(path)
             if ok:
                 _rescan_after_job(path, final_path)
             return path, ok, err
@@ -668,6 +682,10 @@ def run_toolbox_job(
                 log(db, job_id, msg, level)
             except _queue.Empty:
                 break
+
+        job.settings = json.dumps(
+            mark_gpu_failed(json.loads(job.settings or "{}"), gpu_failed_paths)
+        )
 
         if was_cancelled:
             job.status = JobStatus.CANCELLED
