@@ -21,6 +21,7 @@ from app.services.common import (
     library_scan_active,
     should_cancel,
 )
+from app.services.date_reader import CONTAINER_CREATION_TAGS, collect, content_date
 from app.services.thumbnail_common import (
     THUMBNAIL_GEN_LIMIT,
     VIDEO_THUMB_SEMAPHORE,
@@ -64,7 +65,7 @@ def probe_file(path: str) -> dict:
                 "-show_entries",
                 "stream=index,codec_name,codec_type,duration,bit_rate,width,height,"
                 "r_frame_rate,sample_rate,channels,channel_layout"
-                ":stream_tags=language,title,BPS,mimetype"
+                ":stream_tags=language,title,BPS,mimetype,creation_time,date,encoded_date"
                 ":stream_disposition=default,forced,attached_pic",
                 "-show_entries",
                 "format=size,duration,bit_rate,tags,format_name",
@@ -424,22 +425,17 @@ def probe_metadata(path: str) -> dict:
                 # "N/A" or other junk: no frame rate, not a failed probe of the whole file.
                 result["file_fps"] = None
 
-    creation_time_str = (
-        data.get("format", {}).get("tags", {}).get("creation_time") if data else None
-    )
+    # Every creation-type tag on the container and its streams; the oldest valid one is the
+    # content date (junk like zeroed MP4 dates is ignored), else the file's mtime.
+    tag_sets = [data.get("format", {}).get("tags")] if data else []
+    tag_sets += [s.get("tags") for s in data.get("streams", [])] if data else []
+    found = [v for tags in tag_sets for v in collect(tags, CONTAINER_CREATION_TAGS)]
     # Raises OSError if the file vanished mid-probe — deliberately: Organize reads that as "no
     # details" and the scan / watcher isolate it per file (one bad file costs only itself).
     file_mtime = os.path.getmtime(path)
-    file_date = file_mtime
-    if creation_time_str:
-        try:
-            dt = datetime.fromisoformat(creation_time_str.replace("Z", "+00:00"))
-            file_date = dt.timestamp()
-        except (ValueError, TypeError):
-            pass
 
     result["file_mtime"] = file_mtime
-    result["file_date"] = file_date
+    result["file_date"] = content_date(found) or file_mtime
     return result
 
 

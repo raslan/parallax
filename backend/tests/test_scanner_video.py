@@ -5,6 +5,7 @@ only the ffprobe / ffmpeg subprocesses are faked."""
 import json
 import os
 import subprocess
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -245,6 +246,35 @@ def test_probe_metadata_with_no_video_stream(probes, tmp_path):
     assert meta["codec_name"] is None and meta["file_width"] is None
 
 
+def _utc(*args) -> float:
+    return datetime(*args, tzinfo=UTC).timestamp()
+
+
+def test_probe_metadata_reads_a_downloader_style_date_tag(probes, tmp_path):
+    p = _touch(tmp_path / "a.webm")
+    probes[p] = video_probe(tags={"DATE": "20190304"})
+    assert scanner.probe_metadata(p)["file_date"] == _utc(2019, 3, 4, 12)
+
+
+def test_probe_metadata_takes_the_oldest_of_several_date_tags(probes, tmp_path):
+    p = _touch(tmp_path / "a.mp4")
+    probes[p] = video_probe(creation_time="2018-01-02T00:00:00Z", tags={"date": "20190304"})
+    assert scanner.probe_metadata(p)["file_date"] == _utc(2018, 1, 2)
+
+
+def test_probe_metadata_ignores_a_zeroed_creation_time(probes, tmp_path):
+    p = _touch(tmp_path / "a.mp4")
+    probes[p] = video_probe(creation_time="0000-00-00T00:00:00.000000Z")
+    meta = scanner.probe_metadata(p)
+    assert meta["file_date"] == meta["file_mtime"] == os.path.getmtime(p)
+
+
+def test_probe_metadata_reads_a_date_tag_on_the_stream(probes, tmp_path):
+    p = _touch(tmp_path / "a.mp4")
+    probes[p] = video_probe(stream_tags={"creation_time": "2017-05-06T07:08:09Z"})
+    assert scanner.probe_metadata(p)["file_date"] == _utc(2017, 5, 6, 7, 8, 9)
+
+
 def test_a_failed_probe_still_reports_size_and_dates(probes, tmp_path):
     p = _touch(tmp_path / "broken.mp4", b"12345")
 
@@ -271,7 +301,7 @@ def test_content_date_comes_from_creation_time_when_it_is_real(probes, tmp_path)
     assert meta["file_mtime"] != meta["file_date"]
 
 
-@pytest.mark.parametrize("tag", [None, "not a date", "2019"])
+@pytest.mark.parametrize("tag", [None, "not a date", "2019-13-45"])
 def test_a_missing_or_unparsable_creation_time_falls_back_to_the_modified_time(
     probes, tmp_path, tag
 ):
