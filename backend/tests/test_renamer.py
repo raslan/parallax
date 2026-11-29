@@ -83,6 +83,48 @@ def test_compute_ops_no_target_dir_renames_in_place(tmp_path):
     assert folder_ops[0]["new_path"] == str(tmp_path / "The Matrix (1999)")
 
 
+def test_compute_ops_tv_folder_and_files_carry_the_year(tmp_path):
+    from app.services.renamer import compute_ops
+
+    src = tmp_path / "bad.name"
+    src.mkdir()
+    ep = src / "ep1.mkv"
+    ep.touch()
+
+    file_ops, folder_ops = compute_ops(
+        str(src),
+        "tv",
+        {"title": "The Office", "year": 2005},
+        [{"file_path": str(ep), "season_number": 1, "episode_number": 1, "episode_name": "Pilot"}],
+    )
+
+    assert folder_ops[0]["new_path"] == str(tmp_path / "The Office (2005)")
+    assert file_ops[0]["new_path"] == str(
+        tmp_path / "bad.name" / "Season 01" / "The Office (2005) - S01E01 - Pilot.mkv"
+    )
+
+
+def test_compute_ops_tv_without_a_year_keeps_the_plain_name(tmp_path):
+    from app.services.renamer import compute_ops
+
+    src = tmp_path / "bad.name"
+    src.mkdir()
+    ep = src / "ep1.mkv"
+    ep.touch()
+
+    file_ops, folder_ops = compute_ops(
+        str(src),
+        "tv",
+        {"title": "Show", "year": None},
+        [{"file_path": str(ep), "season_number": 1, "episode_number": 1, "episode_name": "One"}],
+    )
+
+    assert folder_ops[0]["new_path"] == str(tmp_path / "Show")
+    assert file_ops[0]["new_path"] == str(
+        tmp_path / "bad.name" / "Season 01" / "Show - S01E01 - One.mkv"
+    )
+
+
 def test_list_files_route_includes_file_guesses(tmp_path, client):
     show_dir = tmp_path / "The Wire"
     show_dir.mkdir()

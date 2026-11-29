@@ -24,8 +24,16 @@ def movie_folder_name(title: str, year: int | None) -> str:
     return f"{safe_name(title)}{suffix}"
 
 
-def tv_file_name(show: str, season: int, episode: int, ep_title: str, ext: str) -> str:
-    return f"{safe_name(show)} - S{season:02d}E{episode:02d} - {safe_name(ep_title)}{ext}"
+def tv_folder_name(title: str, year: int | None) -> str:
+    suffix = f" ({year})" if year else ""
+    return f"{safe_name(title)}{suffix}"
+
+
+def tv_file_name(
+    show: str, year: int | None, season: int, episode: int, ep_title: str, ext: str
+) -> str:
+    suffix = f" ({year})" if year else ""
+    return f"{safe_name(show)}{suffix} - S{season:02d}E{episode:02d} - {safe_name(ep_title)}{ext}"
 
 
 def tv_season_folder_name(season: int) -> str:
@@ -195,12 +203,14 @@ def compute_ops(
                 continue
             ext = os.path.splitext(fp)[1].lower()
             season_dir = os.path.join(abs_folder, tv_season_folder_name(season))
-            new_path = os.path.join(season_dir, tv_file_name(title, season, ep_num, ep_name, ext))
+            new_path = os.path.join(
+                season_dir, tv_file_name(title, year, season, ep_num, ep_name, ext)
+            )
             if os.path.abspath(fp) != os.path.abspath(new_path):
                 file_ops.append({"old_path": fp, "new_path": new_path})
             file_ops.extend(_subtitle_ops(fp, new_path))
 
-        new_folder = os.path.join(dest_parent, safe_name(title))
+        new_folder = os.path.join(dest_parent, tv_folder_name(title, year))
         if abs_folder != os.path.abspath(new_folder):
             folder_ops.append({"old_path": folder_path, "new_path": new_folder})
 
