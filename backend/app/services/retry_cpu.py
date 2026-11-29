@@ -9,6 +9,13 @@ copy. `splice.py` re-exports them, so existing imports keep working.
 """
 
 import json
+import os
+from collections.abc import Callable
+
+from fastapi import HTTPException
+
+from app.models.file import File
+from app.models.job import Job, JobStatus, JobType
 
 GPU_FAILED_PREFIX = "GPU encode failed"  # job.error marker the UI/retry route key off
 
@@ -58,3 +65,115 @@ def gpu_failed_paths(settings: str | dict | None) -> list[str]:
     if not isinstance(paths, list):
         return []
     return [p for p in paths if isinstance(p, str) and p]
+
+
+# --- retrying ---------------------------------------------------------------
+
+RETRYABLE_TYPES: tuple[str, ...] = (
+    JobType.COMPRESS,
+    JobType.TOOLBOX_FIX,
+    JobType.SPLICE_MERGE,
+)
+
+
+def retryable(job: Job) -> bool:
+    """A job can offer Retry with CPU when it is a retryable type that recorded at least one
+    GPU-failed file, or a failed Splice merge whose error carries the marker."""
+    if job.type not in RETRYABLE_TYPES:
+        return False
+    if gpu_failed_paths(job.settings):
+        return True
+    return job.status == JobStatus.FAILED and (job.error or "").startswith(GPU_FAILED_PREFIX)
+
+
+def _settings(job: Job) -> dict:
+    try:
+        parsed = json.loads(job.settings or "{}")
+    except (ValueError, TypeError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def restart_job(job: Job, new_job_id: int, paths: list[str]) -> tuple[Callable, tuple]:
+    """The runner and positional arguments that re-run `job` on the software encoder."""
+    from app.services.compressor import RESOLUTION_PRESETS, AudioOptions, run_compress_job
+    from app.services.splice import run_splice_job
+    from app.services.toolbox import run_toolbox_job
+
+    s = _settings(job)
+    if job.type == JobType.COMPRESS:
+        preset = s.get("max_resolution")
+        audio = AudioOptions(
+            s.get("audio_mode", "auto"),
+            s.get("audio_quality", "medium"),
+            s.get("audio_stereo", False),
+        )
+        return run_compress_job, (
+            new_job_id,
+            paths,
+            s.get("codec", "hevc"),
+            s.get("crf", 28),
+            s.get("speed", "medium"),
+            s.get("keep_original", True),
+            RESOLUTION_PRESETS.get(preset) if preset else None,
+            audio,
+        )
+    if job.type == JobType.TOOLBOX_FIX:
+        settings = {k: v for k, v in s.items() if k not in ("gpu_failed", "force_cpu", "retry_of")}
+        return run_toolbox_job, (new_job_id, paths, settings, s.get("keep_original", True))
+    settings = {**s, "force_cpu": True}
+    settings.pop("gpu_failed", None)
+    return run_splice_job, (new_job_id, s.get("file_ids", []), paths, settings)
+
+
+def plan_retry(db, job_id: int) -> tuple[int, Callable, tuple]:
+    """Everything `POST /jobs/{job_id}/retry-cpu` decides, minus the enqueue.
+
+    Returns `(new_job_id, runner, args)`. Raises HTTPException for every refusal.
+    """
+    old = db.get(Job, job_id)
+    if old is None:
+        raise HTTPException(404, "Job not found")
+    if not retryable(old):
+        raise HTTPException(409, "Only a job that failed on the GPU can be retried on CPU")
+
+    if old.type == JobType.SPLICE_MERGE:
+        file_ids = _settings(old).get("file_ids") or []
+        rows = [db.get(File, fid) for fid in file_ids]
+        if not file_ids or any(r is None or not os.path.exists(r.path) for r in rows):
+            raise HTTPException(409, "A source file is no longer available")
+        paths = [r.path for r in rows]
+    else:
+        paths = gpu_failed_paths(old.settings)
+        if not paths:
+            raise HTTPException(409, "Only a job that failed on the GPU can be retried on CPU")
+        for p in paths:
+            row = db.query(File).filter(File.path == p).first()
+            if row is None or not os.path.exists(p):
+                raise HTTPException(409, "A file to retry is no longer available")
+
+    active = (
+        db.query(Job)
+        .filter(
+            Job.type == old.type,
+            Job.status.in_([JobStatus.PENDING, JobStatus.RUNNING]),
+        )
+        .all()
+    )
+    for j in active:
+        if _settings(j).get("retry_of") == old.id:
+            raise HTTPException(409, "A CPU retry of this job is already queued or running")
+
+    new = Job(
+        type=old.type,
+        status=JobStatus.PENDING,
+        library_id=old.library_id,
+        settings=json.dumps({**_settings(old), "force_cpu": True, "retry_of": old.id}),
+        total_files=len(paths),
+    )
+    db.add(new)
+    db.commit()
+    db.refresh(new)
+    new_id = new.id
+    fn, args = restart_job(old, new_id, paths)
+    return new_id, fn, args
