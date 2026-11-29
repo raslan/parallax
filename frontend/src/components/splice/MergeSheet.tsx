@@ -128,7 +128,9 @@ export function MergeSheet({
           >
             <ToggleGroupItem value="name">Name</ToggleGroupItem>
             <ToggleGroupItem value="duration">Duration</ToggleGroupItem>
-            <ToggleGroupItem value="date">Date</ToggleGroupItem>
+            <ToggleGroupItem value="date">Content date</ToggleGroupItem>
+            <ToggleGroupItem value="added">Added to library</ToggleGroupItem>
+            <ToggleGroupItem value="modified">Date modified</ToggleGroupItem>
           </ToggleGroup>
           <Button size="sm" variant="outline" onClick={onReverse}>
             <ArrowUpDown className="mr-1 h-3.5 w-3.5" />

@@ -148,3 +148,21 @@ describe("MergeSheet", () => {
     expect(onForceCpuChange).toHaveBeenCalledWith(true);
   });
 });
+
+describe("MergeSheet order buttons", () => {
+  it("offers the three dates for what they mean, and no bare Date", () => {
+    render(<MergeSheet {...base} preflight={pre({})} />);
+    for (const name of ["Content date", "Added to library", "Date modified"]) {
+      expect(screen.getByRole("radio", { name })).toBeTruthy();
+    }
+    expect(screen.queryByRole("radio", { name: "Date" })).toBeNull();
+  });
+
+  it("reports each date as the order picked", () => {
+    const onSort = vi.fn();
+    render(<MergeSheet {...base} onSort={onSort} preflight={pre({})} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Added to library" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Date modified" }));
+    expect(onSort.mock.calls.map((c) => c[0])).toEqual(["added", "modified"]);
+  });
+});
