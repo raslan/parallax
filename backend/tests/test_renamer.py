@@ -125,6 +125,57 @@ def test_compute_ops_tv_without_a_year_keeps_the_plain_name(tmp_path):
     )
 
 
+def test_compute_ops_season_zero_is_not_coerced_to_one(tmp_path):
+    from app.services.renamer import compute_ops
+
+    src = tmp_path / "bad.name"
+    src.mkdir()
+    ep = src / "special.mkv"
+    ep.touch()
+
+    file_ops, _ = compute_ops(
+        str(src),
+        "tv",
+        {"title": "Show", "year": None},
+        [
+            {
+                "file_path": str(ep),
+                "season_number": 0,
+                "episode_number": 1,
+                "episode_name": "Blooper",
+            }
+        ],
+    )
+
+    assert file_ops[0]["new_path"] == str(
+        tmp_path / "bad.name" / "Season 00" / "Show - S00E01 - Blooper.mkv"
+    )
+
+
+def test_preview_season_zero_reaches_nfo_and_artwork(tmp_path, client):
+    src = tmp_path / "bad.name"
+    src.mkdir()
+    ep = src / "special.mkv"
+    ep.touch()
+
+    resp = client.post(
+        "/api/identify/preview",
+        json={
+            "folder_path": str(src),
+            "type": "tv",
+            "title": "Show",
+            "mappings": [{"file_path": str(ep), "season_number": 0, "episode_number": 1}],
+            "write_nfo": True,
+        },
+    )
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["artwork"]["season"] == 0
+    season_nfo = next(o for o in data["nfo_ops"] if o["path"].endswith("S00E01 - Episode 1.nfo"))
+    assert "<season>0</season>" in season_nfo["content"]
+
+
 def test_list_files_route_includes_file_guesses(tmp_path, client):
     show_dir = tmp_path / "The Wire"
     show_dir.mkdir()

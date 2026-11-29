@@ -285,7 +285,7 @@ def _build_artwork_spec(
         source_video=final_video_path(first.file_path),
         show_folder=show_folder,
         title=body.title,
-        season=first.season_number or 1,
+        season=1 if first.season_number is None else first.season_number,
     )
 
 
@@ -312,7 +312,7 @@ def _build_nfo_ops(
                 content=nfo.build_episode_nfo(
                     title=m.episode_name or f"Episode {m.episode_number}",
                     show_title=body.title,
-                    season=m.season_number or 1,
+                    season=1 if m.season_number is None else m.season_number,
                     episode=m.episode_number,
                     aired=aired,
                     plot=plot,

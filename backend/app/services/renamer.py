@@ -191,7 +191,8 @@ def compute_ops(
             fp = m.get("file_path", "")
             ep_num = m.get("episode_number")
             ep_name = m.get("episode_name") or f"Episode {ep_num}"
-            season = m.get("season_number") or 1
+            season = m.get("season_number")
+            season = 1 if season is None else season
             if not fp:
                 continue
             if ep_num is None:
