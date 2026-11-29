@@ -288,6 +288,8 @@ _BROWSE_SORT_KEYS = {
     "duration": lambda f: f.duration or 0,
     "video_bitrate": lambda f: f.video_bitrate or 0,
     "created_at": lambda f: f.created_at or "",
+    "file_date": lambda f: f.file_date or 0,
+    "file_mtime": lambda f: f.file_mtime or 0,
 }
 
 
