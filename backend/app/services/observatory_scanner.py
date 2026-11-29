@@ -56,6 +56,10 @@ class EntryRecord:
     taken_at: float | None = None
     missing: bool = False
     disk_rel: str | None = None  # raw on-disk relative path, only when it differs from rel_path
+    # The probe read the file. Then every metadata field below is the truth, even a null one (a
+    # file that lost its date tag has no date any more); a failed probe says nothing, so the row
+    # keeps what an earlier scan learned.
+    probed: bool = False
 
 
 @dataclass
@@ -219,6 +223,7 @@ def _record(item: _Item) -> EntryRecord:
         return rec
     for key, value in fields.items():
         setattr(rec, key, value)
+    rec.probed = bool(fields)  # an empty dict is a probe that failed without raising
     return rec
 
 
@@ -236,9 +241,9 @@ def _apply(row: ObsEntry, rec: EntryRecord) -> None:
     row.name_key = name_key(rec.name)
     row.size, row.mtime, row.missing = rec.size, rec.mtime, False
     row.disk_rel = rec.disk_rel
-    for key in _META_FIELDS:  # a failed re-probe keeps what an earlier scan learned
+    for key in _META_FIELDS:
         value = getattr(rec, key)
-        if value is not None:
+        if rec.probed or value is not None:  # a failed re-probe keeps what was learned before
             setattr(row, key, value)
 
 
@@ -284,6 +289,8 @@ def scan_root(
         return ScanResult(status="unavailable")
 
     result = ScanResult(skipped=walk.skipped, total=len(walk.items))
+    # Rows with no added time are stamped with this, so files found later in the scan sort above.
+    scan_started = time.time()
     todo = [
         i
         for i in walk.items
@@ -323,11 +330,12 @@ def scan_root(
             on_progress(done, len(todo), batch[-1].rel)
 
     # A row from before `added_at` existed has no "first seen" time; this scan is the first
-    # that can say when it saw it, so every scan (changed files or not) stamps those rows.
+    # that can say when it saw it, so every scan (changed files or not) stamps those rows. They
+    # get the moment the scan began, not now: files this very scan inserted came after them.
     db.execute(
         update(ObsEntry)
         .where(ObsEntry.root_id == root_id, ObsEntry.added_at.is_(None))
-        .values(added_at=time.time())
+        .values(added_at=scan_started)
     )
     db.commit()
 

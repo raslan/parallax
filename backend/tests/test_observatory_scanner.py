@@ -1151,3 +1151,43 @@ def test_a_refresh_job_logs_what_it_is_and_completes(job_env, obs_db, tmp_path, 
     finally:
         s.close()
     assert any(m.startswith("Refreshing data") for m in messages)
+
+
+def test_refresh_clears_a_date_the_new_reader_no_longer_finds(obs_db, tmp_path, probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.webm")
+    probes[v] = video_probe(tags={"DATE": "20190304"})
+    _scan(root, obs_db, NEVER)
+    assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
+
+    probes[v] = video_probe()  # a good probe that finds no date this time
+    _refresh(root, obs_db)
+
+    assert _rows(obs_db)["clip.webm"].taken_at is None
+
+
+def test_a_changed_file_that_lost_its_date_tag_loses_its_content_date(obs_db, tmp_path, probes):
+    root = str(tmp_path)
+    v = _write(root, "clip.webm")
+    probes[v] = video_probe(tags={"DATE": "20190304"})
+    _scan(root, obs_db, NEVER)
+
+    probes[v] = video_probe()
+    os.utime(v, (1_700_000_000, 1_700_000_000))  # the file changed on disk
+    _scan(root, obs_db, NEVER)
+
+    assert _rows(obs_db)["clip.webm"].taken_at is None
+
+
+def test_files_found_by_the_scan_that_stamps_old_rows_sort_above_those_rows(obs_db, tmp_path):
+    root = str(tmp_path)
+    _jpeg(root, "old.jpg")
+    _scan(root, obs_db, NEVER)
+    obs_db.query(ObsEntry).filter_by(rel_path="old.jpg").update({"added_at": None})
+    obs_db.commit()
+
+    _jpeg(root, "new.jpg")  # obtained after the upgrade, found by the same scan
+    _scan(root, obs_db, NEVER)
+
+    rows = _rows(obs_db)
+    assert rows["new.jpg"].added_at > rows["old.jpg"].added_at
