@@ -83,7 +83,7 @@ def read_exif(img: Image.Image) -> ExifFields:
         modified += _XMP_MODIFIED.findall(packet)
         creation.append(img.info.get("Creation Time"))
         creation += _iptc_date(img)
-    except (AttributeError, ValueError, KeyError, TypeError, struct.error, OSError):
-        pass
+    except (SyntaxError, AttributeError, ValueError, KeyError, TypeError, struct.error, OSError):
+        pass  # Pillow raises SyntaxError for a malformed IPTC block; the dates found so far stay
     fields.date = content_date(creation, modified)
     return fields

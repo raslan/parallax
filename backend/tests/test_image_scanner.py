@@ -221,3 +221,29 @@ def test_iptc_date_created_is_read(tmp_path):
     with open(path, "wb") as fh:
         fh.write(data[:2] + app13 + data[2:])
     assert _date_of(path) == _utc(2019, 3, 4, 12)
+
+
+def test_a_malformed_iptc_block_never_stops_the_other_dates_being_read(tmp_path):
+    path = _jpeg(tmp_path, exif=_exif(exif_ifd={0x9003: "2019:03:04 05:06:07"}))
+    record = b"\x1c\x02\x37\xff\xff" + b"20190304"  # a dataset whose length runs past the block
+    irb = b"8BIM\x04\x04\x00\x00" + len(record).to_bytes(4, "big") + record
+    segment = b"Photoshop 3.0\x00" + irb
+    app13 = b"\xff\xed" + (len(segment) + 2).to_bytes(2, "big") + segment
+    with open(path, "rb") as fh:
+        data = fh.read()
+    with open(path, "wb") as fh:
+        fh.write(data[:2] + app13 + data[2:])
+    assert _date_of(path) == _utc(2019, 3, 4, 5, 6, 7)
+
+
+def test_a_garbage_iptc_resource_does_not_fail_the_whole_read(tmp_path):
+    path = _jpeg(tmp_path)
+    record = b"not an iptc block at all"
+    irb = b"8BIM\x04\x04\x00\x00" + len(record).to_bytes(4, "big") + record
+    segment = b"Photoshop 3.0\x00" + irb
+    app13 = b"\xff\xed" + (len(segment) + 2).to_bytes(2, "big") + segment
+    with open(path, "rb") as fh:
+        data = fh.read()
+    with open(path, "wb") as fh:
+        fh.write(data[:2] + app13 + data[2:])
+    assert _date_of(path) is None
