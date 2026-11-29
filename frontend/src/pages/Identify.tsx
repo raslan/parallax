@@ -74,6 +74,7 @@ export function Identify() {
   const [nfoOps, setNfoOps] = useState<NfoOp[]>([]);
   const [imagePaths, setImagePaths] = useState<string[]>([]);
   const [artwork, setArtwork] = useState<ArtworkSpec | null>(null);
+  const [unplacedSubtitles, setUnplacedSubtitles] = useState<string[]>([]);
   const [applyResult, setApplyResult] = useState<ApplyResult | null>(null);
 
   const [picking, setPicking] = useState(false);
@@ -286,6 +287,7 @@ export function Identify() {
     setPreviewOpen(true);
     setApplyResult(null);
     setPreviewError("");
+    setUnplacedSubtitles([]);
     setLoadingPreview(true);
     try {
       let mappings: FileMapping[];
@@ -342,6 +344,7 @@ export function Identify() {
       setNfoOps(res.nfo_ops);
       setImagePaths(res.image_paths);
       setArtwork(res.artwork);
+      setUnplacedSubtitles(res.unplaced_subtitles);
     } catch (e: unknown) {
       setPreviewError(e instanceof Error ? e.message : "Preview failed");
     } finally {
@@ -412,6 +415,7 @@ export function Identify() {
     setNfoOps([]);
     setImagePaths([]);
     setArtwork(null);
+    setUnplacedSubtitles([]);
     setApplyResult(null);
     setPreviewOpen(false);
     setSearchOpen(false);
@@ -621,6 +625,7 @@ export function Identify() {
         folderOps={folderOps}
         nfoOps={nfoOps}
         imagePaths={imagePaths}
+        unplacedSubtitles={unplacedSubtitles}
         loadingApply={loadingApply}
         onApply={doApply}
         result={applyResult}

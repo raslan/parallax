@@ -46,6 +46,7 @@ export interface PreviewResponse {
   nfo_ops: NfoOp[];
   image_paths: string[];
   artwork: ArtworkSpec | null;
+  unplaced_subtitles: string[];
 }
 
 export interface ApplyResponse {
