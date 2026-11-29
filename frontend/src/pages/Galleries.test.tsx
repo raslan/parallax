@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -47,6 +47,11 @@ class ResizeObserverStub {
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 afterEach(cleanup);
+
+// Radix Select scrolls the highlighted option into view; jsdom has no layout.
+beforeEach(() => {
+  Element.prototype.scrollIntoView = () => {};
+});
 
 import { api } from "@/lib/api";
 import { Galleries } from "./Galleries";
@@ -131,7 +136,8 @@ describe("Galleries per-list content type", () => {
     fireEvent.click(within(group).getByText("All lists"));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Image" }));
     await waitFor(() => expect(api.putGalleryOptions).toHaveBeenCalled(), { timeout: 3000 });
-    expect(vi.mocked(api.putGalleryOptions).mock.calls[0]?.[0].typeImage).toBe(true);
+    const lastPut = vi.mocked(api.putGalleryOptions).mock.calls.at(-1)?.[0];
+    expect(lastPut?.typeImage).toBe(true);
     expect(api.putGalleryListTypes).not.toHaveBeenCalled();
   });
 
@@ -213,7 +219,48 @@ describe("Galleries per-list base directory", () => {
     fireEvent.click(screen.getByText("Change"));
     fireEvent.click(await screen.findByText("pick /media/art"));
     await waitFor(() => expect(api.putGalleryOptions).toHaveBeenCalled(), { timeout: 3000 });
-    expect(vi.mocked(api.putGalleryOptions).mock.calls[0]?.[0].baseDir).toBe("/media/art");
+    const lastPut = vi.mocked(api.putGalleryOptions).mock.calls.at(-1)?.[0];
+    expect(lastPut?.baseDir).toBe("/media/art");
+    expect(api.putGalleryListDir).not.toHaveBeenCalled();
+  });
+
+  it("keeps each override's scope independent", async () => {
+    fileModeApi();
+    renderPage();
+    const dirGroup = await screen.findByRole("group", { name: "Base directory scope" });
+    const typeGroup = screen.getByRole("group", { name: "Content type scope" });
+    fireEvent.click(within(typeGroup).getByRole("button", { name: "All lists" }));
+    expect(
+      within(dirGroup).getByRole("button", { name: "This list" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("closes the picker instead of writing to a newly selected list", async () => {
+    fileModeApi();
+    vi.mocked(api.getGalleryUrlLists).mockResolvedValue({
+      lists: [
+        { name: "mine", count: 1 },
+        { name: "other", count: 1 },
+      ],
+    });
+    vi.mocked(api.getGalleryListDir).mockImplementation(async (name: string) =>
+      name === "other"
+        ? { override: null, effective: "/other" }
+        : { override: null, effective: "/g" },
+    );
+    renderPage();
+    await screen.findByRole("group", { name: "Base directory scope" });
+    await waitFor(() =>
+      expect((screen.getByText("Change") as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(screen.getByText("Change"));
+    expect(await screen.findByText("pick /media/art")).toBeTruthy();
+
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "URL list" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: /^other/ }));
+
+    // the panel is keyed by the selected list, so the open browse cannot follow it across
+    await waitFor(() => expect(screen.queryByText("pick /media/art")).toBeNull());
     expect(api.putGalleryListDir).not.toHaveBeenCalled();
   });
 

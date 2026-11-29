@@ -65,6 +65,7 @@ const ScopeToggle = ({
       <button
         key={id}
         type="button"
+        aria-pressed={value === id}
         onClick={() => onChange(id)}
         className={cn(
           "px-2 py-0.5 transition-colors",
@@ -111,9 +112,9 @@ export function GalleryOptionsPanel({
     setValue(k, v as never, { shouldDirty: true });
   // Which content-type set the checkboxes edit. "All lists" is the form (global autosave);
   // "This list" bypasses the form so the global PUT can never absorb a list's values.
-  const [scope, setScope] = useState<"list" | "all">("list");
-  const listScope = !!listTypes && scope === "list";
-  const listData = listScope ? listTypes.data : undefined;
+  const [typeScope, setTypeScope] = useState<"list" | "all">("list");
+  const listTypeScope = !!listTypes && typeScope === "list";
+  const listData = listTypeScope ? listTypes.data : undefined;
   const types: GalleryContentTypes = listData
     ? (listData.override ?? listData.effective)
     : {
@@ -123,7 +124,7 @@ export function GalleryOptionsPanel({
         typeAny: o.typeAny,
       };
   const toggleType = (key: keyof GalleryContentTypes, checked: boolean) => {
-    if (listScope) listTypes.onSave({ ...types, [key]: checked });
+    if (listTypeScope) listTypes.onSave({ ...types, [key]: checked });
     else set(key, checked);
   };
   // The same scope rule for the base directory; the two overrides still reset independently.
@@ -209,7 +210,7 @@ export function GalleryOptionsPanel({
         <div className="flex items-center justify-between gap-2">
           <Label>Content type</Label>
           {listTypes && (
-            <ScopeToggle label="Content type scope" value={scope} onChange={setScope} />
+            <ScopeToggle label="Content type scope" value={typeScope} onChange={setTypeScope} />
           )}
         </div>
         <div className="grid grid-cols-2 gap-1.5">
@@ -221,7 +222,8 @@ export function GalleryOptionsPanel({
               ["typeAny", "Any"],
             ] as const
           ).map(([key, label]) => {
-            const disabled = (key !== "typeAny" && types.typeAny) || (listScope && !listTypes.data);
+            const disabled =
+              (key !== "typeAny" && types.typeAny) || (listTypeScope && !listTypes.data);
             return (
               <label
                 key={key}
@@ -244,7 +246,7 @@ export function GalleryOptionsPanel({
             );
           })}
         </div>
-        {listScope && listTypes.data?.override && (
+        {listTypeScope && listTypes.data?.override && (
           <p className="text-3xs text-muted-foreground/70">
             Overrides the global setting for this list ·{" "}
             <button

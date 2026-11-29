@@ -442,7 +442,7 @@ export function Galleries() {
           <div className="px-4 pb-4 pt-3">
             {isSeeded ? (
               <GalleryOptionsPanel
-                key={urlList}
+                key={`${inputMode}:${urlList}`}
                 form={form}
                 archive={archive}
                 onResetArchive={() => void resetArchive()}
