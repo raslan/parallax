@@ -342,6 +342,12 @@ class GalleryListTypes(BaseModel):
     typeAny: bool = False
 
 
+class GalleryListDir(BaseModel):
+    """Per-URL-list base directory override; an empty value is rejected, never stored."""
+
+    baseDir: str = ""
+
+
 class GalleryEnqueueRequest(BaseModel):
     urls: list[str] = []
     cookies: str = ""

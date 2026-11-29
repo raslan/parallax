@@ -8900,6 +8900,121 @@
         }
       }
     },
+    "/api/galleries/urllists/{name}/dir": {
+      "get": {
+        "tags": ["galleries"],
+        "summary": "Get Urllist Dir",
+        "operationId": "get_urllist_dir_api_galleries_urllists__name__dir_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["galleries"],
+        "summary": "Put Urllist Dir",
+        "operationId": "put_urllist_dir_api_galleries_urllists__name__dir_put",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalleryListDir"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["galleries"],
+        "summary": "Delete Urllist Dir",
+        "operationId": "delete_urllist_dir_api_galleries_urllists__name__dir_delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/galleries/gdl/info": {
       "get": {
         "tags": ["galleries"],
@@ -10864,6 +10979,18 @@
         },
         "type": "object",
         "title": "GalleryEnqueueRequest"
+      },
+      "GalleryListDir": {
+        "properties": {
+          "baseDir": {
+            "type": "string",
+            "title": "Basedir",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "GalleryListDir",
+        "description": "Per-URL-list base directory override; an empty value is rejected, never stored."
       },
       "GalleryListTypes": {
         "properties": {
