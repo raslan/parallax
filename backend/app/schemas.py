@@ -793,6 +793,13 @@ class ObsEntryOut(ObsModel):
     )
 
 
+class ObsAllEntryOut(ObsEntryOut):
+    folder: str = Field(description="The folder the file sits in, a path from the library's top.")
+    folder_name: str = Field(
+        description="The folder's display name: the name you gave it, else its own."
+    )
+
+
 class ObsLiveClipsBody(ObsModel):
     paths: list[str] = Field(max_length=500, description="Photo paths (at most 500).")
     root: int | None = Field(default=None, description="Which folder; the first when left out.")

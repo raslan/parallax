@@ -22,6 +22,7 @@ from app.models.job import Job, JobStatus, JobType
 from app.observatory_db import ObservatoryUnavailable, get_obs_db
 from app.schemas import (
     ObsAliasBody,
+    ObsAllEntryOut,
     ObsCacheCleared,
     ObsCoverBody,
     ObsEntryOut,
@@ -566,6 +567,24 @@ def read_folder(
         sort,
         None if dir is None else dir == "desc",
     )
+
+
+@router.get(
+    "/all",
+    response_model=list[ObsAllEntryOut],
+    summary="Every photo and video in the library",
+)
+def read_all(
+    kind: Literal["video", "image"] | None = None,
+    sort: Literal[
+        "name", "extension", "size", "duration", "bitrate", "date", "added", "modified"
+    ] = "name",
+    dir: Literal["asc", "desc"] | None = None,
+    root: RootId = None,
+    db: Session = Depends(get_obs_db),
+):
+    """Every video and image in one library, sorted like `/folder`; audio has its own page."""
+    return cat.all_files(db, scope_id(db, root), kind, sort, None if dir is None else dir == "desc")
 
 
 @router.get("/search", response_model=ObsSearchResult, summary="Search folders and files by name")

@@ -351,6 +351,45 @@ def folder_view(
     }
 
 
+def all_files(
+    db: Session,
+    root_id: int,
+    kind: str | None,
+    sort: str,
+    descending: bool | None = None,
+) -> list[dict]:
+    """Every photo and video in one library, at any depth, sorted like `folder_view`; audio has
+    its own page. Each entry also names the folder it sits in."""
+    stmt = (
+        select(ObsEntry, ObsFavorite.rel_path)
+        .outerjoin(ObsFavorite, _favorite_join())
+        .where(
+            ObsEntry.root_id == root_id,
+            _listed(),
+            ObsEntry.kind.in_(("video", "image")),
+        )
+    )
+    if kind is not None:
+        stmt = stmt.where(ObsEntry.kind == kind)
+    aliases = dict(
+        db.execute(
+            select(ObsFolderAlias.folder, ObsFolderAlias.name).where(
+                ObsFolderAlias.root_id == root_id
+            )
+        ).all()
+    )
+
+    def emit(e: ObsEntry, fav: str | None) -> dict:
+        rel = e.folder
+        return {
+            **_entry(e, fav is not None),
+            "folder": rel,
+            "folder_name": aliases.get(rel) or (ROOT_NAME if rel == "" else rel.rpartition("/")[2]),
+        }
+
+    return [emit(e, fav) for e, fav in _sorted_entries(db.execute(stmt).all(), sort, descending)]
+
+
 def folder_object(db: Session, root_id: int, rel: str) -> dict:
     """One folder's `ObsFolder` (404 when unknown)."""
     tree = _tree(db, root_id, rel)
