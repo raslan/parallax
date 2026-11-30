@@ -22,6 +22,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    kill_on_cancel,
     log,
     now,
     should_cancel,
@@ -387,18 +388,20 @@ def _run_ffmpeg(cmd, total: float, progress_cb, is_cancelled) -> None:
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err_fd, text=True)
     os.close(err_fd)
     try:
-        for line in iter(proc.stdout.readline, ""):
-            if is_cancelled():
-                proc.kill()
-                proc.wait()
-                raise SpliceCancelled()
-            line = line.strip()
-            if line.startswith("out_time_ms=") and total > 0:
-                try:
-                    progress_cb(min(int(line.split("=")[1]) / 1_000_000 / total, 0.99))
-                except ValueError:
-                    pass
-        proc.wait()
+        with kill_on_cancel(proc, is_cancelled):
+            for line in iter(proc.stdout.readline, ""):
+                if is_cancelled():
+                    proc.kill()
+                    break
+                line = line.strip()
+                if line.startswith("out_time_ms=") and total > 0:
+                    try:
+                        progress_cb(min(int(line.split("=")[1]) / 1_000_000 / total, 0.99))
+                    except ValueError:
+                        pass
+            proc.wait()
+        if is_cancelled():
+            raise SpliceCancelled()
         if proc.returncode != 0:
             with open(err_path) as fh:
                 tail = fh.read()[-512:]

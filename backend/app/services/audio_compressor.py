@@ -30,6 +30,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    kill_on_cancel,
     log,
     now,
     should_cancel,
@@ -275,24 +276,28 @@ def _compress_one(
         os.close(err_fd)
         err_fd = -1
 
-        for line in iter(proc.stdout.readline, ""):
-            if should_cancel(job_id):
-                proc.kill()
-                proc.wait()
-                _cleanup(tmp)
-                _cleanup(err_path)
-                return False, "Cancelled"
+        # The watchdog kills a silent ffmpeg on cancel; the loop then ends at EOF.
+        with kill_on_cancel(proc, job_id):
+            for line in iter(proc.stdout.readline, ""):
+                if should_cancel(job_id):
+                    proc.kill()
+                    break
 
-            line = line.strip()
-            if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
-                try:
-                    ms = int(line.split("=")[1])
-                    if ms > 0:
-                        progress_cb(min(ms / 1_000_000 / duration, 0.99))
-                except (ValueError, IndexError):
-                    pass
+                line = line.strip()
+                if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
+                    try:
+                        ms = int(line.split("=")[1])
+                        if ms > 0:
+                            progress_cb(min(ms / 1_000_000 / duration, 0.99))
+                    except (ValueError, IndexError):
+                        pass
 
-        proc.wait()
+            proc.wait()
+
+        if should_cancel(job_id):
+            _cleanup(tmp)
+            _cleanup(err_path)
+            return False, "Cancelled"
 
         if proc.returncode != 0:
             stderr_text = _read_and_remove(err_path)
@@ -476,6 +481,13 @@ def run_audio_compress_job(
                         path, outcome, err = fut.result()
                     except _cf.CancelledError:
                         continue
+                    except Exception as exc:  # noqa: BLE001
+                        # One file blowing up costs only itself (see run_compress_job).
+                        path, outcome, err = (
+                            future_map[fut],
+                            "error",
+                            str(exc) or type(exc).__name__,
+                        )
                     fname = os.path.basename(path)
                     if outcome == "ok":
                         completed += 1
