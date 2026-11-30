@@ -3,6 +3,7 @@
   "packages": {
     ".": {
       "release-type": "simple",
+      "include-component-in-tag": false,
       "extra-files": ["version.txt"],
       "bump-minor-pre-major": false,
       "changelog-sections": [
