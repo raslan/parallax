@@ -68,12 +68,30 @@ function dock(v: PlayerView, onExpand = vi.fn()) {
 
 describe("AudioDock", () => {
   it("an arrow at the end of the waveform goes to the edge and pauses", () => {
-    const v = view({ playing: true, position: 599, duration: 600 });
+    const v = view({ playing: true, position: 596, duration: 600 });
     dock(v);
     fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: "ArrowRight" });
     expect(v.onSeekFraction).toHaveBeenCalledWith(1);
     expect(v.onToggle).toHaveBeenCalledTimes(1);
     expect(v.onNext).not.toHaveBeenCalled();
+  });
+
+  it("after the first arrow parks at the tail, the next one goes to the next track", () => {
+    const v = view({ playing: false, position: 599, duration: 600 });
+    dock(v);
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: "ArrowRight" });
+    expect(v.onNext).toHaveBeenCalledTimes(1);
+    expect(v.onSeekFraction).not.toHaveBeenCalled();
+  });
+
+  it("a held arrow at the start does not walk back through tracks", () => {
+    const v = view({ playing: false, position: 0, duration: 600 });
+    dock(v);
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), {
+      key: "ArrowLeft",
+      repeat: true,
+    });
+    expect(v.onPrev).not.toHaveBeenCalled();
   });
 
   it("an arrow at the start while paused and parked there goes to the previous track", () => {
@@ -175,6 +193,13 @@ describe("FullScreenPlayer", () => {
     open();
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.getByRole("slider", { name: "Seek" })).toBeTruthy();
+  });
+
+  it("steps to the next track from the end boundary", () => {
+    const v = view({ playing: false, position: 599, duration: 600 });
+    open(v);
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: "ArrowRight" });
+    expect(v.onNext).toHaveBeenCalledTimes(1);
   });
 
   it("boost slider runs 100 to 500 in steps of 10 with a limiter note", () => {

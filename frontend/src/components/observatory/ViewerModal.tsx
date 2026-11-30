@@ -246,7 +246,15 @@ function ViewerBody({
           ? t.closest("[data-ob-player]")?.querySelector<HTMLMediaElement>("video, audio")
           : null;
       const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-      if (media && media.duration > 0 && step !== 0) {
+      if (
+        media &&
+        media.duration > 0 &&
+        step !== 0 &&
+        !(
+          t instanceof HTMLElement &&
+          t.closest("input, select, textarea, button, a[href], [role='slider'], [role^='menu']")
+        )
+      ) {
         const atEdge =
           step === 1 ? media.currentTime >= media.duration - EDGE_S : media.currentTime <= EDGE_S;
         if (atEdge) {

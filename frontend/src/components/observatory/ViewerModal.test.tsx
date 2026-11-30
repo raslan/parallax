@@ -203,6 +203,37 @@ describe("ViewerModal", () => {
       fireEvent.keyDown(el, { key: "ArrowRight", repeat: true });
       expect(screen.getByText("2 of 3")).toBeTruthy();
     });
+
+    it("a boundary arrow is captured before the player sees it", async () => {
+      render(<Harness start={1} />);
+      const el = await media(5, 5, true);
+      const player = screen.getByTestId("player");
+      const seen = vi.fn();
+      player.addEventListener("keydown", seen);
+      const notPrevented = fireEvent.keyDown(el, { key: "ArrowRight" });
+      expect(notPrevented).toBe(false);
+      expect(seen).not.toHaveBeenCalled();
+    });
+
+    it("a mid-file arrow still reaches the player", async () => {
+      render(<Harness start={1} />);
+      const el = await media(2, 5, false);
+      const player = screen.getByTestId("player");
+      const seen = vi.fn();
+      player.addEventListener("keydown", seen);
+      fireEvent.keyDown(el, { key: "ArrowRight" });
+      expect(seen).toHaveBeenCalledTimes(1);
+    });
+
+    it("an arrow on a control inside the player is not taken as a boundary press", async () => {
+      render(<Harness start={1} />);
+      await media(5, 5, true);
+      const control = screen.getByTestId("player-control");
+      control.setAttribute("role", "slider");
+      control.setAttribute("tabindex", "0");
+      fireEvent.keyDown(control, { key: "ArrowRight" });
+      expect(screen.getByText("2 of 3")).toBeTruthy();
+    });
   });
 
   it("Tab from the last focusable wraps to the first", () => {

@@ -1,12 +1,15 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "@/lib/format";
 import type { Sink } from "@/lib/audio/engine";
+import { SEEK_TAIL } from "@/lib/audio/engine";
 import { cn } from "@/lib/utils";
 
 /** Seconds moved by the arrow keys on the focused waveform. */
 const KEY_SEEK_S = 5;
-/** Seconds from an edge that count as being at it, so a clamped seek lands in the same state. */
+/** Seconds from an edge that count as being at it. The end allows the engine's seek tail, since
+ * a seek to the end parks there and the next press must read as "already at the end". */
 const EDGE_S = 0.5;
+const END_EDGE_S = Math.max(EDGE_S, SEEK_TAIL);
 /** Height of a placeholder bar, as a share of the track. */
 const FLAT = 0.06;
 /**
@@ -185,9 +188,11 @@ export function Waveform({
     const beyondPrev = e.key === "ArrowLeft" && now - step <= 0;
     if ((beyondNext || beyondPrev) && onBoundary) {
       e.preventDefault();
+      // A held arrow must not walk the queue; the first press still pauses or steps.
+      if (e.repeat) return;
       onBoundary(
         beyondNext ? "next" : "prev",
-        beyondNext ? position >= duration - EDGE_S : position <= EDGE_S,
+        beyondNext ? position >= duration - END_EDGE_S : position <= EDGE_S,
       );
       return;
     }
