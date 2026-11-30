@@ -17,6 +17,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    kill_on_cancel,
     log,
     now,
     should_cancel,
@@ -577,7 +578,7 @@ def _compress_one(
     not a cancel; the error then starts with `GPU_FAILED_PREFIX` so the UI offers a CPU retry.
     """
     if should_cancel(job_id):
-        return False, "Cancelled", None
+        return False, "Cancelled", None, False
     src = file_path
     base, ext = os.path.splitext(src)
     # .m4v uses the restrictive ipod muxer which rejects HEVC/AV1 regardless of tags.
@@ -680,24 +681,29 @@ def _compress_one(
         os.close(err_fd)
         err_fd = -1
 
-        for line in iter(proc.stdout.readline, ""):
-            if should_cancel(job_id):
-                proc.kill()
-                proc.wait()
-                _cleanup(tmp)
-                _cleanup(err_path)
-                return False, "Cancelled", None, False
+        # The watchdog kills a silent ffmpeg on cancel (a stuck encoder prints no progress line,
+        # so the check in the loop alone would never run); the loop then ends at EOF.
+        with kill_on_cancel(proc, job_id):
+            for line in iter(proc.stdout.readline, ""):
+                if should_cancel(job_id):
+                    proc.kill()
+                    break
 
-            line = line.strip()
-            if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
-                try:
-                    ms = int(line.split("=")[1])
-                    if ms > 0:
-                        progress_cb(min(ms / 1_000_000 / duration, 0.99))
-                except (ValueError, IndexError):
-                    pass
+                line = line.strip()
+                if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
+                    try:
+                        ms = int(line.split("=")[1])
+                        if ms > 0:
+                            progress_cb(min(ms / 1_000_000 / duration, 0.99))
+                    except (ValueError, IndexError):
+                        pass
 
-        proc.wait()
+            proc.wait()
+
+        if should_cancel(job_id):
+            _cleanup(tmp)
+            _cleanup(err_path)
+            return False, "Cancelled", None, False
 
         if proc.returncode != 0:
             stderr_text = _read_and_remove(err_path)
@@ -844,31 +850,7 @@ def run_compress_job(
             except OSError:
                 src_size = 0
             gpu = gpu_pool.acquire_any() if gpu_pool else None
-            ok, err, final_path, gpu_failed = _compress_one(
-                path,
-                codec,
-                crf,
-                speed,
-                job_id,
-                progress_cb=make_progress_cb(path),
-                keep_original=keep_original,
-                gpu=gpu,
-                max_resolution=max_resolution,
-                audio=audio,
-                encoder=encoder,
-                # Only the first try reports what it left out; the retry would repeat it.
-                note_cb=lambda level, msg: log_q.put((level, f"{fname}: {msg}")),
-            )
-            if not ok and gpu is not None and is_hwaccel_failure(err or ""):
-                log_q.put(
-                    (
-                        "error",
-                        f"{gpu.label}: hwaccel init failed, retrying {fname} on another device",
-                    )
-                )
-                gpu_pool.mark_degraded(gpu)
-                gpu_pool.release(gpu)
-                gpu = gpu_pool.acquire_any(exclude=frozenset({gpu.index}))
+            try:
                 ok, err, final_path, gpu_failed = _compress_one(
                     path,
                     codec,
@@ -881,9 +863,38 @@ def run_compress_job(
                     max_resolution=max_resolution,
                     audio=audio,
                     encoder=encoder,
+                    # Only the first try reports what it left out; the retry would repeat it.
+                    note_cb=lambda level, msg: log_q.put((level, f"{fname}: {msg}")),
                 )
-            if gpu is not None:
-                gpu_pool.release(gpu)
+                if not ok and gpu is not None and is_hwaccel_failure(err or ""):
+                    log_q.put(
+                        (
+                            "error",
+                            f"{gpu.label}: hwaccel init failed, retrying {fname} on another device",
+                        )
+                    )
+                    failed_index = gpu.index
+                    gpu_pool.mark_degraded(gpu)
+                    gpu_pool.release(gpu)
+                    gpu = None  # released: the finally below must not release it twice
+                    gpu = gpu_pool.acquire_any(exclude=frozenset({failed_index}))
+                    ok, err, final_path, gpu_failed = _compress_one(
+                        path,
+                        codec,
+                        crf,
+                        speed,
+                        job_id,
+                        progress_cb=make_progress_cb(path),
+                        keep_original=keep_original,
+                        gpu=gpu,
+                        max_resolution=max_resolution,
+                        audio=audio,
+                        encoder=encoder,
+                    )
+            finally:
+                # Whatever happens, a held slot goes back, or the next file waits for it forever.
+                if gpu is not None:
+                    gpu_pool.release(gpu)
             with fracs_lock:
                 fracs.pop(path, None)
                 if gpu_failed:
@@ -933,6 +944,11 @@ def run_compress_job(
                         path, ok, err = fut.result()
                     except _cf.CancelledError:
                         continue
+                    except Exception as exc:  # noqa: BLE001
+                        # One file blowing up costs only itself. Letting it escape would leave
+                        # this loop, and the pool would then run every queued file before the
+                        # job could fail, with nothing left to see a cancel.
+                        path, ok, err = future_map[fut], False, str(exc) or type(exc).__name__
                     fname = os.path.basename(path)
                     if ok:
                         completed += 1

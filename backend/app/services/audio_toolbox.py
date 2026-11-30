@@ -7,6 +7,7 @@ unit-tested without touching ffmpeg or the DB.
 """
 
 import concurrent.futures as _cf
+import contextlib
 import json
 import logging
 import os
@@ -27,6 +28,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    kill_on_cancel,
     now,
     should_cancel,
     temp_sibling_path,
@@ -166,27 +168,33 @@ def _build_audio_toolbox_cmd(
 # ---- runtime: loudnorm measure + per-file fix + job runner -------------------
 
 
-def _measure_loudnorm(path: str) -> dict | None:
-    """First loudnorm pass — analysis only. Returns the measured dict or None."""
+def _measure_loudnorm(path: str, job_id: int | None = None) -> dict | None:
+    """First loudnorm pass — analysis only. Returns the measured dict or None. With a `job_id`
+    a cancel kills the analysis at once (the caller then sees the cancel and stops)."""
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-nostats",
+        "-i",
+        path,
+        "-af",
+        f"loudnorm={LOUDNORM_TARGET}:print_format=json",
+        "-f",
+        "null",
+        "-",
+    ]
     try:
-        proc = subprocess.run(
-            [
-                "ffmpeg",
-                "-hide_banner",
-                "-nostats",
-                "-i",
-                path,
-                "-af",
-                f"loudnorm={LOUDNORM_TARGET}:print_format=json",
-                "-f",
-                "null",
-                "-",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=600,
-        )
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        with kill_on_cancel(proc, job_id) if job_id is not None else contextlib.nullcontext():
+            try:
+                _out, stderr = proc.communicate(timeout=600)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                return None
     except (subprocess.SubprocessError, OSError):
+        return None
+    if job_id is not None and should_cancel(job_id):
         return None
     if proc.returncode != 0:
         logger.warning(
@@ -195,7 +203,7 @@ def _measure_loudnorm(path: str) -> dict | None:
             path,
         )
         return None
-    return _parse_loudnorm_json(proc.stderr or "")
+    return _parse_loudnorm_json(stderr or "")
 
 
 def _safe_remove(path: str) -> None:
@@ -242,7 +250,9 @@ def _toolbox_fix_one(
     trim_end = float(settings.get("trim_end") or 0.0)
 
     encoder, bitrate_arg = _encoder_for_source(codec_name, bitrate_bps)
-    measured = _measure_loudnorm(src) if normalize else None
+    measured = _measure_loudnorm(src, job_id) if normalize else None
+    if should_cancel(job_id):
+        return False, "Cancelled"
 
     ext = os.path.splitext(src)[1]
     tmp = temp_sibling_path(src, ext, "compressing")  # watcher skips `.compressing*`
@@ -265,22 +275,25 @@ def _toolbox_fix_one(
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err_fd, text=True)
         os.close(err_fd)
         err_fd = -1
-        for line in iter(proc.stdout.readline, ""):
-            if should_cancel(job_id):
-                proc.kill()
-                proc.wait()
-                _safe_remove(tmp)
-                _safe_remove(err_path)
-                return False, "Cancelled"
-            line = line.strip()
-            if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
-                try:
-                    ms = int(line.split("=", 1)[1])
-                    if ms > 0:
-                        progress_cb(min(ms / 1_000_000 / duration, 0.99))
-                except (ValueError, IndexError):
-                    pass
-        proc.wait()
+        # The watchdog kills a silent ffmpeg on cancel; the loop then ends at EOF.
+        with kill_on_cancel(proc, job_id):
+            for line in iter(proc.stdout.readline, ""):
+                if should_cancel(job_id):
+                    proc.kill()
+                    break
+                line = line.strip()
+                if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
+                    try:
+                        ms = int(line.split("=", 1)[1])
+                        if ms > 0:
+                            progress_cb(min(ms / 1_000_000 / duration, 0.99))
+                    except (ValueError, IndexError):
+                        pass
+            proc.wait()
+        if should_cancel(job_id):
+            _safe_remove(tmp)
+            _safe_remove(err_path)
+            return False, "Cancelled"
         if proc.returncode != 0:
             with open(err_path, errors="replace") as fh:
                 stderr_text = fh.read()[-512:]
@@ -409,6 +422,15 @@ def run_audio_toolbox_job(
                             results.append(fut.result())
                         except _cf.CancelledError:
                             continue
+                        except Exception as exc:  # noqa: BLE001
+                            # One file blowing up costs only itself (see run_compress_job).
+                            results.append(
+                                {
+                                    "path": future_map[fut],
+                                    "ok": False,
+                                    "error": str(exc) or type(exc).__name__,
+                                }
+                            )
                     flush_to_db()
         finally:
             clear_cancel(job_id)

@@ -152,3 +152,32 @@ def arm_cancel(job_id: int) -> None:
     """Mark job as cancellable — only if a cancel hasn't already been requested."""
     if not _cancel_flags.get(job_id, False):
         _cancel_flags[job_id] = False
+
+
+@contextlib.contextmanager
+def kill_on_cancel(proc, job_id, interval: float = 0.5):
+    """Kill `proc` as soon as a cancel is requested, while the block runs. `job_id` is the job's
+    id, or a no-argument callable that says whether to stop (Splice's `is_cancelled`).
+
+    A read loop that checks `should_cancel` only when the child prints a line never notices a
+    cancel while the child is silent (a stuck encoder, a tool that prints nothing for minutes),
+    so the job cannot be stopped. The watchdog kills the child from its own thread; the blocked
+    read then sees EOF and the caller carries on and checks `should_cancel` itself."""
+    stop = threading.Event()
+
+    def cancelled() -> bool:
+        return job_id() if callable(job_id) else should_cancel(job_id)
+
+    def watch() -> None:
+        while not stop.wait(interval):
+            if cancelled():
+                with contextlib.suppress(OSError):
+                    proc.kill()
+                return
+
+    watcher = threading.Thread(target=watch, daemon=True, name="kill-on-cancel")
+    watcher.start()
+    try:
+        yield
+    finally:
+        stop.set()

@@ -16,6 +16,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    kill_on_cancel,
     log,
     now,
     should_cancel,
@@ -414,6 +415,13 @@ def _toolbox_fix_one(
             if pool:
                 gpu = pool.acquire_any()
 
+    def _free_gpu() -> None:
+        """Give the held slot back exactly once, however the encode ends."""
+        nonlocal gpu
+        if gpu is not None and pool:
+            pool.release(gpu)
+        gpu = None
+
     cmd = _build_toolbox_cmd(
         src,
         tmp,
@@ -440,26 +448,30 @@ def _toolbox_fix_one(
         os.close(err_fd)
         err_fd = -1
 
-        for line in iter(proc.stdout.readline, ""):
-            if should_cancel(job_id):
-                proc.kill()
-                proc.wait()
-                _cleanup(tmp)
-                _cleanup(err_path)
-                if gpu is not None and pool:
-                    pool.release(gpu)
-                return False, "Cancelled", None, False
+        # The watchdog kills a silent ffmpeg on cancel; the loop then ends and the check below
+        # reports it, so a cancel never waits for the next progress line.
+        with kill_on_cancel(proc, job_id):
+            for line in iter(proc.stdout.readline, ""):
+                if should_cancel(job_id):
+                    proc.kill()
+                    break
 
-            line = line.strip()
-            if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
-                try:
-                    ms = int(line.split("=")[1])
-                    if ms > 0:
-                        progress_cb(min(ms / 1_000_000 / duration, 0.99))
-                except (ValueError, IndexError):
-                    pass
+                line = line.strip()
+                if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
+                    try:
+                        ms = int(line.split("=")[1])
+                        if ms > 0:
+                            progress_cb(min(ms / 1_000_000 / duration, 0.99))
+                    except (ValueError, IndexError):
+                        pass
 
-        proc.wait()
+            proc.wait()
+
+        if should_cancel(job_id):
+            _cleanup(tmp)
+            _cleanup(err_path)
+            _free_gpu()
+            return False, "Cancelled", None, False
 
         if proc.returncode != 0:
             stderr_text = _read_and_remove(err_path)
@@ -467,9 +479,10 @@ def _toolbox_fix_one(
             if gpu is not None and pool and is_hwaccel_failure(stderr_text):
                 if note_cb:
                     note_cb(f"{gpu.label}: hwaccel init failed, retrying on another device")
+                failed_index = gpu.index
                 pool.mark_degraded(gpu)
-                pool.release(gpu)
-                retry_gpu = pool.acquire_any(exclude=frozenset({gpu.index}))
+                _free_gpu()
+                retry_gpu = pool.acquire_any(exclude=frozenset({failed_index}))
                 retry_cmd = _build_toolbox_cmd(
                     src,
                     tmp,
@@ -489,22 +502,33 @@ def _toolbox_fix_one(
                     encoder=reencode_encoder,
                 )
                 retry_err_fd, retry_err_path = tempfile.mkstemp(suffix=".log", prefix="toolbox_")
-                retry_proc = subprocess.Popen(
-                    retry_cmd, stdout=subprocess.PIPE, stderr=retry_err_fd, text=True
-                )
-                os.close(retry_err_fd)
-                for line in iter(retry_proc.stdout.readline, ""):
-                    line = line.strip()
-                    if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
-                        try:
-                            ms = int(line.split("=")[1])
-                            if ms > 0:
-                                progress_cb(min(ms / 1_000_000 / duration, 0.99))
-                        except (ValueError, IndexError):
-                            pass
-                retry_proc.wait()
-                if retry_gpu is not None:
-                    pool.release(retry_gpu)
+                try:
+                    retry_proc = subprocess.Popen(
+                        retry_cmd, stdout=subprocess.PIPE, stderr=retry_err_fd, text=True
+                    )
+                    os.close(retry_err_fd)
+                    with kill_on_cancel(retry_proc, job_id):
+                        for line in iter(retry_proc.stdout.readline, ""):
+                            if should_cancel(job_id):
+                                retry_proc.kill()
+                                break
+                            line = line.strip()
+                            if line.startswith("out_time_ms=") and duration > 0 and progress_cb:
+                                try:
+                                    ms = int(line.split("=")[1])
+                                    if ms > 0:
+                                        progress_cb(min(ms / 1_000_000 / duration, 0.99))
+                                except (ValueError, IndexError):
+                                    pass
+                        retry_proc.wait()
+                finally:
+                    # A slot taken for the retry goes back on every path, a cancel included.
+                    if retry_gpu is not None:
+                        pool.release(retry_gpu)
+                if should_cancel(job_id):
+                    _cleanup(tmp)
+                    _cleanup(retry_err_path)
+                    return False, "Cancelled", None, False
                 if retry_proc.returncode != 0:
                     retry_stderr = _read_and_remove(retry_err_path)
                     _cleanup(tmp)
@@ -516,14 +540,12 @@ def _toolbox_fix_one(
                     return (False, gpu_failure_message(message) if hw else message, None, hw)
                 _cleanup(retry_err_path)
             else:
-                if gpu is not None and pool:
-                    pool.release(gpu)
+                _free_gpu()
                 message = stderr_text[-512:] if stderr_text else f"ffmpeg exit {proc.returncode}"
                 return (False, gpu_failure_message(message) if hw else message, None, hw)
         else:
             _cleanup(err_path)
-            if gpu is not None and pool:
-                pool.release(gpu)
+            _free_gpu()
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         if keep_original:
@@ -548,8 +570,7 @@ def _toolbox_fix_one(
                 proc.wait()
             except Exception:
                 pass
-        if gpu is not None and pool:
-            pool.release(gpu)
+        _free_gpu()
         _cleanup(tmp)
         _cleanup(err_path)
         # Failed before or during the encode itself: a hardware encoder that could not start
@@ -669,6 +690,9 @@ def run_toolbox_job(
                         path, ok, err = fut.result()
                     except _cf.CancelledError:
                         continue
+                    except Exception as exc:  # noqa: BLE001
+                        # One file blowing up costs only itself (see run_compress_job).
+                        path, ok, err = future_map[fut], False, str(exc) or type(exc).__name__
                     fname = os.path.basename(path)
                     if ok:
                         completed += 1

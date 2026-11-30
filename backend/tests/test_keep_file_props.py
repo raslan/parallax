@@ -111,7 +111,7 @@ def test_subtitle_sync_keeps_the_original_dates_and_mode(tmp_path, monkeypatch, 
     monkeypatch.setattr(ss, "ensure_alass", lambda: None)
     monkeypatch.setattr(ss, "_alass_bin", lambda: "alass")
 
-    def fake_run(_cmd, _label, tmp_out):
+    def fake_run(_cmd, _label, tmp_out, _job_id=None):
         with open(tmp_out, "w") as fh:
             fh.write("new timing")
 

@@ -167,6 +167,64 @@ def test_run_compress_job_retries_on_hwaccel_failure_then_succeeds(engine, tmp_p
     assert calls[0] != calls[1]  # retried on the other device
 
 
+def test_compress_one_returns_the_four_part_result_when_cancelled_before_it_starts():
+    from app.services.common import clear_cancel, request_cancel
+
+    request_cancel(987654)
+    try:
+        assert c._compress_one("/nonexistent/a.mp4", "hevc", 28, "medium", 987654) == (
+            False,
+            "Cancelled",
+            None,
+            False,
+        )
+    finally:
+        clear_cancel(987654)
+
+
+def test_cancel_with_a_gpu_does_not_leak_its_slot_or_hang_the_job(engine, tmp_path, monkeypatch):
+    # A file that starts after the cancel lands used to return a 3-part result, which blew up
+    # `do_one` with the GPU slot still held; the next file then waited for that slot forever
+    # and the job stayed RUNNING.
+    import threading
+
+    import app.services.compressor as c
+    import app.services.gpu_pool as gp
+    from app.services.common import request_cancel
+
+    job_id, paths = _seed_job(engine, tmp_path, n_files=3)
+    monkeypatch.setattr(c, "SessionLocal", sessionmaker(bind=engine))
+    dev = GPUDevice(vendor="nvidia", index="0", label="card0", family="nvenc")
+    monkeypatch.setattr(gp, "detect_gpus", lambda: [dev])
+    monkeypatch.setattr(c, "_resolve_encoder", lambda codec: "hevc_nvenc")
+
+    real_compress_one = c._compress_one
+    calls = []
+
+    def compress_one(path, codec, crf, speed, job_id, **kw):
+        calls.append(path)
+        if len(calls) == 1:
+            request_cancel(job_id)
+            return False, "Cancelled", None, False
+        return real_compress_one(path, codec, crf, speed, job_id, **kw)
+
+    monkeypatch.setattr(c, "_compress_one", compress_one)
+
+    runner = threading.Thread(
+        target=c.run_compress_job,
+        args=(job_id, paths, "hevc", 28, "medium"),
+        kwargs={"keep_original": False},
+        daemon=True,
+    )
+    runner.start()
+    runner.join(timeout=15)
+    assert not runner.is_alive(), "the job hung after a cancel"
+
+    db = sessionmaker(bind=engine)()
+    assert db.get(Job, job_id).status == JobStatus.CANCELLED
+    db.close()
+
+
 def test_run_compress_job_scales_total_workers_by_gpu_count(engine, tmp_path, monkeypatch):
     # max_concurrent_transcodes now means "per GPU" — with capacity 2 and 2
     # GPUs, up to 4 files must run truly simultaneously (not capped at 2,
@@ -881,3 +939,28 @@ def test_a_popen_failure_on_the_software_path_is_not_marked(monkeypatch, tmp_pat
         str(src), "h264", 23, "medium", 1, encoder="libx264"
     )
     assert not ok and gpu_failed is False and not err.startswith("GPU encode failed")
+
+
+def test_a_file_that_raises_fails_alone_and_the_job_still_finishes(engine, tmp_path, monkeypatch):
+    import app.services.compressor as c
+
+    job_id, paths = _seed_job(engine, tmp_path, n_files=3)
+    monkeypatch.setattr(c, "SessionLocal", sessionmaker(bind=engine))
+    monkeypatch.setattr(c, "_resolve_encoder", lambda codec: "libx265")
+    monkeypatch.setattr(c, "_rescan_after_job", lambda *a, **k: None)
+
+    def compress_one(path, *a, **k):
+        if path == paths[0]:
+            raise RuntimeError("boom")
+        return True, None, path, False
+
+    monkeypatch.setattr(c, "_compress_one", compress_one)
+
+    c.run_compress_job(job_id, paths, "hevc", 28, "medium", keep_original=False)
+
+    db = sessionmaker(bind=engine)()
+    job = db.get(Job, job_id)
+    assert job.status == JobStatus.COMPLETED
+    assert job.processed_files == 2
+    assert "1 of 3" in (job.error or "")
+    db.close()

@@ -103,7 +103,7 @@ def test_sync_files_cancel_and_isolated_failure(tmp_path, fs_db, monkeypatch):
     d = make(tmp_path, "D")
     seen = []
 
-    def fake_sync(video_path, sub_path, engine="alass"):
+    def fake_sync(video_path, sub_path, engine="alass", job_id=None):
         seen.append((sub_path, engine))
         if video_path == b:
             raise RuntimeError("alass could not read the audio")
@@ -122,7 +122,7 @@ def test_sync_files_cancel_and_isolated_failure(tmp_path, fs_db, monkeypatch):
     assert settings["path"] == str(tmp_path)
     assert all(e == "alass" for _, e in seen)
 
-    def cancel_after_first(video_path, sub_path, engine="alass"):
+    def cancel_after_first(video_path, sub_path, engine="alass", job_id=None):
         request_cancel(jid2)
         return True
 
@@ -149,7 +149,7 @@ def _logs(fs_db, jid):
 def test_sync_files_logs_each_subtitle_and_keeps_every_error(tmp_path, fs_db, monkeypatch):
     a = make(tmp_path, "A", subs=("en", "ar", "fr"))
 
-    def half(video_path, sub_path, engine="alass"):
+    def half(video_path, sub_path, engine="alass", job_id=None):
         if sub_path.endswith(".en.srt"):
             return True
         raise RuntimeError(f"no speech found for {os.path.basename(sub_path)}")
@@ -172,7 +172,7 @@ def test_sync_files_logs_each_subtitle_and_keeps_every_error(tmp_path, fs_db, mo
 def test_sync_files_video_without_subtitles_is_skipped(tmp_path, fs_db, monkeypatch):
     a = make(tmp_path, "A")
     bare = make(tmp_path, "Bare", subs=())
-    monkeypatch.setattr(ss, "sync_subtitle", lambda v, s, engine="alass": True)
+    monkeypatch.setattr(ss, "sync_subtitle", lambda v, s, engine="alass", job_id=None: True)
     jid = _job(fs_db, {"path": str(tmp_path)})
     ss.run_sync_files_job(jid, [a, bare], "alass")
     status, current, _err, settings = _state(fs_db, jid)
@@ -186,7 +186,7 @@ def test_sync_files_video_without_subtitles_is_skipped(tmp_path, fs_db, monkeypa
 def test_sync_files_every_video_failing_fails_the_job(tmp_path, fs_db, monkeypatch):
     a = make(tmp_path, "A")
 
-    def boom(video_path, sub_path, engine="alass"):
+    def boom(video_path, sub_path, engine="alass", job_id=None):
         raise RuntimeError("no audio stream")
 
     monkeypatch.setattr(ss, "sync_subtitle", boom)
@@ -196,3 +196,24 @@ def test_sync_files_every_video_failing_fails_the_job(tmp_path, fs_db, monkeypat
     assert status == JobStatus.FAILED
     assert err == "no audio stream"
     assert settings["results"][0]["status"] == "failed"
+
+
+def test_cancel_kills_a_running_sync_engine_and_raises(tmp_path, monkeypatch):
+    import sys
+    import threading
+    import time
+
+    import app.services.subtitle_sync as ss
+    from app.services.common import clear_cancel, request_cancel
+
+    job_id = 987003
+    out = tmp_path / "out.srt"
+    cmd = [sys.executable, "-c", "import time; time.sleep(60)"]  # silent, like a stuck engine
+    threading.Timer(0.3, request_cancel, args=(job_id,)).start()
+    started = time.monotonic()
+    try:
+        with __import__("pytest").raises(ss.SyncCancelled):
+            ss._run_synced(cmd, "fake", str(out), job_id)
+    finally:
+        clear_cancel(job_id)
+    assert time.monotonic() - started < 15
