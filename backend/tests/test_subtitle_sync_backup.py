@@ -24,7 +24,7 @@ def movie(tmp_path):
 def fake_engine(monkeypatch, text="synced"):
     calls = []
 
-    def run(video_path, sub_path):
+    def run(video_path, sub_path, job_id=None):
         calls.append(sub_path)
         with open(sub_path, "w") as f:
             f.write(text)

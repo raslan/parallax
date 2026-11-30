@@ -2,6 +2,7 @@
 language-agnostic). alass is a static binary with no releases since 2019, so
 it's just fetched once into DATA_DIR, no update/channel machinery."""
 
+import contextlib
 import logging
 import os
 import shutil
@@ -12,7 +13,15 @@ import uuid
 
 from app.database import DATA_DIR
 from app.services import file_props, subtitle_files, subtitle_names
-from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
+from app.services.common import (
+    arm_cancel,
+    clear_cancel,
+    fail_job,
+    kill_on_cancel,
+    log,
+    now,
+    should_cancel,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,24 +61,32 @@ def _sync_tmp_path(sub_path: str) -> str:
     return os.path.join(folder, f".sync-{uuid.uuid4().hex[:8]}{ext}")
 
 
-def _run_synced(cmd: list[str], label: str, tmp_out: str) -> None:
+class SyncCancelled(Exception):
+    """The job was cancelled while a sync engine was running (the engine was killed)."""
+
+
+def _run_synced(cmd: list[str], label: str, tmp_out: str, job_id: int | None = None) -> None:
     # stream to our own stdout (visible via `docker compose logs`) instead of
     # buffering silently; also keep a tail for the raised error's detail
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     assert proc.stdout is not None
     tail: list[str] = []
-    for line in proc.stdout:
-        print(f"[{label}] {line}", end="", flush=True)
-        tail.append(line)
-        if len(tail) > 20:
-            tail.pop(0)
-    returncode = proc.wait()
+    # An engine that goes quiet for minutes must still die on cancel, so a watchdog kills it.
+    with kill_on_cancel(proc, job_id) if job_id is not None else contextlib.nullcontext():
+        for line in proc.stdout:
+            print(f"[{label}] {line}", end="", flush=True)
+            tail.append(line)
+            if len(tail) > 20:
+                tail.pop(0)
+        returncode = proc.wait()
+    if job_id is not None and should_cancel(job_id):
+        raise SyncCancelled()
     if returncode != 0 or not os.path.exists(tmp_out):
         detail = "".join(tail).strip() or "(no output — see container logs)"
         raise RuntimeError(f"{label} exited {returncode}: {detail}")
 
 
-def sync_alass(video_path: str, sub_path: str) -> bool:
+def sync_alass(video_path: str, sub_path: str, job_id: int | None = None) -> bool:
     ensure_alass()
     bin_path = _alass_bin()
     if not bin_path:
@@ -77,7 +94,7 @@ def sync_alass(video_path: str, sub_path: str) -> bool:
 
     tmp_out = _sync_tmp_path(sub_path)
     try:
-        _run_synced([bin_path, video_path, sub_path, tmp_out], "alass", tmp_out)
+        _run_synced([bin_path, video_path, sub_path, tmp_out], "alass", tmp_out, job_id)
         _swap_in(tmp_out, sub_path)
         return True
     finally:
@@ -85,13 +102,14 @@ def sync_alass(video_path: str, sub_path: str) -> bool:
             os.remove(tmp_out)
 
 
-def sync_ffsubsync(video_path: str, sub_path: str) -> bool:
+def sync_ffsubsync(video_path: str, sub_path: str, job_id: int | None = None) -> bool:
     tmp_out = _sync_tmp_path(sub_path)
     try:
         _run_synced(
             [sys.executable, "-m", "ffsubsync", video_path, "-i", sub_path, "-o", tmp_out],
             "ffsubsync",
             tmp_out,
+            job_id,
         )
         _swap_in(tmp_out, sub_path)
         return True
@@ -152,11 +170,15 @@ def restore_original(video_path: str, sub_path: str) -> bool:
     return True
 
 
-def sync_subtitle(video_path: str, sub_path: str, engine: str = "alass") -> bool:
+def sync_subtitle(
+    video_path: str, sub_path: str, engine: str = "alass", job_id: int | None = None
+) -> bool:
+    """Sync one subtitle. With a `job_id`, a cancel of that job kills the engine and raises
+    `SyncCancelled`, leaving the subtitle untouched."""
     ensure_original(sub_path)  # a failed backup aborts the sync; the subtitle is untouched
     if engine == "ffsubsync":
-        return sync_ffsubsync(video_path, sub_path)
-    return sync_alass(video_path, sub_path)
+        return sync_ffsubsync(video_path, sub_path, job_id)
+    return sync_alass(video_path, sub_path, job_id)
 
 
 def run_sync_job(job_id: int, targets: list[tuple[str, str]], engine: str) -> None:
@@ -189,9 +211,12 @@ def run_sync_job(job_id: int, targets: list[tuple[str, str]], engine: str) -> No
             db.commit()
 
             try:
-                sync_subtitle(video_path, sub_path, engine)
+                sync_subtitle(video_path, sub_path, engine, job_id)
                 synced += 1
                 log(db, job_id, f"Synced: {fname}")
+            except SyncCancelled:
+                was_cancelled = True
+                break
             except Exception as exc:
                 failed += 1
                 log(db, job_id, f"Sync failed: {fname} — {exc}", level="error")
@@ -266,11 +291,18 @@ def _sync_video(job_id: int, video_path: str, engine: str) -> dict:
     synced = 0
     reasons: list[str] = []
     errors: list[str] = []
+    cancelled = False
     for track in tracks:
+        if should_cancel(job_id):
+            cancelled = True
+            break
         name = os.path.basename(track["path"])
         try:
-            ok = sync_subtitle(video_path, track["path"], engine)
+            ok = sync_subtitle(video_path, track["path"], engine, job_id)
             reason = None if ok else "the sync engine gave up"
+        except SyncCancelled:
+            cancelled = True
+            break
         except Exception as exc:
             reason = str(exc) or type(exc).__name__
         if reason is None:
@@ -285,6 +317,8 @@ def _sync_video(job_id: int, video_path: str, engine: str) -> dict:
         result["error"] = reasons[0]
         result["errors"] = errors
     result["status"] = "failed" if errors and not synced else "synced"
+    if cancelled and not synced and not errors:
+        result.update(status="skipped", reason="cancelled")
     return result
 
 

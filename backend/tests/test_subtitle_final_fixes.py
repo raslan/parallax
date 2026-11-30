@@ -181,7 +181,7 @@ def _engine(monkeypatch, inspect):
     monkeypatch.setattr(ss, "ensure_alass", lambda: None)
     monkeypatch.setattr(ss, "_alass_bin", lambda: "alass")
 
-    def fake_run(cmd, label, tmp_out):
+    def fake_run(cmd, label, tmp_out, job_id=None):
         inspect(tmp_out)
         with open(tmp_out, "w") as f:
             f.write(SRT)
