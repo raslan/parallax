@@ -24,14 +24,8 @@ export function useAllFilesView() {
   const all = useObservatoryAll(kind === "all" ? undefined : kind, { sort, dir }, rootId);
 
   const { matches } = filter;
-  const shown = useMemo(
-    () =>
-      all.data?.filter(
-        // Audio has its own page and never appears here.
-        (e) => e.kind !== "audio" && (kind === "all" || e.kind === kind) && matches(e),
-      ) ?? [],
-    [all.data, kind, matches],
-  );
+  // The server never returns audio and already narrows by kind; only the page's own narrowing is left.
+  const shown = useMemo(() => all.data?.filter((e) => matches(e)) ?? [], [all.data, matches]);
   const entries = useMemo(
     () => (browse === "browse" ? shown : shown.filter((e) => e.favorite)),
     [shown, browse],

@@ -145,6 +145,15 @@ describe("Library landing", () => {
     expect(await screen.findByText("No favorites here yet")).toBeTruthy();
   });
 
+  it("still says no favorites for a kind with none starred", async () => {
+    vi.spyOn(observatoryApi, "allFiles").mockResolvedValue([]);
+    renderAt("/observatory?root=1");
+    fireEvent.click(await screen.findByRole("radio", { name: "Favorites" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Videos" }));
+    expect(await screen.findByText("No favorites here yet")).toBeTruthy();
+    expect(screen.queryByText("Nothing matches")).toBeNull();
+  });
+
   it("shows the choose-a-folder state when no library exists", async () => {
     vi.spyOn(observatoryApi, "roots").mockResolvedValue([]);
     renderAt("/observatory");

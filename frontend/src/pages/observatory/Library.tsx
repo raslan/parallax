@@ -153,6 +153,9 @@ function AllFiles() {
             />
           )}
         />
+      ) : v.browse === "favorites" && !(v.all.data?.some((e) => e.favorite) ?? false) ? (
+        // No favorites at all (not even hidden by the kind or a filter): say so rather than "matches".
+        <EmptyState size="sm" icon={FolderOpen} title="No favorites here yet" />
       ) : v.filtering ? (
         <EmptyState
           size="sm"
@@ -160,8 +163,6 @@ function AllFiles() {
           title="Nothing matches"
           description="Try a different name or kind, or clear the filters."
         />
-      ) : v.browse === "favorites" ? (
-        <EmptyState size="sm" icon={FolderOpen} title="No favorites here yet" />
       ) : (
         <EmptyState size="sm" icon={FolderOpen} title="No photos or videos here" />
       )}
