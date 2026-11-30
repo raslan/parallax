@@ -381,11 +381,10 @@ def all_files(
 
     def emit(e: ObsEntry, fav: str | None) -> dict:
         rel = e.folder
-        return {
-            **_entry(e, fav is not None),
-            "folder": rel,
-            "folder_name": aliases.get(rel) or (ROOT_NAME if rel == "" else rel.rpartition("/")[2]),
-        }
+        # The top folder is always `ROOT_NAME`: a stored root alias is never shown, as in
+        # `_folder`, so `/all` and `/folder` label the same file the same way.
+        name = ROOT_NAME if rel == "" else (aliases.get(rel) or rel.rpartition("/")[2])
+        return {**_entry(e, fav is not None), "folder": rel, "folder_name": name}
 
     return [emit(e, fav) for e, fav in _sorted_entries(db.execute(stmt).all(), sort, descending)]
 

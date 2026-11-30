@@ -634,7 +634,18 @@ def test_all_is_scoped_to_its_library(obs, tmp_path):
     assert obs.get("/api/observatory/all", params={"root": 99999}).status_code == 404
 
 
-def test_all_empty_library_is_an_empty_list(obs):
+def test_all_keeps_the_top_folder_label_library(obs):
+    _seed(obs.db, _row("top.jpg"))
+    # A root alias is stored, but the top folder always shows as "Library" (as `/folder` does).
+    stored = obs.put("/api/observatory/aliases", json={"folder": "", "name": "Mine"})
+    assert stored.status_code == 200
+    entry = obs.get("/api/observatory/all").json()[0]
+    assert entry["folder"] == "" and entry["folderName"] == "Library"
+    top = obs.get("/api/observatory/folder", params={"path": ""}).json()["folder"]
+    assert top["name"] == "Library" and top["alias"] is None
+
+
+def test_all_with_no_library_is_an_empty_list(obs):
     assert obs.get("/api/observatory/all").json() == []
 
 
