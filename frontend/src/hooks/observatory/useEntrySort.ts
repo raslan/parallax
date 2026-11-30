@@ -15,17 +15,17 @@ const isDir = (v: unknown): v is ObsSortDir => v === "asc" || v === "desc";
 function read(): EntrySort {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT;
+    if (!raw) return { ...DEFAULT };
     const saved = JSON.parse(raw) as Partial<EntrySort>;
     if (isSort(saved.sort) && isDir(saved.dir)) return { sort: saved.sort, dir: saved.dir };
   } catch {
     // unreadable or malformed: start fresh
   }
-  return DEFAULT;
+  return { ...DEFAULT };
 }
 
 /**
- * The sort of Library, Folders and Audio: a key and a direction, remembered on this device.
+ * The sort of Library and Audio: a key and a direction, remembered on this device.
  * A new key starts in its own natural direction; the toggle flips it and the choice is saved.
  */
 export function useEntrySort() {

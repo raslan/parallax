@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
@@ -9,6 +9,8 @@ import { fixtureObservatoryApi, mockObservatoryApi } from "@/test/mockObservator
 import { Library } from "./Library";
 
 mockObservatoryApi();
+
+beforeEach(() => localStorage.clear());
 
 beforeAll(() => {
   vi.stubGlobal(
