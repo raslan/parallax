@@ -3,10 +3,20 @@
 // changes: npm run capture -- --only observatory
 export default [
   {
-    id: "observatory/library/folders",
+    id: "observatory/library/all",
     kind: "still",
     route: "/observatory",
-    alt: "Observatory's Library page: the Library folder's wide cover, and below it a wrapping grid of folder cards, each with its name, what it holds and its cover picture.",
+    alt: "Observatory's Library page: every photo and video in the library in one wrapping grid, each tile with its file name underneath, above the All, Photos and Videos switch, sort, filters and tile size controls.",
+    waitFor: [/weekend|Weekend mix|Blue mosque/],
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 560 } },
+    settleMs: 1400,
+    budgetKB: 320,
+  },
+  {
+    id: "observatory/library/folders",
+    kind: "still",
+    route: "/observatory/folders",
+    alt: "Observatory's Folders page: the Library folder's wide cover, and below it a wrapping grid of folder cards, each with its name, what it holds and its cover picture.",
     waitFor: [/organize-sandbox/, /Weekend mix/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 760 } },
     settleMs: 1200,
@@ -16,8 +26,8 @@ export default [
     id: "observatory/library/folder",
     themes: true,
     kind: "still",
-    route: "/observatory?path=showcase",
-    alt: "The Weekend mix folder open in Observatory: a wide cover photo, then a grid of photos and videos, each with its file name underneath.",
+    route: "/observatory/folders?path=showcase",
+    alt: "The Weekend mix folder open on Observatory's Folders page: a wide cover photo, then a grid of photos and videos, each with its file name underneath.",
     waitFor: [/Weekend mix/, /Blue mosque\.jpg/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 560 } },
     settleMs: 1100,
@@ -27,7 +37,7 @@ export default [
     id: "observatory/library/viewer-photo",
     kind: "still",
     route:
-      "/observatory?path=images%2FTravel&open=images%2FTravel%2Fomar-elsharawy-Dh7IdyCHiwA-unsplash.jpg",
+      "/observatory/folders?path=images%2FTravel&open=images%2FTravel%2Fomar-elsharawy-Dh7IdyCHiwA-unsplash.jpg",
     alt: "A photo open in Observatory's viewer over a dark backdrop, with arrows to step between photos and a filmstrip of nearby pictures along the bottom.",
     waitFor: ['[role="dialog"]'],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 900 } },
@@ -38,7 +48,7 @@ export default [
     id: "observatory/library/viewer-video",
     kind: "still",
     route:
-      "/observatory?path=videos%2FMovies&open=videos%2FMovies%2FBig%20Buck%20Bunny%20(2008).mp4",
+      "/observatory/folders?path=videos%2FMovies&open=videos%2FMovies%2FBig%20Buck%20Bunny%20(2008).mp4",
     alt: "A video open in Observatory's viewer over a dark backdrop, with its playback controls and a filmstrip of the folder's other videos below.",
     waitFor: ['[role="dialog"]'],
     setup: async (page) => {
@@ -96,7 +106,7 @@ export default [
     kind: "still",
     route: "/observatory",
     alt: "The search box over Observatory with the query tears: a folder chip and every matching video as a thumbnail with its name underneath, a Go to file link and the folder it lives in.",
-    waitFor: [/organize-sandbox/],
+    waitFor: ["[data-ob-entry]"],
     setup: async (page) => {
       await page.keyboard.press("/");
       const input = page.getByLabel("Search photos, videos and audio");
@@ -113,7 +123,7 @@ export default [
     id: "observatory/favorites/folders",
     themes: true,
     kind: "still",
-    route: "/observatory",
+    route: "/observatory/folders",
     alt: "Favorites in Observatory, grouped by folder: a tile for each folder that holds favorites, a small collage of its starred pictures, its name and how many it has.",
     waitFor: [/organize-sandbox/],
     setup: async (page) => {
@@ -131,7 +141,7 @@ export default [
   {
     id: "observatory/favorites/all",
     kind: "still",
-    route: "/observatory",
+    route: "/observatory/folders",
     alt: "Favorites in Observatory shown all together as one gallery of starred photos and videos, each with its name underneath and its star.",
     waitFor: [/organize-sandbox/],
     setup: async (page) => {
@@ -166,14 +176,14 @@ export default [
     kind: "still",
     route: "/observatory",
     alt: "The Parallax pill in Observatory's header: the P lettermark with its own star in orbit, and the word Parallax.",
-    waitFor: [/organize-sandbox/],
+    waitFor: ["[data-ob-entry]"],
     crop: { selectors: ['header a[aria-label="Parallax"]'], pad: 8 },
     settleMs: 800,
   },
   {
     id: "observatory/library/open-viewer",
     kind: "clip",
-    route: "/observatory?path=images%2FTravel",
+    route: "/observatory/folders?path=images%2FTravel",
     alt: "A photo thumbnail in Observatory is clicked and grows into the full-screen viewer over a dark backdrop; the next photo is shown, then the view returns.",
     waitFor: [/Trips 2023/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 900 } },
@@ -235,7 +245,7 @@ export default [
     kind: "still",
     route: "/observatory",
     alt: "Observatory's library switcher open in the top bar: a list of the two libraries, each with its name and folder and the current one ticked, and Manage libraries at the end.",
-    waitFor: [/organize-sandbox/],
+    waitFor: ["[data-ob-entry]"],
     setup: async (page) => {
       await page.getByRole("button", { name: "Switch library" }).click();
       await page.getByRole("menu").waitFor({ timeout: 15000 });
@@ -284,8 +294,8 @@ export default [
   {
     id: "observatory/library/tile-size",
     kind: "still",
-    route: "/observatory?path=showcase",
-    alt: "The Library controls with the Tile size switch showing S, M, L and XL, beside the kind switch, the name box, sort and filters.",
+    route: "/observatory/folders?path=showcase",
+    alt: "The Folders controls with the Tile size switch showing S, M, L and XL, beside the kind switch, the name box, sort and filters.",
     waitFor: [/Weekend mix/, /Blue mosque\.jpg/],
     crop: { rect: { x: 0, y: 340, width: 1440, height: 100 } },
     settleMs: 900,
