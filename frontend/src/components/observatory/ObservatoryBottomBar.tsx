@@ -7,7 +7,7 @@ import { observatoryTab, observatoryTabs } from "./observatory-nav";
 const ITEM =
   "flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium transition-colors";
 
-/** Small-screen bar: Library, Audio and Search, all within thumb reach. */
+/** Small-screen bar: Library, Folders, Audio and Search, all within thumb reach. */
 export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => void }) {
   const active = observatoryTab(useLocation().pathname);
   const { rootId } = useCurrentRoot();

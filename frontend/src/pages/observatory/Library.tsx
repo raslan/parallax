@@ -1,5 +1,6 @@
 import { Navigate, useLocation, useSearchParams } from "react-router";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
+import { observatoryHref } from "@/lib/observatoryRoutes";
 
 const SHELL = "mx-auto max-w-[1536px] space-y-5 px-4 py-6";
 
@@ -11,7 +12,7 @@ export function Library() {
   const { search } = useLocation();
   const [params] = useSearchParams();
   if (params.get("path") !== null) {
-    return <Navigate to={`/observatory/folders${search}`} replace />;
+    return <Navigate to={`${observatoryHref(null, "folders")}${search}`} replace />;
   }
   return (
     <div className={SHELL}>
