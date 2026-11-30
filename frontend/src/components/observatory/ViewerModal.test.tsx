@@ -7,7 +7,8 @@ import type { ObsEntry } from "@/types/observatory";
 vi.mock("@/components/VideoJsPlayer", () => ({
   // The real skin's own elements carry no `.video-js` class, so a control is just a nested node.
   default: () => (
-    <div data-testid="player" tabIndex={0}>
+    <div data-testid="player" tabIndex={0} data-ob-player="">
+      <video data-testid="media" />
       <span data-testid="player-control" />
     </div>
   ),
@@ -154,6 +155,54 @@ describe("ViewerModal", () => {
     const player = await screen.findByTestId("player");
     fireEvent.keyDown(player, { key: "ArrowRight" });
     expect(screen.getByText("2 of 3")).toBeTruthy();
+  });
+
+  describe("at a playback boundary", () => {
+    const media = async (time: number, duration: number, paused: boolean) => {
+      const el = (await screen.findByTestId("media")) as HTMLVideoElement;
+      Object.defineProperty(el, "duration", { configurable: true, value: duration });
+      Object.defineProperty(el, "currentTime", { configurable: true, value: time, writable: true });
+      Object.defineProperty(el, "paused", { configurable: true, value: paused });
+      el.pause = vi.fn();
+      return el;
+    };
+
+    it("an arrow at the end while paused goes to the next file", async () => {
+      render(<Harness start={1} />);
+      const el = await media(5, 5, true);
+      fireEvent.keyDown(el, { key: "ArrowRight" });
+      expect(screen.getByText("3 of 3")).toBeTruthy();
+    });
+
+    it("an arrow at the end while playing pauses and stays", async () => {
+      render(<Harness start={1} />);
+      const el = await media(5, 5, false);
+      fireEvent.keyDown(el, { key: "ArrowRight" });
+      expect(el.pause).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("2 of 3")).toBeTruthy();
+    });
+
+    it("an arrow at the start while paused goes to the previous file", async () => {
+      render(<Harness start={1} />);
+      const el = await media(0, 5, true);
+      fireEvent.keyDown(el, { key: "ArrowLeft" });
+      expect(screen.getByText("1 of 3")).toBeTruthy();
+    });
+
+    it("an arrow mid-file is left to the player", async () => {
+      render(<Harness start={1} />);
+      const el = await media(2, 5, false);
+      fireEvent.keyDown(el, { key: "ArrowRight" });
+      expect(el.pause).not.toHaveBeenCalled();
+      expect(screen.getByText("2 of 3")).toBeTruthy();
+    });
+
+    it("a repeated key at the end does not walk to another file", async () => {
+      render(<Harness start={1} />);
+      const el = await media(5, 5, true);
+      fireEvent.keyDown(el, { key: "ArrowRight", repeat: true });
+      expect(screen.getByText("2 of 3")).toBeTruthy();
+    });
   });
 
   it("Tab from the last focusable wraps to the first", () => {

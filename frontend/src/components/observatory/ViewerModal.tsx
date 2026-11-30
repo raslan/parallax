@@ -34,6 +34,8 @@ const SWIPE_PX = 50;
 // `[data-ob-player]` wraps the video player: Video.js 10's skin carries no `.video-js` class.
 const OWN_KEYS = "input, [role='slider'], video, [data-ob-player]";
 const OWN_TOUCH = "[role='slider'], input, [data-ob-player]";
+/** Seconds from an edge that count as being at it, so a clamped seek lands in the same state. */
+const EDGE_S = 0.5;
 
 const spinner = (
   <div className="flex justify-center py-24">
@@ -237,12 +239,30 @@ function ViewerBody({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === "Tab") return;
       const t = e.target;
+      // At a playback boundary the arrows pause, then step files; everywhere else the player
+      // owns them. Captured, so Video.js never also seeks past the edge.
+      const media =
+        t instanceof HTMLElement
+          ? t.closest("[data-ob-player]")?.querySelector<HTMLMediaElement>("video, audio")
+          : null;
+      const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (media && media.duration > 0 && step !== 0) {
+        const atEdge =
+          step === 1 ? media.currentTime >= media.duration - EDGE_S : media.currentTime <= EDGE_S;
+        if (atEdge) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!media.paused) media.pause();
+          else if (!e.repeat) go(index + step);
+          return;
+        }
+      }
       if (t instanceof HTMLElement && t.closest(OWN_KEYS)) return;
       if (e.key === "ArrowLeft") go(index - 1);
       else if (e.key === "ArrowRight") go(index + 1);
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [close, go, index]);
 
   const arrow =
