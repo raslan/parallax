@@ -215,14 +215,18 @@ describe("ViewerModal", () => {
       expect(seen).not.toHaveBeenCalled();
     });
 
-    it("a mid-file arrow still reaches the player", async () => {
+    it("a mid-file arrow seeks five seconds and does not reach the player", async () => {
       render(<Harness start={1} />);
-      const el = await media(2, 5, false);
+      const el = await media(2, 20, false);
       const player = screen.getByTestId("player");
       const seen = vi.fn();
       player.addEventListener("keydown", seen);
-      fireEvent.keyDown(el, { key: "ArrowRight" });
-      expect(seen).toHaveBeenCalledTimes(1);
+      const notPrevented = fireEvent.keyDown(el, { key: "ArrowRight" });
+      expect(el.currentTime).toBe(7);
+      expect(notPrevented).toBe(false);
+      expect(seen).not.toHaveBeenCalled();
+      fireEvent.keyDown(el, { key: "ArrowLeft" });
+      expect(el.currentTime).toBe(2);
     });
 
     it("an arrow on a control inside the player is not taken as a boundary press", async () => {
