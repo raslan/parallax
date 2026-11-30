@@ -11,5 +11,11 @@ export function useObservatoryAll(
   return useQuery({
     queryKey: qk.observatory.allFiles(kind, opts.sort, opts.dir, rootId),
     queryFn: rootId === null ? skipToken : () => observatoryApi.allFiles(kind, opts, rootId),
+    // A new sort or direction keeps the grid on screen; another library, or another kind, starts
+    // pending so an old library's or kind's tiles are never shown.
+    placeholderData: (prev, prevQuery) =>
+      prevQuery !== undefined && prevQuery.queryKey[2] === kind && prevQuery.queryKey[5] === rootId
+        ? prev
+        : undefined,
   });
 }

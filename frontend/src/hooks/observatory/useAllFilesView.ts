@@ -15,10 +15,11 @@ export function useAllFilesView() {
   const [kind, setKind] = useState<LibraryKind>("all");
   const { sort, dir, setSort, toggleDir } = useEntrySort();
   const [browse, setBrowse] = useState<LibraryBrowse>("browse");
-  // This page is not a folder, so the quick text never resets.
-  const filter = useEntryFilter(libraryFields, "");
 
   const { rootId } = useCurrentRoot();
+  // The quick text belongs to one library: switching library clears it, so a leftover query
+  // never hides the new library's files.
+  const filter = useEntryFilter(libraryFields, String(rootId ?? ""));
   // The server narrows by kind too, so Photos or Videos never downloads the other kind.
   const all = useObservatoryAll(kind === "all" ? undefined : kind, { sort, dir }, rootId);
 

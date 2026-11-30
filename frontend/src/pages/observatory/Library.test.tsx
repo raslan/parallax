@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { observatoryApi } from "@/lib/api";
+import type { ObsAllEntry } from "@/types/observatory";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Library } from "./Library";
 
@@ -118,6 +119,30 @@ describe("Library landing", () => {
     const loc = screen.getByTestId("loc").textContent;
     expect(loc).toContain("/observatory?root=1");
     expect(loc).toContain("open=Travel%2FJapan+2023%2Ftorii+gate.jpg");
+  });
+
+  it("shows the loading state while the library reads", async () => {
+    vi.spyOn(observatoryApi, "allFiles").mockImplementation(
+      () => new Promise<ObsAllEntry[]>(() => {}),
+    );
+    renderAt("/observatory?root=1");
+    await waitFor(() => expect(observatoryApi.allFiles).toHaveBeenCalled());
+    expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
+  });
+
+  it("shows the read error with a retry, not the skeleton", async () => {
+    vi.spyOn(observatoryApi, "allFiles").mockRejectedValue(new Error("library is unavailable"));
+    renderAt("/observatory?root=1");
+    expect(await screen.findByText(/library is unavailable/)).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
+  });
+
+  it("says so when the library is empty, and when there are no favorites", async () => {
+    vi.spyOn(observatoryApi, "allFiles").mockResolvedValue([]);
+    renderAt("/observatory?root=1");
+    expect(await screen.findByText("No photos or videos here")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+    expect(await screen.findByText("No favorites here yet")).toBeTruthy();
   });
 
   it("shows the choose-a-folder state when no library exists", async () => {
