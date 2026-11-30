@@ -14,11 +14,29 @@
 - **Identify** badly named files and rename them so Plex, Jellyfin and Kodi recognise them, with artwork and metadata for shows that are not on TMDB.
 - **Organize** any folder by hand: see what is in it, group the files, then move, rename or delete them.
 - **Fix problem files**: trim the ends, even out the volume, fix one-sided sound, turn a sideways clip upright, or splice several videos into one.
-- **Find subtitles** for the videos that have none, and re-time the ones that are out of sync.
-- **Upscale** pictures and **review** a collection for images you may not want in it.
+- **Handle subtitles**: find them for videos that have none and check them against the video before saving, translate them or generate them from the audio, all offline, and re-time the ones that are out of sync.
+- **Work with pictures** too: shrink them, turn HEIC and AVIF into JPEG, upscale them, and review a collection for images you may not want in it.
 - **Keep the originals.** Every change keeps a backup first, so you can put anything back with one click.
+- **Look at it all in Observatory**, a second part of Parallax, with its own look, for browsing photos and videos and listening to recordings. See below.
 
-It also has a Home page that shows how much space it has saved you, a built-in player, a command palette (⌘K or Ctrl+K), and sixteen colour themes. Every feature has its own page in the [documentation](https://parallax.raslan.dev/docs).
+It also has a Home page that shows how much space it has saved you, a Jobs page for everything running in the background, a built-in player, a command palette (⌘K or Ctrl+K), and sixteen colour themes. Everything sits behind one private account that you create the first time you open it. Every feature has its own page in the [documentation](https://parallax.raslan.dev/docs).
+
+## Observatory
+
+Parallax has a twin. Observatory is an app of its own, with its own look, that orbits Parallax: it is built on the same core, ships in the same container, and shares your sign-in and theme. A pill in the top right of each one takes you straight to the other.
+
+Parallax is where you look after your files. Observatory is where you enjoy them. Photos, videos and recordings live side by side in one place, so you don't need a photo app for one and a podcast app for the other. And because it only ever reads your folders, it can't move, rename or delete anything, so you can browse without a worry.
+
+![Observatory's Library page: every photo and video in one grid, newest first](site/public/media/observatory/library/all.webp)
+
+- **Library** shows every photo and video at once, newest first, so you can see what is new without opening folder after folder.
+- **Folders** browses by folder. Give a folder a friendly name or a cover, and open any photo or video in a full-screen viewer.
+- **Audio** plays your recordings with a waveform you can click to jump around, and a player that keeps going while you browse.
+- **Search, filters and favorites** help you find one file, narrow a folder, or star the things you like.
+
+![Observatory's Audio player, with a waveform, playback speed and volume](site/public/media/observatory/audio/player.webp)
+
+Observatory has its own libraries, picked separately from Parallax's. Start with the [Observatory guide](https://parallax.raslan.dev/docs/observatory).
 
 ## Install
 
