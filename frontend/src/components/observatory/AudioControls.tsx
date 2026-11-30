@@ -29,7 +29,7 @@ export function RepeatButton({ view }: { view: PlayerView }) {
       aria-label={`Repeat: ${REPEAT_LABEL[view.repeat]}`}
       aria-pressed={view.repeat !== "off"}
       onClick={view.onCycleRepeat}
-      className={cn(ICON_BUTTON, view.repeat !== "off" && "text-primary")}
+      className={cn(ICON_BUTTON, view.repeat !== "off" && "text-primary hover:text-primary")}
     >
       <Icon className="size-4" />
     </button>
