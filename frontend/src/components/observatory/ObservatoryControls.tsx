@@ -22,7 +22,8 @@ import { QuickSearch } from "./QuickSearch";
 
 /**
  * The control row of Library and Audio: Browse/Favorites, kind (Library only: pass `kind`), the
- * quick name box, sort and the Filters trigger.
+ * quick name box, sort and the Filters trigger. The By folder / All layout is for the pages that
+ * group favorites by folder; leave both out on a page whose favorites are one flat list.
  */
 export function ObservatoryControls({
   browse,
@@ -45,8 +46,9 @@ export function ObservatoryControls({
 }: {
   browse: LibraryBrowse;
   onBrowse: (v: LibraryBrowse) => void;
-  favoritesLayout: FavoritesLayout;
-  onFavoritesLayout: (v: FavoritesLayout) => void;
+  /** The favorites layout switch; leave both out on a page that never groups favorites. */
+  favoritesLayout?: FavoritesLayout;
+  onFavoritesLayout?: (v: FavoritesLayout) => void;
   /** Library's All / Photos / Videos switch; leave both out on Audio. */
   kind?: LibraryKind;
   onKind?: (v: LibraryKind) => void;
@@ -77,7 +79,7 @@ export function ObservatoryControls({
             { id: "favorites", label: "Favorites" },
           ]}
         />
-        {browse === "favorites" && (
+        {browse === "favorites" && favoritesLayout !== undefined && onFavoritesLayout && (
           <PillSwitch
             label="Favorites layout"
             value={favoritesLayout}

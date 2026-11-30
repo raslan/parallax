@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
+import { observatoryApi } from "@/lib/api";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Library } from "./Library";
 
 mockObservatoryApi();
+
+beforeEach(() => localStorage.clear());
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -18,9 +21,31 @@ beforeAll(() => {
       disconnect() {}
     },
   );
+  // jsdom has no layout: give every element a 1000 x 600 box.
+  for (const prop of ["clientWidth", "offsetWidth"]) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 1000 });
+  }
+  for (const prop of ["clientHeight", "offsetHeight"]) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 600 });
+  }
+  HTMLElement.prototype.getBoundingClientRect = () =>
+    ({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 1000,
+      bottom: 600,
+      width: 1000,
+      height: 600,
+    }) as DOMRect;
+  Element.prototype.scrollIntoView = () => {};
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function Loc() {
   const { pathname, search } = useLocation();
@@ -34,15 +59,19 @@ function renderAt(url: string) {
       <MemoryRouter initialEntries={[url]}>
         <Loc />
         <CurrentRootProvider>
-          <Routes>
-            <Route path="/observatory" element={<Library />} />
-            <Route path="/observatory/folders" element={<p>folders page</p>} />
-          </Routes>
+          <div style={{ overflowY: "auto" }}>
+            <Routes>
+              <Route path="/observatory" element={<Library />} />
+              <Route path="/observatory/folders" element={<p>folders page</p>} />
+            </Routes>
+          </div>
         </CurrentRootProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
+
+const quickBox = () => screen.getByRole("textbox", { name: "Filter by file name" });
 
 describe("Library landing", () => {
   it("sends an old ?path= link to Folders, keeping every param", () => {
@@ -52,9 +81,48 @@ describe("Library landing", () => {
     );
   });
 
-  it("keeps the bare landing, with or without ?open=, and shows the choose-a-folder state", async () => {
-    renderAt("/observatory?root=2&open=Travel%2Fa.jpg");
-    expect(screen.getByTestId("loc").textContent).toBe("/observatory?root=2&open=Travel%2Fa.jpg");
+  it("paints tiles and each tile's folder label opens Folders", async () => {
+    renderAt("/observatory?root=1");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Filter by file name" }), {
+      target: { value: "torii" },
+    });
+    expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
+    const label = screen.getByRole("button", { name: "Open folder Japan 2023" });
+    fireEvent.click(label);
+    await waitFor(() =>
+      expect(screen.getByTestId("loc").textContent).toBe(
+        "/observatory/folders?root=1&path=Travel%2FJapan%202023",
+      ),
+    );
+  });
+
+  it("Favorites narrows the same grid to starred files, as one flat list", async () => {
+    renderAt("/observatory?root=1");
+    await screen.findByRole("textbox", { name: "Filter by file name" });
+    fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+    // This page's favorites never group by folder, so no layout switch.
+    expect(screen.queryByRole("radiogroup", { name: "Favorites layout" })).toBeNull();
+    fireEvent.change(quickBox(), { target: { value: "torii" } });
+    expect(await screen.findByText("Nothing matches")).toBeTruthy();
+    fireEvent.change(quickBox(), { target: { value: "ramen" } });
+    expect(await screen.findByRole("button", { name: "ramen.jpg" })).toBeTruthy();
+  });
+
+  it("opens the viewer without leaving the page", async () => {
+    renderAt("/observatory?root=1");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Filter by file name" }), {
+      target: { value: "torii" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "torii gate.jpg" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    const loc = screen.getByTestId("loc").textContent;
+    expect(loc).toContain("/observatory?root=1");
+    expect(loc).toContain("open=Travel%2FJapan+2023%2Ftorii+gate.jpg");
+  });
+
+  it("shows the choose-a-folder state when no library exists", async () => {
+    vi.spyOn(observatoryApi, "roots").mockResolvedValue([]);
+    renderAt("/observatory");
     expect(await screen.findByText("Choose your media folder")).toBeTruthy();
   });
 });
