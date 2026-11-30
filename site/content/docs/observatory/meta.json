@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "library",
+    "folders",
     "audio",
     "search-and-filters",
     "favorites",

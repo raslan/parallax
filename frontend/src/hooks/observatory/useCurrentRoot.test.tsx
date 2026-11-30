@@ -104,6 +104,15 @@ describe("useCurrentRoot", () => {
     expect(result.current.loc.search).toBe("?root=2");
   });
 
+  it("select keeps the Folders page open when it is the page type", async () => {
+    const { result } = setup("/observatory/folders?root=1&path=Travel");
+    await ready(result);
+    act(() => result.current.cur.select(2));
+    await waitFor(() => expect(result.current.cur.rootId).toBe(2));
+    expect(result.current.loc.pathname).toBe("/observatory/folders");
+    expect(result.current.loc.search).toBe("?root=2");
+  });
+
   it("select from the settings page opens the Library page", async () => {
     const { result } = setup("/observatory/settings");
     await ready(result);

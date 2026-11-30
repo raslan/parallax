@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { observatoryApi } from "@/lib/api/observatory";
+import { qk } from "@/lib/api";
+import { useObservatoryAll } from "./useObservatoryAll";
 import { useObservatoryFolder } from "./useObservatoryFolder";
 import { useObservatorySearch } from "./useObservatorySearch";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
@@ -85,6 +88,39 @@ describe("observatory hooks", () => {
     const { result } = renderHook(() => useObservatoryFolder("Travel", {}, null), {
       wrapper: wrapperFor(),
     });
+    expect(result.current.fetchStatus).toBe("idle");
+  });
+
+  it("all files names its library in the request and the cache key", async () => {
+    const spy = vi.spyOn(observatoryApi, "allFiles");
+    const { result } = renderHook(
+      () => useObservatoryAll("video", { sort: "added", dir: "desc" }, 2),
+      { wrapper: wrapperFor() },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(spy).toHaveBeenCalledWith("video", { sort: "added", dir: "desc" }, 2);
+    expect(qk.observatory.allFiles("video", "added", "desc", 2)).toEqual([
+      "observatory",
+      "allFiles",
+      "video",
+      "added",
+      "desc",
+      2,
+    ]);
+    expect(qk.observatory.allFiles("video", "added", "desc", 2)).not.toEqual(
+      qk.observatory.allFiles("video", "added", "desc", 1),
+    );
+    // Only the asked kind, never audio, each with the folder it sits in.
+    expect(result.current.data!.every((e) => e.kind === "video")).toBe(true);
+    expect(result.current.data!.map((e) => e.folder)).toContain("Recipes");
+    expect(result.current.data!.some((e) => e.folderName === "Kitchen")).toBe(true);
+  });
+
+  it("does not read all files until a library is chosen", () => {
+    const { result } = renderHook(
+      () => useObservatoryAll(undefined, { sort: "name", dir: "asc" }, null),
+      { wrapper: wrapperFor() },
+    );
     expect(result.current.fetchStatus).toBe("idle");
   });
 });

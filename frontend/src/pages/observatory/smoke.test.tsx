@@ -9,7 +9,7 @@ import { fakeAudio } from "@/lib/audio/testFakes";
 import { fileUrl } from "@/lib/observatoryMedia";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Audio } from "./Audio";
-import { Library } from "./Library";
+import { Folders } from "./Folders";
 
 mockObservatoryApi();
 
@@ -61,7 +61,7 @@ function mount(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<ObservatoryLayout engine={engine} />}>
-            <Route path="/observatory" element={<Library />} />
+            <Route path="/observatory/folders" element={<Folders />} />
             <Route path="/observatory/audio" element={<Audio />} />
           </Route>
         </Routes>
@@ -72,7 +72,7 @@ function mount(path: string) {
 
 describe("Observatory render smoke", () => {
   it.each([
-    ["Library", "/observatory?path=Travel%2FJapan%202023", "Japan 2023"],
+    ["Folders", "/observatory/folders?path=Travel%2FJapan%202023", "Japan 2023"],
     ["Audio", "/observatory/audio?path=Audio%2FField%20recordings", "Field recordings"],
   ])("%s mounts in the shell with its folder heading and no console errors", async (_n, url, h) => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});

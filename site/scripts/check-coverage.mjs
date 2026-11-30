@@ -57,6 +57,7 @@ const NON_NAV_ROUTES = [
   "/login",
   "/setup",
   "/observatory",
+  "/observatory/folders",
   "/observatory/audio",
   "/observatory/settings",
 ];

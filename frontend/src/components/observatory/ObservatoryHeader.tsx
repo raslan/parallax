@@ -47,7 +47,12 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         className="mx-1 hidden h-6 bg-[hsl(var(--sidebar-border))] md:block"
       />
 
-      <SlidingTabs tabs={observatoryTabs(rootId)} activeId={active} label="Observatory tabs" />
+      <SlidingTabs
+        tabs={observatoryTabs(rootId)}
+        activeId={active}
+        label="Observatory tabs"
+        iconOnlyBelowLg
+      />
 
       <div className="ml-auto flex min-w-0 items-center gap-2">
         {desktop ? <LibrarySwitcher {...switcher} /> : <LibrarySheet {...switcher} />}

@@ -111,6 +111,16 @@ describe("observatoryApi requests", () => {
     expect(sent(spy).url).toBe("/api/observatory/folder?path=a&sort=bitrate&dir=asc&root=1");
   });
 
+  it("builds the all-files query: kind when given, sort, direction, then the root", async () => {
+    let spy = json([]);
+    await observatoryApi.allFiles("video", { sort: "added", dir: "desc" }, 2);
+    expect(sent(spy).url).toBe("/api/observatory/all?kind=video&sort=added&dir=desc&root=2");
+
+    spy = json([]);
+    await observatoryApi.allFiles(undefined, { sort: "name" }, 1);
+    expect(sent(spy).url).toBe("/api/observatory/all?sort=name&root=1");
+  });
+
   it("searches, in one library", async () => {
     let spy = json({});
     await observatoryApi.search("café déjà", 1);

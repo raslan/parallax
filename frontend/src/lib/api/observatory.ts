@@ -1,4 +1,5 @@
 import type {
+  ObsAllEntry,
   ObsEntry,
   ObsFavoriteResult,
   ObsFolder,
@@ -11,6 +12,8 @@ import type {
   ObsRootAdded,
   ObsScanStarted,
   ObsSearchResult,
+  ObsSort,
+  ObsSortDir,
 } from "@/types/observatory";
 import type { StreamPrepareStatus } from "@/types/stream";
 import { BASE, rawReq, req } from "./client";
@@ -88,6 +91,12 @@ export const observatoryApi = {
         root: rootId,
       }),
     ),
+  /** Every photo and video in one library, sorted like `folder`; audio has its own page. */
+  allFiles: (
+    kind: "video" | "image" | undefined,
+    opts: { sort: ObsSort; dir?: ObsSortDir },
+    rootId: number,
+  ) => req<ObsAllEntry[]>(route("all", { kind, sort: opts.sort, dir: opts.dir, root: rootId })),
   search: (q: string, rootId: number) => req<ObsSearchResult>(route("search", { q, root: rootId })),
   favorites: (rootId: number) => req<ObsEntry[]>(route("favorites", { root: rootId })),
   /** The folders that hold favorites (one request instead of one per folder). */

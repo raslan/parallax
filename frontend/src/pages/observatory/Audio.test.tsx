@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
@@ -14,6 +14,8 @@ import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Audio } from "./Audio";
 
 mockObservatoryApi();
+
+beforeEach(() => localStorage.clear());
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -170,6 +172,16 @@ describe("Audio page", () => {
     expect(engine.currentPath).toBe("Audio/Field recordings/forest at dawn.wav");
     expect(engine.index).toBe(1);
     expect(screen.getByRole("button", { name: "Pause forest at dawn.wav" })).toBeTruthy();
+  });
+
+  it("a mouse-played row does not keep the keyboard ring, a keyboard-played one does", async () => {
+    renderAt(FIELD);
+    const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+    fireEvent.click(play, { detail: 1 });
+    expect(document.activeElement).not.toBe(play);
+    play.focus();
+    fireEvent.click(play, { detail: 0 });
+    expect(document.activeElement).toBe(play);
   });
 
   it("draws no waveform in the listing, not even on the row that is playing", async () => {

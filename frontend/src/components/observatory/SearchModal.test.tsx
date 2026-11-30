@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { observatoryApi } from "@/lib/api";
 import { AudioEngine } from "@/lib/audio/engine";
 import { fakeAudio } from "@/lib/audio/testFakes";
-import { Library } from "@/pages/observatory/Library";
+import { Folders } from "@/pages/observatory/Folders";
 
 vi.mock("@/hooks/useMediaQuery", () => ({
   useMediaQuery: (q: string) => q.includes("min-width"),
@@ -67,11 +67,11 @@ function renderApp() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={["/observatory"]}>
+      <MemoryRouter initialEntries={["/observatory/folders"]}>
         <LocationProbe />
         <Routes>
           <Route element={<ObservatoryLayout engine={engine} />}>
-            <Route path="/observatory" element={<Library />} />
+            <Route path="/observatory/folders" element={<Folders />} />
             <Route path="/observatory/audio" element={<p>audio page</p>} />
           </Route>
         </Routes>
@@ -238,7 +238,7 @@ describe("Observatory search modal", () => {
     const dialog = await screen.findByRole("dialog", { name: "Search" });
     fireEvent.click(await within(dialog).findByRole("link", { name: "Travel" }));
     expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
-    expect(screen.getByTestId("loc").textContent).toBe("/observatory?root=1&path=Travel");
+    expect(screen.getByTestId("loc").textContent).toBe("/observatory/folders?root=1&path=Travel");
   });
 
   it("Go to file navigates with ?focus, and the library scrolls to and highlights the file", async () => {
@@ -247,7 +247,7 @@ describe("Observatory search modal", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Go to file .*Kyoto rain\.mp4/ }));
     expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
     expect(screen.getByTestId("loc").textContent).toBe(
-      "/observatory?root=1&path=Travel%2FJapan%202023&focus=Travel%2FJapan%202023%2FKyoto%20rain.mp4",
+      "/observatory/folders?root=1&path=Travel%2FJapan%202023&focus=Travel%2FJapan%202023%2FKyoto%20rain.mp4",
     );
     const tile = await screen.findByRole("button", { name: "Kyoto rain.mp4" });
     await waitFor(() => expect(tile.getAttribute("data-highlighted")).toBe("true"));

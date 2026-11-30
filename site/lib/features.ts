@@ -181,6 +181,12 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         href: "/docs/observatory/library",
         title: "Library",
         summary:
+          "See every photo and video at once, newest first, with the folder each one lives in a hover away.",
+      },
+      {
+        href: "/docs/observatory/folders",
+        title: "Folders",
+        summary:
           "Browse photos and videos by folder, give folders friendly names and covers, and open anything in a viewer.",
       },
       {

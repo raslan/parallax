@@ -561,6 +561,94 @@ def test_a_big_folder_is_fast_and_ordered(obs):
     assert by_size["entries"][0]["name"] == "img6999.jpg"
 
 
+# --- all files ----------------------------------------------------------------------------
+
+
+def test_all_lists_every_photo_and_video_of_the_library(obs):
+    _seed(
+        obs.db,
+        _row("a/x.jpg", "image", mtime=1.0),
+        _row("a/b/y.mp4", "video", mtime=2.0, duration=10.0),
+        _row("a/b/z.mp3", "audio", mtime=3.0),
+        _row("a/b/clip.mov", "video", mtime=4.0) | {"live_of": "a/x.jpg"},
+        _row("a/b/gone.jpg", "image", mtime=5.0, missing=True),
+    )
+    r = obs.get("/api/observatory/all", params={"sort": "modified"})
+    assert r.status_code == 200
+    got = r.json()
+    # Audio and a paired Live Photo clip never appear; missing files do (dimmed by the UI).
+    assert [e["relPath"] for e in got] == [
+        "a/b/gone.jpg",
+        "a/b/y.mp4",
+        "a/x.jpg",
+    ]
+    e = got[0]
+    assert set(e) == {
+        "relPath",
+        "name",
+        "kind",
+        "size",
+        "mtime",
+        "width",
+        "height",
+        "duration",
+        "orientation",
+        "takenAt",
+        "addedAt",
+        "missing",
+        "favorite",
+        "liveClip",
+        "liveChecked",
+        "folder",
+        "folderName",
+    }
+    assert e["folder"] == "a/b"
+    assert e["folderName"] == "b"
+
+
+def test_all_kind_filter_and_alias_folder_name(obs):
+    _tree(obs)  # the folder-view fixture: has a folder that can be given a display name
+    aliased = obs.put(
+        "/api/observatory/aliases", json={"folder": "trips", "name": "Journeys"}
+    ).json()
+    assert aliased["alias"] == "Journeys"
+    only_videos = obs.get("/api/observatory/all", params={"kind": "video"}).json()
+    assert {e["kind"] for e in only_videos} == {"video"}
+    label = {e["relPath"]: e["folderName"] for e in obs.get("/api/observatory/all").json()}
+    assert any(name == "Journeys" for rel, name in label.items() if rel.startswith("trips/"))
+    assert label.get("top.jpg") == "Library"  # a file at the top of the library
+
+
+def test_all_is_scoped_to_its_library(obs, tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    obs.put("/api/observatory/root", json={"path": str(a)})
+    obs.post("/api/observatory/roots", json={"path": str(b)})
+    _finish_jobs(obs)
+    _seed(obs.db, _row("x.jpg", root_id=1), _row("y.jpg", root_id=2))
+    r1 = obs.get("/api/observatory/all", params={"root": 1}).json()
+    r2 = obs.get("/api/observatory/all", params={"root": 2}).json()
+    assert [e["relPath"] for e in r1] == ["x.jpg"]
+    assert [e["relPath"] for e in r2] == ["y.jpg"]  # never the other library's file
+    assert obs.get("/api/observatory/all", params={"root": 99999}).status_code == 404
+
+
+def test_all_keeps_the_top_folder_label_library(obs):
+    _seed(obs.db, _row("top.jpg"))
+    # A root alias is stored, but the top folder always shows as "Library" (as `/folder` does).
+    stored = obs.put("/api/observatory/aliases", json={"folder": "", "name": "Mine"})
+    assert stored.status_code == 200
+    entry = obs.get("/api/observatory/all").json()[0]
+    assert entry["folder"] == "" and entry["folderName"] == "Library"
+    top = obs.get("/api/observatory/folder", params={"path": ""}).json()["folder"]
+    assert top["name"] == "Library" and top["alias"] is None
+
+
+def test_all_with_no_library_is_an_empty_list(obs):
+    assert obs.get("/api/observatory/all").json() == []
+
+
 # --- search -------------------------------------------------------------------------------
 
 

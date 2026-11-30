@@ -45,6 +45,7 @@ const AudioCompress = page(() => import("@/pages/AudioCompress"), "AudioCompress
 const AudioToolbox = page(() => import("@/pages/AudioToolbox"), "AudioToolbox");
 const AudioOriginals = page(() => import("@/pages/AudioOriginals"), "AudioOriginals");
 const ObservatoryLibrary = page(() => import("@/pages/observatory/Library"), "Library");
+const ObservatoryFolders = page(() => import("@/pages/observatory/Folders"), "Folders");
 const ObservatoryAudio = page(() => import("@/pages/observatory/Audio"), "Audio");
 const ObservatorySettings = page(() => import("@/pages/observatory/Settings"), "Settings");
 
@@ -107,6 +108,7 @@ export default function App() {
                 {/* Observatory has its own shell, apart from Parallax's Layout */}
                 <Route element={<ObservatoryLayout />}>
                   <Route path="/observatory" element={<ObservatoryLibrary />} />
+                  <Route path="/observatory/folders" element={<ObservatoryFolders />} />
                   <Route path="/observatory/audio" element={<ObservatoryAudio />} />
                   <Route path="/observatory/settings" element={<ObservatorySettings />} />
                 </Route>

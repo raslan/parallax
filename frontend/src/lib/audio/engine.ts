@@ -12,7 +12,7 @@ export type EngineEvent = "play" | "pause" | "ended" | "error" | "duration" | "s
 export type Sink = (position: number, duration: number) => void;
 
 /** Seconds kept before the end when seeking, so a seek can never itself end (and advance) the track. */
-const SEEK_TAIL = 1;
+export const SEEK_TAIL = 1;
 
 /** Past this many seconds, "previous" restarts the track instead of going back. */
 const PREV_RESTART = 3;

@@ -1,9 +1,10 @@
 export const SETTINGS_PATH = "/observatory/settings";
 
-export type ObservatorySection = "library" | "audio" | "settings";
+export type ObservatorySection = "library" | "folders" | "audio" | "settings";
 
 const BASE: Record<ObservatorySection, string> = {
   library: "/observatory",
+  folders: "/observatory/folders",
   audio: "/observatory/audio",
   settings: SETTINGS_PATH,
 };
@@ -25,7 +26,7 @@ export function observatoryHref(rootId: number | null, section: ObservatorySecti
 /** Where a folder opens in Observatory: audio lives on its own page. Always names the library. */
 export function folderHref(path: string, rootId: number | null, audio = false): string {
   return (
-    BASE[audio ? "audio" : "library"] +
+    BASE[audio ? "audio" : "folders"] +
     search([
       ["root", rootId === null ? null : String(rootId)],
       // The Audio page opens in the library's audio start when `path` is absent, so its top is asked for.

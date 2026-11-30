@@ -10,6 +10,7 @@ import { RepeatButton, SpeedButton, VolumeSlider } from "./AudioControls";
 import { AudioTransport, ICON_BUTTON } from "./AudioTransport";
 import { LabeledSlider } from "./LabeledSlider";
 import { Waveform } from "./Waveform";
+import { audioBoundary } from "@/lib/audio/boundary";
 
 const OPEN_MS = 260;
 const CLOSE_MS = 200;
@@ -101,6 +102,7 @@ export function FullScreenPlayer({
               duration={view.duration}
               subscribe={view.subscribe}
               onSeek={view.onSeekFraction}
+              onBoundary={(direction, already) => audioBoundary(view, direction, already)}
               onScrubStart={view.onScrubStart}
               onScrubEnd={view.onScrubEnd}
               bars={240}

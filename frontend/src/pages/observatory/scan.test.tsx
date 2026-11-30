@@ -10,7 +10,7 @@ import { queryClient } from "@/lib/queryClient";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import type { Job } from "@/types/job";
 import type { ObsRoot } from "@/types/observatory";
-import { Library } from "./Library";
+import { Folders } from "./Folders";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 
@@ -73,9 +73,9 @@ const NO_LIBRARY: ObsRoot[] = [];
 function renderLibrary() {
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={["/observatory?path=Travel%2FJapan%202023"]}>
+      <MemoryRouter initialEntries={["/observatory/folders?path=Travel%2FJapan%202023"]}>
         <CurrentRootProvider>
-          <Library />
+          <Folders />
         </CurrentRootProvider>
       </MemoryRouter>
     </QueryClientProvider>,

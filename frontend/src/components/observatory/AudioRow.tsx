@@ -49,7 +49,16 @@ export const AudioRow = memo(function AudioRow({
         type="button"
         aria-label={`${showPause ? "Pause" : "Play"} ${entry.name}`}
         aria-disabled={entry.missing || undefined}
-        onClick={entry.missing ? undefined : () => onPlay(entry)}
+        onClick={
+          entry.missing
+            ? undefined
+            : (e) => {
+                onPlay(entry);
+                // A mouse press leaves the row focused, and the next keypress then paints its
+                // keyboard focus ring as a border around the playing row. Keyboard play keeps it.
+                if (e.detail > 0) e.currentTarget.blur();
+              }
+        }
         className={cn(
           "group flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
           entry.missing && "cursor-not-allowed",
