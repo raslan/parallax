@@ -174,6 +174,16 @@ describe("Audio page", () => {
     expect(screen.getByRole("button", { name: "Pause forest at dawn.wav" })).toBeTruthy();
   });
 
+  it("a mouse-played row does not keep the keyboard ring, a keyboard-played one does", async () => {
+    renderAt(FIELD);
+    const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+    fireEvent.click(play, { detail: 1 });
+    expect(document.activeElement).not.toBe(play);
+    play.focus();
+    fireEvent.click(play, { detail: 0 });
+    expect(document.activeElement).toBe(play);
+  });
+
   it("draws no waveform in the listing, not even on the row that is playing", async () => {
     renderAt(FIELD);
     const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
