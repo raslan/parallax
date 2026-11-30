@@ -67,6 +67,7 @@ function renderAt(path: string, engine?: AudioEngine) {
           <Route path="/" element={<p>parallax home</p>} />
           <Route element={<ObservatoryLayout engine={engine} />}>
             <Route path="/observatory" element={<Starter />} />
+            <Route path="/observatory/folders" element={<p>folders page</p>} />
             <Route path="/observatory/audio" element={<p>audio page</p>} />
           </Route>
         </Routes>
@@ -197,6 +198,17 @@ describe("ObservatoryLayout", () => {
     );
   });
 
+  it("marks the Folders tab active at /observatory/folders", () => {
+    renderAt("/observatory/folders");
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("link", { name: "Folders" }).getAttribute("data-active")).toBe(
+      "true",
+    );
+    expect(within(header).getByRole("link", { name: "Library" }).getAttribute("data-active")).toBe(
+      "false",
+    );
+  });
+
   it("marks the Audio tab active at /observatory/audio", () => {
     renderAt("/observatory/audio");
     const header = screen.getByRole("banner");
@@ -229,16 +241,17 @@ describe("ObservatoryLayout", () => {
     expect(screen.queryByRole("navigation", { name: "Observatory sections" })).toBeNull();
   });
 
-  it("shows a three-item bottom bar below md", () => {
+  it("shows a four-item bottom bar below md", () => {
     media.desktop = false;
     renderAt("/observatory");
     const bar = screen.getByRole("navigation", { name: "Observatory sections" });
     expect(within(bar).getByRole("link", { name: "Library" })).toBeTruthy();
+    expect(within(bar).getByRole("link", { name: "Folders" })).toBeTruthy();
     expect(within(bar).getByRole("link", { name: "Audio" })).toBeTruthy();
     expect(within(bar).getByRole("button", { name: "Search" })).toBeTruthy();
     expect(
       within(bar).getAllByRole("link").length + within(bar).getAllByRole("button").length,
-    ).toBe(3);
+    ).toBe(4);
   });
 });
 

@@ -6,7 +6,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { observatoryApi } from "@/lib/api";
 import { fixtureObservatoryApi, mockObservatoryApi } from "@/test/mockObservatoryApi";
-import { Library } from "./Library";
+import { Folders } from "./Folders";
 
 mockObservatoryApi();
 
@@ -67,7 +67,7 @@ function renderAt(url: string) {
         <LocationProbe />
         <CurrentRootProvider>
           <div style={{ overflowY: "auto" }}>
-            <Library />
+            <Folders />
           </div>
         </CurrentRootProvider>
       </MemoryRouter>
@@ -75,7 +75,7 @@ function renderAt(url: string) {
   );
 }
 
-const AT_JAPAN = `/observatory?path=${encodeURIComponent(JAPAN)}`;
+const AT_JAPAN = `/observatory/folders?path=${encodeURIComponent(JAPAN)}`;
 
 async function openMenu(item: string) {
   const trigger = await screen.findByRole("button", { name: "Folder options" });
@@ -91,7 +91,7 @@ async function showFavorites(layout: "By folder" | "All") {
 
 describe("Library favorites", () => {
   it("By folder shows a tile per folder with its favorite count, and starring updates it", async () => {
-    renderAt("/observatory");
+    renderAt("/observatory/folders");
     await screen.findByRole("heading", { name: "Library" });
     await showFavorites("By folder");
     const family = await screen.findByRole("button", { name: /^Family/ });
@@ -111,7 +111,7 @@ describe("Library favorites", () => {
   });
 
   it("the folder tile shows four thumbnails at most", async () => {
-    renderAt("/observatory");
+    renderAt("/observatory/folders");
     await screen.findByRole("heading", { name: "Library" });
     await showFavorites("By folder");
     const family = await screen.findByRole("button", { name: /^Family/ });
@@ -119,7 +119,7 @@ describe("Library favorites", () => {
   });
 
   it("All shows each favorite once, with the folder one focus away and reachable on touch", async () => {
-    renderAt("/observatory");
+    renderAt("/observatory/folders");
     await screen.findByRole("heading", { name: "Library" });
     await showFavorites("All");
     const ramen = await screen.findByRole("button", { name: "ramen.jpg" });
@@ -136,7 +136,7 @@ describe("Library favorites", () => {
   });
 
   it("a missing favorite stays in the list, dimmed, and can be un-starred", async () => {
-    renderAt("/observatory");
+    renderAt("/observatory/folders");
     await screen.findByRole("heading", { name: "Library" });
     await showFavorites("All");
     const gone = await screen.findByRole("button", { name: "missing-birthday-toast.mp4" });
@@ -209,7 +209,7 @@ describe("folder alias and cover", () => {
 
   it("the alias shows on the favorites tile and in the All label", async () => {
     await observatoryApi.setAlias(JAPAN, "Trip of a lifetime", 1);
-    renderAt("/observatory");
+    renderAt("/observatory/folders");
     await screen.findByRole("heading", { name: "Library" });
     await showFavorites("By folder");
     expect(await screen.findByRole("button", { name: /^Trip of a lifetime/ })).toBeTruthy();

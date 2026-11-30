@@ -84,6 +84,9 @@ describe("ObservatoryHeader libraries", () => {
     expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe(
       "/observatory?root=2",
     );
+    expect(screen.getByRole("link", { name: "Folders" }).getAttribute("href")).toBe(
+      "/observatory/folders?root=2",
+    );
     expect(screen.getByRole("link", { name: "Audio" }).getAttribute("href")).toBe(
       "/observatory/audio?root=2",
     );

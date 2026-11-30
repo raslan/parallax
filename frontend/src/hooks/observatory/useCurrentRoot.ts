@@ -98,7 +98,7 @@ export function useCurrentRootState(): CurrentRoot {
     );
   }, [rootId, onSettings, urlRoot, stale, message, setParams]);
 
-  const section = observatoryTab(pathname) === "audio" ? "audio" : "library";
+  const section = observatoryTab(pathname);
   const select = useCallback(
     (id: number) => {
       save(id);
