@@ -81,3 +81,50 @@ def test_library_overlap_with_no_libraries():
     from app.services.common import library_overlap
 
     assert library_overlap([], "/anything") is None
+
+
+def test_kill_on_cancel_stops_a_silent_child_without_waiting_for_its_output():
+    import subprocess
+    import time
+
+    from app.services.common import clear_cancel, kill_on_cancel, request_cancel
+
+    job_id = 987001
+    proc = subprocess.Popen(["sleep", "60"], stdout=subprocess.PIPE)
+    started = time.monotonic()
+    try:
+        with kill_on_cancel(proc, job_id, interval=0.05):
+            request_cancel(job_id)
+            proc.wait(timeout=10)  # a silent child: only the watchdog can end it
+        assert proc.returncode != 0
+        assert time.monotonic() - started < 10
+    finally:
+        clear_cancel(job_id)
+        if proc.poll() is None:
+            proc.kill()
+
+
+def test_kill_on_cancel_leaves_a_child_alone_when_nothing_is_cancelled():
+    import subprocess
+
+    from app.services.common import kill_on_cancel
+
+    proc = subprocess.Popen(["sleep", "0.3"])
+    with kill_on_cancel(proc, 987002, interval=0.05):
+        proc.wait(timeout=10)
+    assert proc.returncode == 0
+
+
+def test_kill_on_cancel_takes_a_callable_too():
+    import subprocess
+
+    from app.services.common import kill_on_cancel
+
+    proc = subprocess.Popen(["sleep", "60"])
+    try:
+        with kill_on_cancel(proc, lambda: True, interval=0.05):
+            proc.wait(timeout=10)
+        assert proc.returncode != 0
+    finally:
+        if proc.poll() is None:
+            proc.kill()
