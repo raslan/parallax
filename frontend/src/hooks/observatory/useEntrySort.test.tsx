@@ -1,13 +1,36 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { useEntrySort } from "./useEntrySort";
 
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
+
 describe("useEntrySort", () => {
-  it("starts by name, A to Z", () => {
+  it("starts at added, newest first, with nothing saved", () => {
     const { result } = renderHook(() => useEntrySort());
-    expect(result.current.sort).toBe("name");
-    expect(result.current.dir).toBe("asc");
+    expect(result.current.sort).toBe("added");
+    expect(result.current.dir).toBe("desc");
+  });
+
+  it("remembers the key and the direction it was left in", () => {
+    const first = renderHook(() => useEntrySort());
+    act(() => first.result.current.setSort("size"));
+    act(() => first.result.current.toggleDir()); // size starts desc; flipped = asc
+    expect(first.result.current.dir).toBe("asc");
+    first.unmount();
+    const again = renderHook(() => useEntrySort());
+    expect(again.result.current.sort).toBe("size");
+    expect(again.result.current.dir).toBe("asc");
+  });
+
+  it("still works for the session when the browser refuses to store", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("nope");
+    });
+    const { result } = renderHook(() => useEntrySort());
+    act(() => result.current.setSort("name"));
+    expect(result.current.dir).toBe("asc"); // works for the session even if it cannot be stored
   });
 
   it("each key starts in its own direction", () => {
