@@ -3967,6 +3967,114 @@
         }
       }
     },
+    "/api/observatory/all": {
+      "get": {
+        "tags": ["observatory"],
+        "summary": "Every photo and video in the library",
+        "description": "Every video and image in one library, sorted like `/folder`; audio has its own page.",
+        "operationId": "read_all_api_observatory_all_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["video", "image"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "name",
+                "extension",
+                "size",
+                "duration",
+                "bitrate",
+                "date",
+                "added",
+                "modified"
+              ],
+              "type": "string",
+              "default": "name",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["asc", "desc"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dir"
+            }
+          },
+          {
+            "name": "root",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which folder to use (its id); the first one when left out.",
+              "title": "Root"
+            },
+            "description": "Which folder to use (its id); the first one when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObsAllEntryOut"
+                  },
+                  "title": "Response Read All Api Observatory All Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/observatory/search": {
       "get": {
         "tags": ["observatory"],
@@ -12339,6 +12447,151 @@
         "type": "object",
         "required": ["folder"],
         "title": "ObsAliasBody"
+      },
+      "ObsAllEntryOut": {
+        "properties": {
+          "relPath": {
+            "type": "string",
+            "title": "Relpath",
+            "description": "Path from the Observatory folder, `/`-separated."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["video", "image", "audio"],
+            "title": "Kind"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "mtime": {
+            "type": "number",
+            "title": "Mtime",
+            "description": "Seconds since the epoch."
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "orientation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orientation"
+          },
+          "takenAt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takenat",
+            "description": "The content date the file carries; null when it has none."
+          },
+          "addedAt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Addedat",
+            "description": "When a scan first saw the file; null on an old row."
+          },
+          "missing": {
+            "type": "boolean",
+            "title": "Missing",
+            "description": "The file is gone from disk; it keeps its favorite."
+          },
+          "favorite": {
+            "type": "boolean",
+            "title": "Favorite"
+          },
+          "liveClip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liveclip",
+            "description": "A Live Photo's clip (a path from the Observatory folder). Null when the photo has none or has not been checked yet (see `liveChecked`)."
+          },
+          "liveChecked": {
+            "type": "boolean",
+            "title": "Livechecked",
+            "description": "False for a photo whose clip has not been looked for yet; ask `POST /observatory/live-clips`.",
+            "default": true
+          },
+          "folder": {
+            "type": "string",
+            "title": "Folder",
+            "description": "The folder the file sits in, a path from the library's top."
+          },
+          "folderName": {
+            "type": "string",
+            "title": "Foldername",
+            "description": "The folder's display name: the name you gave it, else its own."
+          }
+        },
+        "type": "object",
+        "required": [
+          "relPath",
+          "name",
+          "kind",
+          "size",
+          "mtime",
+          "missing",
+          "favorite",
+          "folder",
+          "folderName"
+        ],
+        "title": "ObsAllEntryOut"
       },
       "ObsBreadcrumb": {
         "properties": {
