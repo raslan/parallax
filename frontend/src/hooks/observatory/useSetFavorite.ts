@@ -7,7 +7,7 @@ import { useCurrentRoot } from "./useCurrentRoot";
 type Vars = { relPath: string; on: boolean };
 
 // Where `qk.observatory` puts the root id in a cached key (see queryKeys.ts).
-const ROOT_AT: Record<string, number> = { folder: 4, search: 3, favorites: 2 };
+const ROOT_AT: Record<string, number> = { folder: 4, search: 3, favorites: 2, allFiles: 5 };
 
 /** Does this cached query belong to the library being starred in? */
 const sameRoot = (key: readonly unknown[], rootId: number) =>
@@ -30,6 +30,10 @@ function patch(kind: unknown, data: unknown, vars: Vars, known: ObsEntry | undef
       image: flag(s.image, vars),
       audio: flag(s.audio, vars),
     };
+  }
+  if (kind === "allFiles") {
+    const list = data as ObsEntry[];
+    return flag(list, vars);
   }
   if (kind === "favorites") {
     const list = data as ObsEntry[];

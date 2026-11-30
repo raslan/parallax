@@ -6,6 +6,7 @@ import { observatoryApi, qk } from "@/lib/api";
 import { useCurrentRoot } from "./useCurrentRoot";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
 import { useObservatoryFolder } from "./useObservatoryFolder";
+import { useObservatoryAll } from "./useObservatoryAll";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { observatoryWrapper } from "@/test/observatoryWrapper";
 import type { ObsFavoriteResult } from "@/types/observatory";
@@ -32,7 +33,7 @@ function setup() {
   return { client, ...hook };
 }
 
-const rootKnown = (r: ReturnType<typeof setup>["result"]) =>
+const rootKnown = (r: { current: { cur: ReturnType<typeof useCurrentRoot> } }) =>
   waitFor(() => expect(r.current.cur.rootId).toBe(1));
 
 const TORII = "Travel/Japan 2023/torii gate.jpg";
@@ -87,6 +88,39 @@ describe("useSetFavorite", () => {
     await waitFor(() => expect(flag(result.current.second.data)).toBe(true));
     expect(flag(result.current.first.data)).toBe(false);
     expect(spy).toHaveBeenCalledWith(TORII, true, 2);
+  });
+
+  it("flips the star in the all-files cache of the current library only", async () => {
+    const spy = vi
+      .spyOn(observatoryApi, "setFavorite")
+      .mockImplementation(() => new Promise<ObsFavoriteResult>(() => {}));
+    // The same photo is in both libraries; the current one is 1.
+    const { wrapper } = observatoryWrapper("/observatory?root=1");
+    const { result } = renderHook(
+      () => ({
+        cur: useCurrentRoot(),
+        first: useObservatoryAll("image", { sort: "added", dir: "desc" }, 1),
+        second: useObservatoryAll("image", { sort: "added", dir: "desc" }, 2),
+        set: useSetFavorite(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.first.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
+    await rootKnown(result);
+    const flag = (d: typeof result.current.first.data) =>
+      d?.find((x) => x.relPath === TORII)?.favorite;
+    expect(flag(result.current.first.data)).toBe(false);
+    expect(flag(result.current.second.data)).toBe(false);
+
+    act(() => result.current.set.mutate({ relPath: TORII, on: true }));
+    await waitFor(() => expect(flag(result.current.first.data)).toBe(true));
+    expect(flag(result.current.second.data)).toBe(false);
+    // The all-files mapper keeps the folder a tile came from.
+    expect(result.current.first.data?.find((x) => x.relPath === TORII)?.folderName).toBe(
+      "Japan 2023",
+    );
+    expect(spy).toHaveBeenCalledWith(TORII, true, 1);
   });
 
   it("keeps a separate cache per root", () => {
