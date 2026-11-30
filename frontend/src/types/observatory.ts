@@ -38,6 +38,14 @@ export type ObsEntry = {
   liveChecked?: boolean;
 };
 
+/** `GET /observatory/all`: an entry plus the folder it sits in. */
+export type ObsAllEntry = ObsEntry & {
+  /** The folder the file sits in, a path from the library's top ("" for the top itself). */
+  folder: string;
+  /** The folder's display name: the name you gave it, else its own. */
+  folderName: string;
+};
+
 /** `GET /subtitle-tracks`: the shape the video player takes (`SubtitleTrack`), camelCase on the wire. */
 export type ObsSubtitleTracks = {
   lang: string;

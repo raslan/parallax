@@ -11,6 +11,7 @@
 import { beforeEach, vi } from "vitest";
 import { observatoryApi } from "@/lib/api/observatory";
 import type {
+  ObsAllEntry,
   ObsBreadcrumb,
   ObsEntry,
   ObsFolder,
@@ -296,6 +297,16 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
       subfolders,
       entries: sortEntries(direct, opts).map(copy),
     };
+  },
+  allFiles: async (kind, opts, rootId): Promise<ObsAllEntry[]> => {
+    const db = dbOf(rootId);
+    const files = db.entries.filter((e) => e.kind !== "audio" && (!kind || e.kind === kind));
+    return sortEntries(files, { sort: opts.sort, dir: opts.dir }).map((e) => {
+      const folder = parentOf(e.relPath);
+      const meta = db.folders.get(folder);
+      const name = folder === "" ? "Library" : baseName(folder);
+      return { ...e, folder, folderName: meta?.alias ?? name };
+    });
   },
   search: async (q, rootId): Promise<ObsSearchResult> => {
     const db = dbOf(rootId);
