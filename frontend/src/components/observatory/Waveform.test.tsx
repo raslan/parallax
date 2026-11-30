@@ -86,6 +86,59 @@ describe("Waveform", () => {
     expect(onSeek).toHaveBeenLastCalledWith(1);
   });
 
+  describe("boundary keys", () => {
+    it("an arrow past the end reports the boundary instead of seeking past it", () => {
+      const onSeek = vi.fn();
+      const onBoundary = vi.fn();
+      render(
+        <Waveform
+          peaks={peaks}
+          position={99}
+          duration={100}
+          onSeek={onSeek}
+          onBoundary={onBoundary}
+        />,
+      );
+      fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: "ArrowRight" });
+      expect(onBoundary).toHaveBeenCalledWith("next", false);
+      expect(onSeek).not.toHaveBeenCalled();
+    });
+
+    it("an arrow at the start reports the boundary as already there", () => {
+      const onSeek = vi.fn();
+      const onBoundary = vi.fn();
+      render(
+        <Waveform
+          peaks={peaks}
+          position={0.2}
+          duration={100}
+          onSeek={onSeek}
+          onBoundary={onBoundary}
+        />,
+      );
+      fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: "ArrowLeft" });
+      expect(onBoundary).toHaveBeenCalledWith("prev", true);
+      expect(onSeek).not.toHaveBeenCalled();
+    });
+
+    it("an arrow well inside still seeks", () => {
+      const onSeek = vi.fn();
+      const onBoundary = vi.fn();
+      render(
+        <Waveform
+          peaks={peaks}
+          position={50}
+          duration={100}
+          onSeek={onSeek}
+          onBoundary={onBoundary}
+        />,
+      );
+      fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: "ArrowRight" });
+      expect(onSeek).toHaveBeenLastCalledWith(0.55);
+      expect(onBoundary).not.toHaveBeenCalled();
+    });
+  });
+
   describe("pointer scrubbing", () => {
     const at = (clientX: number, over: PointerEventInit = {}) =>
       ({ button: 0, clientX, pointerId: 1, ...over }) as const;

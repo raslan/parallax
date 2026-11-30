@@ -67,6 +67,23 @@ function dock(v: PlayerView, onExpand = vi.fn()) {
 }
 
 describe("AudioDock", () => {
+  it("an arrow at the end of the waveform goes to the edge and pauses", () => {
+    const v = view({ playing: true, position: 599, duration: 600 });
+    dock(v);
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: "ArrowRight" });
+    expect(v.onSeekFraction).toHaveBeenCalledWith(1);
+    expect(v.onToggle).toHaveBeenCalledTimes(1);
+    expect(v.onNext).not.toHaveBeenCalled();
+  });
+
+  it("an arrow at the start while paused and parked there goes to the previous track", () => {
+    const v = view({ playing: false, position: 0, duration: 600 });
+    dock(v);
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Seek" }), { key: "ArrowLeft" });
+    expect(v.onPrev).toHaveBeenCalledTimes(1);
+    expect(v.onSeekFraction).not.toHaveBeenCalled();
+  });
+
   it("shows the title and the transport, and the buttons call back", () => {
     const v = view();
     dock(v);

@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 
 /** Seconds moved by the arrow keys on the focused waveform. */
 const KEY_SEEK_S = 5;
+/** Seconds from an edge that count as being at it, so a clamped seek lands in the same state. */
+const EDGE_S = 0.5;
 /** Height of a placeholder bar, as a share of the track. */
 const FLAT = 0.06;
 /**
@@ -69,6 +71,7 @@ export function Waveform({
   duration,
   subscribe,
   onSeek,
+  onBoundary,
   onScrubStart,
   onScrubEnd,
   bars = 120,
@@ -81,6 +84,11 @@ export function Waveform({
   subscribe?: (sink: Sink) => () => void;
   /** Fraction 0..1. Without it the waveform is decoration. */
   onSeek?: (fraction: number) => void;
+  /**
+   * An arrow that would push past a boundary: the playhead is already at it (`already`) or the
+   * caller should take it there. The caller decides pause vs previous/next.
+   */
+  onBoundary?: (direction: "prev" | "next", already: boolean) => void;
   onScrubStart?: () => void;
   onScrubEnd?: () => void;
   bars?: number;
@@ -171,6 +179,18 @@ export function Waveform({
     if (!onSeek || duration <= 0) return;
     const step = KEY_SEEK_S / duration;
     const now = position / duration;
+    // A key that would run past an edge is the boundary's: stepping files stays there, never
+    // silently clamps, so a held key cannot walk the queue.
+    const beyondNext = e.key === "ArrowRight" && now + step >= 1;
+    const beyondPrev = e.key === "ArrowLeft" && now - step <= 0;
+    if ((beyondNext || beyondPrev) && onBoundary) {
+      e.preventDefault();
+      onBoundary(
+        beyondNext ? "next" : "prev",
+        beyondNext ? position >= duration - EDGE_S : position <= EDGE_S,
+      );
+      return;
+    }
     const to =
       e.key === "ArrowRight"
         ? now + step

@@ -6,6 +6,7 @@ import type { PlayerView } from "@/types/audioPlayer";
 import { RepeatButton, SpeedButton, VolumeSlider } from "./AudioControls";
 import { AudioTransport, ICON_BUTTON } from "./AudioTransport";
 import { Waveform } from "./Waveform";
+import { audioBoundary } from "@/lib/audio/boundary";
 
 const time = (s: number) => (s > 0 ? formatDuration(s) : "0:00");
 
@@ -46,6 +47,7 @@ export function AudioDock({
             duration={view.duration}
             subscribe={view.subscribe}
             onSeek={view.onSeekFraction}
+            onBoundary={(direction, already) => audioBoundary(view, direction, already)}
             onScrubStart={view.onScrubStart}
             onScrubEnd={view.onScrubEnd}
           />
