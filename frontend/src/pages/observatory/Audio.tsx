@@ -19,6 +19,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
+import { useAudioPosition } from "@/hooks/observatory/useAudioPosition";
+import { useAudioKeys } from "@/hooks/observatory/useAudioKeys";
 import { useAudioView } from "@/hooks/observatory/useAudioView";
 import { useFolderAlias } from "@/hooks/observatory/useFolderAlias";
 import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
@@ -173,6 +175,8 @@ function AudioList({
 
 export function Audio() {
   const v = useAudioView();
+  // Arrows seek and step recordings without focusing the waveform first.
+  useAudioKeys(useAudioPlayer(), useAudioPosition());
   const topRef = usePageScrollTop(v.path);
   const { rootId, isLoading, error, refetch } = useCurrentRoot();
   const { folder } = v;
