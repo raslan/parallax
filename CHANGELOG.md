@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 Commits follow the [Conventional Commits](https://www.conventionalcommits.org/) spec.
 
+## [4.3.1](https://github.com/raslan/parallax/compare/v4.3.0...v4.3.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* bring docs up to date for Observatory ([88f4c54](https://github.com/raslan/parallax/commit/88f4c54b5e9caf75755b93dfad18529721668efd))
+
 ## [4.3.0](https://github.com/raslan/parallax/compare/v4.2.1...v4.3.0) (2026-11-30)
 
 
