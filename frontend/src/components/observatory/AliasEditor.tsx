@@ -1,12 +1,7 @@
 import { useState } from "react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
 const MAX = 120;
@@ -30,7 +25,7 @@ export function AliasEditor({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent role="dialog" aria-label="Rename folder" className="max-w-sm">
+      <FitDialogContent role="dialog" aria-label="Rename folder" className="max-w-sm">
         <AliasForm
           folderName={folderName}
           alias={alias}
@@ -40,7 +35,7 @@ export function AliasEditor({
           }}
           onCancel={() => onOpenChange(false)}
         />
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

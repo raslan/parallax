@@ -218,10 +218,74 @@
   animation-fill-mode: backwards;
 }
 
+/* Safe areas (notch, rounded corners, home indicator). Each pads by the larger of its spacing step
+   and the screen's inset, so a screen with no inset looks exactly like the plain `p*-N`. Use one
+   instead of the matching `p*-N`, never beside it. */
+@utility pt-safe-* {
+  padding-top: max(--spacing(--value(number)), env(safe-area-inset-top));
+}
+@utility pb-safe-* {
+  padding-bottom: max(--spacing(--value(number)), env(safe-area-inset-bottom));
+}
+@utility pl-safe-* {
+  padding-left: max(--spacing(--value(number)), env(safe-area-inset-left));
+}
+@utility pr-safe-* {
+  padding-right: max(--spacing(--value(number)), env(safe-area-inset-right));
+}
+@utility px-safe-* {
+  padding-left: max(--spacing(--value(number)), env(safe-area-inset-left));
+  padding-right: max(--spacing(--value(number)), env(safe-area-inset-right));
+}
+@utility mx-safe-* {
+  margin-left: max(--spacing(--value(number)), env(safe-area-inset-left));
+  margin-right: max(--spacing(--value(number)), env(safe-area-inset-right));
+}
+@utility inset-x-safe-* {
+  left: max(--spacing(--value(number)), env(safe-area-inset-left));
+  right: max(--spacing(--value(number)), env(safe-area-inset-right));
+}
+
+/* The top bar of both shells. Sticky although it never scrolls: iOS draws a blur over the top of a
+   home screen app unless a full-width fixed or sticky box with a solid background sits there. */
+@utility app-header {
+  position: sticky;
+  top: 0;
+  height: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  padding-left: max(--spacing(4), env(safe-area-inset-left));
+  padding-right: max(--spacing(4), env(safe-area-inset-right));
+}
+
+/* A finger-sized (44px) hit area around a smaller control, without changing how it looks or how
+   much room it takes. Touch screens only. No effect on an element that clips its overflow. */
+@utility touch-target {
+  @media (pointer: coarse) {
+    :where(&) {
+      position: relative;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((100% - 2.75rem) / 2));
+    }
+  }
+}
+
 :root {
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 98%;
   --radius: 0.4rem;
+  /* What the bottom edge of the screen is taken by: Parallax's phone section bar (with the home
+     indicator under it), or just the indicator on the desktop layout. Floating bars sit above it. */
+  --bottom-nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+  @variant md {
+    --bottom-nav-h: env(safe-area-inset-bottom);
+  }
+  /* Tallest a centred dialog can be and stay clear of the notch and home indicator. */
+  --dialog-max-h: calc(
+    100dvh - 2rem - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom))
+  );
   /* Categorical hues for filter/criteria chips: fixed across themes so they stay
      distinct from the theme accent. --px-on-accent is dark text for use on an
      accent- or category-filled surface. */
@@ -275,6 +339,20 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* The page itself never rubber bands or pull-to-refreshes; the shells scroll inside it. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  /* Menu and listbox rows are stacked, so a finger needs the rows themselves to be tall. */
+  @media (pointer: coarse) {
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"] {
+      min-height: 2.75rem;
+    }
+  }
 
   /* v4 preflight dims placeholders to 50% of currentColor; v3 used gray-400. */
   input::placeholder,
@@ -319,6 +397,16 @@
   }
   ::-webkit-scrollbar-corner {
     background: transparent;
+  }
+}
+
+/* iOS zooms the page into a focused field whose text is under 16px, and does not zoom back.
+   Unlayered on purpose: it has to beat the `text-sm`/`text-xs` utilities on the fields. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
   }
 }
 

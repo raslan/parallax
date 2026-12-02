@@ -1,4 +1,5 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DirPicker } from "@/components/DirPicker";
 
 /** Modal wrapper around `DirPicker` for choosing the folder Organize works in. */
@@ -13,7 +14,7 @@ export function OrganizeFolderPicker({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent onClose={() => onOpenChange(false)}>
+      <FitDialogContent onClose={() => onOpenChange(false)}>
         <DialogHeader>
           <DialogTitle>Choose a folder to organize</DialogTitle>
         </DialogHeader>
@@ -24,7 +25,7 @@ export function OrganizeFolderPicker({
           }}
           onClose={() => onOpenChange(false)}
         />
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

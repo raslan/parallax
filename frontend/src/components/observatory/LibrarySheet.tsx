@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Check, ChevronDown, Settings } from "lucide-react";
 import { Link } from "react-router";
+import { FitSheetContent } from "@/components/FitSheetContent";
 import {
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
@@ -39,10 +39,7 @@ export function LibrarySheet({
         <span className="truncate">{current?.name ?? "Library"}</span>
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       </SheetTrigger>
-      <SheetContent
-        side="bottom"
-        className="gap-2 rounded-t-xl pb-[calc(1rem+env(safe-area-inset-bottom))]"
-      >
+      <FitSheetContent side="bottom" className="gap-2 rounded-t-xl">
         <SheetHeader>
           <SheetTitle>Libraries</SheetTitle>
           <SheetDescription className="sr-only">Choose which library to show.</SheetDescription>
@@ -79,7 +76,7 @@ export function LibrarySheet({
           <Settings className="size-4" aria-hidden />
           Manage libraries…
         </Link>
-      </SheetContent>
+      </FitSheetContent>
     </Sheet>
   );
 }

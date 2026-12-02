@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import { Thumb } from "./Thumb";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,7 @@ export function CoverPicker({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent role="dialog" aria-label="Choose cover" className="max-w-2xl">
+      <FitDialogContent role="dialog" aria-label="Choose cover" className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Choose cover</DialogTitle>
         </DialogHeader>
@@ -51,7 +52,7 @@ export function CoverPicker({
             Cancel
           </Button>
         </div>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

@@ -1,12 +1,7 @@
+import { FitSheetContent } from "@/components/FitSheetContent";
 import { QueryBuilder } from "@/components/QueryBuilder";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Clause, FieldDef } from "@/hooks/useQueryBuilder";
 import type { ObsEntry } from "@/types/observatory";
 
@@ -36,7 +31,7 @@ export function FilterSheet({
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={phone ? "bottom" : "right"} className={phone ? "" : "w-96 max-w-full"}>
+      <FitSheetContent side={phone ? "bottom" : "right"} className={phone ? "" : "w-96 max-w-full"}>
         <SheetHeader>
           <SheetTitle>Filters</SheetTitle>
           <SheetDescription>Narrow what the open folder shows.</SheetDescription>
@@ -62,7 +57,7 @@ export function FilterSheet({
             Clear filters
           </Button>
         )}
-      </SheetContent>
+      </FitSheetContent>
     </Sheet>
   );
 }

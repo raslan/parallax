@@ -1,16 +1,11 @@
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { FolderOpen, Loader2 } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DirPicker } from "@/components/DirPicker";
 import { zodResolver } from "@/lib/zodResolver";
 import { addLibrarySchema, type AddLibraryForm } from "@/lib/schemas/library";
@@ -92,7 +87,7 @@ export function AddLibraryDialog<E>({
         onOpenChange(v);
       }}
     >
-      <DialogContent onClose={() => onOpenChange(false)}>
+      <FitDialogContent onClose={() => onOpenChange(false)}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -150,7 +145,7 @@ export function AddLibraryDialog<E>({
             </DialogFooter>
           </form>
         )}
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

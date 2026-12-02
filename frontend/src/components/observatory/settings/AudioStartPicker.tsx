@@ -1,15 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Folder } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { QueryError } from "@/components/QueryError";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLibraryActions } from "@/hooks/observatory/useLibraryActions";
 import { observatoryApi, qk } from "@/lib/api";
@@ -85,7 +80,7 @@ function FolderChoice({
   const title = `Where audio starts in ${library.name}`;
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent role="dialog" aria-label={title} className="max-w-md" onClose={onCancel}>
+      <FitDialogContent role="dialog" aria-label={title} className="max-w-md" onClose={onCancel}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -137,7 +132,7 @@ function FolderChoice({
             Use this folder
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

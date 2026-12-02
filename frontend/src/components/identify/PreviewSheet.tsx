@@ -1,5 +1,6 @@
 import { Loader2, Wand2, Check, AlertCircle } from "lucide-react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from "@/components/ui/sheet";
+import { FitSheetContent } from "@/components/FitSheetContent";
+import { Sheet, SheetHeader, SheetTitle, SheetClose } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import type { RenameOp, NfoOp } from "@/types/identify";
 
@@ -51,7 +52,7 @@ export function PreviewSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-xl">
+      <FitSheetContent side="right" className="w-full gap-0 sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>{result ? "Renames applied" : "Preview renames"}</SheetTitle>
         </SheetHeader>
@@ -254,7 +255,7 @@ export function PreviewSheet({
             </>
           )}
         </div>
-      </SheetContent>
+      </FitSheetContent>
     </Sheet>
   );
 }

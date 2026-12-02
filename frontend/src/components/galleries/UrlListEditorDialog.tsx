@@ -1,14 +1,9 @@
 import type { KeyboardEvent } from "react";
 import { Loader2, Trash2 } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** URLs in a list's text: one per line, blank lines and `#` comments skipped (as the backend). */
 function countUrls(text: string): number {
@@ -57,7 +52,7 @@ export function UrlListEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="mx-4 flex max-h-[90vh] max-w-3xl flex-col" onClose={onClose}>
+      <FitDialogContent className="flex max-w-3xl flex-col md:max-h-[90vh]" onClose={onClose}>
         <DialogHeader>
           <DialogTitle>{isNew ? "New URL list" : "Edit URL list"}</DialogTitle>
         </DialogHeader>
@@ -120,7 +115,7 @@ export function UrlListEditorDialog({
             Save
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

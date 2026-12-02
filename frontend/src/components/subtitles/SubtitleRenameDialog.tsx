@@ -1,14 +1,9 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Pencil } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/api/client";
@@ -44,7 +39,7 @@ export function SubtitleRenameDialog({
   return createPortal(
     <div data-rename-layer className="relative z-[60]">
       <Dialog open={open && file !== null} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-lg" onClose={() => onOpenChange(false)}>
+        <FitDialogContent className="max-w-lg" onClose={() => onOpenChange(false)}>
           {/* The form lives inside the content, so it starts fresh on every open. */}
           {file && (
             <RenameForm
@@ -55,7 +50,7 @@ export function SubtitleRenameDialog({
               onClose={() => onOpenChange(false)}
             />
           )}
-        </DialogContent>
+        </FitDialogContent>
       </Dialog>
     </div>,
     document.body,

@@ -2,14 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Loader2, Trash2 } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Leftovers, LibraryBase, LibraryKind } from "./types";
 
 export function DeleteLibraryDialog<T extends LibraryBase>({
@@ -46,7 +41,7 @@ export function DeleteLibraryDialog<T extends LibraryBase>({
 
   return (
     <Dialog open={!!lib} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent onClose={onClose}>
+      <FitDialogContent onClose={onClose}>
         <DialogHeader>
           <DialogTitle>Delete {kind.entityLabel}</DialogTitle>
         </DialogHeader>
@@ -125,7 +120,7 @@ export function DeleteLibraryDialog<T extends LibraryBase>({
             </>
           )}
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

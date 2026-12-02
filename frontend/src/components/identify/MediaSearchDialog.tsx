@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Search, Check, AlertCircle } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { SearchResult } from "@/types/identify";
@@ -79,7 +80,7 @@ export function MediaSearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <FitDialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Find the {mediaType === "tv" ? "show" : "movie"} on TMDB</DialogTitle>
         </DialogHeader>
@@ -218,7 +219,7 @@ export function MediaSearchDialog({
             )
           )}
         </div>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

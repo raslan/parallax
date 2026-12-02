@@ -37,7 +37,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       <AlertDialog open={opts !== null} onOpenChange={(open: boolean) => !open && settle(false)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-(--dialog-max-h) overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{opts?.title ?? "Are you sure?"}</AlertDialogTitle>
             {typeof opts?.description === "string" || opts?.description == null ? (
@@ -60,11 +60,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             </label>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => settle(false)}>
+            <AlertDialogCancel className="touch-target" onClick={() => settle(false)}>
               {opts?.cancelText ?? "Cancel"}
             </AlertDialogCancel>
             <AlertDialogAction
-              className={cn(opts?.destructive && buttonVariants({ variant: "destructive" }))}
+              className={cn(
+                "touch-target",
+                opts?.destructive && buttonVariants({ variant: "destructive" }),
+              )}
               disabled={!!opts?.acknowledge && !acknowledged}
               onClick={() => settle(true)}
             >

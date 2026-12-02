@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Loader2, Pencil, Search } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RadioToggle } from "@/components/RadioToggle";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RunOptionsControls } from "@/components/subtitles/RunOptionsControls";
@@ -184,7 +185,7 @@ export function TitlesStep({
 
       {edited && (
         <Dialog open onOpenChange={(o) => !o && setEditing(null)}>
-          <DialogContent className="max-w-2xl" onClose={() => setEditing(null)}>
+          <FitDialogContent className="max-w-2xl" onClose={() => setEditing(null)}>
             <DialogHeader>
               <DialogTitle>
                 Which {edited.group.type === "tv" ? "show" : "film"} is this?
@@ -199,7 +200,7 @@ export function TitlesStep({
                 setEditing(null);
               }}
             />
-          </DialogContent>
+          </FitDialogContent>
         </Dialog>
       )}
     </div>

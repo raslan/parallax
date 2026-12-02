@@ -1,16 +1,11 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { FolderInput, Loader2 } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { zodResolver } from "@/lib/zodResolver";
 import { subfolderNameSchema, type SubfolderNameForm } from "@/lib/schemas/organize";
 import { getErrorMessage } from "@/lib/api/client";
@@ -61,7 +56,7 @@ export function MoveToSubfolderDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(true) : close())}>
-      <DialogContent className="max-w-sm" onClose={close}>
+      <FitDialogContent className="max-w-sm" onClose={close}>
         <DialogHeader>
           <DialogTitle>Move to subfolder</DialogTitle>
           <p className="text-sm text-muted-foreground">
@@ -91,7 +86,7 @@ export function MoveToSubfolderDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

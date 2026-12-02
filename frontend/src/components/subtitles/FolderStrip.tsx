@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { FolderOpen, Loader2, Plus, RefreshCw, X } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -196,7 +197,7 @@ export function FolderStrip({
       </div>
 
       <Dialog open={picking} onOpenChange={setPicking}>
-        <DialogContent onClose={() => setPicking(false)}>
+        <FitDialogContent onClose={() => setPicking(false)}>
           <DialogHeader>
             <DialogTitle>Choose a folder of videos</DialogTitle>
           </DialogHeader>
@@ -207,7 +208,7 @@ export function FolderStrip({
             }}
             onClose={() => setPicking(false)}
           />
-        </DialogContent>
+        </FitDialogContent>
       </Dialog>
     </div>
   );

@@ -1,12 +1,7 @@
 import { Loader2, Trash2 } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ObsRemovedRoot } from "@/types/observatory";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -26,7 +21,7 @@ export function DeleteForGoodDialog({
   const title = `Delete “${library.name}” for good?`;
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent role="dialog" aria-label={title} onClose={onCancel}>
+      <FitDialogContent role="dialog" aria-label={title} onClose={onCancel}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -47,7 +42,7 @@ export function DeleteForGoodDialog({
             Cancel
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

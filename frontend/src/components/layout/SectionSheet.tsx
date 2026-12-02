@@ -1,6 +1,7 @@
 import { NavLink } from "react-router";
 import { Briefcase, Settings } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { FitSheetContent } from "@/components/FitSheetContent";
+import { Sheet, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { SECTIONS, sectionItemsById, useSectionNav, type SectionId } from "./nav-config";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,7 @@ export function SectionSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-72">
+      <FitSheetContent side="left" className="w-72">
         <SheetTitle className="mt-1 px-3 text-xs font-medium uppercase tracking-widest text-muted-foreground">
           {section?.label ?? "Navigation"}
         </SheetTitle>
@@ -60,7 +61,7 @@ export function SectionSheet({
             Settings
           </NavLink>
         </nav>
-      </SheetContent>
+      </FitSheetContent>
     </Sheet>
   );
 }

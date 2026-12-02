@@ -3,16 +3,11 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trash2 } from "lucide-react";
 import { useConfirm } from "@/hooks/useConfirm";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { QueryError } from "@/components/QueryError";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { qk, subtitlesApi } from "@/lib/api";
 import { languageName } from "@/lib/subtitle-langs";
 import type { RemoveCounts, SubtitleKind } from "@/types/subtitle";
@@ -60,7 +55,7 @@ export function RemoveSubtitlesDialog({
   return createPortal(
     <div className="relative z-[60]">
       <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="max-w-2xl" onClose={onClose}>
+        <FitDialogContent className="max-w-2xl" onClose={onClose}>
           {open && (
             <RemoveBody
               folder={folder}
@@ -69,7 +64,7 @@ export function RemoveSubtitlesDialog({
               onRemoved={onRemoved}
             />
           )}
-        </DialogContent>
+        </FitDialogContent>
       </Dialog>
     </div>,
     document.body,

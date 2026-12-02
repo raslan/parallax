@@ -1,13 +1,8 @@
 import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export type KeptCounts = { favorites: number; names: number };
 
@@ -43,7 +38,7 @@ export function RemoveAsk({
   const [pressed, setPressed] = useState<"keep" | "delete" | null>(null);
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent role="dialog" aria-label={title} onClose={onCancel}>
+      <FitDialogContent role="dialog" aria-label={title} onClose={onCancel}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -87,7 +82,7 @@ export function RemoveAsk({
             Cancel
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }
