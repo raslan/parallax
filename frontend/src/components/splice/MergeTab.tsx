@@ -16,7 +16,7 @@ import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { cleanupFields } from "@/lib/cleanupFields";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { SelectionBar } from "@/components/SelectionBar";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -301,7 +301,7 @@ export function MergeTab() {
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="h-full flex flex-col gap-6">
+    <div className="md:h-full flex flex-col gap-6">
       {playingFile && (
         <VideoPlayerModal
           file={playingFile}
@@ -398,7 +398,7 @@ export function MergeTab() {
             />
           ) : viewMode === "grid" ? (
             <div className="flex-1 min-h-[200px]">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={filteredFiles}
                 getKey={(f) => f.id}
@@ -457,7 +457,7 @@ export function MergeTab() {
                 />
               </div>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={filteredFiles}
                   getKey={(f) => f.id}

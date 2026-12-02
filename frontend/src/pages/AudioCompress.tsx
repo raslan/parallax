@@ -11,7 +11,7 @@ import { useSort } from "@/hooks/useSort";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import type { AudioFile } from "@/types/audio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { AudioEstimatePanel } from "@/components/audio-compress/AudioEstimatePanel";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { SelectionBar } from "@/components/SelectionBar";
@@ -251,7 +251,7 @@ export function AudioCompress() {
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       {playing && (
         <VideoPlayerModal
           file={playing}
@@ -382,7 +382,7 @@ export function AudioCompress() {
                 />
               </div>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={filteredFiles}
                   getKey={(f) => f.id}

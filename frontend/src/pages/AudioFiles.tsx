@@ -8,7 +8,7 @@ import { ListSkeleton } from "@/components/Skeletons";
 import { audioFilesApi, audioLibrariesApi, qk } from "@/lib/api";
 import type { AudioFile } from "@/types/audio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { LibraryBar } from "@/components/LibraryBar";
 import { FileListRow, type SortDir } from "@/components/FileSelectGrid";
 import { applySortDir } from "@/lib/fileGrid";
@@ -161,7 +161,7 @@ export function AudioFiles() {
   );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       <div className="shrink-0">
         <PageTitle>Files</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
@@ -210,11 +210,11 @@ export function AudioFiles() {
             description="Add a library and run a scan to populate this view."
           />
         ) : (
-          <div className="h-full flex flex-col gap-3">
+          <div className="md:h-full flex flex-col gap-3">
             <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border overflow-hidden">
               <AudioFileListHeader />
               <div className="flex-1 min-h-0">
-                <VirtualizedGrid
+                <PageGrid
                   items={sortedFiles}
                   getKey={(f) => f.id}
                   mode="list"

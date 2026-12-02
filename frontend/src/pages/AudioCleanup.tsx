@@ -11,7 +11,7 @@ import { audioFilesApi, audioLibrariesApi, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import type { AudioFile } from "@/types/audio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { FileListRow } from "@/components/FileSelectGrid";
 import {
   formatSize,
@@ -177,7 +177,7 @@ export function AudioCleanup() {
   };
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       <div className="flex items-start justify-between gap-4 shrink-0">
         <div>
           <PageTitle>Cleanup</PageTitle>
@@ -302,7 +302,7 @@ export function AudioCleanup() {
               <span className="w-16 text-right shrink-0">Size</span>
             </div>
             <div className="flex-1 min-h-0">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={sortedResults}
                 getKey={(f) => f.id}

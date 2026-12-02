@@ -14,7 +14,7 @@ import type { VideoFile } from "@/types/file";
 import type { Library, BrowseResponse } from "@/types/library";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { formatSize, formatDuration, formatBitrate, formatUnixDate } from "@/lib/format";
 import { SectionHeader } from "@/components/SectionHeader";
 import { GridSizeControl } from "@/components/GridSizeControl";
@@ -284,7 +284,7 @@ function LibraryBrowser({
   const navigate = (subdir: string) => setPath(subdir ? (path ? `${path}/${subdir}` : subdir) : "");
 
   return (
-    <div className="h-full flex flex-col gap-4">
+    <div className="md:h-full flex flex-col gap-4">
       <Breadcrumb library={library} path={path} onNavigate={setPath} />
       {loading ? (
         <GridSkeleton />
@@ -316,7 +316,7 @@ function LibraryBrowser({
                   : browse.files;
                 return viewMode === "grid" ? (
                   <div className="flex-1 min-h-0">
-                    <VirtualizedGrid
+                    <PageGrid
                       items={visibleFiles}
                       getKey={(f) => f.id}
                       mode="grid"
@@ -337,7 +337,7 @@ function LibraryBrowser({
                   >
                     <FileListHeader />
                     <div className="flex-1 min-h-0">
-                      <VirtualizedGrid
+                      <PageGrid
                         items={visibleFiles}
                         getKey={(f) => f.id}
                         mode="list"
@@ -414,7 +414,7 @@ function FlatView({
     );
 
   return (
-    <div className="h-full flex flex-col gap-3">
+    <div className="md:h-full flex flex-col gap-3">
       {total > files.length && (
         <p className="text-xs text-muted-foreground shrink-0">
           Showing first {files.length.toLocaleString()} of {total.toLocaleString()} files — narrow
@@ -423,8 +423,8 @@ function FlatView({
       )}
       {viewMode === "grid" ? (
         <div className="flex-1 min-h-0">
-          {/* TODO(anim): useAutoAnimate here once this grid moves off VirtualizedGrid */}
-          <VirtualizedGrid
+          {/* TODO(anim): useAutoAnimate here once this grid moves off PageGrid */}
+          <PageGrid
             items={visibleFiles}
             getKey={(f) => f.id}
             mode="grid"
@@ -445,7 +445,7 @@ function FlatView({
         >
           <FileListHeader />
           <div className="flex-1 min-h-0">
-            <VirtualizedGrid
+            <PageGrid
               items={visibleFiles}
               getKey={(f) => f.id}
               mode="list"
@@ -502,7 +502,7 @@ export function Files() {
   });
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       <div className="shrink-0">
         <PageTitle>Files</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">

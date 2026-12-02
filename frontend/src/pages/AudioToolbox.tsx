@@ -14,7 +14,7 @@ import { useJobPoll } from "@/hooks/useJobPoll";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import {
   AudioToolboxFixChips,
   type AudioFixKey,
@@ -220,7 +220,7 @@ export function AudioToolbox() {
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       {playingFile && (
         <VideoPlayerModal
           file={playingFile}
@@ -371,7 +371,7 @@ export function AudioToolbox() {
                 />
               </div>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={filteredFiles}
                   getKey={(f) => f.id}

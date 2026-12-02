@@ -19,7 +19,7 @@ import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import { filterByFilename } from "@/lib/fileGrid";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { useGridSize } from "@/hooks/useGridSize";
 import {
@@ -209,7 +209,7 @@ export function Images() {
   );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       <div className="shrink-0">
         <PageTitle>Images</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
@@ -299,7 +299,7 @@ export function Images() {
 
       {visibleImages.length > 0 && (
         <div className="flex-1 min-h-0">
-          <VirtualizedGrid
+          <PageGrid
             {...marqueeProps}
             items={visibleImages}
             getKey={(img) => img.id}

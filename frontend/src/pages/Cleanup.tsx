@@ -16,7 +16,7 @@ import { getErrorMessage } from "@/lib/api/client";
 import type { VideoFile } from "@/types/file";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { useGridSize } from "@/hooks/useGridSize";
 import {
@@ -251,7 +251,7 @@ export function Cleanup() {
   };
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       <div className="flex items-start justify-between gap-4 shrink-0">
         <div>
           <PageTitle>Cleanup</PageTitle>
@@ -396,7 +396,7 @@ export function Cleanup() {
                 <span className="w-16 text-right shrink-0">Size</span>
               </div>
               <div className="flex-1 min-h-0">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={sortedResults}
                   getKey={(f) => f.id}
@@ -416,7 +416,7 @@ export function Cleanup() {
             </div>
           ) : (
             <div className="flex-1 min-h-0">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={sortedResults}
                 getKey={(f) => f.id}

@@ -25,7 +25,7 @@ import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { SelectionBar } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { Tip } from "@/components/Tip";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
 import { LivePhotoPrompt } from "@/components/image-compress/LivePhotoPrompt";
@@ -440,7 +440,7 @@ export function ImageCompress() {
   const haveSelEstimate = sampleCount !== null && selSavings.sizeIn > 0;
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       {viewing && <ImageViewerModal img={viewing} onClose={() => setViewing(null)} />}
 
       <div className="shrink-0">
@@ -548,7 +548,7 @@ export function ImageCompress() {
             />
           ) : viewMode === "grid" ? (
             <div className="flex-1 min-h-[200px]">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={sorted}
                 getKey={(f) => f.id}
@@ -640,7 +640,7 @@ export function ImageCompress() {
                 />
               </div>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={sorted}
                   getKey={(f) => f.id}

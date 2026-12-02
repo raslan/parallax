@@ -42,7 +42,7 @@ import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
 import { useWorkerRequest } from "@/hooks/useWorkerRequest";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { FileListRow } from "@/components/FileSelectGrid";
 import { WorkingState } from "@/components/WorkingState";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -293,7 +293,7 @@ export function AudioDuplicates() {
   );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       <div className="flex items-start justify-between gap-4 shrink-0">
         <div>
           <PageTitle>Duplicates</PageTitle>
@@ -415,7 +415,7 @@ export function AudioDuplicates() {
 
         {groups.length > 0 && (
           <div className="flex-1 min-h-0">
-            <VirtualizedGrid
+            <PageGrid
               mode="list"
               dynamicHeight
               items={groups}

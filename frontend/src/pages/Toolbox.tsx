@@ -14,7 +14,7 @@ import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { useGridSize } from "@/hooks/useGridSize";
 import { ToolboxFixChips, type FixKey, type FixValues } from "@/components/toolbox/ToolboxFixChips";
@@ -229,7 +229,7 @@ export function Toolbox() {
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       {playingFile && (
         <VideoPlayerModal
           file={playingFile}
@@ -352,7 +352,7 @@ export function Toolbox() {
             />
           ) : viewMode === "grid" ? (
             <div className="flex-1 min-h-[200px]">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={filteredFiles}
                 getKey={(f) => f.id}
@@ -411,7 +411,7 @@ export function Toolbox() {
                 />
               </div>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={filteredFiles}
                   getKey={(f) => f.id}

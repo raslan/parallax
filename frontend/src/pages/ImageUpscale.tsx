@@ -26,7 +26,7 @@ import { GridSizeControl } from "@/components/GridSizeControl";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { SelectionBar } from "@/components/SelectionBar";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { UpscalePanel } from "@/components/image-upscale/UpscalePanel";
 import { ColHeader, FileGridCard, FileListRow, type SortDir } from "@/components/FileSelectGrid";
@@ -281,7 +281,7 @@ export function ImageUpscale() {
   const nameOf = (id: number) => files?.find((f) => f.id === id)?.filename ?? `#${id}`;
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       {viewing && <ImageViewerModal img={viewing} onClose={() => setViewing(null)} />}
 
       <div className="shrink-0">
@@ -407,7 +407,7 @@ export function ImageUpscale() {
             />
           ) : viewMode === "grid" ? (
             <div className="flex-1 min-h-[200px]">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={filteredFiles}
                 getKey={(f) => f.id}
@@ -472,7 +472,7 @@ export function ImageUpscale() {
                 />
               </div>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={filteredFiles}
                   getKey={(f) => f.id}
