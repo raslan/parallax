@@ -1,0 +1,36 @@
+{
+  "source": {
+    "vp9": { "a": -0.3186, "b": -0.1127 },
+    "hevc": { "a": -3.6743, "b": -0.8609 },
+    "h264": { "a": -3.2997, "b": -0.6865 }
+  },
+  "ratio_min": 0.05,
+  "ratio_max": 3.0,
+  "profiles": {
+    "nvenc": {
+      "anchor_q": 35,
+      "multiplier": 1.0,
+      "offset": 0,
+      "curve": [[20, 6.75], [28, 2.32], [35, 1.0], [40, 0.59], [45, 0.36]]
+    },
+    "qsv": {
+      "anchor_q": 28,
+      "multiplier": 1.48,
+      "offset": -7,
+      "curve": [[20, 5.19], [28, 2.09], [35, 1.0], [40, 0.7], [45, 0.44]]
+    },
+    "vaapi": {
+      "anchor_q": 29,
+      "multiplier": 1.33,
+      "offset": -6,
+      "curve": [[20, 6.44], [28, 2.15], [35, 1.0], [40, 0.6], [45, 0.39]]
+    }
+  },
+  "speed": {
+    "nvenc": { "slow": 1.0, "medium": 1.0, "fast": 1.14 },
+    "qsv": { "slow": 1.0, "medium": 1.0, "fast": 1.0 },
+    "vaapi": { "slow": 1.0, "medium": 1.0, "fast": 1.0 }
+  },
+  "about_same_low": 0.85,
+  "about_same_high": 1.15
+}
