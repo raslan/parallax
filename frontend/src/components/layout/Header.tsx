@@ -43,7 +43,7 @@ export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
             type="button"
             onClick={onOpenPalette}
             aria-label="Search pages and actions"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-2.5 pointer-coarse:min-w-11text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-2.5 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground"
           >
             <Search className="h-4 w-4" />
             <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-3xs lg:inline">
