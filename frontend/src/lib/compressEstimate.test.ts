@@ -124,7 +124,7 @@ describe("estimateVideoSize, rough fallback", () => {
 
 describe("estimateLabel", () => {
   it("says about the same inside the 0.85 to 1.15 band", () => {
-    expect(estimateLabel(1000, 1000)).toEqual({ text: "about the same", tone: "same" });
+    expect(estimateLabel(1000, 1000)).toEqual({ text: "About the same", tone: "same" });
     expect(estimateLabel(860, 1000).tone).toBe("same");
     expect(estimateLabel(1140, 1000).tone).toBe("same");
   });

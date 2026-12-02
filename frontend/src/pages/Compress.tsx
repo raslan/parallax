@@ -93,7 +93,7 @@ function savingsPct(f: VideoFile, enc: EncodeSettings): number {
 const TONE_CLASS = {
   grow: "text-red-400",
   shrink: "text-green-400",
-  same: "text-muted-foreground/70",
+  same: "text-muted-foreground",
   none: "text-muted-foreground/50",
 } as const;
 const ROUGH_HINT =

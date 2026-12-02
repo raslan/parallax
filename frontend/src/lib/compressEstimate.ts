@@ -194,7 +194,7 @@ export function estimateVideoSize(
 const ABOUT_SAME_LOW = 0.85;
 const ABOUT_SAME_HIGH = 1.15;
 
-/** How the page words an estimate: "about the same" inside the band, otherwise the change. */
+/** How the page words an estimate: "About the same" inside the band, otherwise the change. */
 export function estimateLabel(
   bytes: number,
   size: number,
@@ -202,7 +202,7 @@ export function estimateLabel(
   if (size <= 0) return { text: "—", tone: "none" };
   const ratio = bytes / size;
   if (ratio >= ABOUT_SAME_LOW && ratio <= ABOUT_SAME_HIGH) {
-    return { text: "about the same", tone: "same" };
+    return { text: "About the same", tone: "same" };
   }
   const pct = Math.round(Math.abs(1 - ratio) * 100);
   return ratio > 1 ? { text: `+${pct}%`, tone: "grow" } : { text: `-${pct}%`, tone: "shrink" };
