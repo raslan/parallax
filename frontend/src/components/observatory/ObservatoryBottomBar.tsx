@@ -1,13 +1,15 @@
 import { Link, useLocation } from "react-router";
 import { Search } from "lucide-react";
+import { CrossOverTab } from "@/components/layout/CrossOverTab";
 import { cn } from "@/lib/utils";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { observatoryTab, observatoryTabs } from "./observatory-nav";
+import { ParallaxTabIcon } from "./ParallaxMark";
 
 const ITEM =
   "flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium transition-colors";
 
-/** Small-screen bar: Library, Folders, Audio and Search, all within thumb reach. */
+/** Small-screen bar: Library, Folders, Audio, Search and the way back, all within thumb reach. */
 export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => void }) {
   const active = observatoryTab(useLocation().pathname);
   const { rootId } = useCurrentRoot();
@@ -41,6 +43,7 @@ export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => voi
         <Search className="h-4 w-4 shrink-0" />
         Search
       </button>
+      <CrossOverTab to="/" label="Parallax" icon={ParallaxTabIcon} />
     </nav>
   );
 }

@@ -1,8 +1,10 @@
 import { useLocation } from "react-router";
+import { ObservatoryTabIcon } from "@/components/observatory/ObservatoryMark";
+import { CrossOverTab } from "./CrossOverTab";
 import { SECTIONS, routeToTab, type SectionId } from "./nav-config";
 import { cn } from "@/lib/utils";
 
-/** @public — mobile-only fixed section bar; every tap opens the section Sheet. */
+/** @public — mobile-only fixed bar: each section tap opens its Sheet; the last item crosses to Observatory. */
 export function BottomBar({ onOpenSection }: { onOpenSection: (id: SectionId) => void }) {
   const { pathname } = useLocation();
   const active = routeToTab(pathname);
@@ -28,6 +30,7 @@ export function BottomBar({ onOpenSection }: { onOpenSection: (id: SectionId) =>
           {s.label}
         </button>
       ))}
+      <CrossOverTab to="/observatory" label="Observatory" icon={ObservatoryTabIcon} />
     </nav>
   );
 }

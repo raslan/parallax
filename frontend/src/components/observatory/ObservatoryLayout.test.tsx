@@ -241,7 +241,7 @@ describe("ObservatoryLayout", () => {
     expect(screen.queryByRole("navigation", { name: "Observatory sections" })).toBeNull();
   });
 
-  it("shows a four-item bottom bar below md", () => {
+  it("shows a five-item bottom bar below md", () => {
     media.desktop = false;
     renderAt("/observatory");
     const bar = screen.getByRole("navigation", { name: "Observatory sections" });
@@ -249,9 +249,10 @@ describe("ObservatoryLayout", () => {
     expect(within(bar).getByRole("link", { name: "Folders" })).toBeTruthy();
     expect(within(bar).getByRole("link", { name: "Audio" })).toBeTruthy();
     expect(within(bar).getByRole("button", { name: "Search" })).toBeTruthy();
+    expect(within(bar).getByRole("link", { name: "Parallax" })).toBeTruthy();
     expect(
       within(bar).getAllByRole("link").length + within(bar).getAllByRole("button").length,
-    ).toBe(4);
+    ).toBe(5);
   });
 });
 

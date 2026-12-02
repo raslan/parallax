@@ -3,6 +3,7 @@ import { Search, Settings } from "lucide-react";
 import { ParallaxLogo } from "@/components/ParallaxLogo";
 import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
 import { Separator } from "@/components/ui/separator";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { SECTIONS, useSectionNav } from "./nav-config";
 import { JobsMenu } from "./JobsMenu";
 import { SlidingTabs } from "./SlidingTabs";
@@ -19,6 +20,7 @@ const SECTION_TABS = SECTIONS.map((s) => ({
 /** @public */
 export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
   const { activeTab } = useSectionNav();
+  const desktop = useIsDesktop();
   return (
     <header className="app-header flex shrink-0 items-center gap-3 border-b bg-[hsl(var(--sidebar))] border-[hsl(var(--sidebar-border))]">
       <Link to="/" aria-label="Parallax home" className="touch-target flex items-center gap-2.5">
@@ -49,14 +51,17 @@ export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
             </kbd>
           </button>
         )}
-        <Link
-          to="/observatory"
-          aria-label="Observatory"
-          className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-2 text-sm md:min-h-9 text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))] md:px-3.5 md:pl-2.5"
-        >
-          <ObservatoryMark size={18} animate />
-          <span className="hidden md:inline">Observatory</span>
-        </Link>
+        {/* On a phone the bottom bar carries this. */}
+        {desktop && (
+          <Link
+            to="/observatory"
+            aria-label="Observatory"
+            className="group inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-3.5 pl-2.5 text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]"
+          >
+            <ObservatoryMark size={18} animate />
+            <span>Observatory</span>
+          </Link>
+        )}
         <JobsMenu />
         <NavLink
           to="/settings"

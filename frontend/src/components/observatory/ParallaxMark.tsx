@@ -1,4 +1,14 @@
 import { MarkOrbit } from "./MarkOrbit";
+import { TabMark } from "./TabMark";
+
+/** The mark for the phone's bottom bar. */
+export function ParallaxTabIcon({ className }: { className?: string }) {
+  return (
+    <TabMark className={className}>
+      <path d="M5 21V4h5.5a5 5 0 0 1 0 10H5" />
+    </TabMark>
+  );
+}
 
 /** The P lettermark with its own star in orbit; a decorative brand mark, so hidden from assistive tech. */
 export function ParallaxMark({

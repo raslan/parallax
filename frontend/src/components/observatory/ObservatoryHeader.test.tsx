@@ -104,6 +104,15 @@ describe("ObservatoryHeader libraries", () => {
     expect(localStorage.getItem("parallax-observatory-root")).toBe("2");
   });
 
+  it("on a wide screen has the way back to Parallax, on a phone leaves it to the bottom bar", () => {
+    renderHeader();
+    expect(screen.getByRole("link", { name: "Parallax" }).getAttribute("href")).toBe("/");
+    cleanup();
+    media.desktop = false;
+    renderHeader();
+    expect(screen.queryByRole("link", { name: "Parallax" })).toBeNull();
+  });
+
   it("on a phone the chip opens the bottom sheet with the same list", async () => {
     media.desktop = false;
     renderHeader("/observatory?root=1");

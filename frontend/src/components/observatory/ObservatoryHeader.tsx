@@ -13,8 +13,8 @@ import { observatoryTab, observatoryTabs } from "./observatory-nav";
 
 /**
  * Fixed 56px bar in the shape of Parallax's own header: mark and name, sliding tabs, the library
- * switcher (two or more libraries), search, the settings gear, and the way back. Every link
- * names the current library.
+ * switcher (two or more libraries), search, the settings gear, and the way back (on a phone the
+ * bottom bar carries it). Every link names the current library.
  */
 export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }) {
   const active = observatoryTab(useLocation().pathname);
@@ -73,14 +73,17 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         >
           <Settings className="h-4 w-4" />
         </Link>
-        <Link
-          to="/"
-          aria-label="Parallax"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-2 text-sm md:min-h-9 text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))] md:px-3.5 md:pl-2.5"
-        >
-          <ParallaxMark size={20} animate />
-          <span className="hidden md:inline">Parallax</span>
-        </Link>
+        {/* On a phone the bottom bar carries this. */}
+        {desktop && (
+          <Link
+            to="/"
+            aria-label="Parallax"
+            className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-3.5 pl-2.5 text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]"
+          >
+            <ParallaxMark size={20} animate />
+            <span>Parallax</span>
+          </Link>
+        )}
       </div>
     </header>
   );

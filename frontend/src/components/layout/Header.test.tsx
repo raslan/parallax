@@ -19,9 +19,17 @@ vi.mock("@/lib/api", async (importOriginal) => {
 });
 // EventSource + matchMedia stubbed globally in src/test-setup.ts (Task 1).
 
+const media = vi.hoisted(() => ({ desktop: true }));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  useMediaQuery: (q: string) => (q.includes("min-width") ? media.desktop : false),
+}));
+
 import { Header } from "./Header";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  media.desktop = true;
+});
 
 function renderAt(path: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -61,6 +69,12 @@ describe("Header", () => {
     const pill = screen.getByRole("link", { name: "Observatory" });
     expect(pill.getAttribute("href")).toBe("/observatory");
     expect(screen.getByRole("navigation").contains(pill)).toBe(false);
+  });
+
+  it("leaves the way to Observatory to the bottom bar on a phone", () => {
+    media.desktop = false;
+    renderAt("/files");
+    expect(screen.queryByRole("link", { name: "Observatory" })).toBeNull();
   });
 
   it("has no open-navigation hamburger", () => {

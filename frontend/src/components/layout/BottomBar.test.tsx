@@ -31,6 +31,16 @@ describe("BottomBar", () => {
     );
   });
 
+  it("ends with a link across to Observatory, set apart by a divider", () => {
+    at("/files");
+    const link = screen.getByRole("link", { name: "Observatory" });
+    expect(link.getAttribute("href")).toBe("/observatory");
+    const items = screen.getByRole("navigation").children;
+    expect(items).toHaveLength(5);
+    expect(items[4]).toBe(link);
+    expect(link.classList.contains("border-l")).toBe(true);
+  });
+
   it("calls onOpenSection with the section id on click (never navigates)", () => {
     const spy = at("/files");
     fireEvent.click(screen.getByRole("button", { name: "Images" }));
