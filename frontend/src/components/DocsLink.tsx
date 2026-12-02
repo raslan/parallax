@@ -19,7 +19,7 @@ export function DocsLink() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Documentation${page ? ` for ${page}` : ""} (opens in a new tab)`}
-      className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+      className="touch-target inline-flex min-h-8items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
     >
       <BookOpen className="h-3.5 w-3.5" aria-hidden />
       Documentation

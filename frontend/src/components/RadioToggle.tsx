@@ -37,7 +37,7 @@ export function RadioToggle<T extends string>({
             aria-describedby={opt.describedBy}
             onClick={() => onChange(opt.id)}
             className={cn(
-              "flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
+              "flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors pointer-coarse:min-h-11",
               active
                 ? "border-primary/60 bg-primary/10 text-foreground"
                 : "border-border bg-background text-muted-foreground hover:border-border/80 hover:text-foreground",

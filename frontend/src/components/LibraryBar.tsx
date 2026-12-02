@@ -123,7 +123,7 @@ export function KeepOriginalsToggle({
   const id = React.useId();
   return (
     <div className="flex items-center gap-3">
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      <Switch id={id} checked={checked} onCheckedChange={onChange} className="touch-target" />
       <label htmlFor={id} className="shrink-0 cursor-pointer select-none text-sm">
         Keep originals
       </label>

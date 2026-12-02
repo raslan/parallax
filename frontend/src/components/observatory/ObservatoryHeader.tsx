@@ -28,7 +28,7 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
       <Link
         to={observatoryHref(rootId, "library")}
         aria-label="Observatory home"
-        className="flex items-center gap-2.5"
+        className="touch-target flex items-center gap-2.5"
       >
         <ObservatoryMark size={26} animate />
         <span

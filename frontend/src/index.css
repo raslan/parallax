@@ -352,6 +352,11 @@
     [role="option"] {
       min-height: 2.75rem;
     }
+    /* Fields and select triggers are finger-sized too, whatever height class they carry. */
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    [role="combobox"] {
+      min-height: 2.75rem;
+    }
   }
 
   /* v4 preflight dims placeholders to 50% of currentColor; v3 used gray-400. */

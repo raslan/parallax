@@ -33,7 +33,7 @@ export function SortDirButton({
       label={sortDirLabel(dir)}
       onClick={onToggle}
       className={cn(
-        "flex h-8 w-8 items-center justify-center rounded-md border border-input text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+        "flex h-8 w-8 items-center justify-center rounded-md border border-input text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11",
         className,
       )}
     >

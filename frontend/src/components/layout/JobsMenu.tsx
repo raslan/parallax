@@ -84,7 +84,7 @@ export function JobsMenu() {
             <button
               key={j.id}
               onClick={() => openJob(j.id)}
-              className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-[hsl(var(--sidebar-accent))]"
+              className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-[hsl(var(--sidebar-accent))] pointer-coarse:min-h-11"
             >
               <StatusDot status={DOT[j.status] ?? "running"} />
               <span className="min-w-0 flex-1">
@@ -109,7 +109,7 @@ export function JobsMenu() {
                     cancel(j.id);
                   }
                 }}
-                className="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
+                className="touch-target shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
               >
                 <Square className="h-3.5 w-3.5" />
               </span>
@@ -126,7 +126,7 @@ export function JobsMenu() {
               key={j.id}
               onClick={() => openJob(j.id)}
               className={cn(
-                "flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-[hsl(var(--sidebar-accent))]",
+                "flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-[hsl(var(--sidebar-accent))] pointer-coarse:min-h-11",
                 j.status === "failed" && "text-destructive",
               )}
             >
@@ -142,7 +142,7 @@ export function JobsMenu() {
         </div>
         <button
           onClick={viewAll}
-          className="block w-full border-t px-3 py-2 text-center text-xs text-primary hover:underline"
+          className="block w-full border-t px-3 py-2 text-center text-xs text-primary hover:underline pointer-coarse:min-h-11"
         >
           View all jobs →
         </button>

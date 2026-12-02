@@ -55,7 +55,7 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
           type="button"
           variant="ghost"
           size="icon"
-          className="h-7 w-7 shrink-0"
+          className="touch-target h-7 w-7 shrink-0"
           disabled={!parent || loading}
           onClick={() => parent && browse(parent)}
         >
@@ -86,7 +86,7 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
                 key={d}
                 type="button"
                 onClick={() => browse(`${currentPath}/${d}`)}
-                className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors text-left"
+                className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors text-left pointer-coarse:min-h-11"
               >
                 <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                 <span className="truncate">{d}</span>
@@ -115,20 +115,27 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
           size="sm"
           onClick={handleManualGo}
           disabled={!manualPath.trim() || loading}
+          className="pointer-coarse:h-11"
         >
           Go
         </Button>
       </div>
 
       <div className="flex justify-end gap-2 pt-1">
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onClose}
+          className="pointer-coarse:h-11"
+        >
           Cancel
         </Button>
         <Button
           type="button"
           size="sm"
           onClick={() => onSelect(currentPath)}
-          className="max-w-[50%] min-w-0"
+          className="max-w-[50%] min-w-0 pointer-coarse:h-11"
         >
           <span className="truncate min-w-0">Select "{currentPath.split("/").pop() || "/"}"</span>
         </Button>

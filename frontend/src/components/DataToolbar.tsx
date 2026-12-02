@@ -45,7 +45,7 @@ export function ViewToggle({
       title={label}
       data-testid={`view-${mode}`}
       className={cn(
-        "flex h-8 w-8 items-center justify-center transition-colors",
+        "flex h-8 w-8 items-center justify-center transition-colors pointer-coarse:h-11 pointer-coarse:w-11",
         value === mode
           ? "bg-accent text-foreground"
           : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",

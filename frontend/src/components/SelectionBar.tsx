@@ -29,7 +29,7 @@ export function SelectionBar({
     <div
       role="region"
       aria-label="Selection actions"
-      className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:flex-nowrap md:whitespace-nowrap"
+      className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:flex-nowrap md:whitespace-nowrap pointer-coarse:[&_button]:min-h-11"
     >
       <span className="text-sm font-medium tabular-nums" role="status">
         {count} selected{bytes ? ` · ${formatSize(bytes)}` : ""}

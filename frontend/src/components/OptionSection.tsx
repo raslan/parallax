@@ -20,7 +20,7 @@ export function OptionSection({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="border-t border-border/30 pt-3">
-      <CollapsibleTrigger className="flex w-full items-center gap-1.5 text-3xs font-medium uppercase tracking-wider text-muted-foreground/60 transition-colors hover:text-muted-foreground">
+      <CollapsibleTrigger className="flex w-full items-center gap-1.5 text-3xs font-medium uppercase tracking-wider text-muted-foreground/60 transition-colors hover:text-muted-foreground pointer-coarse:min-h-11">
         <ChevronRight className={cn("h-3 w-3 transition-transform", open && "rotate-90")} />
         {title}
       </CollapsibleTrigger>

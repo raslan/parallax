@@ -87,6 +87,8 @@ export function FileGridCard({
               }}
               className={cn(
                 "absolute top-1.5 left-1.5 z-10 h-4 w-4 rounded border-2 flex items-center justify-center transition-colors",
+                // Further in on touch, so the card's clipped edge does not cut the hit area.
+                "touch-target pointer-coarse:top-3 pointer-coarse:left-3 pointer-coarse:h-5 pointer-coarse:w-5",
                 selected ? "bg-primary border-primary" : "bg-black/50 border-white/70",
               )}
             >
@@ -104,14 +106,14 @@ export function FileGridCard({
           </div>
 
           {playable && (
-            <div className="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity pointer-coarse:bottom-3 pointer-coarse:right-3">
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   onPlay();
                 }}
                 title="Preview"
-                className="bg-black/60 hover:bg-black/80 rounded p-1"
+                className="touch-target bg-black/60 hover:bg-black/80 rounded p-1 pointer-coarse:p-1.5"
               >
                 <Play className="h-3.5 w-3.5 text-white" />
               </button>
@@ -157,7 +159,7 @@ export function ColHeader<K extends string>({
       onClick={() => onSort(sortKey)}
       aria-label={`Sort by ${label}${active ? (dir === "asc" ? ", ascending" : ", descending") : ""}`}
       className={cn(
-        "flex items-center gap-1 text-3xs uppercase tracking-wider text-muted-foreground/40 hover:text-muted-foreground transition-colors",
+        "touch-target flex items-center gap-1 text-3xs uppercase tracking-wider text-muted-foreground/40 hover:text-muted-foreground transition-colors",
         className,
       )}
     >
@@ -235,7 +237,7 @@ export function FileListRow({
             checked={selected}
             onCheckedChange={onToggle}
             onClick={(e) => e.stopPropagation()}
-            className="shrink-0"
+            className="touch-target shrink-0"
           />
         )}
         {!playable ? (
@@ -250,7 +252,7 @@ export function FileListRow({
               onPlay();
             }}
             title="Play"
-            className="relative group/thumb h-8 w-14 shrink-0"
+            className="touch-target relative group/thumb h-8 w-14 shrink-0"
           >
             {thumbnail ? (
               <>
