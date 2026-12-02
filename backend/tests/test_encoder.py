@@ -1,4 +1,7 @@
+import subprocess
+
 from app.services import encoder as enc
+from app.services.gpu_pool import GPUDevice
 
 
 def test_codec_for_source_follows_the_efficiency_tier():
@@ -22,3 +25,74 @@ def test_encoder_for_codec_uses_the_target_codec(monkeypatch):
     )
     assert enc.encoder_for_codec("vp9") == "libx265"
     assert enc.encoder_for_codec("h264") == "libx264"
+
+
+# ---- choosing an encoder only if a test encode runs ----
+
+_LISTED = " hevc_nvenc hevc_qsv hevc_vaapi libx265 h264_nvenc h264_qsv libx264 libsvtav1"
+_INTEL = GPUDevice(vendor="intel", index="/dev/dri/renderD128", label="x", family="qsv")
+
+
+def _fake_ffmpeg(monkeypatch, passing, listed=_LISTED, timeouts=()):
+    """`ffmpeg -encoders` lists `listed`; a test encode passes only for encoders in `passing`."""
+    tried = []
+
+    def run(cmd, **kwargs):
+        if "-encoders" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout=listed)
+        name = cmd[cmd.index("-c:v") + 1]
+        tried.append(name)
+        if name in timeouts:
+            raise subprocess.TimeoutExpired(cmd, 15)
+        return subprocess.CompletedProcess(cmd, 0 if name in passing else 1, stdout="", stderr="")
+
+    monkeypatch.setattr(enc.subprocess, "run", run)
+    monkeypatch.setattr("app.services.gpu_pool.devices_for_family", lambda fam: [_INTEL])
+    return tried
+
+
+def test_a_listed_encoder_that_fails_its_test_encode_is_skipped(monkeypatch):
+    _fake_ffmpeg(monkeypatch, passing={"hevc_qsv", "h264_qsv"})
+    picked = enc._probe_encoders()
+    assert picked["hevc"] == "hevc_qsv" and picked["h264"] == "h264_qsv"
+
+
+def test_all_hardware_failing_falls_back_to_software(monkeypatch):
+    _fake_ffmpeg(monkeypatch, passing=set())
+    assert enc._probe_encoders() == {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
+
+
+def test_nvenc_wins_over_qsv_when_both_pass(monkeypatch):
+    _fake_ffmpeg(monkeypatch, passing={"hevc_nvenc", "hevc_qsv"})
+    assert enc._probe_encoders()["hevc"] == "hevc_nvenc"
+
+
+def test_a_hanging_test_encode_counts_as_a_failure(monkeypatch):
+    _fake_ffmpeg(monkeypatch, passing={"hevc_qsv"}, timeouts={"hevc_nvenc"})
+    assert enc._probe_encoders()["hevc"] == "hevc_qsv"
+
+
+def test_software_encoders_are_never_test_encoded(monkeypatch):
+    tried = _fake_ffmpeg(monkeypatch, passing=set())
+    enc._probe_encoders()
+    assert not [n for n in tried if n.startswith("lib")]
+
+
+def test_a_device_encoder_without_a_device_is_not_run(monkeypatch):
+    tried = _fake_ffmpeg(monkeypatch, passing={"hevc_qsv", "hevc_vaapi"})
+    monkeypatch.setattr("app.services.gpu_pool.devices_for_family", lambda fam: [])
+    assert enc._probe_encoders()["hevc"] == "libx265"
+    assert "hevc_qsv" not in tried and "hevc_vaapi" not in tried
+
+
+def test_the_qsv_test_encode_uses_the_same_plumbing_as_a_real_job(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        enc.subprocess,
+        "run",
+        lambda cmd, **kw: seen.append(cmd) or subprocess.CompletedProcess(cmd, 0),
+    )
+    assert enc._test_encode("hevc_qsv", "/dev/dri/renderD128") is True
+    cmd = seen[0]
+    assert cmd[cmd.index("-init_hw_device") + 1] == "qsv=qs:/dev/dri/renderD128"
+    assert "format=nv12,hwupload=extra_hw_frames=64" in cmd

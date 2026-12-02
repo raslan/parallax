@@ -43,8 +43,66 @@ _CONCURRENT_HINT: dict[str, int | None] = {
 }
 
 
+_TEST_ENCODE_TIMEOUT = 15  # seconds; a hung driver must not stall the first Compress page load
+
+
+def _test_encode(encoder: str, device: str | None) -> bool:
+    """True if `encoder` can encode a tiny clip. Listing in `ffmpeg -encoders` only means it was
+    compiled in, not that a driver and a device are there. QSV and VAAPI get the same device
+    arguments a real job uses (`compressor._build_compress_cmd`); `device` is their render node."""
+    cmd = [
+        "ffmpeg",
+        "-nostdin",
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=black:s=320x240:d=0.2:r=10",
+    ]
+    quality: list[str] = []
+    if encoder.endswith("_qsv") or encoder.endswith("_vaapi"):
+        if not device:
+            return False
+        if encoder.endswith("_qsv"):
+            cmd += ["-init_hw_device", f"qsv=qs:{device}", "-filter_hw_device", "qs"]
+            cmd += ["-vf", "format=nv12,hwupload=extra_hw_frames=64"]
+            quality = ["-global_quality", "28", "-preset", "medium"]
+        else:
+            cmd += ["-init_hw_device", f"vaapi=va:{device}", "-filter_hw_device", "va"]
+            cmd += ["-vf", "format=nv12,hwupload"]
+            quality = ["-rc_mode", "CQP", "-qp", "29"]
+    cmd += ["-frames:v", "2", "-c:v", encoder, *quality, "-f", "null", "-"]
+    try:
+        result = subprocess.run(cmd, capture_output=True, timeout=_TEST_ENCODE_TIMEOUT)
+    except Exception:
+        return False
+    return result.returncode == 0
+
+
+def _first_working(priority: list[str], listed: str) -> str:
+    """The first listed hardware encoder whose test encode passes, else the first listed software
+    encoder, else the first software entry of `priority`."""
+    from app.services.gpu_pool import devices_for_family  # lazy: gpu_pool is a sibling service
+
+    software = [e for e in priority if e.startswith("lib")]
+    for name in priority:
+        if name in software or name not in listed:
+            continue
+        device = None
+        if name.endswith(("_qsv", "_vaapi")):
+            devices = devices_for_family(_FAMILY_MAP[name])
+            if not devices:
+                continue
+            device = devices[0].index
+        if _test_encode(name, device):
+            return name
+    return next((e for e in software if e in listed), software[0])
+
+
 def _probe_encoders() -> dict[str, str]:
-    """Return {'h264': name, 'hevc': name, 'av1': name} using the best available encoder."""
+    """Return {'h264': name, 'hevc': name, 'av1': name}: the best encoder that actually runs.
+    Hardware encoders (priority order) are chosen only if a tiny test encode succeeds."""
     try:
         result = subprocess.run(
             ["ffmpeg", "-hide_banner", "-encoders"],
@@ -53,10 +111,11 @@ def _probe_encoders() -> dict[str, str]:
             timeout=10,
         )
         stdout = result.stdout
-        h264 = next((e for e in _H264_PRIORITY if e in stdout), "libx264")
-        hevc = next((e for e in _HEVC_PRIORITY if e in stdout), "libx265")
-        av1 = next((e for e in _AV1_PRIORITY if e in stdout), "libsvtav1")
-        return {"h264": h264, "hevc": hevc, "av1": av1}
+        return {
+            "h264": _first_working(_H264_PRIORITY, stdout),
+            "hevc": _first_working(_HEVC_PRIORITY, stdout),
+            "av1": _first_working(_AV1_PRIORITY, stdout),
+        }
     except Exception:
         return {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
 
