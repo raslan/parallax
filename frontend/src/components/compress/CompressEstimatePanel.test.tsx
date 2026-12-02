@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import type { ComponentProps } from "react";
+import type { VideoFile } from "@/types/file";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { CompressEstimatePanel } from "./CompressEstimatePanel";
@@ -15,7 +17,10 @@ vi.stubGlobal(
   },
 );
 
-function renderPanel(showSpeed: boolean) {
+function renderPanel(
+  showSpeed: boolean,
+  over: Partial<ComponentProps<typeof CompressEstimatePanel>> = {},
+) {
   const noop = vi.fn();
   render(
     <CompressEstimatePanel
@@ -47,6 +52,9 @@ function renderPanel(showSpeed: boolean) {
       totalSourceSize={0}
       totalEstSize={0}
       totalSavingsPct={0}
+      libraryRoughFiles={0}
+      totalRoughFiles={0}
+      {...over}
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: /CRF 28/ }));
@@ -61,5 +69,42 @@ describe("CompressEstimatePanel speed block", () => {
   it("hides it for QSV and VAAPI, which have none", () => {
     renderPanel(false);
     expect(screen.queryByText("Encoding speed")).toBeNull();
+  });
+});
+
+const ONE_FILE = [{ id: 1 }] as VideoFile[];
+
+describe("CompressEstimatePanel savings card", () => {
+  it("says the output is about the same, without a warning, inside the band", () => {
+    renderPanel(true, {
+      files: ONE_FILE,
+      libraryTotalSize: 1000,
+      libraryEstSize: 1100,
+      librarySavingsPct: -10,
+    });
+    expect(screen.getByText(/About the same size/)).toBeTruthy();
+    expect(screen.queryByText(/would grow/)).toBeNull();
+  });
+
+  it("warns when the files would grow outside the band", () => {
+    renderPanel(true, {
+      files: ONE_FILE,
+      libraryTotalSize: 1000,
+      libraryEstSize: 1500,
+      librarySavingsPct: -50,
+    });
+    expect(screen.getByText(/Files would grow 50%/)).toBeTruthy();
+  });
+
+  it("says when some of the figures are rough guesses", () => {
+    renderPanel(true, {
+      files: ONE_FILE,
+      libraryTotalSize: 1000,
+      libraryEstSize: 400,
+      librarySavingsPct: 60,
+      libraryRoughFiles: 1,
+    });
+    expect(screen.getByText(/60% reduction/)).toBeTruthy();
+    expect(screen.getByText(/includes rough guesses/)).toBeTruthy();
   });
 });

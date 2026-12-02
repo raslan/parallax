@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { Film, Zap, Loader2, TrendingDown, SearchX } from "lucide-react";
+import { Film, Zap, Loader2, TrendingDown, TrendingUp, Minus, SearchX } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
@@ -80,6 +80,18 @@ function estimate(f: VideoFile, enc: EncodeSettings): { bytes: number; rough: bo
   );
 }
 
+/** The estimated bytes of a set of files, and how many of them are rough guesses. */
+function sumEstimates(files: VideoFile[], enc: EncodeSettings): { bytes: number; rough: number } {
+  let bytes = 0;
+  let rough = 0;
+  for (const f of files) {
+    const est = estimate(f, enc);
+    bytes += est.bytes;
+    if (est.rough) rough += 1;
+  }
+  return { bytes, rough };
+}
+
 function estimateSize(f: VideoFile, enc: EncodeSettings): number {
   return estimate(f, enc).bytes;
 }
@@ -94,6 +106,13 @@ const TONE_CLASS = {
   shrink: "text-green-400",
   same: "text-muted-foreground",
   none: "text-muted-foreground/50",
+} as const;
+// The selection bar's badge: the same wording and tone as a row, on a tinted background.
+const BADGE_TONE = {
+  grow: "text-red-400 bg-red-400/10",
+  shrink: "text-green-400 bg-green-400/10",
+  same: "text-muted-foreground",
+  none: "text-muted-foreground",
 } as const;
 const ROUGH_HINT =
   "Rough estimate: Parallax has no measured model for this file or encoder, so it uses a flat guess per codec.";
@@ -314,16 +333,20 @@ export function Compress() {
 
   // Selection stats
   const totalSourceSize = selectedFiles.reduce((s, f) => s + f.size, 0);
-  const totalEstSize = selectedFiles.reduce((s, f) => s + estimateSize(f, enc), 0);
+  const { bytes: totalEstSize, rough: totalRoughFiles } = sumEstimates(selectedFiles, enc);
   const totalSavingsPct =
     totalSourceSize > 0
       ? Math.round(((totalSourceSize - totalEstSize) / totalSourceSize) * 100)
       : 0;
 
+  const totalLabel = estimateLabel(totalEstSize, totalSourceSize);
+  const TotalIcon =
+    totalLabel.tone === "grow" ? TrendingUp : totalLabel.tone === "shrink" ? TrendingDown : Minus;
+
   // Library-wide stats (all loaded files, not just selected)
   const libraryTotalSize = useMemo(() => (files ?? []).reduce((s, f) => s + f.size, 0), [files]);
-  const libraryEstSize = useMemo(
-    () => (files ?? []).reduce((s, f) => s + estimateSize(f, enc), 0),
+  const { bytes: libraryEstSize, rough: libraryRoughFiles } = useMemo(
+    () => sumEstimates(files ?? [], enc),
     [files, enc],
   );
   const librarySavingsPct =
@@ -452,6 +475,8 @@ export function Compress() {
         totalSourceSize={totalSourceSize}
         totalEstSize={totalEstSize}
         totalSavingsPct={totalSavingsPct}
+        libraryRoughFiles={libraryRoughFiles}
+        totalRoughFiles={totalRoughFiles}
       />
 
       {/* Job progress */}
@@ -632,7 +657,7 @@ export function Compress() {
                             <span
                               className={cn(
                                 "text-xs shrink-0 w-16 text-right font-mono",
-                                est.bytes > f.size ? "text-red-400" : "text-muted-foreground/70",
+                                label.tone === "grow" ? "text-red-400" : "text-muted-foreground",
                               )}
                             >
                               {formatSize(est.bytes)}
@@ -669,18 +694,19 @@ export function Compress() {
               →
             </span>
             <span className="tabular-nums">{formatSize(totalEstSize)}</span>
-            <Tip label="Estimate. The real size can differ by about 20%.">
+            <Tip
+              label={`Estimate. The real size can differ by about 20%.${
+                totalRoughFiles > 0 ? " Some files use a rough guess." : ""
+              }`}
+            >
               <Badge
                 variant="secondary"
-                className={cn(
-                  "font-mono text-xs",
-                  totalSavingsPct > 0
-                    ? "text-green-400 bg-green-400/10"
-                    : "text-red-400 bg-red-400/10",
-                )}
+                className={cn("font-mono text-xs", BADGE_TONE[totalLabel.tone])}
               >
-                <TrendingDown className="h-3 w-3 mr-1" />
-                {totalSavingsPct > 0 ? `-${totalSavingsPct}%` : `+${Math.abs(totalSavingsPct)}%`}
+                <TotalIcon aria-hidden className="h-3 w-3 mr-1" />
+                {totalRoughFiles > 0 ? "~" : ""}
+                {totalLabel.text}
+                {totalRoughFiles > 0 && <span className="sr-only"> (rough estimate)</span>}
               </Badge>
             </Tip>
           </span>
