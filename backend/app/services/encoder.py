@@ -1,4 +1,5 @@
 import subprocess
+import threading
 
 _encoders: dict[str, str] | None = None
 
@@ -59,9 +60,13 @@ def hw_init_args(family: str, node: str) -> list[str]:
     return ["-init_hw_device", f"vaapi=va:{node}", "-filter_hw_device", "va"]
 
 
-def hw_upload_filter(family: str) -> str:
-    """The filter that moves CPU frames onto the QSV or VAAPI device (8-bit)."""
-    return "format=nv12,hwupload=extra_hw_frames=64" if family == "qsv" else "format=nv12,hwupload"
+def hw_upload_filter(family: str, ten_bit: bool = False) -> str:
+    """The filter that moves CPU frames onto the QSV or VAAPI device: 8-bit (nv12), or 10-bit
+    (p010) so a 10-bit source keeps its depth and the encoder picks the Main 10 profile."""
+    pix = "p010" if ten_bit else "nv12"
+    return (
+        f"format={pix},hwupload=extra_hw_frames=64" if family == "qsv" else f"format={pix},hwupload"
+    )
 
 
 _TEST_ENCODE_TIMEOUT = 15  # seconds; a hung driver must not stall the first Compress page load
@@ -124,9 +129,11 @@ def _first_working(priority: list[str], listed: str) -> str:
     return next((e for e in software if e in listed), software[0])
 
 
-def _probe_encoders() -> dict[str, str]:
-    """Return {'h264': name, 'hevc': name, 'av1': name}: the best encoder that actually runs.
-    Hardware encoders (priority order) are chosen only if a tiny test encode succeeds."""
+def _probe() -> tuple[dict[str, str], bool]:
+    """The best encoder per codec that actually runs, and whether a second look could change it:
+    a driver that was not ready, or a card another process had busy, fails its test encode once
+    and passes later. Hardware encoders (priority order) are chosen only if a tiny test encode
+    succeeds."""
     try:
         result = subprocess.run(
             ["ffmpeg", "-hide_banner", "-encoders"],
@@ -135,19 +142,55 @@ def _probe_encoders() -> dict[str, str]:
             timeout=10,
         )
         stdout = result.stdout
-        return {
-            "h264": _first_working(_H264_PRIORITY, stdout),
-            "hevc": _first_working(_HEVC_PRIORITY, stdout),
-            "av1": _first_working(_AV1_PRIORITY, stdout),
-        }
+        priorities = {"h264": _H264_PRIORITY, "hevc": _HEVC_PRIORITY, "av1": _AV1_PRIORITY}
+        picked = {codec: _first_working(prio, stdout) for codec, prio in priorities.items()}
+        retry = any(
+            picked[codec].startswith("lib")
+            and any(n in stdout for n in prio if not n.startswith("lib") and n not in _UNDRIVEN)
+            for codec, prio in priorities.items()
+        )
+        return picked, retry
     except Exception:
-        return {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
+        return {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}, False
+
+
+def _probe_encoders() -> dict[str, str]:
+    return _probe()[0]
+
+
+# Seconds after the first probe at which a software pick is checked again, then it is left alone.
+_RETRY_DELAYS = (120, 600)
+_probe_lock = threading.Lock()
+
+
+def _schedule_reprobe(attempt: int) -> None:
+    timer = threading.Timer(_RETRY_DELAYS[attempt], _reprobe, [attempt])
+    timer.daemon = True
+    timer.start()
+
+
+def _reprobe(attempt: int) -> None:
+    global _encoders
+    picked, retry = _probe()
+    # Only ever an upgrade: a card busy with a running job now must not undo a hardware pick.
+    current = _get_encoders()
+    _encoders = {
+        codec: current[codec] if not current[codec].startswith("lib") else picked[codec]
+        for codec in current
+    }
+    if retry and attempt + 1 < len(_RETRY_DELAYS):
+        _schedule_reprobe(attempt + 1)
 
 
 def _get_encoders() -> dict[str, str]:
     global _encoders
     if _encoders is None:
-        _encoders = _probe_encoders()
+        with _probe_lock:
+            if _encoders is None:
+                picked, retry = _probe()
+                _encoders = picked
+                if retry:
+                    _schedule_reprobe(0)
     return _encoders
 
 

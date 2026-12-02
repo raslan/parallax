@@ -1012,3 +1012,67 @@ def test_native_quality_never_reaches_zero_which_means_unset():
     # QSV treats global_quality 0 as "rate control off" and VAAPI treats qp 0 as "unset"
     assert _encoder_args("hevc_qsv", "hevc", 0, "medium", None)[3] == "1"
     assert _encoder_args("hevc_vaapi", "hevc", 0, "medium", None)[5] == "1"
+
+
+# ---- 10-bit sources on QSV and VAAPI keep their bit depth ----
+
+
+def test_probe_streams_marks_a_ten_bit_picture(monkeypatch):
+    import json
+    import subprocess
+
+    import app.services.compressor as c
+
+    out = json.dumps(
+        {
+            "streams": [
+                {"index": 0, "codec_type": "video", "codec_name": "hevc", "pix_fmt": "yuv420p10le"},
+                {"index": 1, "codec_type": "video", "codec_name": "h264", "pix_fmt": "yuv420p"},
+                {"index": 2, "codec_type": "audio", "codec_name": "aac"},
+            ]
+        }
+    )
+    monkeypatch.setattr(
+        c.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=out)
+    )
+
+    streams = c._probe_streams("/in.mkv")
+
+    assert [s["ten_bit"] for s in streams] == [True, False, False]
+
+
+def test_has_ten_bit_video_ignores_covers_and_unreadable_files():
+    from app.services.compressor import _has_ten_bit_video
+
+    picture = {"codec_type": "video", "cover": False, "ten_bit": False}
+    cover10 = {"codec_type": "video", "cover": True, "ten_bit": True}
+    assert not _has_ten_bit_video([picture, cover10])
+    assert _has_ten_bit_video([{**picture, "ten_bit": True}])
+    assert not _has_ten_bit_video(None)
+
+
+def test_build_cmd_uploads_p010_for_a_ten_bit_source_on_qsv_and_vaapi(monkeypatch):
+    import app.services.compressor as c
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_qsv", "hevc": "hevc_qsv"})
+    cmd = _build_compress_cmd(
+        "/in.mkv", "/out.mkv", "hevc", 35, "medium", gpu=_intel_qsv(), ten_bit=True
+    )
+    assert cmd[cmd.index("-filter:v:0") + 1] == "format=p010,hwupload=extra_hw_frames=64"
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_vaapi", "hevc": "hevc_vaapi"})
+    cmd = _build_compress_cmd("/in.mkv", "/out.mkv", "hevc", 28, "medium", gpu=_amd(), ten_bit=True)
+    assert cmd[cmd.index("-filter:v:0") + 1] == "format=p010,hwupload"
+
+
+def test_build_cmd_stays_eight_bit_for_a_h264_target_or_an_eight_bit_source(monkeypatch):
+    import app.services.compressor as c
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_qsv", "hevc": "hevc_qsv"})
+    # hardware H.264 encoders have no 10-bit profile
+    cmd = _build_compress_cmd(
+        "/in.mkv", "/out.mkv", "h264", 23, "medium", gpu=_intel_qsv(), ten_bit=True
+    )
+    assert "p010" not in cmd[cmd.index("-filter:v:0") + 1]
+    cmd = _build_compress_cmd("/in.mkv", "/out.mkv", "hevc", 35, "medium", gpu=_intel_qsv())
+    assert "nv12" in cmd[cmd.index("-filter:v:0") + 1]

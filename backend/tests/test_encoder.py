@@ -111,3 +111,53 @@ def test_encoders_the_compress_args_cannot_drive_are_not_picked(monkeypatch):
     tried = _fake_ffmpeg(monkeypatch, passing={"hevc_amf", "h264_amf", "av1_qsv"}, listed=listed)
     assert enc._probe_encoders() == {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
     assert not [n for n in tried if n.endswith("_amf") or n == "av1_qsv"]
+
+
+# ---- a failed test encode at startup is checked again later ----
+
+
+def test_software_with_hardware_listed_is_worth_a_second_look(monkeypatch):
+    _fake_ffmpeg(monkeypatch, passing=set())
+    picked, retry = enc._probe()
+    assert picked["hevc"] == "libx265" and retry is True
+
+
+def test_nothing_to_retry_when_hardware_won_or_none_is_listed(monkeypatch):
+    _fake_ffmpeg(monkeypatch, passing={"hevc_nvenc", "h264_nvenc"}, listed=" hevc_nvenc h264_nvenc")
+    # av1 has no hardware encoder listed here, hevc and h264 got theirs
+    assert enc._probe()[1] is False
+    _fake_ffmpeg(monkeypatch, passing=set(), listed=" libx265 libx264 libsvtav1")
+    assert enc._probe()[1] is False
+
+
+def test_first_probe_schedules_a_recheck_only_when_one_could_help(monkeypatch):
+    scheduled = []
+    monkeypatch.setattr(enc, "_schedule_reprobe", scheduled.append)
+    monkeypatch.setattr(enc, "_encoders", None)
+    _fake_ffmpeg(monkeypatch, passing=set())
+    enc._get_encoders()
+    assert scheduled == [0]
+
+
+def test_a_recheck_swaps_in_hardware_that_has_come_up_and_stops_when_done(monkeypatch):
+    scheduled = []
+    monkeypatch.setattr(enc, "_schedule_reprobe", scheduled.append)
+    monkeypatch.setattr(
+        enc, "_encoders", {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
+    )
+    _fake_ffmpeg(monkeypatch, passing={"hevc_nvenc"})  # the driver is up, but H.264 still fails
+    enc._reprobe(0)
+    assert enc._encoders["hevc"] == "hevc_nvenc"
+    assert scheduled == [1]  # H.264 still has nothing: one more look, then it stops
+    enc._reprobe(len(enc._RETRY_DELAYS) - 1)
+    assert scheduled == [1]
+
+
+def test_a_recheck_never_downgrades_a_hardware_pick(monkeypatch):
+    monkeypatch.setattr(enc, "_schedule_reprobe", lambda attempt: None)
+    monkeypatch.setattr(
+        enc, "_encoders", {"h264": "libx264", "hevc": "hevc_nvenc", "av1": "libsvtav1"}
+    )
+    _fake_ffmpeg(monkeypatch, passing={"h264_nvenc"})  # NVENC is busy for HEVC right now
+    enc._reprobe(0)
+    assert enc._encoders["hevc"] == "hevc_nvenc" and enc._encoders["h264"] == "h264_nvenc"

@@ -2,6 +2,7 @@ import concurrent.futures as _cf
 import json
 import os
 import queue as _queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -111,6 +112,19 @@ def _audio_choice(s: dict, opts: AudioOptions, force: bool) -> tuple[int | None,
     return target, (out_ch if out_ch != src_ch else None)
 
 
+def _is_ten_bit(pix_fmt: str | None) -> bool:
+    """True for a pixel format deeper than 8 bits (`yuv420p10le`, `p010le`, `yuv420p12le`...)."""
+    return bool(pix_fmt) and bool(re.search(r"(?:10|12|14|16)(?:le|be)?$|^p01[026]", pix_fmt))
+
+
+def _has_ten_bit_video(streams: list[dict] | None) -> bool:
+    """Whether the picture (not a cover) of a probed file is deeper than 8 bits."""
+    return any(
+        s.get("codec_type") == "video" and not s.get("cover") and s.get("ten_bit")
+        for s in streams or []
+    )
+
+
 def _probe_streams(path: str) -> list[dict] | None:
     """Every stream of `path` as `{index, codec_type, codec_name, cover}`, or None when ffprobe
     fails (the caller then plans without per-stream knowledge). `cover` marks a picture that
@@ -122,7 +136,7 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "-v",
                 "error",
                 "-show_entries",
-                "stream=index,codec_type,codec_name,codec_tag_string,channels,bit_rate"
+                "stream=index,codec_type,codec_name,codec_tag_string,channels,bit_rate,pix_fmt"
                 ":stream_tags=mimetype,title,BPS:stream_disposition=attached_pic",
                 "-of",
                 "json",
@@ -144,6 +158,7 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "chapter_track": s.get("codec_type") == "data"
                 and s.get("codec_tag_string") == "text",
                 "channels": s.get("channels"),
+                "ten_bit": _is_ten_bit(s.get("pix_fmt")),
                 # MKV muxers often leave the stream's own bit_rate out and write a BPS tag.
                 "bit_rate": _int_or_none(s.get("bit_rate"))
                 or _int_or_none(
@@ -399,7 +414,10 @@ def _build_compress_cmd(
     stream_args: list[str] | None = None,
     video_ordinals: list[int] | None = None,
     encoder: str | None = None,
+    ten_bit: bool = False,
 ) -> list[str]:
+    """`ten_bit`: the source picture is deeper than 8 bits. QSV and VAAPI then upload p010 frames
+    for a HEVC target, so the output keeps its depth, colour tags and HDR data."""
     encoder = encoder or _resolve_encoder(codec)
 
     nvenc = encoder in ("h264_nvenc", "hevc_nvenc")
@@ -426,7 +444,7 @@ def _build_compress_cmd(
         # filters to run on hardware frames too.
         family = "qsv" if qsv else "vaapi"
         hwaccel_args = hw_init_args(family, gpu.index)
-        upload = hw_upload_filter(family)
+        upload = hw_upload_filter(family, ten_bit and is_hevc)
         vf = f"{vf},{upload}" if vf else upload
     else:
         hwaccel_args = []
@@ -528,7 +546,8 @@ def _compress_one(
     dst = src if out_ext == ext.lower() else (base + out_ext)
 
     # A changed container converts every audio track (as before), whatever the user picked.
-    plan = _plan_streams(out_ext, _probe_streams(src), audio, force_audio=changing_container)
+    streams = _probe_streams(src)
+    plan = _plan_streams(out_ext, streams, audio, force_audio=changing_container)
     if note_cb:
         for line in plan.info:
             note_cb("info", line)
@@ -604,6 +623,7 @@ def _compress_one(
                 stream_args=plan.stream_args,
                 video_ordinals=plan.video_ordinals,
                 encoder=enc,
+                ten_bit=_has_ten_bit_video(streams),
             ),
             stdout=subprocess.PIPE,
             stderr=err_fd,
