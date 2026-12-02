@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api, qk } from "@/lib/api";
 import type { Job, JobLog } from "@/types/job";
+import { formatElapsed, parseServerDate } from "@/lib/format";
 import { RelativeTime } from "@/components/RelativeTime";
 import { cn } from "@/lib/utils";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -95,6 +96,14 @@ function JobRow({
   const canCancel = (job.status === "running" || job.status === "pending") && onCancel;
   const isFinished =
     job.status === "completed" || job.status === "failed" || job.status === "cancelled";
+  // Run time only: `started_at` is when the work began, so time queued is not counted.
+  const took =
+    isFinished && job.started_at && job.finished_at
+      ? formatElapsed(
+          (parseServerDate(job.finished_at).getTime() - parseServerDate(job.started_at).getTime()) /
+            1000,
+        )
+      : null;
   const rowRef = useRef<HTMLDivElement>(null);
   const [logsOpen, setLogsOpen] = useState(job.status === "failed" || focused);
 
@@ -143,6 +152,7 @@ function JobRow({
             ) : (
               <p className="text-xs text-muted-foreground">
                 {`${job.processed_files} / ${job.total_files} files`}
+                {took && ` · took ${took}`}
               </p>
             )}
           </div>
