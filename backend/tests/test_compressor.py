@@ -964,3 +964,82 @@ def test_a_file_that_raises_fails_alone_and_the_job_still_finishes(engine, tmp_p
     assert job.processed_files == 2
     assert "1 of 3" in (job.error or "")
     db.close()
+
+
+# ---- density-based estimate (compress_estimator.py) ----
+
+
+def _density_case(**over):
+    base = dict(
+        source_size=100_000_000,
+        source_codec="hevc",
+        target_codec="hevc",
+        crf=35,
+        source_width=1920,
+        source_height=1080,
+        video_bitrate=2_500_000,
+        fps=25.0,
+        family="nvenc",
+    )
+    base.update(over)
+    return base
+
+
+def test_estimate_size_uses_density_for_a_modelled_hevc_target():
+    from app.services.compress_estimator import base_ratio, source_density
+    from app.services.compressor import estimate_size_detail
+
+    density = source_density(2_500_000, 1920, 1080, 25.0)
+    nv = estimate_size_detail(**_density_case())
+    assert not nv.rough
+    assert abs(nv.bytes - int(100_000_000 * base_ratio("hevc", density))) <= 1
+    qsv = estimate_size_detail(**_density_case(family="qsv"))
+    assert abs(qsv.bytes / nv.bytes - 1.48) < 0.015
+
+
+def test_estimate_size_falls_back_to_the_old_table_and_says_rough():
+    from app.services.compressor import estimate_size, estimate_size_detail
+
+    legacy = estimate_size_detail(10_000_000, "h264", "hevc", 28)
+    assert legacy.bytes == int(10_000_000 * 0.55) and legacy.rough
+    assert estimate_size(10_000_000, "h264", "hevc", 28) == legacy.bytes
+    assert estimate_size_detail(**_density_case(target_codec="h264")).rough
+
+
+def test_estimate_size_falls_back_when_only_container_bitrate_exists():
+    from app.services.compressor import estimate_size_detail
+
+    tracks = [{"codec": "aac", "channels": 2, "bitrate": 128_000}]
+    common = _density_case(video_bitrate=None, audio_tracks=tracks)
+    with_duration = estimate_size_detail(**common, duration=600)
+    assert not with_duration.rough
+    # density comes from (size - audio) * 8 / duration, so it matches the explicit bitrate
+    explicit_bitrate = (100_000_000 - 128_000 * 600 / 8) * 8 / 600
+    explicit = estimate_size_detail(
+        **_density_case(video_bitrate=explicit_bitrate, audio_tracks=tracks, duration=600)
+    )
+    assert abs(with_duration.bytes - explicit.bytes) <= 1
+    assert estimate_size_detail(**common).rough
+
+
+def test_estimate_size_never_gives_nan_or_zero_for_missing_inputs():
+    from app.services.compressor import estimate_size_detail
+
+    r = estimate_size_detail(**_density_case(video_bitrate=None, fps=None, source_codec=None))
+    assert r.rough and r.bytes > 0
+
+
+def test_estimate_matches_the_shared_fixture():
+    import json
+    from pathlib import Path
+
+    from app.services.compressor import estimate_size_detail
+
+    cases = json.loads(
+        (Path(__file__).parent / "fixtures" / "compress_estimate_cases.json").read_text()
+    )
+    assert len(cases) >= 15
+    for case in cases:
+        got = estimate_size_detail(**case["input"])
+        assert got.bytes == case["bytes"], case["name"]
+        assert got.rough == case["rough"], case["name"]

@@ -23,6 +23,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
+from app.services.compress_estimator import source_density, video_ratio
 from app.services.encoder import _get_encoders, family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
@@ -401,7 +402,12 @@ def get_available_codecs() -> list[dict]:
     return codecs
 
 
-def estimate_size(
+class EstimateResult(NamedTuple):
+    bytes: int
+    rough: bool  # True when the flat per-codec table was used, not the density model
+
+
+def estimate_size_detail(
     source_size: int,
     source_codec: str | None,
     target_codec: str,
@@ -412,25 +418,47 @@ def estimate_size(
     audio_tracks: list[dict] | None = None,
     duration: float | None = None,
     audio: AudioOptions | None = None,
-) -> int:
-    """Estimate compressed size in bytes. Approximate: ±20% of actual result.
+    video_bitrate: float | None = None,
+    fps: float | None = None,
+    family: str | None = None,
+    speed: str = "medium",
+) -> EstimateResult:
+    """Estimate compressed size in bytes, and whether it fell back to the rough flat table.
 
     The audio is taken out of the source first and added back at what `audio` makes of it, so a
-    surround track converted to stereo AAC shows up as the saving it is."""
+    surround track converted to stereo AAC shows up as the saving it is. A HEVC target from a
+    modelled source codec on a profiled encoder family uses the density model
+    (`compress_estimator`); anything else uses the flat table. Mirrored by
+    `estimateVideoSize` in the frontend's `compressEstimate.ts`: keep the arithmetic identical."""
     if not source_size:
-        return 0
+        return EstimateResult(0, False)
     audio_before, audio_after = estimate_audio_bytes(
         audio_tracks, duration, audio or AudioOptions()
     )
     audio_before = min(audio_before, source_size)
+    video_bytes = source_size - audio_before
+    res_factor = _resolution_scale_factor(source_width, source_height, max_resolution)
+
+    if target_codec == "hevc":
+        if not video_bitrate and duration and duration > 0:
+            # Only the container's total is known: the video is what is left after the audio.
+            video_bitrate = video_bytes * 8 / duration
+        density = source_density(video_bitrate, source_width, source_height, fps)
+        ratio, rough = video_ratio(source_codec, density, family, crf, speed)
+        if not rough:
+            return EstimateResult(int(video_bytes * ratio * res_factor + audio_after), False)
+
     src_eff = _SOURCE_EFFICIENCY.get((source_codec or "h264").lower(), 1.0)
     tgt_eff = _TARGET_EFFICIENCY.get(target_codec, 1.0)
     default_crf = _DEFAULT_CRF.get(target_codec, 23)
-    crf_delta = crf - default_crf
-    crf_factor = 2 ** (-crf_delta / 6)
+    crf_factor = 2 ** (-(crf - default_crf) / 6)
     factor = max((tgt_eff / src_eff) * crf_factor, 0.05)
-    res_factor = _resolution_scale_factor(source_width, source_height, max_resolution)
-    return int((source_size - audio_before) * factor * res_factor + audio_after)
+    return EstimateResult(int(video_bytes * factor * res_factor + audio_after), True)
+
+
+def estimate_size(*args, **kwargs) -> int:
+    """`estimate_size_detail(...).bytes`, for callers that do not need the rough flag."""
+    return estimate_size_detail(*args, **kwargs).bytes
 
 
 def _resolve_encoder(codec: str) -> str:

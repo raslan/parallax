@@ -8,6 +8,7 @@ from app.database import SessionLocal
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.queue import enqueue
+from app.services.compress_estimator import CONSTANTS
 from app.services.compressor import (
     AUDIO_MODES,
     AUDIO_QUALITY_KBPS,
@@ -17,6 +18,7 @@ from app.services.compressor import (
     get_resolution_presets,
     run_compress_job,
 )
+from app.services.encoder import family_for_codec_target
 from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
 
 router = APIRouter()
@@ -44,6 +46,12 @@ def audio_options():
         "qualities": [{"id": k, "kbps": v} for k, v in AUDIO_QUALITY_KBPS.items()],
         "web_safe_codecs": sorted(WEB_SAFE_AUDIO_CODECS),
     }
+
+
+@router.get("/compress/estimator")
+def estimator():
+    """The constants behind the size estimate and the encoder family each codec resolves to."""
+    return {"constants": CONSTANTS, "families": family_for_codec_target()}
 
 
 @router.get("/compress/codecs")

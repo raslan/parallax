@@ -104,6 +104,11 @@ def encoder_for_codec(source_codec: str | None) -> str:
     return _get_encoders()[codec_for_source(source_codec)]
 
 
+def family_for_codec_target() -> dict[str, str]:
+    """The encoder family each output codec resolves to right now."""
+    return {codec: family_for_encoder(name) for codec, name in _get_encoders().items()}
+
+
 def family_for_encoder(encoder_name: str) -> str:
     """Return the family ('nvenc' | 'qsv' | 'amf' | 'vaapi' | 'software') for a
     specific encoder name — unlike get_encoder_family(), which reports the

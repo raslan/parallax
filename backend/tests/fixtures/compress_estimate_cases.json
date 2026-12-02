@@ -1,0 +1,503 @@
+[
+  {
+    "name": "hevc low density nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "hevc",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 500000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 266287573,
+    "rough": false
+  },
+  {
+    "name": "hevc mid density nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "hevc",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 3000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 56943019,
+    "rough": false
+  },
+  {
+    "name": "hevc high density nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "hevc",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 20000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 11120836,
+    "rough": false
+  },
+  {
+    "name": "h264 low density nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 1000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 107878577,
+    "rough": false
+  },
+  {
+    "name": "h264 mid density nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 35734878,
+    "rough": false
+  },
+  {
+    "name": "h264 high density nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 30000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 10444591,
+    "rough": false
+  },
+  {
+    "name": "vp9 low density nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "vp9",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 500000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 244249996,
+    "rough": false
+  },
+  {
+    "name": "vp9 mid density nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "vp9",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 2000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 208921149,
+    "rough": false
+  },
+  {
+    "name": "vp9 high density nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "vp9",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 15000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 166480358,
+    "rough": false
+  },
+  {
+    "name": "upper case codec",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "H264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 35734878,
+    "rough": false
+  },
+  {
+    "name": "qsv h264 mid",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "qsv",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 52887619,
+    "rough": false
+  },
+  {
+    "name": "vaapi h264 mid",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "vaapi",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 47527387,
+    "rough": false
+  },
+  {
+    "name": "nvenc fast speed",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "fast",
+      "duration": 500.0
+    },
+    "bytes": 40737761,
+    "rough": false
+  },
+  {
+    "name": "qsv fast speed is the same",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "qsv",
+      "speed": "fast",
+      "duration": 500.0
+    },
+    "bytes": 52887619,
+    "rough": false
+  },
+  {
+    "name": "resolution cap 720",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0,
+      "max_resolution": 720
+    },
+    "bytes": 15882168,
+    "rough": false
+  },
+  {
+    "name": "audio tracks converted",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0,
+      "audio_tracks": [
+        {
+          "codec": "ac3",
+          "channels": 6,
+          "bitrate": 640000
+        }
+      ]
+    },
+    "bytes": 52587902,
+    "rough": false
+  },
+  {
+    "name": "quality setting 0 on qsv",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 0,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "qsv",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 1276226538,
+    "rough": false
+  },
+  {
+    "name": "quality setting 51 on vaapi",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 51,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "vaapi",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 9617480,
+    "rough": false
+  },
+  {
+    "name": "quality setting 20 on nvenc",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 20,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 5000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 241210427,
+    "rough": false
+  },
+  {
+    "name": "container bitrate only",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "h264",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": null,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0,
+      "audio_tracks": [
+        {
+          "codec": "ac3",
+          "channels": 6,
+          "bitrate": 640000
+        }
+      ]
+    },
+    "bytes": 69265618,
+    "rough": false
+  },
+  {
+    "name": "no fps is rough",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "hevc",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 3000000,
+      "fps": null,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 89089871,
+    "rough": true
+  },
+  {
+    "name": "unknown source codec is rough",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "mpeg2video",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 3000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 32666286,
+    "rough": true
+  },
+  {
+    "name": "no source codec is rough",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": null,
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 3000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 48999429,
+    "rough": true
+  },
+  {
+    "name": "software encoder is rough",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "hevc",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 3000000,
+      "fps": 24.0,
+      "family": "software",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 89089871,
+    "rough": true
+  },
+  {
+    "name": "amf encoder is rough",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "hevc",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 3000000,
+      "fps": 24.0,
+      "family": "amf",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 89089871,
+    "rough": true
+  },
+  {
+    "name": "no family is rough",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "hevc",
+      "target_codec": "hevc",
+      "crf": 35,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 3000000,
+      "fps": 24.0,
+      "family": null,
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 89089871,
+    "rough": true
+  },
+  {
+    "name": "h264 target is rough",
+    "input": {
+      "source_size": 200000000,
+      "source_codec": "hevc",
+      "target_codec": "h264",
+      "crf": 23,
+      "source_width": 1920,
+      "source_height": 1080,
+      "video_bitrate": 3000000,
+      "fps": 24.0,
+      "family": "nvenc",
+      "speed": "medium",
+      "duration": 500.0
+    },
+    "bytes": 363636363,
+    "rough": true
+  }
+]
