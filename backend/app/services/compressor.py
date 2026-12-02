@@ -875,7 +875,9 @@ def run_compress_job(
 
         encoder = _resolve_encoder(codec)
         family = family_for_encoder(encoder)
-        gpu_pool = GpuPool.build(family, per_device) if family in ("nvenc", "vaapi") else None
+        gpu_pool = (
+            GpuPool.build(family, per_device) if family in ("nvenc", "qsv", "vaapi") else None
+        )
         n_concurrent = (
             per_device * len(gpu_pool._devices) if gpu_pool and gpu_pool._devices else per_device
         )
