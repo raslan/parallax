@@ -58,25 +58,86 @@ def test_build_cmd_nvenc_pins_device(monkeypatch):
     assert cmd.index("-hwaccel_device") < cmd.index("-i")
 
 
-def test_build_cmd_vaapi_pins_device(monkeypatch):
+def _intel_qsv(index="/dev/dri/renderD128"):
+    return GPUDevice(vendor="intel", index=index, label="renderD128", family="qsv")
+
+
+def test_encoder_args_qsv_translates_the_setting():
+    from app.services.compressor import _encoder_args
+
+    assert _encoder_args("hevc_qsv", "hevc", 35, "fast", None) == [
+        "-c:v",
+        "hevc_qsv",
+        "-global_quality",
+        "28",
+        "-preset",
+        "medium",
+    ]
+
+
+def test_encoder_args_vaapi_uses_cqp():
+    from app.services.compressor import _encoder_args
+
+    assert _encoder_args("hevc_vaapi", "hevc", 35, "slow", None) == [
+        "-c:v",
+        "hevc_vaapi",
+        "-rc_mode",
+        "CQP",
+        "-qp",
+        "29",
+    ]
+
+
+def test_build_cmd_vaapi_initialises_the_device_and_uploads_frames(monkeypatch):
     import app.services.compressor as c
 
     monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_vaapi", "hevc": "hevc_vaapi"})
 
     cmd = _build_compress_cmd("/in.mp4", "/out.mp4", "hevc", 28, "medium", gpu=_amd())
 
-    assert cmd[cmd.index("-hwaccel") + 1] == "vaapi"
-    assert cmd[cmd.index("-hwaccel_device") + 1] == "/dev/dri/renderD128"
+    assert cmd[cmd.index("-init_hw_device") + 1] == "vaapi=va:/dev/dri/renderD128"
+    assert cmd[cmd.index("-filter_hw_device") + 1] == "va"
+    assert cmd.index("-init_hw_device") < cmd.index("-i")
+    assert "-hwaccel" not in cmd and "-hwaccel_output_format" not in cmd
+    assert cmd[cmd.index("-filter:v:0") + 1] == "format=nv12,hwupload"
 
 
-def test_build_cmd_vaapi_no_gpu_omits_hwaccel_entirely(monkeypatch):
+def test_build_cmd_vaapi_uploads_after_scaling(monkeypatch):
+    import app.services.compressor as c
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_vaapi", "hevc": "hevc_vaapi"})
+
+    cmd = _build_compress_cmd(
+        "/in.mp4", "/out.mp4", "hevc", 28, "medium", gpu=_amd(), vf="scale=-2:720"
+    )
+
+    assert cmd[cmd.index("-filter:v:0") + 1] == "scale=-2:720,format=nv12,hwupload"
+
+
+def test_build_cmd_qsv_initialises_the_device_and_uploads_frames(monkeypatch):
+    import app.services.compressor as c
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_qsv", "hevc": "hevc_qsv"})
+
+    cmd = _build_compress_cmd("/in.mp4", "/out.mp4", "hevc", 35, "medium", gpu=_intel_qsv())
+
+    assert cmd[cmd.index("-init_hw_device") + 1] == "qsv=qs:/dev/dri/renderD128"
+    assert cmd[cmd.index("-filter_hw_device") + 1] == "qs"
+    assert cmd.index("-init_hw_device") < cmd.index("-i")
+    assert "-hwaccel" not in cmd
+    assert cmd[cmd.index("-filter:v:0") + 1] == "format=nv12,hwupload=extra_hw_frames=64"
+    assert cmd[cmd.index("-global_quality") + 1] == "28"
+
+
+def test_build_cmd_vaapi_no_gpu_has_no_hardware_plumbing(monkeypatch):
     import app.services.compressor as c
 
     monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_vaapi", "hevc": "hevc_vaapi"})
 
     cmd = _build_compress_cmd("/in.mp4", "/out.mp4", "hevc", 28, "medium", gpu=None)
 
-    assert "-hwaccel" not in cmd
+    assert "-hwaccel" not in cmd and "-init_hw_device" not in cmd
+    assert "-filter:v:0" not in cmd
 
 
 def test_build_cmd_software_encoder_ignores_gpu_param(monkeypatch):

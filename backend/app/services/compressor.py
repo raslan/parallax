@@ -23,7 +23,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.compress_estimator import source_density, video_ratio
+from app.services.compress_estimator import native_quality, source_density, video_ratio
 from app.services.encoder import _get_encoders, family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
@@ -480,6 +480,13 @@ def _encoder_args(
         if gpu:
             args += ["-gpu", gpu.index]
         return args
+    if encoder in ("h264_qsv", "hevc_qsv"):
+        # The page's quality number is NVENC-equivalent; QSV's own scale sits lower. No speed
+        # choice: "medium" is the preset the size model was measured on.
+        native = native_quality("qsv", crf)
+        return ["-c:v", encoder, "-global_quality", str(native), "-preset", "medium"]
+    if encoder in ("h264_vaapi", "hevc_vaapi"):
+        return ["-c:v", encoder, "-rc_mode", "CQP", "-qp", str(native_quality("vaapi", crf))]
     if encoder == "libsvtav1":
         svt_preset = {"slow": "4", "medium": "8", "fast": "10"}.get(speed, "8")
         return ["-c:v", encoder, "-crf", str(crf), "-preset", svt_preset]
@@ -506,6 +513,7 @@ def _build_compress_cmd(
 
     nvenc = encoder in ("h264_nvenc", "hevc_nvenc")
     vaapi = encoder in ("h264_vaapi", "hevc_vaapi")
+    qsv = encoder in ("h264_qsv", "hevc_qsv")
     is_hevc = codec == "hevc"
 
     # Without -hwaccel, decode stays on CPU even though the encoder is GPU —
@@ -521,10 +529,19 @@ def _build_compress_cmd(
             hwaccel_args += ["-hwaccel_output_format", "cuda"]
         if gpu:
             hwaccel_args += ["-hwaccel_device", gpu.index]
-    elif vaapi and gpu:
-        hwaccel_args = ["-hwaccel", "vaapi", "-hwaccel_device", gpu.index]
-        if not vf:
-            hwaccel_args += ["-hwaccel_output_format", "vaapi"]
+    elif (vaapi or qsv) and gpu:
+        # QSV and VAAPI decode on the CPU and upload frames to the device just before the encoder
+        # (the arguments the size model was measured with); `-hwaccel` decode would need the
+        # filters to run on hardware frames too.
+        name, short = ("qsv", "qs") if qsv else ("vaapi", "va")
+        hwaccel_args = [
+            "-init_hw_device",
+            f"{name}={short}:{gpu.index}",
+            "-filter_hw_device",
+            short,
+        ]
+        upload = "format=nv12,hwupload=extra_hw_frames=64" if qsv else "format=nv12,hwupload"
+        vf = f"{vf},{upload}" if vf else upload
     else:
         hwaccel_args = []
 

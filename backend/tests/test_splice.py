@@ -264,6 +264,15 @@ def test_vaapi_cmd_uploads_frames_to_the_device_after_the_software_graph():
     assert cmd[cmd.index("-c:v") + 1] == "h264_vaapi"
 
 
+def test_vaapi_cmd_uses_constant_quality_not_crf():
+    ref = _facts()
+    cmd = build_reencode_cmd(
+        [ref, ref], ref, "/t/o.mp4", "h264", 23, "medium", None, _INTEL, encoder="h264_vaapi"
+    )
+    assert cmd[cmd.index("-rc_mode") + 1] == "CQP"
+    assert "-crf" not in cmd
+
+
 def test_non_vaapi_cmds_have_no_hardware_device_plumbing():
     ref = _facts()
     for enc in ("libx264", "h264_nvenc", "h264_qsv"):
