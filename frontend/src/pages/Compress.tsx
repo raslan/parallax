@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { Film, Zap, Loader2, TrendingDown, SearchX } from "lucide-react";
+import { Film, Zap, Loader2, TrendingDown, TrendingUp, Minus, SearchX } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
@@ -9,7 +9,8 @@ import { useJobPoll } from "@/hooks/useJobPoll";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import type { VideoFile } from "@/types/file";
-import type { CompressAudioOptions } from "@/types/compress";
+import type { CompressAudioOptions, EncoderFamilies } from "@/types/compress";
+import { estimateLabel, estimateVideoSize } from "@/lib/compressEstimate";
 import { DEFAULT_AUDIO_PICK, estimateAudioBytes, type AudioPick } from "@/lib/compressAudio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
@@ -33,40 +34,13 @@ import { PageTitle } from "@/components/PageTitle";
 
 // ── Estimation ────────────────────────────────────────────────────────────────
 
-const SRC_EFF: Record<string, number> = {
-  h264: 1.0,
-  hevc: 0.55,
-  av1: 0.45,
-  vp9: 0.55,
-  vp8: 0.85,
-  mpeg2video: 1.5,
-  mpeg4: 1.2,
-  wmv2: 1.4,
-  wmv3: 1.2,
-  msmpeg4v3: 1.3,
-  flv1: 1.3,
-};
-const TGT_EFF: Record<string, number> = { h264: 1.0, hevc: 0.55, av1: 0.45 };
-const DEFAULT_CRF: Record<string, number> = { h264: 23, hevc: 28, av1: 35 };
-// Slower preset = encoder spends more time finding efficient compression at same CRF
-const SPEED_FACTOR: Record<string, number> = { slow: 0.92, medium: 1.0, fast: 1.08 };
-
 // Resolution-name convention: the number names the SHORT side in landscape
 // orientation (1080p = height 1080, the short side; 4K = height 2160, the
 // short side) — applied to whichever side is actually shorter so portrait
-// sources are capped correctly too. Mirrors backend `_resolution_scale_factor`
-// / `_scale_filter` in compressor.py.
+// sources are capped correctly too. Follows backend `_scale_filter` in compressor.py.
 function exceedsMaxResolution(f: VideoFile, maxShortSide: number | null): boolean {
   if (!maxShortSide || !f.file_width || !f.file_height) return false;
   return Math.min(f.file_width, f.file_height) > maxShortSide;
-}
-
-function resolutionScaleFactor(f: VideoFile, maxShortSide: number | null): number {
-  if (!maxShortSide || !f.file_width || !f.file_height) return 1;
-  const shortSide = Math.min(f.file_width, f.file_height);
-  if (shortSide <= maxShortSide) return 1;
-  const scale = maxShortSide / shortSide;
-  return scale * scale; // pixel area scales with the square of the linear scale
 }
 
 /** Everything the estimate depends on: the video settings plus what is picked for audio. */
@@ -77,31 +51,71 @@ type EncodeSettings = {
   maxShortSide: number | null;
   audio: AudioPick;
   audioOptions: CompressAudioOptions | undefined;
+  /** The encoder family per output codec; undefined until loaded. */
+  families: EncoderFamilies | undefined;
 };
 
-// The video part of a file shrinks by the codec, CRF, speed and resolution factors; its audio is
-// taken out first and added back at what the audio pick makes of it (`estimateAudioBytes`).
-function estimateSize(f: VideoFile, enc: EncodeSettings): number {
-  if (!f.size) return 0;
-  const { codec, crf, speed, maxShortSide } = enc;
-  const srcEff = SRC_EFF[f.codec_name?.toLowerCase() ?? "h264"] ?? 1.0;
-  const tgtEff = TGT_EFF[codec] ?? 1.0;
-  const crfDelta = crf - (DEFAULT_CRF[codec] ?? 23);
-  const speedF = SPEED_FACTOR[speed] ?? 1.0;
-  const resF = resolutionScaleFactor(f, maxShortSide);
+// The video part of a file is estimated from its bitrate density and the active encoder
+// (`estimateVideoSize`); its audio is taken out first and added back at what the audio pick makes
+// of it (`estimateAudioBytes`). `rough` means the flat per-codec table was used instead.
+function estimate(f: VideoFile, enc: EncodeSettings): { bytes: number; rough: boolean } {
   const audio = estimateAudioBytes(f.audio_tracks, f.duration, enc.audio, enc.audioOptions);
-  const audioBefore = Math.min(audio.before, f.size);
-  return Math.round(
-    (f.size - audioBefore) *
-      Math.max((tgtEff / srcEff) * Math.pow(2, -crfDelta / 6) * speedF * resF, 0.05) +
-      audio.after,
+  return estimateVideoSize(
+    {
+      size: f.size,
+      codecName: f.codec_name,
+      videoBitrate: f.video_bitrate,
+      width: f.file_width,
+      height: f.file_height,
+      fps: f.file_fps,
+      duration: f.duration,
+      targetCodec: enc.codec,
+      crf: enc.crf,
+      speed: enc.speed,
+      maxShortSide: enc.maxShortSide,
+      audioBefore: audio.before,
+      audioAfter: audio.after,
+    },
+    enc.families,
   );
+}
+
+/** The estimated bytes of a set of files, and how many of them are rough guesses. */
+function sumEstimates(files: VideoFile[], enc: EncodeSettings): { bytes: number; rough: number } {
+  let bytes = 0;
+  let rough = 0;
+  for (const f of files) {
+    const est = estimate(f, enc);
+    bytes += est.bytes;
+    if (est.rough) rough += 1;
+  }
+  return { bytes, rough };
+}
+
+function estimateSize(f: VideoFile, enc: EncodeSettings): number {
+  return estimate(f, enc).bytes;
 }
 
 function savingsPct(f: VideoFile, enc: EncodeSettings): number {
   const est = estimateSize(f, enc);
   return f.size > 0 ? Math.round((1 - est / f.size) * 100) : 0;
 }
+
+const TONE_CLASS = {
+  grow: "text-red-400",
+  shrink: "text-green-400",
+  same: "text-muted-foreground",
+  none: "text-muted-foreground/50",
+} as const;
+// The selection bar's badge: the same wording and tone as a row, on a tinted background.
+const BADGE_TONE = {
+  grow: "text-red-400 bg-red-400/10",
+  shrink: "text-green-400 bg-green-400/10",
+  same: "text-muted-foreground",
+  none: "text-muted-foreground",
+} as const;
+const ROUGH_HINT =
+  "Rough estimate: Parallax has no measured model for this file or encoder, so it uses a flat guess per codec.";
 
 // ── Sort ──────────────────────────────────────────────────────────────────────
 
@@ -188,14 +202,21 @@ export function Compress() {
     queryKey: qk.compressAudioOptions(),
     queryFn: () => compressApi.audioOptions(),
   });
+  const { data: families } = useQuery({
+    queryKey: qk.compressEncoderFamilies(),
+    queryFn: () => compressApi.encoderFamilies(),
+    staleTime: Infinity,
+  });
   const maxShortSide = useMemo(
     () => resolutions.find((r) => r.id === maxResolution)?.max_short_side ?? null,
     [resolutions, maxResolution],
   );
   const enc = useMemo<EncodeSettings>(
-    () => ({ codec, crf, speed, maxShortSide, audio: audioPick, audioOptions }),
-    [codec, crf, speed, maxShortSide, audioPick, audioOptions],
+    () => ({ codec, crf, speed, maxShortSide, audio: audioPick, audioOptions, families }),
+    [codec, crf, speed, maxShortSide, audioPick, audioOptions, families],
   );
+  // The speed presets only change an NVENC or software encode; QSV and VAAPI have none.
+  const showSpeed = !["qsv", "vaapi"].includes(families?.[codec] ?? "");
 
   // Default to the first library once they load.
   useEffect(() => {
@@ -312,16 +333,20 @@ export function Compress() {
 
   // Selection stats
   const totalSourceSize = selectedFiles.reduce((s, f) => s + f.size, 0);
-  const totalEstSize = selectedFiles.reduce((s, f) => s + estimateSize(f, enc), 0);
+  const { bytes: totalEstSize, rough: totalRoughFiles } = sumEstimates(selectedFiles, enc);
   const totalSavingsPct =
     totalSourceSize > 0
       ? Math.round(((totalSourceSize - totalEstSize) / totalSourceSize) * 100)
       : 0;
 
+  const totalLabel = estimateLabel(totalEstSize, totalSourceSize);
+  const TotalIcon =
+    totalLabel.tone === "grow" ? TrendingUp : totalLabel.tone === "shrink" ? TrendingDown : Minus;
+
   // Library-wide stats (all loaded files, not just selected)
   const libraryTotalSize = useMemo(() => (files ?? []).reduce((s, f) => s + f.size, 0), [files]);
-  const libraryEstSize = useMemo(
-    () => (files ?? []).reduce((s, f) => s + estimateSize(f, enc), 0),
+  const { bytes: libraryEstSize, rough: libraryRoughFiles } = useMemo(
+    () => sumEstimates(files ?? [], enc),
     [files, enc],
   );
   const librarySavingsPct =
@@ -430,6 +455,7 @@ export function Compress() {
         onCodecChange={handleCodecChange}
         speed={speed}
         onSpeedChange={setSpeed}
+        showSpeed={showSpeed}
         crf={crf}
         onCrfChange={setCrf}
         crfRange={crfRange}
@@ -449,6 +475,8 @@ export function Compress() {
         totalSourceSize={totalSourceSize}
         totalEstSize={totalEstSize}
         totalSavingsPct={totalSavingsPct}
+        libraryRoughFiles={libraryRoughFiles}
+        totalRoughFiles={totalRoughFiles}
       />
 
       {/* Job progress */}
@@ -527,25 +555,22 @@ export function Compress() {
                     selected={selected.has(f.id)}
                     onToggle={() => toggleFile(f.id)}
                     onPlay={() => setPlayingFile(f)}
-                    badge={
-                      <span
-                        className={cn(
-                          "text-3xs font-semibold px-1.5 py-0.5 rounded bg-black/60 font-mono",
-                          estimateSize(f, enc) > f.size
-                            ? "text-red-400"
-                            : savingsPct(f, enc) > 0
-                              ? "text-green-400"
-                              : "text-muted-foreground/60",
-                        )}
-                      >
-                        {(() => {
-                          const est = estimateSize(f, enc);
-                          const pct = savingsPct(f, enc);
-                          const growing = est > f.size;
-                          return growing ? `+${Math.abs(pct)}%` : pct > 0 ? `-${pct}%` : "—";
-                        })()}
-                      </span>
-                    }
+                    badge={(() => {
+                      const est = estimate(f, enc);
+                      const label = estimateLabel(est.bytes, f.size);
+                      return (
+                        <span
+                          title={est.rough ? ROUGH_HINT : undefined}
+                          className={cn(
+                            "text-3xs font-semibold px-1.5 py-0.5 rounded bg-black/60 font-mono",
+                            TONE_CLASS[label.tone],
+                          )}
+                        >
+                          {est.rough && label.tone !== "none" ? "~" : ""}
+                          {label.text}
+                        </span>
+                      );
+                    })()}
                   />
                 )}
               />
@@ -597,7 +622,7 @@ export function Compress() {
                   current={sortKey}
                   dir={sortDir}
                   onSort={handleSort}
-                  className="w-14 justify-end shrink-0"
+                  className="w-24 justify-end shrink-0"
                 />
               </div>
               <div className="flex-1 min-h-[200px]">
@@ -624,37 +649,32 @@ export function Compress() {
                           fallbackClassName="h-8 w-14 bg-muted rounded"
                         />
                       }
-                      trailing={
-                        <>
-                          <span
-                            className={cn(
-                              "text-xs shrink-0 w-16 text-right font-mono",
-                              estimateSize(f, enc) > f.size
-                                ? "text-red-400"
-                                : "text-muted-foreground/70",
-                            )}
-                          >
-                            {formatSize(estimateSize(f, enc))}
-                          </span>
-                          <span
-                            className={cn(
-                              "text-xs shrink-0 w-14 text-right font-semibold",
-                              estimateSize(f, enc) > f.size
-                                ? "text-red-400"
-                                : savingsPct(f, enc) > 0
-                                  ? "text-green-400"
-                                  : "text-muted-foreground/50",
-                            )}
-                          >
-                            {(() => {
-                              const est = estimateSize(f, enc);
-                              const pct = savingsPct(f, enc);
-                              const growing = est > f.size;
-                              return growing ? `+${Math.abs(pct)}%` : pct > 0 ? `-${pct}%` : "—";
-                            })()}
-                          </span>
-                        </>
-                      }
+                      trailing={(() => {
+                        const est = estimate(f, enc);
+                        const label = estimateLabel(est.bytes, f.size);
+                        return (
+                          <>
+                            <span
+                              className={cn(
+                                "text-xs shrink-0 w-16 text-right font-mono",
+                                label.tone === "grow" ? "text-red-400" : "text-muted-foreground",
+                              )}
+                            >
+                              {formatSize(est.bytes)}
+                            </span>
+                            <span
+                              title={est.rough ? ROUGH_HINT : undefined}
+                              className={cn(
+                                "text-xs shrink-0 w-24 text-right font-semibold",
+                                TONE_CLASS[label.tone],
+                              )}
+                            >
+                              {est.rough && label.tone !== "none" ? "~" : ""}
+                              {label.text}
+                            </span>
+                          </>
+                        );
+                      })()}
                     />
                   )}
                 />
@@ -674,18 +694,19 @@ export function Compress() {
               →
             </span>
             <span className="tabular-nums">{formatSize(totalEstSize)}</span>
-            <Tip label="Estimate. The real size can differ by about 20%.">
+            <Tip
+              label={`Estimate. The real size can differ by about 20%.${
+                totalRoughFiles > 0 ? " Some files use a rough guess." : ""
+              }`}
+            >
               <Badge
                 variant="secondary"
-                className={cn(
-                  "font-mono text-xs",
-                  totalSavingsPct > 0
-                    ? "text-green-400 bg-green-400/10"
-                    : "text-red-400 bg-red-400/10",
-                )}
+                className={cn("font-mono text-xs", BADGE_TONE[totalLabel.tone])}
               >
-                <TrendingDown className="h-3 w-3 mr-1" />
-                {totalSavingsPct > 0 ? `-${totalSavingsPct}%` : `+${Math.abs(totalSavingsPct)}%`}
+                <TotalIcon aria-hidden className="h-3 w-3 mr-1" />
+                {totalRoughFiles > 0 ? "~" : ""}
+                {totalLabel.text}
+                {totalRoughFiles > 0 && <span className="sr-only"> (rough estimate)</span>}
               </Badge>
             </Tip>
           </span>

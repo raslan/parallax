@@ -12,7 +12,13 @@ _HWACCEL_FAILURE_RE = re.compile(
     r"|failed to set value .* for option ['\"]?hwaccel"
     r"|vainitialize failed"
     r"|failed to initiali[sz]e vaapi"
-    r"|no vaapi support",
+    r"|no vaapi support"
+    r"|error initializing an internal mfx session"
+    r"|failed to create a qsv device"
+    r"|no va display found"
+    r"|error creating a mfx session"
+    r"|failed to set value .* for option ['\"]?init_hw_device"
+    r"|no device available for encoder",
     re.IGNORECASE,
 )
 
@@ -28,7 +34,7 @@ class GPUDevice:
     vendor: str  # "nvidia" | "amd" | "intel" | "unknown"
     index: str  # nvidia: "0", "1", ...; vaapi: "/dev/dri/renderD128" etc.
     label: str  # GPU model name, or the bare node name if unknown
-    family: str  # "nvenc" | "vaapi" — matches encoder.py's family strings
+    family: str  # "nvenc" | "qsv" | "vaapi" — matches encoder.py's family strings
 
 
 def _detect_nvidia() -> list[GPUDevice]:
@@ -98,6 +104,19 @@ def detect_gpus() -> list[GPUDevice]:
     return _gpus
 
 
+def devices_for_family(family: str) -> list[GPUDevice]:
+    """The devices an encoder family can run on. `detect_gpus()` lists physical cards, so an Intel
+    render node (one card) appears there once as VAAPI; QSV runs on that same node, so it is
+    derived here, for Intel nodes only."""
+    if family == "qsv":
+        return [
+            GPUDevice(vendor="intel", index=d.index, label=d.label, family="qsv")
+            for d in detect_gpus()
+            if d.family == "vaapi" and d.vendor == "intel"
+        ]
+    return [d for d in detect_gpus() if d.family == family]
+
+
 _POLL_INTERVAL_SECONDS = 0.2
 
 
@@ -118,8 +137,7 @@ class GpuPool:
 
     @classmethod
     def build(cls, family: str, capacity: int) -> "GpuPool":
-        devices = [d for d in detect_gpus() if d.family == family]
-        return cls(devices, capacity)
+        return cls(devices_for_family(family), capacity)
 
     @property
     def has_devices(self) -> bool:

@@ -1,5 +1,10 @@
 import { req } from "./client";
-import type { CompressAudioOptions, CompressCodec, ResolutionPreset } from "@/types/compress";
+import type {
+  CompressAudioOptions,
+  CompressCodec,
+  EncoderFamilies,
+  ResolutionPreset,
+} from "@/types/compress";
 import type { VideoFile } from "@/types/file";
 
 export const compressApi = {
@@ -8,6 +13,8 @@ export const compressApi = {
   resolutions: () => req<ResolutionPreset[]>("/compress/resolutions"),
 
   audioOptions: () => req<CompressAudioOptions>("/compress/audio-options"),
+
+  encoderFamilies: () => req<EncoderFamilies>("/compress/encoder-families"),
 
   libraryFiles: (library_id: number) =>
     req<VideoFile[]>(`/compress/library-files?library_id=${library_id}`),

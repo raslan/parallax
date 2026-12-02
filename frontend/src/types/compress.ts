@@ -20,3 +20,6 @@ export interface CompressAudioOptions {
   /** Codecs a browser plays: Auto copies these tracks and re-encodes the rest. */
   web_safe_codecs: string[];
 }
+
+/** The encoder family ("nvenc", "qsv", "vaapi", "amf", "software") each output codec resolves to. */
+export type EncoderFamilies = Record<string, string>;

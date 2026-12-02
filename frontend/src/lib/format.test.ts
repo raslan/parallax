@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   formatSize,
   formatDuration,
+  formatElapsed,
   formatBitrate,
   formatRelative,
   describeSelection,
@@ -89,6 +90,16 @@ describe("formatDuration", () => {
   });
   it("formats hour+ as H:MM:SS", () => {
     expect(formatDuration(3661)).toBe("1:01:01");
+  });
+});
+
+describe("formatElapsed", () => {
+  it("spells out the units, so minutes cannot be read as hours", () => {
+    expect(formatElapsed(0)).toBe("0s");
+    expect(formatElapsed(59.6)).toBe("1m 0s");
+    expect(formatElapsed(252)).toBe("4m 12s");
+    expect(formatElapsed(3852)).toBe("1h 4m 12s");
+    expect(formatElapsed(-3)).toBe("0s");
   });
 });
 

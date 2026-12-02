@@ -67,6 +67,29 @@ const runningJob = {
   finished_at: null,
 };
 
+describe("Jobs page duration", () => {
+  it("says how long a finished job ran, from its start to its end", async () => {
+    getJobs.mockResolvedValue([
+      {
+        ...failedJob,
+        status: "completed",
+        error: null,
+        started_at: "2026-09-04T09:10:00",
+        finished_at: "2026-09-04T10:14:12",
+      },
+    ]);
+    renderAt("/jobs");
+    expect(await screen.findByText(/took 1h 4m 12s/)).toBeTruthy();
+  });
+
+  it("says nothing for a job that never started", async () => {
+    getJobs.mockResolvedValue([failedJob]);
+    renderAt("/jobs");
+    await screen.findByText(/Subtitle sync/);
+    expect(screen.queryByText(/took/)).toBeNull();
+  });
+});
+
 describe("Jobs page focus param", () => {
   it("opens the focused job's log automatically", async () => {
     getJobs.mockResolvedValue([failedJob]);

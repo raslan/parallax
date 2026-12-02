@@ -1,7 +1,7 @@
 import pytest
 
-from app.services import compressor, upscale_plan
 from app.services import image_compress_plan as plan
+from app.services import upscale_plan
 
 
 @pytest.mark.parametrize(
@@ -21,12 +21,19 @@ def test_capped_size(w, h, cap, expected):
     assert plan.capped_size(w, h, cap) == expected
 
 
+def _area_ratio(w, h, cap):
+    """Pixel-area ratio a short-side cap should cause: 1 when it does not apply."""
+    if not cap or min(w, h) <= cap:
+        return 1.0
+    return (cap / min(w, h)) ** 2
+
+
 @pytest.mark.parametrize("cap", [None, 480, 720, 1080, 2160])
 @pytest.mark.parametrize("size", [(4000, 3000), (3000, 4000), (5000, 5000), (400, 300)])
-def test_capped_size_matches_video_area_ratio(size, cap):
+def test_capped_size_matches_the_area_ratio(size, cap):
     w, h = size
     nw, nh = plan.capped_size(w, h, cap)
-    ratio = compressor._resolution_scale_factor(w, h, cap)
+    ratio = _area_ratio(w, h, cap)
     assert nw * nh / (w * h) == pytest.approx(ratio, rel=0.01)
     if cap and min(w, h) > cap:
         assert min(nw, nh) == cap  # the cap applied: the short side is exactly the cap
@@ -36,7 +43,7 @@ def test_capped_size_matches_video_area_ratio(size, cap):
 
 def test_capped_size_area_ratio_is_not_one_when_the_cap_applies():
     nw, nh = plan.capped_size(4000, 3000, 1080)
-    ratio = compressor._resolution_scale_factor(4000, 3000, 1080)
+    ratio = _area_ratio(4000, 3000, 1080)
     assert ratio == pytest.approx((1080 / 3000) ** 2)
     assert nw * nh / (4000 * 3000) == pytest.approx(ratio, rel=0.01)
 

@@ -2,6 +2,7 @@ import concurrent.futures as _cf
 import json
 import os
 import queue as _queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -23,38 +24,17 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.encoder import _get_encoders, family_for_encoder
+from app.services.encoder import (
+    _get_encoders,
+    family_for_encoder,
+    hw_init_args,
+    hw_upload_filter,
+)
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
 from app.services.stats import note_bytes
 from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
-
-_SOURCE_EFFICIENCY: dict[str, float] = {
-    "h264": 1.0,
-    "hevc": 0.55,
-    "av1": 0.45,
-    "vp9": 0.55,
-    "vp8": 0.85,
-    "mpeg2video": 1.5,
-    "mpeg4": 1.2,
-    "wmv2": 1.4,
-    "wmv3": 1.2,
-    "msmpeg4v3": 1.3,
-    "flv1": 1.3,
-}
-
-_TARGET_EFFICIENCY: dict[str, float] = {
-    "h264": 1.0,
-    "hevc": 0.55,
-    "av1": 0.45,
-}
-
-_DEFAULT_CRF: dict[str, int] = {
-    "h264": 23,
-    "hevc": 28,
-    "av1": 35,
-}
 
 _NEEDS_REMUX = {".webm", ".flv", ".avi", ".wmv"}
 
@@ -132,29 +112,17 @@ def _audio_choice(s: dict, opts: AudioOptions, force: bool) -> tuple[int | None,
     return target, (out_ch if out_ch != src_ch else None)
 
 
-def estimate_audio_bytes(
-    tracks: list[dict] | None, duration: float | None, audio: AudioOptions
-) -> tuple[int, int]:
-    """Bytes the audio takes now and after `audio`, for tracks as the scan records them (`codec`,
-    `channels`, `bitrate` in bits per second). A track with no known bitrate counts as nothing in
-    both, so it stays part of the rest of the file. Mirrors `estimateAudioBytes` in the frontend's
-    `compressAudio.ts`: keep the arithmetic identical."""
-    if not tracks or not duration or duration <= 0:
-        return 0, 0
-    before = after = 0.0
-    for t in tracks:
-        if not t.get("bitrate"):
-            continue
-        kept = t["bitrate"] * duration / 8
-        before += kept
-        stream = {
-            "codec_name": t.get("codec"),
-            "channels": t.get("channels"),
-            "bit_rate": t["bitrate"],
-        }
-        kbps, _ = _audio_choice(stream, audio, False)
-        after += kept if kbps is None else kbps * 1000 * duration / 8
-    return int(before), int(after)
+def _is_ten_bit(pix_fmt: str | None) -> bool:
+    """True for a pixel format deeper than 8 bits (`yuv420p10le`, `p010le`, `yuv420p12le`...)."""
+    return bool(pix_fmt) and bool(re.search(r"(?:10|12|14|16)(?:le|be)?$|^p01[026]", pix_fmt))
+
+
+def _has_ten_bit_video(streams: list[dict] | None) -> bool:
+    """Whether the picture (not a cover) of a probed file is deeper than 8 bits."""
+    return any(
+        s.get("codec_type") == "video" and not s.get("cover") and s.get("ten_bit")
+        for s in streams or []
+    )
 
 
 def _probe_streams(path: str) -> list[dict] | None:
@@ -168,7 +136,7 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "-v",
                 "error",
                 "-show_entries",
-                "stream=index,codec_type,codec_name,codec_tag_string,channels,bit_rate"
+                "stream=index,codec_type,codec_name,codec_tag_string,channels,bit_rate,pix_fmt"
                 ":stream_tags=mimetype,title,BPS:stream_disposition=attached_pic",
                 "-of",
                 "json",
@@ -190,6 +158,7 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "chapter_track": s.get("codec_type") == "data"
                 and s.get("codec_tag_string") == "text",
                 "channels": s.get("channels"),
+                "ten_bit": _is_ten_bit(s.get("pix_fmt")),
                 # MKV muxers often leave the stream's own bit_rate out and write a BPS tag.
                 "bit_rate": _int_or_none(s.get("bit_rate"))
                 or _int_or_none(
@@ -334,19 +303,6 @@ def _scale_filter(src_w: int | None, src_h: int | None, max_resolution: int | No
     return f"scale={max_resolution}:-2"  # portrait — width is the short side
 
 
-def _resolution_scale_factor(
-    src_w: int | None, src_h: int | None, max_resolution: int | None
-) -> float:
-    """Pixel-area ratio applied by _scale_filter, for size estimation. 1.0 if no downscale."""
-    if not max_resolution or not src_w or not src_h:
-        return 1.0
-    short_side = min(src_w, src_h)
-    if short_side <= max_resolution:
-        return 1.0
-    scale = max_resolution / short_side
-    return scale * scale
-
-
 def get_resolution_presets() -> list[dict]:
     return [
         {"id": "original", "label": "Original", "max_short_side": None},
@@ -401,36 +357,14 @@ def get_available_codecs() -> list[dict]:
     return codecs
 
 
-def estimate_size(
-    source_size: int,
-    source_codec: str | None,
-    target_codec: str,
-    crf: int,
-    source_width: int | None = None,
-    source_height: int | None = None,
-    max_resolution: int | None = None,
-    audio_tracks: list[dict] | None = None,
-    duration: float | None = None,
-    audio: AudioOptions | None = None,
-) -> int:
-    """Estimate compressed size in bytes. Approximate: ±20% of actual result.
+# The page's quality number is NVENC-equivalent. QSV and VAAPI use scales of their own, which sit
+# lower at the same look.
+_NATIVE_QUALITY_OFFSET = {"qsv": -7, "vaapi": -6}
 
-    The audio is taken out of the source first and added back at what `audio` makes of it, so a
-    surround track converted to stereo AAC shows up as the saving it is."""
-    if not source_size:
-        return 0
-    audio_before, audio_after = estimate_audio_bytes(
-        audio_tracks, duration, audio or AudioOptions()
-    )
-    audio_before = min(audio_before, source_size)
-    src_eff = _SOURCE_EFFICIENCY.get((source_codec or "h264").lower(), 1.0)
-    tgt_eff = _TARGET_EFFICIENCY.get(target_codec, 1.0)
-    default_crf = _DEFAULT_CRF.get(target_codec, 23)
-    crf_delta = crf - default_crf
-    crf_factor = 2 ** (-crf_delta / 6)
-    factor = max((tgt_eff / src_eff) * crf_factor, 0.05)
-    res_factor = _resolution_scale_factor(source_width, source_height, max_resolution)
-    return int((source_size - audio_before) * factor * res_factor + audio_after)
+
+def _native_quality(family: str, setting: int) -> int:
+    # Never 0: QSV reads global_quality 0 as "rate control off" and VAAPI reads qp 0 as unset.
+    return min(max(setting + _NATIVE_QUALITY_OFFSET[family], 1), 51)
 
 
 def _resolve_encoder(codec: str) -> str:
@@ -452,6 +386,13 @@ def _encoder_args(
         if gpu:
             args += ["-gpu", gpu.index]
         return args
+    if encoder in ("h264_qsv", "hevc_qsv"):
+        # The page's quality number is NVENC-equivalent; QSV's own scale sits lower. No speed
+        # choice: "medium" is the preset the size model was measured on.
+        native = _native_quality("qsv", crf)
+        return ["-c:v", encoder, "-global_quality", str(native), "-preset", "medium"]
+    if encoder in ("h264_vaapi", "hevc_vaapi"):
+        return ["-c:v", encoder, "-rc_mode", "CQP", "-qp", str(_native_quality("vaapi", crf))]
     if encoder == "libsvtav1":
         svt_preset = {"slow": "4", "medium": "8", "fast": "10"}.get(speed, "8")
         return ["-c:v", encoder, "-crf", str(crf), "-preset", svt_preset]
@@ -473,11 +414,15 @@ def _build_compress_cmd(
     stream_args: list[str] | None = None,
     video_ordinals: list[int] | None = None,
     encoder: str | None = None,
+    ten_bit: bool = False,
 ) -> list[str]:
+    """`ten_bit`: the source picture is deeper than 8 bits. QSV and VAAPI then upload p010 frames
+    for a HEVC target, so the output keeps its depth, colour tags and HDR data."""
     encoder = encoder or _resolve_encoder(codec)
 
     nvenc = encoder in ("h264_nvenc", "hevc_nvenc")
     vaapi = encoder in ("h264_vaapi", "hevc_vaapi")
+    qsv = encoder in ("h264_qsv", "hevc_qsv")
     is_hevc = codec == "hevc"
 
     # Without -hwaccel, decode stays on CPU even though the encoder is GPU —
@@ -493,10 +438,14 @@ def _build_compress_cmd(
             hwaccel_args += ["-hwaccel_output_format", "cuda"]
         if gpu:
             hwaccel_args += ["-hwaccel_device", gpu.index]
-    elif vaapi and gpu:
-        hwaccel_args = ["-hwaccel", "vaapi", "-hwaccel_device", gpu.index]
-        if not vf:
-            hwaccel_args += ["-hwaccel_output_format", "vaapi"]
+    elif (vaapi or qsv) and gpu:
+        # QSV and VAAPI decode on the CPU and upload frames to the device just before the encoder
+        # (the arguments the size model was measured with); `-hwaccel` decode would need the
+        # filters to run on hardware frames too.
+        family = "qsv" if qsv else "vaapi"
+        hwaccel_args = hw_init_args(family, gpu.index)
+        upload = hw_upload_filter(family, ten_bit and is_hevc)
+        vf = f"{vf},{upload}" if vf else upload
     else:
         hwaccel_args = []
 
@@ -597,7 +546,8 @@ def _compress_one(
     dst = src if out_ext == ext.lower() else (base + out_ext)
 
     # A changed container converts every audio track (as before), whatever the user picked.
-    plan = _plan_streams(out_ext, _probe_streams(src), audio, force_audio=changing_container)
+    streams = _probe_streams(src)
+    plan = _plan_streams(out_ext, streams, audio, force_audio=changing_container)
     if note_cb:
         for line in plan.info:
             note_cb("info", line)
@@ -673,6 +623,7 @@ def _compress_one(
                 stream_args=plan.stream_args,
                 video_ordinals=plan.video_ordinals,
                 encoder=enc,
+                ten_bit=_has_ten_bit_video(streams),
             ),
             stdout=subprocess.PIPE,
             stderr=err_fd,
@@ -830,7 +781,9 @@ def run_compress_job(
 
         encoder = _resolve_encoder(codec)
         family = family_for_encoder(encoder)
-        gpu_pool = GpuPool.build(family, per_device) if family in ("nvenc", "vaapi") else None
+        gpu_pool = (
+            GpuPool.build(family, per_device) if family in ("nvenc", "qsv", "vaapi") else None
+        )
         n_concurrent = (
             per_device * len(gpu_pool._devices) if gpu_pool and gpu_pool._devices else per_device
         )

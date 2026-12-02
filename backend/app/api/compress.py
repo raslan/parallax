@@ -17,6 +17,7 @@ from app.services.compressor import (
     get_resolution_presets,
     run_compress_job,
 )
+from app.services.encoder import family_for_codec_target
 from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
 
 router = APIRouter()
@@ -44,6 +45,13 @@ def audio_options():
         "qualities": [{"id": k, "kbps": v} for k, v in AUDIO_QUALITY_KBPS.items()],
         "web_safe_codecs": sorted(WEB_SAFE_AUDIO_CODECS),
     }
+
+
+@router.get("/compress/encoder-families")
+def encoder_families():
+    """The encoder family ("nvenc", "qsv", "vaapi", "amf" or "software") each output codec resolves
+    to on this machine."""
+    return family_for_codec_target()
 
 
 @router.get("/compress/codecs")

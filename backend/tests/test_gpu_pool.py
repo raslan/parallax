@@ -236,3 +236,56 @@ def test_has_devices_reflects_whether_the_family_has_any_device():
     dev = GPUDevice(vendor="intel", index="/dev/dri/renderD128", label="x", family="vaapi")
     assert GpuPool([dev], 1).has_devices is True
     assert GpuPool([], 1).has_devices is False
+
+
+def _nodes(monkeypatch, tmp_path, vendors):
+    """Fake render nodes `renderD128...` with the given PCI vendor ids."""
+    paths = []
+    for i in range(len(vendors)):
+        node = tmp_path / f"renderD{128 + i}"
+        node.write_text("")
+        paths.append(str(node))
+    by_path = dict(zip(paths, vendors))
+    monkeypatch.setattr(gp.glob, "glob", lambda pattern: paths)
+    monkeypatch.setattr(gp.os, "access", lambda path, mode: True)
+    monkeypatch.setattr(gp, "_read_pci_vendor", lambda path: by_path[path])
+    monkeypatch.setattr(gp, "_detect_nvidia", lambda: [])
+    return paths
+
+
+def test_an_intel_node_is_a_qsv_device_and_still_one_physical_gpu(monkeypatch, tmp_path):
+    paths = _nodes(monkeypatch, tmp_path, ["0x8086"])
+
+    assert len(gp.detect_gpus()) == 1  # the Settings and Hardware lists show it once
+    qsv = gp.devices_for_family("qsv")
+    assert [(d.index, d.vendor, d.family) for d in qsv] == [(paths[0], "intel", "qsv")]
+    assert [d.family for d in gp.devices_for_family("vaapi")] == ["vaapi"]
+
+
+def test_amd_and_nvidia_nodes_are_not_qsv_devices(monkeypatch, tmp_path):
+    _nodes(monkeypatch, tmp_path, ["0x1002", "0x10de"])
+
+    assert gp.devices_for_family("qsv") == []
+
+
+def test_a_qsv_pool_holds_the_intel_nodes_only(monkeypatch, tmp_path):
+    paths = _nodes(monkeypatch, tmp_path, ["0x1002", "0x8086"])
+
+    pool = gp.GpuPool.build("qsv", 1)
+
+    assert pool.has_devices
+    assert [d.index for d in pool._devices] == [paths[1]]
+
+
+def test_is_hwaccel_failure_matches_qsv_init_errors():
+    assert gp.is_hwaccel_failure("Error initializing an internal MFX session: unsupported (-3)")
+    assert gp.is_hwaccel_failure("[AVHWDeviceContext] Failed to create a QSV device")
+    assert gp.is_hwaccel_failure("No device available for encoder (device type qsv)")
+    # what a missing or unreadable render node really prints
+    assert gp.is_hwaccel_failure("No VA display found for device /dev/dri/renderD129.")
+    assert gp.is_hwaccel_failure("Error creating a MFX session: -9.")
+    assert gp.is_hwaccel_failure(
+        "Failed to set value 'vaapi=va:/dev/dri/renderD129' for option 'init_hw_device': "
+        "Input/output error"
+    )
+    assert not gp.is_hwaccel_failure("Error while decoding stream #0:0: Invalid data found")

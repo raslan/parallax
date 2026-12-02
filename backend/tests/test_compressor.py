@@ -58,25 +58,94 @@ def test_build_cmd_nvenc_pins_device(monkeypatch):
     assert cmd.index("-hwaccel_device") < cmd.index("-i")
 
 
-def test_build_cmd_vaapi_pins_device(monkeypatch):
+def _intel_qsv(index="/dev/dri/renderD128"):
+    return GPUDevice(vendor="intel", index=index, label="renderD128", family="qsv")
+
+
+def test_encoder_args_qsv_translates_the_setting():
+    from app.services.compressor import _encoder_args
+
+    assert _encoder_args("hevc_qsv", "hevc", 35, "fast", None) == [
+        "-c:v",
+        "hevc_qsv",
+        "-global_quality",
+        "28",
+        "-preset",
+        "medium",
+    ]
+
+
+def test_encoder_args_vaapi_uses_cqp():
+    from app.services.compressor import _encoder_args
+
+    assert _encoder_args("hevc_vaapi", "hevc", 35, "slow", None) == [
+        "-c:v",
+        "hevc_vaapi",
+        "-rc_mode",
+        "CQP",
+        "-qp",
+        "29",
+    ]
+
+
+def test_build_cmd_vaapi_initialises_the_device_and_uploads_frames(monkeypatch):
     import app.services.compressor as c
 
     monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_vaapi", "hevc": "hevc_vaapi"})
 
     cmd = _build_compress_cmd("/in.mp4", "/out.mp4", "hevc", 28, "medium", gpu=_amd())
 
-    assert cmd[cmd.index("-hwaccel") + 1] == "vaapi"
-    assert cmd[cmd.index("-hwaccel_device") + 1] == "/dev/dri/renderD128"
+    assert cmd[cmd.index("-init_hw_device") + 1] == "vaapi=va:/dev/dri/renderD128"
+    assert cmd[cmd.index("-filter_hw_device") + 1] == "va"
+    assert cmd.index("-init_hw_device") < cmd.index("-i")
+    assert "-hwaccel" not in cmd and "-hwaccel_output_format" not in cmd
+    assert cmd[cmd.index("-filter:v:0") + 1] == "format=nv12,hwupload"
 
 
-def test_build_cmd_vaapi_no_gpu_omits_hwaccel_entirely(monkeypatch):
+def test_build_cmd_vaapi_uploads_after_scaling(monkeypatch):
+    import app.services.compressor as c
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_vaapi", "hevc": "hevc_vaapi"})
+
+    cmd = _build_compress_cmd(
+        "/in.mp4", "/out.mp4", "hevc", 28, "medium", gpu=_amd(), vf="scale=-2:720"
+    )
+
+    assert cmd[cmd.index("-filter:v:0") + 1] == "scale=-2:720,format=nv12,hwupload"
+
+
+def test_build_cmd_qsv_initialises_the_device_and_uploads_frames(monkeypatch):
+    import app.services.compressor as c
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_qsv", "hevc": "hevc_qsv"})
+
+    cmd = _build_compress_cmd("/in.mp4", "/out.mp4", "hevc", 35, "medium", gpu=_intel_qsv())
+
+    # QSV takes the render node through a VAAPI device it derives from: the path after `qsv=qs:`
+    # would be ignored (ffmpeg picks the first Intel device whatever it says).
+    i = cmd.index("-init_hw_device")
+    assert cmd[i : i + 4] == [
+        "-init_hw_device",
+        "vaapi=va:/dev/dri/renderD128",
+        "-init_hw_device",
+        "qsv=qs@va",
+    ]
+    assert cmd[cmd.index("-filter_hw_device") + 1] == "qs"
+    assert cmd.index("-init_hw_device") < cmd.index("-i")
+    assert "-hwaccel" not in cmd
+    assert cmd[cmd.index("-filter:v:0") + 1] == "format=nv12,hwupload=extra_hw_frames=64"
+    assert cmd[cmd.index("-global_quality") + 1] == "28"
+
+
+def test_build_cmd_vaapi_no_gpu_has_no_hardware_plumbing(monkeypatch):
     import app.services.compressor as c
 
     monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_vaapi", "hevc": "hevc_vaapi"})
 
     cmd = _build_compress_cmd("/in.mp4", "/out.mp4", "hevc", 28, "medium", gpu=None)
 
-    assert "-hwaccel" not in cmd
+    assert "-hwaccel" not in cmd and "-init_hw_device" not in cmd
+    assert "-filter:v:0" not in cmd
 
 
 def test_build_cmd_software_encoder_ignores_gpu_param(monkeypatch):
@@ -760,35 +829,6 @@ def test_start_rejects_an_unknown_audio_mode_or_quality(client):
         assert r.status_code == 422, bad
 
 
-def test_estimate_audio_bytes_matches_the_frontends_arithmetic():
-    from app.services.compressor import estimate_audio_bytes
-
-    tracks = [
-        {"codec": "aac", "channels": 2, "bitrate": 128_000},
-        {"codec": "ac3", "channels": 6, "bitrate": 640_000},
-        {"codec": "ac3", "channels": 6, "bitrate": None},  # no bitrate: counts as nothing
-    ]
-
-    # the same numbers frontend/src/lib/compressAudio.test.ts asserts
-    assert estimate_audio_bytes(tracks, 100, AudioOptions(mode="copy")) == (9_600_000, 9_600_000)
-    assert estimate_audio_bytes(tracks, 100, AudioOptions()) == (9_600_000, 1_600_000 + 4_800_000)
-    assert estimate_audio_bytes(None, 100, AudioOptions()) == (0, 0)
-
-
-def test_estimate_size_takes_the_audio_out_before_shrinking_the_video():
-    from app.services.compressor import estimate_size
-
-    tracks = [{"codec": "ac3", "channels": 6, "bitrate": 640_000}]
-    plain = estimate_size(10_000_000, "h264", "hevc", 28)
-    with_audio = estimate_size(
-        10_000_000, "h264", "hevc", 28, audio_tracks=tracks, duration=100, audio=AudioOptions()
-    )
-
-    # 8 MB of the 10 MB is the AC3 track, which becomes 4.8 MB of AAC; only the other 2 MB shrinks
-    assert with_audio == int(2_000_000 * 0.55 + 4_800_000)
-    assert plain == int(10_000_000 * 0.55)
-
-
 def _no_stats(args):
     """`args` without the `-metadata:s:X:N TAG=` pairs that clear a re-encoded stream's stats."""
     out, skip = [], False
@@ -964,3 +1004,75 @@ def test_a_file_that_raises_fails_alone_and_the_job_still_finishes(engine, tmp_p
     assert job.processed_files == 2
     assert "1 of 3" in (job.error or "")
     db.close()
+
+
+def test_native_quality_never_reaches_zero_which_means_unset():
+    from app.services.compressor import _encoder_args
+
+    # QSV treats global_quality 0 as "rate control off" and VAAPI treats qp 0 as "unset"
+    assert _encoder_args("hevc_qsv", "hevc", 0, "medium", None)[3] == "1"
+    assert _encoder_args("hevc_vaapi", "hevc", 0, "medium", None)[5] == "1"
+
+
+# ---- 10-bit sources on QSV and VAAPI keep their bit depth ----
+
+
+def test_probe_streams_marks_a_ten_bit_picture(monkeypatch):
+    import json
+    import subprocess
+
+    import app.services.compressor as c
+
+    out = json.dumps(
+        {
+            "streams": [
+                {"index": 0, "codec_type": "video", "codec_name": "hevc", "pix_fmt": "yuv420p10le"},
+                {"index": 1, "codec_type": "video", "codec_name": "h264", "pix_fmt": "yuv420p"},
+                {"index": 2, "codec_type": "audio", "codec_name": "aac"},
+            ]
+        }
+    )
+    monkeypatch.setattr(
+        c.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=out)
+    )
+
+    streams = c._probe_streams("/in.mkv")
+
+    assert [s["ten_bit"] for s in streams] == [True, False, False]
+
+
+def test_has_ten_bit_video_ignores_covers_and_unreadable_files():
+    from app.services.compressor import _has_ten_bit_video
+
+    picture = {"codec_type": "video", "cover": False, "ten_bit": False}
+    cover10 = {"codec_type": "video", "cover": True, "ten_bit": True}
+    assert not _has_ten_bit_video([picture, cover10])
+    assert _has_ten_bit_video([{**picture, "ten_bit": True}])
+    assert not _has_ten_bit_video(None)
+
+
+def test_build_cmd_uploads_p010_for_a_ten_bit_source_on_qsv_and_vaapi(monkeypatch):
+    import app.services.compressor as c
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_qsv", "hevc": "hevc_qsv"})
+    cmd = _build_compress_cmd(
+        "/in.mkv", "/out.mkv", "hevc", 35, "medium", gpu=_intel_qsv(), ten_bit=True
+    )
+    assert cmd[cmd.index("-filter:v:0") + 1] == "format=p010,hwupload=extra_hw_frames=64"
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_vaapi", "hevc": "hevc_vaapi"})
+    cmd = _build_compress_cmd("/in.mkv", "/out.mkv", "hevc", 28, "medium", gpu=_amd(), ten_bit=True)
+    assert cmd[cmd.index("-filter:v:0") + 1] == "format=p010,hwupload"
+
+
+def test_build_cmd_stays_eight_bit_for_a_h264_target_or_an_eight_bit_source(monkeypatch):
+    import app.services.compressor as c
+
+    monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_qsv", "hevc": "hevc_qsv"})
+    # hardware H.264 encoders have no 10-bit profile
+    cmd = _build_compress_cmd(
+        "/in.mkv", "/out.mkv", "h264", 23, "medium", gpu=_intel_qsv(), ten_bit=True
+    )
+    assert "p010" not in cmd[cmd.index("-filter:v:0") + 1]
+    cmd = _build_compress_cmd("/in.mkv", "/out.mkv", "hevc", 35, "medium", gpu=_intel_qsv())
+    assert "nv12" in cmd[cmd.index("-filter:v:0") + 1]
