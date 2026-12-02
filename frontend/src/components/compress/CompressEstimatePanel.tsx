@@ -87,6 +87,7 @@ export function CompressEstimatePanel({
   onCodecChange,
   speed,
   onSpeedChange,
+  showSpeed,
   crf,
   onCrfChange,
   crfRange,
@@ -115,6 +116,8 @@ export function CompressEstimatePanel({
   onCodecChange: (id: string) => void;
   speed: string;
   onSpeedChange: (s: string) => void;
+  /** False when the active encoder (QSV, VAAPI) has no speed presets. */
+  showSpeed: boolean;
   crf: number;
   onCrfChange: (n: number) => void;
   crfRange: { min: number; max: number };
@@ -208,7 +211,8 @@ export function CompressEstimatePanel({
               <span className="min-w-0 flex-1 truncate text-sm">
                 <span className="font-medium">{selectedCodec?.label ?? codec.toUpperCase()}</span>
                 <span className="text-muted-foreground">
-                  {" · "}CRF {crf} · {speed}
+                  {" · "}CRF {crf}
+                  {showSpeed && <> · {speed}</>}
                   {selectedResolution && selectedResolution.id !== "original" && (
                     <> · max {selectedResolution.label}</>
                   )}
@@ -256,24 +260,26 @@ export function CompressEstimatePanel({
                   />
                 </div>
 
-                {/* Speed */}
-                <div className="space-y-2 px-4 py-4">
-                  <div>
-                    <p className="text-xs font-medium text-foreground">Encoding speed</p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground/60">
-                      Slower = smaller file, more time.
-                    </p>
+                {/* Speed (QSV and VAAPI have no presets, so the block is hidden) */}
+                {showSpeed && (
+                  <div className="space-y-2 px-4 py-4">
+                    <div>
+                      <p className="text-xs font-medium text-foreground">Encoding speed</p>
+                      <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                        Slower = smaller file, more time.
+                      </p>
+                    </div>
+                    <RadioToggle
+                      value={speed}
+                      onChange={onSpeedChange}
+                      options={[
+                        { id: "slow", label: "Slow" },
+                        { id: "medium", label: "Medium" },
+                        { id: "fast", label: "Fast" },
+                      ]}
+                    />
                   </div>
-                  <RadioToggle
-                    value={speed}
-                    onChange={onSpeedChange}
-                    options={[
-                      { id: "slow", label: "Slow" },
-                      { id: "medium", label: "Medium" },
-                      { id: "fast", label: "Fast" },
-                    ]}
-                  />
-                </div>
+                )}
 
                 {/* CRF */}
                 <div className="space-y-2 px-4 py-4">

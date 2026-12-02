@@ -4,7 +4,7 @@ import cases from "../../../backend/tests/fixtures/compress_estimate_cases.json"
 import type { CompressAudioOptions, EstimatorParams } from "@/types/compress";
 import type { AudioTrack } from "@/types/file";
 import { estimateAudioBytes, DEFAULT_AUDIO_PICK } from "./compressAudio";
-import { estimateVideoSize, type EstimateInput } from "./compressEstimate";
+import { estimateLabel, estimateVideoSize, type EstimateInput } from "./compressEstimate";
 
 const AUDIO_OPTS: CompressAudioOptions = {
   modes: ["auto", "copy", "reencode"],
@@ -88,5 +88,25 @@ describe("estimateVideoSize (mirrors the backend's estimate_size_detail)", () =>
       expect(Number.isFinite(got.bytes)).toBe(true);
       expect(got.bytes).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("estimateLabel", () => {
+  const params = toInput(CASES[0]!.input).params;
+
+  it("says about the same inside the 0.85 to 1.15 band", () => {
+    expect(estimateLabel(1000, 1000, params)).toEqual({ text: "about the same", tone: "same" });
+    expect(estimateLabel(860, 1000, params).tone).toBe("same");
+    expect(estimateLabel(1140, 1000, params).tone).toBe("same");
+  });
+
+  it("gives the change in percent outside it", () => {
+    expect(estimateLabel(500, 1000, params)).toEqual({ text: "-50%", tone: "shrink" });
+    expect(estimateLabel(1500, 1000, params)).toEqual({ text: "+50%", tone: "grow" });
+  });
+
+  it("uses the same band before the estimator has loaded, and shows a dash for an empty file", () => {
+    expect(estimateLabel(900, 1000, undefined).tone).toBe("same");
+    expect(estimateLabel(0, 0, undefined)).toEqual({ text: "—", tone: "none" });
   });
 });

@@ -147,3 +147,21 @@ export function estimateVideoSize(
   const factor = Math.max((tgtEff / srcEff) * Math.pow(2, -crfDelta / 6) * speedF * resF, 0.05);
   return { bytes: Math.round(videoBytes * factor + i.audioAfter), rough: true };
 }
+
+const ABOUT_SAME_LOW = 0.85;
+const ABOUT_SAME_HIGH = 1.15;
+
+/** How the page words an estimate: "about the same" inside the band, otherwise the change. */
+export function estimateLabel(
+  bytes: number,
+  size: number,
+  params: EstimatorParams | undefined,
+): { text: string; tone: "same" | "shrink" | "grow" | "none" } {
+  if (size <= 0) return { text: "—", tone: "none" };
+  const low = params?.constants.about_same_low ?? ABOUT_SAME_LOW;
+  const high = params?.constants.about_same_high ?? ABOUT_SAME_HIGH;
+  const ratio = bytes / size;
+  if (ratio >= low && ratio <= high) return { text: "about the same", tone: "same" };
+  const pct = Math.round(Math.abs(1 - ratio) * 100);
+  return ratio > 1 ? { text: `+${pct}%`, tone: "grow" } : { text: `-${pct}%`, tone: "shrink" };
+}
