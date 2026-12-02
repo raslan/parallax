@@ -17,15 +17,16 @@ Just before the swap, the temporary file is given the original's modification an
 
 ## Choosing the encoder
 
-For each codec Parallax asks ffmpeg what is available and takes the first match from a fixed order of preference.
+For each codec Parallax tries the encoders in a fixed order of preference and takes the first one that works.
 
-- **H.264:** NVENC, QSV, AMF, VA-API, then the software encoder.
-- **HEVC:** the same order.
-- **AV1:** NVENC, QSV, AMF, then the software encoders.
+- **H.264 and HEVC:** NVENC, QSV, VA-API, then the software encoder.
+- **AV1:** NVENC, then the software encoders.
 
-A hardware encoder is therefore used whenever ffmpeg reports one. Whether a graphics card is actually reachable from inside the container is a separate matter. See [Hardware acceleration](/docs/advanced/hardware-acceleration) for how cards are found and shared between files.
+ffmpeg listing a hardware encoder only means it was built in, so each one has to pass a tiny test encode first. See [Hardware acceleration](/docs/advanced/hardware-acceleration) for how cards are found and shared between files.
 
-Decoding is accelerated too (CUDA or VA-API). When a maximum resolution is set, the frames are brought back into normal memory for the scaling step and then handed to the encoder, so the decode is still on the card but not as direct.
+With NVENC, decoding happens on the card too (CUDA). When a maximum resolution is set, the frames are brought back into normal memory for the scaling step. With QSV and VA-API, Compress decodes and scales on the processor and sends the frames to the card for encoding.
+
+A video deeper than 8 bits that is compressed to HEVC with QSV or VA-API stays 10-bit, with its colour tags and HDR information. An H.264 result from QSV or VA-API is 8-bit.
 
 ## Quality numbers
 
@@ -39,7 +40,9 @@ CRF (constant rate factor) is a quality target, where lower means higher quality
 
 The numbers are not comparable between codecs. An HEVC value of 28 looks roughly like an H.264 value of 23, at a smaller size. Within a codec, every 6 points roughly halves the bitrate.
 
-For hardware encoders the same number is passed as a constant-quality target, and the speed setting maps to the encoder's presets (NVENC `p7`, `p5` and `p3` for slow, medium and fast; SVT-AV1 presets 4, 8 and 10).
+The number on the page is NVENC's scale. QSV and VA-API use their own scales, so Parallax passes them a lower number (7 less for QSV, 6 less for VA-API). The match across encoders is approximate: at the same setting, QSV files come out roughly 1.5 times the size of NVENC's and VA-API files roughly 1.3 times.
+
+The speed setting maps to the encoder's presets (NVENC `p7`, `p5` and `p3` for slow, medium and fast; SVT-AV1 presets 4, 8 and 10). QSV and VA-API have no speed choice, so the page hides it.
 
 ## Containers and tags
 
@@ -79,17 +82,24 @@ MKV files written by mkvmerge carry size statistics tags (`BPS`, `NUMBER_OF_BYTE
 
 ## The estimates
 
-Estimates are calculated in your browser. Every source codec has an efficiency figure (for example H.264 is 1.0, HEVC 0.55, AV1 0.45, and old formats like MPEG-2 are well above 1) and so does the target codec. The estimate is
+Estimates are calculated in your browser from what the scan recorded about each file and which encoder the server will use. For video, the file's audio is taken out first and added back at what your audio setting would make of it.
 
-`source size × (target efficiency ÷ source efficiency) × 2^(−(CRF − default CRF) ÷ 6) × speed factor × resolution factor`
+### The main estimate
 
-For video, the file's audio is taken out of that first and added back at what your audio setting would make of it, using the scan's record of each track's rate and channels.
+This applies to a HEVC result from an H.264, HEVC or VP9 source on NVENC, QSV or VA-API.
 
-- The **speed factor** is 0.92 for slow, 1.0 for medium and 1.08 for fast.
-- The **resolution factor** is the square of the scale (the new short side divided by the old one), because the pixel count falls with the square of the size, and is 1 if no scaling happens.
-- The result is never shown as less than 5% of the original.
+- **Density** is the source's video bitrate divided by width, height and frame rate: how many bits it spends on each pixel. A file with many bits per pixel has a lot to give back. A file that is already lean has little, and can grow.
+- Each source codec has a curve, measured on real re-encodes, that turns density into an expected size.
+- The encoder and your quality setting move that figure along the encoder's own measured curve. On NVENC, Fast adds about 14 percent. Slow measured about the same as Medium.
+- A maximum resolution scales it by the pixel area (the square of the new short side divided by the old one).
 
-That is a simple model of how encoders behave, which is why the page says an estimate can be out by around 20 percent. Content matters a lot. Grainy footage compresses less than clean animation.
+### Rough estimates
+
+Anything else (an H.264 or AV1 result, an older source format, a software encoder, or a file whose details are missing) uses a simple table of how efficient each codec is, adjusted for quality, speed and resolution. These figures are marked with `~` on the page.
+
+### Reading them
+
+A result within 15 percent of the original size is shown as **About the same**. Estimates can be out by around 20 percent, and by more for rough ones. Content matters a lot. Grainy footage compresses less than clean animation.
 
 ## Images
 

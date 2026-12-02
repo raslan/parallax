@@ -3,7 +3,7 @@
   "info": {
     "title": "Parallax API",
     "description": "The HTTP API behind the Parallax web app. Everything the app does in the browser goes through these routes, all under `/api`.",
-    "version": "4.2.1"
+    "version": "4.3.1"
   },
   "paths": {
     "/api/health": {
@@ -7538,6 +7538,24 @@
         "summary": "Audio Options",
         "description": "The audio choices Compress offers, and the codecs Auto leaves alone.",
         "operationId": "audio_options_api_compress_audio_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/compress/encoder-families": {
+      "get": {
+        "tags": ["compress"],
+        "summary": "Encoder Families",
+        "description": "The encoder family (\"nvenc\", \"qsv\", \"vaapi\", \"amf\" or \"software\") each output codec resolves\nto on this machine.",
+        "operationId": "encoder_families_api_compress_encoder_families_get",
         "responses": {
           "200": {
             "description": "Successful Response",

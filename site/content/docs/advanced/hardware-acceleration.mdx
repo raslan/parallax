@@ -48,7 +48,7 @@ On Windows with Docker Desktop and WSL 2, a recent NVIDIA driver (521 or newer) 
 
 ## Intel and AMD
 
-Pass the render devices through with VA-API:
+Intel cards are used through Quick Sync (QSV) or VA-API, and AMD cards through VA-API. Pass the render devices through by replacing the NVIDIA block in your compose file, or by adding this in an override file:
 
 ```yaml
 devices:
@@ -57,11 +57,21 @@ group_add:
   - video
 ```
 
+The container also needs permission to open `/dev/dri/renderD*`. If you run it as a user other than root (a `user:` line), add the host's `render` group id to `group_add`. This command prints the number:
+
+```bash
+getent group render | cut -d: -f3
+```
+
+Only add the `devices` line on a machine that has `/dev/dri`. If it is missing, the container does not start.
+
 This is not available under Docker Desktop on Windows, so Windows users with AMD or Intel cards run on the processor.
 
 ## How Parallax picks an encoder
 
-When it starts, Parallax asks ffmpeg which encoders exist and takes the first available one for each codec, in this order: NVENC, Intel QSV, AMD AMF, VA-API, then the software encoder.
+Parallax tries each hardware encoder with a tiny test encode and takes the first that works for each codec, in this order: NVENC, Intel QSV, VA-API, then the software encoder. AV1 uses NVENC or the processor. If NVENC and QSV both work, NVENC wins, and one job uses one kind of card, never a mix.
+
+If a card fails the test (a driver that was not ready yet, or a card that was busy), Parallax checks again about two minutes and ten minutes later.
 
 It finds your cards separately. NVIDIA cards come from `nvidia-smi`. Intel and AMD cards come from the readable `/dev/dri/renderD*` devices. The render node that belongs to an NVIDIA card is ignored so the same card is not counted twice.
 

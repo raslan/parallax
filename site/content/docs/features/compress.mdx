@@ -33,7 +33,7 @@ Click the bar that says **Encoding settings** to open the settings drawer. The p
 - **HEVC (H.265)** makes files roughly 40 to 50 percent smaller than H.264 at the same quality. Most modern phones, TVs and apps play it. This is the default.
 - **AV1** can be 50 to 60 percent smaller than H.264, but it takes longer to make and only newer devices and apps play it.
 
-**Encoding speed** lets you trade time for size. Slow takes longer and gives smaller files, and Fast is the other way around.
+**Encoding speed** lets you trade time for size. Slow takes longer and can give smaller files, and Fast is quicker and gives bigger ones. Intel and AMD graphics cards have no speed choice, so it is not shown for them.
 
 **Quality** is a slider with a number and a label next to it, from "Visually lossless" through "High quality" and "Good quality" to "Noticeable loss" and "Severe degradation". A lower number keeps more quality and makes a bigger file. A higher number makes a smaller file and loses more detail. The default is a good starting point, and the estimate tells you what a different choice would save.
 
@@ -67,7 +67,15 @@ A file that is already at or below the bitrate you pick is skipped, so a file is
 
 ## The estimates
 
-The boxes at the bottom of the drawer show the size of the library, the size of what you have selected, what it should come to afterwards, and the saving. These are estimates, and can be out by around 20 percent for video and 5 percent for audio. For video, the audio setting is included. If it says your files would grow, move the quality or bitrate toward the smaller end.
+The boxes at the bottom of the drawer show the size of the library, the size of what you have selected, what it should come to afterwards, and the saving. These are estimates, and can be out by around 20 percent for video and 5 percent for audio. For video, the audio setting is included.
+
+A video estimate looks at how many bits each file spends on its picture, so two files of the same size can get very different answers. A file that is already lean may not shrink at all.
+
+- **About the same** means the new file should be close to the size of the old one.
+- A **~** in front of a figure means it is a rougher guess.
+- If it says your files would grow, move the quality or bitrate toward the smaller end, or leave those files alone.
+
+The same quality number does not give the same size on every kind of graphics card. [How Compress works](/docs/advanced/how-compress-works#the-estimates) has the details.
 
 ## Choosing files
 

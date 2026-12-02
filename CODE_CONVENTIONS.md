@@ -14,6 +14,26 @@ instruction than a rule here, the CLAUDE.md wins for that detail.
 
 ---
 
+# The frontend and the backend are two halves, not twins
+
+They ship in one container but do not share code, and nothing may rely on the
+two sitting in one repository.
+
+- **Neither side imports the other, and neither side's tests read the other's
+  files or fixtures.** Each side's tests are self-contained. A test that cannot
+  be written without the other side points at a design problem. **(bug)**
+- **A piece of logic has one home.** Do not mirror a formula or a table in
+  TypeScript and Python. **(bug)**
+- **If the page does the work,** it fetches the facts it needs from the server
+  (once, under its own query key, or over SSE) and computes with them. Its
+  constants live in the frontend.
+- **If the work needs mostly server-side information,** the server does it. A
+  debounced call carrying the page's parameters is fine.
+- Some duplication or coupling is acceptable case by case. Say so where you do
+  it, with the reason.
+
+---
+
 # Part 1 — Frontend (React)
 
 ## 1. Server state lives in one place, not in components
@@ -454,6 +474,10 @@ These mirror Part 1's principles for the backend.
 ---
 
 ## The short version
+
+### Both
+The frontend and backend never import each other, never test against each
+other's files, and never mirror the same logic.
 
 ### Frontend
 1. No component-owned fetch state — one data layer owns reads, one key/naming
