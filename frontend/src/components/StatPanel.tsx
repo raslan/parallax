@@ -18,10 +18,10 @@ export function StatPanel({
       style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}
     >
       {stats.map(({ label, value, accent }) => (
-        <div key={label} className="px-7 py-5">
+        <div key={label} className="px-3 py-4 md:px-7 md:py-5">
           <SectionHeader className="mb-2">{label}</SectionHeader>
           <p
-            className={`text-2xl font-bold font-mono tabular-nums tracking-tight ${
+            className={`text-lg md:text-2xl font-bold font-mono tabular-nums tracking-tight wrap-break-word ${
               accent ? "text-primary" : ""
             }`}
           >

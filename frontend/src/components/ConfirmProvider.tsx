@@ -37,7 +37,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       <AlertDialog open={opts !== null} onOpenChange={(open: boolean) => !open && settle(false)}>
-        <AlertDialogContent className="max-h-(--dialog-max-h) overflow-y-auto">
+        {/* A long file name in the text wraps instead of widening the dialog. */}
+        <AlertDialogContent className="max-h-(--dialog-max-h) overflow-y-auto wrap-anywhere">
           <AlertDialogHeader>
             <AlertDialogTitle>{opts?.title ?? "Are you sure?"}</AlertDialogTitle>
             {typeof opts?.description === "string" || opts?.description == null ? (
