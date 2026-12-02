@@ -31,7 +31,7 @@ import { countParts } from "@/lib/observatoryCounts";
 import { audioFields } from "@/lib/observatoryFields";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import type { ObsEntry, ObsFolder } from "@/types/observatory";
 
 const SHELL = "mx-auto max-w-5xl space-y-5 px-4 py-6";
@@ -183,7 +183,7 @@ export function Audio() {
   const setAlias = useFolderAlias();
   const [aliasOpen, setAliasOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const desktop = useMediaQuery("(min-width: 768px)");
+  const desktop = useIsDesktop();
   const shown = useMemo(
     () =>
       v.browse === "browse"

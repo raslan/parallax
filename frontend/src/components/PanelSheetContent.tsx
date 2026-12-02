@@ -1,6 +1,6 @@
 import * as React from "react";
 import { SheetContent } from "@/components/ui/sheet";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,7 +13,7 @@ export function PanelSheetContent({
   className,
   ...props
 }: Omit<React.ComponentProps<typeof SheetContent>, "side">) {
-  const mobile = useMediaQuery("(max-width: 767px)");
+  const mobile = !useIsDesktop();
   return (
     <SheetContent
       side={mobile ? "bottom" : "right"}

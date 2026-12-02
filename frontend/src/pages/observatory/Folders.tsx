@@ -28,7 +28,7 @@ import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { useLibraryView } from "@/hooks/observatory/useLibraryView";
 import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
 import { useViewer } from "@/hooks/observatory/useViewer";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { entryAspect } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
@@ -52,7 +52,7 @@ export function Folders() {
   const v = useLibraryView();
   const topRef = usePageScrollTop(v.path);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const desktop = useMediaQuery("(min-width: 768px)");
+  const desktop = useIsDesktop();
   const [aliasOpen, setAliasOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const { rootId, isLoading, error, refetch } = useCurrentRoot();

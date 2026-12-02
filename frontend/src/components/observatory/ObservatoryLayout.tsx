@@ -3,7 +3,7 @@ import { Outlet } from "react-router";
 import { PageSkeleton } from "@/components/Skeletons";
 import { useElementHeight } from "@/hooks/observatory/useElementHeight";
 import { useSearchModal } from "@/hooks/observatory/useSearchModal";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import type { AudioEngine } from "@/lib/audio/engine";
 import { cn } from "@/lib/utils";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
@@ -26,7 +26,7 @@ export function ObservatoryLayout({ engine }: { engine?: AudioEngine }) {
 }
 
 function Shell() {
-  const desktop = useMediaQuery("(min-width: 768px)");
+  const desktop = useIsDesktop();
   // The dock's real height (0 while nothing is queued): the phone page pads itself by it.
   const [dockHeight, dockRef] = useElementHeight();
   const { open, openSearch, closeSearch } = useSearchModal();

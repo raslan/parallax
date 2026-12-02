@@ -5,6 +5,18 @@
 /* v4 gates hover:/group-hover: behind (hover: hover); hover-revealed controls add
    touch:opacity-100 so they stay reachable on touch-only devices. */
 @custom-variant touch (@media (hover: none));
+/* `md:` means "desktop layout": wide enough, and not a short touch screen, so a phone on its side
+   keeps the phone layout. The same query is DESKTOP_QUERY in hooks/useIsDesktop.ts. */
+@custom-variant md {
+  @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine) {
+    @slot;
+  }
+}
+@custom-variant max-md {
+  @media not ((min-width: 768px) and ((min-height: 501px) or (pointer: fine))) {
+    @slot;
+  }
+}
 
 /* Theme variables are bare HSL triplets, so the colour tokens wrap them in hsl()
    and are resolved at use time (`inline`) — opacity modifiers keep working. */

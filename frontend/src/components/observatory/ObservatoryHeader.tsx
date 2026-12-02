@@ -3,7 +3,7 @@ import { Search, Settings } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { SlidingTabs } from "@/components/layout/SlidingTabs";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { observatoryHref } from "@/lib/observatoryRoutes";
 import { LibrarySheet } from "./LibrarySheet";
 import { LibrarySwitcher } from "./LibrarySwitcher";
@@ -19,7 +19,7 @@ import { observatoryTab, observatoryTabs } from "./observatory-nav";
 export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }) {
   const active = observatoryTab(useLocation().pathname);
   const { rootId, roots, select } = useCurrentRoot();
-  const desktop = useMediaQuery("(min-width: 768px)");
+  const desktop = useIsDesktop();
   const manageHref = observatoryHref(rootId, "settings");
   const switcher = { roots, currentId: rootId, onSelect: select, manageHref };
 

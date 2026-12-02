@@ -18,7 +18,7 @@ import { folderHref, observatoryHref } from "@/lib/observatoryRoutes";
 import { useAllFilesView } from "@/hooks/observatory/useAllFilesView";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useGridSize } from "@/hooks/observatory/useGridSize";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { useViewer } from "@/hooks/observatory/useViewer";
 import type { ObsAllEntry, ObsEntry } from "@/types/observatory";
@@ -56,7 +56,7 @@ function AllFiles() {
   const v = useAllFilesView();
   const { rootId, isLoading, error, refetch } = useCurrentRoot();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const desktop = useMediaQuery("(min-width: 768px)");
+  const desktop = useIsDesktop();
   const [gridSize, setGridSize] = useGridSize();
   const grid = GRID_SIZES[gridSize];
   const navigate = useNavigate();

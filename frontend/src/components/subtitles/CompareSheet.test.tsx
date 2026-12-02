@@ -47,7 +47,7 @@ vi.mock("@/components/VideoJsPlayer", () => ({
   },
 }));
 const mobile = vi.hoisted(() => ({ value: false }));
-vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: () => mobile.value }));
+vi.mock("@/hooks/useIsDesktop", () => ({ useIsDesktop: () => !mobile.value }));
 
 import { CompareSheet } from "./CompareSheet";
 
