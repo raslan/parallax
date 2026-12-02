@@ -109,6 +109,15 @@ describe("estimateVideoSize, rough fallback", () => {
     });
   });
 
+  it("ignores the speed on QSV and VAAPI, where the page hides the choice", () => {
+    const at = (speed: string) =>
+      rough({ targetCodec: "h264", codecName: "h264", crf: 23, speed }, { h264: "qsv" }).bytes;
+    expect(at("fast")).toBe(at("medium"));
+    const sw = (speed: string) =>
+      rough({ targetCodec: "h264", codecName: "h264", crf: 23, speed }, { h264: "software" }).bytes;
+    expect(sw("fast")).toBeGreaterThan(sw("medium"));
+  });
+
   it("never returns NaN when the bitrate, fps or duration are missing", () => {
     for (const patch of [{ videoBitrate: null }, { fps: null }, { width: null }]) {
       const got = rough({ ...patch, duration: null });

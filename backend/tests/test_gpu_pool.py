@@ -281,4 +281,11 @@ def test_is_hwaccel_failure_matches_qsv_init_errors():
     assert gp.is_hwaccel_failure("Error initializing an internal MFX session: unsupported (-3)")
     assert gp.is_hwaccel_failure("[AVHWDeviceContext] Failed to create a QSV device")
     assert gp.is_hwaccel_failure("No device available for encoder (device type qsv)")
+    # what a missing or unreadable render node really prints
+    assert gp.is_hwaccel_failure("No VA display found for device /dev/dri/renderD129.")
+    assert gp.is_hwaccel_failure("Error creating a MFX session: -9.")
+    assert gp.is_hwaccel_failure(
+        "Failed to set value 'vaapi=va:/dev/dri/renderD129' for option 'init_hw_device': "
+        "Input/output error"
+    )
     assert not gp.is_hwaccel_failure("Error while decoding stream #0:0: Invalid data found")

@@ -94,5 +94,20 @@ def test_the_qsv_test_encode_uses_the_same_plumbing_as_a_real_job(monkeypatch):
     )
     assert enc._test_encode("hevc_qsv", "/dev/dri/renderD128") is True
     cmd = seen[0]
-    assert cmd[cmd.index("-init_hw_device") + 1] == "qsv=qs:/dev/dri/renderD128"
+    i = cmd.index("-init_hw_device")
+    assert cmd[i : i + 4] == [
+        "-init_hw_device",
+        "vaapi=va:/dev/dri/renderD128",
+        "-init_hw_device",
+        "qsv=qs@va",
+    ]
     assert "format=nv12,hwupload=extra_hw_frames=64" in cmd
+
+
+def test_encoders_the_compress_args_cannot_drive_are_not_picked(monkeypatch):
+    # AMF and AV1-on-QSV have no quality arguments in `_encoder_args`: they would encode at the
+    # driver's default bitrate whatever the slider says, so software is the safe choice.
+    listed = " hevc_amf h264_amf av1_qsv libx265 libx264 libsvtav1"
+    tried = _fake_ffmpeg(monkeypatch, passing={"hevc_amf", "h264_amf", "av1_qsv"}, listed=listed)
+    assert enc._probe_encoders() == {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
+    assert not [n for n in tried if n.endswith("_amf") or n == "av1_qsv"]

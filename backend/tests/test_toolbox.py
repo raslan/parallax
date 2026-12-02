@@ -957,3 +957,33 @@ def test_build_cmd_keeps_resolving_when_no_encoder_is_passed(monkeypatch):
         "in.mkv", "out.mkv", 10.0, 0, 0, None, 90, False, False, None, source_codec="h264"
     )
     assert "h264_nvenc" in cmd
+
+
+def test_build_cmd_qsv_reencode_sets_a_constant_quality(monkeypatch):
+    import app.services.toolbox as tb
+
+    monkeypatch.setattr(tb, "encoder_for_codec", lambda codec: "h264_qsv")
+    cmd = tb._build_toolbox_cmd(
+        "/lib/movie.mp4",
+        "/lib/movie.fixing.mp4",
+        duration=60.0,
+        trim_start=0,
+        trim_end=0,
+        audio_channel=None,
+        rotate_deg=90,
+        normalize=False,
+        faststart=False,
+        sync_offset_ms=None,
+        source_codec="h264",
+    )
+    # `-crf` does not exist on QSV encoders: without a quality it falls back to a low bitrate
+    assert "-crf" not in cmd
+    assert cmd[cmd.index("-global_quality") + 1] == "11"
+
+
+def test_build_cmd_vaapi_reencode_sets_a_constant_quality(monkeypatch):
+    cmd = _reencode_vaapi_cmd(monkeypatch, 90)
+
+    assert "-crf" not in cmd
+    assert cmd[cmd.index("-rc_mode") + 1] == "CQP"
+    assert cmd[cmd.index("-qp") + 1] == "12"

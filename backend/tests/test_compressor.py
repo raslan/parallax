@@ -121,7 +121,15 @@ def test_build_cmd_qsv_initialises_the_device_and_uploads_frames(monkeypatch):
 
     cmd = _build_compress_cmd("/in.mp4", "/out.mp4", "hevc", 35, "medium", gpu=_intel_qsv())
 
-    assert cmd[cmd.index("-init_hw_device") + 1] == "qsv=qs:/dev/dri/renderD128"
+    # QSV takes the render node through a VAAPI device it derives from: the path after `qsv=qs:`
+    # would be ignored (ffmpeg picks the first Intel device whatever it says).
+    i = cmd.index("-init_hw_device")
+    assert cmd[i : i + 4] == [
+        "-init_hw_device",
+        "vaapi=va:/dev/dri/renderD128",
+        "-init_hw_device",
+        "qsv=qs@va",
+    ]
     assert cmd[cmd.index("-filter_hw_device") + 1] == "qs"
     assert cmd.index("-init_hw_device") < cmd.index("-i")
     assert "-hwaccel" not in cmd
@@ -996,3 +1004,11 @@ def test_a_file_that_raises_fails_alone_and_the_job_still_finishes(engine, tmp_p
     assert job.processed_files == 2
     assert "1 of 3" in (job.error or "")
     db.close()
+
+
+def test_native_quality_never_reaches_zero_which_means_unset():
+    from app.services.compressor import _encoder_args
+
+    # QSV treats global_quality 0 as "rate control off" and VAAPI treats qp 0 as "unset"
+    assert _encoder_args("hevc_qsv", "hevc", 0, "medium", None)[3] == "1"
+    assert _encoder_args("hevc_vaapi", "hevc", 0, "medium", None)[5] == "1"

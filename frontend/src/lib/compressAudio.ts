@@ -1,8 +1,8 @@
 import type { AudioTrack } from "@/types/file";
 import type { CompressAudioOptions } from "@/types/compress";
 
-// The audio half of the Compress size estimate. Mirrors `audio_target_kbps`, `_audio_choice` and
-// `estimate_audio_bytes` in the backend's `compressor.py` — keep the arithmetic identical.
+// The audio half of the Compress size estimate. Follows what the backend's `audio_target_kbps` and
+// `_audio_choice` in `compressor.py` do to each track when the job runs.
 
 /** Source codecs that carry no bitrate worth matching (re-encoding them is never an up-conversion). */
 const LOSSLESS = new Set(["flac", "alac", "truehd", "mlp", "wavpack", "tta"]);

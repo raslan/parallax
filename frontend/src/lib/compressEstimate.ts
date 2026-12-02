@@ -186,7 +186,9 @@ export function estimateVideoSize(
   const srcEff = SRC_EFF[i.codecName?.toLowerCase() ?? "h264"] ?? 1.0;
   const tgtEff = TGT_EFF[i.targetCodec] ?? 1.0;
   const crfDelta = i.crf - (DEFAULT_CRF[i.targetCodec] ?? 23);
-  const speedF = SPEED_FACTOR[i.speed] ?? 1.0;
+  // QSV and VAAPI have no speed presets (the page hides the choice), so a leftover one must not count.
+  const hasPresets = !["qsv", "vaapi"].includes(families?.[i.targetCodec] ?? "");
+  const speedF = hasPresets ? (SPEED_FACTOR[i.speed] ?? 1.0) : 1.0;
   const factor = Math.max((tgtEff / srcEff) * Math.pow(2, -crfDelta / 6) * speedF * resF, 0.05);
   return { bytes: Math.round(videoBytes * factor + i.audioAfter), rough: true };
 }

@@ -15,6 +15,9 @@ _HWACCEL_FAILURE_RE = re.compile(
     r"|no vaapi support"
     r"|error initializing an internal mfx session"
     r"|failed to create a qsv device"
+    r"|no va display found"
+    r"|error creating a mfx session"
+    r"|failed to set value .* for option ['\"]?init_hw_device"
     r"|no device available for encoder",
     re.IGNORECASE,
 )

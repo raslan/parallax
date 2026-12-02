@@ -22,7 +22,13 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.compressor import _NEEDS_REMUX, _cleanup, _read_and_remove, _rescan_after_job
+from app.services.compressor import (
+    _NEEDS_REMUX,
+    _cleanup,
+    _encoder_args,
+    _read_and_remove,
+    _rescan_after_job,
+)
 from app.services.encoder import codec_for_source, encoder_for_codec, family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed, software_encoder
@@ -130,14 +136,9 @@ def _build_toolbox_cmd(
     out_ext = os.path.splitext(output_path)[1].lower()
 
     if needs_video_reencode:
-        if reencode_encoder in ("h264_nvenc", "hevc_nvenc"):
-            # NVENC has no -crf (ffmpeg silently ignores it, leaving the default ~2.5 Mbps
-            # rate control); constant quality is -rc vbr -cq, as in compressor.
-            cmd += ["-c:v", reencode_encoder, "-rc:v", "vbr", "-cq:v", "18", "-preset", "p5"]
-            if gpu:
-                cmd += ["-gpu", gpu.index]
-        else:
-            cmd += ["-c:v", reencode_encoder, "-crf", "18", "-preset", "medium"]
+        # Near-lossless (18), the encoder's own constant-quality arguments: NVENC, QSV and VAAPI
+        # have no -crf, and ffmpeg ignores it silently, leaving a low default bitrate.
+        cmd += _encoder_args(reencode_encoder, codec_for_source(source_codec), 18, "medium", gpu)
         if reencode_encoder in _HEVC_ENCODERS and out_ext in {".mp4", ".m4v", ".mov"}:
             cmd += ["-tag:v", "hvc1"]
     else:

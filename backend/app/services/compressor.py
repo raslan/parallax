@@ -23,7 +23,12 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.encoder import _get_encoders, family_for_encoder
+from app.services.encoder import (
+    _get_encoders,
+    family_for_encoder,
+    hw_init_args,
+    hw_upload_filter,
+)
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
@@ -343,7 +348,8 @@ _NATIVE_QUALITY_OFFSET = {"qsv": -7, "vaapi": -6}
 
 
 def _native_quality(family: str, setting: int) -> int:
-    return min(max(setting + _NATIVE_QUALITY_OFFSET[family], 0), 51)
+    # Never 0: QSV reads global_quality 0 as "rate control off" and VAAPI reads qp 0 as unset.
+    return min(max(setting + _NATIVE_QUALITY_OFFSET[family], 1), 51)
 
 
 def _resolve_encoder(codec: str) -> str:
@@ -418,14 +424,9 @@ def _build_compress_cmd(
         # QSV and VAAPI decode on the CPU and upload frames to the device just before the encoder
         # (the arguments the size model was measured with); `-hwaccel` decode would need the
         # filters to run on hardware frames too.
-        name, short = ("qsv", "qs") if qsv else ("vaapi", "va")
-        hwaccel_args = [
-            "-init_hw_device",
-            f"{name}={short}:{gpu.index}",
-            "-filter_hw_device",
-            short,
-        ]
-        upload = "format=nv12,hwupload=extra_hw_frames=64" if qsv else "format=nv12,hwupload"
+        family = "qsv" if qsv else "vaapi"
+        hwaccel_args = hw_init_args(family, gpu.index)
+        upload = hw_upload_filter(family)
         vf = f"{vf},{upload}" if vf else upload
     else:
         hwaccel_args = []

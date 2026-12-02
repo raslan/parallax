@@ -37,8 +37,7 @@ import { PageTitle } from "@/components/PageTitle";
 // Resolution-name convention: the number names the SHORT side in landscape
 // orientation (1080p = height 1080, the short side; 4K = height 2160, the
 // short side) — applied to whichever side is actually shorter so portrait
-// sources are capped correctly too. Mirrors backend `_resolution_scale_factor`
-// / `_scale_filter` in compressor.py.
+// sources are capped correctly too. Follows backend `_scale_filter` in compressor.py.
 function exceedsMaxResolution(f: VideoFile, maxShortSide: number | null): boolean {
   if (!maxShortSide || !f.file_width || !f.file_height) return false;
   return Math.min(f.file_width, f.file_height) > maxShortSide;

@@ -43,6 +43,27 @@ _CONCURRENT_HINT: dict[str, int | None] = {
 }
 
 
+def hw_init_args(family: str, node: str) -> list[str]:
+    """Global ffmpeg arguments that open the render node `node` for QSV or VAAPI encoding. QSV
+    derives its device from a VAAPI one: ffmpeg ignores a path given to `qsv=` directly and uses
+    the first Intel device."""
+    if family == "qsv":
+        return [
+            "-init_hw_device",
+            f"vaapi=va:{node}",
+            "-init_hw_device",
+            "qsv=qs@va",
+            "-filter_hw_device",
+            "qs",
+        ]
+    return ["-init_hw_device", f"vaapi=va:{node}", "-filter_hw_device", "va"]
+
+
+def hw_upload_filter(family: str) -> str:
+    """The filter that moves CPU frames onto the QSV or VAAPI device (8-bit)."""
+    return "format=nv12,hwupload=extra_hw_frames=64" if family == "qsv" else "format=nv12,hwupload"
+
+
 _TEST_ENCODE_TIMEOUT = 15  # seconds; a hung driver must not stall the first Compress page load
 
 
@@ -64,13 +85,11 @@ def _test_encode(encoder: str, device: str | None) -> bool:
     if encoder.endswith("_qsv") or encoder.endswith("_vaapi"):
         if not device:
             return False
-        if encoder.endswith("_qsv"):
-            cmd += ["-init_hw_device", f"qsv=qs:{device}", "-filter_hw_device", "qs"]
-            cmd += ["-vf", "format=nv12,hwupload=extra_hw_frames=64"]
+        family = _FAMILY_MAP[encoder]
+        cmd += [*hw_init_args(family, device), "-vf", hw_upload_filter(family)]
+        if family == "qsv":
             quality = ["-global_quality", "28", "-preset", "medium"]
         else:
-            cmd += ["-init_hw_device", f"vaapi=va:{device}", "-filter_hw_device", "va"]
-            cmd += ["-vf", "format=nv12,hwupload"]
             quality = ["-rc_mode", "CQP", "-qp", "29"]
     cmd += ["-frames:v", "2", "-c:v", encoder, *quality, "-f", "null", "-"]
     try:
@@ -80,6 +99,11 @@ def _test_encode(encoder: str, device: str | None) -> bool:
     return result.returncode == 0
 
 
+# Encoders `compressor._encoder_args` has no quality arguments for: they would encode at the
+# driver's default bitrate whatever the quality setting says, so they are never picked.
+_UNDRIVEN = {"h264_amf", "hevc_amf", "av1_amf", "av1_qsv"}
+
+
 def _first_working(priority: list[str], listed: str) -> str:
     """The first listed hardware encoder whose test encode passes, else the first listed software
     encoder, else the first software entry of `priority`."""
@@ -87,7 +111,7 @@ def _first_working(priority: list[str], listed: str) -> str:
 
     software = [e for e in priority if e.startswith("lib")]
     for name in priority:
-        if name in software or name not in listed:
+        if name in software or name in _UNDRIVEN or name not in listed:
             continue
         device = None
         if name.endswith(("_qsv", "_vaapi")):
