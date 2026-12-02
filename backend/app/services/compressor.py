@@ -23,39 +23,12 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.compress_estimator import native_quality, source_density, video_ratio
 from app.services.encoder import _get_encoders, family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
 from app.services.stats import note_bytes
 from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
-
-_SOURCE_EFFICIENCY: dict[str, float] = {
-    "h264": 1.0,
-    "hevc": 0.55,
-    "av1": 0.45,
-    "vp9": 0.55,
-    "vp8": 0.85,
-    "mpeg2video": 1.5,
-    "mpeg4": 1.2,
-    "wmv2": 1.4,
-    "wmv3": 1.2,
-    "msmpeg4v3": 1.3,
-    "flv1": 1.3,
-}
-
-_TARGET_EFFICIENCY: dict[str, float] = {
-    "h264": 1.0,
-    "hevc": 0.55,
-    "av1": 0.45,
-}
-
-_DEFAULT_CRF: dict[str, int] = {
-    "h264": 23,
-    "hevc": 28,
-    "av1": 35,
-}
 
 _NEEDS_REMUX = {".webm", ".flv", ".avi", ".wmv"}
 
@@ -131,31 +104,6 @@ def _audio_choice(s: dict, opts: AudioOptions, force: bool) -> tuple[int | None,
     if src_kbps and codec not in _LOSSLESS_AUDIO:
         target = min(target, src_kbps)
     return target, (out_ch if out_ch != src_ch else None)
-
-
-def estimate_audio_bytes(
-    tracks: list[dict] | None, duration: float | None, audio: AudioOptions
-) -> tuple[int, int]:
-    """Bytes the audio takes now and after `audio`, for tracks as the scan records them (`codec`,
-    `channels`, `bitrate` in bits per second). A track with no known bitrate counts as nothing in
-    both, so it stays part of the rest of the file. Mirrors `estimateAudioBytes` in the frontend's
-    `compressAudio.ts`: keep the arithmetic identical."""
-    if not tracks or not duration or duration <= 0:
-        return 0, 0
-    before = after = 0.0
-    for t in tracks:
-        if not t.get("bitrate"):
-            continue
-        kept = t["bitrate"] * duration / 8
-        before += kept
-        stream = {
-            "codec_name": t.get("codec"),
-            "channels": t.get("channels"),
-            "bit_rate": t["bitrate"],
-        }
-        kbps, _ = _audio_choice(stream, audio, False)
-        after += kept if kbps is None else kbps * 1000 * duration / 8
-    return int(before), int(after)
 
 
 def _probe_streams(path: str) -> list[dict] | None:
@@ -335,19 +283,6 @@ def _scale_filter(src_w: int | None, src_h: int | None, max_resolution: int | No
     return f"scale={max_resolution}:-2"  # portrait — width is the short side
 
 
-def _resolution_scale_factor(
-    src_w: int | None, src_h: int | None, max_resolution: int | None
-) -> float:
-    """Pixel-area ratio applied by _scale_filter, for size estimation. 1.0 if no downscale."""
-    if not max_resolution or not src_w or not src_h:
-        return 1.0
-    short_side = min(src_w, src_h)
-    if short_side <= max_resolution:
-        return 1.0
-    scale = max_resolution / short_side
-    return scale * scale
-
-
 def get_resolution_presets() -> list[dict]:
     return [
         {"id": "original", "label": "Original", "max_short_side": None},
@@ -402,63 +337,13 @@ def get_available_codecs() -> list[dict]:
     return codecs
 
 
-class EstimateResult(NamedTuple):
-    bytes: int
-    rough: bool  # True when the flat per-codec table was used, not the density model
+# The page's quality number is NVENC-equivalent. QSV and VAAPI use scales of their own, which sit
+# lower at the same look.
+_NATIVE_QUALITY_OFFSET = {"qsv": -7, "vaapi": -6}
 
 
-def estimate_size_detail(
-    source_size: int,
-    source_codec: str | None,
-    target_codec: str,
-    crf: int,
-    source_width: int | None = None,
-    source_height: int | None = None,
-    max_resolution: int | None = None,
-    audio_tracks: list[dict] | None = None,
-    duration: float | None = None,
-    audio: AudioOptions | None = None,
-    video_bitrate: float | None = None,
-    fps: float | None = None,
-    family: str | None = None,
-    speed: str = "medium",
-) -> EstimateResult:
-    """Estimate compressed size in bytes, and whether it fell back to the rough flat table.
-
-    The audio is taken out of the source first and added back at what `audio` makes of it, so a
-    surround track converted to stereo AAC shows up as the saving it is. A HEVC target from a
-    modelled source codec on a profiled encoder family uses the density model
-    (`compress_estimator`); anything else uses the flat table. Mirrored by
-    `estimateVideoSize` in the frontend's `compressEstimate.ts`: keep the arithmetic identical."""
-    if not source_size:
-        return EstimateResult(0, False)
-    audio_before, audio_after = estimate_audio_bytes(
-        audio_tracks, duration, audio or AudioOptions()
-    )
-    audio_before = min(audio_before, source_size)
-    video_bytes = source_size - audio_before
-    res_factor = _resolution_scale_factor(source_width, source_height, max_resolution)
-
-    if target_codec == "hevc":
-        if not video_bitrate and duration and duration > 0:
-            # Only the container's total is known: the video is what is left after the audio.
-            video_bitrate = video_bytes * 8 / duration
-        density = source_density(video_bitrate, source_width, source_height, fps)
-        ratio, rough = video_ratio(source_codec, density, family, crf, speed)
-        if not rough:
-            return EstimateResult(int(video_bytes * ratio * res_factor + audio_after), False)
-
-    src_eff = _SOURCE_EFFICIENCY.get((source_codec or "h264").lower(), 1.0)
-    tgt_eff = _TARGET_EFFICIENCY.get(target_codec, 1.0)
-    default_crf = _DEFAULT_CRF.get(target_codec, 23)
-    crf_factor = 2 ** (-(crf - default_crf) / 6)
-    factor = max((tgt_eff / src_eff) * crf_factor, 0.05)
-    return EstimateResult(int(video_bytes * factor * res_factor + audio_after), True)
-
-
-def estimate_size(*args, **kwargs) -> int:
-    """`estimate_size_detail(...).bytes`, for callers that do not need the rough flag."""
-    return estimate_size_detail(*args, **kwargs).bytes
+def _native_quality(family: str, setting: int) -> int:
+    return min(max(setting + _NATIVE_QUALITY_OFFSET[family], 0), 51)
 
 
 def _resolve_encoder(codec: str) -> str:
@@ -483,10 +368,10 @@ def _encoder_args(
     if encoder in ("h264_qsv", "hevc_qsv"):
         # The page's quality number is NVENC-equivalent; QSV's own scale sits lower. No speed
         # choice: "medium" is the preset the size model was measured on.
-        native = native_quality("qsv", crf)
+        native = _native_quality("qsv", crf)
         return ["-c:v", encoder, "-global_quality", str(native), "-preset", "medium"]
     if encoder in ("h264_vaapi", "hevc_vaapi"):
-        return ["-c:v", encoder, "-rc_mode", "CQP", "-qp", str(native_quality("vaapi", crf))]
+        return ["-c:v", encoder, "-rc_mode", "CQP", "-qp", str(_native_quality("vaapi", crf))]
     if encoder == "libsvtav1":
         svt_preset = {"slow": "4", "medium": "8", "fast": "10"}.get(speed, "8")
         return ["-c:v", encoder, "-crf", str(crf), "-preset", svt_preset]

@@ -8,7 +8,6 @@ from app.database import SessionLocal
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.queue import enqueue
-from app.services.compress_estimator import CONSTANTS
 from app.services.compressor import (
     AUDIO_MODES,
     AUDIO_QUALITY_KBPS,
@@ -48,10 +47,11 @@ def audio_options():
     }
 
 
-@router.get("/compress/estimator")
-def estimator():
-    """The constants behind the size estimate and the encoder family each codec resolves to."""
-    return {"constants": CONSTANTS, "families": family_for_codec_target()}
+@router.get("/compress/encoder-families")
+def encoder_families():
+    """The encoder family ("nvenc", "qsv", "vaapi", "amf" or "software") each output codec resolves
+    to on this machine."""
+    return family_for_codec_target()
 
 
 @router.get("/compress/codecs")

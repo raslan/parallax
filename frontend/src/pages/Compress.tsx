@@ -9,7 +9,7 @@ import { useJobPoll } from "@/hooks/useJobPoll";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import type { VideoFile } from "@/types/file";
-import type { CompressAudioOptions, EstimatorParams } from "@/types/compress";
+import type { CompressAudioOptions, EncoderFamilies } from "@/types/compress";
 import { estimateLabel, estimateVideoSize } from "@/lib/compressEstimate";
 import { DEFAULT_AUDIO_PICK, estimateAudioBytes, type AudioPick } from "@/lib/compressAudio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
@@ -52,8 +52,8 @@ type EncodeSettings = {
   maxShortSide: number | null;
   audio: AudioPick;
   audioOptions: CompressAudioOptions | undefined;
-  /** The density model's constants and the encoder per codec; undefined until loaded. */
-  estimator: EstimatorParams | undefined;
+  /** The encoder family per output codec; undefined until loaded. */
+  families: EncoderFamilies | undefined;
 };
 
 // The video part of a file is estimated from its bitrate density and the active encoder
@@ -77,7 +77,7 @@ function estimate(f: VideoFile, enc: EncodeSettings): { bytes: number; rough: bo
       audioBefore: audio.before,
       audioAfter: audio.after,
     },
-    enc.estimator,
+    enc.families,
   );
 }
 
@@ -184,9 +184,9 @@ export function Compress() {
     queryKey: qk.compressAudioOptions(),
     queryFn: () => compressApi.audioOptions(),
   });
-  const { data: estimator } = useQuery({
-    queryKey: qk.compressEstimator(),
-    queryFn: () => compressApi.estimator(),
+  const { data: families } = useQuery({
+    queryKey: qk.compressEncoderFamilies(),
+    queryFn: () => compressApi.encoderFamilies(),
     staleTime: Infinity,
   });
   const maxShortSide = useMemo(
@@ -194,11 +194,11 @@ export function Compress() {
     [resolutions, maxResolution],
   );
   const enc = useMemo<EncodeSettings>(
-    () => ({ codec, crf, speed, maxShortSide, audio: audioPick, audioOptions, estimator }),
-    [codec, crf, speed, maxShortSide, audioPick, audioOptions, estimator],
+    () => ({ codec, crf, speed, maxShortSide, audio: audioPick, audioOptions, families }),
+    [codec, crf, speed, maxShortSide, audioPick, audioOptions, families],
   );
   // The speed presets only change an NVENC or software encode; QSV and VAAPI have none.
-  const showSpeed = !["qsv", "vaapi"].includes(estimator?.families[codec] ?? "");
+  const showSpeed = !["qsv", "vaapi"].includes(families?.[codec] ?? "");
 
   // Default to the first library once they load.
   useEffect(() => {
@@ -533,7 +533,7 @@ export function Compress() {
                     onPlay={() => setPlayingFile(f)}
                     badge={(() => {
                       const est = estimate(f, enc);
-                      const label = estimateLabel(est.bytes, f.size, enc.estimator);
+                      const label = estimateLabel(est.bytes, f.size);
                       return (
                         <span
                           title={est.rough ? ROUGH_HINT : undefined}
@@ -627,7 +627,7 @@ export function Compress() {
                       }
                       trailing={(() => {
                         const est = estimate(f, enc);
-                        const label = estimateLabel(est.bytes, f.size, enc.estimator);
+                        const label = estimateLabel(est.bytes, f.size);
                         return (
                           <>
                             <span
