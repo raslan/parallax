@@ -333,7 +333,7 @@ export function Images() {
       )}
 
       {selectionMode && selectedIds.size === 0 && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 z-30 -translate-x-1/2 flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-3 shadow-xl">
+        <div className="fixed bottom-[calc(var(--bottom-nav-h)+1.5rem)] left-1/2 z-30 -translate-x-1/2 flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-3 shadow-xl">
           <span className="text-sm text-muted-foreground">Click images to select</span>
           <Button size="sm" variant="ghost" onClick={toggleSelectionMode}>
             Cancel

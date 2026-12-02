@@ -51,7 +51,7 @@ function Shell() {
       {notice && (
         <p
           role="status"
-          className="shrink-0 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground"
+          className="shrink-0 border-b border-border bg-muted px-safe-4 py-2 text-xs text-muted-foreground"
         >
           {notice}
         </p>
@@ -60,7 +60,11 @@ function Shell() {
         id="main-content"
         tabIndex={-1}
         // The phone bottom bar (and the dock above it) are fixed, so the page clears them itself.
-        className="flex-1 overflow-y-auto outline-hidden"
+        // On the desktop layout only a tablet's home indicator is below, when no dock is there.
+        className={cn(
+          "flex-1 overflow-y-auto px-safe-0 outline-hidden",
+          desktop && dockHeight === 0 && "pb-safe-0",
+        )}
         style={
           desktop
             ? undefined

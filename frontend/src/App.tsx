@@ -62,7 +62,11 @@ export default function App() {
       <BrowserRouter>
         <ConfirmProvider>
           <TooltipProvider delayDuration={200}>
-            <Toaster />
+            {/* Toasts clear the phone's bottom bar and the home indicator. */}
+            <Toaster
+              offset={{ bottom: "calc(var(--bottom-nav-h) + 1.5rem)" }}
+              mobileOffset={{ bottom: "calc(var(--bottom-nav-h) + 1rem)" }}
+            />
             <AuthGate>
               <Routes>
                 {/* Rendered by the gate while signed out; once in, these just lead home. */}

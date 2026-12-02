@@ -20,7 +20,7 @@ const SECTION_TABS = SECTIONS.map((s) => ({
 export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
   const { activeTab } = useSectionNav();
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-[hsl(var(--sidebar))] px-4 border-[hsl(var(--sidebar-border))]">
+    <header className="app-header flex shrink-0 items-center gap-3 border-b bg-[hsl(var(--sidebar))] border-[hsl(var(--sidebar-border))]">
       <Link to="/" aria-label="Parallax home" className="flex items-center gap-2.5">
         <ParallaxLogo className="h-5 w-5 shrink-0" />
         <span className="hidden text-sm font-semibold tracking-tight text-foreground sm:inline">

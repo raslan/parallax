@@ -519,7 +519,7 @@ export function MatchesView({
       <div
         role="region"
         aria-label="Download"
-        className="fixed inset-x-4 bottom-20 z-30 flex animate-slide-up-fade flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:inset-x-auto md:bottom-6 md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2"
+        className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2"
       >
         <span className="text-xs text-muted-foreground tabular-nums">{countLine(all)}</span>
         <RunOptionsControls

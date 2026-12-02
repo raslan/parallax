@@ -36,7 +36,8 @@ export function AudioDock({
         // Holding Space repeats keydown: toggle once.
         if (!e.repeat) view.onToggle();
       }}
-      className="border-t border-border bg-card/95 px-4 pb-2 pt-2 outline-hidden backdrop-blur"
+      // On the desktop layout the dock is the bottom of the screen; on phones the bar below is.
+      className="border-t border-border bg-card/95 px-safe-4 pb-2 pt-2 outline-hidden backdrop-blur md:pb-safe-2"
     >
       <div className="flex items-center gap-3 text-2xs tabular-nums text-muted-foreground">
         <span className="w-10 text-right">{time(view.position)}</span>

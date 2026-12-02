@@ -24,7 +24,7 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
   const switcher = { roots, currentId: rootId, onSelect: select, manageHref };
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] px-4">
+    <header className="app-header flex shrink-0 items-center gap-3 border-b border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))]">
       <Link
         to={observatoryHref(rootId, "library")}
         aria-label="Observatory home"
