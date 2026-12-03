@@ -62,10 +62,11 @@ export default function App() {
       <BrowserRouter>
         <ConfirmProvider>
           <TooltipProvider delayDuration={200}>
-            {/* Toasts clear the phone's bottom bar and the home indicator. */}
+            {/* Toasts clear the phone's bottom bar and the home indicator, and the audio dock
+                that sits on that bar while Observatory plays (--dock-room). */}
             <Toaster
-              offset={{ bottom: "calc(var(--bottom-nav-h) + 1.5rem)" }}
-              mobileOffset={{ bottom: "calc(var(--bottom-nav-h) + 1rem)" }}
+              offset={{ bottom: "calc(var(--bottom-nav-h) + var(--dock-room, 0px) + 1.5rem)" }}
+              mobileOffset={{ bottom: "calc(var(--bottom-nav-h) + var(--dock-room, 0px) + 1rem)" }}
             />
             <AuthGate>
               <Routes>

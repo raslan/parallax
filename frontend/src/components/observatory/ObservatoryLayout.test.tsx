@@ -192,6 +192,24 @@ describe("ObservatoryLayout audio dock", () => {
     reportDockHeight(0);
     expect(shell?.style.getPropertyValue("--ob-dock-h")).toBe("0px");
   });
+
+  it("publishes the room the phone dock covers, so toasts can clear it, and takes it back", () => {
+    const room = () => document.documentElement.style.getPropertyValue("--dock-room");
+    const { unmount } = withPlayback(false);
+    reportDockHeight(190);
+    expect(room()).toBe("190px");
+    reportDockHeight(0);
+    expect(room()).toBe("");
+    reportDockHeight(120);
+    unmount();
+    expect(room()).toBe("");
+  });
+
+  it("publishes no dock room on the desktop layout", () => {
+    withPlayback(true);
+    reportDockHeight(120);
+    expect(document.documentElement.style.getPropertyValue("--dock-room")).toBe("");
+  });
 });
 
 describe("ObservatoryLayout", () => {

@@ -36,10 +36,21 @@ function Shell() {
     document.title = "Observatory · Parallax";
   }, []);
 
+  // The app's toasts live outside this shell: tell them how much the phone's dock covers.
+  const dockRoom = desktop ? 0 : dockHeight;
+  useEffect(() => {
+    if (dockRoom === 0) return;
+    const { style } = document.documentElement;
+    style.setProperty("--dock-room", `${dockRoom}px`);
+    return () => {
+      style.removeProperty("--dock-room");
+    };
+  }, [dockRoom]);
+
   return (
     <div
       className="ob-shell flex h-dvh flex-col overflow-hidden bg-background"
-      style={{ "--ob-dock-h": `${desktop ? 0 : dockHeight}px` } as CSSProperties}
+      style={{ "--ob-dock-h": `${dockRoom}px` } as CSSProperties}
     >
       <a
         href="#main-content"
