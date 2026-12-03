@@ -135,6 +135,39 @@ def test_hls_resource_serves_only_the_live_ready_session(cache):
     assert sc.hls_resource("abcd1234", "index.m3u8") is None
 
 
+# ── HEVC labelled hev1 (Apple plays only hvc1) ───────────────────────────────
+
+_MP4 = "mov,mp4,m4a,3gp,3g2,mj2"
+
+
+@pytest.mark.parametrize(
+    "video, tag, plays_hev1, direct",
+    [
+        ("hevc", "hev1", False, False),
+        ("hevc", "hev1", True, True),
+        ("hevc", "hvc1", False, True),
+        ("h264", "avc1", False, True),
+    ],
+)
+def test_hev1_is_converted_only_for_a_browser_that_cannot_play_it(
+    cache, monkeypatch, video, tag, plays_hev1, direct
+):
+    monkeypatch.setattr(sc, "_probe_codecs", lambda p: (video, "aac", _MP4, tag))
+    status = sc.needs_prepare("/film.mp4", plays_hev1)
+    assert (status["status"], status["mode"]) == (
+        ("ready", "direct") if direct else ("not_started", "hls")
+    )
+
+
+def test_a_converted_session_does_not_take_the_original_from_a_browser_that_plays_it(
+    cache, monkeypatch
+):
+    monkeypatch.setattr(sc, "_probe_codecs", lambda p: ("hevc", "aac", _MP4, "hev1"))
+    sc._state.update(path="/film.mp4", sid="abcd1234", status="ready", touched=time.time())
+    assert sc.needs_prepare("/film.mp4", True)["mode"] == "direct"
+    assert sc.needs_prepare("/film.mp4", False)["url"] == "/stream/hls/abcd1234/master.m3u8"
+
+
 # ── end to end against real ffmpeg ────────────────────────────────────────────
 
 

@@ -3,6 +3,9 @@ import { fileUrl, thumbnailUrl } from "@/lib/observatoryMedia";
 import { httpStatus } from "./client";
 import { observatoryApi, PeaksPending } from "./observatory";
 
+// The stream calls ask the browser what it plays; this suite has no browser.
+vi.mock("@/lib/videoSupport", () => ({ playsHev1: () => false }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 /** Stubs `fetch` with one canned response and returns the spy. */
@@ -180,11 +183,13 @@ describe("observatoryApi requests", () => {
     expect(sent(spy)).toEqual({
       url: "/api/observatory/stream/prepare",
       method: "POST",
-      body: { path: "v.mkv", root: 2 },
+      body: { path: "v.mkv", root: 2, playsHev1: false },
     });
     spy = json({ status: "running" });
     await observatoryApi.streamStatus("v.mkv", 2);
-    expect(sent(spy).url).toBe("/api/observatory/stream/prepare-status?path=v.mkv&root=2");
+    expect(sent(spy).url).toBe(
+      "/api/observatory/stream/prepare-status?path=v.mkv&root=2&playsHev1=false",
+    );
   });
 
   it("turns an error response into the shared '<status>: <body>' error", async () => {

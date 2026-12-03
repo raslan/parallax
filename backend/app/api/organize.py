@@ -293,13 +293,13 @@ def organize_stream_prepare(body: OrganizeStreamBody, db: Session = Depends(get_
     """Sandboxed twin of ``POST /stream/prepare`` (same response). The HLS playlist and
     segments it points at (``/stream/hls/{sid}/…``) are keyed by the opaque session id
     of a file that already passed this sandbox, so they need no Organize twin."""
-    return stream_cache.start_prepare(_streamable(db, body.path))
+    return stream_cache.start_prepare(_streamable(db, body.path), body.plays_hev1)
 
 
 @router.get("/stream/prepare-status")
-def organize_stream_status(path: str, db: Session = Depends(get_db)):
+def organize_stream_status(path: str, db: Session = Depends(get_db), plays_hev1: bool = True):
     """Sandboxed twin of ``GET /stream/prepare-status`` (same response)."""
-    return stream_cache.needs_prepare(_streamable(db, path))
+    return stream_cache.needs_prepare(_streamable(db, path), plays_hev1)
 
 
 @router.post("/delete", response_model=OrganizeDeleteResult)

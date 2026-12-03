@@ -19,7 +19,7 @@ def calls(monkeypatch):
     seen: list[tuple[str, str]] = []
 
     def record(kind):
-        return lambda p: seen.append((kind, p)) or _RUNNING
+        return lambda p, *_: seen.append((kind, p)) or _RUNNING
 
     monkeypatch.setattr(stream_cache, "start_prepare", record("start"))
     monkeypatch.setattr(stream_cache, "needs_prepare", record("poll"))

@@ -116,9 +116,11 @@ def streams(monkeypatch):
     seen = []
     status = {"status": "running", "progress": 0.0, "error": None, "mode": "hls", "url": None}
     monkeypatch.setattr(
-        stream_cache, "start_prepare", lambda p: seen.append(("start", p)) or status
+        stream_cache, "start_prepare", lambda p, *_: seen.append(("start", p)) or status
     )
-    monkeypatch.setattr(stream_cache, "needs_prepare", lambda p: seen.append(("poll", p)) or status)
+    monkeypatch.setattr(
+        stream_cache, "needs_prepare", lambda p, *_: seen.append(("poll", p)) or status
+    )
     return seen
 
 

@@ -478,16 +478,21 @@ async def read_peaks(
 def stream_prepare(body: ObsStreamBody, db: Session = Depends(get_obs_db)):
     """Starts (or reports) the preparation a video may need before it plays smoothly. Same
     response as the player's own prepare call."""
-    return stream_cache.start_prepare(files.streamable(db, body.root, body.path))
+    return stream_cache.start_prepare(files.streamable(db, body.root, body.path), body.plays_hev1)
 
 
 @router.get("/stream/prepare-status", summary="Check on a video being prepared")
 def stream_prepare_status(
     path: str = Query(description="The video's path, relative to its folder."),
     root: RootId = None,
+    plays_hev1: bool = Query(
+        True,
+        alias="playsHev1",
+        description="Whether the asking browser can play HEVC tagged hev1 in an MP4.",
+    ),
     db: Session = Depends(get_obs_db),
 ):
-    return stream_cache.needs_prepare(files.streamable(db, root, path))
+    return stream_cache.needs_prepare(files.streamable(db, root, path), plays_hev1)
 
 
 @router.post("/live-clips", response_model=ObsLiveClipsOut, summary="Find the clips of Live Photos")

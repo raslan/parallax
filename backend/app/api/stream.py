@@ -9,28 +9,31 @@ router = APIRouter(prefix="/stream", tags=["stream"])
 
 class PrepareRequest(BaseModel):
     path: str
+    # Whether the asking browser can play HEVC tagged hev1 in an MP4.
+    plays_hev1: bool = True
 
 
 @router.post("/prepare")
 def prepare_stream(body: PrepareRequest):
-    """Check whether a video needs its audio converted for browser playback, and plan an
-    on-demand HLS stream if so. Idempotent — safe to call repeatedly while polling. Used by
-    VideoPlayerModal before it opens a player: `mode` is `direct` (play the file as-is) or
-    `hls` (play `url` once `status` is `ready`)."""
+    """Check whether a video needs converting for browser playback (its audio, its container, or
+    for a browser that cannot play it, an HEVC `hev1` tag), and plan an on-demand HLS stream if so.
+    Idempotent — safe to call repeatedly while polling. Used by VideoPlayerModal before it opens a
+    player: `mode` is `direct` (play the file as-is) or `hls` (play `url` once `status` is
+    `ready`)."""
     if not os.path.isfile(body.path):
         raise HTTPException(404, "File not found")
     from app.services.stream_cache import start_prepare
 
-    return start_prepare(body.path)
+    return start_prepare(body.path, body.plays_hev1)
 
 
 @router.get("/prepare-status")
-def prepare_status(path: str = Query(...)):
+def prepare_status(path: str = Query(...), plays_hev1: bool = True):
     if not os.path.isfile(path):
         raise HTTPException(404, "File not found")
     from app.services.stream_cache import needs_prepare
 
-    return needs_prepare(path)
+    return needs_prepare(path, plays_hev1)
 
 
 _MEDIA_TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".mp4": "video/mp4", ".m4s": "video/mp4"}
