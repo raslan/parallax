@@ -2664,6 +2664,16 @@
               "type": "string",
               "title": "Path"
             }
+          },
+          {
+            "name": "plays_hev1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Plays Hev1"
+            }
           }
         ],
         "responses": {
@@ -3654,6 +3664,18 @@
               "title": "Root"
             },
             "description": "Which folder to use (its id); the first one when left out."
+          },
+          {
+            "name": "playsHev1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Whether the asking browser can play HEVC tagged hev1 in an MP4.",
+              "default": true,
+              "title": "Playshev1"
+            },
+            "description": "Whether the asking browser can play HEVC tagged hev1 in an MP4."
           }
         ],
         "responses": {
@@ -9346,7 +9368,7 @@
       "post": {
         "tags": ["stream"],
         "summary": "Prepare Stream",
-        "description": "Check whether a video needs its audio converted for browser playback, and plan an\non-demand HLS stream if so. Idempotent \u2014 safe to call repeatedly while polling. Used by\nVideoPlayerModal before it opens a player: `mode` is `direct` (play the file as-is) or\n`hls` (play `url` once `status` is `ready`).",
+        "description": "Check whether a video needs converting for browser playback (its audio, its container, or\nfor a browser that cannot play it, an HEVC `hev1` tag), and plan an on-demand HLS stream if so.\nIdempotent \u2014 safe to call repeatedly while polling. Used by VideoPlayerModal before it opens a\nplayer: `mode` is `direct` (play the file as-is) or `hls` (play `url` once `status` is\n`ready`).",
         "operationId": "prepare_stream_api_stream_prepare_post",
         "requestBody": {
           "content": {
@@ -9393,6 +9415,16 @@
             "schema": {
               "type": "string",
               "title": "Path"
+            }
+          },
+          {
+            "name": "plays_hev1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Plays Hev1"
             }
           }
         ],
@@ -13463,6 +13495,12 @@
             ],
             "title": "Root",
             "description": "Which folder to use (its id); the first one when left out."
+          },
+          "playsHev1": {
+            "type": "boolean",
+            "title": "Playshev1",
+            "description": "Whether the asking browser can play HEVC tagged hev1 in an MP4.",
+            "default": true
           }
         },
         "type": "object",
@@ -14023,6 +14061,11 @@
           "path": {
             "type": "string",
             "title": "Path"
+          },
+          "plays_hev1": {
+            "type": "boolean",
+            "title": "Plays Hev1",
+            "default": true
           }
         },
         "type": "object",
@@ -14492,6 +14535,11 @@
           "path": {
             "type": "string",
             "title": "Path"
+          },
+          "plays_hev1": {
+            "type": "boolean",
+            "title": "Plays Hev1",
+            "default": true
           }
         },
         "type": "object",
