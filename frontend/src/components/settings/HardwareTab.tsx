@@ -111,7 +111,7 @@ export function HardwareTab() {
           {isLoading ? (
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           ) : data && data.gpus.length > 0 ? (
-            <ul className="text-sm text-muted-foreground space-y-1">
+            <ul className="text-sm text-muted-foreground space-y-1 wrap-anywhere">
               {data.gpus.map((g, i) => (
                 <li key={`${g.label}-${i}`}>
                   {g.label} <span className="text-xs">({g.vendor})</span>
@@ -128,8 +128,9 @@ export function HardwareTab() {
 
       <Card>
         <CardContent className="pt-6 space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
+          {/* The actions drop under the text where both do not fit beside each other. */}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-48">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-sm font-medium">NVIDIA acceleration package</span>
                 <span className="text-3xs text-muted-foreground font-mono">
@@ -178,7 +179,7 @@ export function HardwareTab() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs gap-1"
+                  className="h-7 text-xs gap-1 pointer-coarse:h-11"
                   onClick={install}
                   disabled={busy || isLoading}
                 >
@@ -192,7 +193,7 @@ export function HardwareTab() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 text-xs gap-1"
+                    className="h-7 text-xs gap-1 pointer-coarse:h-11"
                     onClick={runCheck}
                     disabled={checking || busy}
                   >
@@ -202,7 +203,7 @@ export function HardwareTab() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 text-xs gap-1"
+                    className="h-7 text-xs gap-1 pointer-coarse:h-11"
                     onClick={install}
                     disabled={busy}
                   >
@@ -212,7 +213,7 @@ export function HardwareTab() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                    className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive pointer-coarse:h-11 pointer-coarse:w-11"
                     onClick={remove}
                     disabled={busy}
                     aria-label="Remove the NVIDIA acceleration package"
@@ -265,7 +266,7 @@ export function HardwareTab() {
                             max={cards}
                             value={[shown]}
                             onValueChange={([v]) => field.onChange(v === cards ? 0 : (v ?? cards))}
-                            className="w-48"
+                            className="touch-target w-48"
                             aria-label="GPUs to use"
                           />
                           <span className="text-sm font-mono w-12">

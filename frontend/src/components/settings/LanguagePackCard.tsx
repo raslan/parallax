@@ -150,7 +150,7 @@ export function LanguagePackCard({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 text-xs gap-1"
+              className="h-7 text-xs gap-1 pointer-coarse:h-11"
               onClick={install}
               disabled={busy}
             >
@@ -163,7 +163,7 @@ export function LanguagePackCard({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 text-xs"
+              className="h-7 text-xs pointer-coarse:h-11 pointer-coarse:min-w-11"
               onClick={use}
               disabled={busy}
               aria-label={`Use the ${pack.name} ${noun}`}
@@ -178,7 +178,7 @@ export function LanguagePackCard({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+              className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive pointer-coarse:h-11 pointer-coarse:w-11"
               onClick={remove}
               disabled={busy}
               aria-label={`Remove the ${pack.name} ${noun}`}

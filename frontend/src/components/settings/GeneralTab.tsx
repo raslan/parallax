@@ -132,7 +132,7 @@ export function GeneralTab() {
                       max={32}
                       value={[field.value ?? 1]}
                       onValueChange={([v]) => field.onChange(v ?? 1)}
-                      className="w-48"
+                      className="touch-target w-48"
                     />
                     <span className="text-sm font-mono w-4 text-center">{field.value}</span>
                   </div>

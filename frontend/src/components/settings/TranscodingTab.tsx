@@ -74,7 +74,7 @@ export function TranscodingTab() {
                         max={32}
                         value={[field.value ?? 1]}
                         onValueChange={([v]) => field.onChange(v ?? 1)}
-                        className="w-48"
+                        className="touch-target w-48"
                       />
                       <span className="text-sm font-mono w-4 text-center">{field.value}</span>
                     </div>
@@ -84,7 +84,7 @@ export function TranscodingTab() {
                           key={n}
                           type="button"
                           onClick={() => field.onChange(n)}
-                          className={`px-3 py-1 rounded text-xs border transition-colors ${
+                          className={`px-3 py-1 rounded text-xs border transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${
                             field.value === n
                               ? "bg-primary text-primary-foreground border-primary"
                               : "border-border hover:bg-accent"
@@ -116,7 +116,7 @@ export function TranscodingTab() {
                       max={32}
                       value={[field.value ?? 1]}
                       onValueChange={([v]) => field.onChange(v ?? 1)}
-                      className="w-48"
+                      className="touch-target w-48"
                     />
                     <span className="text-sm font-mono w-4 text-center">{field.value}</span>
                   </div>

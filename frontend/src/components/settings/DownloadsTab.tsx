@@ -53,10 +53,16 @@ export function DownloadsTab() {
                 ) : (
                   <>
                     <div className="flex gap-2 items-center">
-                      <code className="text-xs bg-muted px-2 py-1 rounded flex-1 truncate">
+                      {/* A phone has no hover to reveal a cut path, so it wraps there. */}
+                      <code className="text-xs bg-muted px-2 py-1 rounded flex-1 min-w-0 truncate max-md:whitespace-normal max-md:wrap-anywhere">
                         {field.value}
                       </code>
-                      <Button size="sm" variant="outline" onClick={() => setShowDirPicker(true)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="pointer-coarse:h-11"
+                        onClick={() => setShowDirPicker(true)}
+                      >
                         <FolderOpen className="h-3.5 w-3.5 mr-1.5" />
                         Browse
                       </Button>
@@ -84,7 +90,7 @@ export function DownloadsTab() {
                   step={1}
                   value={[field.value ?? 1]}
                   onValueChange={([v]) => field.onChange(v ?? 1)}
-                  className="w-48"
+                  className="touch-target w-48"
                 />
                 <div className="flex justify-between text-xs text-muted-foreground w-48 mt-1">
                   <span>1</span>
@@ -128,7 +134,7 @@ export function DownloadsTab() {
                       key={ch}
                       type="button"
                       onClick={() => field.onChange(ch)}
-                      className={`px-3 py-1 rounded text-xs border transition-colors capitalize ${
+                      className={`px-3 py-1 rounded text-xs border transition-colors capitalize pointer-coarse:min-h-11 ${
                         field.value === ch
                           ? "bg-primary text-primary-foreground border-primary"
                           : "border-border hover:bg-accent"
@@ -149,6 +155,7 @@ export function DownloadsTab() {
           <Button
             size="sm"
             variant="outline"
+            className="pointer-coarse:h-11"
             disabled={update.isPending}
             onClick={() => update.mutate()}
           >

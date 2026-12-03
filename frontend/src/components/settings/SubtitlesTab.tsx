@@ -10,7 +10,8 @@ import { SaveButton } from "./SaveButton";
 import { useSettingsForm } from "./useSettingsForm";
 import { LanguagePackCard } from "./LanguagePackCard";
 
-const CHIP = "px-2.5 py-1 rounded-md text-xs font-medium transition-colors border";
+const CHIP =
+  "px-2.5 py-1 rounded-md text-xs font-medium transition-colors border pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 const CHIP_ON = "bg-primary/15 border-primary/40 text-primary";
 const CHIP_OFF =
   "bg-transparent border-border text-muted-foreground hover:border-border/80 hover:text-foreground";
