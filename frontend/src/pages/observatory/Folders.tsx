@@ -15,7 +15,7 @@ import { FolderCard } from "@/components/observatory/FolderCard";
 import { FolderHero } from "@/components/observatory/FolderHero";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
 import { useGridSize } from "@/hooks/observatory/useGridSize";
-import { GRID_SIZES } from "@/lib/observatoryGrid";
+import { folderColumns, GRID_SIZES } from "@/lib/observatoryGrid";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
@@ -104,7 +104,6 @@ export function Folders() {
 
   const [gridSize, setGridSize] = useGridSize();
   const grid = GRID_SIZES[gridSize];
-  const folderColumns = `repeat(auto-fill, minmax(min(${grid.cardWidth}px, 100%), 1fr))`;
 
   if (isLoading) return <LoadingState />;
   if (error) {
@@ -208,7 +207,7 @@ export function Folders() {
       {v.browse === "browse" ? (
         <>
           {subfolders.length > 0 && (
-            <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns }}>
+            <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns(gridSize) }}>
               {subfolders.map((f, i) => (
                 <FolderCard
                   key={f.relPath}
@@ -324,7 +323,7 @@ export function Folders() {
           />
         </>
       ) : (
-        <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns }}>
+        <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns(gridSize) }}>
           {v.favoriteGroups.map((g, i) => {
             const known = favoriteFolders.get(g.relPath);
             return (
