@@ -27,6 +27,7 @@ export function QuickSearch({
         type="text"
         aria-label={label}
         placeholder="Filter by name…"
+        enterKeyHint="done"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

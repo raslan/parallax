@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { libraryFields } from "@/lib/observatoryFields";
 import type { GridSize } from "@/lib/observatoryGrid";
@@ -175,6 +175,90 @@ describe("View options sheet", () => {
     await vi.waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "View options" })),
     );
+  });
+});
+
+describe("naming a file on a phone", () => {
+  const HINT = /Press Done on the keyboard/;
+  const dim = () => document.querySelector(".fixed.inset-0[class*='bg-black']");
+  const open = async () => {
+    render(<Page />);
+    return openViewOptions();
+  };
+
+  it("pins the sheet to the top with no dimming, leaving only the name box", async () => {
+    const sheet = await open();
+    expect(sheet.className).toContain("bottom-0");
+    expect(dim()).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+
+    fireEvent.focus(nameBox());
+    expect(screen.getByRole("dialog", { name: "View options" })).toBe(sheet);
+    expect(sheet.className).toContain("top-0");
+    expect(sheet.className).not.toMatch(/(^| )bottom-0( |$)/);
+    expect(dim()).toBeNull();
+    expect(screen.getByText(HINT)).toBeTruthy();
+    expect(within(sheet).queryByRole("radiogroup")).toBeNull();
+    expect(within(sheet).queryByRole("combobox")).toBeNull();
+    expect(within(sheet).queryByRole("button", { name: "Add filter" })).toBeNull();
+
+    fireEvent.blur(nameBox());
+    expect(sheet.className).not.toContain("top-0");
+    expect(dim()).toBeTruthy();
+    expect(within(sheet).getByRole("combobox", { name: "Sort" })).toBeTruthy();
+  });
+
+  it("dims again behind the sheet, not over it", async () => {
+    const sheet = await open();
+    fireEvent.focus(nameBox());
+    fireEvent.blur(nameBox());
+    // Both are portals into the body at one z-index: whichever comes later paints on top.
+    expect(dim()!.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("stays pinned while focus moves to the box's clear button, and pressing it keeps focus", async () => {
+    const sheet = await open();
+    nameBox().focus();
+    fireEvent.change(nameBox(), { target: { value: "rain" } });
+    const clear = screen.getByRole("button", { name: "Clear" });
+    // A cancelled mousedown leaves the focus, and so the keyboard and the sheet, where they are.
+    expect(fireEvent.mouseDown(clear)).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByRole("button", { name: "Close" }))).toBe(false);
+    expect(fireEvent.mouseDown(nameBox())).toBe(true);
+    fireEvent.blur(nameBox(), { relatedTarget: clear });
+    expect(sheet.className).toContain("top-0");
+  });
+
+  it("the keyboard's Done key leaves the box and brings the sheet back", async () => {
+    const sheet = await open();
+    expect(nameBox().getAttribute("enterkeyhint")).toBe("done");
+    act(() => nameBox().focus());
+    expect(sheet.className).toContain("top-0");
+    fireEvent.keyDown(nameBox(), { key: "Enter" });
+    expect(document.activeElement).not.toBe(nameBox());
+    expect(sheet.className).not.toContain("top-0");
+  });
+
+  it("opens unpinned again after being closed while pinned", async () => {
+    const pinned = await open();
+    act(() => nameBox().focus());
+    expect(pinned.className).toContain("top-0");
+    closeViewOptions();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const sheet = await openViewOptions();
+    expect(sheet.className).toContain("bottom-0");
+    expect(within(sheet).getByRole("combobox", { name: "Sort" })).toBeTruthy();
+  });
+
+  it("never moves the side sheet on desktop", async () => {
+    media.desktop = true;
+    const sheet = await open();
+    const before = sheet.className;
+    fireEvent.focus(nameBox());
+    expect(sheet.className).toBe(before);
+    expect(dim()).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(within(sheet).getByRole("combobox", { name: "Sort" })).toBeTruthy();
   });
 });
 
