@@ -224,7 +224,8 @@ export function SearchModal({
             placeholder="Search photos, videos and audio"
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            className="h-11 border-0 bg-transparent text-base shadow-none focus-visible:ring-0"
+            // Less padding on a phone, so the placeholder is not cut off at 375px.
+            className="h-11 border-0 bg-transparent text-base shadow-none focus-visible:ring-0 max-md:px-1"
           />
           <button
             type="button"
