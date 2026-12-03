@@ -339,7 +339,7 @@ describe("Audio page", () => {
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
       await filterByName("no such recording");
       expect(await screen.findByText("Nothing matches")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Remove Name: no such recording" }));
+      await filterByName("");
       expect(await screen.findByRole("button", { name: "Play forest at dawn.wav" })).toBeTruthy();
     });
 
@@ -424,7 +424,7 @@ describe("Audio page", () => {
       await filterByName("pod");
       fireEvent.click(row);
       await screen.findByRole("heading", { name: "Podcasts" });
-      expect(screen.queryByRole("list", { name: "Active view and filters" })).toBeNull();
+      expect(screen.getByRole("button", { name: "View & Filter" })).toBeTruthy();
       await openViewOptions();
       const box = screen.getByRole("textbox", { name: "Filter by file name" });
       expect((box as HTMLInputElement).value).toBe("");

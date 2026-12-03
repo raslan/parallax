@@ -9,8 +9,13 @@ import {
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Calendar } from "@/components/ui/calendar";
-import { clauseText } from "@/lib/clauseText";
-import { isAbsoluteDate, parseIsoDate, toIsoDate, type DateValue } from "@/lib/dateValue";
+import {
+  formatDateValue,
+  isAbsoluteDate,
+  parseIsoDate,
+  toIsoDate,
+  type DateValue,
+} from "@/lib/dateValue";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
@@ -33,6 +38,21 @@ const CATEGORY_LABEL: Record<string, string> = {
   numeric: "File Properties",
   label: "Detection Labels",
   search: "Search",
+};
+
+const OPERATOR_LABEL: Record<Operator, string> = {
+  gt: ">",
+  lt: "<",
+  gte: "≥",
+  lte: "≤",
+  eq: "=",
+  neq: "≠",
+  contains: "contains",
+  not_contains: "doesn't contain",
+  fuzzy_contains: "~contains",
+  starts_with: "starts with",
+  ends_with: "ends with",
+  regex: "regex",
 };
 
 // Word phrasing for the expanded editor, so operator + value read as one
@@ -356,6 +376,18 @@ function ValueEditor<T>({
   );
 }
 
+function formatValue<T>(field: FieldDef<T>, operator: Operator, value: unknown): string {
+  if (field.valueType === "number") return String(value);
+  if (field.valueType === "percent") return `${value}%`;
+  if (field.valueType === "date_offset") return formatDateValue(value as DateValue);
+  if (field.valueType === "select") {
+    return field.options?.find((o) => o.value === value)?.label ?? String(value);
+  }
+  if (field.valueType === "boolean") return "";
+  const v = value as { text: string; threshold?: number };
+  return operator === "fuzzy_contains" ? `"${v.text}" ~${v.threshold ?? 40}%` : `"${v.text}"`;
+}
+
 function ExpandedClause<T>({
   field,
   clause,
@@ -506,7 +538,6 @@ export function QueryBuilder<T>({
         const field = fieldsByKey[clause.fieldKey];
         if (!field) return null;
         const isExpanded = expandedId === clause.id;
-        const text = clauseText(field, clause.operator, clause.value);
         return (
           // Wraps, so the joiner drops under a clause that fills a narrow row.
           <div key={clause.id} className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
@@ -527,10 +558,10 @@ export function QueryBuilder<T>({
                 {field.valueType !== "boolean" && (
                   <>
                     <span className="border-l px-3 py-2 text-muted-foreground">
-                      {text.operator}
+                      {OPERATOR_LABEL[clause.operator]}
                     </span>
                     <span className="min-w-0 border-l px-3 py-2 font-mono wrap-anywhere">
-                      {text.value}
+                      {formatValue(field, clause.operator, clause.value)}
                     </span>
                   </>
                 )}

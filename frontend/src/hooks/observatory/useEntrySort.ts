@@ -1,13 +1,13 @@
 import { useCallback, useState } from "react";
-import { DEFAULT_SORT, SORT_OPTIONS, defaultSortDir } from "@/lib/observatorySort";
+import { SORT_OPTIONS, defaultSortDir } from "@/lib/observatorySort";
 import type { ObsSort, ObsSortDir } from "@/types/observatory";
 
 const STORAGE_KEY = "parallax-observatory-sort";
 
 type EntrySort = { sort: ObsSort; dir: ObsSortDir };
 
-/** Nothing saved yet. */
-const DEFAULT: EntrySort = { sort: DEFAULT_SORT, dir: defaultSortDir(DEFAULT_SORT) };
+/** Nothing saved yet: the newest additions first. */
+const DEFAULT: EntrySort = { sort: "added", dir: "desc" };
 
 const isSort = (v: unknown): v is ObsSort => SORT_OPTIONS.some((o) => o.value === v);
 const isDir = (v: unknown): v is ObsSortDir => v === "asc" || v === "desc";

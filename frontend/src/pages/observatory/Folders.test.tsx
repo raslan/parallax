@@ -209,7 +209,7 @@ describe("Folders page", () => {
     expect(screen.getByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
     await filterByName("no such file");
     expect(await screen.findByText("Nothing matches")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remove Name: no such file" }));
+    await filterByName("");
     expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
   });
 
@@ -230,7 +230,7 @@ describe("Folders page", () => {
     await filterByName("japan");
     fireEvent.click(screen.getByRole("button", { name: /^Japan 2023/ }));
     await screen.findByRole("heading", { name: "Japan 2023" });
-    expect(screen.queryByRole("list", { name: "Active view and filters" })).toBeNull();
+    expect(screen.getByRole("button", { name: "View & Filter" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
     await openViewOptions();
     expect(

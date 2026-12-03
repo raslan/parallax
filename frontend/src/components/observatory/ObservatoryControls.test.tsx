@@ -261,13 +261,12 @@ describe("naming a file on a phone", () => {
   });
 });
 
-describe("what is active shows on the page", () => {
-  const chips = () => screen.queryByRole("list", { name: "Active view and filters" });
+describe("the badge", () => {
   const button = () => screen.getByRole("button", { name: /^View & Filter/ });
   // The badge is the button's one hidden span: its name is already in the accessible name.
   const badge = () => button().querySelector("span[aria-hidden]")?.textContent ?? null;
 
-  it("has no badge and no chips to begin with, nor for the tile size and layout", async () => {
+  it("is not there to begin with, nor for the tile size, layout and sort", async () => {
     render(<Page />);
     fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
     const sheet = await openViewOptions();
@@ -278,44 +277,28 @@ describe("what is active shows on the page", () => {
         { name: "All" },
       ),
     );
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Descending/ }));
     closeViewOptions();
-    expect(chips()).toBeNull();
     expect(button().getAttribute("aria-label")).toBe("View & Filter");
     expect(badge()).toBeNull();
   });
 
-  it("counts each on the badge and lists it as a chip that resets that one thing", async () => {
+  it("counts the name, the kind and each filter, and adds nothing else to the page", async () => {
     render(<Page />);
     const sheet = await openViewOptions();
     fireEvent.change(nameBox(), { target: { value: "night" } });
     fireEvent.click(within(sheet).getByRole("radio", { name: "Photos" }));
-    fireEvent.click(within(sheet).getByRole("button", { name: /^Descending/ }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Add filter" }));
     fireEvent.click(await screen.findByText("File size"));
     closeViewOptions();
 
-    expect(badge()).toBe("4");
-    expect(button().getAttribute("aria-label")).toBe("View & Filter, 4 active");
-    const names = () =>
-      within(chips()!)
-        .getAllByRole("button")
-        .map((b) => b.getAttribute("aria-label"));
-    expect(names()).toEqual([
-      "Remove Name: night",
-      "Remove Show: Photos",
-      "Remove Sort: Added to library, ascending",
-      "Remove File size > 50",
-    ]);
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove Show: Photos" }));
     expect(badge()).toBe("3");
-    fireEvent.click(screen.getByRole("button", { name: /^Remove Sort/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove File size > 50" }));
-    expect(names()).toEqual(["Remove Name: night"]);
-    fireEvent.click(screen.getByRole("button", { name: "Remove Name: night" }));
-    expect(chips()).toBeNull();
-    await openViewOptions();
-    expect((nameBox() as HTMLInputElement).value).toBe("");
+    expect(button().getAttribute("aria-label")).toBe("View & Filter, 3 active");
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Feed",
+      "View & Filter, 3 active",
+    ]);
   });
 
   it("Clear filters removes the conditions and leaves the name box alone", async () => {

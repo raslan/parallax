@@ -141,7 +141,7 @@ describe("Library landing", () => {
     expect(within(sheet).getByRole("combobox", { name: "Sort" })).toBeTruthy();
     closeViewOptions();
     expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove Show: Videos" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View & Filter, 1 active" })).toBeTruthy();
   });
 
   it("opens the viewer without leaving the page", async () => {
