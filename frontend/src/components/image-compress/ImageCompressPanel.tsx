@@ -216,6 +216,7 @@ export function ImageCompressPanel({
                       onValueChange={([v]) => onQualityChange(v ?? quality)}
                       aria-label="Quality"
                       data-testid="quality-slider"
+                      className="touch-target"
                     />
                     <div className="flex justify-between text-xs text-muted-foreground">
                       <span>1 smallest</span>
@@ -240,7 +241,12 @@ export function ImageCompressPanel({
 
                 <div className="space-y-2 px-4 py-4">
                   <div className="flex items-center gap-3">
-                    <Switch id={stripId} checked={strip} onCheckedChange={onStripChange} />
+                    <Switch
+                      id={stripId}
+                      checked={strip}
+                      onCheckedChange={onStripChange}
+                      className="touch-target"
+                    />
                     <label htmlFor={stripId} className="cursor-pointer select-none text-sm">
                       Strip metadata
                     </label>

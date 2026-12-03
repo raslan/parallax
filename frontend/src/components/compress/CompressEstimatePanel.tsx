@@ -310,6 +310,7 @@ export function CompressEstimatePanel({
                     value={[crf]}
                     onValueChange={([v]) => onCrfChange(v ?? crf)}
                     data-testid="crf-slider"
+                    className="touch-target"
                   />
                   <div className="flex justify-between text-xs text-muted-foreground">
                     <span>{crfRange.min} — lossless</span>

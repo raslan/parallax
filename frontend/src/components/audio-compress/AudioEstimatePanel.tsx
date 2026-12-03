@@ -4,6 +4,7 @@ import type { Library } from "@/types/library";
 import type { AudioCodec } from "@/types/audio";
 import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
 import { Slider } from "@/components/ui/slider";
+import { RadioToggle } from "@/components/RadioToggle";
 import {
   Sheet,
   SheetDescription,
@@ -138,31 +139,7 @@ export function AudioEstimatePanel({
                   </p>
                   <p className="mt-0.5 text-2xs text-muted-foreground/60">Output audio format</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {codecs.map((c) => {
-                    const active = c.id === codec;
-                    return (
-                      <button
-                        key={c.id}
-                        onClick={() => onCodecChange(c.id)}
-                        className={cn(
-                          "flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
-                          active
-                            ? "border-primary/60 bg-primary/10 text-foreground"
-                            : "border-border bg-background text-muted-foreground hover:border-border/80 hover:text-foreground",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "h-3.5 w-3.5 shrink-0 rounded-full border-2 transition-colors",
-                            active ? "border-primary bg-primary" : "border-muted-foreground/40",
-                          )}
-                        />
-                        <span className="font-medium">{c.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <RadioToggle value={codec} onChange={onCodecChange} options={codecs} />
               </div>
 
               {/* Bitrate */}
@@ -192,6 +169,7 @@ export function AudioEstimatePanel({
                     onBitrateChange(v ?? selectedCodec?.bitrate_default ?? bitrate)
                   }
                   data-testid="bitrate-slider"
+                  className="touch-target"
                 />
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>{selectedCodec?.bitrate_min ?? 32}k</span>

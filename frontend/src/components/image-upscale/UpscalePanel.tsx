@@ -234,7 +234,12 @@ export function UpscalePanel({
 
               <div className="space-y-2 px-4 py-4">
                 <div className="flex items-center gap-3">
-                  <Switch id={cpuId} checked={forceCpu} onCheckedChange={onForceCpuChange} />
+                  <Switch
+                    id={cpuId}
+                    checked={forceCpu}
+                    onCheckedChange={onForceCpuChange}
+                    className="touch-target"
+                  />
                   <label htmlFor={cpuId} className="cursor-pointer select-none text-sm">
                     Use CPU only
                   </label>
