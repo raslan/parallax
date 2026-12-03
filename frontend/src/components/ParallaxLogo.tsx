@@ -4,7 +4,7 @@ export function ParallaxLogo({ className }: { className?: string }) {
       <text
         x="1"
         y="16"
-        fontFamily="monospace"
+        className="font-mono"
         fontSize="15"
         fontWeight="700"
         fill="var(--px-accent)"

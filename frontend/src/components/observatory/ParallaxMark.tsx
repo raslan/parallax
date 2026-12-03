@@ -22,7 +22,7 @@ export function ParallaxMark({
         x="0"
         y="22"
         textAnchor="middle"
-        fontFamily="monospace"
+        className="font-mono"
         fontSize="62"
         fontWeight="700"
         fill="var(--px-accent)"
