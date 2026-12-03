@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Film, Wrench, X, Loader2, SearchX } from "lucide-react";
+import { Film, Wrench, Loader2, SearchX } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
@@ -26,15 +26,20 @@ import { useGridSize } from "@/hooks/useGridSize";
 import { ToolboxFixChips, type FixKey, type FixValues } from "@/components/toolbox/ToolboxFixChips";
 import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
 import { SelectionBar } from "@/components/SelectionBar";
+import { SelectAllNone } from "@/components/SelectAllNone";
+import { CompressProgress } from "@/components/compress/CompressProgress";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { ProgressBar } from "@/components/ProgressBar";
-import { RetryCpuButton } from "@/components/jobs/RetryCpuButton";
 import { canRetryCpu } from "@/lib/retryCpu";
-import { cn } from "@/lib/utils";
 import { PageTitle } from "@/components/PageTitle";
 
 type SortKey = "filename" | "codec" | "duration" | "size";
+
+const FIX_LABELS = {
+  done: "Fix complete",
+  failed: "Fix failed",
+  running: (file: string) => `Fixing: ${file}`,
+};
 
 const FIX_DEFAULTS: FixValues = {
   trimStart: 0,
@@ -274,48 +279,20 @@ export function Toolbox() {
 
       {/* Job progress */}
       {(isRunning || isDone) && jobId != null && (
-        <div
-          className={cn(
-            "rounded-lg border px-4 py-3 space-y-2 max-w-2xl",
-            isDone && jobStatus === "completed"
-              ? "border-green-500/30 bg-green-500/5"
-              : isDone
-                ? "border-red-500/30 bg-red-500/5"
-                : "border-primary/30 bg-primary/5",
-          )}
-        >
-          <div className="flex items-center gap-3">
-            {isRunning && <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />}
-            <span className="text-sm font-medium flex-1">
-              {jobStatus === "completed"
-                ? "Fix complete"
-                : jobStatus === "cancelled"
-                  ? "Cancelled"
-                  : jobStatus === "failed"
-                    ? "Fix failed"
-                    : jobCurrentFile
-                      ? `Fixing: ${jobCurrentFile}`
-                      : "Starting…"}
-            </span>
-            {isRunning && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={handleCancel}
-                className="h-7 px-2 text-muted-foreground"
-              >
-                <X className="h-3.5 w-3.5 mr-1" /> Cancel
-              </Button>
-            )}
-          </div>
-          <ProgressBar value={jobProgress} label="Job progress" />
-          {(jobError || startError) && (
-            <p className="text-xs text-red-400">{jobError || startError}</p>
-          )}
-          {isDone && canRetryCpu(job) && jobId != null && (
-            <RetryCpuButton jobId={jobId} onRetried={startJobPoll} />
-          )}
-        </div>
+        <CompressProgress
+          isRunning={isRunning}
+          isDone={isDone}
+          jobStatus={jobStatus}
+          jobProgress={jobProgress}
+          jobCurrentFile={jobCurrentFile}
+          jobError={jobError}
+          startError={startError}
+          onCancel={handleCancel}
+          labels={FIX_LABELS}
+          jobId={jobId}
+          canRetry={canRetryCpu(job)}
+          onRetried={startJobPoll}
+        />
       )}
 
       {loadingFiles && (
@@ -331,18 +308,7 @@ export function Toolbox() {
             <span className="text-sm text-muted-foreground">
               {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
             </span>
-            <button
-              onClick={selectAll}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              None
-            </button>
+            <SelectAllNone onAll={selectAll} onNone={selectNone} />
             <ToolbarSearch value={search} onChange={setSearch} />
             <div className="flex-1" />
 

@@ -79,7 +79,9 @@ export function CompressProgress({
         )}
       </div>
       <ProgressBar value={jobProgress} label="Job progress" />
-      {(jobError || startError) && <p className="text-xs text-red-400">{jobError || startError}</p>}
+      {(jobError || startError) && (
+        <p className="text-xs text-red-400 wrap-anywhere">{jobError || startError}</p>
+      )}
       {isDone && canRetry && jobId != null && onRetried && (
         <RetryCpuButton jobId={jobId} onRetried={onRetried} />
       )}

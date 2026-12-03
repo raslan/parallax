@@ -20,6 +20,7 @@ import { useGridSize } from "@/hooks/useGridSize";
 import { CompressEstimatePanel } from "@/components/compress/CompressEstimatePanel";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { SelectionBar } from "@/components/SelectionBar";
+import { SelectAllNone } from "@/components/SelectAllNone";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { Tip } from "@/components/Tip";
 import { Button } from "@/components/ui/button";
@@ -520,18 +521,7 @@ export function Compress() {
               {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
               <span className="hidden text-muted-foreground/50 md:inline"> · drag to select</span>
             </span>
-            <button
-              onClick={selectAll}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              None
-            </button>
+            <SelectAllNone onAll={selectAll} onNone={selectNone} />
             <ToolbarSearch value={search} onChange={setSearch} />
             <div className="flex-1" />
             <ViewToggle value={viewMode} onChange={setViewMode} />

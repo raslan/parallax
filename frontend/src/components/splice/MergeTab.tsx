@@ -30,6 +30,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { RetryCpuButton } from "@/components/jobs/RetryCpuButton";
+import { SelectAllNone } from "@/components/SelectAllNone";
 import { canRetryCpu } from "@/lib/retryCpu";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection } from "@/hooks/useSelection";
@@ -377,18 +378,7 @@ export function MergeTab() {
             <span className="text-sm text-muted-foreground">
               {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
             </span>
-            <button
-              onClick={selectAll}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              None
-            </button>
+            <SelectAllNone onAll={selectAll} onNone={selectNone} />
             <ToolbarSearch value={search} onChange={setSearch} />
             <div className="flex-1" />
 

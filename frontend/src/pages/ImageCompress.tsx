@@ -23,6 +23,7 @@ import { GridSizeControl } from "@/components/GridSizeControl";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { SelectionBar } from "@/components/SelectionBar";
+import { SelectAllNone } from "@/components/SelectAllNone";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { Tip } from "@/components/Tip";
 import { PageGrid } from "@/components/PageGrid";
@@ -529,18 +530,7 @@ export function ImageCompress() {
               {sorted.length} image{sorted.length !== 1 ? "s" : ""}
               <span className="hidden text-muted-foreground/50 md:inline"> · drag to select</span>
             </span>
-            <button
-              onClick={() => selectAll(sorted.map((f) => f.id))}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              None
-            </button>
+            <SelectAllNone onAll={() => selectAll(sorted.map((f) => f.id))} onNone={selectNone} />
             <ToolbarSearch value={search} onChange={setSearch} placeholder="Search images…" />
             <div className="flex-1" />
             <ViewToggle value={viewMode} onChange={setViewMode} />
@@ -670,36 +660,34 @@ export function ImageCompress() {
                           />
                         }
                         columns={
-                          // Under the name no header says which size is which.
-                          (ratio !== null && "max-md:before:content-['→_']",
-                          (
-                            <>
-                              <span className="text-xs text-muted-foreground/60 shrink-0 w-24 text-right font-mono">
-                                {dimsLabel(f)}
-                              </span>
-                              <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
-                                {formatSize(f.size)}
-                              </span>
-                              <span
-                                className={cn(
-                                  "text-xs shrink-0 w-16 text-right font-mono",
-                                  ratio !== null && ratio > 1
-                                    ? "text-red-400"
-                                    : "text-muted-foreground/70",
-                                )}
-                              >
-                                {ratio !== null ? formatSize(Math.round(f.size * ratio)) : ""}
-                              </span>
-                              <span
-                                className={cn(
-                                  "text-xs shrink-0 w-14 text-right font-semibold",
-                                  badge ? TONE_CLASS[badge.tone] : "",
-                                )}
-                              >
-                                {badge?.text ?? ""}
-                              </span>
-                            </>
-                          ))
+                          <>
+                            <span className="text-xs text-muted-foreground/60 shrink-0 w-24 text-right font-mono">
+                              {dimsLabel(f)}
+                            </span>
+                            <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
+                              {formatSize(f.size)}
+                            </span>
+                            <span
+                              className={cn(
+                                "text-xs shrink-0 w-16 text-right font-mono",
+                                // Under the name no header says which size is which.
+                                ratio !== null && "max-md:before:content-['→_']",
+                                ratio !== null && ratio > 1
+                                  ? "text-red-400"
+                                  : "text-muted-foreground/70",
+                              )}
+                            >
+                              {ratio !== null ? formatSize(Math.round(f.size * ratio)) : ""}
+                            </span>
+                            <span
+                              className={cn(
+                                "text-xs shrink-0 w-14 text-right font-semibold",
+                                badge ? TONE_CLASS[badge.tone] : "",
+                              )}
+                            >
+                              {badge?.text ?? ""}
+                            </span>
+                          </>
                         }
                       />
                     );
