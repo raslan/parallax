@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { ArrowLeft, FolderOpen, MoreHorizontal, Music } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ObButton } from "@/components/observatory/ObButton";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
@@ -28,7 +28,9 @@ import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
+import { OB_ICON_CONTROL } from "@/lib/observatoryControls";
 import { countParts } from "@/lib/observatoryCounts";
+import { cn } from "@/lib/utils";
 import { audioFields } from "@/lib/observatoryFields";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
@@ -258,7 +260,10 @@ export function Audio() {
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Folder options"
-              className="touch-target flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                OB_ICON_CONTROL,
+                "flex items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+              )}
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
@@ -350,27 +355,21 @@ export function Audio() {
       ) : v.openFavoriteGroup ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="pointer-coarse:h-11"
-              onClick={() => v.setFavoritesIn(null)}
-            >
+            <ObButton variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
               All favorite folders
-            </Button>
+            </ObButton>
             <h2 className="min-w-0 truncate text-sm font-medium">
               {folderLabel(v.openFavoriteGroup.relPath, favoriteFolders)}
             </h2>
-            <Button
+            <ObButton
               variant="outline"
               size="sm"
-              className="pointer-coarse:h-11"
               onClick={() => goToFolder(v.openFavoriteGroup!.relPath)}
             >
               <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
               Open folder
-            </Button>
+            </ObButton>
           </div>
           <AudioList
             subfolders={NO_FOLDERS}

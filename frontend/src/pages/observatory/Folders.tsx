@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { ArrowLeft, FolderOpen } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ObButton } from "@/components/observatory/ObButton";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
 import { ScanBar } from "@/components/observatory/ScanBar";
 import { EmptyState } from "@/components/EmptyState";
@@ -291,27 +291,21 @@ export function Folders() {
       ) : v.openFavoriteGroup ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="pointer-coarse:h-11"
-              onClick={() => v.setFavoritesIn(null)}
-            >
+            <ObButton variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
               All favorite folders
-            </Button>
+            </ObButton>
             <h2 className="min-w-0 truncate text-sm font-medium">
               {folderLabel(v.openFavoriteGroup.relPath, favoriteFolders)}
             </h2>
-            <Button
+            <ObButton
               variant="outline"
               size="sm"
-              className="pointer-coarse:h-11"
               onClick={() => goToFolder(v.openFavoriteGroup!.relPath)}
             >
               <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
               Open folder
-            </Button>
+            </ObButton>
           </div>
           <JustifiedRows
             items={toRows(v.openFavoriteGroup.entries)}

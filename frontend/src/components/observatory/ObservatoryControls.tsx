@@ -1,6 +1,5 @@
 import { SlidersHorizontal } from "lucide-react";
 import { SortDirButton } from "@/components/SortDir";
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -8,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { OB_CONTROL, OB_ICON_CONTROL } from "@/lib/observatoryControls";
 import { GRID_SIZES, type GridSize } from "@/lib/observatoryGrid";
 import { SORT_OPTIONS } from "@/lib/observatorySort";
 import type {
@@ -17,6 +17,8 @@ import type {
   ObsSort,
   ObsSortDir,
 } from "@/types/observatory";
+import { cn } from "@/lib/utils";
+import { ObButton } from "./ObButton";
 import { PillSwitch } from "./PillSwitch";
 import { QuickSearch } from "./QuickSearch";
 
@@ -119,7 +121,7 @@ export function ObservatoryControls({
         {showSort && (
           <>
             <Select value={sort} onValueChange={(v) => onSort(v as ObsSort)}>
-              <SelectTrigger aria-label="Sort" className="h-8 w-auto gap-2 text-xs">
+              <SelectTrigger aria-label="Sort" className={cn(OB_CONTROL, "w-auto gap-2 text-xs")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -130,21 +132,20 @@ export function ObservatoryControls({
                 ))}
               </SelectContent>
             </Select>
-            <SortDirButton dir={sortDir} onToggle={onSortDir} />
+            <SortDirButton dir={sortDir} onToggle={onSortDir} className={OB_ICON_CONTROL} />
           </>
         )}
-        <Button
+        <ObButton
           type="button"
           variant="outline"
           size="sm"
           aria-label="Filters"
-          className="pointer-coarse:h-11"
           onClick={onOpenFilters}
         >
           <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
           Filters
           {filterCount > 0 && <span className="ml-1.5 text-primary">{filterCount}</span>}
-        </Button>
+        </ObButton>
       </div>
     </div>
   );

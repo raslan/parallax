@@ -1,10 +1,10 @@
 import { Link } from "react-router";
 import { Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { formatRelative, parseServerDate } from "@/lib/format";
 import { SETTINGS_PATH } from "@/lib/observatoryRoutes";
 import type { ObsRoot } from "@/types/observatory";
+import { ObButton } from "./ObButton";
 
 /**
  * How the folder scan is doing, as a quiet line plus a Rescan button. The warnings only add to
@@ -59,16 +59,16 @@ export function ScanStatus({
           <span />
         )}
         <div className="flex shrink-0 items-center gap-1">
-          <Button
+          <ObButton
             variant="ghost"
             size="sm"
-            className="h-7 gap-1.5 px-2 text-xs pointer-coarse:h-11"
+            className="gap-1.5"
             onClick={onRescan}
             disabled={busy}
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Rescan
-          </Button>
+          </ObButton>
         </div>
       </div>
       {lastScanStatus === "unavailable" && !scanning && (
@@ -85,9 +85,9 @@ export function ScanStatus({
           <TriangleAlert className="h-4 w-4" />
           <div className="flex items-center justify-between gap-3 max-md:flex-col max-md:items-start">
             <span>The folder changed. Remove this library and add the folder again to rescan.</span>
-            <Button asChild size="sm" variant="outline" className="shrink-0 pointer-coarse:h-11">
+            <ObButton asChild size="sm" variant="outline" className="shrink-0">
               <Link to={SETTINGS_PATH}>Manage libraries</Link>
-            </Button>
+            </ObButton>
           </div>
         </Alert>
       )}

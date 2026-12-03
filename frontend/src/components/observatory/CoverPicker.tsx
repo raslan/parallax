@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
+import { ObButton } from "./ObButton";
 import { Thumb } from "./Thumb";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
@@ -45,12 +45,12 @@ export function CoverPicker({
           <CoverGrid choices={choices} rootId={rootId} cover={cover} onPick={choose} />
         )}
         <div className="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={() => choose(null)}>
+          <ObButton type="button" variant="outline" onClick={() => choose(null)}>
             Auto
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+          </ObButton>
+          <ObButton type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
-          </Button>
+          </ObButton>
         </div>
       </FitDialogContent>
     </Dialog>
@@ -110,7 +110,7 @@ function CoverGrid({
         );
       })}
       {choices.length > shown && (
-        <Button
+        <ObButton
           type="button"
           variant="outline"
           className="col-span-full"
@@ -120,7 +120,7 @@ function CoverGrid({
           }}
         >
           Show more ({choices.length - shown} left)
-        </Button>
+        </ObButton>
       )}
     </div>
   );

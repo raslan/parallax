@@ -1,5 +1,7 @@
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { OB_HEIGHT } from "@/lib/observatoryControls";
+import { cn } from "@/lib/utils";
 
 /**
  * The quick file-name box in a page's control row: narrows the files being shown as you type.
@@ -33,7 +35,7 @@ export function QuickSearch({
             onChange("");
           }
         }}
-        className="h-8 w-44 pl-8 pr-7 text-xs sm:w-56"
+        className={cn(OB_HEIGHT, "w-44 pl-8 pr-7 text-xs sm:w-56")}
       />
       {value !== "" && (
         <button

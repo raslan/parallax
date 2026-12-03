@@ -7,6 +7,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { OB_CONTROL } from "@/lib/observatoryControls";
+import { cn } from "@/lib/utils";
 import type { ObsRoot } from "@/types/observatory";
 
 /**
@@ -31,7 +33,10 @@ export function LibrarySwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Switch library"
-        className="inline-flex min-h-9 max-w-56 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(
+          OB_CONTROL,
+          "inline-flex max-w-56 items-center gap-1.5 rounded-full border border-border text-xs text-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+        )}
       >
         <span className="truncate">{current?.name ?? "Library"}</span>
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />

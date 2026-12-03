@@ -1,9 +1,9 @@
 import { FitSheetContent } from "@/components/FitSheetContent";
 import { QueryBuilder } from "@/components/QueryBuilder";
-import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Clause, FieldDef } from "@/hooks/useQueryBuilder";
 import type { ObsEntry } from "@/types/observatory";
+import { ObButton } from "./ObButton";
 
 /** The filters of Library and Audio (each passes its own fields): a side sheet, or a bottom drawer on phones. */
 export function FilterSheet({
@@ -47,7 +47,7 @@ export function FilterSheet({
           />
         </div>
         {clauses.length > 0 && (
-          <Button
+          <ObButton
             type="button"
             variant="outline"
             size="sm"
@@ -55,7 +55,7 @@ export function FilterSheet({
             className="self-start"
           >
             Clear filters
-          </Button>
+          </ObButton>
         )}
       </FitSheetContent>
     </Sheet>

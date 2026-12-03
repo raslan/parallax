@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { OB_SEGMENT } from "@/lib/observatoryControls";
 import { cn } from "@/lib/utils";
 
 /**
@@ -59,7 +60,8 @@ export function PillSwitch<T extends string>({
           onClick={() => onChange(o.id)}
           onKeyDown={(e) => onKeyDown(e, i)}
           className={cn(
-            "min-h-8 px-3.5 pointer-coarse:min-h-11 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            OB_SEGMENT,
+            "transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             value === o.id ? "bg-primary/20 text-foreground" : "text-muted-foreground",
           )}
         >

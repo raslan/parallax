@@ -10,6 +10,7 @@ import { PillSwitch } from "@/components/observatory/PillSwitch";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OB_CONTROL } from "@/lib/observatoryControls";
 import { entryAspect, tintFor } from "@/lib/observatoryMedia";
 import { formatDuration } from "@/lib/format";
 import { folderHref } from "@/lib/observatoryRoutes";
@@ -91,7 +92,10 @@ function ShowAll({ count, onClick }: { count: number; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="rounded-(--ob-radius-pill) border border-border px-4 py-1.5 pointer-coarse:min-h-11 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        OB_CONTROL,
+        "rounded-(--ob-radius-pill) border border-border text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+      )}
     >
       Show all {count}
     </button>
@@ -272,7 +276,10 @@ export function SearchModal({
                         key={f.relPath}
                         to={folderHref(f.relPath, rootId)}
                         onClick={onClose}
-                        className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-(--ob-radius-pill) border border-border px-3 text-sm hover:bg-foreground/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+                        className={cn(
+                          OB_CONTROL,
+                          "inline-flex max-w-full items-center gap-2 rounded-(--ob-radius-pill) border border-border text-sm hover:bg-foreground/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                        )}
                       >
                         <Folder className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                         <span className="truncate">{f.alias ?? f.name}</span>

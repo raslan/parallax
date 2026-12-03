@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { FitDialogContent } from "@/components/FitDialogContent";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ObButton } from "./ObButton";
 
 const MAX = 120;
 
@@ -79,15 +79,15 @@ function AliasForm({
         </p>
       )}
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={() => onSave(null)}>
+        <ObButton type="button" variant="ghost" onClick={() => onSave(null)}>
           Use folder name
-        </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        </ObButton>
+        <ObButton type="button" variant="outline" onClick={onCancel}>
           Cancel
-        </Button>
-        <Button type="submit" disabled={tooLong}>
+        </ObButton>
+        <ObButton type="submit" disabled={tooLong}>
           Save
-        </Button>
+        </ObButton>
       </DialogFooter>
     </form>
   );

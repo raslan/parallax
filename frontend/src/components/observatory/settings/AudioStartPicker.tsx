@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Folder } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
+import { ObButton } from "@/components/observatory/ObButton";
 import { QueryError } from "@/components/QueryError";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLibraryActions } from "@/hooks/observatory/useLibraryActions";
@@ -29,26 +29,24 @@ export function AudioStartPicker({ library }: { library: ObsRoot }) {
           {library.audioStart ? `“${library.audioStart}”` : "the top of the library"}
         </p>
       </div>
-      <Button
+      <ObButton
         variant="outline"
         size="sm"
-        className="pointer-coarse:h-11"
         aria-label={`Choose where audio starts in ${library.name}`}
         onClick={() => setOpen(true)}
         disabled={pending}
       >
         Choose folder
-      </Button>
-      <Button
+      </ObButton>
+      <ObButton
         variant="ghost"
         size="sm"
-        className="pointer-coarse:h-11"
         aria-label={`Clear where audio starts in ${library.name}`}
         onClick={() => void setAudioStart(library.id, null).catch(noop)}
         disabled={pending || library.audioStart === null}
       >
         Clear
-      </Button>
+      </ObButton>
       {open && (
         <FolderChoice
           library={library}
@@ -127,12 +125,15 @@ function FolderChoice({
           </div>
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+          <ObButton variant="ghost" onClick={onCancel} disabled={busy}>
             Cancel
-          </Button>
-          <Button onClick={() => onChoose(path)} disabled={busy || view.isPending || view.isError}>
+          </ObButton>
+          <ObButton
+            onClick={() => onChoose(path)}
+            disabled={busy || view.isPending || view.isError}
+          >
             Use this folder
-          </Button>
+          </ObButton>
         </DialogFooter>
       </FitDialogContent>
     </Dialog>

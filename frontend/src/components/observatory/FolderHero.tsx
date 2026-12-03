@@ -7,7 +7,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { OB_ICON_CONTROL } from "@/lib/observatoryControls";
 import { countParts, plural } from "@/lib/observatoryCounts";
+import { cn } from "@/lib/utils";
 import { folderHref } from "@/lib/observatoryRoutes";
 import { coverStyle, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import type { ObsBreadcrumb, ObsFolder } from "@/types/observatory";
@@ -63,7 +65,10 @@ export function FolderHero({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Folder options"
-          className="touch-target absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-black/40 text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            OB_ICON_CONTROL,
+            "absolute right-3 top-3 flex items-center justify-center rounded-full bg-black/40 text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+          )}
         >
           <MoreHorizontal className="size-4" aria-hidden />
         </DropdownMenuTrigger>
