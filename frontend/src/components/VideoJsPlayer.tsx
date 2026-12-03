@@ -11,6 +11,7 @@ import { PlayOnLoad } from "./PlayOnLoad";
 import { cn } from "@/lib/utils";
 import { PlayerSeek, type SeekRequest } from "./PlayerSeek";
 import { PlayerTime } from "./PlayerTime";
+import { PlayerControls, type TapControls } from "./PlayerControls";
 
 /** Index of the track to show on load: the browser's language if a track matches, else the first. */
 function defaultTrackIndex(tracks: SubtitleTrack[]): number {
@@ -28,6 +29,7 @@ export default function VideoJsPlayer({
   onTime,
   compact,
   videoClassName,
+  tapControls,
 }: {
   streamUrl: string;
   /** Live HLS playlist for files whose audio the browser can't decode; replaces `streamUrl`. */
@@ -44,6 +46,8 @@ export default function VideoJsPlayer({
   compact?: boolean;
   /** Replaces the default height cap on the video (a Tailwind `[&_video]:max-h-*` class). */
   videoClassName?: string;
+  /** Opt in to follow and set the controls' visibility from outside (Observatory's touch viewer). */
+  tapControls?: TapControls;
 }) {
   const all = extraTracks?.length ? [...tracks, ...extraTracks] : tracks;
   const shown = extraTracks?.length ? tracks.length : defaultTrackIndex(tracks);
@@ -100,6 +104,7 @@ export default function VideoJsPlayer({
           <PlayOnLoad />
           <PlayerSeek request={seekRequest} />
           {onTime && <PlayerTime onTime={onTime} />}
+          {tapControls && <PlayerControls {...tapControls} />}
           {hlsUrl ? (
             <HlsVideo src={hlsUrl} playsInline>
               {trackEls}

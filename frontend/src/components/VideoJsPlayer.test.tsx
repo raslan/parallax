@@ -15,6 +15,7 @@ vi.mock("./VolumePersistence", () => ({ VolumePersistence: () => null }));
 vi.mock("./PlayOnLoad", () => ({ PlayOnLoad: () => null }));
 vi.mock("./PlayerSeek", () => ({ PlayerSeek: () => null }));
 vi.mock("./PlayerTime", () => ({ PlayerTime: () => null }));
+vi.mock("./PlayerControls", () => ({ PlayerControls: () => <span data-testid="controls" /> }));
 
 import VideoJsPlayer from "./VideoJsPlayer";
 
@@ -31,6 +32,18 @@ afterEach(cleanup);
 
 const player = <VideoJsPlayer streamUrl="/v.mp4" tracks={[]} />;
 const flush = () => act(() => Promise.resolve());
+
+describe("VideoJsPlayer tap controls", () => {
+  it("leaves the player's controls to the player unless the caller asks to follow them", () => {
+    expect(render(player).queryByTestId("controls")).toBeNull();
+    cleanup();
+    const tapControls = { startHidden: true, request: null, onVisibleChange: () => {} };
+    const asked = render(
+      <VideoJsPlayer streamUrl="/v.mp4" tracks={[]} tapControls={tapControls} />,
+    );
+    expect(asked.queryByTestId("controls")).not.toBeNull();
+  });
+});
 
 describe("VideoJsPlayer teardown", () => {
   it("releases the media element when the player really leaves the page", async () => {
