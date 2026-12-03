@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Play } from "lucide-react";
 import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import { Thumb } from "./Thumb";
@@ -24,11 +25,21 @@ export function Filmstrip({
   const start = Math.max(0, Math.min(index - REACH, entries.length - size));
   const end = Math.min(entries.length, start + size);
   const shown = entries.slice(start, end);
+  const strip = useRef<HTMLDivElement>(null);
+  // A narrow screen shows only a few of the window: bring the current one into view.
+  useLayoutEffect(() => {
+    strip.current
+      ?.querySelector("[aria-current]")
+      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [index]);
   return (
     <div
+      ref={strip}
       role="group"
       aria-label="Filmstrip"
-      className="flex justify-center gap-1.5 overflow-hidden px-3 py-2"
+      // Below lg, centred by auto margins: `justify-center` would put the first thumbs of an
+      // overflowing strip where no scrolling reaches them.
+      className="flex justify-center gap-1.5 overflow-hidden px-3 py-2 max-lg:justify-start max-lg:[&>:first-child]:ml-auto max-lg:[&>:last-child]:mr-auto"
     >
       {shown.map((e, i) => {
         const at = start + i;

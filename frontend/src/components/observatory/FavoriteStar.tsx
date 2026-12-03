@@ -31,7 +31,7 @@ export function FavoriteStar({
       }}
       onKeyDown={(e) => e.stopPropagation()}
       className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-full transition-opacity focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+        "touch-target flex size-7 shrink-0 items-center justify-center rounded-full transition-opacity focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         reveal &&
           !favorite &&
           "opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100",

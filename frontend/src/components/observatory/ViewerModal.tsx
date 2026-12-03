@@ -58,8 +58,12 @@ function findTile(relPath: string): HTMLElement | null {
   return found;
 }
 
-/** A video's tallest size inside the viewer: the viewport less its title bar, counter and filmstrip. */
-const VIDEO_FIT = "[&_video]:max-h-[calc(100dvh-15rem)]";
+/**
+ * A video's tallest size inside the viewer: the viewport less its title bar, counter and filmstrip,
+ * with room to spare. A phone on its side has no height to spare, so it reserves only those.
+ */
+const VIDEO_FIT =
+  "[&_video]:max-h-[calc(100dvh-15rem)] max-md:landscape:[&_video]:max-h-[calc(100dvh-10rem-env(safe-area-inset-bottom))]";
 
 function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId: number }) {
   // `useVideoSource` wants stable functions: these close over the root and change only with it.
@@ -286,7 +290,7 @@ function ViewerBody({
   }, [close, go, index]);
 
   const arrow =
-    "absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-opacity hover:bg-black/70 disabled:opacity-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring touch:opacity-100";
+    "touch-target absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-opacity hover:bg-black/70 disabled:opacity-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring touch:opacity-100";
 
   return (
     <div
@@ -295,7 +299,7 @@ function ViewerBody({
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 outline-hidden"
+      className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 px-safe-0 outline-hidden"
       onClick={onBackdropClick}
       onMouseDown={(e) => {
         press.current = { x: e.clientX, y: e.clientY };
@@ -325,7 +329,10 @@ function ViewerBody({
         }
       }}
     >
-      <div data-ob-chrome className="flex shrink-0 items-center justify-between gap-4 px-4 py-3">
+      <div
+        data-ob-chrome
+        className="flex shrink-0 items-center justify-between gap-4 px-4 pb-3 pt-safe-3"
+      >
         <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
           {entry.name}
         </p>
@@ -343,7 +350,7 @@ function ViewerBody({
             type="button"
             onClick={close}
             aria-label="Close viewer"
-            className="text-white/70 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="touch-target text-white/70 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-5 w-5" />
           </button>
@@ -405,7 +412,7 @@ function ViewerBody({
         </button>
       </div>
 
-      <div data-ob-chrome className="shrink-0">
+      <div data-ob-chrome className="shrink-0 pb-safe-0">
         <p className="text-center text-xs text-white/70">
           {index + 1} of {entries.length}
         </p>
