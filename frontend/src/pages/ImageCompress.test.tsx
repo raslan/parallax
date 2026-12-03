@@ -392,10 +392,19 @@ describe("ImageCompress", () => {
   });
 
   describe("Live Photos", () => {
+    // The desktop bar holds the prompt itself.
     beforeEach(() => {
+      vi.stubGlobal("matchMedia", () => ({
+        matches: true,
+        addEventListener() {},
+        removeEventListener() {},
+      }));
       vi.mocked(imageApi.liveClips).mockResolvedValue({
         clips: { 1: { clip_name: "a.mov", clip_size: 10, shared: false } },
       });
+    });
+    afterEach(() => {
+      vi.stubGlobal("matchMedia", undefined);
     });
 
     it("shows the prompt only when a selected image is a Live Photo", async () => {
@@ -597,6 +606,50 @@ describe("ImageCompress", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
       await waitFor(() => expect(imageCompressApi.start).toHaveBeenCalledTimes(1));
       expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+  });
+
+  describe("Live Photos on a phone", () => {
+    beforeEach(() => {
+      vi.mocked(imageApi.liveClips).mockResolvedValue({
+        clips: { 1: { clip_name: "a.mov", clip_size: 10, shared: false } },
+      });
+    });
+
+    const trigger = () => screen.findByRole("button", { name: /1 Live Photo.*Choose/ });
+
+    it("shows the current choice in the bar and keeps the prompt in a sheet", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      const open = await trigger();
+      expect(open.textContent).toContain("Keep the clip");
+      expect(screen.queryByRole("group", { name: "Live Photos" })).toBeNull();
+
+      fireEvent.click(open);
+      const sheet = await screen.findByRole("dialog", { name: "Live Photos" });
+      expect(within(sheet).getByRole("group", { name: "Live Photos" })).toBeDefined();
+      fireEvent.click(within(sheet).getByRole("button", { name: /Skip Live Photos/ }));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect((await trigger()).textContent).toContain("Skip Live Photos");
+
+      await clickCompress();
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ live_photos: "skip" }),
+        ),
+      );
+    });
+
+    it("says in the bar that it switched the choice itself", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await trigger();
+      openSettings();
+      fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect((await trigger()).textContent).toContain("Switched to Skip Live Photos");
     });
   });
 

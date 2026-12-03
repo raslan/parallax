@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
 
 /**
- * The bar that opens a page's settings sheet: the current choice at a glance. Goes inside
+ * The bar that opens a sheet of settings: the current choice at a glance. Goes inside
  * `<SheetTrigger asChild>`, which passes it the ref and the handlers.
  */
 export function SettingsSheetTrigger({

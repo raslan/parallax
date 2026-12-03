@@ -29,7 +29,8 @@ import { Tip } from "@/components/Tip";
 import { PageGrid } from "@/components/PageGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
-import { LivePhotoPrompt } from "@/components/image-compress/LivePhotoPrompt";
+import { LivePhotoPrompt, LivePhotoSheet } from "@/components/image-compress/LivePhotoPrompt";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import {
   ColHeader,
   FileGridCard,
@@ -110,6 +111,8 @@ function spread(ids: number[], count: number): number[] {
 export function ImageCompress() {
   const qc = useQueryClient();
   const confirm = useConfirm();
+  // The prompt sits in the selection bar on desktop; a phone's bar opens it in a sheet.
+  const LiveChoice = useIsDesktop() ? LivePhotoPrompt : LivePhotoSheet;
   const [libraryId, setLibraryId] = useState<number | null>(null);
   const [format, setFormat] = useState<ImageCompressFormat>("same");
   const [quality, setQuality] = useState(80);
@@ -740,7 +743,7 @@ export function ImageCompress() {
               </span>
             )}
             {livePhotos.length > 0 && (
-              <LivePhotoPrompt
+              <LiveChoice
                 count={livePhotos.length}
                 value={liveChoice}
                 onChange={changeLivePref}
