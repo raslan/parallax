@@ -95,8 +95,8 @@ export function LivePhotoPrompt({
 export function LivePhotoSheet(props: ComponentProps<typeof LivePhotoPrompt>) {
   const { count, value, fellBack } = props;
   return (
-    // A box of its own, so the trigger takes the width of its text in a one line bar.
-    <div>
+    // Fills its line, so the trigger ends where the bar's other rows do.
+    <div className="grow">
       <Sheet>
         <SheetTrigger asChild>
           <SettingsSheetTrigger

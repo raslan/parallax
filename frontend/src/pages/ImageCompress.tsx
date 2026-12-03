@@ -708,34 +708,37 @@ export function ImageCompress() {
         onClear={selectNone}
         summary={
           <>
-            {haveSelEstimate && (
-              <span className="flex items-center gap-2 text-sm">
-                <SelectionResultLead />
-                <span className="tabular-nums">{formatSize(selSavings.sizeOut)}</span>
-                <Tip
-                  label={`Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
-                >
-                  <Badge
-                    variant="secondary"
-                    className={cn(
-                      "font-mono text-xs",
-                      selPct > 0 && "text-green-400 bg-green-400/10",
-                      selPct < 0 && "text-red-400 bg-red-400/10",
-                    )}
+            {/* One item of the bar, so the spinner never takes a line away from its figures. */}
+            <span className="flex items-center gap-3 empty:hidden">
+              {haveSelEstimate && (
+                <span className="flex items-center gap-2 text-sm">
+                  <SelectionResultLead />
+                  <span className="tabular-nums">{formatSize(selSavings.sizeOut)}</span>
+                  <Tip
+                    label={`Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
                   >
-                    <TrendingDown className="h-3 w-3 mr-1" />
-                    {selPct > 0 ? `-${selPct}%` : selPct < 0 ? `+${Math.abs(selPct)}%` : "0%"}
-                  </Badge>
-                </Tip>
-              </span>
-            )}
-            {(estimating || pending) && (
-              <Loader2
-                data-testid="estimate-spinner"
-                className="h-3.5 w-3.5 animate-spin text-muted-foreground"
-                aria-hidden
-              />
-            )}
+                    <Badge
+                      variant="secondary"
+                      className={cn(
+                        "font-mono text-xs",
+                        selPct > 0 && "text-green-400 bg-green-400/10",
+                        selPct < 0 && "text-red-400 bg-red-400/10",
+                      )}
+                    >
+                      <TrendingDown className="h-3 w-3 mr-1" />
+                      {selPct > 0 ? `-${selPct}%` : selPct < 0 ? `+${Math.abs(selPct)}%` : "0%"}
+                    </Badge>
+                  </Tip>
+                </span>
+              )}
+              {(estimating || pending) && (
+                <Loader2
+                  data-testid="estimate-spinner"
+                  className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                  aria-hidden
+                />
+              )}
+            </span>
             {convertedCount > 0 && (
               <span className="text-xs text-muted-foreground">
                 {convertedCount} of the selected images will be saved as {targetLabel}

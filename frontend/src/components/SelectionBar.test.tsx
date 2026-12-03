@@ -69,9 +69,15 @@ describe("SelectionBar", () => {
     expect(follows(status, clear)).toBe(true);
     expect(follows(clear, run)).toBe(true);
     expect(clear.parentElement).toBe(status.parentElement);
-    expect(run.parentElement?.classList).toContain("basis-full");
-    expect(estimate.parentElement).toBe(run.parentElement);
-    expect(run.parentElement).not.toBe(status.parentElement);
+    // Below them the summary starts the row and the actions end it, each in a box of its own,
+    // so they keep to the count's left edge and Clear's right edge however they wrap.
+    const summaryBox = estimate.parentElement;
+    const actions = run.parentElement;
+    expect(summaryBox).not.toBe(actions);
+    expect(actions?.parentElement).toBe(summaryBox?.parentElement);
+    expect(actions?.parentElement?.classList).toContain("basis-full");
+    expect(actions?.parentElement).not.toBe(status.parentElement);
+    expect(follows(estimate, run)).toBe(true);
     clear.click();
     expect(onClear).toHaveBeenCalledOnce();
   });

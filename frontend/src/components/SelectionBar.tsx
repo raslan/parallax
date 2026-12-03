@@ -62,7 +62,7 @@ export function SelectionBar({
   if (count === 0) return null;
   const status = (
     <span
-      className={cn("text-sm font-medium tabular-nums", !isDesktop && "grow sm:shrink-0")}
+      className={cn("text-sm font-medium tabular-nums", !isDesktop && "grow sm:shrink-0 sm:grow-0")}
       role="status"
     >
       {count} selected{bytes ? ` · ${formatSize(bytes)}` : ""}
@@ -101,8 +101,9 @@ export function SelectionBar({
         !isDesktop && "sm:flex-nowrap",
       )}
     >
-      {/* On a narrow phone the count and Clear take the first row and the actions the next; a
-          wide one (on its side) has a single row, and the actions wrap among themselves. */}
+      {/* On a narrow phone the count and Clear take the first row, and under them the summary
+          starts on the count's edge and the actions end on Clear's. A wide one (on its side) puts
+          the two between count and Clear. Actions that get a line to themselves fill it. */}
       {isDesktop ? (
         <>
           {status}
@@ -114,9 +115,16 @@ export function SelectionBar({
         <>
           {status}
           {clear}
-          <div className="flex basis-full flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:min-w-0 sm:basis-auto">
-            {summary}
-            {children}
+          <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-2 sm:min-w-0 sm:grow sm:basis-0">
+            {summary && (
+              // Takes the row's spare width, so actions beside it stay their own size.
+              <div className="flex min-w-0 grow-[999] flex-wrap items-center gap-x-3 gap-y-1.5 empty:hidden sm:basis-0">
+                {summary}
+              </div>
+            )}
+            <div className="ml-auto flex flex-wrap justify-end gap-x-3 gap-y-2 *:grow max-sm:grow">
+              {children}
+            </div>
           </div>
         </>
       )}
