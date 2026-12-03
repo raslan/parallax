@@ -147,7 +147,7 @@ export function AudioToolboxFixChips({
           >
             <Popover>
               <PopoverTrigger asChild>
-                <button className="flex items-center gap-2 px-3 py-1.5 hover:bg-primary/5 transition-colors">
+                <button className="flex items-center gap-2 px-3 py-1.5 hover:bg-primary/5 transition-colors pointer-coarse:min-h-11">
                   <span className="font-medium">{FIX_LABEL[key]}</span>
                   {summary && (
                     <span className="font-mono text-xs text-muted-foreground">{summary}</span>
@@ -163,7 +163,7 @@ export function AudioToolboxFixChips({
               type="button"
               onClick={() => onRemove(key)}
               title={`Remove ${FIX_LABEL[key]}`}
-              className="flex w-8 items-center justify-center border-l border-primary/40 text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
+              className="flex w-8 items-center justify-center border-l border-primary/40 text-muted-foreground hover:bg-destructive/20 hover:text-destructive pointer-coarse:w-11"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -174,18 +174,21 @@ export function AudioToolboxFixChips({
       {inactive.length > 0 && (
         <Popover>
           <PopoverTrigger asChild>
-            <button className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground hover:border-solid hover:text-foreground transition-colors">
+            <button className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground hover:border-solid hover:text-foreground transition-colors pointer-coarse:min-h-11">
               <Plus className="h-3.5 w-3.5" />
               Add fix
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-56 p-1">
+          <PopoverContent
+            align="start"
+            className="w-56 p-1 max-h-(--radix-popover-content-available-height) overflow-y-auto"
+          >
             {inactive.map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => onAdd(key)}
-                className="flex w-full items-center rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent"
+                className="flex w-full items-center rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent pointer-coarse:min-h-11"
               >
                 {FIX_LABEL[key]}
               </button>
