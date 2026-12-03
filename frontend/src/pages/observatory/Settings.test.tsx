@@ -65,10 +65,12 @@ describe("Observatory settings", () => {
     expect(localStorage.getItem("parallax-observatory-root")).toBe("2");
   });
 
-  it("has no Rescan of its own: the header's is the only one", async () => {
+  it("Rescan starts a scan of that library", async () => {
+    const scan = vi.spyOn(observatoryApi, "scan");
     renderSettings();
     await waitForList();
-    expect(screen.queryByRole("button", { name: /Rescan/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Rescan Podcasts/ }));
+    await waitFor(() => expect(scan).toHaveBeenCalledWith(2));
   });
 
   it("Refresh data asks first, then re-reads that library's files and says so", async () => {

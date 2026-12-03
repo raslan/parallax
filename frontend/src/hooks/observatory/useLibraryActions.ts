@@ -74,9 +74,24 @@ export function useLibraryActions() {
     ...reported,
     onSuccess: refresh,
   });
-  const refreshData = useMutation({
+  const rescan = useMutation({
     ...reported,
     // "Already running" is not a failure: say so and let the poll show it.
+    mutationFn: async (id: number) => {
+      try {
+        return await observatoryApi.scan(id);
+      } catch (e) {
+        if (errorCode(e) === "scan_active") return null;
+        throw e;
+      }
+    },
+    onSuccess: async (started) => {
+      if (!started) toast.info("A scan is already running");
+      await qc.invalidateQueries({ queryKey: qk.observatory.roots() });
+    },
+  });
+  const refreshData = useMutation({
+    ...reported,
     mutationFn: async (id: number) => {
       try {
         return await observatoryApi.refresh(id);
@@ -100,6 +115,7 @@ export function useLibraryActions() {
     removeAll: removeAll.mutateAsync,
     deleteForGood: deleteForGood.mutateAsync,
     setAudioStart: (id: number, folder: string | null) => setAudioStart.mutateAsync({ id, folder }),
+    rescan: rescan.mutateAsync,
     refreshData: refreshData.mutateAsync,
     clearCache: clearCache.mutateAsync,
     /** Any change in flight (the buttons wait on it). */
@@ -110,6 +126,7 @@ export function useLibraryActions() {
       restore.isPending ||
       deleteForGood.isPending ||
       setAudioStart.isPending ||
+      rescan.isPending ||
       refreshData.isPending ||
       clearCache.isPending,
     /** The last failed add, for the picker to show. */
