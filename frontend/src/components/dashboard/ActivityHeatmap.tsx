@@ -17,14 +17,16 @@ export function ActivityHeatmap({ cells }: { cells: readonly HeatCell[] }) {
       <div
         role="img"
         aria-label={`${total} jobs over the last ${Math.round(cells.length / 7)} weeks`}
-        className="grid grid-flow-col gap-[3px] overflow-x-auto pb-1"
-        style={{ gridTemplateRows: "repeat(7, 12px)", gridAutoColumns: "12px" }}
+        // 12px squares that shrink together where the panel is narrower than the half year,
+        // so the latest weeks are never off to the side.
+        className="grid grid-flow-col gap-[3px] pb-1"
+        style={{ gridTemplateRows: "repeat(7, auto)", gridAutoColumns: "minmax(0, 12px)" }}
       >
         {cells.map((c) => (
           <span
             key={c.date}
             title={`${c.date}: ${c.jobs} job${c.jobs === 1 ? "" : "s"}`}
-            className="rounded-[3px]"
+            className="aspect-square w-full rounded-[3px]"
             style={{ gridColumn: c.col + 1, gridRow: c.row + 1, background: cellColor(c.level) }}
           />
         ))}

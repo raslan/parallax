@@ -250,7 +250,7 @@ export function Home() {
               previousSaved={previousSaved}
               rangeLabel={range.label}
             />
-            <div className="grid gap-6 lg:grid-cols-12">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <Panel title="Space saved over time" className="lg:col-span-7">
                 {series.isLoading ? (
                   <Skeleton className="h-40 w-full" />
@@ -266,7 +266,7 @@ export function Home() {
         )
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Panel title="Start something" className="lg:col-span-7">
           <QuickStart items={QUICK_START} />
         </Panel>
