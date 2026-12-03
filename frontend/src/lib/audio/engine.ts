@@ -1,3 +1,4 @@
+import { setAudioSessionType } from "./platform";
 import {
   BOOST_MIN,
   SPEEDS,
@@ -77,7 +78,16 @@ export class AudioEngine {
     this.listen("error", () => {
       if (this.currentPath !== null) this.emit("error", this.currentPath);
     });
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
   }
+
+  /**
+   * iOS Safari leaves an AudioContext "interrupted" once the page has been away (another tab or
+   * app, a locked screen) until it is resumed, and a boosted element is silent without it.
+   */
+  private onVisibilityChange = (): void => {
+    if (document.visibilityState === "visible" && !this.audio.paused) this.resumeContext();
+  };
 
   private listen(type: string, fn: () => void): void {
     this.audio.addEventListener(type, fn);
@@ -120,6 +130,7 @@ export class AudioEngine {
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.audio.load();
+    setAudioSessionType("auto");
     this.pushSinks();
     this.emit("clear");
   }
@@ -284,9 +295,11 @@ export class AudioEngine {
       this.audio.removeEventListener(type, fn);
     });
     this.domListeners = [];
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.audio.load();
+    setAudioSessionType("auto");
     void this.boostGraph?.ctx.close().catch(() => {
       // already closed
     });
@@ -351,6 +364,7 @@ export class AudioEngine {
 
   /** play() rejects when blocked (autoplay policy) or interrupted; the former must not leave the UI "playing". */
   private tryPlay(): void {
+    setAudioSessionType("playback");
     this.resumeContext();
     void this.audio.play().catch(() => {
       if (this.audio.paused) this.emit("pause");
