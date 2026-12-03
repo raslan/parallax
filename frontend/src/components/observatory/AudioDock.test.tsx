@@ -45,6 +45,7 @@ function view(over: Partial<PlayerView> = {}): PlayerView {
     boost: 100,
     repeat: "off",
     volume: 80,
+    volumeSettable: true,
     failed: false,
     onToggle: vi.fn(),
     onPrev: vi.fn(),
@@ -218,6 +219,18 @@ describe("FullScreenPlayer", () => {
     expect(v.onBoost).toHaveBeenLastCalledWith(500);
     fireEvent.keyDown(boost, { key: "Home" });
     expect(v.onBoost).toHaveBeenLastCalledWith(100);
+  });
+
+  it("offers no volume slider where the platform ignores it, and warns by boost", () => {
+    open(view({ volumeSettable: false }));
+    expect(screen.queryByRole("slider", { name: "Volume" })).toBeNull();
+    expect(screen.getByText("Boost may stop playback when the screen locks.")).toBeTruthy();
+  });
+
+  it("keeps the volume slider and says nothing about locking where volume works", () => {
+    open(view());
+    expect(screen.getByRole("slider", { name: "Volume" })).toBeTruthy();
+    expect(screen.queryByText(/screen locks/)).toBeNull();
   });
 
   it("only says limited while boosting", () => {

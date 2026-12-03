@@ -60,6 +60,41 @@ export function fakeAudio(): FakeAudio {
   return a;
 }
 
+/** Test-only stand-in for MediaMetadata (jsdom has no Media Session API). */
+export class FakeMediaMetadata {
+  title: string;
+  constructor({ title = "" }: { title?: string } = {}) {
+    this.title = title;
+  }
+}
+
+/**
+ * Test-only stand-in for `navigator.mediaSession`: records the handlers and the position, and
+ * `act` presses a lock screen control. An action named in `refused` throws, as an unsupported one
+ * does in a browser.
+ */
+export function fakeMediaSession(refused: MediaSessionAction[] = []) {
+  const handlers = new Map<MediaSessionAction, MediaSessionActionHandler>();
+  const session = {
+    metadata: null as FakeMediaMetadata | null,
+    playbackState: "none" as MediaSessionPlaybackState,
+    position: null as MediaPositionState | null,
+    handlers,
+    setActionHandler(action: MediaSessionAction, handler: MediaSessionActionHandler | null) {
+      if (refused.includes(action)) throw new TypeError(`unsupported action ${action}`);
+      if (handler) handlers.set(action, handler);
+      else handlers.delete(action);
+    },
+    setPositionState(state?: MediaPositionState) {
+      session.position = state ?? null;
+    },
+    act(action: MediaSessionAction, details: Omit<MediaSessionActionDetails, "action"> = {}) {
+      handlers.get(action)?.({ ...details, action });
+    },
+  };
+  return session;
+}
+
 /** Test-only stand-in for AudioContext: records the node chain, resumes and closes. */
 export class FakeAudioContext {
   static instances: FakeAudioContext[] = [];

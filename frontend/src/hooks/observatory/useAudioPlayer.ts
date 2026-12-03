@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { fileUrl } from "@/lib/observatoryMedia";
 import { AudioEngine, type Sink } from "@/lib/audio/engine";
+import { bindMediaSession } from "@/lib/audio/mediaSession";
 import { loadPrefs, type RepeatMode } from "@/lib/audio/prefs";
 import type { ObsEntry } from "@/types/observatory";
 import { useMediaFocus } from "./useMediaFocus";
@@ -94,6 +95,8 @@ export function useAudioPlayerState(injected?: AudioEngine): {
   const [queue, setQueue] = useState<ObsEntry[]>([]);
   const [queueRootId, setQueueRootId] = useState<number | null>(null);
   const queueRootRef = useRef<number | null>(null);
+  /** The queue as the lock screen reads it: set before the engine announces its first track. */
+  const queueRef = useRef<ObsEntry[]>([]);
   const [index, setIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
@@ -114,6 +117,10 @@ export function useAudioPlayerState(injected?: AudioEngine): {
       });
     engineRef.current = engine;
     const offs = [
+      bindMediaSession(
+        engine,
+        (path) => queueRef.current.find((e) => e.relPath === path)?.name ?? path,
+      ),
       engine.on("play", () => {
         setPlaying(true);
         claim("audio");
@@ -159,6 +166,7 @@ export function useAudioPlayerState(injected?: AudioEngine): {
     () => ({
       playQueue: (entries, start, rootId) => {
         queueRootRef.current = rootId;
+        queueRef.current = entries;
         setQueueRootId(rootId);
         setQueue(entries);
         engineRef.current?.setQueue(

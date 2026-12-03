@@ -8,7 +8,8 @@ import {
   type RepeatMode,
 } from "./prefs";
 
-export type EngineEvent = "play" | "pause" | "ended" | "error" | "duration" | "seeked" | "track";
+export type EngineEvent =
+  "play" | "pause" | "ended" | "error" | "duration" | "seeked" | "track" | "rate" | "clear";
 export type Sink = (position: number, duration: number) => void;
 
 /** Seconds kept before the end when seeking, so a seek can never itself end (and advance) the track. */
@@ -120,6 +121,7 @@ export class AudioEngine {
     this.audio.removeAttribute("src");
     this.audio.load();
     this.pushSinks();
+    this.emit("clear");
   }
 
   /** Next entry; at the end it wraps only under repeat "queue". Returns false when there is none. */
@@ -201,6 +203,7 @@ export class AudioEngine {
     this.prefs = { ...this.prefs, speed };
     this.applyRate();
     savePrefs(this.prefs);
+    this.emit("rate");
   }
 
   setRepeat(repeat: RepeatMode): void {

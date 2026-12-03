@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useAudioPeaks } from "@/hooks/observatory/useAudioPeaks";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
 import { useAudioPosition } from "@/hooks/observatory/useAudioPosition";
+import { canSetVolume } from "@/lib/audio/platform";
 import { REPEAT_MODES, SPEEDS } from "@/lib/audio/prefs";
 import type { PlayerView } from "@/types/audioPlayer";
 import { AudioDock } from "./AudioDock";
@@ -14,6 +15,7 @@ export function AudioDockContainer() {
   const peaks = useAudioPeaks(p.current?.relPath ?? null, p.queueRootId);
   const [from, setFrom] = useState<{ rect: DOMRect | null } | null>(null);
   const expandRef = useRef<HTMLButtonElement>(null);
+  const [volumeSettable] = useState(canSetVolume);
 
   if (p.current === null) return null;
 
@@ -28,6 +30,7 @@ export function AudioDockContainer() {
     boost: p.boost,
     repeat: p.repeat,
     volume: p.volume,
+    volumeSettable,
     failed: p.failed,
     onToggle: p.toggle,
     onPrev: p.prev,

@@ -137,6 +137,12 @@ export function FullScreenPlayer({
             {/* Above 100 the output runs through a limiter, so peaks never clip. */}
             <span className="w-12 text-left text-xs">{view.boost > 100 ? "limited" : ""}</span>
           </div>
+          {/* The platforms that ignore the volume are the ones that may stop Web Audio on lock. */}
+          {!view.volumeSettable && (
+            <p className="basis-full text-xs text-muted-foreground">
+              Boost may stop playback when the screen locks.
+            </p>
+          )}
         </div>
       </div>
     </div>
