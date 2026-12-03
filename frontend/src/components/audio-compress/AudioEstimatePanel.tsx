@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { SlidersHorizontal, ChevronRight } from "lucide-react";
+import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
 import type { Library } from "@/types/library";
 import type { AudioCodec } from "@/types/audio";
 import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
@@ -104,17 +104,11 @@ export function AudioEstimatePanel({
 
       <Sheet open={open} onOpenChange={setOpen} modal={false}>
         <SheetTrigger asChild>
-          <button className="flex w-full items-center gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-primary/15">
-            <SlidersHorizontal className="h-4 w-4 shrink-0 text-primary" />
-            <span className="min-w-0 flex-1 truncate text-sm">
-              <span className="font-medium">{selectedCodec?.label ?? codec.toUpperCase()}</span>
-              <span className="text-muted-foreground">{` · ${bitrate}k`}</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-              Encoding settings
-              <ChevronRight className="h-3.5 w-3.5" />
-            </span>
-          </button>
+          <SettingsSheetTrigger
+            action="Encoding settings"
+            value={selectedCodec?.label ?? codec.toUpperCase()}
+            detail={` · ${bitrate}k`}
+          />
         </SheetTrigger>
 
         <PanelSheetContent
