@@ -276,9 +276,12 @@
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 98%;
   --radius: 0.4rem;
-  /* What the bottom edge of the screen is taken by: Parallax's phone section bar (with the home
-     indicator under it), or just the indicator on the desktop layout. Floating bars sit above it. */
-  --bottom-nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+  /* Height of a phone's bottom tab bar, without the home indicator: both shells' bars use it. */
+  --tab-bar-h: 3.5rem;
+  /* What the bottom edge of the screen is taken by in the Parallax shell: its phone section bar
+     (with the home indicator under it), or just the indicator on the desktop layout. Floating bars
+     sit above it. */
+  --bottom-nav-h: calc(var(--tab-bar-h) + env(safe-area-inset-bottom));
   @variant md {
     --bottom-nav-h: env(safe-area-inset-bottom);
   }
@@ -310,7 +313,7 @@
   /* Phone bottom bar height (without the safe-area inset): the bar, the dock's offset and the
      page's bottom padding derive from it. --ob-dock-h (the dock's measured px height) is written
      on the shell root by ObservatoryLayout, never fixed here. */
-  --ob-bar-h: 3.5rem;
+  --ob-bar-h: var(--tab-bar-h);
   /* Darkens the bottom of a thumbnail so text over it stays readable. */
   --ob-scrim: linear-gradient(0deg, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0) 60%);
   /* Elevation: a short, soft coloured halo, not a page-wide glow. */
