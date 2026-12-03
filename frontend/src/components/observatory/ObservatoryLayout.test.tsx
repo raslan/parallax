@@ -151,6 +151,14 @@ describe("ObservatoryLayout audio dock", () => {
     );
   });
 
+  it("opens the full-screen player outside the fixed dock slot, so the tab bar cannot cover it", () => {
+    const { container } = withPlayback(false);
+    fireEvent.click(screen.getByRole("button", { name: "Open full-screen player" }));
+    // A fixed box is a stacking layer: anything inside it stays under the bar above that layer.
+    const slot = container.querySelector('[data-slot="observatory-dock"]');
+    expect(slot?.contains(screen.getByRole("dialog"))).toBe(false);
+  });
+
   it("sits in flow on wide screens", () => {
     const { container } = withPlayback(true);
     const slot = container.querySelector<HTMLElement>('[data-slot="observatory-dock"]');

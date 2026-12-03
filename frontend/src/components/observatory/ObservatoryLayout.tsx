@@ -79,16 +79,14 @@ function Shell() {
         </Suspense>
       </main>
       {/* Wide: in flow under the page. Phone: floats right above the fixed bottom bar (same height). */}
-      <div
+      <AudioDockContainer
         ref={dockRef}
         data-slot="observatory-dock"
         className={cn(!desktop && "fixed inset-x-0 z-30")}
         style={
           !desktop ? { bottom: "calc(var(--ob-bar-h) + env(safe-area-inset-bottom))" } : undefined
         }
-      >
-        <AudioDockContainer />
-      </div>
+      />
       {!desktop && <ObservatoryBottomBar onOpenSearch={openSearch} />}
       {open && rootId !== null && <SearchModalContainer rootId={rootId} onClose={closeSearch} />}
     </div>

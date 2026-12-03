@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { useAudioPeaks } from "@/hooks/observatory/useAudioPeaks";
 import { useAudioPlayer } from "@/hooks/observatory/useAudioPlayer";
 import { useAudioPosition } from "@/hooks/observatory/useAudioPosition";
@@ -8,8 +8,12 @@ import type { PlayerView } from "@/types/audioPlayer";
 import { AudioDock } from "./AudioDock";
 import { FullScreenPlayer } from "./FullScreenPlayer";
 
-/** The dock and full-screen player over the shared player; renders nothing until a file is queued. */
-export function AudioDockContainer() {
+/**
+ * The dock and full-screen player over the shared player. The dock sits in the shell's slot (empty
+ * until a file is queued); the full-screen player is the slot's sibling, because a slot that is
+ * fixed is its own stacking layer and would hold the player under the phone's bottom bar.
+ */
+export function AudioDockContainer(slot: ComponentProps<"div">) {
   const p = useAudioPlayer();
   const { position, duration } = useAudioPosition();
   const peaks = useAudioPeaks(p.current?.relPath ?? null, p.queueRootId);
@@ -17,7 +21,7 @@ export function AudioDockContainer() {
   const expandRef = useRef<HTMLButtonElement>(null);
   const [volumeSettable] = useState(canSetVolume);
 
-  if (p.current === null) return null;
+  if (p.current === null) return <div {...slot} />;
 
   const view: PlayerView = {
     entry: p.current,
@@ -56,13 +60,15 @@ export function AudioDockContainer() {
 
   return (
     <>
-      <AudioDock
-        view={view}
-        expandRef={expandRef}
-        onExpand={(rect) => {
-          setFrom({ rect });
-        }}
-      />
+      <div {...slot}>
+        <AudioDock
+          view={view}
+          expandRef={expandRef}
+          onExpand={(rect) => {
+            setFrom({ rect });
+          }}
+        />
+      </div>
       {from && (
         <FullScreenPlayer
           view={view}
