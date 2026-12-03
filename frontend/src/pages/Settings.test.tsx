@@ -68,6 +68,31 @@ describe("Settings and the #account link", () => {
     expect(screen.getByText("ai models")).toBeTruthy();
   });
 
+  it("scrolls the tab strip so the open tab is in view", () => {
+    // jsdom lays nothing out: 120px tabs in a 300px strip.
+    const size = (name: string, get: (el: HTMLElement) => number) =>
+      Object.defineProperty(HTMLElement.prototype, name, {
+        configurable: true,
+        get() {
+          return get(this as HTMLElement);
+        },
+      });
+    size("offsetLeft", (el) => 120 * [...el.parentElement!.children].indexOf(el));
+    size("offsetWidth", () => 120);
+    size("clientWidth", () => 300);
+    const scrolled = vi.spyOn(Element.prototype, "scrollLeft", "set");
+
+    at("/settings?tab=credits"); // the eighth tab: starts at 840
+    expect(scrolled).toHaveBeenLastCalledWith(750);
+    fireEvent.click(screen.getByRole("button", { name: "AI Models" }));
+    expect(scrolled).toHaveBeenLastCalledWith(390);
+
+    scrolled.mockRestore();
+    for (const name of ["offsetLeft", "offsetWidth", "clientWidth"]) {
+      Reflect.deleteProperty(HTMLElement.prototype, name);
+    }
+  });
+
   it("has a Subtitles tab right after Transcoder", () => {
     at("/settings?tab=subtitles");
     expect(screen.getByText("subtitles tab")).toBeTruthy();

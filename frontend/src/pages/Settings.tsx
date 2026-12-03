@@ -28,6 +28,16 @@ type TabId = (typeof TABS)[number]["id"];
 const ACCOUNT_HASH = "#account";
 
 /**
+ * Centres the open tab in the tab strip, which scrolls sideways where the tabs do not fit.
+ * A ref callback: it runs when the open tab changes. Sets only the strip's own scroll, so it
+ * never moves the page.
+ */
+function centreTab(tab: HTMLButtonElement | null) {
+  const strip = tab?.parentElement;
+  if (strip) strip.scrollLeft = tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2;
+}
+
+/**
  * Thin tab router. Each tab owns its own `qk.settings()` read, `useForm` +
  * zod schema, and a per-tab Save that PATCHes only its slice of the settings
  * body (see `components/settings/useSettingsForm.ts`).
@@ -69,24 +79,28 @@ export function Settings() {
         <p className="text-sm text-muted-foreground mt-1">Configure Parallax behaviour.</p>
       </div>
 
-      <div className="flex gap-1 border-b border-border">
-        {TABS.map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px ${
-                activeTab === tab.id
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {Icon && <Icon className="h-3.5 w-3.5" />}
-              {tab.label}
-            </button>
-          );
-        })}
+      <div className="border-b border-border">
+        {/* Pulled down over the line, so the open tab's underline covers it. */}
+        <div className="relative -mb-px flex gap-1 overflow-x-auto">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                ref={activeTab === tab.id ? centreTab : undefined}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 transition-colors focus-visible:-outline-offset-2 pointer-coarse:min-h-11 ${
+                  activeTab === tab.id
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {Icon && <Icon className="h-3.5 w-3.5" />}
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {activeTab === "general" && <GeneralTab />}
