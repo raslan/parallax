@@ -393,6 +393,7 @@ describe("ImageCompress", () => {
 
   describe("Live Photos", () => {
     // The desktop bar holds the prompt itself.
+    const phoneMedia = window.matchMedia;
     beforeEach(() => {
       vi.stubGlobal("matchMedia", () => ({
         matches: true,
@@ -404,7 +405,7 @@ describe("ImageCompress", () => {
       });
     });
     afterEach(() => {
-      vi.stubGlobal("matchMedia", undefined);
+      vi.stubGlobal("matchMedia", phoneMedia);
     });
 
     it("shows the prompt only when a selected image is a Live Photo", async () => {
