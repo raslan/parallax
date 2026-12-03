@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ArrowLeft, FolderOpen } from "lucide-react";
 import { ObButton } from "@/components/observatory/ObButton";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
-import { ScanBar } from "@/components/observatory/ScanBar";
+import { ScanStatus } from "@/components/observatory/ScanStatus";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { AliasEditor } from "@/components/observatory/AliasEditor";
@@ -55,7 +55,7 @@ export function Folders() {
   const desktop = useIsDesktop();
   const [aliasOpen, setAliasOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
-  const { rootId, isLoading, error, refetch } = useCurrentRoot();
+  const { root, rootId, isLoading, error, refetch } = useCurrentRoot();
   const { folder } = v;
   const setFavorite = useSetFavorite();
   const setAlias = useFolderAlias();
@@ -139,7 +139,7 @@ export function Folders() {
 
   return (
     <div ref={topRef} className={SHELL}>
-      <ScanBar />
+      {root && <ScanStatus root={root} />}
       <FolderHero
         folder={open}
         rootId={rootId}

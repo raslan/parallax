@@ -4,6 +4,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/re
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
+import { ObservatoryHeader } from "@/components/observatory/ObservatoryHeader";
 import { toast } from "sonner";
 import { api, observatoryApi } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
@@ -70,11 +71,13 @@ const lib = (over: Partial<ObsRoot> = {}): ObsRoot => ({
 });
 const NO_LIBRARY: ObsRoot[] = [];
 
+/** A page under the header, which carries Rescan and the scan's progress. */
 function renderLibrary() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={["/observatory/folders?path=Travel%2FJapan%202023"]}>
         <CurrentRootProvider>
+          <ObservatoryHeader onOpenSearch={() => {}} />
           <Folders />
         </CurrentRootProvider>
       </MemoryRouter>
@@ -125,10 +128,10 @@ describe("choosing the folder", () => {
     await chooseFolder();
 
     await waitFor(() => expect(addRoot).toHaveBeenCalledWith("/media"));
-    expect(await screen.findByText(/Scanning your folder/)).toBeTruthy();
-    expect(await screen.findByText(/40%/)).toBeTruthy();
-    // The poll ends the scan, and the refreshed library appears with its "Updated" line.
-    expect(await screen.findByText(/^Updated/, undefined, { timeout: 9000 })).toBeTruthy();
+    const progress = await screen.findByRole("button", { name: "Scanning your folder: 40%" });
+    expect(progress.textContent).toBe("40%");
+    // The poll ends the scan: the header offers Rescan again and the library appears.
+    expect(await screen.findByRole("button", { name: "Rescan" }, { timeout: 9000 })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
   }, 14000);
 
@@ -167,7 +170,7 @@ describe("scan status", () => {
     runningScan(10);
     const scan = vi.spyOn(observatoryApi, "scan");
     renderLibrary();
-    const button = await screen.findByRole("button", { name: "Rescan" });
+    const button = await screen.findByRole("button", { name: /^Scanning your folder/ });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button);
     expect(scan).not.toHaveBeenCalled();
@@ -196,7 +199,7 @@ describe("scan status", () => {
     const getJobs = vi.spyOn(api, "getJobs").mockResolvedValue([other]);
     vi.spyOn(api, "getJob").mockResolvedValue(other);
     renderLibrary();
-    expect(await screen.findByText(/Scanning your folder/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Scanning your folder" })).toBeTruthy();
     await waitFor(() => expect(getJobs).toHaveBeenCalled());
     expect(screen.queryByText(/60%/)).toBeNull();
   });

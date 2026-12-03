@@ -1,54 +1,50 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import type { ObsRoot } from "@/types/observatory";
 import { ScanStatus } from "./ScanStatus";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-const noop = () => {};
+type State = Pick<ObsRoot, "lastScanAt" | "lastScanStatus" | "scanActive">;
 
-function show(lastScanAt: string | null) {
-  render(
-    <ScanStatus
-      state={{ lastScanAt, lastScanStatus: "ok" }}
-      scanning={false}
-      progress={null}
-      rescanPending={false}
-      onRescan={noop}
-    />,
+function show(over: Partial<State>) {
+  return render(
+    <MemoryRouter>
+      <ScanStatus root={{ lastScanAt: null, lastScanStatus: "ok", scanActive: false, ...over }} />
+    </MemoryRouter>,
   );
 }
 
 describe("ScanStatus", () => {
-  it("reads the server's timezone-less timestamp as UTC", () => {
-    // The backend sends "2026-11-26T12:20:22" with no zone: it is UTC, however far the
-    // browser's own clock is from it.
-    vi.useFakeTimers({ now: new Date("2026-11-26T12:21:00Z"), toFake: ["Date"] });
-    try {
-      show("2026-11-26T12:20:22.772882");
-      expect(screen.getByText(/^Updated/).textContent).toBe("Updated now");
-    } finally {
-      vi.useRealTimers();
-    }
+  it.each([
+    ["after a good scan", { lastScanAt: "2026-11-26T10:21:00" }],
+    ["before any scan", { lastScanStatus: null }],
+    ["while a scan runs", { lastScanStatus: "unavailable", scanActive: true }],
+  ] as const)("draws nothing %s", (_when, over) => {
+    expect(show(over).container.innerHTML).toBe("");
   });
-});
 
-describe("ScanStatus unavailable", () => {
-  it("names when the data was last updated", () => {
+  it("reads the server's timezone-less timestamp as UTC when it names the last update", () => {
+    // The backend sends no zone: it is UTC, however far the browser's own clock is from it.
     vi.useFakeTimers({ now: new Date("2026-11-26T12:21:00Z"), toFake: ["Date"] });
-    try {
-      render(
-        <ScanStatus
-          state={{ lastScanAt: "2026-11-26T10:21:00", lastScanStatus: "unavailable" }}
-          scanning={false}
-          progress={null}
-          rescanPending={false}
-          onRescan={noop}
-        />,
-      );
-      expect(screen.getByRole("alert").textContent).toMatch(/last updated 2 hours ago/);
-    } finally {
-      vi.useRealTimers();
-    }
+    show({ lastScanAt: "2026-11-26T10:21:00", lastScanStatus: "unavailable" });
+    expect(screen.getByRole("alert").textContent).toMatch(/last updated 2 hours ago/);
+  });
+
+  it("offers the libraries list when the folder changed", () => {
+    show({ lastScanStatus: "root_changed" });
+    expect(screen.getByRole("link", { name: "Manage libraries" }).getAttribute("href")).toBe(
+      "/observatory/settings",
+    );
+  });
+
+  it("has no button of its own: Rescan lives in the header", () => {
+    show({ lastScanStatus: "unavailable" });
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

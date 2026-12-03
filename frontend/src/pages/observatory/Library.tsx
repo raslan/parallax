@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { FolderOpen } from "lucide-react";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
-import { ScanBar } from "@/components/observatory/ScanBar";
+import { ScanStatus } from "@/components/observatory/ScanStatus";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { EntryTile } from "@/components/observatory/EntryTile";
@@ -54,7 +54,7 @@ export function Library() {
 
 function AllFiles() {
   const v = useAllFilesView();
-  const { rootId, isLoading, error, refetch } = useCurrentRoot();
+  const { root, rootId, isLoading, error, refetch } = useCurrentRoot();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const desktop = useIsDesktop();
   const [gridSize, setGridSize] = useGridSize();
@@ -102,7 +102,7 @@ function AllFiles() {
 
   return (
     <div className={SHELL}>
-      <ScanBar />
+      {root && <ScanStatus root={root} />}
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}

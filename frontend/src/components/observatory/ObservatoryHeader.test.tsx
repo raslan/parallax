@@ -58,6 +58,30 @@ const oneLibrary = () =>
     },
   ]);
 
+describe("ObservatoryHeader Rescan", () => {
+  it.each([true, false])("is there with only one library (desktop: %s)", async (desktop) => {
+    media.desktop = desktop;
+    oneLibrary();
+    const scan = vi.spyOn(observatoryApi, "scan");
+    renderHeader("/observatory?root=4");
+    fireEvent.click(await screen.findByRole("button", { name: "Rescan" }));
+    await waitFor(() => expect(scan).toHaveBeenCalledWith(4));
+  });
+
+  it("is there on a library that was never scanned, and on the settings page", async () => {
+    oneLibrary(); // lastScanAt and lastScanStatus are null
+    renderHeader("/observatory/settings");
+    expect(await screen.findByRole("button", { name: "Rescan" })).toBeTruthy();
+  });
+
+  it("is not there before any library exists", async () => {
+    const roots = vi.spyOn(observatoryApi, "roots").mockResolvedValue([]);
+    renderHeader("/observatory");
+    await waitFor(() => expect(roots).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Rescan" })).toBeNull();
+  });
+});
+
 describe("ObservatoryHeader libraries", () => {
   it("always has the gear, linking to settings, even with one library and no switcher", async () => {
     oneLibrary();
