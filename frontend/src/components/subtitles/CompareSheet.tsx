@@ -192,7 +192,7 @@ function CompareSheetBody({
         overlay={false}
         aria-describedby={undefined}
         onInteractOutside={(e) => e.preventDefault()}
-        className="w-[26rem] max-w-full overflow-y-auto"
+        className="w-[26rem] max-w-full"
       >
         <SheetHeader>
           <SheetTitle>Compare subtitles</SheetTitle>

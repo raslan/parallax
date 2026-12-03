@@ -151,7 +151,7 @@ export function TagPanel({
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
       <PanelSheetContent
         overlay={false}
-        className="w-full overflow-y-auto sm:w-96"
+        className="w-full sm:w-96"
         onInteractOutside={(e) => e.preventDefault()}
         // A panel that follows the selection must not take focus from the page when it opens.
         onOpenAutoFocus={(e) => e.preventDefault()}

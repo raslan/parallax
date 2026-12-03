@@ -133,7 +133,7 @@ export function UpscalePanel({
         <PanelSheetContent
           overlay={false}
           onInteractOutside={() => setOpen(false)}
-          className="w-136 max-w-[92vw] gap-4 overflow-y-auto bg-card sm:w-152"
+          className="w-136 max-w-[92vw] gap-4 bg-card sm:w-152"
         >
           <SheetHeader>
             <SheetTitle>Upscale settings</SheetTitle>

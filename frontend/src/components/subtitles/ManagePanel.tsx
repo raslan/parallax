@@ -216,7 +216,7 @@ export function ManagePanel({
         overlay={false}
         aria-describedby={undefined}
         onInteractOutside={(e) => e.preventDefault()}
-        className="w-[26rem] max-w-full space-y-5 overflow-y-auto"
+        className="w-[26rem] max-w-full space-y-5"
       >
         <SheetHeader>
           <SheetTitle>Manage subtitles</SheetTitle>

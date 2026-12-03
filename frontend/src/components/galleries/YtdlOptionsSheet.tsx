@@ -72,7 +72,7 @@ export function YtdlOptionsSheet({
       <PanelSheetContent
         overlay={false}
         onInteractOutside={() => onOpenChange(false)}
-        className="w-md max-w-[92vw] gap-4 overflow-y-auto bg-card"
+        className="w-md max-w-[92vw] gap-4 bg-card"
       >
         <SheetHeader>
           <SheetTitle>YouTube options</SheetTitle>
