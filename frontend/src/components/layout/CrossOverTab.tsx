@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
 import { Link } from "react-router";
+import { cn } from "@/lib/utils";
+import { BOTTOM_TAB } from "./bottom-tab";
 
 /**
  * The last item of a phone bottom bar: the way between Parallax and Observatory. A divider and the
@@ -17,7 +19,10 @@ export function CrossOverTab({
   return (
     <Link
       to={to}
-      className="flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 border-l border-[hsl(var(--sidebar-border))] text-3xs font-medium text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]"
+      className={cn(
+        BOTTOM_TAB,
+        "border-l border-[hsl(var(--sidebar-border))] text-primary hover:bg-[hsl(var(--sidebar-accent))]",
+      )}
     >
       <Icon className="h-4 w-4 shrink-0" />
       {label}

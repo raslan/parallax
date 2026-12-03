@@ -1,5 +1,6 @@
 import { useLocation } from "react-router";
 import { ObservatoryTabIcon } from "@/components/observatory/ObservatoryMark";
+import { BOTTOM_TAB } from "./bottom-tab";
 import { CrossOverTab } from "./CrossOverTab";
 import { SECTIONS, routeToTab, type SectionId } from "./nav-config";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,7 @@ export function BottomBar({ onOpenSection }: { onOpenSection: (id: SectionId) =>
           data-active={String(active === s.id)}
           onClick={() => onOpenSection(s.id)}
           className={cn(
-            "flex flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium transition-colors min-h-11",
+            BOTTOM_TAB,
             active === s.id ? "text-primary" : "text-muted-foreground hover:text-foreground",
           )}
         >
