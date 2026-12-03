@@ -22,7 +22,7 @@ export function QueryError({
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription className="wrap-break-word">{getErrorMessage(error)}</AlertDescription>
       {onRetry && (
-        <Button size="sm" variant="outline" onClick={onRetry} className="mt-3">
+        <Button size="sm" variant="outline" onClick={onRetry} className="mt-3 pointer-coarse:h-11">
           <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
           Retry
         </Button>

@@ -83,7 +83,7 @@ export const AudioRow = memo(function AudioRow({
             type="button"
             aria-label={`Open folder ${folder.label}`}
             onClick={folder.onOpen}
-            className="flex max-w-32 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100"
+            className="touch-target flex max-w-32 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100"
           >
             <Folder className="size-3 shrink-0" aria-hidden />
             <span className="truncate">{folder.label}</span>

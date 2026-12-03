@@ -62,7 +62,7 @@ export function ScanStatus({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 gap-1.5 px-2 text-xs"
+            className="h-7 gap-1.5 px-2 text-xs pointer-coarse:h-11"
             onClick={onRescan}
             disabled={busy}
           >
@@ -83,9 +83,9 @@ export function ScanStatus({
       {lastScanStatus === "root_changed" && !scanning && (
         <Alert>
           <TriangleAlert className="h-4 w-4" />
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 max-md:flex-col max-md:items-start">
             <span>The folder changed. Remove this library and add the folder again to rescan.</span>
-            <Button asChild size="sm" variant="outline" className="shrink-0">
+            <Button asChild size="sm" variant="outline" className="shrink-0 pointer-coarse:h-11">
               <Link to={SETTINGS_PATH}>Manage libraries</Link>
             </Button>
           </div>

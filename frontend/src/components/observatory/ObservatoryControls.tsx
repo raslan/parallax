@@ -138,6 +138,7 @@ export function ObservatoryControls({
           variant="outline"
           size="sm"
           aria-label="Filters"
+          className="pointer-coarse:h-11"
           onClick={onOpenFilters}
         >
           <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
