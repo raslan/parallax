@@ -424,7 +424,7 @@ describe("Audio page", () => {
       await filterByName("pod");
       fireEvent.click(row);
       await screen.findByRole("heading", { name: "Podcasts" });
-      expect(screen.queryByRole("list", { name: "Active view options" })).toBeNull();
+      expect(screen.queryByRole("list", { name: "Active view and filters" })).toBeNull();
       await openViewOptions();
       const box = screen.getByRole("textbox", { name: "Filter by file name" });
       expect((box as HTMLInputElement).value).toBe("");

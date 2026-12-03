@@ -81,14 +81,14 @@ const groups = (sheet: HTMLElement) =>
     .map((g) => g.getAttribute("aria-label"));
 
 describe("the control row", () => {
-  it("holds Browse/Favorites with an icon each, Feed and View options, and nothing else", () => {
+  it("holds Browse/Favorites with an icon each, Feed and View & Filter, and nothing else", () => {
     render(<Page />);
     for (const name of ["Browse", "Favorites"]) {
       expect(screen.getByRole("radio", { name }).querySelector("svg")).toBeTruthy();
     }
     expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
       "Feed",
-      "View options",
+      "View & Filter",
     ]);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
@@ -105,7 +105,7 @@ describe("the control row", () => {
   });
 });
 
-describe("View options sheet", () => {
+describe("View & Filter sheet", () => {
   it.each([false, true])("holds every control, in order (desktop: %s)", async (desktop) => {
     media.desktop = desktop;
     render(<Page />);
@@ -167,12 +167,12 @@ describe("View options sheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("gives focus back to the View options button when it closes", async () => {
+  it("gives focus back to the View & Filter button when it closes", async () => {
     render(<Page />);
     await openViewOptions();
     closeViewOptions();
     await vi.waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "View options" })),
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "View & Filter" })),
     );
   });
 });
@@ -192,7 +192,7 @@ describe("naming a file on a phone", () => {
     expect(screen.queryByText(HINT)).toBeNull();
 
     fireEvent.focus(nameBox());
-    expect(screen.getByRole("dialog", { name: "View options" })).toBe(sheet);
+    expect(screen.getByRole("dialog", { name: "View & Filter" })).toBe(sheet);
     expect(sheet.className).toContain("top-0");
     expect(sheet.className).not.toMatch(/(^| )bottom-0( |$)/);
     expect(dim()).toBeNull();
@@ -262,8 +262,8 @@ describe("naming a file on a phone", () => {
 });
 
 describe("what is active shows on the page", () => {
-  const chips = () => screen.queryByRole("list", { name: "Active view options" });
-  const button = () => screen.getByRole("button", { name: /^View options/ });
+  const chips = () => screen.queryByRole("list", { name: "Active view and filters" });
+  const button = () => screen.getByRole("button", { name: /^View & Filter/ });
   // The badge is the button's one hidden span: its name is already in the accessible name.
   const badge = () => button().querySelector("span[aria-hidden]")?.textContent ?? null;
 
@@ -280,7 +280,7 @@ describe("what is active shows on the page", () => {
     );
     closeViewOptions();
     expect(chips()).toBeNull();
-    expect(button().getAttribute("aria-label")).toBe("View options");
+    expect(button().getAttribute("aria-label")).toBe("View & Filter");
     expect(badge()).toBeNull();
   });
 
@@ -295,7 +295,7 @@ describe("what is active shows on the page", () => {
     closeViewOptions();
 
     expect(badge()).toBe("4");
-    expect(button().getAttribute("aria-label")).toBe("View options, 4 active");
+    expect(button().getAttribute("aria-label")).toBe("View & Filter, 4 active");
     const names = () =>
       within(chips()!)
         .getAllByRole("button")

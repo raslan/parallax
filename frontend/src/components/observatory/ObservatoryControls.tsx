@@ -18,7 +18,7 @@ const ROW_LABEL = "max-md:hidden";
 
 /**
  * The control row of Library, Folders and Audio: Browse/Favorites, Feed where the page has it, and
- * "View options", whose sheet holds everything else. What is active is listed under the row.
+ * "View & Filter", whose sheet holds everything else. What is active is listed under the row.
  */
 export function ObservatoryControls({
   browse,
@@ -67,12 +67,12 @@ export function ObservatoryControls({
                 type="button"
                 variant="outline"
                 aria-label={
-                  chips.length > 0 ? `View options, ${chips.length} active` : "View options"
+                  chips.length > 0 ? `View & Filter, ${chips.length} active` : "View & Filter"
                 }
                 className={cn(ROW_BUTTON, "relative")}
               >
                 <SlidersHorizontal className="h-4 w-4" aria-hidden />
-                <span className={ROW_LABEL}>View options</span>
+                <span className={ROW_LABEL}>View & Filter</span>
                 {chips.length > 0 && (
                   <span
                     aria-hidden

@@ -230,7 +230,7 @@ describe("Folders page", () => {
     await filterByName("japan");
     fireEvent.click(screen.getByRole("button", { name: /^Japan 2023/ }));
     await screen.findByRole("heading", { name: "Japan 2023" });
-    expect(screen.queryByRole("list", { name: "Active view options" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Active view and filters" })).toBeNull();
     expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
     await openViewOptions();
     expect(

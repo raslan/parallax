@@ -4,7 +4,7 @@ import { OB_HEIGHT } from "@/lib/observatoryControls";
 import { cn } from "@/lib/utils";
 
 /**
- * The quick file-name box of "View options": narrows the files being shown as you type.
+ * The quick file-name box of "View & Filter": narrows the files being shown as you type.
  * A plain text input with its own clear button (a `type="search"` box adds a second native one);
  * Escape also clears it.
  */

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export function ViewChips({ chips }: { chips: ReturnType<typeof activeViewChips> }) {
   if (chips.length === 0) return null;
   return (
-    <ul aria-label="Active view options" className="flex flex-wrap gap-2">
+    <ul aria-label="Active view and filters" className="flex flex-wrap gap-2">
       {chips.map((chip) => (
         <li key={chip.id} className="min-w-0 max-w-full">
           <button

@@ -14,7 +14,7 @@ export type LibraryBrowse = "browse" | "favorites";
 export type FavoritesLayout = "folders" | "all";
 
 /**
- * What a page's "View options" sets: the current choices and how to change them. A page leaves
+ * What a page's "View & Filter" sets: the current choices and how to change them. A page leaves
  * out the pair of a control it does not have.
  */
 export type ObsViewOptions = {

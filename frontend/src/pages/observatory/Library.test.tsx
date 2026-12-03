@@ -128,7 +128,7 @@ describe("Library landing", () => {
     });
   });
 
-  it("keeps View options open while another kind loads", async () => {
+  it("keeps View & Filter open while another kind loads", async () => {
     renderAt("/observatory?root=1");
     await loaded();
     vi.spyOn(observatoryApi, "allFiles").mockImplementation(
@@ -137,7 +137,7 @@ describe("Library landing", () => {
     const sheet = await openViewOptions();
     fireEvent.click(within(sheet).getByRole("radio", { name: "Videos" }));
     await waitFor(() => expect(observatoryApi.allFiles).toHaveBeenCalled());
-    expect(screen.getByRole("dialog", { name: "View options" })).toBe(sheet);
+    expect(screen.getByRole("dialog", { name: "View & Filter" })).toBe(sheet);
     expect(within(sheet).getByRole("combobox", { name: "Sort" })).toBeTruthy();
     closeViewOptions();
     expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();

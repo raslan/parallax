@@ -118,7 +118,7 @@ function AllFiles() {
       />
 
       {v.all.isPending ? (
-        // Only the grid waits: another kind is chosen in "View options", which must stay open.
+        // Only the grid waits: another kind is chosen in "View & Filter", which must stay open.
         <div role="status" aria-label="Loading">
           <Skeleton className="h-64" />
         </div>

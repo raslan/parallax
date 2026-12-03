@@ -1,12 +1,12 @@
 /**
- * Driving Observatory's "View options" sheet in a test. While it is open the page behind it is
+ * Driving Observatory's "View & Filter" sheet in a test. While it is open the page behind it is
  * hidden from the accessibility tree, so close it before reading the page again.
  */
 import { fireEvent, screen, within } from "@testing-library/react";
 
 export async function openViewOptions(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: /^View options/ }));
-  return screen.findByRole("dialog", { name: "View options" });
+  fireEvent.click(await screen.findByRole("button", { name: /^View & Filter/ }));
+  return screen.findByRole("dialog", { name: "View & Filter" });
 }
 
 export function closeViewOptions() {

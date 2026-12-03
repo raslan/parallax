@@ -39,7 +39,7 @@ function Section({
 }
 
 /**
- * The body of "View options", inside the caller's `Sheet`: a side sheet, or a bottom drawer on
+ * The body of "View & Filter", inside the caller's `Sheet`: a side sheet, or a bottom drawer on
  * phones, with the same content. On a phone, while the name box has the focus, the sheet holds
  * only that box at the top of the screen, undimmed, so the results show above the keyboard.
  */
@@ -91,7 +91,7 @@ export function ViewOptionsSheet({
       }}
     >
       <SheetHeader className={cn(pinned && "sr-only")}>
-        <SheetTitle>View options</SheetTitle>
+        <SheetTitle>View & Filter</SheetTitle>
         <SheetDescription className="sr-only">
           Choose what this page shows and in what order.
         </SheetDescription>
