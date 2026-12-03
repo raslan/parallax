@@ -15,14 +15,16 @@ fi
 
 npx lint-staged
 
-# Frontend gates when frontend TS/TSX is staged (both project-wide, ~1-2s each).
+# Frontend gates when frontend TS/TSX is staged: knip over the whole project, and the tests that
+# import a changed file (found from the import graph, so a dynamic import() is missed). The full
+# suite runs in CI (.github/workflows/frontend-checks.yml).
 if git diff --cached --name-only | grep -q '^frontend/src/.*\.tsx\?$'; then
   (cd frontend && npx knip) || {
     echo "error: knip found unused files/exports/deps — fix or adjust frontend/knip.json"
     exit 1
   }
-  (cd frontend && npm test --silent) || {
-    echo "error: frontend unit tests failed (npm test in frontend/)"
+  (cd frontend && npm test --silent -- --changed) || {
+    echo "error: frontend unit tests failed (npm test -- --changed in frontend/)"
     exit 1
   }
 fi
