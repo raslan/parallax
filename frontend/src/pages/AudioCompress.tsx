@@ -390,7 +390,7 @@ export function AudioCompress() {
                       trailing={
                         <Badge
                           variant="secondary"
-                          className="font-mono text-xs w-16 justify-end max-md:py-0 max-md:before:content-['→_']"
+                          className="font-mono text-xs w-16 justify-end stacked:py-0 stacked:before:content-['→_']"
                         >
                           {formatSize(estimateAudioSize(f.duration, bitrate))}
                         </Badge>

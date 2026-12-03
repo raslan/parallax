@@ -175,8 +175,8 @@ export function ColHeader<K extends string>({
 
 /**
  * The header strip of a list of `FileListRow`s: the spacers over the checkbox and thumbnail, then
- * the page's cells. On a phone a row puts those columns under the name, so the cells here take
- * their own width and wrap instead of lining up.
+ * the page's cells. A stacked row (`stacked:`, see `index.css`) puts those columns under the name,
+ * so the cells here take their own width and wrap instead of lining up.
  */
 export function FileListHeader({
   selectable = true,
@@ -188,15 +188,17 @@ export function FileListHeader({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "flex shrink-0 items-center gap-3 px-4 max-md:flex-wrap max-md:gap-y-3 max-md:py-3 max-md:*:w-auto max-md:*:min-w-fit",
-        className,
-      )}
-    >
-      {selectable && <span className="hidden w-4 shrink-0 md:block" />}
-      <span className="hidden w-14 shrink-0 md:block" />
-      {children}
+    <div className="@container/filelist shrink-0">
+      <div
+        className={cn(
+          "flex items-center gap-3 px-4 stacked:flex-wrap stacked:gap-y-3 stacked:py-3 stacked:*:w-auto stacked:*:min-w-fit",
+          className,
+        )}
+      >
+        {selectable && <span className="w-4 shrink-0 stacked:hidden" />}
+        <span className="w-14 shrink-0 stacked:hidden" />
+        {children}
+      </div>
     </div>
   );
 }
@@ -251,99 +253,103 @@ export function FileListRow({
     extra: actions,
   });
   return (
-    <RowContextMenu actions={menuActions}>
-      <div
-        className={cn(
-          // A phone row has a fixed height, so a meta line that wraps cannot grow the row past
-          // its virtualised slot.
-          "relative group/row flex items-center gap-3 pl-4 pr-10 md:pr-4 py-2 max-md:h-12 max-md:py-0 border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors cursor-pointer select-none",
-          selected && "bg-primary/5",
-          className,
-        )}
-        onClick={clickAction === "play" && playable ? onPlay : onToggle}
-      >
-        {selectable && (
-          <Checkbox
-            checked={selected}
-            onCheckedChange={onToggle}
-            onClick={(e) => e.stopPropagation()}
-            className="touch-target shrink-0"
-          />
-        )}
-        {!playable ? (
-          <div className="relative h-8 w-14 shrink-0">
-            {thumbnail ?? <div className="h-8 w-14 rounded bg-muted" />}
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onPlay();
-            }}
-            title="Play"
-            className="touch-target relative group/thumb h-8 w-14 shrink-0"
-          >
-            {thumbnail ? (
-              <>
-                {thumbnail}
-                {/* hover overlay — the thumbnail already reads as content, so the
+    // The row's `stacked:` layout asks this wrapper's width. It is also the list's real child, so
+    // "no border under the last row" is decided here.
+    <div className="@container/filelist last:*:border-0">
+      <RowContextMenu actions={menuActions}>
+        <div
+          className={cn(
+            // A stacked row has a fixed height, so a meta line that wraps cannot grow the row past
+            // its virtualised slot.
+            "relative group/row flex items-center gap-3 pl-4 pr-4 py-2 stacked:pr-10 stacked:h-12 stacked:py-0 border-b border-border/50 hover:bg-muted/30 transition-colors cursor-pointer select-none",
+            selected && "bg-primary/5",
+            className,
+          )}
+          onClick={clickAction === "play" && playable ? onPlay : onToggle}
+        >
+          {selectable && (
+            <Checkbox
+              checked={selected}
+              onCheckedChange={onToggle}
+              onClick={(e) => e.stopPropagation()}
+              className="touch-target shrink-0"
+            />
+          )}
+          {!playable ? (
+            <div className="relative h-8 w-14 shrink-0">
+              {thumbnail ?? <div className="h-8 w-14 rounded bg-muted" />}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onPlay();
+              }}
+              title="Play"
+              className="touch-target relative group/thumb h-8 w-14 shrink-0"
+            >
+              {thumbnail ? (
+                <>
+                  {thumbnail}
+                  {/* hover overlay — the thumbnail already reads as content, so the
                 play glyph only appears on hover */}
-                <div className="absolute inset-0 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity">
-                  <Play className="h-3.5 w-3.5 text-white fill-white" />
+                  <div className="absolute inset-0 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity">
+                    <Play className="h-3.5 w-3.5 text-white fill-white" />
+                  </div>
+                </>
+              ) : (
+                // no real thumbnail (audio) — a softly mottled placeholder (layered
+                // radial gradients, no hard lines) with the play glyph always visible
+                <div
+                  className="h-8 w-14 overflow-hidden rounded bg-muted flex items-center justify-center text-muted-foreground/70 group-hover/thumb:text-foreground transition-colors"
+                  style={{
+                    backgroundImage: [
+                      "radial-gradient(130% 150% at 12% 18%, color-mix(in srgb, var(--px-text-muted) 16%, transparent) 0%, transparent 58%)",
+                      "radial-gradient(120% 130% at 88% 82%, color-mix(in srgb, var(--px-text-muted) 11%, transparent) 0%, transparent 55%)",
+                      "radial-gradient(90% 100% at 60% 40%, color-mix(in srgb, var(--px-bg-elevated) 55%, transparent) 0%, transparent 60%)",
+                    ].join(", "),
+                  }}
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
                 </div>
-              </>
-            ) : (
-              // no real thumbnail (audio) — a softly mottled placeholder (layered
-              // radial gradients, no hard lines) with the play glyph always visible
-              <div
-                className="h-8 w-14 overflow-hidden rounded bg-muted flex items-center justify-center text-muted-foreground/70 group-hover/thumb:text-foreground transition-colors"
-                style={{
-                  backgroundImage: [
-                    "radial-gradient(130% 150% at 12% 18%, color-mix(in srgb, var(--px-text-muted) 16%, transparent) 0%, transparent 58%)",
-                    "radial-gradient(120% 130% at 88% 82%, color-mix(in srgb, var(--px-text-muted) 11%, transparent) 0%, transparent 55%)",
-                    "radial-gradient(90% 100% at 60% 40%, color-mix(in srgb, var(--px-bg-elevated) 55%, transparent) 0%, transparent 60%)",
-                  ].join(", "),
-                }}
-              >
-                <Play className="h-3.5 w-3.5 fill-current" />
-              </div>
-            )}
-          </button>
-        )}
-        {/* Columns beside the name on desktop; on a phone they would leave it no room, so they
-            go on a line of their own under it. */}
-        <div className="flex min-w-0 flex-1 flex-col md:contents">
-          <span
-            className="md:flex-1 text-sm font-mono truncate text-muted-foreground min-w-0"
-            title={file.path}
-          >
-            {file.filename}
-          </span>
-          <div className="flex flex-wrap items-center gap-x-2 overflow-hidden max-md:*:w-auto max-md:*:min-w-6 max-md:*:text-left max-md:*:text-3xs max-md:*:leading-3 md:contents">
-            {columns ?? (
-              <>
-                {file.codec_name && (
-                  <span className="text-xs text-muted-foreground/60 font-mono shrink-0 w-14 text-right uppercase">
-                    {file.codec_name}
+              )}
+            </button>
+          )}
+          {/* Columns beside the name where there is room; stacked, they would leave it none, so
+            they go on a line of their own under it. */}
+          <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-col">
+            <span
+              className="flex-1 stacked:flex-none text-sm font-mono truncate text-muted-foreground min-w-0"
+              title={file.path}
+            >
+              {file.filename}
+            </span>
+            <div className="contents stacked:flex stacked:flex-wrap stacked:items-center stacked:gap-x-2 stacked:overflow-hidden stacked:*:w-auto stacked:*:min-w-6 stacked:*:text-left stacked:*:text-3xs stacked:*:leading-3">
+              {columns ?? (
+                <>
+                  {file.codec_name && (
+                    <span className="text-xs text-muted-foreground/60 font-mono shrink-0 w-14 text-right uppercase">
+                      {file.codec_name}
+                    </span>
+                  )}
+                  <span className="text-xs text-muted-foreground/50 shrink-0 w-14 text-right">
+                    {file.duration != null ? formatDuration(file.duration) : "—"}
                   </span>
-                )}
-                <span className="text-xs text-muted-foreground/50 shrink-0 w-14 text-right">
-                  {file.duration != null ? formatDuration(file.duration) : "—"}
-                </span>
-                <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
-                  {formatSize(file.size)}
-                </span>
-              </>
-            )}
-            {trailing}
+                  <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
+                    {formatSize(file.size)}
+                  </span>
+                </>
+              )}
+              {trailing}
+            </div>
+          </div>
+          {/* Overlaid so the columns (and their headers) don't shift to make room. */}
+          <div className="absolute right-1 top-1/2 -translate-y-1/2 bg-card/90 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:focus-within:opacity-100 touch:opacity-100">
+            <RowMoreMenu actions={menuActions} />
           </div>
         </div>
-        {/* Overlaid so the columns (and their headers) don't shift to make room. */}
-        <div className="absolute right-1 top-1/2 -translate-y-1/2 bg-card/90 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:focus-within:opacity-100 touch:opacity-100">
-          <RowMoreMenu actions={menuActions} />
-        </div>
-      </div>
-    </RowContextMenu>
+      </RowContextMenu>
+    </div>
   );
 }

@@ -671,7 +671,7 @@ export function ImageCompress() {
                               className={cn(
                                 "text-xs shrink-0 w-16 text-right font-mono",
                                 // Under the name no header says which size is which.
-                                ratio !== null && "max-md:before:content-['→_']",
+                                ratio !== null && "stacked:before:content-['→_']",
                                 ratio !== null && ratio > 1
                                   ? "text-red-400"
                                   : "text-muted-foreground/70",

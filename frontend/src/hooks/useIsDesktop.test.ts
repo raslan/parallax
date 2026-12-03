@@ -38,4 +38,11 @@ describe("useIsDesktop", () => {
       "@custom-variant max-md { @media not ((min-width: 768px) and ((min-height: 501px) or (pointer: fine))) { @slot; } }",
     );
   });
+
+  // A phone's file rows are stacked by the same query, and so is any list too narrow for columns.
+  it("is also what stacks a file list's rows, alongside the list's own width", () => {
+    expect(css).toContain(
+      "@custom-variant stacked { @media not ((min-width: 768px) and ((min-height: 501px) or (pointer: fine))) { @slot; } @container filelist (width < 35rem) { @slot; } }",
+    );
+  });
 });

@@ -651,7 +651,7 @@ export function Compress() {
                             <span
                               className={cn(
                                 // Under the name no header says which size is which.
-                                "text-xs shrink-0 w-16 text-right font-mono max-md:before:content-['→_']",
+                                "text-xs shrink-0 w-16 text-right font-mono stacked:before:content-['→_']",
                                 label.tone === "grow" ? "text-red-400" : "text-muted-foreground",
                               )}
                             >

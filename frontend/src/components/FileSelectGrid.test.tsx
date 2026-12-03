@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { FileGridCard, FileListRow } from "@/components/FileSelectGrid";
+import { FileGridCard, FileListHeader, FileListRow } from "@/components/FileSelectGrid";
 
 const file = {
   id: 7,
@@ -192,5 +192,23 @@ describe("FileListRow", () => {
     await openMoreMenu();
     expect(screen.getByRole("menuitem", { name: "Play" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Copy path" })).toBeTruthy();
+  });
+});
+
+describe("file list layout", () => {
+  // `stacked:` asks the width of the list, which only an ancestor can answer.
+  it("measures each row and the header against the list's width", () => {
+    const { container } = render(
+      <>
+        <FileListHeader className="header">
+          <span>Filename</span>
+        </FileListHeader>
+        <FileListRow file={file} selected={false} onToggle={vi.fn()} onPlay={vi.fn()} />
+      </>,
+    );
+    const containers = container.getElementsByClassName("@container/filelist");
+    expect(containers).toHaveLength(2);
+    expect(containers[0]?.firstElementChild?.classList).toContain("header");
+    expect(containers[1]?.firstElementChild?.textContent).toContain("a.mkv");
   });
 });

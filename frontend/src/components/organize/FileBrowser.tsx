@@ -405,7 +405,7 @@ export function FileBrowser({
     // The name, then COLUMNS, as FileListRow lays them out.
     <FileListHeader
       selectable={selectable}
-      className="border-b border-border/30 bg-muted/20 py-1.5 pr-10 md:pr-4"
+      className="border-b border-border/30 bg-muted/20 py-1.5 pr-4 stacked:pr-10"
     >
       <ColHeader
         label="Name"

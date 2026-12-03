@@ -17,6 +17,17 @@
     @slot;
   }
 }
+/* A file list's stacked rows (`components/FileSelectGrid.tsx`): on a phone, and wherever the list
+   itself is too narrow to give the columns and still leave the name room (a tablet, a small
+   window). The width asked is that of the nearest `@container/filelist`. */
+@custom-variant stacked {
+  @media not ((min-width: 768px) and ((min-height: 501px) or (pointer: fine))) {
+    @slot;
+  }
+  @container filelist (width < 35rem) {
+    @slot;
+  }
+}
 
 /* Theme variables are bare HSL triplets, so the colour tokens wrap them in hsl()
    and are resolved at use time (`inline`) — opacity modifiers keep working. */
