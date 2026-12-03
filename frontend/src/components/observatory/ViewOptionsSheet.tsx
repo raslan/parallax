@@ -137,6 +137,19 @@ export function ViewOptionsSheet({
             />
           </Section>
         )}
+        {favoritesLayout !== undefined && onFavoritesLayout && (
+          <Section title="Favorites layout">
+            <PillSwitch
+              label="Favorites layout"
+              value={favoritesLayout}
+              onChange={onFavoritesLayout}
+              options={[
+                { id: "folders", label: "By folder" },
+                { id: "all", label: "All" },
+              ]}
+            />
+          </Section>
+        )}
         {showSort && (
           <Section title="Sort">
             <div className="flex gap-2">
@@ -179,19 +192,6 @@ export function ViewOptionsSheet({
             </ObButton>
           )}
         </Section>
-        {favoritesLayout !== undefined && onFavoritesLayout && (
-          <Section title="Favorites layout">
-            <PillSwitch
-              label="Favorites layout"
-              value={favoritesLayout}
-              onChange={onFavoritesLayout}
-              options={[
-                { id: "folders", label: "By folder" },
-                { id: "all", label: "All" },
-              ]}
-            />
-          </Section>
-        )}
       </div>
     </FitSheetContent>
   );

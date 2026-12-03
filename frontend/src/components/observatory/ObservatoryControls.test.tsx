@@ -132,17 +132,16 @@ describe("View options sheet", () => {
     expect(document.activeElement).toBe(sheet);
   });
 
-  it("offers the favorites layout only while the favorites show, after the filters", async () => {
+  it("offers the favorites layout only while the favorites show, under the tile size", async () => {
     render(<Page />);
     fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
     const sheet = await openViewOptions();
     expect(groups(sheet)).toEqual(["Show", "Tile size", "Favorites layout"]);
     expect(
       within(sheet)
-        .getByRole("button", { name: "Add filter" })
-        .compareDocumentPosition(
-          within(sheet).getByRole("radiogroup", { name: "Favorites layout" }),
-        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        .getByRole("radiogroup", { name: "Favorites layout" })
+        .compareDocumentPosition(within(sheet).getByRole("combobox", { name: "Sort" })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
