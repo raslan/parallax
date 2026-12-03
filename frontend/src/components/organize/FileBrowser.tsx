@@ -2,7 +2,13 @@ import { useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { api } from "@/lib/api";
 import { EmptyState } from "@/components/EmptyState";
-import { ColHeader, FileGridCard, FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import {
+  ColHeader,
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  type SortDir,
+} from "@/components/FileSelectGrid";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { SectionHeader } from "@/components/SectionHeader";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -396,10 +402,11 @@ export function FileBrowser({
 
   const selectable = onToggleSelect !== undefined;
   const listHeader = onSort && sortKey && sortDir && (
-    // Mirrors FileListRow's layout: checkbox, thumbnail well, name, then COLUMNS.
-    <div className="flex items-center gap-3 border-b border-border/30 bg-muted/20 py-1.5 pl-4 pr-10 md:pr-4">
-      {selectable && <span className="w-4 shrink-0" />}
-      <span className="w-14 shrink-0" />
+    // The name, then COLUMNS, as FileListRow lays them out.
+    <FileListHeader
+      selectable={selectable}
+      className="border-b border-border/30 bg-muted/20 py-1.5 pr-10 md:pr-4"
+    >
       <ColHeader
         label="Name"
         sortKey="name"
@@ -443,7 +450,7 @@ export function FileBrowser({
           className={cn(c.width, "shrink-0 justify-end", SHOW[c.show][1])}
         />
       ))}
-    </div>
+    </FileListHeader>
   );
 
   return (

@@ -173,6 +173,34 @@ export function ColHeader<K extends string>({
   );
 }
 
+/**
+ * The header strip of a list of `FileListRow`s: the spacers over the checkbox and thumbnail, then
+ * the page's cells. On a phone a row puts those columns under the name, so the cells here take
+ * their own width and wrap instead of lining up.
+ */
+export function FileListHeader({
+  selectable = true,
+  className,
+  children,
+}: {
+  selectable?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 items-center gap-3 px-4 max-md:flex-wrap max-md:gap-y-3 max-md:py-3 max-md:*:w-auto max-md:*:min-w-fit",
+        className,
+      )}
+    >
+      {selectable && <span className="hidden w-4 shrink-0 md:block" />}
+      <span className="hidden w-14 shrink-0 md:block" />
+      {children}
+    </div>
+  );
+}
+
 export function FileListRow({
   file,
   selected,
@@ -226,7 +254,9 @@ export function FileListRow({
     <RowContextMenu actions={menuActions}>
       <div
         className={cn(
-          "relative group/row flex items-center gap-3 pl-4 pr-10 md:pr-4 py-2 border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors cursor-pointer select-none",
+          // A phone row has a fixed height, so a meta line that wraps cannot grow the row past
+          // its virtualised slot.
+          "relative group/row flex items-center gap-3 pl-4 pr-10 md:pr-4 py-2 max-md:h-12 max-md:py-0 border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors cursor-pointer select-none",
           selected && "bg-primary/5",
           className,
         )}
@@ -281,28 +311,34 @@ export function FileListRow({
             )}
           </button>
         )}
-        <span
-          className="flex-1 text-sm font-mono truncate text-muted-foreground min-w-0"
-          title={file.path}
-        >
-          {file.filename}
-        </span>
-        {columns ?? (
-          <>
-            {file.codec_name && (
-              <span className="text-xs text-muted-foreground/60 font-mono shrink-0 w-14 text-right uppercase">
-                {file.codec_name}
-              </span>
+        {/* Columns beside the name on desktop; on a phone they would leave it no room, so they
+            go on a line of their own under it. */}
+        <div className="flex min-w-0 flex-1 flex-col md:contents">
+          <span
+            className="md:flex-1 text-sm font-mono truncate text-muted-foreground min-w-0"
+            title={file.path}
+          >
+            {file.filename}
+          </span>
+          <div className="flex flex-wrap items-center gap-x-2 overflow-hidden max-md:*:w-auto max-md:*:min-w-6 max-md:*:text-left max-md:*:text-3xs max-md:*:leading-3 md:contents">
+            {columns ?? (
+              <>
+                {file.codec_name && (
+                  <span className="text-xs text-muted-foreground/60 font-mono shrink-0 w-14 text-right uppercase">
+                    {file.codec_name}
+                  </span>
+                )}
+                <span className="text-xs text-muted-foreground/50 shrink-0 w-14 text-right">
+                  {file.duration != null ? formatDuration(file.duration) : "—"}
+                </span>
+                <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
+                  {formatSize(file.size)}
+                </span>
+              </>
             )}
-            <span className="text-xs text-muted-foreground/50 shrink-0 w-14 text-right">
-              {file.duration != null ? formatDuration(file.duration) : "—"}
-            </span>
-            <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
-              {formatSize(file.size)}
-            </span>
-          </>
-        )}
-        {trailing}
+            {trailing}
+          </div>
+        </div>
         {/* Overlaid so the columns (and their headers) don't shift to make room. */}
         <div className="absolute right-1 top-1/2 -translate-y-1/2 bg-card/90 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:focus-within:opacity-100 touch:opacity-100">
           <RowMoreMenu actions={menuActions} />

@@ -29,7 +29,13 @@ import { PageGrid } from "@/components/PageGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
 import { LivePhotoPrompt } from "@/components/image-compress/LivePhotoPrompt";
-import { ColHeader, FileGridCard, FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import {
+  ColHeader,
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  type SortDir,
+} from "@/components/FileSelectGrid";
 import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -600,9 +606,7 @@ export function ImageCompress() {
             </div>
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border/30 bg-muted/20 shrink-0">
-                <span className="w-4 shrink-0" />
-                <span className="w-14 shrink-0" />
+              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
                   sortKey="filename"
@@ -638,7 +642,7 @@ export function ImageCompress() {
                   onSort={toggleSort}
                   className="w-14 justify-end shrink-0"
                 />
-              </div>
+              </FileListHeader>
               <div className="flex-1 min-h-[200px]">
                 <PageGrid
                   {...marqueeProps}
@@ -666,32 +670,36 @@ export function ImageCompress() {
                           />
                         }
                         columns={
-                          <>
-                            <span className="text-xs text-muted-foreground/60 shrink-0 w-24 text-right font-mono">
-                              {dimsLabel(f)}
-                            </span>
-                            <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
-                              {formatSize(f.size)}
-                            </span>
-                            <span
-                              className={cn(
-                                "text-xs shrink-0 w-16 text-right font-mono",
-                                ratio !== null && ratio > 1
-                                  ? "text-red-400"
-                                  : "text-muted-foreground/70",
-                              )}
-                            >
-                              {ratio !== null ? formatSize(Math.round(f.size * ratio)) : ""}
-                            </span>
-                            <span
-                              className={cn(
-                                "text-xs shrink-0 w-14 text-right font-semibold",
-                                badge ? TONE_CLASS[badge.tone] : "",
-                              )}
-                            >
-                              {badge?.text ?? ""}
-                            </span>
-                          </>
+                          // Under the name no header says which size is which.
+                          (ratio !== null && "max-md:before:content-['→_']",
+                          (
+                            <>
+                              <span className="text-xs text-muted-foreground/60 shrink-0 w-24 text-right font-mono">
+                                {dimsLabel(f)}
+                              </span>
+                              <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
+                                {formatSize(f.size)}
+                              </span>
+                              <span
+                                className={cn(
+                                  "text-xs shrink-0 w-16 text-right font-mono",
+                                  ratio !== null && ratio > 1
+                                    ? "text-red-400"
+                                    : "text-muted-foreground/70",
+                                )}
+                              >
+                                {ratio !== null ? formatSize(Math.round(f.size * ratio)) : ""}
+                              </span>
+                              <span
+                                className={cn(
+                                  "text-xs shrink-0 w-14 text-right font-semibold",
+                                  badge ? TONE_CLASS[badge.tone] : "",
+                                )}
+                              >
+                                {badge?.text ?? ""}
+                              </span>
+                            </>
+                          ))
                         }
                       />
                     );

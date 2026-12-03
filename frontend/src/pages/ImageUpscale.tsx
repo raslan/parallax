@@ -29,7 +29,13 @@ import { SelectionBar } from "@/components/SelectionBar";
 import { PageGrid } from "@/components/PageGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { UpscalePanel } from "@/components/image-upscale/UpscalePanel";
-import { ColHeader, FileGridCard, FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import {
+  ColHeader,
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  type SortDir,
+} from "@/components/FileSelectGrid";
 import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { Button } from "@/components/ui/button";
 import { describeSelection, formatSize, sumSizeOf } from "@/lib/format";
@@ -443,9 +449,7 @@ export function ImageUpscale() {
             </div>
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border/30 bg-muted/20 shrink-0">
-                <span className="w-4 shrink-0" />
-                <span className="w-14 shrink-0" />
+              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
                   sortKey="filename"
@@ -470,7 +474,7 @@ export function ImageUpscale() {
                   onSort={toggleSort}
                   className="w-16 justify-end shrink-0"
                 />
-              </div>
+              </FileListHeader>
               <div className="flex-1 min-h-[200px]">
                 <PageGrid
                   {...marqueeProps}

@@ -27,7 +27,13 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { canRetryCpu } from "@/lib/retryCpu";
-import { FileGridCard, FileListRow, ColHeader, SortDir } from "@/components/FileSelectGrid";
+import {
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  ColHeader,
+  SortDir,
+} from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { PageTitle } from "@/components/PageTitle";
@@ -578,9 +584,7 @@ export function Compress() {
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
               {/* Headers */}
-              <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border/30 bg-muted/20 shrink-0">
-                <span className="w-4 shrink-0" />
-                <span className="w-14 shrink-0" />
+              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
                   sortKey="filename"
@@ -624,7 +628,7 @@ export function Compress() {
                   onSort={handleSort}
                   className="w-24 justify-end shrink-0"
                 />
-              </div>
+              </FileListHeader>
               <div className="flex-1 min-h-[200px]">
                 <PageGrid
                   {...marqueeProps}
@@ -656,7 +660,8 @@ export function Compress() {
                           <>
                             <span
                               className={cn(
-                                "text-xs shrink-0 w-16 text-right font-mono",
+                                // Under the name no header says which size is which.
+                                "text-xs shrink-0 w-16 text-right font-mono max-md:before:content-['→_']",
                                 label.tone === "grow" ? "text-red-400" : "text-muted-foreground",
                               )}
                             >

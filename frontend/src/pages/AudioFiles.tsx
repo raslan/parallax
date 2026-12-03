@@ -10,7 +10,7 @@ import type { AudioFile } from "@/types/audio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { PageGrid } from "@/components/PageGrid";
 import { LibraryBar } from "@/components/LibraryBar";
-import { FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import { FileListHeader, FileListRow, type SortDir } from "@/components/FileSelectGrid";
 import { applySortDir } from "@/lib/fileGrid";
 import { createdAtSeconds } from "@/lib/fileFieldFactories";
 import { useSort } from "@/hooks/useSort";
@@ -54,8 +54,10 @@ function AudioFileColumns({ file }: { file: AudioFile }) {
 
 function AudioFileListHeader() {
   return (
-    <div className="flex items-center gap-3 px-4 py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider rounded-t-lg">
-      <div className="w-14 shrink-0" />
+    <FileListHeader
+      selectable={false}
+      className="py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider rounded-t-lg"
+    >
       <div className="flex-1">Filename</div>
       <div className="w-16 shrink-0 text-right">Codec</div>
       <div className="w-16 shrink-0 text-right">Duration</div>
@@ -63,7 +65,7 @@ function AudioFileListHeader() {
       <div className="w-24 shrink-0 text-right">Content date</div>
       <div className="w-24 shrink-0 text-right">Date modified</div>
       <div className="w-16 shrink-0 text-right">Size</div>
-    </div>
+    </FileListHeader>
   );
 }
 

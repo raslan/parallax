@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { estimateAudioSize, isAlreadyAtTarget } from "@/lib/audioCompress";
-import { FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
+import { FileListHeader, FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { PageTitle } from "@/components/PageTitle";
 
@@ -337,9 +337,7 @@ export function AudioCompress() {
             />
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border/30 bg-muted/20 shrink-0">
-                <span className="w-4 shrink-0" />
-                <span className="w-14 shrink-0" />
+              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
                   sortKey="filename"
@@ -380,7 +378,7 @@ export function AudioCompress() {
                   onSort={toggleSort}
                   className="w-16 justify-end shrink-0"
                 />
-              </div>
+              </FileListHeader>
               <div className="flex-1 min-h-[200px]">
                 <PageGrid
                   {...marqueeProps}
@@ -397,7 +395,10 @@ export function AudioCompress() {
                       onToggle={() => toggle(f.id)}
                       onPlay={() => setPlaying(f)}
                       trailing={
-                        <Badge variant="secondary" className="font-mono text-xs w-16 justify-end">
+                        <Badge
+                          variant="secondary"
+                          className="font-mono text-xs w-16 justify-end max-md:py-0 max-md:before:content-['→_']"
+                        >
                           {formatSize(estimateAudioSize(f.duration, bitrate))}
                         </Badge>
                       }
