@@ -7,12 +7,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { OB_CONTROL } from "@/lib/observatoryControls";
+import { OB_CONTROL, OB_HEADER_CONTROL } from "@/lib/observatoryControls";
 import { cn } from "@/lib/utils";
 import type { ObsRoot } from "@/types/observatory";
 
 /**
- * The desktop library switcher: a pill with the current library that opens the list (each with
+ * The desktop library switcher: the current library's name and a chevron, opening the list (each with
  * its folder, the current one ticked) and "Manage libraries…". It renders nothing with fewer
  * than two libraries, so a single-library setup looks as it always did.
  */
@@ -35,7 +35,8 @@ export function LibrarySwitcher({
         aria-label="Switch library"
         className={cn(
           OB_CONTROL,
-          "inline-flex max-w-56 items-center gap-1.5 rounded-full border border-border text-xs text-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+          OB_HEADER_CONTROL,
+          "inline-flex max-w-56 gap-1.5 text-xs text-foreground",
         )}
       >
         <span className="truncate">{current?.name ?? "Library"}</span>

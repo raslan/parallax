@@ -4,7 +4,7 @@ import { Separator } from "@/components/ui/separator";
 import { SlidingTabs } from "@/components/layout/SlidingTabs";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
-import { OB_CONTROL, OB_ICON_CONTROL } from "@/lib/observatoryControls";
+import { OB_CONTROL, OB_HEADER_CONTROL, OB_ICON_CONTROL } from "@/lib/observatoryControls";
 import { observatoryHref } from "@/lib/observatoryRoutes";
 import { cn } from "@/lib/utils";
 import { LibrarySheet } from "./LibrarySheet";
@@ -56,7 +56,7 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         iconOnlyBelowLg
       />
 
-      <div className="ml-auto flex min-w-0 items-center gap-2">
+      <div className="ml-auto flex min-w-0 items-center gap-1">
         {desktop ? <LibrarySwitcher {...switcher} /> : <LibrarySheet {...switcher} />}
         <button
           type="button"
@@ -65,7 +65,8 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
           aria-label="Search your library"
           className={cn(
             OB_CONTROL,
-            "hidden min-w-48 items-center gap-2 rounded-full border border-border text-xs text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground md:inline-flex",
+            OB_HEADER_CONTROL,
+            "hidden gap-2 text-xs text-muted-foreground hover:text-foreground md:inline-flex",
           )}
         >
           <Search className="h-4 w-4 shrink-0" />
@@ -76,7 +77,8 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
           aria-label="Observatory settings"
           className={cn(
             OB_ICON_CONTROL,
-            "inline-flex items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground",
+            OB_HEADER_CONTROL,
+            "inline-flex justify-center text-muted-foreground hover:text-foreground",
           )}
         >
           <Settings className="h-4 w-4" />
@@ -88,7 +90,7 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
             aria-label="Parallax"
             className={cn(
               OB_CONTROL,
-              "inline-flex items-center gap-2 rounded-full border border-[var(--px-accent-border)] text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]",
+              "ml-1 inline-flex items-center gap-2 rounded-full border border-[var(--px-accent-border)] text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]",
             )}
           >
             <ParallaxMark size={20} animate />

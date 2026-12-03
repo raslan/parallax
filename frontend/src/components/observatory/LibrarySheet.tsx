@@ -9,12 +9,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { OB_CONTROL } from "@/lib/observatoryControls";
+import { OB_CONTROL, OB_HEADER_CONTROL } from "@/lib/observatoryControls";
 import { cn } from "@/lib/utils";
 import type { ObsRoot } from "@/types/observatory";
 
 /**
- * The phone library switcher: a compact chip with the current library that opens the same list
+ * The phone library switcher: the current library's name and a chevron, opening the same list
  * as the desktop dropdown in a bottom sheet. It renders nothing with fewer than two libraries.
  */
 export function LibrarySheet({
@@ -37,7 +37,8 @@ export function LibrarySheet({
         aria-label="Switch library"
         className={cn(
           OB_CONTROL,
-          "inline-flex min-w-0 max-w-36 items-center gap-1 rounded-full border border-border text-xs text-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+          OB_HEADER_CONTROL,
+          "inline-flex min-w-0 max-w-36 gap-1 text-xs text-foreground",
         )}
       >
         <span className="truncate">{current?.name ?? "Library"}</span>
