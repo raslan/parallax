@@ -1,14 +1,4 @@
 import { MarkOrbit } from "./MarkOrbit";
-import { TabMark } from "./TabMark";
-
-/** The mark for the phone's bottom bar. The O is a true circle so it never reads as a zero. */
-export function ObservatoryTabIcon({ className }: { className?: string }) {
-  return (
-    <TabMark className={className}>
-      <circle cx="10.5" cy="13.5" r="7.75" />
-    </TabMark>
-  );
-}
 
 /** The O lettermark with its own star in orbit; a decorative brand mark, so hidden from assistive tech. */
 export function ObservatoryMark({

@@ -5,7 +5,7 @@ import { CrossOverTab } from "@/components/layout/CrossOverTab";
 import { cn } from "@/lib/utils";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { observatoryTab, observatoryTabs } from "./observatory-nav";
-import { ParallaxTabIcon } from "./ParallaxMark";
+import { ParallaxMark } from "./ParallaxMark";
 
 /** Small-screen bar: Library, Folders, Audio, Search and the way back, all within thumb reach. */
 export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => void }) {
@@ -41,7 +41,7 @@ export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => voi
         <Search className="h-4 w-4 shrink-0" />
         Search
       </button>
-      <CrossOverTab to="/" label="Parallax" icon={ParallaxTabIcon} />
+      <CrossOverTab to="/" label="Parallax" mark={<ParallaxMark size={24} animate />} />
     </nav>
   );
 }

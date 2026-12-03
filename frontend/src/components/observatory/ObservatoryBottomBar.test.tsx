@@ -33,5 +33,6 @@ describe("ObservatoryBottomBar", () => {
     expect(items).toHaveLength(5);
     expect(items[4]).toBe(link);
     expect(link.classList.contains("border-l")).toBe(true);
+    expect(link.querySelector("svg text")?.textContent).toBe("P");
   });
 });

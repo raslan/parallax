@@ -1,5 +1,5 @@
 import { useLocation } from "react-router";
-import { ObservatoryTabIcon } from "@/components/observatory/ObservatoryMark";
+import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
 import { BOTTOM_TAB } from "./bottom-tab";
 import { CrossOverTab } from "./CrossOverTab";
 import { SECTIONS, routeToTab, type SectionId } from "./nav-config";
@@ -31,7 +31,11 @@ export function BottomBar({ onOpenSection }: { onOpenSection: (id: SectionId) =>
           {s.label}
         </button>
       ))}
-      <CrossOverTab to="/observatory" label="Observatory" icon={ObservatoryTabIcon} />
+      <CrossOverTab
+        to="/observatory"
+        label="Observatory"
+        mark={<ObservatoryMark size={24} animate />}
+      />
     </nav>
   );
 }

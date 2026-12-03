@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup } from "@testing-library/react";
-import { ObservatoryMark, ObservatoryTabIcon } from "./ObservatoryMark";
-import { ParallaxMark, ParallaxTabIcon } from "./ParallaxMark";
+import { ObservatoryMark } from "./ObservatoryMark";
+import { ParallaxMark } from "./ParallaxMark";
 
 afterEach(() => {
   cleanup();
@@ -45,20 +45,6 @@ describe.each([
     stubReducedMotion(true);
     const { container } = render(<Mark size={24} animate />);
     expect(container.querySelector("animateMotion")).toBeNull();
-  });
-});
-
-describe.each([
-  ["ObservatoryTabIcon", ObservatoryTabIcon],
-  ["ParallaxTabIcon", ParallaxTabIcon],
-])("%s", (_name, Icon) => {
-  it("is drawn on the icon grid, not set in a font, and hidden from assistive tech", () => {
-    const { container } = render(<Icon className="h-4 w-4" />);
-    const svg = container.querySelector("svg")!;
-    expect(svg.getAttribute("viewBox")).toBe("0 0 24 24");
-    expect(svg.getAttribute("aria-hidden")).toBe("true");
-    expect(svg.getAttribute("class")).toBe("h-4 w-4");
-    expect(svg.querySelector("text")).toBeNull();
   });
 });
 
