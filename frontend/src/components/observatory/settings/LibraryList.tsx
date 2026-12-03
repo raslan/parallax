@@ -45,7 +45,7 @@ export function LibraryList({
           return (
             <li key={r.id} className="space-y-2 p-3">
               <div className="min-w-0">
-                <p className="font-medium">
+                <p className="font-medium wrap-anywhere">
                   {r.name}
                   {current && <span className="ml-2 text-xs text-muted-foreground">· current</span>}
                 </p>
@@ -56,13 +56,19 @@ export function LibraryList({
               </div>
               <div className="flex flex-wrap gap-2">
                 {!current && (
-                  <Button variant="outline" size="sm" onClick={() => onMakeCurrent(r.id)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="pointer-coarse:h-11"
+                    onClick={() => onMakeCurrent(r.id)}
+                  >
                     Make current <span className="sr-only">{r.name}</span>
                   </Button>
                 )}
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="pointer-coarse:h-11"
                   onClick={() => onRescan(r.id)}
                   disabled={busy || r.scanActive}
                 >
@@ -76,6 +82,7 @@ export function LibraryList({
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="pointer-coarse:h-11"
                   onClick={() => onRefresh(r.id)}
                   disabled={busy || r.scanActive}
                   title="Re-read dates and other details for every file. Keeps favorites and names."
@@ -83,7 +90,13 @@ export function LibraryList({
                   <DatabaseZap className="mr-1.5 size-3.5" aria-hidden />
                   Refresh data <span className="sr-only">{r.name}</span>
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => onRemove(r)} disabled={busy}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="pointer-coarse:h-11"
+                  onClick={() => onRemove(r)}
+                  disabled={busy}
+                >
                   <Trash2 className="mr-1.5 size-3.5" aria-hidden />
                   Remove… <span className="sr-only">{r.name}</span>
                 </Button>

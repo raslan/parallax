@@ -22,8 +22,8 @@ export function AudioStartPicker({ library }: { library: ObsRoot }) {
   const { setAudioStart, pending } = useLibraryActions();
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{library.name}</p>
+      <div className="min-w-0 flex-1 max-md:basis-full">
+        <p className="truncate text-sm font-medium">{library.name}</p>
         <p className="truncate text-xs text-muted-foreground">
           Audio starts in{" "}
           {library.audioStart ? `“${library.audioStart}”` : "the top of the library"}
@@ -32,6 +32,7 @@ export function AudioStartPicker({ library }: { library: ObsRoot }) {
       <Button
         variant="outline"
         size="sm"
+        className="pointer-coarse:h-11"
         aria-label={`Choose where audio starts in ${library.name}`}
         onClick={() => setOpen(true)}
         disabled={pending}
@@ -41,6 +42,7 @@ export function AudioStartPicker({ library }: { library: ObsRoot }) {
       <Button
         variant="ghost"
         size="sm"
+        className="pointer-coarse:h-11"
         aria-label={`Clear where audio starts in ${library.name}`}
         onClick={() => void setAudioStart(library.id, null).catch(noop)}
         disabled={pending || library.audioStart === null}
@@ -92,11 +94,11 @@ function FolderChoice({
           <div className="space-y-3">
             <nav aria-label="Folder path" className="flex flex-wrap items-center gap-1 text-sm">
               {view.data.breadcrumbs.map((c, i) => (
-                <span key={c.relPath} className="flex items-center gap-1">
+                <span key={c.relPath} className="flex min-w-0 items-center gap-1">
                   {i > 0 && <ChevronRight className="size-3 text-muted-foreground" aria-hidden />}
                   <button
                     type="button"
-                    className="rounded px-1 hover:bg-muted"
+                    className="max-w-full truncate rounded px-1 hover:bg-muted pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     onClick={() => setPath(c.relPath)}
                     aria-current={c.relPath === path || undefined}
                   >
@@ -113,7 +115,7 @@ function FolderChoice({
                 <li key={f.relPath}>
                   <button
                     type="button"
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted pointer-coarse:min-h-11"
                     onClick={() => setPath(f.relPath)}
                   >
                     <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
