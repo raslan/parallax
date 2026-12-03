@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/Tip";
 import { useElementHeight } from "@/hooks/useElementHeight";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { formatSize } from "@/lib/format";
 
 /**
@@ -30,6 +31,7 @@ export function SelectionBar({
   children: ReactNode;
 }) {
   const [height, barRef] = useElementHeight();
+  const isDesktop = useIsDesktop();
   useEffect(() => {
     if (height === 0) return;
     const { style } = document.documentElement;
@@ -40,24 +42,59 @@ export function SelectionBar({
   }, [height]);
 
   if (count === 0) return null;
+  const status = (
+    <span className="text-sm font-medium tabular-nums" role="status">
+      {count} selected{bytes ? ` · ${formatSize(bytes)}` : ""}
+    </span>
+  );
+  const clear = (
+    <Tip label="Clear the selection (files are not touched)">
+      {isDesktop ? (
+        <Button size="sm" variant="ghost" onClick={onClear} className="px-2">
+          <X className="mr-1 h-3.5 w-3.5" />
+          Clear
+        </Button>
+      ) : (
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={onClear}
+          aria-label="Clear"
+          className="shrink-0 pointer-coarse:size-11"
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      )}
+    </Tip>
+  );
   return (
     <div
       ref={barRef}
       role="region"
       aria-label="Selection actions"
-      className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:flex-nowrap md:whitespace-nowrap pointer-coarse:[&_button]:min-h-11"
+      className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 md:gap-y-2 rounded-xl border border-border bg-card px-4 py-1 md:py-2.5 shadow-xl md:flex-nowrap md:whitespace-nowrap pointer-coarse:[&_button]:min-h-11"
     >
-      <span className="text-sm font-medium tabular-nums" role="status">
-        {count} selected{bytes ? ` · ${formatSize(bytes)}` : ""}
-      </span>
-      {summary}
-      {children}
-      <Tip label="Clear the selection (files are not touched)">
-        <Button size="sm" variant="ghost" onClick={onClear} className="px-2">
-          <X className="mr-1 h-3.5 w-3.5" />
-          Clear
-        </Button>
-      </Tip>
+      {/* On a phone the bar is two groups that wrap as units, so a narrow screen gets two rows
+          and a wide one (on its side) a single row. */}
+      {isDesktop ? (
+        <>
+          {status}
+          {summary}
+          {children}
+          {clear}
+        </>
+      ) : (
+        <>
+          <div className="flex items-center gap-1">
+            {clear}
+            {status}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+            {summary}
+            {children}
+          </div>
+        </>
+      )}
     </div>
   );
 }

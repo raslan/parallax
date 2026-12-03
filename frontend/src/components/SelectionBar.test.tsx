@@ -40,4 +40,42 @@ describe("SelectionBar", () => {
     rerender(bar(0));
     expect(room()).toBe("");
   });
+
+  const screen = (desktop: boolean) => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: desktop,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const onClear = vi.fn();
+    const view = render(
+      <SelectionBar count={2} onClear={onClear} summary={<span>estimate</span>}>
+        <button>Run</button>
+      </SelectionBar>,
+    );
+    const clear = view.getByRole("button", { name: "Clear" });
+    const status = view.getByRole("status");
+    const run = view.getByRole("button", { name: "Run" });
+    return { onClear, clear, status, run, estimate: view.getByText("estimate") };
+  };
+  const follows = (a: Node, b: Node) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("on a phone leads with an icon only Clear beside the count, and keeps the rest together", () => {
+    const { onClear, clear, status, run, estimate } = screen(false);
+    expect(clear.textContent).toBe("");
+    expect(follows(clear, status)).toBe(true);
+    expect(clear.parentElement).toBe(status.parentElement);
+    expect(estimate.parentElement).toBe(run.parentElement);
+    expect(run.parentElement).not.toBe(status.parentElement);
+    clear.click();
+    expect(onClear).toHaveBeenCalledOnce();
+  });
+
+  it("on desktop keeps one row ending in a worded Clear", () => {
+    const { clear, status, run, estimate } = screen(true);
+    expect(clear.textContent).toBe("Clear");
+    expect(follows(run, clear)).toBe(true);
+    expect(new Set([clear, status, run, estimate].map((el) => el.parentElement)).size).toBe(1);
+  });
 });
