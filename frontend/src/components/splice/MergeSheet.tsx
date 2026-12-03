@@ -118,13 +118,14 @@ export function MergeSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-md:flex-wrap">
           <ToggleGroup
             type="single"
             size="sm"
             variant="outline"
             value={sortMode ?? ""}
             onValueChange={(v) => v && onSort(v as SortMode)}
+            className="max-md:flex-wrap max-md:justify-start pointer-coarse:[&>button]:h-11"
           >
             <ToggleGroupItem value="name">Name</ToggleGroupItem>
             <ToggleGroupItem value="duration">Duration</ToggleGroupItem>
@@ -132,7 +133,7 @@ export function MergeSheet({
             <ToggleGroupItem value="added">Added to library</ToggleGroupItem>
             <ToggleGroupItem value="modified">Date modified</ToggleGroupItem>
           </ToggleGroup>
-          <Button size="sm" variant="outline" onClick={onReverse}>
+          <Button size="sm" variant="outline" onClick={onReverse} className="pointer-coarse:h-11">
             <ArrowUpDown className="mr-1 h-3.5 w-3.5" />
             Reverse
             {reverse ? " ✓" : ""}
@@ -212,6 +213,7 @@ export function MergeSheet({
                 step={1}
                 value={[crf]}
                 onValueChange={([v]) => onCrfChange(v ?? crf)}
+                className="touch-target"
               />
             </div>
             <div className="space-y-1.5">
@@ -231,7 +233,12 @@ export function MergeSheet({
             </div>
             <div className="flex items-center justify-between">
               <Label htmlFor="splice-cpu">Encode on CPU</Label>
-              <Switch id="splice-cpu" checked={forceCpu} onCheckedChange={onForceCpuChange} />
+              <Switch
+                id="splice-cpu"
+                checked={forceCpu}
+                onCheckedChange={onForceCpuChange}
+                className="touch-target"
+              />
             </div>
             <p className="text-xs text-muted-foreground">
               Output matches the starred file&apos;s size and frame rate; the others are scaled with
@@ -242,7 +249,12 @@ export function MergeSheet({
 
         <div className="flex items-center justify-between">
           <Label htmlFor="splice-chapters">One chapter per file</Label>
-          <Switch id="splice-chapters" checked={chapters} onCheckedChange={onChaptersChange} />
+          <Switch
+            id="splice-chapters"
+            checked={chapters}
+            onCheckedChange={onChaptersChange}
+            className="touch-target"
+          />
         </div>
 
         {lowDisk && (
