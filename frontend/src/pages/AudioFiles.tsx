@@ -14,6 +14,7 @@ import { FileListHeader, FileListRow, type SortDir } from "@/components/FileSele
 import { applySortDir } from "@/lib/fileGrid";
 import { createdAtSeconds } from "@/lib/fileFieldFactories";
 import { useSort } from "@/hooks/useSort";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { formatSize, formatDuration, formatBitrate, formatUnixDate } from "@/lib/format";
 import {
@@ -39,10 +40,11 @@ function AudioFileColumns({ file }: { file: AudioFile }) {
       <span className="w-20 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono">
         {file.bitrate ? formatBitrate(file.bitrate) : "—"}
       </span>
-      <span className="w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono">
+      {/* Stacked, no header stands over a date to say which one it is. */}
+      <span className="w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono stacked:before:content-['content:_']">
         {formatUnixDate(file.file_date)}
       </span>
-      <span className="w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono">
+      <span className="w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono stacked:before:content-['modified:_']">
         {formatUnixDate(file.file_mtime)}
       </span>
       <span className="w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground">
@@ -128,6 +130,8 @@ export function AudioFiles() {
   const qc = useQueryClient();
   const [libraryId, setLibraryId] = useState<number | null>(null);
   const { sortKey, setSortKey, sortDir, setSortDir } = useSort<SortKey>("filename");
+  // On a phone the two labelled dates take a third line, so a row is taller.
+  const isDesktop = useIsDesktop();
   const [playing, setPlaying] = useState<AudioFile | null>(null);
 
   const { data: libraries = [] } = useQuery({
@@ -232,6 +236,7 @@ export function AudioFiles() {
                       onToggle={() => {}}
                       onPlay={() => setPlaying(f)}
                       columns={<AudioFileColumns file={f} />}
+                      className={isDesktop ? undefined : "stacked:h-15"}
                     />
                   )}
                 />

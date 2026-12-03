@@ -36,6 +36,7 @@ import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { PageTitle } from "@/components/PageTitle";
 
 function CleanupColumns({ file }: { file: AudioFile }) {
@@ -44,10 +45,11 @@ function CleanupColumns({ file }: { file: AudioFile }) {
       <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
         {formatDuration(file.duration)}
       </span>
-      <span className="text-xs text-muted-foreground font-mono w-24 text-right shrink-0">
+      {/* Stacked, no header stands over a date to say which one it is. */}
+      <span className="text-xs text-muted-foreground font-mono w-24 text-right shrink-0 stacked:before:content-['content:_']">
         {formatUnixDate(file.file_date)}
       </span>
-      <span className="text-xs text-muted-foreground font-mono w-24 text-right shrink-0">
+      <span className="text-xs text-muted-foreground font-mono w-24 text-right shrink-0 stacked:before:content-['modified:_']">
         {formatUnixDate(file.file_mtime)}
       </span>
       <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
@@ -61,6 +63,8 @@ export function AudioCleanup() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const queryClient = useQueryClient();
   const confirm = useConfirm();
+  // On a phone the two labelled dates can take a third line, so a row and its slot are taller.
+  const isDesktop = useIsDesktop();
 
   const { clauses, fieldsByKey, addClause, removeClause, updateClause, evaluate } =
     useQueryBuilder(audioCleanupFields);
@@ -305,7 +309,7 @@ export function AudioCleanup() {
                 items={sortedResults}
                 getKey={(f) => f.id}
                 mode="list"
-                itemHeight={50}
+                itemHeight={isDesktop ? 50 : 62}
                 resetKey={`${selectedId}-${sortBy}-${sortDir}`}
                 renderItem={(f) => (
                   <FileListRow
@@ -315,6 +319,7 @@ export function AudioCleanup() {
                     onToggle={() => toggleOne(f.id)}
                     onPlay={() => setPlayingFile(f)}
                     columns={<CleanupColumns file={f} />}
+                    className={isDesktop ? undefined : "stacked:h-15"}
                   />
                 )}
               />
