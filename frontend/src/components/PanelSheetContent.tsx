@@ -19,7 +19,13 @@ export function PanelSheetContent({
       side={mobile ? "bottom" : "right"}
       // `sm:w-full` too: a panel's own `sm:` width is for the side panel, and a phone on its
       // side is wider than `sm`.
-      className={cn(className, mobile && "w-full max-h-[60dvh] max-w-none rounded-t-xl sm:w-full")}
+      // On a phone on its side 60% is too little to work in, so there it takes up to 20rem,
+      // still leaving the top bar's height uncovered.
+      className={cn(
+        className,
+        mobile &&
+          "w-full max-h-[max(60dvh,min(20rem,calc(100dvh-3.5rem)))] max-w-none rounded-t-xl sm:w-full",
+      )}
       {...props}
     />
   );
