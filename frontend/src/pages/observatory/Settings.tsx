@@ -83,7 +83,6 @@ export function Settings() {
           currentId={rootId}
           busy={pending}
           onMakeCurrent={select}
-          onRescan={(id) => void actions.rescan(id).catch(noop)}
           onRefresh={(id) => void refreshAfterAsking(id)}
           onRemove={setRemoving}
           onAdd={() => setAdding(true)}

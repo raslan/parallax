@@ -101,15 +101,6 @@ describe("useLibraryActions", () => {
     await waitFor(() => expect(result.current.cur.roots.map((r) => r.id)).toContain(2));
   });
 
-  it("rescan starts a scan of the named library", async () => {
-    const { result } = await setup();
-    const spy = vi.spyOn(observatoryApi, "scan");
-    await act(async () => {
-      await result.current.actions.rescan(2);
-    });
-    expect(spy).toHaveBeenCalledWith(2);
-  });
-
   it("removeAll, deleteForGood, setAudioStart and clearCache call the API", async () => {
     const { result } = await setup();
     const spyAll = vi.spyOn(observatoryApi, "removeAllRoots");

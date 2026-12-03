@@ -1,4 +1,4 @@
-import { DatabaseZap, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { DatabaseZap, Plus, Trash2 } from "lucide-react";
 import { ObButton } from "@/components/observatory/ObButton";
 import { formatRelative, parseServerDate } from "@/lib/format";
 import type { ObsRoot } from "@/types/observatory";
@@ -16,7 +16,6 @@ export function LibraryList({
   currentId,
   busy,
   onMakeCurrent,
-  onRescan,
   onRefresh,
   onRemove,
   onAdd,
@@ -26,7 +25,6 @@ export function LibraryList({
   currentId: number | null;
   busy: boolean;
   onMakeCurrent: (id: number) => void;
-  onRescan: (id: number) => void;
   /** Re-read every file's dates and details in place (favorites and names stay). */
   onRefresh: (id: number) => void;
   onRemove: (library: ObsRoot) => void;
@@ -60,19 +58,6 @@ export function LibraryList({
                     Make current <span className="sr-only">{r.name}</span>
                   </ObButton>
                 )}
-                <ObButton
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onRescan(r.id)}
-                  disabled={busy || r.scanActive}
-                >
-                  {r.scanActive ? (
-                    <Loader2 className="mr-1.5 size-3.5 animate-spin" aria-hidden />
-                  ) : (
-                    <RefreshCw className="mr-1.5 size-3.5" aria-hidden />
-                  )}
-                  Rescan <span className="sr-only">{r.name}</span>
-                </ObButton>
                 <ObButton
                   variant="ghost"
                   size="sm"
