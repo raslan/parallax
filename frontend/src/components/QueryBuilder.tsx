@@ -471,7 +471,7 @@ function JoinerSwitch({ value, onToggle }: { value: "AND" | "OR"; onToggle: () =
     <button
       type="button"
       onClick={onToggle}
-      className="touch-target relative flex h-[34px]w-[88px] shrink-0 items-center rounded-full border border-border bg-px-elevated p-[3px]"
+      className="touch-target relative flex h-[34px] w-[88px] shrink-0 items-center rounded-full border border-border bg-px-elevated p-[3px]"
     >
       <span
         className="absolute top-[3px] h-[26px] w-[41px] rounded-full transition-all"
