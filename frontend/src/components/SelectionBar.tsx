@@ -5,6 +5,21 @@ import { Tip } from "@/components/Tip";
 import { useElementHeight } from "@/hooks/useElementHeight";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { formatSize } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+/**
+ * What leads a result in the bar's summary. On desktop it joins it to the current size on the
+ * same line; on a phone the result starts a line of its own, where a bare arrow says nothing.
+ */
+export function SelectionResultLead() {
+  return useIsDesktop() ? (
+    <span aria-hidden className="text-muted-foreground">
+      →
+    </span>
+  ) : (
+    <span className="text-muted-foreground">after:</span>
+  );
+}
 
 /**
  * The bulk-action bar for a selection: pinned to the bottom of the viewport
@@ -25,7 +40,10 @@ export function SelectionBar({
   count: number;
   /** Combined size of the selection, shown beside the count when known. */
   bytes?: number;
-  /** What the action will do to the selection (e.g. "→ 15 GB −59%"), between the count and the buttons. */
+  /**
+   * What the action will do to the selection (e.g. "→ 15 GB −59%", led by `SelectionResultLead`),
+   * between the count and the buttons.
+   */
   summary?: ReactNode;
   onClear: () => void;
   children: ReactNode;
@@ -43,7 +61,10 @@ export function SelectionBar({
 
   if (count === 0) return null;
   const status = (
-    <span className="text-sm font-medium tabular-nums" role="status">
+    <span
+      className={cn("text-sm font-medium tabular-nums", !isDesktop && "grow sm:shrink-0")}
+      role="status"
+    >
       {count} selected{bytes ? ` · ${formatSize(bytes)}` : ""}
     </span>
   );
@@ -57,10 +78,11 @@ export function SelectionBar({
       ) : (
         <Button
           size="icon"
-          variant="ghost"
+          variant="outline"
           onClick={onClear}
           aria-label="Clear"
-          className="shrink-0 pointer-coarse:size-11"
+          // Last in a one-line bar (a phone on its side), which keeps it at the right end.
+          className="shrink-0 pointer-coarse:size-11 sm:order-last"
         >
           <X className="h-4 w-4" />
         </Button>
@@ -74,10 +96,13 @@ export function SelectionBar({
       aria-label="Selection actions"
       // One line as wide as its content; content wider than the screen wraps, so no action
       // is ever pushed off it.
-      className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 md:gap-y-2 rounded-xl border border-border bg-card px-4 py-1 md:py-2.5 shadow-xl pointer-coarse:[&_button]:min-h-11"
+      className={cn(
+        "fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 md:gap-y-2 rounded-xl border border-border bg-card px-4 py-2 md:py-2.5 shadow-xl pointer-coarse:[&_button]:min-h-11",
+        !isDesktop && "sm:flex-nowrap",
+      )}
     >
-      {/* On a phone the bar is two groups that wrap as units, so a narrow screen gets two rows
-          and a wide one (on its side) a single row. */}
+      {/* On a narrow phone the count and Clear take the first row and the actions the next; a
+          wide one (on its side) has a single row, and the actions wrap among themselves. */}
       {isDesktop ? (
         <>
           {status}
@@ -87,11 +112,9 @@ export function SelectionBar({
         </>
       ) : (
         <>
-          <div className="flex items-center gap-1">
-            {clear}
-            {status}
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+          {status}
+          {clear}
+          <div className="flex basis-full flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:min-w-0 sm:basis-auto">
             {summary}
             {children}
           </div>

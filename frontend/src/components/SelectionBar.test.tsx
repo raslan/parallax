@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
-import { SelectionBar } from "./SelectionBar";
+import { SelectionBar, SelectionResultLead } from "./SelectionBar";
 
 afterEach(() => {
   cleanup();
@@ -61,15 +61,32 @@ describe("SelectionBar", () => {
   const follows = (a: Node, b: Node) =>
     Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it("on a phone leads with an icon only Clear beside the count, and keeps the rest together", () => {
+  it("on a phone follows the count with an outlined, icon only Clear, and keeps the rest together", () => {
     const { onClear, clear, status, run, estimate } = screen(false);
     expect(clear.textContent).toBe("");
-    expect(follows(clear, status)).toBe(true);
+    expect(clear.classList).toContain("border-input");
+    // The first row is the count with Clear to its right; the actions take their own.
+    expect(follows(status, clear)).toBe(true);
+    expect(follows(clear, run)).toBe(true);
     expect(clear.parentElement).toBe(status.parentElement);
+    expect(run.parentElement?.classList).toContain("basis-full");
     expect(estimate.parentElement).toBe(run.parentElement);
     expect(run.parentElement).not.toBe(status.parentElement);
     clear.click();
     expect(onClear).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [false, "after:"],
+    [true, "→"],
+  ])("leads the result with words on a phone and an arrow on desktop (%s)", (desktop, lead) => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: desktop,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const { container } = render(<SelectionResultLead />);
+    expect(container.textContent).toBe(lead);
   });
 
   it("on desktop keeps one row ending in a worded Clear", () => {
