@@ -408,6 +408,28 @@ describe("ViewerModal", () => {
       expect(hidden()).toBe(true);
     });
 
+    it("keeps an arrow under the finger when the player hides its controls mid-tap", async () => {
+      render(<Harness start={1} />);
+      await screen.findByTestId("player");
+      act(() => handed.tapControls!.onVisibleChange(true));
+      // A phone reports the "mouse" leaving the player between the finger lifting and the click.
+      fireEvent.pointerDown(next());
+      act(() => handed.tapControls!.onVisibleChange(false));
+      expect(next().className).not.toContain("pointer-events-none");
+      fireEvent.click(next());
+      expect(screen.getByText("3 of 3")).toBeTruthy();
+      expect(hidden()).toBe(false);
+    });
+
+    it("lets the arrows hide again once a press goes elsewhere", async () => {
+      render(<Harness start={1} />);
+      await screen.findByTestId("player");
+      fireEvent.pointerDown(next());
+      expect(hidden()).toBe(false);
+      fireEvent.pointerDown(screen.getByTestId("media"));
+      expect(hidden()).toBe(true);
+    });
+
     it("leaves a tap on the video to the player", async () => {
       render(<Harness start={1} />);
       tap(await screen.findByTestId("player"));

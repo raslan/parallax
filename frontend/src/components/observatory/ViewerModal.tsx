@@ -260,6 +260,13 @@ function ViewerBody({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [close, go, index]);
 
+  /** An arrow's click; on touch the arrows stay up, ready for the next step. */
+  const step = (to: number) => {
+    overlay.setPressing(false);
+    if (overlay.touch) overlay.show(true);
+    go(to);
+  };
+
   const arrow = cn(
     "touch-target absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-opacity hover:bg-black/70 disabled:opacity-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
     // Hidden but still there for a screen reader, and shown by keyboard focus; a tap passes
@@ -276,6 +283,11 @@ function ViewerBody({
       tabIndex={-1}
       className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 px-safe-0 outline-hidden"
       onClick={onClick}
+      onPointerDownCapture={(e) => {
+        const t = e.target;
+        overlay.setPressing(t instanceof Element && t.closest("[data-ob-step]") !== null);
+      }}
+      onPointerCancel={() => overlay.setPressing(false)}
       onMouseDown={(e) => {
         press.current = { x: e.clientX, y: e.clientY };
       }}
@@ -352,8 +364,9 @@ function ViewerBody({
         <button
           type="button"
           aria-label="Previous"
+          data-ob-step
           disabled={index === 0}
-          onClick={() => go(index - 1)}
+          onClick={() => step(index - 1)}
           className={`${arrow} left-3`}
         >
           <ChevronLeft className="h-5 w-5" />
@@ -397,8 +410,9 @@ function ViewerBody({
         <button
           type="button"
           aria-label="Next"
+          data-ob-step
           disabled={index === entries.length - 1}
-          onClick={() => go(index + 1)}
+          onClick={() => step(index + 1)}
           className={`${arrow} right-3`}
         >
           <ChevronRight className="h-5 w-5" />
