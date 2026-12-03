@@ -25,7 +25,7 @@ import { RadioToggle } from "@/components/RadioToggle";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
-import { SelectionBar } from "@/components/SelectionBar";
+import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SelectAllNone } from "@/components/SelectAllNone";
 import { PageGrid } from "@/components/PageGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
@@ -520,9 +520,7 @@ export function ImageUpscale() {
               <span className="text-sm text-orange-400">Too large — pick a smaller size</span>
             ) : out ? (
               <span className="flex items-center gap-2 text-sm">
-                <span aria-hidden className="text-muted-foreground">
-                  →
-                </span>
+                <SelectionResultLead />
                 <span className="tabular-nums">
                   {out.w}×{out.h}
                 </span>

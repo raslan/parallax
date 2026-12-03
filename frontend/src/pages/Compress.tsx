@@ -19,7 +19,7 @@ import { GridSizeControl } from "@/components/GridSizeControl";
 import { useGridSize } from "@/hooks/useGridSize";
 import { CompressEstimatePanel } from "@/components/compress/CompressEstimatePanel";
 import { CompressProgress } from "@/components/compress/CompressProgress";
-import { SelectionBar } from "@/components/SelectionBar";
+import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SelectAllNone } from "@/components/SelectAllNone";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { Tip } from "@/components/Tip";
@@ -685,9 +685,7 @@ export function Compress() {
         onClear={selectNone}
         summary={
           <span className="flex items-center gap-2 text-sm">
-            <span aria-hidden className="text-muted-foreground">
-              →
-            </span>
+            <SelectionResultLead />
             <span className="tabular-nums">{formatSize(totalEstSize)}</span>
             <Tip
               label={`Estimate. The real size can differ by about 20%.${

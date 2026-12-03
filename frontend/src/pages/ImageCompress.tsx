@@ -22,7 +22,7 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
-import { SelectionBar } from "@/components/SelectionBar";
+import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SelectAllNone } from "@/components/SelectAllNone";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { Tip } from "@/components/Tip";
@@ -707,9 +707,7 @@ export function ImageCompress() {
           <>
             {haveSelEstimate && (
               <span className="flex items-center gap-2 text-sm">
-                <span aria-hidden className="text-muted-foreground">
-                  →
-                </span>
+                <SelectionResultLead />
                 <span className="tabular-nums">{formatSize(selSavings.sizeOut)}</span>
                 <Tip
                   label={`Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
