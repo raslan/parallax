@@ -24,7 +24,7 @@
   @media not ((min-width: 768px) and ((min-height: 501px) or (pointer: fine))) {
     @slot;
   }
-  @container filelist (width < 35rem) {
+  @container filelist (width < 40rem) {
     @slot;
   }
 }
