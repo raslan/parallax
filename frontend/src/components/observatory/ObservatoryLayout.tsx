@@ -1,7 +1,7 @@
 import { Suspense, useEffect, type CSSProperties } from "react";
 import { Outlet } from "react-router";
 import { PageSkeleton } from "@/components/Skeletons";
-import { useElementHeight } from "@/hooks/observatory/useElementHeight";
+import { useElementHeight } from "@/hooks/useElementHeight";
 import { useSearchModal } from "@/hooks/observatory/useSearchModal";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import type { AudioEngine } from "@/lib/audio/engine";

@@ -1,7 +1,8 @@
-import { useCallback, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/Tip";
+import { useElementHeight } from "@/hooks/useElementHeight";
 import { formatSize } from "@/lib/format";
 
 /**
@@ -28,24 +29,20 @@ export function SelectionBar({
   onClear: () => void;
   children: ReactNode;
 }) {
-  const publishRoom = useCallback((bar: HTMLDivElement | null) => {
-    // jsdom has no ResizeObserver; there is no room to measure there either.
-    if (!bar || typeof ResizeObserver === "undefined") return;
+  const [height, barRef] = useElementHeight();
+  useEffect(() => {
+    if (height === 0) return;
     const { style } = document.documentElement;
-    const observer = new ResizeObserver(() => {
-      style.setProperty("--selection-bar-room", `calc(${bar.offsetHeight}px + 1.5rem)`);
-    });
-    observer.observe(bar);
+    style.setProperty("--selection-bar-room", `calc(${height}px + 1.5rem)`);
     return () => {
-      observer.disconnect();
       style.removeProperty("--selection-bar-room");
     };
-  }, []);
+  }, [height]);
 
   if (count === 0) return null;
   return (
     <div
-      ref={publishRoom}
+      ref={barRef}
       role="region"
       aria-label="Selection actions"
       className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:flex-nowrap md:whitespace-nowrap pointer-coarse:[&_button]:min-h-11"
