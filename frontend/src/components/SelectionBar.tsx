@@ -72,7 +72,9 @@ export function SelectionBar({
       ref={barRef}
       role="region"
       aria-label="Selection actions"
-      className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 md:gap-y-2 rounded-xl border border-border bg-card px-4 py-1 md:py-2.5 shadow-xl md:flex-nowrap md:whitespace-nowrap pointer-coarse:[&_button]:min-h-11"
+      // One line as wide as its content; content wider than the screen wraps, so no action
+      // is ever pushed off it.
+      className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 md:gap-y-2 rounded-xl border border-border bg-card px-4 py-1 md:py-2.5 shadow-xl pointer-coarse:[&_button]:min-h-11"
     >
       {/* On a phone the bar is two groups that wrap as units, so a narrow screen gets two rows
           and a wide one (on its side) a single row. */}
