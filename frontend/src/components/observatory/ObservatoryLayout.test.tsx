@@ -159,6 +159,29 @@ describe("ObservatoryLayout audio dock", () => {
     expect(slot?.contains(screen.getByRole("dialog"))).toBe(false);
   });
 
+  it("closing the player stops it, removes the dock and moves focus to the page", () => {
+    const { fake } = withPlayback();
+    fireEvent.click(screen.getByRole("button", { name: "Close player" }));
+    expect(fake.paused).toBe(true);
+    expect(screen.queryByRole("region", { name: "Audio player" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  it("closing from full screen does the same, and the next recording opens in the dock", () => {
+    const { fake } = withPlayback();
+    fireEvent.click(screen.getByRole("button", { name: "Open full-screen player" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Close player" }),
+    );
+    expect(fake.paused).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Audio player" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+    fireEvent.click(screen.getByRole("button", { name: "start rain" }));
+    expect(screen.getByRole("region", { name: "Audio player" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("sits in flow on wide screens", () => {
     const { container } = withPlayback(true);
     const slot = container.querySelector<HTMLElement>('[data-slot="observatory-dock"]');

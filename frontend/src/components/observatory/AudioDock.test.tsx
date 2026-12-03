@@ -58,6 +58,7 @@ function view(over: Partial<PlayerView> = {}): PlayerView {
     onCycleRepeat: vi.fn(),
     onVolume: vi.fn(),
     onBoost: vi.fn(),
+    onStop: vi.fn(),
     ...over,
   };
 }
@@ -163,6 +164,13 @@ describe("AudioDock", () => {
     expect(onExpand).toHaveBeenCalledTimes(1);
   });
 
+  it("has a button that closes the player", () => {
+    const v = view();
+    dock(v);
+    fireEvent.click(screen.getByRole("button", { name: "Close player" }));
+    expect(v.onStop).toHaveBeenCalledTimes(1);
+  });
+
   it("says so when the file failed to load", () => {
     dock(view({ failed: true }));
     expect(screen.getByText("Couldn't play this file")).toBeTruthy();
@@ -260,6 +268,16 @@ describe("FullScreenPlayer", () => {
       </button>,
     );
     expect(document.activeElement).toBe(expandRef.current);
+  });
+
+  it("leaves full screen without stopping, and closes the player with its own button", () => {
+    const v = view();
+    const { onClose } = open(v);
+    fireEvent.click(screen.getByRole("button", { name: "Exit full-screen player" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(v.onStop).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close player" }));
+    expect(v.onStop).toHaveBeenCalledTimes(1);
   });
 
   it("Tab wraps inside the dialog", () => {

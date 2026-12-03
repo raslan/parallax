@@ -35,4 +35,6 @@ export interface PlayerView {
   onCycleRepeat: () => void;
   onVolume: (volume: number) => void;
   onBoost: (percent: number) => void;
+  /** Stop for good: empty the queue and take the player away. */
+  onStop: () => void;
 }

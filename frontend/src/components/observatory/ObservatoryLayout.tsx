@@ -1,4 +1,4 @@
-import { Suspense, useEffect, type CSSProperties } from "react";
+import { Suspense, useCallback, useEffect, useRef, type CSSProperties } from "react";
 import { Outlet } from "react-router";
 import { PageSkeleton } from "@/components/Skeletons";
 import { useElementHeight } from "@/hooks/useElementHeight";
@@ -31,6 +31,8 @@ function Shell() {
   const [dockHeight, dockRef] = useElementHeight();
   const { open, openSearch, closeSearch } = useSearchModal();
   const { rootId, notice } = useCurrentRoot();
+  const main = useRef<HTMLElement>(null);
+  const focusPage = useCallback(() => main.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
     document.title = "Observatory · Parallax";
@@ -68,6 +70,7 @@ function Shell() {
         </p>
       )}
       <main
+        ref={main}
         id="main-content"
         tabIndex={-1}
         // The phone bottom bar (and the dock above it) are fixed, so the page clears them itself.
@@ -92,6 +95,7 @@ function Shell() {
       {/* Wide: in flow under the page. Phone: floats right above the fixed bottom bar (same height). */}
       <AudioDockContainer
         ref={dockRef}
+        onStopped={focusPage}
         data-slot="observatory-dock"
         className={cn(!desktop && "fixed inset-x-0 z-30")}
         style={
