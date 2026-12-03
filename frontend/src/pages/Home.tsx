@@ -212,7 +212,7 @@ export function Home() {
             aria-label="Time range"
           >
             {RANGES.map((r) => (
-              <ToggleGroupItem key={r.key} value={r.key}>
+              <ToggleGroupItem key={r.key} value={r.key} className="pointer-coarse:h-11">
                 {r.label}
               </ToggleGroupItem>
             ))}
