@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { FolderOpen } from "lucide-react";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
@@ -6,7 +6,6 @@ import { ScanStatus } from "@/components/observatory/ScanStatus";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { EntryTile } from "@/components/observatory/EntryTile";
-import { FilterSheet } from "@/components/observatory/FilterSheet";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,7 +17,6 @@ import { folderHref, observatoryHref } from "@/lib/observatoryRoutes";
 import { useAllFilesView } from "@/hooks/observatory/useAllFilesView";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useGridSize } from "@/hooks/observatory/useGridSize";
-import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { useViewer } from "@/hooks/observatory/useViewer";
 import type { ObsAllEntry, ObsEntry } from "@/types/observatory";
@@ -55,8 +53,6 @@ export function Library() {
 function AllFiles() {
   const v = useAllFilesView();
   const { root, rootId, isLoading, error, refetch } = useCurrentRoot();
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const desktop = useIsDesktop();
   const [gridSize, setGridSize] = useGridSize();
   const grid = GRID_SIZES[gridSize];
   const navigate = useNavigate();
@@ -87,7 +83,6 @@ function AllFiles() {
       </div>
     );
   }
-  if (v.all.isPending) return <LoadingState />;
   if (v.all.isError) {
     return (
       <div className={SHELL}>
@@ -106,6 +101,7 @@ function AllFiles() {
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}
+        feed
         kind={v.kind}
         onKind={v.setKind}
         search={v.search}
@@ -114,26 +110,19 @@ function AllFiles() {
         onSort={v.setSort}
         sortDir={v.sortDir}
         onSortDir={v.toggleSortDir}
-        filterCount={v.builder.clauses.length}
-        onOpenFilters={() => setFiltersOpen(true)}
         gridSize={gridSize}
         onGridSize={setGridSize}
-        showSort={(v.all.data?.length ?? 0) > 0}
-      />
-      <FilterSheet
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        phone={!desktop}
+        showSort={v.all.isPending || v.all.data.length > 0}
         registry={libraryFields}
-        clauses={v.builder.clauses}
-        fieldsByKey={v.builder.fieldsByKey}
-        onAdd={v.builder.addClause}
-        onRemove={v.builder.removeClause}
-        onUpdate={v.builder.updateClause}
-        onClear={() => v.builder.clauses.forEach((c) => v.builder.removeClause(c.id))}
+        builder={v.builder}
       />
 
-      {rows.length > 0 ? (
+      {v.all.isPending ? (
+        // Only the grid waits: another kind is chosen in "View options", which must stay open.
+        <div role="status" aria-label="Loading">
+          <Skeleton className="h-64" />
+        </div>
+      ) : rows.length > 0 ? (
         <JustifiedRows
           items={rows}
           rowHeight={grid.rowHeight}
@@ -153,7 +142,7 @@ function AllFiles() {
             />
           )}
         />
-      ) : v.browse === "favorites" && !(v.all.data?.some((e) => e.favorite) ?? false) ? (
+      ) : v.browse === "favorites" && !v.all.data.some((e) => e.favorite) ? (
         // No favorites at all (not even hidden by the kind or a filter): say so rather than "matches".
         <EmptyState size="sm" icon={FolderOpen} title="No favorites here yet" />
       ) : v.filtering ? (

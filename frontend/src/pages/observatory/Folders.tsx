@@ -10,7 +10,6 @@ import { CoverPicker } from "@/components/observatory/CoverPicker";
 import { EntryTile } from "@/components/observatory/EntryTile";
 import { FavoriteFolderTile } from "@/components/observatory/FavoriteFolderTile";
 import { libraryFields } from "@/lib/observatoryFields";
-import { FilterSheet } from "@/components/observatory/FilterSheet";
 import { FolderCard } from "@/components/observatory/FolderCard";
 import { FolderHero } from "@/components/observatory/FolderHero";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
@@ -28,7 +27,6 @@ import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { useLibraryView } from "@/hooks/observatory/useLibraryView";
 import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
 import { useViewer } from "@/hooks/observatory/useViewer";
-import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { entryAspect } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
@@ -51,8 +49,6 @@ const toRows = (list: ObsEntry[]) =>
 export function Folders() {
   const v = useLibraryView();
   const topRef = usePageScrollTop(v.path);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const desktop = useIsDesktop();
   const [aliasOpen, setAliasOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const { root, rootId, isLoading, error, refetch } = useCurrentRoot();
@@ -171,6 +167,7 @@ export function Folders() {
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}
+        feed
         favoritesLayout={v.favoritesLayout}
         onFavoritesLayout={v.setFavoritesLayout}
         kind={v.kind}
@@ -181,8 +178,6 @@ export function Folders() {
         onSort={v.setSort}
         sortDir={v.sortDir}
         onSortDir={v.toggleSortDir}
-        filterCount={v.builder.clauses.length}
-        onOpenFilters={() => setFiltersOpen(true)}
         gridSize={gridSize}
         onGridSize={setGridSize}
         showSort={
@@ -190,18 +185,8 @@ export function Folders() {
             ? all.some((e) => e.kind !== "audio")
             : (v.favorites.data?.length ?? 0) > 0
         }
-      />
-      <FilterSheet
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        phone={!desktop}
         registry={libraryFields}
-        clauses={v.builder.clauses}
-        fieldsByKey={v.builder.fieldsByKey}
-        onAdd={v.builder.addClause}
-        onRemove={v.builder.removeClause}
-        onUpdate={v.builder.updateClause}
-        onClear={() => v.builder.clauses.forEach((c) => v.builder.removeClause(c.id))}
+        builder={v.builder}
       />
 
       {v.browse === "browse" ? (

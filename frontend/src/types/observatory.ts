@@ -1,3 +1,6 @@
+import type { FieldDef, useQueryBuilder } from "@/hooks/useQueryBuilder";
+import type { GridSize } from "@/lib/observatoryGrid";
+
 export type ObsKind = "video" | "image" | "audio";
 
 export type ObsSort =
@@ -9,6 +12,34 @@ export type LibraryKind = "all" | "image" | "video";
 export type LibraryBrowse = "browse" | "favorites";
 /** Favorites grouped under their folders, or one flat list. */
 export type FavoritesLayout = "folders" | "all";
+
+/**
+ * What a page's "View options" sets: the current choices and how to change them. A page leaves
+ * out the pair of a control it does not have.
+ */
+export type ObsViewOptions = {
+  /** The quick file-name filter. */
+  search: string;
+  onSearch: (v: string) => void;
+  kind?: LibraryKind;
+  onKind?: (v: LibraryKind) => void;
+  gridSize?: GridSize;
+  onGridSize?: (v: GridSize) => void;
+  sort: ObsSort;
+  sortDir: ObsSortDir;
+  /** Choose a sort key; it starts in its own direction. */
+  onSort: (v: ObsSort) => void;
+  /** Flip the direction of the current sort. */
+  onSortDir: () => void;
+  /** False hides the sort: it orders files only (folders are always A to Z). */
+  showSort: boolean;
+  favoritesLayout?: FavoritesLayout;
+  onFavoritesLayout?: (v: FavoritesLayout) => void;
+  /** The fields the filters offer. */
+  registry: FieldDef<ObsEntry>[];
+  /** The filter conditions and how to change them. */
+  builder: ReturnType<typeof useQueryBuilder<ObsEntry>>;
+};
 
 export type ObsEntry = {
   /** Path from the Observatory root, `/`-separated. Unique and the entry's identity. */

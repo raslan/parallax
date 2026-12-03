@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { observatoryApi } from "@/lib/api";
 import { fixtureObservatoryApi, mockObservatoryApi } from "@/test/mockObservatoryApi";
+import { chooseInViewOptions } from "@/test/viewOptions";
 import { Folders } from "./Folders";
 
 mockObservatoryApi();
@@ -85,8 +86,7 @@ async function openMenu(item: string) {
 
 async function showFavorites(layout: "By folder" | "All") {
   fireEvent.click(await screen.findByRole("radio", { name: "Favorites" }));
-  const group = within(await screen.findByRole("radiogroup", { name: "Favorites layout" }));
-  fireEvent.click(group.getByRole("radio", { name: layout }));
+  await chooseInViewOptions("Favorites layout", layout);
 }
 
 describe("Library favorites", () => {

@@ -20,3 +20,6 @@ export const OB_HEADER_CONTROL =
 
 /** A segment of a group with a 1px border: the group as a whole is the standard height. */
 export const OB_SEGMENT = "h-8.5 px-3 pointer-coarse:h-10.5";
+
+/** The same inside a group that also keeps 2px of padding around its segments. */
+export const OB_INSET_SEGMENT = "h-7.5 px-3 pointer-coarse:h-9.5";

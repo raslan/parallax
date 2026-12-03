@@ -4,7 +4,7 @@ import { OB_HEIGHT } from "@/lib/observatoryControls";
 import { cn } from "@/lib/utils";
 
 /**
- * The quick file-name box in a page's control row: narrows the files being shown as you type.
+ * The quick file-name box of "View options": narrows the files being shown as you type.
  * A plain text input with its own clear button (a `type="search"` box adds a second native one);
  * Escape also clears it.
  */
@@ -35,7 +35,7 @@ export function QuickSearch({
             onChange("");
           }
         }}
-        className={cn(OB_HEIGHT, "w-44 pl-8 pr-7 text-xs sm:w-56")}
+        className={cn(OB_HEIGHT, "pl-8 pr-7 text-xs")}
       />
       {value !== "" && (
         <button

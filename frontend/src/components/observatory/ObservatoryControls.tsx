@@ -1,152 +1,86 @@
-import { SlidersHorizontal } from "lucide-react";
-import { SortDirButton } from "@/components/SortDir";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { OB_CONTROL, OB_ICON_CONTROL } from "@/lib/observatoryControls";
-import { GRID_SIZES, type GridSize } from "@/lib/observatoryGrid";
-import { SORT_OPTIONS } from "@/lib/observatorySort";
-import type {
-  FavoritesLayout,
-  LibraryBrowse,
-  LibraryKind,
-  ObsSort,
-  ObsSortDir,
-} from "@/types/observatory";
+import { GalleryVertical, LayoutGrid, SlidersHorizontal, Star } from "lucide-react";
+import { Sheet, SheetTrigger } from "@/components/ui/sheet";
+import { OB_ICON_CONTROL } from "@/lib/observatoryControls";
+import { activeViewChips } from "@/lib/observatoryViewOptions";
+import type { LibraryBrowse, ObsViewOptions } from "@/types/observatory";
 import { cn } from "@/lib/utils";
 import { ObButton } from "./ObButton";
 import { PillSwitch } from "./PillSwitch";
-import { QuickSearch } from "./QuickSearch";
+import { ViewChips } from "./ViewChips";
+import { ViewOptionsSheet } from "./ViewOptionsSheet";
+
+const ROW_BUTTON = cn(OB_ICON_CONTROL, "rounded-(--ob-radius-pill)");
 
 /**
- * The control row of Library and Audio: Browse/Favorites, kind (Library only: pass `kind`), the
- * quick name box, sort and the Filters trigger. The By folder / All layout is for the pages that
- * group favorites by folder; leave both out on a page whose favorites are one flat list.
+ * The control row of Library, Folders and Audio: Browse/Favorites, Feed where the page has it, and
+ * "View options", whose sheet holds everything else. What is active is listed under the row.
  */
 export function ObservatoryControls({
   browse,
   onBrowse,
-  favoritesLayout,
-  onFavoritesLayout,
-  kind,
-  onKind,
-  search,
-  onSearch,
-  sort,
-  sortDir,
-  onSort,
-  onSortDir,
-  filterCount,
-  onOpenFilters,
-  gridSize,
-  onGridSize,
-  showSort = true,
-}: {
+  feed,
+  ...options
+}: ObsViewOptions & {
   browse: LibraryBrowse;
   onBrowse: (v: LibraryBrowse) => void;
-  /** The favorites layout switch; leave both out on a page that never groups favorites. */
-  favoritesLayout?: FavoritesLayout;
-  onFavoritesLayout?: (v: FavoritesLayout) => void;
-  /** Library's All / Photos / Videos switch; leave both out on Audio. */
-  kind?: LibraryKind;
-  onKind?: (v: LibraryKind) => void;
-  search: string;
-  onSearch: (v: string) => void;
-  sort: ObsSort;
-  sortDir: ObsSortDir;
-  onSort: (v: ObsSort) => void;
-  /** Flip the direction of the current sort. */
-  onSortDir: () => void;
-  filterCount: number;
-  onOpenFilters: () => void;
-  /** Library's tile size; leave both out on Audio. */
-  gridSize?: GridSize;
-  onGridSize?: (v: GridSize) => void;
-  /** False hides the sort control: sorting orders files only (folders are always A to Z). */
-  showSort?: boolean;
+  /** Whether this page has the Feed button. */
+  feed: boolean;
 }) {
+  // The favorites layout is only a choice while the favorites are showing.
+  const view = browse === "favorites" ? options : { ...options, favoritesLayout: undefined };
+  const chips = activeViewChips(view);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
         <PillSwitch
+          inset
           label="Browse or Favorites"
           value={browse}
           onChange={onBrowse}
           options={[
-            { id: "browse", label: "Browse" },
-            { id: "favorites", label: "Favorites" },
+            { id: "browse", label: "Browse", icon: LayoutGrid },
+            { id: "favorites", label: "Favorites", icon: Star },
           ]}
         />
-        {browse === "favorites" && favoritesLayout !== undefined && onFavoritesLayout && (
-          <PillSwitch
-            label="Favorites layout"
-            value={favoritesLayout}
-            onChange={onFavoritesLayout}
-            options={[
-              { id: "folders", label: "By folder" },
-              { id: "all", label: "All" },
-            ]}
-          />
-        )}
-        {kind !== undefined && onKind && (
-          <PillSwitch
-            label="Kind"
-            value={kind}
-            onChange={onKind}
-            options={[
-              { id: "all", label: "All" },
-              { id: "image", label: "Photos" },
-              { id: "video", label: "Videos" },
-            ]}
-          />
-        )}
-        {gridSize !== undefined && onGridSize && (
-          <PillSwitch
-            label="Tile size"
-            value={gridSize}
-            onChange={onGridSize}
-            options={(Object.keys(GRID_SIZES) as GridSize[]).map((id) => ({
-              id,
-              label: GRID_SIZES[id].label,
-            }))}
-          />
-        )}
+        <div className="flex items-center gap-2">
+          {feed && (
+            <ObButton
+              type="button"
+              variant="outline"
+              aria-label="Feed"
+              // The Feed is a later feature; the button holds its place.
+              onClick={() => {}}
+              className={ROW_BUTTON}
+            >
+              <GalleryVertical className="h-4 w-4" aria-hidden />
+            </ObButton>
+          )}
+          <Sheet>
+            <SheetTrigger asChild>
+              <ObButton
+                type="button"
+                variant="outline"
+                aria-label={
+                  chips.length > 0 ? `View options, ${chips.length} active` : "View options"
+                }
+                className={cn(ROW_BUTTON, "relative")}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                {chips.length > 0 && (
+                  <span
+                    aria-hidden
+                    className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-3xs font-semibold tabular-nums text-primary-foreground"
+                  >
+                    {chips.length}
+                  </span>
+                )}
+              </ObButton>
+            </SheetTrigger>
+            <ViewOptionsSheet {...view} />
+          </Sheet>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <QuickSearch value={search} onChange={onSearch} />
-        {showSort && (
-          <>
-            <Select value={sort} onValueChange={(v) => onSort(v as ObsSort)}>
-              <SelectTrigger aria-label="Sort" className={cn(OB_CONTROL, "w-auto gap-2 text-xs")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    Sort: {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <SortDirButton dir={sortDir} onToggle={onSortDir} className={OB_ICON_CONTROL} />
-          </>
-        )}
-        <ObButton
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label="Filters"
-          onClick={onOpenFilters}
-        >
-          <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
-          Filters
-          {filterCount > 0 && <span className="ml-1.5 text-primary">{filterCount}</span>}
-        </ObButton>
-      </div>
+      <ViewChips chips={chips} />
     </div>
   );
 }

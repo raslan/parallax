@@ -7,7 +7,6 @@ import { QueryError } from "@/components/QueryError";
 import { AliasEditor } from "@/components/observatory/AliasEditor";
 import { AudioFolderRow } from "@/components/observatory/AudioFolderRow";
 import { AudioRow } from "@/components/observatory/AudioRow";
-import { FilterSheet } from "@/components/observatory/FilterSheet";
 import { FolderCrumbs } from "@/components/observatory/FolderCrumbs";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
@@ -34,7 +33,6 @@ import { cn } from "@/lib/utils";
 import { audioFields } from "@/lib/observatoryFields";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
-import { useIsDesktop } from "@/hooks/useIsDesktop";
 import type { ObsEntry, ObsFolder } from "@/types/observatory";
 
 const SHELL = "mx-auto max-w-5xl space-y-5 px-4 py-6";
@@ -185,8 +183,6 @@ export function Audio() {
   const { folder } = v;
   const setAlias = useFolderAlias();
   const [aliasOpen, setAliasOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const desktop = useIsDesktop();
   const shown = useMemo(
     () =>
       v.browse === "browse"
@@ -290,6 +286,7 @@ export function Audio() {
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}
+        feed={false}
         favoritesLayout={v.favoritesLayout}
         onFavoritesLayout={v.setFavoritesLayout}
         search={v.search}
@@ -298,23 +295,11 @@ export function Audio() {
         onSort={v.setSort}
         sortDir={v.sortDir}
         onSortDir={v.toggleSortDir}
-        filterCount={v.builder.clauses.length}
-        onOpenFilters={() => setFiltersOpen(true)}
         showSort={
           v.browse === "browse" ? folder.data.entries.length > 0 : v.favoriteEntries.length > 0
         }
-      />
-      <FilterSheet
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        phone={!desktop}
         registry={audioFields}
-        clauses={v.builder.clauses}
-        fieldsByKey={v.builder.fieldsByKey}
-        onAdd={v.builder.addClause}
-        onRemove={v.builder.removeClause}
-        onUpdate={v.builder.updateClause}
-        onClear={() => v.builder.clauses.forEach((c) => v.builder.removeClause(c.id))}
+        builder={v.builder}
       />
 
       {v.browse === "browse" ? (
