@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AudioLines, Wrench, Loader2, SearchX } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
-import { ToolbarSearch } from "@/components/DataToolbar";
+import { FileToolbar } from "@/components/FileToolbar";
 import { api, audioFilesApi, audioLibrariesApi, audioToolboxApi, qk } from "@/lib/api";
 import type { AudioToolboxStartBody } from "@/lib/api/audioToolbox";
 import type { AudioFile } from "@/types/audio";
@@ -22,7 +22,6 @@ import {
 } from "@/components/audio-toolbox/AudioToolboxFixChips";
 import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
 import { SelectionBar } from "@/components/SelectionBar";
-import { SelectAllNone } from "@/components/SelectAllNone";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -286,13 +285,14 @@ export function AudioToolbox() {
 
       {filteredFiles && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
-            </span>
-            <SelectAllNone onAll={selectAll} onNone={selectNone} />
-            <ToolbarSearch value={search} onChange={setSearch} />
-          </div>
+          <FileToolbar
+            count={filteredFiles.length}
+            noun="file"
+            onAll={selectAll}
+            onNone={selectNone}
+            search={search}
+            onSearchChange={setSearch}
+          />
 
           {filteredFiles.length === 0 ? (
             <EmptyState

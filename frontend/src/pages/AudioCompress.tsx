@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, Zap, Loader2, SearchX, TrendingDown } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
-import { ToolbarSearch } from "@/components/DataToolbar";
+import { FileToolbar } from "@/components/FileToolbar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, audioCompressApi, audioFilesApi, audioLibrariesApi, qk } from "@/lib/api";
 import { useJobPoll } from "@/hooks/useJobPoll";
@@ -15,7 +15,6 @@ import { PageGrid } from "@/components/PageGrid";
 import { AudioEstimatePanel } from "@/components/audio-compress/AudioEstimatePanel";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
-import { SelectAllNone } from "@/components/SelectAllNone";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { Tip } from "@/components/Tip";
 import { Button } from "@/components/ui/button";
@@ -311,17 +310,15 @@ export function AudioCompress() {
       {filteredFiles && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
           <SmartSelect options={smartOptions} />
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
-              <span className="hidden text-muted-foreground/50 md:inline"> · drag to select</span>
-            </span>
-            <SelectAllNone
-              onAll={() => selectAll(filteredFiles.map((f) => f.id))}
-              onNone={selectNone}
-            />
-            <ToolbarSearch value={search} onChange={setSearch} />
-          </div>
+          <FileToolbar
+            count={filteredFiles.length}
+            noun="file"
+            dragHint
+            onAll={() => selectAll(filteredFiles.map((f) => f.id))}
+            onNone={selectNone}
+            search={search}
+            onSearchChange={setSearch}
+          />
 
           {filteredFiles.length === 0 ? (
             <EmptyState

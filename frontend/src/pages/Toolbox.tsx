@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Film, Wrench, Loader2, SearchX } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
-import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
+import { FileToolbar } from "@/components/FileToolbar";
 import { toolboxApi, api, qk } from "@/lib/api";
 import type { VideoFile } from "@/types/file";
 import {
@@ -21,12 +21,10 @@ import { useSort } from "@/hooks/useSort";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { PageGrid } from "@/components/PageGrid";
-import { GridSizeControl } from "@/components/GridSizeControl";
 import { useGridSize } from "@/hooks/useGridSize";
 import { ToolboxFixChips, type FixKey, type FixValues } from "@/components/toolbox/ToolboxFixChips";
 import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
 import { SelectionBar } from "@/components/SelectionBar";
-import { SelectAllNone } from "@/components/SelectAllNone";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -304,18 +302,20 @@ export function Toolbox() {
 
       {filteredFiles && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
-            </span>
-            <SelectAllNone onAll={selectAll} onNone={selectNone} />
-            <ToolbarSearch value={search} onChange={setSearch} />
-            <div className="flex-1" />
-
-            <ViewToggle value={viewMode} onChange={setViewMode} />
-
-            {viewMode === "grid" && <GridSizeControl value={gridSize} onChange={setGridSize} />}
-          </div>
+          <FileToolbar
+            count={filteredFiles.length}
+            noun="file"
+            onAll={selectAll}
+            onNone={selectNone}
+            search={search}
+            onSearchChange={setSearch}
+            view={{
+              mode: viewMode,
+              onModeChange: setViewMode,
+              gridSize,
+              onGridSizeChange: setGridSize,
+            }}
+          />
 
           {filteredFiles.length === 0 ? (
             <EmptyState

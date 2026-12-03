@@ -16,17 +16,15 @@ import type {
 } from "@/types/upscale";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
-import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
+import { FileToolbar } from "@/components/FileToolbar";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { countGoingClips, liveClipDeletedNote, liveClipNote } from "@/lib/liveClips";
 import { LibraryBar } from "@/components/LibraryBar";
 import { RadioToggle } from "@/components/RadioToggle";
-import { GridSizeControl } from "@/components/GridSizeControl";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
-import { SelectAllNone } from "@/components/SelectAllNone";
 import { PageGrid } from "@/components/PageGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { UpscalePanel } from "@/components/image-upscale/UpscalePanel";
@@ -384,20 +382,21 @@ export function ImageUpscale() {
 
       {filteredFiles && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {filteredFiles.length} image{filteredFiles.length !== 1 ? "s" : ""}
-              <span className="hidden text-muted-foreground/50 md:inline"> · drag to select</span>
-            </span>
-            <SelectAllNone
-              onAll={() => selectAll(filteredFiles.map((f) => f.id))}
-              onNone={selectNone}
-            />
-            <ToolbarSearch value={search} onChange={setSearch} placeholder="Search images…" />
-            <div className="flex-1" />
-            <ViewToggle value={viewMode} onChange={setViewMode} />
-            {viewMode === "grid" && <GridSizeControl value={gridSize} onChange={setGridSize} />}
-          </div>
+          <FileToolbar
+            count={filteredFiles.length}
+            noun="image"
+            dragHint
+            onAll={() => selectAll(filteredFiles.map((f) => f.id))}
+            onNone={selectNone}
+            search={search}
+            onSearchChange={setSearch}
+            view={{
+              mode: viewMode,
+              onModeChange: setViewMode,
+              gridSize,
+              onGridSizeChange: setGridSize,
+            }}
+          />
 
           {filteredFiles.length === 0 ? (
             <EmptyState
