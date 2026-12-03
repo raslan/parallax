@@ -1,0 +1,69 @@
+name: Checks
+
+# The full test suites. The commit hook runs only the frontend tests that import a changed file and
+# no backend tests, and the image build runs none. This workflow is separate from the image builds so
+# it never holds them up.
+on:
+  push:
+    branches:
+      - develop
+      - main
+  pull_request:
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Dead code
+        run: npm run knip
+
+      - name: Tests
+        run: npm test
+
+  backend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # The tests run inside the app's own image, for the same ffmpeg, tools and Python packages.
+      # The cache is only read: the nightly build owns it.
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: parallax:test
+          cache-from: type=gha
+
+      # Not as root, which ignores the file permissions some tests rely on.
+      - name: Tests
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e DATA_DIR=/tmp/px-data \
+            -v "$PWD":/repo -w /repo/backend --entrypoint sh parallax:test -c \
+            'python3.12 -m pip install -q --user -r requirements-dev.txt && python3.12 -m pytest -n auto -q tests'

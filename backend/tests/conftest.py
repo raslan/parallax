@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -8,7 +10,8 @@ from app.main import app
 from app.models.auth import AuthSession, User
 from app.services import auth as auth_svc
 
-TEST_DB_URL = "sqlite:///./test_images.db"
+# One file per parallel worker: they would otherwise drop each other's tables.
+TEST_DB_URL = f"sqlite:///./test_images{os.environ.get('PYTEST_XDIST_WORKER', '')}.db"
 
 
 @pytest.fixture(scope="session")
