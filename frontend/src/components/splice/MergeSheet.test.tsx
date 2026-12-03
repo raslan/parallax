@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MergeSheet } from "./MergeSheet";
 import type { VideoFile } from "@/types/file";
 import type { SplicePreflight } from "@/types/splice";
@@ -149,7 +149,54 @@ describe("MergeSheet", () => {
   });
 });
 
-describe("MergeSheet order buttons", () => {
+describe("MergeSheet order on a phone", () => {
+  // Radix Select scrolls its open list to the pick, which jsdom lacks.
+  Element.prototype.scrollIntoView = () => {};
+  const openSort = () =>
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort order" }), { key: "ArrowDown" });
+
+  it("holds every sort choice in a dropdown, with Reverse beside it", () => {
+    const onReverse = vi.fn();
+    render(<MergeSheet {...base} onReverse={onReverse} preflight={pre({})} />);
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+    expect(onReverse).toHaveBeenCalledOnce();
+    openSort();
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Name",
+      "Duration",
+      "Content date",
+      "Added to library",
+      "Date modified",
+    ]);
+  });
+
+  it("reports the order picked and shows the one in force", () => {
+    const onSort = vi.fn();
+    const { rerender } = render(<MergeSheet {...base} onSort={onSort} preflight={pre({})} />);
+    openSort();
+    fireEvent.click(screen.getByRole("option", { name: "Added to library" }));
+    expect(onSort).toHaveBeenCalledWith("added");
+    rerender(<MergeSheet {...base} sortMode="added" preflight={pre({})} />);
+    expect(screen.getByRole("combobox", { name: "Sort order" }).textContent).toBe(
+      "Added to library",
+    );
+  });
+});
+
+describe("MergeSheet order buttons on desktop", () => {
+  const phoneMedia = window.matchMedia;
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  });
+  afterEach(() => {
+    vi.stubGlobal("matchMedia", phoneMedia);
+  });
+
   it("offers the three dates for what they mean, and no bare Date", () => {
     render(<MergeSheet {...base} preflight={pre({})} />);
     for (const name of ["Content date", "Added to library", "Date modified"]) {

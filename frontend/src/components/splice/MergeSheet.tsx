@@ -20,10 +20,18 @@ import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { formatDuration, formatSize } from "@/lib/format";
 import { MergeOrderList } from "./MergeOrderList";
 
 const SPEEDS = ["slow", "medium", "fast"];
+const SORTS: { mode: SortMode; label: string }[] = [
+  { mode: "name", label: "Name" },
+  { mode: "duration", label: "Duration" },
+  { mode: "date", label: "Content date" },
+  { mode: "added", label: "Added to library" },
+  { mode: "modified", label: "Date modified" },
+];
 
 interface MergeSheetProps {
   open: boolean;
@@ -90,6 +98,7 @@ export function MergeSheet({
   forceCpu,
   onForceCpuChange,
 }: MergeSheetProps) {
+  const isDesktop = useIsDesktop();
   const info = new Map((preflight?.files ?? []).map((f) => [f.file_id, f]));
   const reencode = preflight?.verdict === "reencode";
   const codecInfo = codecs.find((c) => c.id === codec);
@@ -118,21 +127,37 @@ export function MergeSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex items-center gap-2 max-md:flex-wrap">
-          <ToggleGroup
-            type="single"
-            size="sm"
-            variant="outline"
-            value={sortMode ?? ""}
-            onValueChange={(v) => v && onSort(v as SortMode)}
-            className="max-md:flex-wrap max-md:justify-start pointer-coarse:[&>button]:h-11"
-          >
-            <ToggleGroupItem value="name">Name</ToggleGroupItem>
-            <ToggleGroupItem value="duration">Duration</ToggleGroupItem>
-            <ToggleGroupItem value="date">Content date</ToggleGroupItem>
-            <ToggleGroupItem value="added">Added to library</ToggleGroupItem>
-            <ToggleGroupItem value="modified">Date modified</ToggleGroupItem>
-          </ToggleGroup>
+        <div className="flex items-center gap-2">
+          {isDesktop ? (
+            <ToggleGroup
+              type="single"
+              size="sm"
+              variant="outline"
+              value={sortMode ?? ""}
+              onValueChange={(v) => v && onSort(v as SortMode)}
+              className="pointer-coarse:[&>button]:h-11"
+            >
+              {SORTS.map((s) => (
+                <ToggleGroupItem key={s.mode} value={s.mode}>
+                  {s.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          ) : (
+            // A phone has no room for a row of five, and the order list needs the height.
+            <Select value={sortMode ?? ""} onValueChange={(v) => onSort(v as SortMode)}>
+              <SelectTrigger aria-label="Sort order" className="min-w-0 flex-1 pointer-coarse:h-11">
+                <SelectValue placeholder="Sort by…" />
+              </SelectTrigger>
+              <SelectContent>
+                {SORTS.map((s) => (
+                  <SelectItem key={s.mode} value={s.mode}>
+                    {s.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Button size="sm" variant="outline" onClick={onReverse} className="pointer-coarse:h-11">
             <ArrowUpDown className="mr-1 h-3.5 w-3.5" />
             Reverse
