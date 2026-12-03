@@ -37,9 +37,9 @@ export function Filmstrip({
       ref={strip}
       role="group"
       aria-label="Filmstrip"
-      // Below lg, centred by auto margins: `justify-center` would put the first thumbs of an
-      // overflowing strip where no scrolling reaches them.
-      className="flex justify-center gap-1.5 overflow-hidden px-3 py-2 max-lg:justify-start max-lg:[&>:first-child]:ml-auto max-lg:[&>:last-child]:mr-auto"
+      // Centred by auto margins: `justify-center` would put the first thumbs of an overflowing
+      // strip where no scrolling reaches them.
+      className="flex gap-1.5 overflow-hidden px-3 py-2 [&>:first-child]:ml-auto [&>:last-child]:mr-auto"
     >
       {shown.map((e, i) => {
         const at = start + i;
