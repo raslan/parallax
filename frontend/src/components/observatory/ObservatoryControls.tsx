@@ -1,6 +1,6 @@
 import { GalleryVertical, LayoutGrid, SlidersHorizontal, Star } from "lucide-react";
 import { Sheet, SheetTrigger } from "@/components/ui/sheet";
-import { OB_ICON_CONTROL } from "@/lib/observatoryControls";
+import { OB_CONTROL } from "@/lib/observatoryControls";
 import { activeViewChips } from "@/lib/observatoryViewOptions";
 import type { LibraryBrowse, ObsViewOptions } from "@/types/observatory";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,12 @@ import { PillSwitch } from "./PillSwitch";
 import { ViewChips } from "./ViewChips";
 import { ViewOptionsSheet } from "./ViewOptionsSheet";
 
-const ROW_BUTTON = cn(OB_ICON_CONTROL, "rounded-(--ob-radius-pill)");
+/** A square icon on phone; from `md` up it also shows its name. */
+const ROW_BUTTON = cn(
+  OB_CONTROL,
+  "shrink-0 rounded-(--ob-radius-pill) text-xs max-md:w-9 max-md:px-0 max-md:pointer-coarse:w-11",
+);
+const ROW_LABEL = "max-md:hidden";
 
 /**
  * The control row of Library, Folders and Audio: Browse/Favorites, Feed where the page has it, and
@@ -53,6 +58,7 @@ export function ObservatoryControls({
               className={ROW_BUTTON}
             >
               <GalleryVertical className="h-4 w-4" aria-hidden />
+              <span className={ROW_LABEL}>Feed</span>
             </ObButton>
           )}
           <Sheet>
@@ -66,6 +72,7 @@ export function ObservatoryControls({
                 className={cn(ROW_BUTTON, "relative")}
               >
                 <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                <span className={ROW_LABEL}>View options</span>
                 {chips.length > 0 && (
                   <span
                     aria-hidden

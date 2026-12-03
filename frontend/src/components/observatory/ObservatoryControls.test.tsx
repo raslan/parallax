@@ -265,6 +265,8 @@ describe("naming a file on a phone", () => {
 describe("what is active shows on the page", () => {
   const chips = () => screen.queryByRole("list", { name: "Active view options" });
   const button = () => screen.getByRole("button", { name: /^View options/ });
+  // The badge is the button's one hidden span: its name is already in the accessible name.
+  const badge = () => button().querySelector("span[aria-hidden]")?.textContent ?? null;
 
   it("has no badge and no chips to begin with, nor for the tile size and layout", async () => {
     render(<Page />);
@@ -280,7 +282,7 @@ describe("what is active shows on the page", () => {
     closeViewOptions();
     expect(chips()).toBeNull();
     expect(button().getAttribute("aria-label")).toBe("View options");
-    expect(button().textContent).toBe("");
+    expect(badge()).toBeNull();
   });
 
   it("counts each on the badge and lists it as a chip that resets that one thing", async () => {
@@ -293,7 +295,7 @@ describe("what is active shows on the page", () => {
     fireEvent.click(await screen.findByText("File size"));
     closeViewOptions();
 
-    expect(button().textContent).toBe("4");
+    expect(badge()).toBe("4");
     expect(button().getAttribute("aria-label")).toBe("View options, 4 active");
     const names = () =>
       within(chips()!)
@@ -307,7 +309,7 @@ describe("what is active shows on the page", () => {
     ]);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Show: Photos" }));
-    expect(button().textContent).toBe("3");
+    expect(badge()).toBe("3");
     fireEvent.click(screen.getByRole("button", { name: /^Remove Sort/ }));
     fireEvent.click(screen.getByRole("button", { name: "Remove File size > 50" }));
     expect(names()).toEqual(["Remove Name: night"]);
@@ -325,6 +327,6 @@ describe("what is active shows on the page", () => {
     fireEvent.click(await screen.findByText("File size"));
     fireEvent.click(within(sheet).getByRole("button", { name: "Clear filters" }));
     closeViewOptions();
-    expect(button().textContent).toBe("1");
+    expect(badge()).toBe("1");
   });
 });
