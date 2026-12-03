@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
 import { Scissors, Loader2, Trash2 } from "lucide-react";
-import { SortDirButton } from "@/components/SortDir";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/Skeletons";
@@ -22,14 +21,7 @@ import {
 } from "@/lib/format";
 import { QueryBuilder } from "@/components/QueryBuilder";
 import { LibraryBar } from "@/components/LibraryBar";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { MatchToolbar } from "@/components/MatchToolbar";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { audioCleanupFields } from "@/lib/audioCleanupFields";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
@@ -242,39 +234,16 @@ export function AudioCleanup() {
 
       {!loading && sortedResults !== null && sortedResults.length > 0 && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="flex items-center justify-between shrink-0">
-            <p className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground tabular-nums font-mono">
-                {sortedResults.length}
-              </span>{" "}
-              file{sortedResults.length !== 1 ? "s" : ""} match
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <Checkbox
-                  checked={selected.size === sortedResults.length && sortedResults.length > 0}
-                  onCheckedChange={() => toggleAll()}
-                />
-                Select all
-              </label>
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="h-8 w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SORT_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <SortDirButton
-                dir={sortDir}
-                onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-              />
-            </div>
-          </div>
+          <MatchToolbar
+            count={sortedResults.length}
+            allSelected={selected.size === sortedResults.length && sortedResults.length > 0}
+            onToggleAll={toggleAll}
+            sortBy={sortBy}
+            onSortByChange={setSortBy}
+            sortOptions={SORT_OPTIONS}
+            sortDir={sortDir}
+            onToggleSortDir={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+          />
           <SelectionBar
             count={selected.size}
             bytes={allFiles ? sumSizeOf(allFiles, selected) : undefined}

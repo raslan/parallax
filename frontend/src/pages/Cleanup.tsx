@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from "react";
-import { SortDirButton } from "@/components/SortDir";
 import { Scissors, Loader2, Trash2, Play, LayoutGrid, List } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -30,13 +29,7 @@ import { cn } from "@/lib/utils";
 import { QueryBuilder } from "@/components/QueryBuilder";
 import { LibraryBar } from "@/components/LibraryBar";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { MatchToolbar } from "@/components/MatchToolbar";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { cleanupFields } from "@/lib/cleanupFields";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
@@ -310,41 +303,22 @@ export function Cleanup() {
 
       {!loading && sortedResults !== null && sortedResults.length > 0 && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="flex items-center justify-between shrink-0">
-            <p className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground tabular-nums font-mono">
-                {sortedResults.length}
-              </span>{" "}
-              file{sortedResults.length !== 1 ? "s" : ""} match
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <Checkbox
-                  checked={selected.size === sortedResults.length && sortedResults.length > 0}
-                  onCheckedChange={() => toggleAll()}
-                />
-                Select all
-              </label>
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="h-8 w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SORT_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <SortDirButton
-                dir={sortDir}
-                onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-              />
+          <MatchToolbar
+            count={sortedResults.length}
+            allSelected={selected.size === sortedResults.length && sortedResults.length > 0}
+            onToggleAll={toggleAll}
+            sortBy={sortBy}
+            onSortByChange={setSortBy}
+            sortOptions={SORT_OPTIONS}
+            sortDir={sortDir}
+            onToggleSortDir={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+          >
+            {/* One unit, so the card size never wraps away from the switch it belongs to. */}
+            <div className="ml-auto flex items-center gap-3 max-sm:grow max-sm:justify-between">
               <div className="flex items-center rounded-md border border-input overflow-hidden">
                 <button
                   onClick={() => setViewMode("list")}
-                  className={`h-8 w-8 flex items-center justify-center transition-colors ${viewMode === "list" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent/50"}`}
+                  className={`h-8 w-8 flex items-center justify-center transition-colors pointer-coarse:h-11 pointer-coarse:w-11 ${viewMode === "list" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent/50"}`}
                   title="List view"
                   data-testid="view-list"
                 >
@@ -352,7 +326,7 @@ export function Cleanup() {
                 </button>
                 <button
                   onClick={() => setViewMode("grid")}
-                  className={`h-8 w-8 flex items-center justify-center transition-colors ${viewMode === "grid" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent/50"}`}
+                  className={`h-8 w-8 flex items-center justify-center transition-colors pointer-coarse:h-11 pointer-coarse:w-11 ${viewMode === "grid" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent/50"}`}
                   title="Grid view"
                   data-testid="view-grid"
                 >
@@ -361,7 +335,7 @@ export function Cleanup() {
               </div>
               {viewMode === "grid" && <GridSizeControl value={gridSize} onChange={setGridSize} />}
             </div>
-          </div>
+          </MatchToolbar>
           <SelectionBar
             count={selected.size}
             bytes={sumSizeOf(allFiles ?? [], selected)}
