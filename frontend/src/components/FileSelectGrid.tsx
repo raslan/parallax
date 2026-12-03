@@ -175,8 +175,9 @@ export function ColHeader<K extends string>({
 
 /**
  * The header strip of a list of `FileListRow`s: the spacers over the checkbox and thumbnail, then
- * the page's cells. A stacked row (`stacked:`, see `index.css`) puts those columns under the name,
- * so the cells here take their own width and wrap instead of lining up.
+ * the page's cells, the first being the name's. A stacked row (`stacked:`, see `index.css`) puts
+ * its columns under the name, so the cells here form the same block: the name's cell on its own
+ * line over the names, the rest flowing under it.
  */
 export function FileListHeader({
   selectable = true,
@@ -189,15 +190,12 @@ export function FileListHeader({
 }) {
   return (
     <div className="@container/filelist shrink-0">
-      <div
-        className={cn(
-          "flex items-center gap-3 px-4 stacked:flex-wrap stacked:gap-y-3 stacked:py-3 stacked:*:w-auto stacked:*:min-w-fit",
-          className,
-        )}
-      >
-        {selectable && <span className="w-4 shrink-0 stacked:hidden" />}
-        <span className="w-14 shrink-0 stacked:hidden" />
-        {children}
+      <div className={cn("flex items-center gap-3 px-4 stacked:py-3", className)}>
+        {selectable && <span className="w-4 shrink-0" />}
+        <span className="w-14 shrink-0" />
+        <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-wrap stacked:items-center stacked:gap-x-3 stacked:gap-y-3 stacked:*:w-auto stacked:*:min-w-fit stacked:*:first:basis-full">
+          {children}
+        </div>
       </div>
     </div>
   );

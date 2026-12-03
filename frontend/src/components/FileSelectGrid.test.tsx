@@ -211,4 +211,19 @@ describe("file list layout", () => {
     expect(containers[0]?.firstElementChild?.classList).toContain("header");
     expect(containers[1]?.firstElementChild?.textContent).toContain("a.mkv");
   });
+
+  // Same columns as a row, so a stacked header starts where the names it heads do.
+  it("heads the checkbox and thumbnail columns, then the cells as one block", () => {
+    render(
+      <FileListHeader className="header">
+        <span>Filename</span>
+        <span>Codec</span>
+      </FileListHeader>,
+    );
+    const cells = screen.getByText("Filename").parentElement;
+    const header = cells?.parentElement;
+    expect(header?.classList).toContain("header");
+    expect(header?.children).toHaveLength(3);
+    expect(header?.lastElementChild).toBe(cells);
+  });
 });
