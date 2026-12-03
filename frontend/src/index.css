@@ -339,13 +339,14 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
-  /* The page itself never rubber bands or pull-to-refreshes; the shells scroll inside it. */
-  html,
-  body {
-    overscroll-behavior: none;
-  }
-  /* Menu and listbox rows are stacked, so a finger needs the rows themselves to be tall. */
   @media (pointer: coarse) {
+    /* The page itself never rubber bands or pull-to-refreshes; the shells scroll inside it.
+       Touch only: on a desktop this would also stop the two-finger swipe back and forward. */
+    html,
+    body {
+      overscroll-behavior: none;
+    }
+    /* Menu and listbox rows are stacked, so a finger needs the rows themselves to be tall. */
     [role="menuitem"],
     [role="menuitemcheckbox"],
     [role="menuitemradio"],
