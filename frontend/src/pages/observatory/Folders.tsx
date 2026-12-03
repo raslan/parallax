@@ -291,7 +291,12 @@ export function Folders() {
       ) : v.openFavoriteGroup ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="pointer-coarse:h-11"
+              onClick={() => v.setFavoritesIn(null)}
+            >
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
               All favorite folders
             </Button>
@@ -301,6 +306,7 @@ export function Folders() {
             <Button
               variant="outline"
               size="sm"
+              className="pointer-coarse:h-11"
               onClick={() => goToFolder(v.openFavoriteGroup!.relPath)}
             >
               <FolderOpen className="mr-1.5 h-3.5 w-3.5" />

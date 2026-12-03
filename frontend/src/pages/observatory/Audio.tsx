@@ -8,6 +8,7 @@ import { AliasEditor } from "@/components/observatory/AliasEditor";
 import { AudioFolderRow } from "@/components/observatory/AudioFolderRow";
 import { AudioRow } from "@/components/observatory/AudioRow";
 import { FilterSheet } from "@/components/observatory/FilterSheet";
+import { FolderCrumbs } from "@/components/observatory/FolderCrumbs";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import {
@@ -244,23 +245,11 @@ export function Audio() {
     <div ref={topRef} className={SHELL}>
       <header className="space-y-1">
         {breadcrumbs.length > 1 && (
-          <nav
-            aria-label="Breadcrumb"
-            className="flex flex-wrap gap-x-1 text-xs text-muted-foreground"
-          >
-            {breadcrumbs.slice(0, -1).map((c) => (
-              <span key={c.relPath} className="flex gap-1">
-                <button
-                  type="button"
-                  className="rounded-sm hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => v.openFolder(c.relPath)}
-                >
-                  {c.name}
-                </button>
-                <span aria-hidden>/</span>
-              </span>
-            ))}
-          </nav>
+          <FolderCrumbs
+            crumbs={breadcrumbs.slice(0, -1)}
+            onNavigate={v.openFolder}
+            className="text-muted-foreground"
+          />
         )}
         <div className="flex items-center gap-2">
           <h1 className="min-w-0 truncate text-3xl font-light tracking-tight">
@@ -269,7 +258,7 @@ export function Audio() {
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Folder options"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="touch-target flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
@@ -361,7 +350,12 @@ export function Audio() {
       ) : v.openFavoriteGroup ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="pointer-coarse:h-11"
+              onClick={() => v.setFavoritesIn(null)}
+            >
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
               All favorite folders
             </Button>
@@ -371,6 +365,7 @@ export function Audio() {
             <Button
               variant="outline"
               size="sm"
+              className="pointer-coarse:h-11"
               onClick={() => goToFolder(v.openFavoriteGroup!.relPath)}
             >
               <FolderOpen className="mr-1.5 h-3.5 w-3.5" />

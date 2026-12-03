@@ -11,6 +11,7 @@ import { countParts, plural } from "@/lib/observatoryCounts";
 import { folderHref } from "@/lib/observatoryRoutes";
 import { coverStyle, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import type { ObsBreadcrumb, ObsFolder } from "@/types/observatory";
+import { FolderCrumbs } from "./FolderCrumbs";
 import { Thumb } from "./Thumb";
 
 /** The open folder: cover with a scrim, crumbs, title, counts and the way to its recordings. */
@@ -62,7 +63,7 @@ export function FolderHero({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Folder options"
-          className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-black/40 text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="touch-target absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-black/40 text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <MoreHorizontal className="size-4" aria-hidden />
         </DropdownMenuTrigger>
@@ -75,22 +76,15 @@ export function FolderHero({
       </DropdownMenu>
       <div className="flex min-h-48 flex-col justify-end gap-1 px-5 pb-5 pt-16 text-white">
         {breadcrumbs.length > 1 && (
-          <nav aria-label="Breadcrumb" className="flex flex-wrap gap-x-1 text-xs opacity-80">
-            {breadcrumbs.slice(0, -1).map((c) => (
-              <span key={c.relPath} className="flex gap-1">
-                <button
-                  type="button"
-                  className="rounded-sm hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => onNavigate(c.relPath)}
-                >
-                  {c.name}
-                </button>
-                <span aria-hidden>/</span>
-              </span>
-            ))}
-          </nav>
+          <FolderCrumbs
+            crumbs={breadcrumbs.slice(0, -1)}
+            onNavigate={onNavigate}
+            className="opacity-80"
+          />
         )}
-        <h1 className="text-4xl font-light tracking-tight">{folder.alias ?? folder.name}</h1>
+        <h1 className="text-4xl font-light tracking-tight wrap-anywhere">
+          {folder.alias ?? folder.name}
+        </h1>
         <p className="text-xs opacity-70">
           {counts.join(", ")}
           {counts.length > 0 && audio > 0 && ". "}
