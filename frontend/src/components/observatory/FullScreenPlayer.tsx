@@ -77,17 +77,22 @@ export function FullScreenPlayer({
       }}
       className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-background outline-hidden"
     >
-      <div className="flex shrink-0 justify-end px-4 py-3">
+      <div className="flex shrink-0 justify-end px-safe-4 pb-3 pt-safe-3 max-md:landscape:pb-1">
         <button type="button" aria-label="Close player" onClick={close} className={ICON_BUTTON}>
           <X className="size-5" />
         </button>
       </div>
-      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col justify-center gap-6 overflow-y-auto px-6 pb-10 text-center">
+      {/* Centred by auto margins, not `justify-center`: what is taller than a phone on its side
+          must scroll from its top instead of losing it above the edge. */}
+      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-6 overflow-y-auto px-safe-6 pb-safe-10 text-center max-md:landscape:gap-3 max-md:landscape:pb-safe-4 [&>:first-child]:mt-auto [&>:last-child]:mb-auto">
         <div>
-          <h2 id={titleId} className="text-3xl font-light tracking-tight">
+          <h2
+            id={titleId}
+            className="text-3xl font-light tracking-tight wrap-anywhere max-md:landscape:text-xl"
+          >
             {view.entry.name}
           </h2>
-          {folder && <p className="mt-1.5 text-xs text-muted-foreground">{folder}</p>}
+          {folder && <p className="mt-1.5 text-xs text-muted-foreground wrap-anywhere">{folder}</p>}
           {view.failed && (
             <p role="alert" className="mt-1.5 text-xs text-destructive">
               Couldn't play this file
@@ -106,7 +111,7 @@ export function FullScreenPlayer({
               onScrubStart={view.onScrubStart}
               onScrubEnd={view.onScrubEnd}
               bars={240}
-              className="h-32 rounded-(--ob-radius-card)"
+              className="h-32 rounded-(--ob-radius-card) max-md:landscape:h-16"
             />
           </div>
           <div className="mt-2 flex justify-between text-xs tabular-nums text-muted-foreground">

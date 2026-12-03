@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { Slider } from "@/components/ui/slider";
+import { cn } from "@/lib/utils";
 
 /**
  * The shared `Slider` with an accessible name and value text on its thumb. The primitive has no
@@ -46,7 +47,7 @@ export function LabeledSlider({
       onValueChange={([v]) => {
         if (v !== undefined) onChange(v);
       }}
-      className={className}
+      className={cn("touch-target", className)}
     />
   );
 }
