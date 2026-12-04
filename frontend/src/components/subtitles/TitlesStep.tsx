@@ -87,9 +87,12 @@ export function TitlesStep({
                 t.skipped && "opacity-70",
               )}
             >
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2">
-                  <span className="truncate font-medium">{t.group.title}</span>
+              {/* Below `sm` the buttons go under: beside them the title has no room. */}
+              <div className="min-w-0 flex-1 max-sm:basis-full">
+                <p className="flex items-center gap-2 max-sm:flex-wrap">
+                  <span className="min-w-0 font-medium wrap-anywhere sm:truncate">
+                    {t.group.title}
+                  </span>
                   {status && (
                     <span
                       className={cn(
@@ -105,15 +108,25 @@ export function TitlesStep({
                     </span>
                   )}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground wrap-anywhere sm:truncate">
                   {t.files} {t.files === 1 ? "file" : "files"} · searching as {describe(t.identity)}
                 </p>
               </div>
-              <Button size="sm" variant="outline" className="h-7" onClick={() => setEditing(t.key)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 pointer-coarse:h-11"
+                onClick={() => setEditing(t.key)}
+              >
                 <Pencil className="mr-1 h-3 w-3" />
                 Change…
               </Button>
-              <Button size="sm" variant="ghost" className="h-7" onClick={() => onToggleSkip(t.key)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 pointer-coarse:h-11"
+                onClick={() => onToggleSkip(t.key)}
+              >
                 {t.skipped ? "Include" : "Skip"}
               </Button>
             </li>
@@ -127,7 +140,7 @@ export function TitlesStep({
       </div>
 
       <label
-        className="flex w-fit items-center gap-2 text-sm"
+        className="flex w-fit items-center gap-2 text-sm pointer-coarse:min-h-11 max-sm:flex-wrap"
         title={autoSave ? "Needed to save automatically" : undefined}
       >
         <Checkbox
@@ -167,7 +180,12 @@ export function TitlesStep({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" onClick={onSearch} disabled={included.length === 0 || busy}>
+        <Button
+          size="sm"
+          onClick={onSearch}
+          disabled={included.length === 0 || busy}
+          className="pointer-coarse:h-11"
+        >
           {busy ? (
             <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
           ) : (

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SelectionBar } from "@/components/SelectionBar";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { SETTINGS_LINK } from "@/lib/subtitleCoverage";
 
 /** An action's label: shown from `sm` up, icon only below it (the button keeps its name). */
@@ -56,16 +57,16 @@ export function SubtitleDock({
 }) {
   const reasons = [blocked.translate, blocked.generate].filter((r): r is string => r !== null);
   const icon = "h-3.5 w-3.5 sm:mr-1.5";
+  const isDesktop = useIsDesktop();
+  const videos = (
+    <span className="text-xs text-muted-foreground tabular-nums">
+      {files} {files === 1 ? "video" : "videos"}
+    </span>
+  );
   return (
-    <SelectionBar
-      count={count}
-      onClear={onClear}
-      summary={
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {files} {files === 1 ? "video" : "videos"}
-        </span>
-      }
-    >
+    // On a phone the count follows the actions: the bar's summary slot would give it a line
+    // of its own above them.
+    <SelectionBar count={count} onClear={onClear} summary={isDesktop ? videos : undefined}>
       <Button size="sm" onClick={onFind} aria-label="Find subtitles…">
         <Search className={icon} />
         <Label>Find subtitles…</Label>
@@ -113,8 +114,9 @@ export function SubtitleDock({
           <Label>Remove subtitles…</Label>
         </Button>
       )}
-      {reasons.length > 0 && (
+      {(!isDesktop || reasons.length > 0) && (
         <span className="flex flex-col text-3xs leading-tight">
+          {!isDesktop && videos}
           {reasons.map((r) => (
             <Link
               key={r}

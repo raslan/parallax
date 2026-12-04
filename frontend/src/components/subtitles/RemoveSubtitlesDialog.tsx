@@ -174,8 +174,9 @@ function RemoveBody({
         ) : (
           <>
             <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full text-sm">
-                <thead>
+              {/* Below `sm` six columns do not fit: each language is a block, two kinds a line. */}
+              <table className="w-full text-sm max-sm:block">
+                <thead className="max-sm:hidden">
                   <tr className="bg-muted/30 text-left text-3xs font-medium uppercase tracking-widest text-muted-foreground">
                     <th scope="col" className="px-3 py-1.5">
                       Language
@@ -187,18 +188,24 @@ function RemoveBody({
                     ))}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="max-sm:block">
                   {languages.map((language) => (
-                    <tr key={language} className="border-t border-border/60">
-                      <th scope="row" className="px-3 py-2 text-left font-medium">
+                    <tr
+                      key={language}
+                      className="border-t border-border/60 max-sm:grid max-sm:grid-cols-2 max-sm:first:border-t-0"
+                    >
+                      <th scope="row" className="px-3 py-2 text-left font-medium max-sm:col-span-2">
                         {languageName(language)}
                       </th>
                       {KINDS.map(({ kind, label }) => {
                         const n = counts[language]?.[kind] ?? 0;
                         return (
-                          <td key={kind} className="px-3 py-2">
+                          <td key={kind} className="px-3 py-2 max-sm:py-1">
+                            <span className="block text-3xs text-muted-foreground sm:hidden">
+                              {label}
+                            </span>
                             {n > 0 ? (
-                              <label className="flex items-center gap-2 tabular-nums">
+                              <label className="flex items-center gap-2 tabular-nums pointer-coarse:min-h-11">
                                 <Checkbox
                                   checked={ticked.has(keyOf(language, kind))}
                                   onCheckedChange={() => toggle(keyOf(language, kind))}
@@ -207,7 +214,9 @@ function RemoveBody({
                                 {n}
                               </label>
                             ) : (
-                              <span className="text-muted-foreground">—</span>
+                              <span className="text-muted-foreground pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center">
+                                —
+                              </span>
                             )}
                           </td>
                         );
@@ -225,11 +234,12 @@ function RemoveBody({
         )}
       </div>
       <DialogFooter>
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="ghost" onClick={onClose} className="pointer-coarse:h-11">
           Close
         </Button>
         <Button
           variant="destructive"
+          className="pointer-coarse:h-11"
           disabled={total === 0 || remove.isPending}
           onClick={() => void submit()}
         >

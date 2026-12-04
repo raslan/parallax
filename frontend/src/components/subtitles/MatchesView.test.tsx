@@ -67,6 +67,13 @@ const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLElem
 const checked = (name: string) => box(name).getAttribute("aria-checked") === "true";
 
 describe("MatchesView", () => {
+  // Below `sm` the column header is gone, so a cell has to say which language it is.
+  it("names the language in every cell for the stacked phone rows", () => {
+    renderMatches([row(1), row(2)], { wanted: ["en", "ar"] });
+    // The column header, then one label per cell of the two videos.
+    expect(screen.getAllByText("Arabic")).toHaveLength(3);
+  });
+
   it("counts only clean rows for Approve all, leaving flagged ones", () => {
     const p = renderMatches([
       row(1),

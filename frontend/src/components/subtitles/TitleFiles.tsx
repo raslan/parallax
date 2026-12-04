@@ -146,7 +146,7 @@ export function TitleFiles({
             e.stopPropagation();
             onManage(f);
           }}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="touch-target flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
         </button>
@@ -167,7 +167,7 @@ export function TitleFiles({
         <button
           type="button"
           onClick={() => onOpenTitle(null)}
-          className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+          className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           All titles
@@ -179,7 +179,7 @@ export function TitleFiles({
             aria-current={t.group.key === openKey ? "page" : undefined}
             onClick={() => onOpenTitle(t.group.key)}
             className={cn(
-              "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
+              "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11",
               t.group.key === openKey
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
@@ -197,7 +197,7 @@ export function TitleFiles({
             type="button"
             onClick={() => onOpenTitle(null)}
             aria-label="All titles"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground pointer-coarse:h-11 pointer-coarse:w-11"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
           </button>
@@ -219,13 +219,14 @@ export function TitleFiles({
           <h2 className="mr-auto hidden truncate text-lg font-semibold tracking-tight md:block">
             {open ? name(open) : ""}
           </h2>
-          <ToolbarSearch value={search} onChange={onSearch} />
+          {/* Below `sm`: the search takes a line, and the two filters share the next. */}
+          <ToolbarSearch value={search} onChange={onSearch} className="max-sm:w-full" />
           {seasons.length > 1 && (
             <Select
               value={String(season)}
               onValueChange={(v) => onSeason(v === "all" ? "all" : Number(v))}
             >
-              <SelectTrigger aria-label="Season" className="h-8 w-36 text-xs">
+              <SelectTrigger aria-label="Season" className="h-8 w-36 text-xs max-sm:flex-1">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -239,7 +240,7 @@ export function TitleFiles({
             </Select>
           )}
           <Select value={show} onValueChange={(v) => onShow(v as AttentionFilter)}>
-            <SelectTrigger aria-label="Show" className="h-8 w-56 text-xs">
+            <SelectTrigger aria-label="Show" className="h-8 w-56 text-xs max-sm:flex-1">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -253,14 +254,20 @@ export function TitleFiles({
         </div>
 
         {files.length > 0 && (
-          <div className="flex items-center gap-1">
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onSelectAll}>
+          // Pulled out by the buttons' own padding, so their text starts on the toolbar's edge.
+          <div className="flex items-center gap-1 max-md:-ml-3">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 text-xs pointer-coarse:h-11"
+              onClick={onSelectAll}
+            >
               Select all{files.length !== totalFiles ? ` shown (${files.length})` : ""}
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 text-xs"
+              className="h-7 text-xs pointer-coarse:h-11"
               onClick={onSelectNone}
               disabled={!files.some((f) => selected.has(f.path))}
             >
@@ -327,7 +334,7 @@ export function TitleFiles({
                   }
                   columns={
                     <>
-                      <span className="hidden w-16 shrink-0 font-mono text-xs text-muted-foreground sm:block">
+                      <span className="hidden w-16 shrink-0 font-mono text-xs text-muted-foreground sm:block stacked:block">
                         {episodeLabel(f)}
                       </span>
                       <span className="flex w-40 shrink-0 justify-end sm:w-56">{badges(f)}</span>

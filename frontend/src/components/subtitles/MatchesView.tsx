@@ -20,6 +20,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { MatchRow } from "@/components/subtitles/MatchRow";
 import { RunOptionsControls } from "@/components/subtitles/RunOptionsControls";
 import { languageName } from "@/lib/subtitle-langs";
+import { MATCH_GRID, matchColumns } from "@/lib/matchGrid";
 import {
   LEFT_REASON_TEXT,
   defaultRunOptions,
@@ -241,7 +242,8 @@ export function MatchesView({
   const checking = running && !searching && !checksSkipped && checks.done < checks.total;
 
   return (
-    <div className="space-y-4 pb-24">
+    // On a phone the download dock stacks, so the page leaves it more room.
+    <div className="space-y-4 pb-24 max-sm:pb-44">
       {leftOver.total > 0 && (
         <section
           aria-label="Left for you"
@@ -260,7 +262,7 @@ export function MatchesView({
           <Button
             size="sm"
             variant="outline"
-            className="h-7"
+            className="h-7 pointer-coarse:h-11"
             onClick={() => setReviewing((v) => !v)}
           >
             {reviewing ? "Show all rows" : "Review"}
@@ -274,6 +276,7 @@ export function MatchesView({
           variant="outline"
           onClick={() => onApproveAllClean(unconfirmed)}
           disabled={clean === 0}
+          className="pointer-coarse:h-11"
         >
           Approve all clean rows ({clean})
         </Button>
@@ -310,7 +313,7 @@ export function MatchesView({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7"
+              className="h-7 pointer-coarse:h-11"
               onClick={onCancel}
               disabled={cancelling}
               aria-label="Cancel search"
@@ -385,7 +388,7 @@ export function MatchesView({
                   aria-current={t.key === active?.key ? "page" : undefined}
                   onClick={() => setPicked(t.key)}
                   className={cn(
-                    "flex w-full flex-col rounded-md px-2 py-1.5 text-left text-sm transition-colors",
+                    "flex w-full flex-col rounded-md px-2 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11",
                     t.key === active?.key
                       ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
@@ -437,7 +440,12 @@ export function MatchesView({
                 matches.
               </span>
               {onPickTitle && (
-                <Button size="sm" variant="outline" className="h-7" onClick={onPickTitle}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 pointer-coarse:h-11"
+                  onClick={onPickTitle}
+                >
                   Pick which one…
                 </Button>
               )}
@@ -445,10 +453,13 @@ export function MatchesView({
           )}
 
           <div className="overflow-x-auto rounded-lg border border-border">
-            <div className="min-w-[32rem]">
+            <div className="sm:min-w-[32rem]">
               <div
-                className="grid gap-3 bg-muted/30 px-3 py-1.5 text-3xs font-medium uppercase tracking-widest text-muted-foreground"
-                style={{ gridTemplateColumns: `5.5rem repeat(${wanted.length}, minmax(0, 1fr))` }}
+                className={cn(
+                  MATCH_GRID,
+                  "gap-3 bg-muted/30 px-3 py-1.5 text-3xs font-medium uppercase tracking-widest text-muted-foreground max-sm:hidden",
+                )}
+                style={matchColumns(wanted.length)}
               >
                 <span>Episode</span>
                 {wanted.map((l) => (
@@ -471,10 +482,11 @@ export function MatchesView({
                         type="button"
                         onClick={toggle}
                         aria-expanded={open}
-                        className="grid w-full items-start gap-3 border-t border-border/60 px-3 py-2 text-left text-xs hover:bg-muted/20"
-                        style={{
-                          gridTemplateColumns: `5.5rem repeat(${wanted.length}, minmax(0, 1fr))`,
-                        }}
+                        className={cn(
+                          MATCH_GRID,
+                          "w-full items-start gap-3 border-t border-border/60 px-3 py-2 text-left text-xs hover:bg-muted/20 max-sm:gap-1 pointer-coarse:min-h-11",
+                        )}
+                        style={matchColumns(wanted.length)}
                       >
                         <span className="flex items-center gap-1 font-medium">
                           {open ? (
@@ -486,6 +498,7 @@ export function MatchesView({
                         </span>
                         {wanted.map((l) => (
                           <span key={l} className="text-muted-foreground">
+                            <span className="sm:hidden">{languageName(l)}: </span>
                             {open
                               ? `${s.videos.length} ${s.videos.length === 1 ? "file" : "files"}`
                               : seasonSummary(s, l)}
@@ -519,7 +532,7 @@ export function MatchesView({
       <div
         role="region"
         aria-label="Download"
-        className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2"
+        className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 pointer-coarse:gap-y-3"
       >
         <span className="text-xs text-muted-foreground tabular-nums">{countLine(all)}</span>
         <RunOptionsControls
@@ -528,6 +541,7 @@ export function MatchesView({
         />
         <Button
           size="sm"
+          className="pointer-coarse:h-11"
           disabled={items.length === 0 || downloading}
           onClick={() =>
             onDownload({

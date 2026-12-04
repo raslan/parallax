@@ -403,7 +403,7 @@ export function Subtitles() {
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 text-xs"
+                className="h-7 text-xs pointer-coarse:h-11"
                 onClick={() => titleSel.selectAll(titles.map((t) => t.group.key))}
               >
                 Select all
@@ -411,7 +411,7 @@ export function Subtitles() {
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 text-xs"
+                className="h-7 text-xs pointer-coarse:h-11"
                 onClick={titleSel.selectNone}
                 disabled={titleSel.selected.size === 0}
               >
@@ -420,7 +420,7 @@ export function Subtitles() {
               <Button
                 size="sm"
                 variant="outline"
-                className="ml-auto h-7 text-xs"
+                className="ml-auto h-7 text-xs max-sm:w-full pointer-coarse:h-11"
                 onClick={() => w.startFind(files)}
               >
                 <Search className="mr-1.5 h-3.5 w-3.5" />

@@ -17,9 +17,39 @@ const SOURCES: { id: SubtitleProvider; label: string }[] = [
   { id: "yts", label: "YTS" },
 ];
 
+/** One labelled line of the strip; what wraps stays in the controls' column. */
+function Row({
+  label,
+  labelClassName,
+  className,
+  children,
+}: {
+  label: string;
+  /** The height of the row's first line of controls, so the label sits level with it. */
+  labelClassName: string;
+  className: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("flex items-start", className)}>
+      <span
+        className={cn(
+          "flex w-16 shrink-0 items-center text-xs font-medium text-muted-foreground",
+          labelClassName,
+        )}
+      >
+        {label}
+      </span>
+      <div className={cn("flex min-w-0 flex-1 flex-wrap items-center", className)}>{children}</div>
+    </div>
+  );
+}
+
+const CHIP_LINE = "h-6.5 pointer-coarse:h-11";
+
 const chip = (on: boolean) =>
   cn(
-    "flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+    "flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:px-3.5",
     on
       ? "border-primary/40 bg-primary/15 text-primary"
       : "border-border text-muted-foreground hover:text-foreground",
@@ -65,8 +95,7 @@ export function FolderStrip({
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">Folder</span>
+      <Row label="Folder" labelClassName="h-9 pointer-coarse:h-11" className="gap-2">
         <Input
           aria-label="Folder"
           placeholder="/media/Shows"
@@ -75,7 +104,12 @@ export function FolderStrip({
           onKeyDown={(e) => e.key === "Enter" && draft.trim() && onOpen(draft)}
           className="min-w-0 flex-1 basis-56 font-mono text-sm"
         />
-        <Button variant="outline" size="sm" onClick={() => setPicking(true)}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setPicking(true)}
+          className="max-sm:flex-1 pointer-coarse:h-11"
+        >
           <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
           Browse
         </Button>
@@ -84,6 +118,7 @@ export function FolderStrip({
           size="sm"
           onClick={() => (draft.trim() && draft.trim() !== folder ? onOpen(draft) : onRescan())}
           disabled={scanning || !draft.trim()}
+          className="max-sm:flex-1 pointer-coarse:h-11"
         >
           {scanning ? (
             <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -92,11 +127,10 @@ export function FolderStrip({
           )}
           {draft.trim() && draft.trim() !== folder ? "Open" : "Rescan"}
         </Button>
-      </div>
+      </Row>
 
       {runningFolders.some((p) => p !== folder) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">Running</span>
+        <Row label="Running" labelClassName={CHIP_LINE} className="gap-1.5">
           {runningFolders
             .filter((p) => p !== folder)
             .map((p) => (
@@ -111,11 +145,10 @@ export function FolderStrip({
                 <span className="truncate">{p}</span>
               </button>
             ))}
-        </div>
+        </Row>
       )}
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">Wanted</span>
+      <Row label="Wanted" labelClassName={CHIP_LINE} className="gap-1.5">
         {wanted === null ? (
           <Skeleton className="h-6 w-32" />
         ) : (
@@ -128,7 +161,7 @@ export function FolderStrip({
                     type="button"
                     aria-label={`Stop showing ${languageName(code)}`}
                     onClick={() => onWantedChange(wanted.filter((c) => c !== code))}
-                    className="rounded hover:bg-primary/20"
+                    className="touch-target rounded hover:bg-primary/20"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -137,7 +170,11 @@ export function FolderStrip({
             ))}
             <Popover open={adding} onOpenChange={setAdding}>
               <PopoverTrigger asChild>
-                <button type="button" aria-label="Add a wanted language" className={chip(false)}>
+                <button
+                  type="button"
+                  aria-label="Add a wanted language"
+                  className={cn(chip(false), "justify-center pointer-coarse:min-w-11")}
+                >
                   <Plus className="h-3 w-3" />
                 </button>
               </PopoverTrigger>
@@ -159,10 +196,9 @@ export function FolderStrip({
             </Popover>
           </>
         )}
-      </div>
+      </Row>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">Sources</span>
+      <Row label="Sources" labelClassName={CHIP_LINE} className="gap-1.5">
         {SOURCES.map((s) => {
           const reason = s.id === "yts" ? ytsReason : null;
           const on = sources.includes(s.id) && !reason;
@@ -194,7 +230,7 @@ export function FolderStrip({
             Turn on at least one source to search
           </span>
         )}
-      </div>
+      </Row>
 
       <Dialog open={picking} onOpenChange={setPicking}>
         <FitDialogContent onClose={() => setPicking(false)}>

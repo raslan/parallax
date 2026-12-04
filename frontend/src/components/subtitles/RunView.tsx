@@ -76,7 +76,7 @@ export function RunView({
         ) : (
           <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />
         )}
-        <span className="font-medium" role="status">
+        <span className="min-w-0 font-medium wrap-anywhere" role="status">
           {statusLine(status, queuePosition, error)}
         </span>
         {status === "pending" && (
@@ -96,7 +96,7 @@ export function RunView({
           <Button
             size="sm"
             variant="outline"
-            className="ml-auto"
+            className="ml-auto pointer-coarse:h-11"
             onClick={onCancel}
             disabled={cancelling}
           >
@@ -117,7 +117,7 @@ export function RunView({
           return (
             <li key={key} className="space-y-1 rounded-lg border border-border bg-card p-3">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="truncate font-medium">{t.name}</span>
+                <span className="min-w-0 font-medium wrap-anywhere sm:truncate">{t.name}</span>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                   {parts.join(" · ")}
                 </span>
@@ -150,8 +150,11 @@ export function RunView({
                   key={`${e.item.video_path}:${e.item.language}`}
                   className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2 text-xs"
                 >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono">{baseName(e.item.video_path)}</span>
+                  {/* Below `sm` the buttons go under: beside them an error has no room. */}
+                  <span className="min-w-0 flex-1 wrap-anywhere max-sm:basis-full">
+                    <span className="block font-mono sm:truncate">
+                      {baseName(e.item.video_path)}
+                    </span>
                     <span className="text-muted-foreground">
                       {languageName(e.item.language)}
                       {e.result?.error ? " · " : ""}
@@ -161,7 +164,7 @@ export function RunView({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7"
+                    className="h-7 pointer-coarse:h-11"
                     disabled={active || retrying}
                     aria-label={`Retry ${label}`}
                     onClick={() => onRetry(e.item)}
@@ -172,7 +175,7 @@ export function RunView({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7"
+                    className="h-7 pointer-coarse:h-11"
                     disabled={active || comparing !== null}
                     aria-busy={searching || undefined}
                     aria-label={`Pick another for ${label}`}
@@ -197,7 +200,10 @@ export function RunView({
           <SectionHeader>Saved, with a note · {notes.length}</SectionHeader>
           <ul className="space-y-1 text-xs">
             {notes.map((e) => (
-              <li key={`${e.item.video_path}:${e.item.language}`} className="text-muted-foreground">
+              <li
+                key={`${e.item.video_path}:${e.item.language}`}
+                className="text-muted-foreground wrap-anywhere"
+              >
                 <span className="font-mono">{baseName(e.item.video_path)}</span>{" "}
                 {languageName(e.item.language)}: {e.result?.sync_error ?? e.result?.cleanup_error}
               </li>

@@ -4,6 +4,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { formatDuration } from "@/lib/format";
 import { languageName } from "@/lib/subtitle-langs";
 import { LEFT_REASON_TEXT, sourceName } from "@/lib/subtitleRunDock";
+import { MATCH_GRID, matchColumns } from "@/lib/matchGrid";
+import { cn } from "@/lib/utils";
 import { SeasonPackTag } from "@/components/subtitles/SeasonPackTag";
 import type { MatchRowState } from "@/types/subtitle";
 
@@ -73,7 +75,7 @@ function MatchCell({
           type="button"
           onClick={() => onFindAnother(row.key)}
           aria-label={`Find another for ${label}`}
-          className="flex items-center gap-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          className="flex items-center gap-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline pointer-coarse:min-h-11"
         >
           <Search className="h-3 w-3" />
           Find another…
@@ -93,7 +95,7 @@ function MatchCell({
           type="button"
           onClick={() => onFindAnother(row.key)}
           aria-label={`Find another for ${label}`}
-          className="flex items-center gap-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          className="flex items-center gap-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline pointer-coarse:min-h-11"
         >
           <Search className="h-3 w-3" />
           Find another…
@@ -130,12 +132,15 @@ function MatchCell({
         />
       )}
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="flex min-w-0 items-center gap-1.5">
+        <p className="flex min-w-0 items-center gap-1.5 max-md:flex-wrap">
           <span className="shrink-0 rounded-sm border border-border px-1 text-3xs font-medium">
             {sourceName(c.provider)}
           </span>
           <SeasonPackTag candidate={c} />
-          <span className="truncate font-mono text-2xs" title={c.release}>
+          <span
+            className="min-w-0 font-mono text-2xs wrap-anywhere max-md:basis-full md:truncate"
+            title={c.release}
+          >
             {c.release}
           </span>
         </p>
@@ -164,7 +169,7 @@ function MatchCell({
       <Button
         size="sm"
         variant="ghost"
-        className="h-6 shrink-0 px-1.5 text-3xs"
+        className="h-6 shrink-0 px-1.5 text-3xs pointer-coarse:h-11 pointer-coarse:px-3"
         aria-label={`Compare candidates for ${label}`}
         onClick={() => onCompare(row)}
       >
@@ -203,29 +208,37 @@ export function MatchRow({
   if (!first) return null;
   return (
     <div
-      className="grid items-start gap-3 border-t border-border/60 px-3 py-2"
-      style={{ gridTemplateColumns: `5.5rem repeat(${wanted.length}, minmax(0, 1fr))` }}
+      className={cn(MATCH_GRID, "items-start gap-3 border-t border-border/60 px-3 py-2")}
+      style={matchColumns(wanted.length)}
     >
-      <span className="truncate font-mono text-xs" title={first.filename}>
+      <span
+        className="font-mono text-xs wrap-anywhere max-sm:font-semibold sm:truncate"
+        title={first.filename}
+      >
         {episodeLabel(first)}
       </span>
-      {cells.map((row, i) =>
-        row ? (
-          <MatchCell
-            key={row.key}
-            row={row}
-            keepExisting={keepExisting}
-            checksSkipped={checksSkipped}
-            onToggleUse={onToggleUse}
-            onFindAnother={onFindAnother}
-            onCompare={onCompare}
-          />
-        ) : (
-          <span key={wanted[i]} className="text-xs text-muted-foreground">
-            —
-          </span>
-        ),
-      )}
+      {wanted.map((language, i) => {
+        const row = cells[i];
+        return (
+          <div key={language} className="min-w-0">
+            <p className="text-3xs font-medium uppercase tracking-widest text-muted-foreground sm:hidden">
+              {languageName(language)}
+            </p>
+            {row ? (
+              <MatchCell
+                row={row}
+                keepExisting={keepExisting}
+                checksSkipped={checksSkipped}
+                onToggleUse={onToggleUse}
+                onFindAnother={onFindAnother}
+                onCompare={onCompare}
+              />
+            ) : (
+              <span className="text-xs text-muted-foreground">—</span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
