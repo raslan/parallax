@@ -230,10 +230,11 @@ def test_a_sibling_no_job_made_is_not_deleted(db, media):
     assert row.path == kept and row.status == FileStatus.DONE
 
 
-@pytest.mark.parametrize("compressed", [True, False], ids=["compress-result", "kept-duplicate"])
-def test_audio_of_another_extension_is_replaced_only_when_compress_made_it(db, media, compressed):
-    """`song.flac` is in `_originals/` and `song.mp3` beside it: Compress's result, or the copy
-    Duplicates kept. Only Compress stamps its result."""
+@pytest.mark.parametrize("compressed", [True, False], ids=["stamped", "unstamped"])
+def test_audio_of_another_extension_is_never_deleted_by_a_restore(db, media, compressed):
+    """`song.flac` is in `_originals/` and `song.mp3` beside it. A stamped one may be Compress's
+    result, or a duplicate that was kept after an earlier job; an unstamped one is not a result,
+    so it stays where it is."""
     if media.kind.media != "audio":
         pytest.skip("video rows carry no such stamp")
     _write(media.root / "song.mp3", "mp3")
@@ -244,7 +245,40 @@ def test_audio_of_another_extension_is_replaced_only_when_compress_made_it(db, m
 
     oc.restore_one(media.kind, db, backup)
 
-    assert _contents(media.root) == (["flac"] if compressed else ["flac", "mp3"])
+    kept = media.root / ("_originals" if compressed else "") / "song.mp3"
+    assert kept.read_text() == "mp3"
+    assert (media.root / "song.flac").read_text() == "flac"
+
+
+def test_a_name_differing_only_by_case_is_never_deleted_by_a_restore(db, media):
+    """Duplicates keeps `track.mp3` and removes `track.MP3`: the extensions read as the same."""
+    _write(media.root / f"track{media.ext}", "kept")
+    media.row(f"track{media.ext}")
+    backup = _write(media.root / "_originals" / f"track{media.ext.upper()}", "removed")
+
+    oc.restore_one(media.kind, db, backup)
+
+    assert _contents(media.root) == ["kept", "removed"]
+
+
+def test_listing_reads_no_other_backup_when_its_own_vouches(db, media, monkeypatch):
+    """Reading them all for every entry made the list quadratic in the size of the folder."""
+    was, made = (".webm", ".mkv") if media.ext == ".mp4" else (".flac", ".mp3")
+    _write(media.root / f"movie{made}", "result")
+    row = media.row(f"movie{made}")
+    if media.kind.media == "audio":
+        row.compressed_at = datetime(2026, 1, 1)
+        db.commit()
+    _write(media.root / "_originals" / f"movie{was}", "original")
+
+    def unwanted(*args):
+        raise AssertionError("read the other backups")
+
+    monkeypatch.setattr(oc, "_other_backups", unwanted)
+
+    (entry,) = oc.scan_library_originals(media.kind, media.library, db)
+
+    assert entry["current_path"] == str(media.root / f"movie{made}")
 
 
 def test_with_two_possible_results_neither_is_deleted(db, media):

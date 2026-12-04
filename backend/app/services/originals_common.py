@@ -176,9 +176,12 @@ def _locate(kind: OriginalsKind, db, path: str) -> tuple[str, str | None, int | 
     ]
     current = found[0] if len(found) == 1 else None
     if current:
-        # A backup that may not be this file's never vouches for it.
-        backups = [path, *filter(None, _other_backups(kind, db, path, stem))]
-        if not any(_job_could_make(kind, db, backup, current) for backup in backups):
+        # A backup that may not be this file's never vouches for it. The others are read only
+        # when its own does not: reading them for every entry made the list quadratic.
+        if not _job_could_make(kind, db, path, current) and not any(
+            _job_could_make(kind, db, backup, current)
+            for backup in filter(None, _other_backups(kind, db, path, stem))
+        ):
             current = None  # somebody else's file, e.g. the duplicate that was kept
     return restore_path, current, row_id
 
@@ -258,11 +261,11 @@ def delete_original(db, path: str) -> None:
 def restore_one(kind: OriginalsKind, db, path: str) -> str:
     """Restore one file from _originals/. Returns the restored path.
 
-    The current file is replaced only when this is its one backup. With other backups, or a
-    `_<id>` name, it may be the only copy of an earlier restore, so it moves to `_originals/`
-    instead. So does a video of another container: nothing tells a job's result from a duplicate
-    that was kept (audio results carry Compress's stamp). A file that is not a version of this
-    backup is never touched.
+    The current file is replaced only when it has the very name being restored and this is its
+    one backup. With other backups, or a `_<id>` name, it may be the only copy of an earlier
+    restore, so it moves to `_originals/` instead. So does a file of another extension: nothing
+    on disk or in its row proves it is a job's result and not a duplicate that was kept. A file
+    that is not a version of this backup is never touched.
 
     Raises HTTPException on validation failure (bad path, missing file) —
     callers that loop over many paths should catch HTTPException per item
@@ -279,7 +282,7 @@ def restore_one(kind: OriginalsKind, db, path: str) -> str:
         # One that may be another backup counts: err towards keeping.
         row_id is not None
         or bool(_other_backups(kind, db, path, _stem(restore_path)))
-        or (kind.media == "video" and current != restore_path)
+        or current != restore_path
     )
 
     file_model = kind.file_model
@@ -301,8 +304,6 @@ def restore_one(kind: OriginalsKind, db, path: str) -> str:
         if kept:
             shutil.move(kept, current)
         raise
-    if current and not keep and current != restore_path:
-        os.remove(current)
 
     # Clean up empty _originals dir
     try:
