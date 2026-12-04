@@ -12,6 +12,7 @@ import {
   Video,
 } from "lucide-react";
 import { DirPicker } from "@/components/DirPicker";
+import { TapHint } from "@/components/TapHint";
 import {
   Select,
   SelectContent,
@@ -202,12 +203,14 @@ export function OptionsPanel({
         </p>
         <div className="flex items-center gap-2 rounded border border-border/50 bg-muted/20 px-3 py-2">
           <Folder className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-          <span
-            className="text-xs font-mono text-muted-foreground truncate flex-1"
-            title={opts.outputDir}
-          >
-            {opts.outputDir || "Default"}
-          </span>
+          <TapHint content={opts.outputDir}>
+            <span
+              className="text-xs font-mono text-muted-foreground truncate flex-1"
+              title={opts.outputDir}
+            >
+              {opts.outputDir || "Default"}
+            </span>
+          </TapHint>
           <button
             type="button"
             onClick={() => setShowDirPicker(!showDirPicker)}

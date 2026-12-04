@@ -9,6 +9,7 @@ import type {
   ListTypesResponse,
 } from "@/types/gallery";
 import { DirPicker } from "@/components/DirPicker";
+import { TapHint } from "@/components/TapHint";
 import { Slider } from "@/components/ui/slider";
 import {
   Select,
@@ -146,12 +147,14 @@ export function GalleryOptionsPanel({
           )}
         </div>
         <div className="flex items-center gap-2 rounded border border-border/50 bg-muted/20 px-3 py-2">
-          <span
-            className="text-xs font-mono text-muted-foreground truncate flex-1"
-            title={dirValue}
-          >
-            {dirValue || "Not set — pick one"}
-          </span>
+          <TapHint content={dirValue}>
+            <span
+              className="text-xs font-mono text-muted-foreground truncate flex-1"
+              title={dirValue}
+            >
+              {dirValue || "Not set — pick one"}
+            </span>
+          </TapHint>
           <button
             type="button"
             disabled={listDirScope && !listDir.data}

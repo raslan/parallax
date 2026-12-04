@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { FileQuestion } from "lucide-react";
+import { TapHint } from "@/components/TapHint";
 import { languageName } from "@/lib/subtitle-langs";
 import type { UnmatchedSubtitle } from "@/types/subtitle";
 
@@ -22,10 +23,12 @@ export function UnmatchedNotice({ files }: { files: UnmatchedSubtitle[] }) {
       <ul className="mt-2 space-y-0.5 font-mono text-xs text-muted-foreground">
         {files.slice(0, SHOWN).map((f) => (
           <li key={f.path} className="flex gap-2">
-            <span className="truncate" title={f.path}>
-              {f.directory ? `${f.directory}/` : ""}
-              {f.name}
-            </span>
+            <TapHint content={f.path}>
+              <span className="truncate" title={f.path}>
+                {f.directory ? `${f.directory}/` : ""}
+                {f.name}
+              </span>
+            </TapHint>
             {f.language && <span className="shrink-0 font-sans">{languageName(f.language)}</span>}
           </li>
         ))}

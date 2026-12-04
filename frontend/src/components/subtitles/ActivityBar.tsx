@@ -3,6 +3,7 @@ import { Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ProgressBar";
 import { SectionHeader } from "@/components/SectionHeader";
+import { TapHint } from "@/components/TapHint";
 import { jobLabel } from "@/lib/jobs";
 import { baseName } from "@/lib/path";
 import type { ActiveJob } from "@/types/subtitle";
@@ -65,12 +66,14 @@ export function ActivityBar({
                     </span>
                   ) : (
                     j.current_file && (
-                      <span
-                        className="min-w-0 font-mono text-xs text-muted-foreground wrap-anywhere sm:truncate"
-                        title={j.current_file}
-                      >
-                        {baseName(j.current_file)}
-                      </span>
+                      <TapHint content={j.current_file}>
+                        <span
+                          className="min-w-0 font-mono text-xs text-muted-foreground wrap-anywhere sm:truncate"
+                          title={j.current_file}
+                        >
+                          {baseName(j.current_file)}
+                        </span>
+                      </TapHint>
                     )
                   )}
                 </div>

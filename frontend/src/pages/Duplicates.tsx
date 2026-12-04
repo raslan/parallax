@@ -43,6 +43,7 @@ import { WorkingState } from "@/components/WorkingState";
 import { useClusterDuplicates } from "@/hooks/useClusterDuplicates";
 import { useConfirm } from "@/hooks/useConfirm";
 import { PageTitle } from "@/components/PageTitle";
+import { TapHint } from "@/components/TapHint";
 
 // Stable reference so `files` doesn't get a fresh `[]` identity every render
 // while the query has no data yet (e.g. still loading, or erroring with no
@@ -113,12 +114,16 @@ function FileCard({
           )}
         </div>
         {/* Which copy goes is decided by these, and a phone has no tooltip: shown whole there. */}
-        <p className="text-xs font-medium wrap-anywhere md:truncate" title={file.filename}>
-          {file.filename}
-        </p>
-        <p className="text-xs text-muted-foreground wrap-anywhere md:truncate" title={file.path}>
-          {file.path}
-        </p>
+        <TapHint content={file.filename}>
+          <p className="text-xs font-medium wrap-anywhere md:truncate" title={file.filename}>
+            {file.filename}
+          </p>
+        </TapHint>
+        <TapHint content={file.path}>
+          <p className="text-xs text-muted-foreground wrap-anywhere md:truncate" title={file.path}>
+            {file.path}
+          </p>
+        </TapHint>
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
           <span className="font-mono">{formatSize(file.size)}</span>
           {file.duration != null && (

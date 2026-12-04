@@ -4,6 +4,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PercentSlider } from "@/components/QueryBuilder";
 import { DateBasisChoice } from "@/components/duplicates/DateBasisChoice";
 import { SharedAudioEditor } from "@/components/duplicates/SharedAudioEditor";
+import { TapHint } from "@/components/TapHint";
 import type { DuplicateCriteria } from "@/types/duplicate";
 import { cn } from "@/lib/utils";
 import { UnitInput } from "@/components/UnitInput";
@@ -250,12 +251,14 @@ export function DuplicateCriteriaPanel({
                 </PopoverContent>
               </Popover>
             ) : (
-              <span
-                className="flex items-center px-3 py-1.5 font-medium pointer-coarse:min-h-11"
-                title={def.hint}
-              >
-                {chipName}
-              </span>
+              <TapHint content={def.hint}>
+                <span
+                  className="flex items-center px-3 py-1.5 font-medium pointer-coarse:min-h-11"
+                  title={def.hint}
+                >
+                  {chipName}
+                </span>
+              </TapHint>
             )}
             <button
               type="button"

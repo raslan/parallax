@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, ArrowLeft, Folder, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TapHint } from "@/components/TapHint";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 
@@ -61,12 +62,14 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <span
-          className="text-sm font-mono text-muted-foreground truncate flex-1"
-          title={currentPath}
-        >
-          {currentPath}
-        </span>
+        <TapHint content={currentPath}>
+          <span
+            className="text-sm font-mono text-muted-foreground truncate flex-1"
+            title={currentPath}
+          >
+            {currentPath}
+          </span>
+        </TapHint>
       </div>
 
       <div className="border border-border rounded-md overflow-hidden">

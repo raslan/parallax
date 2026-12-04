@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
+import { TapHint } from "@/components/TapHint";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { formatSize } from "@/lib/format";
@@ -43,6 +44,8 @@ const KIND_BADGE: Partial<Record<SubtitleFileInfo["kind"], string>> = {
   original: "Original",
   hearing_impaired: "Hearing impaired",
 };
+
+const NO_MAIN = "The subtitle this backup belongs to is not there";
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -77,24 +80,30 @@ function FileRow({
       className="space-y-1.5 rounded-md border border-border bg-card px-3 py-2"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span
-          className={cn(
-            "shrink-0 rounded px-1.5 py-0.5 font-mono text-3xs font-medium uppercase leading-none",
-            machine || isOriginal ? "bg-amber-500/15 text-amber-500" : "bg-primary/15 text-primary",
-          )}
-          title={languageName(file.language)}
-        >
-          {file.language}
-        </span>
+        <TapHint content={languageName(file.language)}>
+          <span
+            className={cn(
+              "touch-target shrink-0 rounded px-1.5 py-0.5 font-mono text-3xs font-medium uppercase leading-none",
+              machine || isOriginal
+                ? "bg-amber-500/15 text-amber-500"
+                : "bg-primary/15 text-primary",
+            )}
+            title={languageName(file.language)}
+          >
+            {file.language}
+          </span>
+        </TapHint>
         {KIND_BADGE[file.kind] && (
           <span className="shrink-0 text-3xs text-amber-500">{KIND_BADGE[file.kind]}</span>
         )}
-        <span
-          className="min-w-0 flex-1 font-mono text-xs wrap-anywhere md:truncate"
-          title={file.path}
-        >
-          {file.name}
-        </span>
+        <TapHint content={file.path}>
+          <span
+            className="min-w-0 flex-1 font-mono text-xs wrap-anywhere md:truncate"
+            title={file.path}
+          >
+            {file.name}
+          </span>
+        </TapHint>
         <span className="shrink-0 text-3xs tabular-nums text-muted-foreground">
           {formatSize(file.size)}
         </span>
@@ -104,17 +113,19 @@ function FileRow({
       )}
       <div className="flex flex-wrap gap-1">
         {isOriginal ? (
-          <Button
-            size="sm"
-            variant="outline"
-            className={act}
-            disabled={!mainThere}
-            title={mainThere ? undefined : "The subtitle this backup belongs to is not there"}
-            onClick={() => main && onAct({ type: "restore", path: main })}
-          >
-            <RotateCcw className="mr-1 h-3 w-3" />
-            Restore
-          </Button>
+          <TapHint content={mainThere ? undefined : NO_MAIN}>
+            <Button
+              size="sm"
+              variant="outline"
+              className={act}
+              disabled={!mainThere}
+              title={mainThere ? undefined : NO_MAIN}
+              onClick={() => main && onAct({ type: "restore", path: main })}
+            >
+              <RotateCcw className="mr-1 h-3 w-3" />
+              Restore
+            </Button>
+          </TapHint>
         ) : (
           <>
             <Button
@@ -223,9 +234,11 @@ export function ManagePanel({
       >
         <SheetHeader>
           <SheetTitle>Manage subtitles</SheetTitle>
-          <SheetDescription className="wrap-anywhere md:truncate" title={video.name}>
-            {video.name}
-          </SheetDescription>
+          <TapHint content={video.name}>
+            <SheetDescription className="wrap-anywhere md:truncate" title={video.name}>
+              {video.name}
+            </SheetDescription>
+          </TapHint>
         </SheetHeader>
 
         <Section label={`Files · ${files.length}`}>
@@ -342,10 +355,12 @@ export function ManagePanel({
                 >
                   <div className="flex min-w-0 items-center gap-2 font-mono text-xs text-muted-foreground">
                     <FileQuestion className="h-3 w-3 shrink-0" />
-                    <span className="min-w-0 wrap-anywhere md:truncate" title={u.path}>
-                      {u.directory ? `${u.directory}/` : ""}
-                      {u.name}
-                    </span>
+                    <TapHint content={u.path}>
+                      <span className="min-w-0 wrap-anywhere md:truncate" title={u.path}>
+                        {u.directory ? `${u.directory}/` : ""}
+                        {u.name}
+                      </span>
+                    </TapHint>
                     {u.language && (
                       <span className="shrink-0 font-sans">{languageName(u.language)}</span>
                     )}

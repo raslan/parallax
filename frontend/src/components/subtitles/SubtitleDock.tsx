@@ -10,8 +10,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SelectionBar } from "@/components/SelectionBar";
+import { TapHint } from "@/components/TapHint";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { SETTINGS_LINK } from "@/lib/subtitleCoverage";
+
+const PICK_ONE = "Select one video to manage its subtitle files";
 
 /** An action's label: shown from `sm` up, icon only below it (the button keeps its name). */
 const Label = ({ children }: { children: string }) => (
@@ -92,17 +95,19 @@ export function SubtitleDock({
         <Label>Generate…</Label>
       </Button>
       {onManage && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={onManage}
-          disabled={files !== 1}
-          aria-label="Manage"
-          title={files === 1 ? undefined : "Select one video to manage its subtitle files"}
-        >
-          <SlidersHorizontal className={icon} />
-          <Label>Manage</Label>
-        </Button>
+        <TapHint content={files === 1 ? undefined : PICK_ONE}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onManage}
+            disabled={files !== 1}
+            aria-label="Manage"
+            title={files === 1 ? undefined : PICK_ONE}
+          >
+            <SlidersHorizontal className={icon} />
+            <Label>Manage</Label>
+          </Button>
+        </TapHint>
       )}
       <Button size="sm" variant="outline" onClick={onSync} disabled={syncing} aria-label="Sync">
         {syncing ? <Loader2 className={`${icon} animate-spin`} /> : <RefreshCw className={icon} />}

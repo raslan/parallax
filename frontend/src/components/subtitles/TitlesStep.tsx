@@ -4,6 +4,7 @@ import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RadioToggle } from "@/components/RadioToggle";
+import { TapHint } from "@/components/TapHint";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RunOptionsControls } from "@/components/subtitles/RunOptionsControls";
 import type { RunOptions } from "@/lib/subtitleRunDock";
@@ -11,6 +12,8 @@ import { IdentityPicker } from "@/components/subtitles/IdentityPicker";
 import { titleStatus } from "@/lib/subtitleGroups";
 import { cn } from "@/lib/utils";
 import type { Identity, MatchScope, TitleChoice } from "@/types/subtitle";
+
+const NEEDED_TO_SAVE = "Needed to save automatically";
 
 const SCOPES: { id: MatchScope; label: string }[] = [
   { id: "missing", label: "Only files missing a language" },
@@ -139,21 +142,23 @@ export function TitlesStep({
         <RadioToggle value={scope} onChange={onScopeChange} options={SCOPES} />
       </div>
 
-      <label
-        className="flex w-fit items-center gap-2 text-sm pointer-coarse:min-h-11 max-sm:flex-wrap"
-        title={autoSave ? "Needed to save automatically" : undefined}
-      >
-        <Checkbox
-          checked={checkLengths || autoSave}
-          disabled={autoSave}
-          onCheckedChange={(v) => onCheckLengthsChange(v === true)}
-          aria-label="Check lengths"
-        />
-        Check lengths
-        <span className="text-xs text-muted-foreground">
-          Compares each best match with the video's length.
-        </span>
-      </label>
+      <TapHint content={autoSave ? NEEDED_TO_SAVE : undefined}>
+        <label
+          className="flex w-fit items-center gap-2 text-sm pointer-coarse:min-h-11 max-sm:flex-wrap"
+          title={autoSave ? NEEDED_TO_SAVE : undefined}
+        >
+          <Checkbox
+            checked={checkLengths || autoSave}
+            disabled={autoSave}
+            onCheckedChange={(v) => onCheckLengthsChange(v === true)}
+            aria-label="Check lengths"
+          />
+          Check lengths
+          <span className="text-xs text-muted-foreground">
+            Compares each best match with the video's length.
+          </span>
+        </label>
+      </TapHint>
 
       <div className="space-y-1.5">
         <p className="text-xs text-muted-foreground">After searching</p>

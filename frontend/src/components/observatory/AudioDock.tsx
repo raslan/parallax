@@ -7,6 +7,7 @@ import { RepeatButton, SpeedButton, VolumeSlider } from "./AudioControls";
 import { AudioTransport, ICON_BUTTON } from "./AudioTransport";
 import { Waveform } from "./Waveform";
 import { audioBoundary } from "@/lib/audio/boundary";
+import { TapHint } from "@/components/TapHint";
 
 const time = (s: number) => (s > 0 ? formatDuration(s) : "0:00");
 
@@ -66,9 +67,11 @@ export function AudioDock({
       </div>
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 md:flex-nowrap">
         <div className="min-w-0 basis-full md:w-[30%] md:basis-auto md:flex-none">
-          <p className="truncate text-sm font-semibold" title={view.entry.relPath}>
-            {view.entry.name}
-          </p>
+          <TapHint content={view.entry.relPath}>
+            <p className="truncate text-sm font-semibold" title={view.entry.relPath}>
+              {view.entry.name}
+            </p>
+          </TapHint>
           {view.failed && (
             <p role="alert" className="truncate text-2xs text-destructive">
               Couldn't play this file

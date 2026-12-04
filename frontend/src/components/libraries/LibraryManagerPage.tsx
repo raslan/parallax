@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, qk } from "@/lib/api";
 import type { Job } from "@/types/job";
 import { RelativeTime } from "@/components/RelativeTime";
+import { TapHint } from "@/components/TapHint";
 import { DeleteLibraryDialog } from "./DeleteLibraryDialog";
 import { DeleteAllLibrariesDialog } from "./DeleteAllLibrariesDialog";
 import type { LibraryBase, LibraryKind } from "./types";
@@ -144,9 +145,11 @@ export function LibraryManagerPage<T extends LibraryBase>({ kind }: { kind: Libr
                 <CardContent className="space-y-3">
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-                    <span className="min-w-0 truncate font-mono" title={lib.path}>
-                      {lib.path}
-                    </span>
+                    <TapHint content={lib.path}>
+                      <span className="min-w-0 truncate font-mono" title={lib.path}>
+                        {lib.path}
+                      </span>
+                    </TapHint>
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {count > 0 ? (

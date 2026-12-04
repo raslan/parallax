@@ -23,6 +23,7 @@ import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { PageGrid } from "@/components/PageGrid";
 import { SelectionBar } from "@/components/SelectionBar";
+import { TapHint } from "@/components/TapHint";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -488,15 +489,17 @@ export function MergeTab() {
         bytes={sumSizeOf(files ?? [], selected)}
         onClear={selectNone}
       >
-        <Button
-          size="sm"
-          onClick={() => setSheetOpen(true)}
-          disabled={selected.size < 2 || isRunning}
-          title={selected.size < 2 ? "Select at least two files" : undefined}
-        >
-          <Merge className="h-4 w-4 mr-2" />
-          Merge
-        </Button>
+        <TapHint content={selected.size < 2 ? "Select at least two files" : undefined}>
+          <Button
+            size="sm"
+            onClick={() => setSheetOpen(true)}
+            disabled={selected.size < 2 || isRunning}
+            title={selected.size < 2 ? "Select at least two files" : undefined}
+          >
+            <Merge className="h-4 w-4 mr-2" />
+            Merge
+          </Button>
+        </TapHint>
       </SelectionBar>
 
       {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="video" />}

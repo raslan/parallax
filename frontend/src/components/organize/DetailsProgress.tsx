@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { ProgressBar } from "@/components/ProgressBar";
-import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 
 /**
  * Slim, non-blocking "details 312 / 1,409" indicator shown while file details
@@ -18,7 +18,10 @@ export function DetailsProgress({
 }) {
   if (done || total === 0) return null;
   return (
-    <Tip label="Reading duration, resolution and codec for each file. You can keep browsing.">
+    <TapHint
+      content="Reading duration, resolution and codec for each file. You can keep browsing."
+      tooltip
+    >
       <div className="flex animate-fade-in items-center gap-2 text-xs text-muted-foreground">
         <Loader2 className="h-3 w-3 animate-spin text-primary" />
         <span className="font-mono tabular-nums">
@@ -31,6 +34,6 @@ export function DetailsProgress({
           barClassName="bg-primary/80"
         />
       </div>
-    </Tip>
+    </TapHint>
   );
 }

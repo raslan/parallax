@@ -27,6 +27,7 @@ import { api, qk } from "@/lib/api";
 import type { Job, JobLog } from "@/types/job";
 import { formatElapsed, parseServerDate } from "@/lib/format";
 import { RelativeTime } from "@/components/RelativeTime";
+import { TapHint } from "@/components/TapHint";
 import { cn } from "@/lib/utils";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StatusDot } from "@/components/StatusDot";
@@ -159,19 +160,23 @@ function JobRow({
             )}
           </div>
           {job.status === "running" && job.current_file && (
-            <p className="text-xs text-muted-foreground truncate" title={job.current_file}>
-              {BARE_FILE_TYPES.has(job.type)
-                ? job.current_file
-                : `${FILE_VERB[job.type] ?? "Processing"}: ${job.current_file}`}
-            </p>
+            <TapHint content={job.current_file}>
+              <p className="text-xs text-muted-foreground truncate" title={job.current_file}>
+                {BARE_FILE_TYPES.has(job.type)
+                  ? job.current_file
+                  : `${FILE_VERB[job.type] ?? "Processing"}: ${job.current_file}`}
+              </p>
+            </TapHint>
           )}
           {job.error && (
-            <p
-              className="text-xs text-destructive truncate max-md:whitespace-normal max-md:wrap-anywhere"
-              title={job.error}
-            >
-              {job.error}
-            </p>
+            <TapHint content={job.error}>
+              <p
+                className="text-xs text-destructive truncate max-md:whitespace-normal max-md:wrap-anywhere"
+                title={job.error}
+              >
+                {job.error}
+              </p>
+            </TapHint>
           )}
         </div>
 

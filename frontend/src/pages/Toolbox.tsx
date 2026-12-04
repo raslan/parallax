@@ -25,6 +25,7 @@ import { useGridSize } from "@/hooks/useGridSize";
 import { ToolboxFixChips, type FixKey, type FixValues } from "@/components/toolbox/ToolboxFixChips";
 import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
 import { SelectionBar } from "@/components/SelectionBar";
+import { TapHint } from "@/components/TapHint";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -418,19 +419,21 @@ export function Toolbox() {
         bytes={sumSizeOf(filteredFiles ?? [], selected)}
         onClear={selectNone}
       >
-        <Button
-          size="sm"
-          onClick={handleStart}
-          disabled={!hasFix || isRunning || starting}
-          title={!hasFix ? "Pick at least one fix" : undefined}
-        >
-          {starting ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <Wrench className="h-4 w-4 mr-2" />
-          )}
-          Fix
-        </Button>
+        <TapHint content={hasFix ? undefined : "Pick at least one fix"}>
+          <Button
+            size="sm"
+            onClick={handleStart}
+            disabled={!hasFix || isRunning || starting}
+            title={!hasFix ? "Pick at least one fix" : undefined}
+          >
+            {starting ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Wrench className="h-4 w-4 mr-2" />
+            )}
+            Fix
+          </Button>
+        </TapHint>
       </SelectionBar>
 
       {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="video" />}

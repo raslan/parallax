@@ -1,5 +1,6 @@
 import { Loader2, FolderOpen, FolderInput, Search, Clapperboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TapHint } from "@/components/TapHint";
 
 export type IdentifyMode = "tv" | "movie" | "custom";
 
@@ -88,12 +89,14 @@ export function SetupBar({
         <Segment>
           <SegmentLabel>Source folder</SegmentLabel>
           <div className="flex items-center gap-2">
-            <span
-              className="min-w-0 flex-1 font-mono text-sm text-foreground wrap-anywhere md:truncate"
-              title={folderPath}
-            >
-              {folderPath || <span className="italic text-muted-foreground">None selected</span>}
-            </span>
+            <TapHint content={folderPath}>
+              <span
+                className="min-w-0 flex-1 font-mono text-sm text-foreground wrap-anywhere md:truncate"
+                title={folderPath}
+              >
+                {folderPath || <span className="italic text-muted-foreground">None selected</span>}
+              </span>
+            </TapHint>
             {loadingFiles && (
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
             )}
@@ -124,12 +127,14 @@ export function SetupBar({
         <Segment>
           <SegmentLabel>Move to</SegmentLabel>
           <div className="flex items-center gap-2">
-            <span
-              className="min-w-0 flex-1 font-mono text-sm text-muted-foreground wrap-anywhere md:truncate"
-              title={targetDir}
-            >
-              {targetDir || <span className="italic">Rename in place</span>}
-            </span>
+            <TapHint content={targetDir}>
+              <span
+                className="min-w-0 flex-1 font-mono text-sm text-muted-foreground wrap-anywhere md:truncate"
+                title={targetDir}
+              >
+                {targetDir || <span className="italic">Rename in place</span>}
+              </span>
+            </TapHint>
             {targetDir && (
               <Button
                 type="button"
@@ -141,18 +146,20 @@ export function SetupBar({
                 Clear
               </Button>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onBrowseTarget}
-              disabled={!folderPath}
-              title={folderPath ? undefined : "Pick a source folder first"}
-              className="shrink-0 gap-1.5 pointer-coarse:h-11"
-            >
-              <FolderInput className="h-4 w-4" />
-              Choose
-            </Button>
+            <TapHint content={folderPath ? undefined : "Pick a source folder first"}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onBrowseTarget}
+                disabled={!folderPath}
+                title={folderPath ? undefined : "Pick a source folder first"}
+                className="shrink-0 gap-1.5 pointer-coarse:h-11"
+              >
+                <FolderInput className="h-4 w-4" />
+                Choose
+              </Button>
+            </TapHint>
           </div>
           <p className="text-xs text-muted-foreground">
             Optional — the renamed folder is moved here
@@ -215,9 +222,11 @@ export function SetupBar({
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium" title={selected.title}>
-                  {selected.title}
-                </p>
+                <TapHint content={selected.title}>
+                  <p className="truncate text-sm font-medium" title={selected.title}>
+                    {selected.title}
+                  </p>
+                </TapHint>
                 <p className="text-xs text-muted-foreground">
                   {selected.year ?? "—"}
                   {loadingEpisodes ? (

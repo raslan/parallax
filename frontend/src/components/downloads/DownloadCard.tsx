@@ -7,6 +7,7 @@ import { StatusBadge } from "./StatusBadge";
 import { ProgressBar } from "@/components/ProgressBar";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 
 export function DownloadCard({
   item,
@@ -69,16 +70,18 @@ export function DownloadCard({
 
       {/* Info */}
       <div className="flex-1 min-w-0 space-y-1 min-h-0">
-        <p
-          className="text-sm font-medium leading-tight wrap-anywhere @max-lg:line-clamp-2 @lg:truncate"
-          title={item.title ?? item.url}
-        >
-          {item.title ?? (
-            <span className="font-mono text-muted-foreground text-xs break-all line-clamp-1">
-              {item.url}
-            </span>
-          )}
-        </p>
+        <TapHint content={item.title ?? item.url}>
+          <p
+            className="text-sm font-medium leading-tight wrap-anywhere @max-lg:line-clamp-2 @lg:truncate"
+            title={item.title ?? item.url}
+          >
+            {item.title ?? (
+              <span className="font-mono text-muted-foreground text-xs break-all line-clamp-1">
+                {item.url}
+              </span>
+            )}
+          </p>
+        </TapHint>
         <div className="flex items-center gap-2">
           {item.uploader && (
             <span className="text-xs text-muted-foreground/60 truncate">{item.uploader}</span>
@@ -132,12 +135,14 @@ export function DownloadCard({
 
         {/* Output path */}
         {isCompleted && item.output_path && (
-          <p
-            className="text-3xs text-muted-foreground/40 font-mono truncate"
-            title={item.output_path}
-          >
-            {item.output_path}
-          </p>
+          <TapHint content={item.output_path}>
+            <p
+              className="text-3xs text-muted-foreground/40 font-mono truncate"
+              title={item.output_path}
+            >
+              {item.output_path}
+            </p>
+          </TapHint>
         )}
       </div>
 

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { LogOut, Settings2, UserRound } from "lucide-react";
+import { TapHint } from "@/components/TapHint";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,9 +28,11 @@ export function UserMenu() {
       <DropdownMenuContent align="end" className="min-w-44">
         <div className="px-2 py-1.5 text-sm">
           <p className="text-xs text-muted-foreground">Signed in as</p>
-          <p className="truncate font-medium" title={data.username ?? undefined}>
-            {data.username}
-          </p>
+          <TapHint content={data.username}>
+            <p className="truncate font-medium" title={data.username ?? undefined}>
+              {data.username}
+            </p>
+          </TapHint>
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>

@@ -15,6 +15,7 @@ import type { GalleryDownload } from "@/types/gallery";
 import { DownloadStatusBadge } from "@/components/downloads-common/DownloadStatusBadge";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/IconButton";
+import { TapHint } from "@/components/TapHint";
 
 export function GalleryRow({
   row,
@@ -52,15 +53,17 @@ export function GalleryRow({
 
   const urlLine = (
     <div className="flex items-center gap-2 min-w-0">
-      <span
-        className={cn(
-          "min-w-0 wrap-anywhere @max-lg:line-clamp-2 @lg:truncate",
-          isActive ? "text-sm font-medium" : "text-sm",
-        )}
-        title={row.url}
-      >
-        {urlLabel}
-      </span>
+      <TapHint content={row.url}>
+        <span
+          className={cn(
+            "min-w-0 wrap-anywhere @max-lg:line-clamp-2 @lg:truncate",
+            isActive ? "text-sm font-medium" : "text-sm",
+          )}
+          title={row.url}
+        >
+          {urlLabel}
+        </span>
+      </TapHint>
       {isHttp && (
         <a
           href={row.url}

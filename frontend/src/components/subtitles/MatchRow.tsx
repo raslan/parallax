@@ -7,6 +7,7 @@ import { LEFT_REASON_TEXT, sourceName } from "@/lib/subtitleRunDock";
 import { MATCH_GRID, matchColumns } from "@/lib/matchGrid";
 import { cn } from "@/lib/utils";
 import { SeasonPackTag } from "@/components/subtitles/SeasonPackTag";
+import { TapHint } from "@/components/TapHint";
 import type { MatchRowState } from "@/types/subtitle";
 
 /** The S01E03 label of a row, else the file name. */
@@ -136,13 +137,15 @@ function MatchCell({
           <span className="shrink-0 rounded-sm border border-border px-1 text-3xs font-medium">
             {sourceName(c.provider)}
           </span>
-          <SeasonPackTag candidate={c} />
-          <span
-            className="min-w-0 font-mono text-2xs wrap-anywhere max-md:basis-full md:truncate"
-            title={c.release}
-          >
-            {c.release}
-          </span>
+          <SeasonPackTag candidate={c} tappable />
+          <TapHint content={c.release}>
+            <span
+              className="min-w-0 font-mono text-2xs wrap-anywhere max-md:basis-full md:truncate"
+              title={c.release}
+            >
+              {c.release}
+            </span>
+          </TapHint>
         </p>
         <p className="text-3xs">
           <LengthLine row={row} checksSkipped={checksSkipped} />
@@ -211,12 +214,14 @@ export function MatchRow({
       className={cn(MATCH_GRID, "items-start gap-3 border-t border-border/60 px-3 py-2")}
       style={matchColumns(wanted.length)}
     >
-      <span
-        className="font-mono text-xs wrap-anywhere max-sm:font-semibold sm:truncate"
-        title={first.filename}
-      >
-        {episodeLabel(first)}
-      </span>
+      <TapHint content={first.filename}>
+        <span
+          className="font-mono text-xs wrap-anywhere max-sm:font-semibold sm:truncate"
+          title={first.filename}
+        >
+          {episodeLabel(first)}
+        </span>
+      </TapHint>
       {wanted.map((language, i) => {
         const row = cells[i];
         return (

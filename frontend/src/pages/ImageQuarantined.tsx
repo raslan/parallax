@@ -18,6 +18,7 @@ import { StatPanel } from "@/components/StatPanel";
 import { useConfirm } from "@/hooks/useConfirm";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 import { PageTitle } from "@/components/PageTitle";
 
 const REPLACE_NOTE =
@@ -217,14 +218,18 @@ function LibraryGroup({
                   <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
                     <div className="min-w-0 @xl:flex-1">
                       <div className="flex items-center gap-2 min-w-0">
-                        <p className="text-sm truncate" title={img.path}>
-                          {img.filename}
-                        </p>
+                        <TapHint content={img.path}>
+                          <p className="text-sm truncate" title={img.path}>
+                            {img.filename}
+                          </p>
+                        </TapHint>
                         {img.id in liveClips && <LiveBadge className="shrink-0" />}
                       </div>
-                      <p className="text-xs text-muted-foreground font-mono truncate mt-0.5">
-                        {img.path}
-                      </p>
+                      <TapHint content={img.path}>
+                        <p className="text-xs text-muted-foreground font-mono truncate mt-0.5">
+                          {img.path}
+                        </p>
+                      </TapHint>
                     </div>
 
                     <span className="text-xs text-muted-foreground shrink-0 font-mono tabular-nums">

@@ -1,3 +1,4 @@
+import { TapHint } from "@/components/TapHint";
 import type { HeatCell } from "@/lib/dashboard";
 
 // Share of the theme accent per activity level; level 0 is the empty well.
@@ -22,14 +23,22 @@ export function ActivityHeatmap({ cells }: { cells: readonly HeatCell[] }) {
         className="grid grid-flow-col gap-[3px] pb-1"
         style={{ gridTemplateRows: "repeat(7, auto)", gridAutoColumns: "minmax(0, 12px)" }}
       >
-        {cells.map((c) => (
-          <span
-            key={c.date}
-            title={`${c.date}: ${c.jobs} job${c.jobs === 1 ? "" : "s"}`}
-            className="aspect-square w-full rounded-[3px]"
-            style={{ gridColumn: c.col + 1, gridRow: c.row + 1, background: cellColor(c.level) }}
-          />
-        ))}
+        {cells.map((c) => {
+          const day = `${c.date}: ${c.jobs} job${c.jobs === 1 ? "" : "s"}`;
+          return (
+            <TapHint key={c.date} content={day}>
+              <span
+                title={day}
+                className="aspect-square w-full rounded-[3px]"
+                style={{
+                  gridColumn: c.col + 1,
+                  gridRow: c.row + 1,
+                  background: cellColor(c.level),
+                }}
+              />
+            </TapHint>
+          );
+        })}
       </div>
       <div className="mt-3 flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
         Fewer

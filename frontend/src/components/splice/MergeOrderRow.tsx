@@ -6,6 +6,7 @@ import type { SplicePreflightFile } from "@/types/splice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
+import { TapHint } from "@/components/TapHint";
 import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -61,12 +62,14 @@ export function MergeOrderRow({
         />
       </div>
       <div className="min-w-0 flex-1">
-        <p
-          className="text-sm max-md:line-clamp-2 max-md:wrap-anywhere md:truncate"
-          title={file.filename}
-        >
-          {file.filename}
-        </p>
+        <TapHint content={file.filename}>
+          <p
+            className="text-sm max-md:line-clamp-2 max-md:wrap-anywhere md:truncate"
+            title={file.filename}
+          >
+            {file.filename}
+          </p>
+        </TapHint>
         <div className="mt-0.5 flex flex-wrap items-center gap-1">
           <span className="text-xs tabular-nums text-muted-foreground">
             {formatDuration(file.duration)}

@@ -23,7 +23,7 @@ import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
-import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 import { PageGrid } from "@/components/PageGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
@@ -717,13 +717,14 @@ export function ImageCompress() {
                 <span className="flex items-center gap-2 text-sm">
                   <SelectionResultLead />
                   <span className="tabular-nums">{formatSize(selSavings.sizeOut)}</span>
-                  <Tip
-                    label={`Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
+                  <TapHint
+                    content={`Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
+                    tooltip
                   >
                     <Badge
                       variant="secondary"
                       className={cn(
-                        "font-mono text-xs",
+                        "touch-target font-mono text-xs",
                         selPct > 0 && "text-green-400 bg-green-400/10",
                         selPct < 0 && "text-red-400 bg-red-400/10",
                       )}
@@ -731,7 +732,7 @@ export function ImageCompress() {
                       <TrendingDown className="h-3 w-3 mr-1" />
                       {selPct > 0 ? `-${selPct}%` : selPct < 0 ? `+${Math.abs(selPct)}%` : "0%"}
                     </Badge>
-                  </Tip>
+                  </TapHint>
                 </span>
               )}
               {(estimating || pending) && (

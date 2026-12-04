@@ -23,6 +23,7 @@ import { StatPanel } from "@/components/StatPanel";
 import { useConfirm } from "@/hooks/useConfirm";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 import type { Original as OriginalEntry } from "@/types/original";
 import { PageTitle } from "@/components/PageTitle";
 
@@ -283,9 +284,11 @@ function LibraryGroup({
                     <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
                       {/* Filename */}
                       <div className="min-w-0 @xl:flex-1">
-                        <p className="text-sm truncate" title={entry.path}>
-                          {entry.filename}
-                        </p>
+                        <TapHint content={entry.path}>
+                          <p className="text-sm truncate" title={entry.path}>
+                            {entry.filename}
+                          </p>
+                        </TapHint>
                         {missing && (
                           <p className="text-xs text-amber-400 flex items-center gap-1 mt-0.5">
                             <AlertTriangle className="h-3 w-3" /> Modified file missing

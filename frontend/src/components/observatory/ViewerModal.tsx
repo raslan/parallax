@@ -10,6 +10,7 @@ import {
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { FavoriteStar } from "@/components/observatory/FavoriteStar";
+import { TapHint } from "@/components/TapHint";
 import { Filmstrip } from "@/components/observatory/Filmstrip";
 import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/observatory/LivePhoto";
 import { ViewerVideo } from "@/components/observatory/ViewerVideo";
@@ -329,9 +330,12 @@ function ViewerBody({
         data-ob-overlay
         className="flex shrink-0 items-center justify-between gap-4 px-4 pb-3 pt-safe-3"
       >
-        <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
-          {entry.name}
-        </p>
+        {/* The tiles and the filmstrip open or select on a tap, so the full name is read here. */}
+        <TapHint content={entry.relPath}>
+          <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
+            {entry.name}
+          </p>
+        </TapHint>
         <div className="flex shrink-0 items-center gap-3">
           {clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
           {onToggleFavorite && (

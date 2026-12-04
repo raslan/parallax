@@ -2,6 +2,7 @@ import { Loader2, Wand2, Check, AlertCircle } from "lucide-react";
 import { FitSheetContent } from "@/components/FitSheetContent";
 import { Sheet, SheetHeader, SheetTitle, SheetClose } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { TapHint } from "@/components/TapHint";
 import type { RenameOp, NfoOp } from "@/types/identify";
 
 interface ApplyResult {
@@ -171,13 +172,14 @@ export function PreviewSheet({
                   </p>
                   <div className="overflow-hidden rounded-md border border-border">
                     {nfoOps.map((op) => (
-                      <p
-                        key={op.path}
-                        className="border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere last:border-0 md:truncate"
-                        title={op.path}
-                      >
-                        {basename(op.path)}
-                      </p>
+                      <TapHint key={op.path} content={op.path}>
+                        <p
+                          className="border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere last:border-0 md:truncate"
+                          title={op.path}
+                        >
+                          {basename(op.path)}
+                        </p>
+                      </TapHint>
                     ))}
                   </div>
                 </div>
@@ -193,13 +195,14 @@ export function PreviewSheet({
                   </p>
                   <div className="overflow-hidden rounded-md border border-border">
                     {unplacedSubtitles.map((p) => (
-                      <p
-                        key={p}
-                        className="border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere last:border-0 md:truncate"
-                        title={p}
-                      >
-                        {p}
-                      </p>
+                      <TapHint key={p} content={p}>
+                        <p
+                          className="border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere last:border-0 md:truncate"
+                          title={p}
+                        >
+                          {p}
+                        </p>
+                      </TapHint>
                     ))}
                   </div>
                 </div>
@@ -216,13 +219,14 @@ export function PreviewSheet({
                   </p>
                   <div className="overflow-hidden rounded-md border border-border">
                     {imagePaths.map((p) => (
-                      <p
-                        key={p}
-                        className="border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere last:border-0 md:truncate"
-                        title={p}
-                      >
-                        {basename(p)}
-                      </p>
+                      <TapHint key={p} content={p}>
+                        <p
+                          className="border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere last:border-0 md:truncate"
+                          title={p}
+                        >
+                          {basename(p)}
+                        </p>
+                      </TapHint>
                     ))}
                   </div>
                 </div>

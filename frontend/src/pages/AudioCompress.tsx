@@ -16,7 +16,7 @@ import { AudioEstimatePanel } from "@/components/audio-compress/AudioEstimatePan
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
-import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -409,11 +409,11 @@ export function AudioCompress() {
           <span className="flex items-center gap-2 text-sm">
             <SelectionResultLead />
             <span className="tabular-nums">{formatSize(estimatedBytes)}</span>
-            <Tip label="Estimate. The real size can differ.">
+            <TapHint content="Estimate. The real size can differ." tooltip>
               <Badge
                 variant="secondary"
                 className={cn(
-                  "font-mono text-xs",
+                  "touch-target font-mono text-xs",
                   estimatedBytes < currentBytes
                     ? "text-green-400 bg-green-400/10"
                     : "text-red-400 bg-red-400/10",
@@ -426,7 +426,7 @@ export function AudioCompress() {
                   : 0}
                 %
               </Badge>
-            </Tip>
+            </TapHint>
           </span>
         }
       >

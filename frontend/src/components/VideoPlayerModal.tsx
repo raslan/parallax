@@ -7,6 +7,7 @@ import type { StreamPrepareStatus } from "@/types/stream";
 import type { SubtitleTrack } from "@/types/subtitle";
 import { formatSize, formatDuration, formatBitrate } from "@/lib/format";
 import { ProgressBar } from "@/components/ProgressBar";
+import { TapHint } from "@/components/TapHint";
 
 // Video.js and its skin CSS load on first open so they stay out of the main bundle.
 const VideoJsPlayer = lazy(() => import("./VideoJsPlayer"));
@@ -100,9 +101,11 @@ export function VideoPlayerModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between shrink-0">
-          <p className="min-w-0 text-white text-sm font-medium truncate pr-4" title={file.path}>
-            {file.filename}
-          </p>
+          <TapHint content={file.path}>
+            <p className="min-w-0 text-white text-sm font-medium truncate pr-4" title={file.path}>
+              {file.filename}
+            </p>
+          </TapHint>
           <button
             onClick={onClose}
             aria-label="Close player"
@@ -129,9 +132,11 @@ export function VideoPlayerModal({
             </div>
           )}
           {prepStatus === "error" && (
-            <p className="text-white/60 text-xs text-center py-4" title={prepError ?? undefined}>
-              Couldn't convert this file's audio — playing original (audio may be silent).
-            </p>
+            <TapHint content={prepError}>
+              <p className="text-white/60 text-xs text-center py-4" title={prepError ?? undefined}>
+                Couldn't convert this file's audio — playing original (audio may be silent).
+              </p>
+            </TapHint>
           )}
           {(prepStatus === "ready" || prepStatus === "error") && tracksReady && (
             <Suspense

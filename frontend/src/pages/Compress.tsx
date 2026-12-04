@@ -20,7 +20,7 @@ import { CompressEstimatePanel } from "@/components/compress/CompressEstimatePan
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
-import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -689,21 +689,22 @@ export function Compress() {
           <span className="flex items-center gap-2 text-sm">
             <SelectionResultLead />
             <span className="tabular-nums">{formatSize(totalEstSize)}</span>
-            <Tip
-              label={`Estimate. The real size can differ by about 20%.${
+            <TapHint
+              content={`Estimate. The real size can differ by about 20%.${
                 totalRoughFiles > 0 ? " Some files use a rough guess." : ""
               }`}
+              tooltip
             >
               <Badge
                 variant="secondary"
-                className={cn("font-mono text-xs", BADGE_TONE[totalLabel.tone])}
+                className={cn("touch-target font-mono text-xs", BADGE_TONE[totalLabel.tone])}
               >
                 <TotalIcon aria-hidden className="h-3 w-3 mr-1" />
                 {totalRoughFiles > 0 ? "~" : ""}
                 {totalLabel.text}
                 {totalRoughFiles > 0 && <span className="sr-only"> (rough estimate)</span>}
               </Badge>
-            </Tip>
+            </TapHint>
           </span>
         }
       >

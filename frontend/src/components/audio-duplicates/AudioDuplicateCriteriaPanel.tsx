@@ -2,6 +2,7 @@ import { Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DateBasisChoice } from "@/components/duplicates/DateBasisChoice";
 import { SharedAudioEditor } from "@/components/duplicates/SharedAudioEditor";
+import { TapHint } from "@/components/TapHint";
 import type { AudioDuplicateCriteria } from "@/types/audioDuplicate";
 import { UnitInput } from "@/components/UnitInput";
 
@@ -146,12 +147,14 @@ export function AudioDuplicateCriteriaPanel({
                 </PopoverContent>
               </Popover>
             ) : (
-              <span
-                className="flex items-center px-3 py-1.5 font-medium pointer-coarse:min-h-11"
-                title={def.hint}
-              >
-                {chipName}
-              </span>
+              <TapHint content={def.hint}>
+                <span
+                  className="flex items-center px-3 py-1.5 font-medium pointer-coarse:min-h-11"
+                  title={def.hint}
+                >
+                  {chipName}
+                </span>
+              </TapHint>
             )}
             <button
               type="button"

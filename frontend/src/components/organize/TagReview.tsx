@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, Copy, Loader2, TriangleAlert, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StickySheetFooter } from "@/components/StickySheetFooter";
-import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 import type { TagEdits } from "@/hooks/useOrganizeTagEdits";
 import { formatSize } from "@/lib/format";
 import { REDACTED_FILE, REDACTED_FOLDER } from "@/lib/organizeRedact";
@@ -118,20 +118,23 @@ export function TagReview({ edits, redact }: { edits: TagEdits; redact: boolean 
                   </p>
                 </div>
                 {r.how === "in_place" && (
-                  <Tip label="Edited in place: no copy is made">
-                    <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                  <TapHint content="Edited in place: no copy is made" tooltip>
+                    <span className="touch-target flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                       <Zap className="h-3 w-3" />
                       In place
                     </span>
-                  </Tip>
+                  </TapHint>
                 )}
                 {r.how === "rewrite" && (
-                  <Tip label="A copy is made and swapped in, so it needs free space about the file's size">
-                    <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                  <TapHint
+                    content="A copy is made and swapped in, so it needs free space about the file's size"
+                    tooltip
+                  >
+                    <span className="touch-target flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                       <Copy className="h-3 w-3" />
                       Rewrites a copy
                     </span>
-                  </Tip>
+                  </TapHint>
                 )}
               </div>
 

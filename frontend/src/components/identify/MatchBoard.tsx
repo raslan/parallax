@@ -10,6 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { ChevronDown, ChevronRight, GripVertical, Film, Plus, X, Clapperboard } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { TapHint } from "@/components/TapHint";
 import { api } from "@/lib/api";
 import type { Episode } from "@/types/identify";
 import { placeFile, poolFiles, seasonsWithMatches, slotKey } from "@/lib/episodeMatching";
@@ -178,12 +179,14 @@ function EpisodeRow({
         <EpisodeStill path={episode.still_path} alt={episode.name} />
         <div className="min-w-0">
           <p className="font-mono text-xs font-medium text-muted-foreground">{code}</p>
-          <p
-            className="text-sm font-medium text-foreground wrap-anywhere md:truncate"
-            title={episode.name}
-          >
-            {episode.name}
-          </p>
+          <TapHint content={episode.name}>
+            <p
+              className="text-sm font-medium text-foreground wrap-anywhere md:truncate"
+              title={episode.name}
+            >
+              {episode.name}
+            </p>
+          </TapHint>
         </div>
       </div>
       <div className="min-w-0">

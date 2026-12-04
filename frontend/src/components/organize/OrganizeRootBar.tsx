@@ -2,6 +2,7 @@ import { CheckCircle2, FolderOpen, RefreshCw, TriangleAlert } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ProgressBar";
 import { SectionHeader } from "@/components/SectionHeader";
+import { TapHint } from "@/components/TapHint";
 import { Tip } from "@/components/Tip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { REDACTED_FOLDER } from "@/lib/organizeRedact";
@@ -50,9 +51,9 @@ export function OrganizeRootBar({
 
         <div className="min-w-0 flex-1 basis-64">
           <SectionHeader>Organizing</SectionHeader>
-          <Tip label={redact ? REDACTED_FOLDER : root}>
+          <TapHint content={redact ? REDACTED_FOLDER : root} tooltip>
             <p className="truncate font-mono text-sm">{redact ? REDACTED_FOLDER : root}</p>
-          </Tip>
+          </TapHint>
         </div>
 
         <div
