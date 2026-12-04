@@ -135,7 +135,7 @@ function LibraryGroup({
       !(await confirm({
         title: "Restore original?",
         description:
-          "Restore this original? The current version of the file is replaced. If the file has had several backups, the current version is moved to _originals/ instead.",
+          "Restore this original? The current version of the file is replaced. Where that might lose something, it is moved to _originals/ instead.",
         confirmText: "Restore",
       }))
     )
@@ -155,7 +155,7 @@ function LibraryGroup({
     if (
       !(await confirm({
         title: "Restore all originals?",
-        description: `Restore all ${entries.length} originals for "${libraryName}"? Current versions are replaced. A file with several backups gets its oldest one back, and its current version is moved to _originals/ instead.`,
+        description: `Restore all ${entries.length} originals for "${libraryName}"? Current versions are replaced, or moved to _originals/ where replacing might lose something. A file with several backups gets its oldest one back.`,
         confirmText: "Restore all",
       }))
     )

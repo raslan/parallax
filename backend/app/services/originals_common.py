@@ -260,7 +260,9 @@ def restore_one(kind: OriginalsKind, db, path: str) -> str:
 
     The current file is replaced only when this is its one backup. With other backups, or a
     `_<id>` name, it may be the only copy of an earlier restore, so it moves to `_originals/`
-    instead. A file that is not a version of this backup is never touched.
+    instead. So does a video of another container: nothing tells a job's result from a duplicate
+    that was kept (audio results carry Compress's stamp). A file that is not a version of this
+    backup is never touched.
 
     Raises HTTPException on validation failure (bad path, missing file) —
     callers that loop over many paths should catch HTTPException per item
@@ -275,7 +277,9 @@ def restore_one(kind: OriginalsKind, db, path: str) -> str:
     filename = os.path.basename(restore_path)
     keep = current is not None and (
         # One that may be another backup counts: err towards keeping.
-        row_id is not None or bool(_other_backups(kind, db, path, _stem(restore_path)))
+        row_id is not None
+        or bool(_other_backups(kind, db, path, _stem(restore_path)))
+        or (kind.media == "video" and current != restore_path)
     )
 
     file_model = kind.file_model

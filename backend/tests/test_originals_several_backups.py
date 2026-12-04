@@ -261,6 +261,25 @@ def test_with_two_possible_results_neither_is_deleted(db, media):
     assert _contents(media.root) == sorted([*results, "backup"])
 
 
+@pytest.mark.parametrize("batch", [False, True])
+def test_a_video_of_another_container_is_never_deleted_by_a_restore(db, media, batch):
+    """Duplicates keeps `movie.mkv` and removes `movie.webm`: on disk that looks exactly like a
+    Compress result, and nothing on a video row tells the two apart."""
+    if media.kind.media != "video":
+        pytest.skip("an audio result carries Compress's stamp")
+    _write(media.root / "movie.mkv", "kept duplicate")
+    media.row("movie.mkv")
+    backup = _write(media.root / "_originals" / "movie.webm", "removed duplicate")
+
+    if batch:
+        assert oc.restore_batch(media.kind, db, [backup])["restored"] == 1
+    else:
+        oc.restore_one(media.kind, db, backup)
+
+    assert (media.root / "movie.webm").read_text() == "removed duplicate"
+    assert (media.root / "_originals" / "movie.mkv").read_text() == "kept duplicate"
+
+
 def test_a_chain_through_a_changed_container_keeps_every_version(db, media):
     """webm compressed to mkv, then the mkv trimmed (audio: flac to mp3, then the mp3)."""
     first, then = (".webm", ".mkv") if media.ext == ".mp4" else (".flac", ".mp3")

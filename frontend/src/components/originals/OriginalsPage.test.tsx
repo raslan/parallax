@@ -67,7 +67,7 @@ describe("OriginalsPage restore", () => {
     await askToRestoreOne();
     expect(
       await screen.findByText(
-        "Restore this original? The current version of the file is replaced. If the file has had several backups, the current version is moved to _originals/ instead.",
+        "Restore this original? The current version of the file is replaced. Where that might lose something, it is moved to _originals/ instead.",
       ),
     ).toBeTruthy();
   });
@@ -77,7 +77,7 @@ describe("OriginalsPage restore", () => {
     await askToRestoreAll();
     expect(
       await screen.findByText(
-        'Restore all 1 originals for "L"? Current versions are replaced. A file with several backups gets its oldest one back, and its current version is moved to _originals/ instead.',
+        'Restore all 1 originals for "L"? Current versions are replaced, or moved to _originals/ where replacing might lose something. A file with several backups gets its oldest one back.',
       ),
     ).toBeTruthy();
   });
