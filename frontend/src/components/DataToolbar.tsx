@@ -48,7 +48,7 @@ export function ViewToggle({
       title={label}
       data-testid={`view-${mode}`}
       className={cn(
-        "flex h-8 w-8 items-center justify-center transition-colors pointer-coarse:h-11 pointer-coarse:w-11",
+        "flex h-8 w-8 items-center justify-center transition-colors pointer-coarse:h-full pointer-coarse:w-11",
         value === mode
           ? "bg-accent text-foreground"
           : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
@@ -58,7 +58,8 @@ export function ViewToggle({
     </button>
   );
   return (
-    <div className="flex overflow-hidden rounded-md border border-border">
+    // On touch the box, border and all, is as tall as the controls beside it.
+    <div className="flex overflow-hidden rounded-md border border-border pointer-coarse:h-11">
       {item("grid", "Grid view", LayoutGrid)}
       {item("list", "List view", List)}
     </div>
