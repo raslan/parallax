@@ -550,6 +550,9 @@ export function QueryBuilder<T>({
         const field = fieldsByKey[clause.fieldKey];
         if (!field) return null;
         const isExpanded = expandedId === clause.id;
+        // In a narrow chip the long part breaks, so the ✕ is never pushed out of it: typed text,
+        // or else the field's name (some detection labels are longer than a phone is wide).
+        const textValue = field.valueType === "text";
         return (
           // Wraps, so the joiner drops under a clause that fills a narrow row.
           <div key={clause.id} className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
@@ -566,13 +569,25 @@ export function QueryBuilder<T>({
                 className="flex min-w-0 max-w-full cursor-pointer items-stretch overflow-hidden rounded-md border text-sm pointer-coarse:min-h-11"
                 style={{ borderLeft: `3px solid ${CATEGORY_COLOR[field.category]}` }}
               >
-                <span className="px-3 py-2 font-semibold">{field.label}</span>
+                <span
+                  className={cn(
+                    "px-3 py-2 font-semibold",
+                    textValue ? "shrink-0" : "min-w-0 wrap-anywhere",
+                  )}
+                >
+                  {field.label}
+                </span>
                 {field.valueType !== "boolean" && (
                   <>
                     <span className="border-l px-3 py-2 text-muted-foreground">
                       {OPERATOR_LABEL[clause.operator]}
                     </span>
-                    <span className="min-w-0 border-l px-3 py-2 font-mono wrap-anywhere">
+                    <span
+                      className={cn(
+                        "border-l px-3 py-2 font-mono",
+                        textValue ? "min-w-0 wrap-anywhere" : "shrink-0",
+                      )}
+                    >
                       {formatValue(field, clause.operator, clause.value)}
                     </span>
                   </>
@@ -614,7 +629,8 @@ export function QueryBuilder<T>({
         <PopoverContent align="start" className="w-[min(360px,92vw)] p-0">
           <Command>
             <CommandInput placeholder="Search fields…" />
-            <CommandList className="max-h-[360px]">
+            {/* Never past the screen (a phone on its side): the 3rem is the search field. */}
+            <CommandList className="max-h-[min(360px,calc(var(--radix-popover-content-available-height)-3rem))]">
               <CommandEmpty>No fields match.</CommandEmpty>
               {Object.entries(grouped).map(([section, fields]) => (
                 <CommandGroup
