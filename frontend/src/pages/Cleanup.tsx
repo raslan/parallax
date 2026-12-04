@@ -1,13 +1,16 @@
 import { useState, useEffect, useMemo } from "react";
-import { Scissors, Loader2, Trash2, Play, LayoutGrid, List } from "lucide-react";
+import { Scissors, Loader2, Trash2, LayoutGrid, List } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/Skeletons";
 import { EmptyState } from "@/components/EmptyState";
-import { FileGridCard } from "@/components/FileSelectGrid";
+import {
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  FileRowName,
+} from "@/components/FileSelectGrid";
 import { RelativeTime } from "@/components/RelativeTime";
-import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
-import { buildRowActions } from "@/lib/rowActions";
 import { SelectionBar } from "@/components/SelectionBar";
 import { QueryError } from "@/components/QueryError";
 import { api, qk } from "@/lib/api";
@@ -25,11 +28,10 @@ import {
   describeSelection,
   sumSizeOf,
 } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { QueryBuilder } from "@/components/QueryBuilder";
 import { LibraryBar } from "@/components/LibraryBar";
-import { Checkbox } from "@/components/ui/checkbox";
 import { MatchToolbar } from "@/components/MatchToolbar";
+import { useStackedList } from "@/hooks/useStackedList";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { cleanupFields } from "@/lib/cleanupFields";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
@@ -38,85 +40,33 @@ import { useSort } from "@/hooks/useSort";
 import { useConfirm } from "@/hooks/useConfirm";
 import { PageTitle } from "@/components/PageTitle";
 
-function CleanupListRow({
-  file,
-  selected,
-  onToggle,
-  onPlay,
-}: {
-  file: VideoFile;
-  selected: boolean;
-  onToggle: () => void;
-  onPlay: () => void;
-}) {
-  const actions = buildRowActions({ onPlay, path: file.path });
+/**
+ * Secondary columns drop away on a narrow desktop window so the name stays readable. A stacked
+ * row puts them all under the name, where there is room.
+ */
+function CleanupColumns({ file }: { file: VideoFile }) {
   return (
-    <RowContextMenu actions={actions}>
-      <div
-        className={cn(
-          "relative group/row flex items-center gap-3 pl-3 pr-10 md:pr-3 py-2 border-b border-border/50 last:border-0 hover:bg-muted/20 cursor-pointer transition-colors",
-          selected && "bg-primary/5",
-        )}
-        onClick={onToggle}
-      >
-        <Checkbox
-          className="shrink-0"
-          checked={selected}
-          onCheckedChange={() => onToggle()}
-          onClick={(e) => e.stopPropagation()}
-        />
-        <button
-          className="relative group/thumb h-8 w-14 shrink-0"
-          onClick={(e) => {
-            e.stopPropagation();
-            onPlay();
-          }}
-          title="Play video"
-        >
-          <VideoThumbnail
-            fileId={file.id}
-            scannedAt={file.scanned_at}
-            alt={file.filename}
-            imgClassName="h-8 w-14 object-cover rounded"
-            iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
-            fallbackClassName="h-8 w-14 bg-muted rounded"
-          />
-          <div className="absolute inset-0 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity">
-            <Play className="h-3.5 w-3.5 text-white fill-white" />
-          </div>
-        </button>
-        <div className="flex-1 min-w-0">
-          <p className="truncate font-medium text-sm" title={file.filename}>
-            {file.filename}
-          </p>
-          <p className="truncate text-xs text-muted-foreground" title={file.path}>
-            {file.path}
-          </p>
-        </div>
-        {/* Secondary columns drop away on narrow screens so the name and size stay readable. */}
-        <span className="hidden md:block text-xs text-muted-foreground font-mono w-20 text-right shrink-0">
-          {file.file_width && file.file_height ? `${file.file_width}×${file.file_height}` : "—"}
-        </span>
-        <span className="hidden lg:block text-xs text-muted-foreground font-mono w-14 text-right shrink-0">
-          {file.file_fps != null ? file.file_fps.toFixed(2) : "—"}
-        </span>
-        <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
-          {formatDuration(file.duration)}
-        </span>
-        <span className="hidden lg:block text-xs text-muted-foreground font-mono w-24 text-right shrink-0">
-          {formatUnixDate(file.file_date)}
-        </span>
-        <span className="hidden lg:block text-xs text-muted-foreground font-mono w-24 text-right shrink-0">
-          <RelativeTime unix={file.file_mtime} fallback="—" />
-        </span>
-        <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
-          {formatSize(file.size)}
-        </span>
-        <div className="absolute right-1 top-1/2 -translate-y-1/2 bg-card/90 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:focus-within:opacity-100 touch:opacity-100">
-          <RowMoreMenu actions={actions} />
-        </div>
-      </div>
-    </RowContextMenu>
+    <>
+      <span className="hidden md:block stacked:block text-xs text-muted-foreground font-mono w-20 text-right shrink-0">
+        {file.file_width && file.file_height ? `${file.file_width}×${file.file_height}` : "—"}
+      </span>
+      {/* Stacked, no header stands over a bare number or date to say which one it is. */}
+      <span className="hidden lg:block stacked:block text-xs text-muted-foreground font-mono w-14 text-right shrink-0 stacked:after:content-['_fps']">
+        {file.file_fps != null ? file.file_fps.toFixed(2) : "—"}
+      </span>
+      <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
+        {formatDuration(file.duration)}
+      </span>
+      <span className="hidden lg:block stacked:block text-xs text-muted-foreground font-mono w-24 text-right shrink-0 stacked:before:content-['content:_']">
+        {formatUnixDate(file.file_date)}
+      </span>
+      <span className="hidden lg:block stacked:block text-xs text-muted-foreground font-mono w-24 text-right shrink-0 stacked:before:content-['modified:_']">
+        <RelativeTime unix={file.file_mtime} fallback="—" />
+      </span>
+      <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
+        {formatSize(file.size)}
+      </span>
+    </>
   );
 }
 
@@ -140,6 +90,8 @@ export function Cleanup() {
   const [error, setError] = useState<string | null>(null);
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  // A stacked row takes its name, path and up to three lines of values, so its slot is taller.
+  const [stacked, listRef] = useStackedList();
   const [gridSize, setGridSize] = useGridSize(180);
   const {
     sortKey: sortBy,
@@ -358,31 +310,48 @@ export function Cleanup() {
 
           {viewMode === "list" ? (
             <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border overflow-hidden">
-              <div className="flex items-center gap-3 px-3 py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider shrink-0">
-                <span className="h-4 w-4 shrink-0" />
-                <span className="h-8 w-14 shrink-0" />
+              <FileListHeader className="min-h-12 px-3 py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider">
                 <span className="flex-1 min-w-0">Filename</span>
-                <span className="hidden md:block w-20 text-right shrink-0">Resolution</span>
-                <span className="hidden lg:block w-14 text-right shrink-0">FPS</span>
+                <span className="hidden md:block stacked:block w-20 text-right shrink-0">
+                  Resolution
+                </span>
+                <span className="hidden lg:block stacked:block w-14 text-right shrink-0">FPS</span>
                 <span className="w-16 text-right shrink-0">Duration</span>
-                <span className="hidden lg:block w-24 text-right shrink-0">Content date</span>
-                <span className="hidden lg:block w-24 text-right shrink-0">Date modified</span>
+                <span className="hidden lg:block stacked:block w-24 text-right shrink-0">
+                  Content date
+                </span>
+                <span className="hidden lg:block stacked:block w-24 text-right shrink-0">
+                  Date modified
+                </span>
                 <span className="w-16 text-right shrink-0">Size</span>
-              </div>
-              <div className="flex-1 min-h-0">
+              </FileListHeader>
+              <div ref={listRef} className="flex-1 min-h-0">
                 <PageGrid
                   {...marqueeProps}
                   items={sortedResults}
                   getKey={(f) => f.id}
                   mode="list"
-                  itemHeight={52}
+                  itemHeight={stacked ? 80 : 52}
                   resetKey={`${selectedId}-${sortBy}-${sortDir}`}
                   renderItem={(f) => (
-                    <CleanupListRow
+                    <FileListRow
                       file={f}
                       selected={selected.has(f.id)}
                       onToggle={() => toggleOne(f.id)}
                       onPlay={() => setPlayingFile(f)}
+                      thumbnail={
+                        <VideoThumbnail
+                          fileId={f.id}
+                          scannedAt={f.scanned_at}
+                          alt={f.filename}
+                          imgClassName="h-8 w-14 object-cover rounded"
+                          iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
+                          fallbackClassName="h-8 w-14 bg-muted rounded"
+                        />
+                      }
+                      name={<FileRowName filename={f.filename} path={f.path} />}
+                      columns={<CleanupColumns file={f} />}
+                      className="pl-3 pr-3 hover:bg-muted/20 stacked:h-20"
                     />
                   )}
                 />

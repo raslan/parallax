@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { FileGridCard, FileListHeader, FileListRow } from "@/components/FileSelectGrid";
+import {
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  FileRowName,
+} from "@/components/FileSelectGrid";
 
 const file = {
   id: 7,
@@ -195,7 +200,42 @@ describe("FileListRow", () => {
   });
 });
 
+describe("FileListRow name", () => {
+  it("shows a caller's name cell in place of the filename, and can be a table row", () => {
+    render(
+      <FileListRow
+        role="row"
+        file={file}
+        selected={false}
+        onToggle={vi.fn()}
+        onPlay={vi.fn()}
+        name={<FileRowName filename={file.filename} path={file.path} />}
+      />,
+    );
+    const row = screen.getByRole("row");
+    expect(row.textContent).toContain("a.mkv/m/a.mkv");
+    expect(screen.getAllByText("a.mkv")).toHaveLength(1);
+    expect(screen.getByRole("cell").textContent).toBe("a.mkv/m/a.mkv");
+  });
+});
+
 describe("file list layout", () => {
+  // The ⋯ button is always there on touch, so the row keeps its right edge clear of the columns,
+  // and the header keeps the same edge to stay over them.
+  it("keeps the touch menu off the last column, in the row and the header alike", () => {
+    const { container } = render(
+      <>
+        <FileListHeader>
+          <span>Filename</span>
+        </FileListHeader>
+        <FileListRow file={file} selected={false} onToggle={vi.fn()} onPlay={vi.fn()} />
+      </>,
+    );
+    for (const box of container.getElementsByClassName("@container/filelist")) {
+      expect(box.firstElementChild?.classList).toContain("touch:pr-10");
+    }
+  });
+
   // `stacked:` asks the width of the list, which only an ancestor can answer.
   it("measures each row and the header against the list's width", () => {
     const { container } = render(

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { SortDirButton } from "@/components/SortDir";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Film, Folder, ChevronRight as Caret, LayoutGrid, List, Play, Search } from "lucide-react";
+import { Film, Folder, ChevronRight as Caret } from "lucide-react";
+import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
+import { FileListHeader, FileListRow, FileRowName } from "@/components/FileSelectGrid";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/EmptyState";
 import { RelativeTime } from "@/components/RelativeTime";
@@ -70,117 +72,111 @@ function ThumbnailCard({ file, onPlay }: { file: VideoFile; onPlay: () => void }
 
 // ─── List row ────────────────────────────────────────────────────────────────
 
-function FileListRow({ file, onPlay }: { file: VideoFile; onPlay: () => void }) {
-  const actions = buildRowActions({ onPlay, path: file.path });
+/**
+ * Secondary columns drop away on a narrow desktop window so the name stays readable. A stacked
+ * row puts them all under the name, where there is room.
+ */
+function VideoColumns({ file }: { file: VideoFile }) {
   return (
-    <RowContextMenu actions={actions}>
-      <div
-        role="row"
-        className="relative group/row flex items-center gap-3 pl-3 pr-10 md:pr-3 py-2 border-b border-border last:border-0 hover:bg-muted/20 cursor-pointer transition-colors"
-        onClick={onPlay}
+    <>
+      <span
+        role="cell"
+        className="hidden md:block stacked:block w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
       >
-        <button
-          type="button"
-          className="relative group/thumb h-8 w-14 shrink-0"
-          onClick={(e) => {
-            e.stopPropagation();
-            onPlay();
-          }}
-          title="Play video"
-        >
-          <VideoThumbnail
-            fileId={file.id}
-            scannedAt={file.scanned_at}
-            alt={file.filename}
-            imgClassName="h-8 w-14 object-cover rounded"
-            iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
-            fallbackClassName="h-8 w-14 bg-muted rounded"
-          />
-          <div className="absolute inset-0 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity">
-            <Play className="h-3.5 w-3.5 text-white fill-white" />
-          </div>
-        </button>
-        <div role="cell" className="flex-1 min-w-0">
-          <p className="truncate text-sm font-medium" title={file.filename}>
-            {file.filename}
-          </p>
-          <p className="truncate text-xs text-muted-foreground" title={file.path}>
-            {file.path}
-          </p>
-        </div>
-        {/* Secondary columns drop away on narrow screens so the name and size stay readable. */}
-        <span
-          role="cell"
-          className="hidden md:block w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
-        >
-          {file.codec_name ? file.codec_name.toUpperCase() : "—"}
-        </span>
-        <span
-          role="cell"
-          className="w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
-        >
-          {formatDuration(file.duration)}
-        </span>
-        <span
-          role="cell"
-          className="hidden md:block w-20 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
-        >
-          {file.video_bitrate ? formatBitrate(file.video_bitrate) : "—"}
-        </span>
-        <span
-          role="cell"
-          className="hidden lg:block w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
-        >
-          {formatUnixDate(file.file_date)}
-        </span>
-        <span
-          role="cell"
-          className="hidden lg:block w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
-        >
-          <RelativeTime unix={file.file_mtime} fallback="—" />
-        </span>
-        <span
-          role="cell"
-          className="w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground"
-        >
-          {formatSize(file.size)}
-        </span>
-        <div className="absolute right-1 top-1/2 -translate-y-1/2 bg-card/90 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:focus-within:opacity-100 touch:opacity-100">
-          <RowMoreMenu actions={actions} />
-        </div>
-      </div>
-    </RowContextMenu>
+        {file.codec_name ? file.codec_name.toUpperCase() : "—"}
+      </span>
+      <span
+        role="cell"
+        className="w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
+      >
+        {formatDuration(file.duration)}
+      </span>
+      <span
+        role="cell"
+        className="hidden md:block stacked:block w-20 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
+      >
+        {file.video_bitrate ? formatBitrate(file.video_bitrate) : "—"}
+      </span>
+      {/* Stacked, no header stands over a date to say which one it is. */}
+      <span
+        role="cell"
+        className="hidden lg:block stacked:block w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono stacked:before:content-['content:_']"
+      >
+        {formatUnixDate(file.file_date)}
+      </span>
+      <span
+        role="cell"
+        className="hidden lg:block stacked:block w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono stacked:before:content-['modified:_']"
+      >
+        <RelativeTime unix={file.file_mtime} fallback="—" />
+      </span>
+      <span
+        role="cell"
+        className="w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground"
+      >
+        {formatSize(file.size)}
+      </span>
+    </>
   );
 }
 
-function FileListHeader() {
+function VideoListRow({ file, onPlay }: { file: VideoFile; onPlay: () => void }) {
   return (
-    <div
+    <FileListRow
       role="row"
-      className="flex items-center gap-3 px-3 py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider rounded-t-lg"
-    >
-      <div className="w-14 shrink-0" aria-hidden />
-      <div role="columnheader" className="flex-1">
-        Filename
-      </div>
-      <div role="columnheader" className="hidden md:block w-16 shrink-0 text-right">
-        Codec
-      </div>
-      <div role="columnheader" className="w-16 shrink-0 text-right">
-        Duration
-      </div>
-      <div role="columnheader" className="hidden md:block w-20 shrink-0 text-right">
-        Bitrate
-      </div>
-      <div role="columnheader" className="hidden lg:block w-24 shrink-0 text-right">
-        Content date
-      </div>
-      <div role="columnheader" className="hidden lg:block w-24 shrink-0 text-right">
-        Date modified
-      </div>
-      <div role="columnheader" className="w-16 shrink-0 text-right">
-        Size
-      </div>
+      file={file}
+      selectable={false}
+      clickAction="play"
+      selected={false}
+      onToggle={() => {}}
+      onPlay={onPlay}
+      thumbnail={
+        <VideoThumbnail
+          fileId={file.id}
+          scannedAt={file.scanned_at}
+          alt={file.filename}
+          imgClassName="h-8 w-14 object-cover rounded"
+          iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
+          fallbackClassName="h-8 w-14 bg-muted rounded"
+        />
+      }
+      name={<FileRowName filename={file.filename} path={file.path} />}
+      columns={<VideoColumns file={file} />}
+      // The list measures its rows, so a stacked one takes the height its lines need.
+      className="pl-3 pr-3 border-border hover:bg-muted/20 stacked:h-auto stacked:py-2"
+    />
+  );
+}
+
+function VideoListHeader() {
+  return (
+    <div role="row">
+      <FileListHeader
+        selectable={false}
+        className="px-3 py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider rounded-t-lg"
+      >
+        <div role="columnheader" className="flex-1">
+          Filename
+        </div>
+        <div role="columnheader" className="hidden md:block stacked:block w-16 shrink-0 text-right">
+          Codec
+        </div>
+        <div role="columnheader" className="w-16 shrink-0 text-right">
+          Duration
+        </div>
+        <div role="columnheader" className="hidden md:block stacked:block w-20 shrink-0 text-right">
+          Bitrate
+        </div>
+        <div role="columnheader" className="hidden lg:block stacked:block w-24 shrink-0 text-right">
+          Content date
+        </div>
+        <div role="columnheader" className="hidden lg:block stacked:block w-24 shrink-0 text-right">
+          Date modified
+        </div>
+        <div role="columnheader" className="w-16 shrink-0 text-right">
+          Size
+        </div>
+      </FileListHeader>
     </div>
   );
 }
@@ -191,7 +187,7 @@ function DirCard({ name, onClick }: { name: string; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm hover:bg-accent transition-colors text-left w-full"
+      className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm hover:bg-accent transition-colors text-left w-full pointer-coarse:min-h-11"
     >
       <Folder className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="truncate flex-1">{name}</span>
@@ -216,7 +212,7 @@ function Breadcrumb({
     <nav className="flex items-center gap-1 text-sm flex-wrap">
       <button
         onClick={() => onNavigate("")}
-        className="text-primary hover:underline font-medium truncate max-w-[160px]"
+        className="text-primary hover:underline font-medium truncate max-w-[160px] pointer-coarse:min-h-11"
         title={library.name}
       >
         {library.name}
@@ -232,7 +228,7 @@ function Breadcrumb({
             ) : (
               <button
                 onClick={() => onNavigate(segPath)}
-                className="text-primary hover:underline truncate max-w-[200px]"
+                className="text-primary hover:underline truncate max-w-[200px] pointer-coarse:min-h-11"
               >
                 {part}
               </button>
@@ -335,7 +331,7 @@ function LibraryBrowser({
                     aria-label="Files"
                     className="flex-1 min-h-0 flex flex-col rounded-lg border border-border overflow-hidden"
                   >
-                    <FileListHeader />
+                    <VideoListHeader />
                     <div className="flex-1 min-h-0">
                       <PageGrid
                         items={visibleFiles}
@@ -344,7 +340,7 @@ function LibraryBrowser({
                         itemHeight={54}
                         dynamicHeight
                         resetKey={`${library.id}-${path}-${sortBy}-${sortDir}-${search}`}
-                        renderItem={(f) => <FileListRow file={f} onPlay={() => onPlay(f)} />}
+                        renderItem={(f) => <VideoListRow file={f} onPlay={() => onPlay(f)} />}
                       />
                     </div>
                   </div>
@@ -443,7 +439,7 @@ function FlatView({
           aria-label="Files"
           className="flex-1 min-h-0 flex flex-col rounded-lg border border-border overflow-hidden"
         >
-          <FileListHeader />
+          <VideoListHeader />
           <div className="flex-1 min-h-0">
             <PageGrid
               items={visibleFiles}
@@ -452,7 +448,7 @@ function FlatView({
               itemHeight={54}
               dynamicHeight
               resetKey={`${sortBy}-${sortDir}-${search}`}
-              renderItem={(f) => <FileListRow file={f} onPlay={() => onPlay(f)} />}
+              renderItem={(f) => <VideoListRow file={f} onPlay={() => onPlay(f)} />}
             />
           </div>
         </div>
@@ -473,9 +469,6 @@ const SORT_OPTIONS = [
   { value: "created_at", label: "Added to library" },
   { value: "file_mtime", label: "Date modified" },
 ];
-
-const selectCls =
-  "h-8 rounded-md border border-input bg-transparent px-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-ring";
 
 export function Files() {
   const queryClient = useQueryClient();
@@ -510,70 +503,56 @@ export function Files() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Select
-          value={selectedLibraryId === "all" ? "all" : String(selectedLibraryId)}
-          onValueChange={(v) => setSelectedLibraryId(v === "all" ? "all" : Number(v))}
-        >
-          <SelectTrigger className="h-8 w-52 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All libraries (flat)</SelectItem>
-            {libraries.map((l) => (
-              <SelectItem key={l.id} value={String(l.id)}>
-                {l.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <div className="relative">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search files…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className={`${selectCls} pl-7 w-44`}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1 ml-auto">
-          <Select value={sortBy} onValueChange={setSortBy}>
-            <SelectTrigger className="h-8 w-36 text-xs">
+      {/* In a narrow column the library and search share a line, the sort stretches across the
+          next, and the view switch and card size stand at the two edges of the last. */}
+      <div className="@container shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={selectedLibraryId === "all" ? "all" : String(selectedLibraryId)}
+            onValueChange={(v) => setSelectedLibraryId(v === "all" ? "all" : Number(v))}
+          >
+            <SelectTrigger className="h-8 w-52 text-xs @max-3xl:w-0 @max-3xl:min-w-0 @max-3xl:flex-1">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {SORT_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
+              <SelectItem value="all">All libraries (flat)</SelectItem>
+              {libraries.map((l) => (
+                <SelectItem key={l.id} value={String(l.id)}>
+                  {l.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <SortDirButton
-            dir={sortDir}
-            onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+
+          <ToolbarSearch
+            value={search}
+            onChange={setSearch}
+            className="w-44 @max-3xl:w-0 @max-3xl:flex-1"
           />
 
-          <div className="flex items-center rounded-md border border-input overflow-hidden">
-            <button
-              onClick={() => setViewMode("grid")}
-              className={`h-8 w-8 flex items-center justify-center transition-colors ${viewMode === "grid" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent/50"}`}
-              title="Grid view"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => setViewMode("list")}
-              className={`h-8 w-8 flex items-center justify-center transition-colors ${viewMode === "list" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent/50"}`}
-              title="List view"
-            >
-              <List className="h-3.5 w-3.5" />
-            </button>
+          <div className="flex flex-wrap items-center gap-1 ml-auto @max-3xl:w-full">
+            <Select value={sortBy} onValueChange={setSortBy}>
+              {/* Takes nearly all the spare width, so what shares its line keeps its own size. */}
+              <SelectTrigger className="h-8 w-36 text-xs @max-3xl:grow-[999]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <SortDirButton
+              dir={sortDir}
+              onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+            />
+            <div className="flex items-center gap-1 @max-3xl:grow @max-3xl:justify-between">
+              <ViewToggle value={viewMode} onChange={setViewMode} />
+              {viewMode === "grid" && <GridSizeControl value={gridSize} onChange={setGridSize} />}
+            </div>
           </div>
-          {viewMode === "grid" && <GridSizeControl value={gridSize} onChange={setGridSize} />}
         </div>
       </div>
 

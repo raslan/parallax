@@ -190,7 +190,7 @@ export function FileListHeader({
 }) {
   return (
     <div className="@container/filelist shrink-0">
-      <div className={cn("flex items-center gap-3 px-4 stacked:py-3", className)}>
+      <div className={cn("flex items-center gap-3 px-4 touch:pr-10 stacked:py-3", className)}>
         {selectable && <span className="w-4 shrink-0" />}
         <span className="w-14 shrink-0" />
         <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-wrap stacked:items-center stacked:gap-x-3 stacked:gap-y-3 stacked:*:w-auto stacked:*:min-w-fit stacked:*:first:basis-full">
@@ -201,8 +201,24 @@ export function FileListHeader({
   );
 }
 
+/** A row's name over its folder path, for the video lists; pass it to `FileListRow` as `name`. */
+export function FileRowName({ filename, path }: { filename: string; path: string }) {
+  return (
+    <div role="cell" className="min-w-0 flex-1 stacked:flex-none">
+      <p className="truncate text-sm font-medium" title={filename}>
+        {filename}
+      </p>
+      <p className="truncate text-xs text-muted-foreground" title={path}>
+        {path}
+      </p>
+    </div>
+  );
+}
+
 export function FileListRow({
   file,
+  role,
+  name,
   selected,
   onToggle,
   onPlay,
@@ -223,6 +239,10 @@ export function FileListRow({
     duration?: number | null;
     size: number;
   };
+  /** For a list that is a `role="table"`. */
+  role?: "row";
+  /** Replaces the filename cell (e.g. `<FileRowName>`). */
+  name?: React.ReactNode;
   selected: boolean;
   onToggle: () => void;
   onPlay: () => void;
@@ -256,10 +276,12 @@ export function FileListRow({
     <div className="@container/filelist last:*:border-0">
       <RowContextMenu actions={menuActions}>
         <div
+          role={role}
           className={cn(
             // A stacked row has a fixed height, so a meta line that wraps cannot grow the row past
-            // its virtualised slot.
-            "relative group/row flex items-center gap-3 pl-4 pr-4 py-2 stacked:pr-10 stacked:h-12 stacked:py-0 border-b border-border/50 hover:bg-muted/30 transition-colors cursor-pointer select-none",
+            // its virtualised slot. The ⋯ button is overlaid: touch always shows it, so touch
+            // keeps the right edge free for it.
+            "relative group/row flex items-center gap-3 pl-4 pr-4 py-2 touch:pr-10 stacked:pr-10 stacked:h-12 stacked:py-0 border-b border-border/50 hover:bg-muted/30 transition-colors cursor-pointer select-none",
             selected && "bg-primary/5",
             className,
           )}
@@ -317,12 +339,14 @@ export function FileListRow({
           {/* Columns beside the name where there is room; stacked, they would leave it none, so
             they go on a line of their own under it. */}
           <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-col">
-            <span
-              className="flex-1 stacked:flex-none text-sm font-mono truncate text-muted-foreground min-w-0"
-              title={file.path}
-            >
-              {file.filename}
-            </span>
+            {name ?? (
+              <span
+                className="flex-1 stacked:flex-none text-sm font-mono truncate text-muted-foreground min-w-0"
+                title={file.path}
+              >
+                {file.filename}
+              </span>
+            )}
             <div className="contents stacked:flex stacked:flex-wrap stacked:items-center stacked:gap-x-2 stacked:overflow-hidden stacked:*:w-auto stacked:*:min-w-6 stacked:*:text-left stacked:*:text-3xs stacked:*:leading-3">
               {columns ?? (
                 <>
