@@ -63,7 +63,7 @@ export function DeleteLibraryDialog<T extends LibraryBase>({
             </div>
           )}
         </div>
-        <DialogFooter className="flex-col gap-2 sm:flex-col">
+        <DialogFooter className="flex-col gap-2 sm:flex-col pointer-coarse:*:h-11">
           {leftovers?.has_leftovers ? (
             <>
               <Button

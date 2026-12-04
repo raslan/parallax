@@ -107,12 +107,13 @@ export function AddLibraryDialog<E>({
                 <Input
                   placeholder={placeholder}
                   {...register("path")}
-                  className="font-mono text-sm"
+                  className="font-mono text-sm pointer-coarse:h-11"
                 />
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
+                  className="shrink-0 pointer-coarse:size-11"
                   onClick={() => setPicking(true)}
                   title="Browse"
                 >
@@ -134,7 +135,7 @@ export function AddLibraryDialog<E>({
               </div>
             </label>
             {submitError && <p className="text-sm text-destructive">{submitError}</p>}
-            <DialogFooter>
+            <DialogFooter className="pointer-coarse:*:h-11">
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
