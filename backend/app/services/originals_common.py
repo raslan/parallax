@@ -57,6 +57,17 @@ def move_to_originals(path: str, filename: str, file_id: int) -> str:
     return dest
 
 
+def back_up(sessions: Callable, file_model: type, path: str) -> str:
+    """`move_to_originals` for a job that only has the path: the collision suffix is the id of the
+    file's row (0 when it has none). `sessions` is the caller's `SessionLocal`."""
+    db = sessions()
+    try:
+        row_id = db.query(file_model.id).filter(file_model.path == path).scalar() or 0
+    finally:
+        db.close()
+    return move_to_originals(path, os.path.basename(path), row_id)
+
+
 def _backup_path(path: str) -> str:
     """The normalised path of one backup, which must be a file directly inside an `_originals`
     folder. Normalised *before* the check: `.../_originals/../movie.mp4` contains the text

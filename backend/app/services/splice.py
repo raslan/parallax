@@ -31,6 +31,7 @@ from app.services.common import (
 from app.services.compressor import _encoder_args, _resolve_encoder
 from app.services.encoder import family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool
+from app.services.originals_common import move_to_originals
 from app.services.retry_cpu import (  # noqa: F401 — re-exported for existing callers/tests
     GPU_FAILED_PREFIX,
     GpuEncodeFailed,
@@ -359,22 +360,6 @@ class SpliceCancelled(Exception):
     pass
 
 
-def move_to_originals(path: str, file_id: int) -> str:
-    originals = os.path.join(os.path.dirname(path), "_originals")
-    os.makedirs(originals, exist_ok=True)
-    name = os.path.basename(path)
-    dest = os.path.join(originals, name)
-    if os.path.exists(dest):  # same `_<id>` convention as the audio bulk delete
-        base, ext = os.path.splitext(name)
-        dest = os.path.join(originals, f"{base}_{file_id}{ext}")
-        n = 0
-        while os.path.exists(dest):
-            n += 1
-            dest = os.path.join(originals, f"{base}_{file_id}_{n}{ext}")
-    shutil.move(path, dest)
-    return dest
-
-
 def _remove(path: str | None) -> None:
     if path and os.path.exists(path):
         try:
@@ -511,7 +496,7 @@ def perform_merge(
         final_attempted = False
         try:
             for fid, p in zip(ids, paths, strict=True):
-                moved.append((p, move_to_originals(p, fid)))
+                moved.append((p, move_to_originals(p, os.path.basename(p), fid)))
             final_attempted = True
             shutil.move(tmp, final)  # tmp may live on SCRATCH_DIR (another filesystem)
         except Exception as e:

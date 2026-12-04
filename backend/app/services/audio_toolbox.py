@@ -33,6 +33,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
+from app.services.originals_common import back_up
 
 logger = logging.getLogger(__name__)
 
@@ -213,15 +214,6 @@ def _safe_remove(path: str) -> None:
         pass
 
 
-def _row_id_for(src: str) -> int:
-    db = SessionLocal()
-    try:
-        row = db.query(AudioFile).filter(AudioFile.path == src).first()
-        return row.id if row else 0
-    finally:
-        db.close()
-
-
 def _toolbox_fix_one(
     src: str,
     settings: dict,
@@ -324,18 +316,7 @@ def _toolbox_fix_one(
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         if keep_original:
-            originals_dir = os.path.join(os.path.dirname(src), "_originals")
-            os.makedirs(originals_dir, exist_ok=True)
-            dest = os.path.join(originals_dir, os.path.basename(src))
-            if os.path.exists(dest):
-                b, e = os.path.splitext(os.path.basename(src))
-                rid = _row_id_for(src)
-                dest = os.path.join(originals_dir, f"{b}_{rid}{e}")
-                n = 1
-                while os.path.exists(dest):
-                    dest = os.path.join(originals_dir, f"{b}_{rid}_{n}{e}")
-                    n += 1
-            shutil.move(src, dest)
+            back_up(SessionLocal, AudioFile, src)
         shutil.move(tmp, src)  # tmp may live on SCRATCH_DIR (another filesystem)
 
         db = SessionLocal()

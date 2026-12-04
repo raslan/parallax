@@ -31,6 +31,7 @@ from app.services.encoder import (
     hw_upload_filter,
 )
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
+from app.services.originals_common import back_up
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
 from app.services.stats import note_bytes
@@ -666,9 +667,7 @@ def _compress_one(
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         if keep_original:
-            originals_dir = os.path.join(os.path.dirname(src), "_originals")
-            os.makedirs(originals_dir, exist_ok=True)
-            shutil.move(src, os.path.join(originals_dir, os.path.basename(src)))
+            back_up(SessionLocal, File, src)
         else:
             os.remove(src)
 

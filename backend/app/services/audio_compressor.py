@@ -36,6 +36,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
+from app.services.originals_common import back_up
 from app.services.stats import note_bytes
 
 # Static codec metadata. `get_available_audio_codecs()` returns a deep copy with
@@ -311,9 +312,7 @@ def _compress_one(
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         if keep_original:
-            originals_dir = os.path.join(os.path.dirname(src), "_originals")
-            os.makedirs(originals_dir, exist_ok=True)
-            shutil.move(src, os.path.join(originals_dir, os.path.basename(src)))
+            back_up(SessionLocal, AudioFile, src)
 
         shutil.move(tmp, final)  # tmp may live on SCRATCH_DIR (another filesystem)
 

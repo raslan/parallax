@@ -10,6 +10,7 @@ import threading
 from collections.abc import Callable
 
 from app.database import SessionLocal
+from app.models.file import File
 from app.models.job import Job, JobStatus
 from app.services import file_props, media_length
 from app.services.common import (
@@ -31,6 +32,7 @@ from app.services.compressor import (
 )
 from app.services.encoder import codec_for_source, encoder_for_codec, family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
+from app.services.originals_common import back_up
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed, software_encoder
 
 _HEVC_ENCODERS = {"libx265", "hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_vaapi"}
@@ -649,9 +651,7 @@ def _toolbox_fix_one(
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         if keep_original:
-            originals_dir = os.path.join(os.path.dirname(src), "_originals")
-            os.makedirs(originals_dir, exist_ok=True)
-            shutil.move(src, os.path.join(originals_dir, os.path.basename(src)))
+            back_up(SessionLocal, File, src)
         else:
             os.remove(src)
 
