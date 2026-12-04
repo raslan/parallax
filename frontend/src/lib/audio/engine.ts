@@ -148,6 +148,13 @@ export class AudioEngine {
     return true;
   }
 
+  /** The entry `next()` would move to, or null when there is none besides the playing one. */
+  upcoming(): string | null {
+    const after = this.queue[this.index + 1];
+    const next = after ?? (this.prefs.repeat === "queue" ? this.queue[0] : undefined);
+    return this.index < 0 || next === undefined || next === this.currentPath ? null : next;
+  }
+
   /** Restart the track when past a few seconds, else step back (wrapping under repeat "queue"). */
   prev(): void {
     if (this.queue.length === 0) return;

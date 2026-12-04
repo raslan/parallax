@@ -4,6 +4,7 @@ import { act, cleanup, render, renderHook, screen } from "@testing-library/react
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { StrictMode, type ReactNode } from "react";
 import { AudioPlayerProvider } from "@/components/observatory/AudioPlayerProvider";
+import { observatoryApi } from "@/lib/api/observatory";
 import { AudioEngine } from "@/lib/audio/engine";
 import {
   FakeAudioContext,
@@ -64,6 +65,24 @@ describe("useAudioPlayer", () => {
       result.current.prev();
     });
     expect(result.current.current?.name).toBe("a.mp3");
+  });
+
+  it("has the server get the next recording ready when one starts", () => {
+    const prepare = vi.spyOn(observatoryApi, "prepareFile").mockRejectedValue(new Error("off"));
+    const { fake, wrapper } = setup();
+    const { result } = renderHook(() => useAudioPlayer(), { wrapper });
+    act(() => {
+      result.current.playQueue([entry("a.opus"), entry("b.opus")], 0, 7);
+    });
+    expect(prepare).toHaveBeenCalledExactlyOnceWith("rec/b.opus", 7);
+    expect(fake.src).toBe("/f/rec/a.opus");
+    expect(result.current.playing).toBe(true);
+    prepare.mockClear();
+    act(() => {
+      result.current.next();
+    });
+    expect(prepare).not.toHaveBeenCalled(); // nothing follows the last one
+    prepare.mockRestore();
   });
 
   it("stop clears the queue", () => {

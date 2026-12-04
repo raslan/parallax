@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { observatoryApi } from "@/lib/api/observatory";
 import { fileUrl } from "@/lib/observatoryMedia";
 import { AudioEngine, type Sink } from "@/lib/audio/engine";
 import { bindMediaSession } from "@/lib/audio/mediaSession";
@@ -135,6 +136,12 @@ export function useAudioPlayerState(injected?: AudioEngine): {
         setIndex(engine.index);
         setBoostState(engine.boost);
         setFailed(false);
+        const after = engine.upcoming();
+        const rootId = queueRootRef.current;
+        if (after !== null && rootId !== null) {
+          // Only a head start: if it fails, playing that entry says so itself.
+          observatoryApi.prepareFile(after, rootId).catch(() => {});
+        }
       }),
       engine.on("error", () => {
         setFailed(true);

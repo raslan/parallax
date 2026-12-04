@@ -144,4 +144,13 @@ export const observatoryApi = {
     if (res.headers.get("X-Peaks-Failed") === "1") return new Array<number>(PEAK_BUCKETS).fill(0);
     return bytes;
   },
+  /**
+   * Asks for one byte of a file. Whatever copy the server has to make before it can be played
+   * is then made, so a queued recording starts at once.
+   */
+  prepareFile: async (relPath: string, rootId: number): Promise<void> => {
+    await rawReq(route("file", { path: relPath, root: rootId }), {
+      headers: { Range: "bytes=0-0" },
+    });
+  },
 };

@@ -119,6 +119,19 @@ describe("AudioEngine", () => {
     expect(onDuration).toHaveBeenCalledTimes(2);
   });
 
+  it("names the entry that comes after the playing one", () => {
+    const { engine } = setup();
+    expect(engine.upcoming()).toBeNull();
+    engine.setQueue(["a", "b"], 0, false);
+    expect(engine.upcoming()).toBe("b");
+    engine.next();
+    expect(engine.upcoming()).toBeNull();
+    engine.setRepeat("queue");
+    expect(engine.upcoming()).toBe("a");
+    engine.setQueue(["a"], 0, false);
+    expect(engine.upcoming()).toBeNull();
+  });
+
   it("advances to the next entry on ended while one remains", () => {
     const { fake, engine } = setup();
     engine.setQueue(["a", "b", "c"], 0, true);
