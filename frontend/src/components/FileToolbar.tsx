@@ -6,9 +6,9 @@ import { SelectAllNone } from "@/components/SelectAllNone";
  * The toolbar over the files a page selects from: how many there are, All and None, the search
  * and, where there is a grid, the view switch and card size.
  *
- * In a narrow column (a phone, a tablet beside the sidebar) the search takes what its line has
- * left, so a line always ends at the right edge; the view switch and card size wrap as one and then
- * stand at the two edges.
+ * In a column too narrow for one line (a phone, a tablet or small window beside the sidebar) the
+ * search takes what its line has left, so a line always ends at the right edge; the view switch and
+ * card size wrap as one and then stand at the two edges.
  */
 export function FileToolbar({
   count,
@@ -52,10 +52,10 @@ export function FileToolbar({
           onChange={onSearchChange}
           placeholder={`Search ${noun}s…`}
           // Takes nearly all the spare width, so what shares its line keeps its own size.
-          className="@max-xl:w-32 @max-xl:grow-[999]"
+          className="@max-2xl:w-32 @max-2xl:grow-[999]"
         />
         {view && (
-          <div className="ml-auto flex items-center gap-3 @max-xl:grow @max-xl:justify-between">
+          <div className="ml-auto flex items-center gap-3 @max-2xl:grow @max-2xl:justify-between">
             <ViewToggle value={view.mode} onChange={view.onModeChange} />
             {view.mode === "grid" && (
               <GridSizeControl value={view.gridSize} onChange={view.onGridSizeChange} />
