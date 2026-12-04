@@ -395,8 +395,9 @@ async def thumbnail(download_id: int):
 
 @router.get("/{download_id}/stream")
 def stream_file(download_id: int, db: Session = Depends(get_db)):
-    """A downloaded file for the player, with Range support. Ogg Opus is sent as an M4A copy of
-    the same audio, not re-encoded, so that seeking works in every browser."""
+    """A downloaded file for the player, with Range support. Ogg Opus, and an MP3 or raw AAC
+    file that states no length, are sent as a copy of the same audio, not re-encoded, so that
+    the length is right and seeking works."""
     download = db.get(Download, download_id)
     if not download:
         raise HTTPException(404, "Download not found")

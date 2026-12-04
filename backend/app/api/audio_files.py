@@ -88,8 +88,9 @@ def list_audio_files(
 
 @router.get("/{file_id}/stream")
 def stream_audio_file(file_id: int, db: Session = Depends(get_db)):
-    """The file's audio for the player, with Range support. Ogg Opus is sent as an M4A copy of
-    the same audio, not re-encoded, so that seeking works in every browser."""
+    """The file's audio for the player, with Range support. Ogg Opus, and an MP3 or raw AAC file
+    that states no length, are sent as a copy of the same audio, not re-encoded, so that the
+    length is right and seeking works."""
     f = db.get(AudioFile, file_id)
     path = f.path if f else None
     db.close()  # making a copy takes a moment: hold no session over it

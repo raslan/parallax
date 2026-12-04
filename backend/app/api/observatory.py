@@ -390,8 +390,9 @@ def read_file(
     """Serves a photo, video or audio file Observatory has listed, with Range support so a
     player can seek. Only listed media is served; anything else is refused. HEIC and HEIF
     photos are sent as a JPEG copy, which browsers can show. Audio a browser cannot play (WMA,
-    AIFF and the like) is sent as an MP3 copy, made on the first request. Ogg Opus is sent as
-    an M4A copy of the same audio, not re-encoded, so that seeking works in every browser."""
+    AIFF and the like) is sent as an MP3 copy, made on the first request. Ogg Opus, and an MP3
+    or raw AAC file that states no length, are sent as a copy of the same audio, not
+    re-encoded, so that the length is right and seeking works."""
     served = files.resolve(db, root, path)
     if is_heif(served.real):
         return heif_jpeg_response(served.real, {"Cache-Control": "no-store", **_NO_SNIFF})

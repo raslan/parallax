@@ -260,8 +260,9 @@ def read_thumbnail(path: str, db: Session = Depends(get_db)):
 @router.get("/file")
 def read_file(path: str, db: Session = Depends(get_db)):
     """A photo, video or audio file in the Organize folder, with Range support. HEIC and HEIF
-    photos are sent as a JPEG copy. Ogg Opus is sent as an M4A copy of the same audio, not
-    re-encoded, so that seeking works in every browser."""
+    photos are sent as a JPEG copy. Ogg Opus, and an MP3 or raw AAC file that states no
+    length, are sent as a copy of the same audio, not re-encoded, so that the length is right
+    and seeking works."""
     real = _servable(db, path)
     if kind_of(real) == "other":  # media only: never serve e.g. HTML same-origin
         raise HTTPException(415, "Not a media file")

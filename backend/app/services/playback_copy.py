@@ -1,9 +1,10 @@
 """What a player is sent when a file's own container misleads the browser.
 
 WebKit guesses the length of Ogg Opus from the size and the early bitrate, so a seek lands in the
-wrong place or restarts the track. The same packets in MP4 state the length and seek correctly,
-so such a file is copied (never re-encoded) into M4A when it is played. The user's file is only
-read.
+wrong place or restarts the track. An MP3 with no Xing header and a raw AAC stream state no length
+at all, so every browser guesses it. The same packets in a form that states the length play and
+seek correctly, so such a file is copied (never re-encoded) when it is played: Opus and AAC into
+M4A, MP3 into an MP3 with a Xing header. The user's file is only read.
 
 This is not a cache of anyone's library: it holds the last few files played, the least recently
 used going first, is wiped at start-up and is cleared when a library is removed.
@@ -27,7 +28,9 @@ PLAY_DIR = os.path.join(DATA_DIR, "playback-copies")
 # The playing and the next track, for two browsers, with room for a skip back.
 KEEP_FILES = 6
 _RETRY_AFTER = 600  # a failed copy is not retried for this long
-_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.m4a")
+_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.(m4a|mp3)")
+_OGG = {".ogg", ".oga"}
+_LOOKED_AT = {".opus", *_OGG, *audio_scanner.GUESSABLE_EXTENSIONS}
 _LOCKS = [threading.Lock() for _ in range(8)]
 _SEMAPHORE = threading.Semaphore(2)
 
@@ -48,6 +51,8 @@ _M4A = _Form(
         "-movflags", "+faststart+use_metadata_tags", "-f", "mp4",
     ),
 )  # fmt: skip
+# ffmpeg writes the Xing header, which states the length, by default.
+_MP3 = _Form("mp3", "audio/mpeg", ("-map_metadata", "0", "-f", "mp3"))
 
 
 @dataclass
@@ -73,14 +78,18 @@ def _form_of(path: str, size: int, mtime_ns: int) -> _Form | None:
     probed = audio_scanner.probe_audio(path)
     if not probed:
         raise _Unreadable
-    streams = probed.get("streams") or [{}]
-    return _M4A if streams[0].get("codec_name") == "opus" else None
+    if extension in _OGG:
+        streams = probed.get("streams") or [{}]
+        return _M4A if streams[0].get("codec_name") == "opus" else None
+    if probed.get("length_estimated"):  # read from ffprobe, whatever the name says
+        return {"mp3": _MP3, "aac": _M4A}.get(probed.get("format", {}).get("format_name"))
+    return None
 
 
 def playback_copy(src: str) -> PlaybackCopy | None:
     """The copy to send instead of `src`, made now if it is not there; None to send `src`
     itself (it needs no copy, or one could not be made). Blocking."""
-    if os.path.splitext(src)[1].lower() not in (".opus", ".ogg", ".oga"):
+    if os.path.splitext(src)[1].lower() not in _LOOKED_AT:
         return None
     try:
         st = os.stat(src)

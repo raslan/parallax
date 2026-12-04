@@ -22,7 +22,15 @@ from app.models.settings import Setting, set_setting
 from app.observatory_db import get_obs_db
 from app.services import media_serve_common, observatory_roots, playback_copy
 from app.services.observatory_keys import name_key
-from tests.audio_samples import ffmpeg, needs_ffmpeg, tone
+from tests.audio_samples import (
+    HEADERLESS_S,
+    ffmpeg,
+    headerless_mp3,
+    needs_ffmpeg,
+    raw_aac,
+    stated_length,
+    tone,
+)
 
 pytestmark = needs_ffmpeg
 
@@ -186,6 +194,61 @@ def test_only_the_last_few_files_played_are_kept(library, store, monkeypatch):
         first_a.stat.st_mtime,
         first_a.stat.st_size,
     )
+
+
+# ── files that state no length ───────────────────────────────────────────────
+
+NO_LENGTH = {
+    "a.mp3": (["-c:a", "libmp3lame", "-write_xing", "0", "-f", "mp3"], "audio/mpeg", "mp3"),
+    "a.aac": (["-c:a", "aac", "-write_id3v2", "1", "-f", "adts"], "audio/mp4", "mp4"),
+}
+
+
+@pytest.mark.parametrize("build", [headerless_mp3, raw_aac])
+def test_a_file_with_no_stated_length_is_sent_in_a_form_that_states_it(library, build):
+    name = "a.mp3" if build is headerless_mp3 else "a.aac"
+    src = build(library / name)
+    assert abs(stated_length(src) - HEADERLESS_S) > 5  # the guess this is about
+    before = _snapshot(library)
+    copy = playback_copy.playback_copy(src)
+    assert copy is not None and copy.media_type == NO_LENGTH[name][1]
+    assert stated_length(copy.path) == pytest.approx(HEADERLESS_S, abs=0.3)
+    assert _probe(copy.path)["streams"][0]["codec_name"] in ("mp3", "aac")
+    assert _snapshot(library) == before
+
+
+@pytest.mark.parametrize("name", sorted(NO_LENGTH))
+def test_the_copy_of_a_file_with_no_length_keeps_its_tags_and_chapters(library, name):
+    codec, _, container = NO_LENGTH[name]
+    src = library / name
+    meta = src.with_suffix(".txt")
+    meta.write_text(TAGS + CHAPTERS)
+    ffmpeg(
+        "-f", "lavfi", "-i", "sine=d=5", "-i", meta,
+        "-map", "0", "-map_metadata", "1", "-map_chapters", "1", *codec, src,
+    )  # fmt: skip
+    meta.unlink()
+    copy = playback_copy.playback_copy(str(src))
+    info = _probe(copy.path)
+    assert container in info["format"]["format_name"]
+    assert info["format"]["tags"]["title"] == "Talk"
+    assert info["format"]["tags"]["artist"] == "Someone"
+    assert [c["tags"]["title"] for c in info["chapters"]] == ["one", "two"]
+    if name == "a.mp3":  # AAC packets lose their ADTS headers in MP4, so only MP3 compares
+        assert _packets(copy.path) == _packets(src)
+
+
+def test_a_file_with_no_length_is_served_by_a_route_as_its_copy(lib_env, library):
+    src = raw_aac(library / "a.aac")
+    with lib_env.Session() as db:
+        lib = AudioLibrary(name="L", path=str(library))
+        db.add(lib)
+        db.flush()
+        row = AudioFile(library_id=lib.id, path=src, filename="a.aac")
+        db.add(row)
+        db.commit()
+        file_id = row.id
+    _check_served(lib_env.client, f"/api/audio-files/{file_id}/stream", src)
 
 
 # ── the routes ────────────────────────────────────────────────────────────────
