@@ -16,6 +16,7 @@ import { QueryBuilder } from "@/components/QueryBuilder";
 import { contentReviewFields } from "@/lib/contentReviewFields";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PageTitle } from "@/components/PageTitle";
+import { SelectAllNone } from "@/components/SelectAllNone";
 
 function ImageGrid({
   images,
@@ -49,7 +50,8 @@ function ImageGrid({
               e.stopPropagation();
               onToggle(img.id);
             }}
-            className={`absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer ${
+            // Further in on touch, so the tile's clipped edge does not cut the hit area.
+            className={`touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer ${
               selectedIds.has(img.id)
                 ? "bg-primary border-primary"
                 : "bg-background/80 border-muted-foreground"
@@ -96,8 +98,9 @@ export function ContentReview() {
     useQueryBuilder(contentReviewFields);
   const {
     selected: selectedIds,
-    setSelected: setSelectedIds,
     toggle: toggleId,
+    selectAll,
+    selectNone,
     setOrder,
   } = useSelection();
   const [quarantining, setQuarantining] = useState(false);
@@ -173,7 +176,7 @@ export function ContentReview() {
     setError(null);
     try {
       await imageApi.quarantineBulk([...selectedIds]);
-      setSelectedIds(new Set());
+      selectNone();
       // GET /images excludes quarantined images
       await queryClient.invalidateQueries({ queryKey: qk.images() });
     } catch (e: unknown) {
@@ -223,25 +226,7 @@ export function ContentReview() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <p className="text-sm text-muted-foreground">{allResults.length} results</p>
-              <div className="flex items-center gap-2 text-xs">
-                <button
-                  onClick={() => setSelectedIds(new Set(allResults.map((i) => i.id)))}
-                  className="text-primary hover:underline"
-                >
-                  Select all
-                </button>
-                {selectedIds.size > 0 && (
-                  <>
-                    <span className="text-muted-foreground">·</span>
-                    <button
-                      onClick={() => setSelectedIds(new Set())}
-                      className="text-muted-foreground hover:underline"
-                    >
-                      None
-                    </button>
-                  </>
-                )}
-              </div>
+              <SelectAllNone onAll={() => selectAll(orderedIds)} onNone={selectNone} />
             </div>
             {selectedIds.size > 0 && (
               <Button
@@ -249,6 +234,7 @@ export function ContentReview() {
                 variant="destructive"
                 disabled={quarantining}
                 onClick={quarantineSelected}
+                className="pointer-coarse:h-11"
               >
                 <FolderX className="h-3.5 w-3.5" />
                 Quarantine {selectedIds.size}

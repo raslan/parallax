@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const images = vi.hoisted(() =>
+  [1, 2].map((id) => ({
+    id,
+    filename: `${id}.jpg`,
+    size: 10,
+    scanned_at: null,
+    detections: [],
+  })),
+);
+
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return {
+    ...actual,
+    imageApi: {
+      ...actual.imageApi,
+      listImages: vi.fn().mockResolvedValue({ items: images, total: 2 }),
+    },
+  };
+});
+
+import { MemoryRouter } from "react-router";
+import { ContentReview } from "./ContentReview";
+
+afterEach(cleanup);
+
+function renderPage() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <ContentReview />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("ContentReview selection", () => {
+  it("selects all and none with the toolbar's links, quarantine shown only with a selection", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "All" }));
+    expect(screen.getByRole("button", { name: "Quarantine 2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "None" }));
+    expect(screen.queryByRole("button", { name: /^Quarantine/ })).toBeNull();
+  });
+});
