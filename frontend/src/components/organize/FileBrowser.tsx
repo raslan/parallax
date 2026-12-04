@@ -18,7 +18,13 @@ import { GridSkeleton, ListSkeleton } from "@/components/Skeletons";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { DetailsProgress } from "@/components/organize/DetailsProgress";
 import { KIND_ICON } from "@/components/organize/kindIcon";
-import { formatBitrate, formatDuration, formatSize, formatUnixDate } from "@/lib/format";
+import {
+  EMPTY_VALUE,
+  formatBitrate,
+  formatDuration,
+  formatSize,
+  formatUnixDate,
+} from "@/lib/format";
 import { extensionOf } from "@/lib/path";
 import { REDACTED_FILE } from "@/lib/organizeRedact";
 import type { FileSortKey } from "@/lib/organizeSort";
@@ -27,12 +33,15 @@ import { cn } from "@/lib/utils";
 import { Tip } from "@/components/Tip";
 import type { FileDetails, OrganizeFile, OrganizeTagInfo } from "@/types/organize";
 
-/** Breakpoint visibility per column: [cell class, header class] (the header is flex). */
+/**
+ * Breakpoint visibility per column: [cell class, header class] (the header is flex). A
+ * stacked row (`stacked:`) has a line of its own under the name, so it shows them all.
+ */
 const SHOW = {
   always: ["", ""],
-  sm: ["hidden sm:block", "hidden sm:flex"],
-  md: ["hidden md:block", "hidden md:flex"],
-  lg: ["hidden lg:block", "hidden lg:flex"],
+  sm: ["hidden sm:block stacked:block", "hidden sm:flex stacked:flex"],
+  md: ["hidden md:block stacked:block", "hidden md:flex stacked:flex"],
+  lg: ["hidden lg:block stacked:block", "hidden lg:flex stacked:flex"],
 } as const;
 
 /**
@@ -69,7 +78,7 @@ const COLUMNS: {
     width: "w-20",
     show: "md",
     detail: true,
-    value: (_f, d) => (d?.width && d.height ? `${d.width}×${d.height}` : "—"),
+    value: (_f, d) => (d?.width && d.height ? `${d.width}×${d.height}` : EMPTY_VALUE),
   },
   {
     key: "codec",
@@ -77,7 +86,7 @@ const COLUMNS: {
     width: "w-14",
     show: "md",
     detail: true,
-    value: (_f, d) => d?.codec ?? "—",
+    value: (_f, d) => d?.codec ?? EMPTY_VALUE,
   },
   {
     key: "bitrate",
@@ -382,6 +391,7 @@ export function FileBrowser({
           if (c.detail && d === undefined && detailsLoading) {
             return <Skeleton key={c.key} className={cn(cls, "h-3")} />;
           }
+          const value = c.value(f, d);
           return (
             <span
               key={c.key}
@@ -390,9 +400,11 @@ export function FileBrowser({
                 "truncate text-right font-mono text-xs tabular-nums",
                 c.key === "size" ? "text-muted-foreground/70" : "text-muted-foreground/60",
                 c.detail && "animate-fade-in",
+                // A dash says nothing without its column's header.
+                value === EMPTY_VALUE && "stacked:hidden",
               )}
             >
-              {c.value(f, d)}
+              {value}
             </span>
           );
         }),

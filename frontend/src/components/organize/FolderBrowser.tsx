@@ -93,12 +93,14 @@ export function FolderBrowser({
             {crumbs.map((c, i) => {
               const last = i === crumbs.length - 1;
               return (
-                <li key={c.path} className="flex animate-fade-in items-center gap-0.5">
-                  {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />}
+                <li key={c.path} className="flex min-w-0 animate-fade-in items-center gap-0.5">
+                  {i > 0 && (
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+                  )}
                   {last ? (
                     <span
                       aria-current="page"
-                      className="rounded-md px-1.5 py-0.5 font-medium"
+                      className="min-w-0 rounded-md px-1.5 py-0.5 font-medium wrap-anywhere"
                       style={{ background: "var(--px-accent-dim)" }}
                     >
                       {redact ? REDACTED_FOLDER : c.name}
@@ -106,7 +108,7 @@ export function FolderBrowser({
                   ) : (
                     <Link
                       to={linkTo(c.path)}
-                      className="rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:outline-hidden"
+                      className="min-w-0 rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors duration-100 wrap-anywhere hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:outline-hidden pointer-coarse:py-3"
                     >
                       {redact ? REDACTED_FOLDER : c.name}
                     </Link>
@@ -119,7 +121,7 @@ export function FolderBrowser({
             <IconButton
               label={`Delete ${redact ? REDACTED_FOLDER : folder.name}`}
               onClick={onDeleteOpen}
-              className="ml-1 flex h-7 w-7 items-center justify-center rounded-md border text-muted-foreground transition-colors duration-100 hover:border-destructive/50 hover:text-destructive focus-visible:border-destructive/50 focus-visible:outline-hidden"
+              className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-muted-foreground transition-colors duration-100 hover:border-destructive/50 hover:text-destructive focus-visible:border-destructive/50 focus-visible:outline-hidden pointer-coarse:h-11 pointer-coarse:w-11"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </IconButton>
@@ -170,21 +172,24 @@ export function FolderBrowser({
           )}
         />
       ) : (
-        <div className="overflow-hidden rounded-lg border bg-px-elevated">
-          {/* Same widths as FolderCard's list row: icon, name, files, size, trash gutter. */}
-          <div className="flex items-center gap-3 border-b border-border/30 bg-muted/20 px-3 py-1.5 pr-20">
+        // The rows and the header stack by this width (`stacked:`).
+        <div className="@container/filelist overflow-hidden rounded-lg border bg-px-elevated">
+          {/* Same widths as FolderCard's list row: icon, name, files, size, action gutter. */}
+          <div className="flex items-center gap-3 border-b border-border/30 bg-muted/20 px-3 py-1.5 pr-20 stacked:py-3 pointer-coarse:pr-24">
             <span className="w-4 shrink-0" />
-            {SORT_HEADERS.map((h) => (
-              <ColHeader
-                key={h.value}
-                label={h.label}
-                sortKey={h.value}
-                current={sortKey}
-                dir={sortDir}
-                onSort={onSort}
-                className={h.className}
-              />
-            ))}
+            <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-wrap stacked:items-center stacked:gap-3 stacked:*:w-auto stacked:*:min-w-fit stacked:*:first:basis-full">
+              {SORT_HEADERS.map((h) => (
+                <ColHeader
+                  key={h.value}
+                  label={h.label}
+                  sortKey={h.value}
+                  current={sortKey}
+                  dir={sortDir}
+                  onSort={onSort}
+                  className={h.className}
+                />
+              ))}
+            </div>
           </div>
           <VirtualizedGrid
             items={sorted}
