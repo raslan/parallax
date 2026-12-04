@@ -119,12 +119,21 @@ function LibraryGroup({
   };
 
   const handleDelete = async (path: string) => {
+    if (
+      !(await confirm({
+        title: "Delete original?",
+        description: `Delete the original "${baseName(path)}" from _originals/? This cannot be undone.`,
+        confirmText: "Delete",
+        destructive: true,
+      }))
+    )
+      return;
     setPathBusy(path, true);
     try {
       await kind.deleteFile(path);
       onRefresh();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      toast.error(errorDetail(e, "Could not delete the original"));
     } finally {
       setPathBusy(path, false);
     }
@@ -196,10 +205,11 @@ function LibraryGroup({
     setDeletingAll(true);
     try {
       await kind.deleteLibraryOriginals(libraryId);
-      onRefresh();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      toast.error(errorDetail(e, "Could not delete the originals"));
     } finally {
+      // Some may have gone before a failure, so list again either way.
+      onRefresh();
       setDeletingAll(false);
     }
   };

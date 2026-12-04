@@ -61,6 +61,51 @@ const askToRestoreAll = async () => fireEvent.click(await screen.findByText("Res
 const confirmWith = async (name: string) =>
   fireEvent.click((await screen.findAllByRole("button", { name })).at(-1)!);
 
+describe("OriginalsPage delete", () => {
+  const askToDeleteOne = async () =>
+    fireEvent.click(await screen.findByLabelText("Delete original"));
+
+  it("deletes one backup only after a confirm", async () => {
+    const kind = renderPage({ deleteFile: vi.fn().mockResolvedValue({}) });
+    await askToDeleteOne();
+    expect(
+      await screen.findByText(
+        'Delete the original "a.mp4" from _originals/? This cannot be undone.',
+      ),
+    ).toBeTruthy();
+    expect(kind.deleteFile).not.toHaveBeenCalled();
+    await confirmWith("Delete");
+    await waitFor(() => expect(kind.deleteFile).toHaveBeenCalledWith(entry.path));
+  });
+
+  it("deletes nothing on Cancel", async () => {
+    const kind = renderPage();
+    await askToDeleteOne();
+    await confirmWith("Cancel");
+    await waitFor(() => expect(screen.queryByText(/This cannot be undone/)).toBeNull());
+    expect(kind.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's message when a delete fails", async () => {
+    renderPage({
+      deleteFile: vi.fn().mockRejectedValue(new Error('500: {"detail":"Read-only folder"}')),
+    });
+    await askToDeleteOne();
+    await confirmWith("Delete");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Read-only folder"));
+  });
+
+  it("shows the server's message when Delete all fails, and lists again", async () => {
+    const kind = renderPage({
+      deleteLibraryOriginals: vi.fn().mockRejectedValue(new Error('500: {"detail":"Disk fault"}')),
+    });
+    fireEvent.click(await screen.findByText("Delete all"));
+    await confirmWith("Delete all");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Disk fault"));
+    await waitFor(() => expect(kind.list).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe("OriginalsPage restore", () => {
   it("says what happens to the current version of one file", async () => {
     renderPage();
