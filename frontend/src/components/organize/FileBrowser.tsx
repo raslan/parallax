@@ -31,6 +31,7 @@ import type { FileSortKey } from "@/lib/organizeSort";
 import { TAG_LABELS, TAG_SORT_KEY, type TagColumnId } from "@/lib/organizeTags";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/Tip";
+import { useStackedList } from "@/hooks/useStackedList";
 import type { FileDetails, OrganizeFile, OrganizeTagInfo } from "@/types/organize";
 
 /**
@@ -109,8 +110,11 @@ const COLUMNS: {
 /** Width and visibility of a tag column; shared by its cells and its header. */
 // They share the row's spare width with the file name (flex-1, no fixed width), so a few
 // tag columns can never squeeze the name down to nothing; long values just truncate.
-const TAG_CELL = "hidden min-w-0 max-w-56 flex-1 md:block";
-const TAG_HEAD = "hidden min-w-0 max-w-56 flex-1 md:flex";
+// A stacked row gives the tags one shared line of their own, under the other details.
+const TAG_CELL =
+  "hidden min-w-0 max-w-56 flex-1 md:block stacked:block stacked:text-3xs stacked:leading-3";
+const TAG_HEAD = "hidden min-w-0 max-w-56 flex-1 md:flex stacked:flex stacked:flex-none";
+const TAG_LINE = "contents stacked:order-last stacked:flex stacked:basis-full stacked:gap-x-2";
 
 /**
  * One tag value in the list: a single truncated line (new lines collapse to spaces, so a
@@ -139,6 +143,8 @@ function TagCell({
     TAG_CELL,
     "animate-fade-in truncate text-xs",
     value ? "text-muted-foreground" : "text-muted-foreground/60",
+    // A dash says nothing without its column's header.
+    !value && "stacked:hidden",
   );
   const cell = (text: string) => (
     <span data-testid={redact ? undefined : `tag-${id}-${path}`} className={cls}>
@@ -164,6 +170,8 @@ const NATIVE_AUDIO = new Set(["mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", 
 // FileListRow (~48px + border); Compress/Toolbox use the same numbers.
 const CARD_CHROME = 48;
 const ROW_HEIGHT = 50;
+// A stacked row with tag columns has one more line (`stacked:h-16` and its border).
+const TAGGED_STACKED_ROW_HEIGHT = 66;
 
 type DetailsMap = Record<string, FileDetails | null>;
 
@@ -341,6 +349,8 @@ export function FileBrowser({
       ? { maxHeight: "70vh", resetKey: `${files?.[0]?.path ?? ""}-${cardSize}-${viewMode}` }
       : {};
   const [preview, setPreview] = useState<OrganizeFile | null>(null);
+  const [stacked, listRef] = useStackedList();
+  const tagged = tagColumns.length > 0;
 
   const detailsLoading = !progress.done;
   const none: ReadonlySet<string> = new Set();
@@ -372,19 +382,23 @@ export function FileBrowser({
   const renderList = (f: OrganizeFile) => (
     <FileListRow
       {...shared(f)}
-      className={motionClass("list", leaving?.has(f.path) ?? false)}
+      className={cn(motionClass("list", leaving?.has(f.path) ?? false), tagged && "stacked:h-16")}
       thumbnail={<Thumb file={f} redact={redact} className="h-8 w-14 rounded" />}
       columns={[
-        ...tagColumns.map((id) => (
-          <TagCell
-            key={`tag-${id}`}
-            id={id}
-            path={f.path}
-            info={tags[f.path]}
-            loading={tagsLoading}
-            redact={redact}
-          />
-        )),
+        tagged && (
+          <div key="tags" className={TAG_LINE}>
+            {tagColumns.map((id) => (
+              <TagCell
+                key={`tag-${id}`}
+                id={id}
+                path={f.path}
+                info={tags[f.path]}
+                loading={tagsLoading}
+                redact={redact}
+              />
+            ))}
+          </div>
+        ),
         ...COLUMNS.map((c) => {
           const d = details[f.path];
           const cls = cn(c.width, "shrink-0", SHOW[c.show][0]);
@@ -444,7 +458,8 @@ export function FileBrowser({
             key={`tag-${id}`}
             className={cn(
               TAG_HEAD,
-              "items-center text-3xs uppercase tracking-wider text-muted-foreground/40",
+              // Stacked, the header is a row of sort buttons, and this one cannot sort.
+              "items-center text-3xs uppercase tracking-wider text-muted-foreground/40 stacked:hidden",
             )}
           >
             {TAG_LABELS[id]}
@@ -506,13 +521,13 @@ export function FileBrowser({
           renderItem={renderGrid}
         />
       ) : (
-        <div className="overflow-hidden rounded-lg border bg-px-elevated">
+        <div ref={listRef} className="overflow-hidden rounded-lg border bg-px-elevated">
           {listHeader}
           <VirtualizedGrid
             items={files}
             getKey={(f) => f.path}
             mode="list"
-            itemHeight={ROW_HEIGHT}
+            itemHeight={stacked && tagged ? TAGGED_STACKED_ROW_HEIGHT : ROW_HEIGHT}
             scrollElement={scrollElement}
             {...own}
             {...marquee}

@@ -108,6 +108,17 @@ describe("FileBrowser tag columns (list view)", () => {
     expect(screen.getByText("Comment")).toBeTruthy();
   });
 
+  it("keeps the chosen tags in a stacked row, on one line of their own", () => {
+    render(<FileBrowser {...base} tagColumns={["title", "description"]} />);
+    const cell = screen.getByTestId("tag-description-/r/a.mp3");
+    expect(cell.className).toContain("stacked:block");
+    expect(cell.parentElement!.className).toContain("stacked:basis-full");
+    expect(cell.parentElement).toBe(screen.getByTestId("tag-title-/r/a.mp3").parentElement);
+    expect(screen.getByTestId("tag-description-/r/b.mp3").className).toContain("stacked:hidden");
+    // The extra line needs a taller row.
+    expect(cell.closest(".group\\/row")!.className).toContain("stacked:h-16");
+  });
+
   it("shows no tag column at all when none is chosen", () => {
     render(<FileBrowser {...base} tagColumns={[]} />);
     expect(screen.queryByTestId("tag-description-/r/a.mp3")).toBeNull();
