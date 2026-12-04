@@ -23,7 +23,7 @@ function ThemePreview({ option }: { option: ThemeMeta }) {
       type="button"
       onClick={() => setTheme(option.id)}
       aria-pressed={isActive}
-      className={`group w-full min-w-0 rounded-[0.4rem] border p-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+      className={`group w-full min-w-0 rounded-[0.4rem] border p-1 text-left transition-colors max-md:flex max-md:flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         isActive ? "border-primary ring-2 ring-primary" : "border-border hover:border-primary/40"
       }`}
     >
@@ -65,7 +65,10 @@ function ThemePreview({ option }: { option: ThemeMeta }) {
         </div>
       </div>
       <div className="flex items-center justify-between px-1.5 pb-0.5 pt-1.5">
-        <span className="truncate text-xs font-medium">{option.label}</span>
+        {/* A compact swatch is narrower than the longer names: they take a second line. */}
+        <span className="truncate text-xs font-medium max-md:whitespace-normal max-md:leading-tight">
+          {option.label}
+        </span>
         {isActive && <Check className="h-3 w-3 text-primary" />}
       </div>
     </button>
