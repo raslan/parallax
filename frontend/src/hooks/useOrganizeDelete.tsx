@@ -5,6 +5,7 @@ import { getErrorMessage, httpStatus } from "@/lib/api/client";
 import { describeSelection, sumSizeOf } from "@/lib/format";
 import { baseName } from "@/lib/path";
 import { deleteInChunks } from "@/lib/organizeDelete";
+import { toastFailureList } from "@/lib/failureToast";
 import { REDACTED_FILE, REDACTED_FOLDER } from "@/lib/organizeRedact";
 import { useConfirm } from "@/hooks/useConfirm";
 import {
@@ -195,13 +196,11 @@ function report(result: OrganizeDeleteResult, names: Map<string, string>) {
     toast.success(`Deleted ${describeSelection(result.deleted.length, "file")}`);
   }
   if (result.failed.length > 0) {
-    const shown = result.failed
-      .slice(0, 3)
-      .map((f) => `${names.get(f.path) ?? REDACTED_FILE}: ${f.error}`)
-      .join("\n");
-    const more = result.failed.length - 3;
-    toast.error(`${describeSelection(result.failed.length, "file")} could not be deleted`, {
-      description: `${shown}${more > 0 ? `\nand ${more} more` : ""}\nThey are still selected.`,
-    });
+    toastFailureList(
+      `${describeSelection(result.failed.length, "file")} could not be deleted`,
+      result.failed,
+      (path) => names.get(path) ?? REDACTED_FILE,
+      "They are still selected.",
+    );
   }
 }

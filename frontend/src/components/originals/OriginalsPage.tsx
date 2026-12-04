@@ -18,6 +18,10 @@ import { QueryError } from "@/components/QueryError";
 import { ListSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { errorDetail } from "@/lib/api/client";
+import { toastFailureList } from "@/lib/failureToast";
+import { baseName } from "@/lib/path";
 import { formatSize, describeSelection } from "@/lib/format";
 import { StatPanel } from "@/components/StatPanel";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -130,7 +134,8 @@ function LibraryGroup({
     if (
       !(await confirm({
         title: "Restore original?",
-        description: "Restore this original? The modified file will be replaced.",
+        description:
+          "Restore this original? The current version of the file is replaced. If the file has had several backups, the current version is moved to _originals/ instead.",
         confirmText: "Restore",
       }))
     )
@@ -139,8 +144,8 @@ function LibraryGroup({
     try {
       await kind.restore(path);
       onRefresh();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      toast.error(errorDetail(e, "Could not restore the original"));
     } finally {
       setPathBusy(path, false);
     }
@@ -150,15 +155,25 @@ function LibraryGroup({
     if (
       !(await confirm({
         title: "Restore all originals?",
-        description: `Restore all ${entries.length} originals for "${libraryName}"? All modified files will be replaced.`,
+        description: `Restore all ${entries.length} originals for "${libraryName}"? Current versions are replaced. A file with several backups gets its oldest one back, and its current version is moved to _originals/ instead.`,
         confirmText: "Restore all",
       }))
     )
       return;
     setRestoringAll(true);
     try {
-      await kind.restoreBatch(entries.map((e) => e.path));
+      const { failed } = await kind.restoreBatch(entries.map((e) => e.path));
       onRefresh();
+      if (failed.length > 0) {
+        const were = failed.length === 1 ? "was" : "were";
+        toastFailureList(
+          `${describeSelection(failed.length, "backup")} ${were} not restored`,
+          failed,
+          baseName,
+        );
+      }
+    } catch (e) {
+      toast.error(errorDetail(e, "Could not restore the originals"));
     } finally {
       setRestoringAll(false);
     }
@@ -314,7 +329,7 @@ function LibraryGroup({
 
                     {/* Actions */}
                     <div className="flex items-center gap-1 shrink-0">
-                      <Tip label="Restore original (replaces modified file)">
+                      <Tip label="Restore original">
                         <Button
                           size="icon"
                           variant="ghost"
