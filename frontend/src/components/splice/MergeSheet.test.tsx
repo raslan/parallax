@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MergeSheet } from "./MergeSheet";
 import type { VideoFile } from "@/types/file";
 import type { SplicePreflight } from "@/types/splice";
@@ -149,7 +149,8 @@ describe("MergeSheet", () => {
   });
 });
 
-describe("MergeSheet order on a phone", () => {
+// The same at every size: the 480px side panel has no room for a row of five either.
+describe("MergeSheet order", () => {
   // Radix Select scrolls its open list to the pick, which jsdom lacks.
   Element.prototype.scrollIntoView = () => {};
   const openSort = () =>
@@ -181,35 +182,5 @@ describe("MergeSheet order on a phone", () => {
     expect(screen.getByRole("combobox", { name: "Sort order" }).textContent).toBe(
       "Added to library",
     );
-  });
-});
-
-describe("MergeSheet order buttons on desktop", () => {
-  const phoneMedia = window.matchMedia;
-  beforeEach(() => {
-    vi.stubGlobal("matchMedia", () => ({
-      matches: true,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
-  });
-  afterEach(() => {
-    vi.stubGlobal("matchMedia", phoneMedia);
-  });
-
-  it("offers the three dates for what they mean, and no bare Date", () => {
-    render(<MergeSheet {...base} preflight={pre({})} />);
-    for (const name of ["Content date", "Added to library", "Date modified"]) {
-      expect(screen.getByRole("radio", { name })).toBeTruthy();
-    }
-    expect(screen.queryByRole("radio", { name: "Date" })).toBeNull();
-  });
-
-  it("reports each date as the order picked", () => {
-    const onSort = vi.fn();
-    render(<MergeSheet {...base} onSort={onSort} preflight={pre({})} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Added to library" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Date modified" }));
-    expect(onSort.mock.calls.map((c) => c[0])).toEqual(["added", "modified"]);
   });
 });
