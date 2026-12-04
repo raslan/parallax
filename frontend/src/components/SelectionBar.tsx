@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/Tip";
 import { useElementHeight } from "@/hooks/useElementHeight";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { formatSize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -35,8 +36,14 @@ export function SelectionBar({
   bytes,
   summary,
   onClear,
+  crowded = false,
   children,
 }: {
+  /**
+   * Too many actions for one line on a narrow desktop layout (a tablet): there they take a row
+   * of their own under the count and Clear, instead of wrapping one or two off the end.
+   */
+  crowded?: boolean;
   count: number;
   /** Combined size of the selection, shown beside the count when known. */
   bytes?: number;
@@ -50,6 +57,8 @@ export function SelectionBar({
 }) {
   const [height, barRef] = useElementHeight();
   const isDesktop = useIsDesktop();
+  const isWide = useMediaQuery("(min-width: 1024px)");
+  const split = crowded && isDesktop && !isWide;
   useEffect(() => {
     if (height === 0) return;
     const { style } = document.documentElement;
@@ -62,7 +71,11 @@ export function SelectionBar({
   if (count === 0) return null;
   const status = (
     <span
-      className={cn("text-sm font-medium tabular-nums", !isDesktop && "grow sm:shrink-0 sm:grow-0")}
+      className={cn(
+        "text-sm font-medium tabular-nums",
+        !isDesktop && "grow sm:shrink-0 sm:grow-0",
+        split && "mr-auto",
+      )}
       role="status"
     >
       {count} selected{bytes ? ` · ${formatSize(bytes)}` : ""}
@@ -104,7 +117,14 @@ export function SelectionBar({
       {/* On a narrow phone the count and Clear take the first row, and under them the summary
           starts on the count's edge and the actions end on Clear's. A wide one (on its side) puts
           the two between count and Clear. Actions that get a line to themselves fill it. */}
-      {isDesktop ? (
+      {split ? (
+        <>
+          {status}
+          {summary}
+          {clear}
+          <div className="flex basis-full gap-x-3 *:grow">{children}</div>
+        </>
+      ) : isDesktop ? (
         <>
           {status}
           {summary}

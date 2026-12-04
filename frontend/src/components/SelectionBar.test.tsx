@@ -95,6 +95,27 @@ describe("SelectionBar", () => {
     expect(container.textContent).toBe(lead);
   });
 
+  it.each([
+    [false, "the actions their own row under the count and Clear"],
+    [true, "one row"],
+  ])("gives a crowded bar on a desktop layout (wide: %s) %s", (wide) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(min-width: 1024px)" ? wide : true,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const { getByRole } = render(
+      <SelectionBar count={2} onClear={() => {}} crowded>
+        <button>Run</button>
+      </SelectionBar>,
+    );
+    const clear = getByRole("button", { name: "Clear" });
+    const run = getByRole("button", { name: "Run" });
+    expect(clear.textContent).toBe("Clear");
+    expect(run.parentElement?.classList.contains("basis-full")).toBe(!wide);
+    expect(follows(wide ? run : clear, wide ? clear : run)).toBe(true);
+  });
+
   it("on desktop keeps one row ending in a worded Clear", () => {
     const { clear, status, run, estimate } = screen(true);
     expect(clear.textContent).toBe("Clear");

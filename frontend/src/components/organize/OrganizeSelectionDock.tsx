@@ -37,7 +37,7 @@ export function OrganizeSelectionDock({
   onDelete: () => void;
 }) {
   return (
-    <SelectionBar count={count} bytes={bytes} onClear={onClear}>
+    <SelectionBar count={count} bytes={bytes} onClear={onClear} crowded>
       <Button
         variant="outline"
         size="sm"
