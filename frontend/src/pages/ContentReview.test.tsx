@@ -30,7 +30,13 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 
+vi.mock("@/hooks/useLiveClips", () => ({
+  useLiveClips: vi.fn(() => ({ clips: {}, ready: true, settled: true })),
+}));
+
 import { MemoryRouter } from "react-router";
+import { useLiveClips } from "@/hooks/useLiveClips";
+import { liveClipNote } from "@/lib/liveClips";
 import { ContentReview } from "./ContentReview";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { imageApi } from "@/lib/api";
@@ -51,6 +57,19 @@ function renderPage() {
 }
 
 describe("ContentReview quarantine", () => {
+  it("says a Live Photo's clip goes with it", async () => {
+    vi.mocked(useLiveClips).mockReturnValue({
+      clips: { 1: { clip_name: "1.mov", clip_size: 1, shared: false } },
+      ready: true,
+      settled: true,
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quarantine 2" }));
+    expect(await screen.findByText(new RegExp(liveClipNote(1)))).toBeTruthy();
+    vi.mocked(useLiveClips).mockReturnValue({ clips: {}, ready: true, settled: true });
+  });
+
   it("quarantines only after a confirm", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "All" }));

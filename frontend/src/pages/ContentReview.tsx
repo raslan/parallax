@@ -21,6 +21,8 @@ import { SelectAllNone } from "@/components/SelectAllNone";
 import { useConfirm } from "@/hooks/useConfirm";
 import { sumSizeOf } from "@/lib/format";
 import { quarantineAsk } from "@/lib/quarantineAsk";
+import { useLiveClips } from "@/hooks/useLiveClips";
+import { liveClipAsk } from "@/lib/liveClips";
 
 const detectionName = (label: string) => label.replace(/_/g, " ").toLowerCase();
 
@@ -139,6 +141,8 @@ export function ContentReview() {
   );
   const orderedIds = useMemo(() => allResults.map((i) => i.id), [allResults]);
   useSelectionOrder(setOrder, orderedIds);
+  // Keyed on every loaded image, as on the Images page, so a filter never changes the lookup.
+  const { clips: liveClips, ready: liveReady } = useLiveClips((allImages ?? []).map((i) => i.id));
 
   // NudeNet detections are written at scan time, so images the filesystem
   // watcher added have none and would silently never match a label filter (or
@@ -181,7 +185,8 @@ export function ContentReview() {
   async function quarantineSelected() {
     if (!selectedIds.size) return;
     const bytes = sumSizeOf(allImages ?? [], selectedIds);
-    if (!(await confirm(quarantineAsk(selectedIds.size, bytes)))) return;
+    const note = liveClipAsk([...selectedIds], liveClips, liveReady);
+    if (!(await confirm(quarantineAsk(selectedIds.size, bytes, note)))) return;
     setQuarantining(true);
     setError(null);
     try {
