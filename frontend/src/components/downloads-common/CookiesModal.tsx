@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useDropzone } from "react-dropzone";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { Dialog, DialogTitle } from "@/components/ui/dialog";
 
 export function CookiesModal({
   open,
@@ -37,23 +39,15 @@ export function CookiesModal({
     },
   });
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-      onClick={onClose}
-    >
-      <div
-        className="bg-card border border-border rounded-lg shadow-xl p-5 w-full max-w-lg mx-4 space-y-3"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <FitDialogContent className="space-y-3 p-5">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Paste cookies</h3>
+          <DialogTitle className="text-sm">Paste cookies</DialogTitle>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="text-muted-foreground hover:text-foreground"
+            className="touch-target text-muted-foreground hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
@@ -80,11 +74,11 @@ export function CookiesModal({
         <button
           type="button"
           onClick={openPicker}
-          className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline pointer-coarse:min-h-11"
         >
           …or drop / choose a cookies.txt file
         </button>
-        <div className="flex gap-2 justify-end">
+        <div className="flex gap-2 justify-end pointer-coarse:*:min-h-11">
           {value && (
             <button
               onClick={() => {
@@ -113,7 +107,7 @@ export function CookiesModal({
             Apply
           </button>
         </div>
-      </div>
-    </div>
+      </FitDialogContent>
+    </Dialog>
   );
 }
