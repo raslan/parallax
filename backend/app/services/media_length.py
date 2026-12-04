@@ -73,6 +73,12 @@ def packet_length(
     return end if proc.returncode == 0 and end is not None and end > 0 else None
 
 
+def length_moved(before: float | None, after: float | None) -> bool:
+    """True when a stored length was replaced by a clearly different one, so whatever was built
+    against the old one (a waveform) is wrong."""
+    return before is not None and after is not None and abs(before - after) > 1.0
+
+
 def trim_mismatch(
     source_length: float,
     output_length: float | None,

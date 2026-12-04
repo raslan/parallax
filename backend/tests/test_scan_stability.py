@@ -341,7 +341,7 @@ def test_audio_scan_row_created_behind_its_back_still_ends_failed(sessions, tmp_
     lib_id, job_id = lib.id, job.id
     db.close()
 
-    def probe_and_collide(path):
+    def probe_and_collide(path, known=None):
         other = sessions()
         other.add(AudioFile(library_id=lib_id, path=path, filename="a.mp3", extension=".mp3"))
         other.commit()

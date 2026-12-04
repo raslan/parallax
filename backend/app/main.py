@@ -351,6 +351,11 @@ async def lifespan(app: FastAPI):
 
     stream_cache.start_sweeper()
 
+    # Audio lengths stored before they were checked are put right once, in the background.
+    from app.services import length_backfill
+
+    length_backfill.start()
+
     # Organize's thumbnail cache is per-session: wipe it on boot (background thread). While
     # the app runs it is still trimmed by age + size, lazily, from thumbnail requests.
     from app.services import organize_files

@@ -16,6 +16,7 @@ from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
 from app.models.file import FileStatus
 from app.models.job import Job, JobStatus
+from app.services import media_length
 from app.services.common import (
     EXCLUDED_DIRS,
     arm_cancel,
@@ -52,10 +53,17 @@ _PROGRESS_EVERY = 50
 # 30s timeout, but the surrounding os.stat / os.path.getmtime calls have none and
 # block uninterruptibly on an unresponsive mount — this keeps one bad path from
 # wedging the whole (uncancellable-while-blocked) scan loop.
-_PROBE_TIMEOUT = 90
+_PROBE_TIMEOUT = 180
+# Reading a file's every packet, for one that states no length.
+_WALK_TIMEOUT = 120
+
+# The formats that can come without a stated length (an MP3 with no Xing, Info or VBRI header, a
+# raw AAC stream). Whether a file does is read from ffprobe, never assumed from the name; this
+# only picks which rows stored before that was checked are worth probing again.
+GUESSABLE_EXTENSIONS = {".mp3", ".aac"}
 
 
-def probe_audio_metadata_guarded(path: str) -> dict:
+def probe_audio_metadata_guarded(path: str, known: tuple | None = None) -> dict:
     """`probe_audio_metadata` with a `_PROBE_TIMEOUT` wall-clock cap.
 
     On timeout the worker thread is abandoned — it may stay blocked in the kernel
@@ -64,7 +72,7 @@ def probe_audio_metadata_guarded(path: str) -> dict:
     """
     ex = _cf.ThreadPoolExecutor(max_workers=1)
     try:
-        return ex.submit(probe_audio_metadata, path).result(timeout=_PROBE_TIMEOUT)
+        return ex.submit(probe_audio_metadata, path, known).result(timeout=_PROBE_TIMEOUT)
     except _cf.TimeoutError:
         ts = now().timestamp()
         return {
@@ -76,6 +84,7 @@ def probe_audio_metadata_guarded(path: str) -> dict:
             "channels": None,
             "channel_layout": None,
             "probe_ok": False,
+            "length_checked": False,
             "file_mtime": ts,
             "file_date": ts,
         }
@@ -84,7 +93,9 @@ def probe_audio_metadata_guarded(path: str) -> dict:
 
 
 def probe_audio(path: str) -> dict:
-    """Run ffprobe on the first audio stream + format, return the raw JSON dict.
+    """Run ffprobe on the first audio stream + format, return the raw JSON dict, with
+    `length_estimated` True when the file states no length and ffprobe guessed one from the
+    bitrate (the guess can be off by a factor).
 
     Returns `{}` on any failure (non-zero exit / `CalledProcessError`,
     malformed output / `JSONDecodeError`, or timeout).
@@ -94,7 +105,7 @@ def probe_audio(path: str) -> dict:
             [
                 "ffprobe",
                 "-v",
-                "error",
+                "warning",  # the guessed length is only said as a warning
                 "-select_streams",
                 "a:0",
                 "-show_entries",
@@ -102,29 +113,37 @@ def probe_audio(path: str) -> dict:
                 ":stream_tags=creation_time,date",
                 "-show_entries",
                 # `format_tags` returns the container's tags (`tags` inside `format=` returns none).
-                "format=size,duration,bit_rate:format_tags",
+                "format=format_name,size,duration,bit_rate:format_tags",
                 "-of",
                 "json",
                 path,
             ],
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=30,
         )
         if result.returncode != 0:
             return {}
-        return json.loads(result.stdout)
+        data = json.loads(result.stdout)
+        data["length_estimated"] = "Estimating duration from bitrate" in result.stderr
+        return data
     except Exception:
         return {}
 
 
-def probe_audio_metadata(path: str) -> dict:
+def probe_audio_metadata(path: str, known: tuple | None = None) -> dict:
     """Probe an audio file and return a flat dict of `AudioFile`-column values.
 
     Does not touch the DB; callers assign the returned values onto their own
     `AudioFile` row. `probe_ok` is False when ffprobe failed outright — callers
     updating an existing row should then leave the metadata fields untouched
     rather than null them over a transient failure.
+
+    A file that states no length is read to the end to find its true one. `known` is the
+    `(size, mtime, duration)` of a row whose length was already established that way; while the
+    file is unchanged it is kept, not read again. `length_checked` False means the length could
+    not be established (it is then None, not a guess).
     """
     result: dict = {
         "size": None,
@@ -135,6 +154,7 @@ def probe_audio_metadata(path: str) -> dict:
         "channels": None,
         "channel_layout": None,
         "probe_ok": False,
+        "length_checked": False,
     }
 
     try:
@@ -186,6 +206,16 @@ def probe_audio_metadata(path: str) -> dict:
 
     result["file_mtime"] = file_mtime
     result["file_date"] = content_date(found) or file_mtime
+
+    if data:
+        if data.get("length_estimated"):
+            if known and known[:2] == (result["size"], file_mtime) and known[2] is not None:
+                result["duration"] = known[2]
+            else:
+                result["duration"] = media_length.packet_length(path, timeout=_WALK_TIMEOUT)
+            result["length_checked"] = result["duration"] is not None
+        else:
+            result["length_checked"] = True
     return result
 
 
@@ -219,6 +249,7 @@ _METADATA_KEYS = (
     "sample_rate",
     "channels",
     "channel_layout",
+    "length_checked",
 )
 
 
@@ -329,7 +360,8 @@ def scan_audio_library(library_id: int, job_id: int) -> None:
                 existing[path] = row
 
             try:
-                meta = probe_audio_metadata_guarded(path)
+                known = (row.size, row.file_mtime, row.duration) if row.length_checked else None
+                meta = probe_audio_metadata_guarded(path, known)
             except Exception as exc:  # noqa: BLE001 - record the failure, keep scanning
                 row.status = FileStatus.UNKNOWN
                 row.scan_error = str(exc)

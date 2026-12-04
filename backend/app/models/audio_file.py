@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -17,6 +17,9 @@ class AudioFile(Base):
     extension: Mapped[str] = mapped_column(String(16), nullable=True)
     size: Mapped[int] = mapped_column(Integer, default=0)
     duration: Mapped[float] = mapped_column(Float, nullable=True)
+    # True once `duration` is known to be the real length, not ffprobe's guess for a file that
+    # states none (`audio_scanner.probe_audio_metadata`). Null on a row from before that check.
+    length_checked: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     codec_name: Mapped[str] = mapped_column(String(64), nullable=True)
     bitrate: Mapped[int] = mapped_column(Integer, nullable=True)
     sample_rate: Mapped[int] = mapped_column(Integer, nullable=True)

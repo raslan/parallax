@@ -140,6 +140,7 @@ def init_db():
             "ALTER TABLE files ADD COLUMN subtitle_tracks TEXT",
             "ALTER TABLE files ADD COLUMN attachment_count INTEGER",
             "ALTER TABLE audio_files ADD COLUMN shared_audio TEXT",
+            "ALTER TABLE audio_files ADD COLUMN length_checked BOOLEAN",
             "ALTER TABLE gallery_downloads ADD COLUMN log_tail TEXT",
             "ALTER TABLE images ADD COLUMN content_scanned_at DATETIME",
             "ALTER TABLE images ADD COLUMN restore_result_path TEXT",

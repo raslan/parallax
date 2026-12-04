@@ -420,11 +420,11 @@ def test_audio_one_bad_file_does_not_abort_the_batch(fs_db, audio_probes, monkey
     real = audio_scanner.probe_audio_metadata
     calls = []
 
-    def flaky(path):
+    def flaky(path, known=None):
         calls.append(path)
         if len(calls) == 1:
             raise OSError("stale file handle")
-        return real(path)
+        return real(path, known)
 
     monkeypatch.setattr(audio_scanner, "probe_audio_metadata", flaky)
 

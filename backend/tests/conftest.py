@@ -83,6 +83,8 @@ def anon_client(engine, monkeypatch):
     monkeypatch.setattr("app.services.subtitle_sync.ensure_alass", lambda: None)
     monkeypatch.setattr("app.services.gallery_dl.install_gallerydl", lambda: None)
     monkeypatch.setattr("app.services.gallery_dl.ensure_deno", lambda: None)
+    # The start-up length check is a thread reading the databases: tested directly instead.
+    monkeypatch.setattr("app.services.length_backfill.start", lambda: None)
     # The auth middleware opens its own short-lived session; point it at the test database.
     monkeypatch.setattr("app.auth.SessionLocal", Session)
     monkeypatch.delenv("PARALLAX_AUTH", raising=False)
