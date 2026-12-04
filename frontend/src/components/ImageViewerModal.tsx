@@ -8,10 +8,13 @@ import { formatSize } from "@/lib/format";
 export function ImageViewerModal({
   img,
   src,
+  detail,
   onClose,
 }: {
   img: Pick<ImageFile, "id" | "path" | "filename" | "width" | "height" | "size">;
   src?: string;
+  /** More about the picture, under its size and path. */
+  detail?: React.ReactNode;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -50,6 +53,7 @@ export function ImageViewerModal({
           {img.width && img.height ? `${img.width}×${img.height} · ` : ""}
           {formatSize(img.size)} · {img.path}
         </p>
+        {detail}
       </div>
     </div>
   );

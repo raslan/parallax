@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { WorkingState } from "@/components/WorkingState";
 import { useJobPoll } from "@/hooks/useJobPoll";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { QueryBuilder } from "@/components/QueryBuilder";
@@ -17,6 +18,8 @@ import { contentReviewFields } from "@/lib/contentReviewFields";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PageTitle } from "@/components/PageTitle";
 import { SelectAllNone } from "@/components/SelectAllNone";
+
+const detectionName = (label: string) => label.replace(/_/g, " ").toLowerCase();
 
 function ImageGrid({
   images,
@@ -74,7 +77,7 @@ function ImageGrid({
                     {img.detections.map((d) => (
                       <div key={d.id} className="flex justify-between gap-3">
                         <span className="text-muted-foreground truncate">
-                          {d.label.replace(/_/g, " ").toLowerCase()}
+                          {detectionName(d.label)}
                         </span>
                         <span className="font-mono tabular-nums shrink-0">
                           {(d.confidence * 100).toFixed(0)}%
@@ -104,6 +107,7 @@ export function ContentReview() {
     setOrder,
   } = useSelection();
   const [quarantining, setQuarantining] = useState(false);
+  const hoverless = useMediaQuery("(hover: none)");
   const [viewingImg, setViewingImg] = useState<ImageFile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -256,7 +260,28 @@ export function ContentReview() {
         </p>
       )}
 
-      {viewingImg && <ImageViewerModal img={viewingImg} onClose={() => setViewingImg(null)} />}
+      {viewingImg && (
+        <ImageViewerModal
+          img={viewingImg}
+          // Without hover the count badge's list is out of reach, and a tap there opens this.
+          detail={
+            hoverless &&
+            viewingImg.detections.length > 0 && (
+              <ul
+                aria-label="Detections"
+                className="flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-xs text-white/70"
+              >
+                {viewingImg.detections.map((d) => (
+                  <li key={d.id}>
+                    {detectionName(d.label)} {(d.confidence * 100).toFixed(0)}%
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+          onClose={() => setViewingImg(null)}
+        />
+      )}
     </div>
   );
 }
