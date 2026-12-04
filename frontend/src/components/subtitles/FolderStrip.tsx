@@ -102,7 +102,8 @@ export function FolderStrip({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && draft.trim() && onOpen(draft)}
-          className="min-w-0 flex-1 basis-56 font-mono text-sm"
+          // Its own line on a phone; beside both buttons everywhere else, a tablet included.
+          className="min-w-0 flex-1 basis-36 font-mono text-sm max-sm:basis-full"
         />
         <Button
           variant="outline"
