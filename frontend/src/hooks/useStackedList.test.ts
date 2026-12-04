@@ -37,6 +37,16 @@ describe("useStackedList", () => {
     expect(result.current[0]).toBe(stacked);
   });
 
+  it.each([
+    [639, true],
+    [640, false],
+  ])("takes a box with no inset as the rows' width (%s px box)", (width, stacked) => {
+    stubDesktop(true);
+    const { result } = renderHook(() => useStackedList(0));
+    act(() => result.current[1](box(width)));
+    expect(result.current[0]).toBe(stacked);
+  });
+
   it("is not stacked before there is a list to measure", () => {
     stubDesktop(true);
     const { result } = renderHook(() => useStackedList());

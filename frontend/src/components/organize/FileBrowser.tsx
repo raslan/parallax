@@ -349,7 +349,8 @@ export function FileBrowser({
       ? { maxHeight: "70vh", resetKey: `${files?.[0]?.path ?? ""}-${cardSize}-${viewMode}` }
       : {};
   const [preview, setPreview] = useState<OrganizeFile | null>(null);
-  const [stacked, listRef] = useStackedList();
+  // A list on the page's scroller has no padding of its own around the rows.
+  const [stacked, listRef] = useStackedList(scrollElement === undefined ? 8 : 0);
   const tagged = tagColumns.length > 0;
 
   const detailsLoading = !progress.done;
