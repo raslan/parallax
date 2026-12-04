@@ -1,8 +1,6 @@
 import os
 import time
 
-from sqlalchemy.orm import sessionmaker
-
 from app.services import shared_audio
 from app.services.shared_audio import prune_cache
 
@@ -74,25 +72,25 @@ def test_a_missing_cache_folder_is_fine(tmp_path):
     assert prune_cache({"video": set()}, cache_dir=str(tmp_path / "nope")) == 0
 
 
-def test_the_database_wrapper_keeps_live_ids_and_never_raises(tmp_path, monkeypatch, engine):
+def test_the_database_wrapper_keeps_live_ids_and_never_raises(tmp_path, monkeypatch, fs_db):
     import app.database
     from app.models.file import File
     from app.models.library import Library
 
-    Session = sessionmaker(bind=engine)
-    monkeypatch.setattr(app.database, "SessionLocal", Session)
-    monkeypatch.setattr(shared_audio, "CACHE_DIR", str(tmp_path))
-    with Session() as db:
+    cache = tmp_path / "cache"  # beside `fs_db`'s own files
+    cache.mkdir()
+    monkeypatch.setattr(shared_audio, "CACHE_DIR", str(cache))
+    with fs_db() as db:  # a private database: the ids below must be the only ones
         lib = Library(name="L", path=str(tmp_path))
         db.add(lib)
         db.commit()
         db.add(File(id=1, library_id=lib.id, path=str(tmp_path / "a.mp4"), filename="a.mp4"))
         db.commit()
-    _touch(tmp_path, "1-100-5.npy")
-    _touch(tmp_path, "2-100-5.npy")
+    _touch(cache, "1-100-5.npy")
+    _touch(cache, "2-100-5.npy")
 
     assert shared_audio.prune_cache_from_db() == 1
-    assert _names(tmp_path) == ["1-100-5.npy"]
+    assert _names(cache) == ["1-100-5.npy"]
 
     monkeypatch.setattr(app.database, "SessionLocal", lambda: 1 / 0)
     assert shared_audio.prune_cache_from_db() == 0
