@@ -189,33 +189,41 @@ function LibraryGroup({
   };
 
   return (
-    <Card>
+    <Card className="@container">
       <div
-        className="flex items-center justify-between px-5 py-3.5 cursor-pointer select-none"
+        className="flex items-center justify-between px-4 md:px-5 py-3.5 cursor-pointer select-none @max-xl:flex-wrap @max-xl:gap-y-2"
         onClick={() => setOpen((v) => !v)}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 @max-xl:w-full">
           {open ? (
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           ) : (
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="text-sm font-medium truncate">{libraryName}</span>
-          <span className="text-xs text-muted-foreground shrink-0">
-            {entries.length} {entries.length === 1 ? "backup" : "backups"} ·{" "}
-            {formatSize(totalOrigSize)}
-          </span>
-          {totalSavings > 0 && (
-            <span className="text-xs text-primary shrink-0">
-              · {formatSize(totalSavings)} recoverable
-            </span>
-          )}
+          {/* Narrow, the counts go under the library's name. */}
+          <div className="flex min-w-0 flex-col gap-0.5 @xl:flex-row @xl:items-center @xl:gap-3">
+            <span className="text-sm font-medium truncate">{libraryName}</span>
+            <div className="flex flex-wrap gap-x-1 @xl:contents">
+              <span className="text-xs text-muted-foreground shrink-0">
+                {entries.length} {entries.length === 1 ? "backup" : "backups"} ·{" "}
+                {formatSize(totalOrigSize)}
+              </span>
+              {totalSavings > 0 && (
+                <span className="text-xs text-primary shrink-0">
+                  · {formatSize(totalSavings)} recoverable
+                </span>
+              )}
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0 ml-4" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex items-center gap-1 shrink-0 ml-4 @max-xl:ml-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
           <Button
             size="sm"
             variant="ghost"
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className="text-xs text-muted-foreground hover:text-foreground pointer-coarse:h-11"
             disabled={restoringAll || deletingAll}
             onClick={handleRestoreAll}
           >
@@ -229,7 +237,7 @@ function LibraryGroup({
           <Button
             size="sm"
             variant="ghost"
-            className="text-xs text-muted-foreground hover:text-destructive"
+            className="text-xs text-muted-foreground hover:text-destructive pointer-coarse:h-11"
             disabled={deletingAll || restoringAll}
             onClick={handleDeleteAll}
           >
@@ -270,31 +278,36 @@ function LibraryGroup({
                     ],
                   })}
                 >
-                  <div className="flex items-center gap-4 px-5 py-3">
-                    {/* Filename */}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm truncate" title={entry.path}>
-                        {entry.filename}
-                      </p>
-                      {missing && (
-                        <p className="text-xs text-amber-400 flex items-center gap-1 mt-0.5">
-                          <AlertTriangle className="h-3 w-3" /> Modified file missing
+                  <div className="flex items-center gap-4 px-4 md:px-5 py-3">
+                    {/* Narrow, the sizes go under the filename. */}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
+                      {/* Filename */}
+                      <div className="min-w-0 @xl:flex-1">
+                        <p className="text-sm truncate" title={entry.path}>
+                          {entry.filename}
                         </p>
-                      )}
-                    </div>
+                        {missing && (
+                          <p className="text-xs text-amber-400 flex items-center gap-1 mt-0.5">
+                            <AlertTriangle className="h-3 w-3" /> Modified file missing
+                          </p>
+                        )}
+                      </div>
 
-                    {/* Size comparison */}
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 tabular-nums">
-                      <span className="font-mono">{formatSize(entry.original_size)}</span>
-                      {entry.current_size !== null && (
-                        <>
-                          <ArrowRight className="h-3 w-3" />
-                          <span className="font-mono">{formatSize(entry.current_size)}</span>
-                        </>
-                      )}
-                    </div>
+                      <div className="flex flex-wrap items-center gap-2 @xl:contents">
+                        {/* Size comparison */}
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 tabular-nums">
+                          <span className="font-mono">{formatSize(entry.original_size)}</span>
+                          {entry.current_size !== null && (
+                            <>
+                              <ArrowRight className="h-3 w-3" />
+                              <span className="font-mono">{formatSize(entry.current_size)}</span>
+                            </>
+                          )}
+                        </div>
 
-                    <SavingsBadge bytes={entry.savings_bytes} />
+                        <SavingsBadge bytes={entry.savings_bytes} />
+                      </div>
+                    </div>
 
                     {/* Actions */}
                     <div className="flex items-center gap-1 shrink-0">
@@ -302,7 +315,7 @@ function LibraryGroup({
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                          className="h-7 w-7 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
                           aria-label="Restore original"
                           disabled={busy}
                           onClick={() => handleRestore(entry.path)}
@@ -318,7 +331,7 @@ function LibraryGroup({
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive pointer-coarse:size-11"
                           aria-label="Delete original"
                           disabled={busy}
                           onClick={() => handleDelete(entry.path)}

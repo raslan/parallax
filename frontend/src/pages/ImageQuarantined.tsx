@@ -152,27 +152,33 @@ function LibraryGroup({
   };
 
   return (
-    <Card>
+    <Card className="@container">
       <div
-        className="flex items-center justify-between px-5 py-3.5 cursor-pointer select-none"
+        className="flex items-center justify-between px-4 md:px-5 py-3.5 cursor-pointer select-none @max-xl:flex-wrap @max-xl:gap-y-2"
         onClick={() => setOpen((v) => !v)}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 @max-xl:w-full">
           {open ? (
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           ) : (
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="text-sm font-medium truncate">{libraryName}</span>
-          <span className="text-xs text-muted-foreground shrink-0">
-            {entries.length} {entries.length === 1 ? "image" : "images"} · {formatSize(totalSize)}
-          </span>
+          {/* Narrow, the counts go under the library's name. */}
+          <div className="flex min-w-0 flex-col gap-0.5 @xl:flex-row @xl:items-center @xl:gap-3">
+            <span className="text-sm font-medium truncate">{libraryName}</span>
+            <span className="text-xs text-muted-foreground shrink-0">
+              {entries.length} {entries.length === 1 ? "image" : "images"} · {formatSize(totalSize)}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0 ml-4" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex items-center gap-1 shrink-0 ml-4 @max-xl:ml-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
           <Button
             size="sm"
             variant="ghost"
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className="text-xs text-muted-foreground hover:text-foreground pointer-coarse:h-11"
             disabled={restoringAll || deletingAll}
             onClick={handleRestoreAll}
           >
@@ -186,7 +192,7 @@ function LibraryGroup({
           <Button
             size="sm"
             variant="ghost"
-            className="text-xs text-muted-foreground hover:text-destructive"
+            className="text-xs text-muted-foreground hover:text-destructive pointer-coarse:h-11"
             disabled={deletingAll || restoringAll}
             onClick={handleDeleteAll}
           >
@@ -206,29 +212,32 @@ function LibraryGroup({
             {entries.map((img) => {
               const busy = busyIds.has(img.id);
               return (
-                <div key={img.id} className="flex items-center gap-4 px-5 py-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <p className="text-sm truncate" title={img.path}>
-                        {img.filename}
+                <div key={img.id} className="flex items-center gap-4 px-4 md:px-5 py-3">
+                  {/* Narrow, the size goes under the filename. */}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
+                    <div className="min-w-0 @xl:flex-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <p className="text-sm truncate" title={img.path}>
+                          {img.filename}
+                        </p>
+                        {img.id in liveClips && <LiveBadge className="shrink-0" />}
+                      </div>
+                      <p className="text-xs text-muted-foreground font-mono truncate mt-0.5">
+                        {img.path}
                       </p>
-                      {img.id in liveClips && <LiveBadge className="shrink-0" />}
                     </div>
-                    <p className="text-xs text-muted-foreground font-mono truncate mt-0.5">
-                      {img.path}
-                    </p>
-                  </div>
 
-                  <span className="text-xs text-muted-foreground shrink-0 font-mono tabular-nums">
-                    {formatSize(img.size)}
-                  </span>
+                    <span className="text-xs text-muted-foreground shrink-0 font-mono tabular-nums">
+                      {formatSize(img.size)}
+                    </span>
+                  </div>
 
                   <div className="flex items-center gap-1 shrink-0">
                     <Tip label="Restore image">
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                        className="h-7 w-7 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
                         aria-label="Restore image"
                         disabled={busy}
                         onClick={() => handleRestore(img)}
@@ -244,7 +253,7 @@ function LibraryGroup({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive pointer-coarse:size-11"
                         aria-label="Permanently delete image"
                         disabled={busy}
                         onClick={() => handleDelete(img)}
