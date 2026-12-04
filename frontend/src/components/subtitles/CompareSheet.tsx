@@ -8,6 +8,7 @@ import { languageName } from "@/lib/subtitle-langs";
 import { sourceName } from "@/lib/subtitleRunDock";
 import { cn } from "@/lib/utils";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
+import { StickySheetFooter } from "@/components/StickySheetFooter";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type {
@@ -288,10 +289,10 @@ function CompareSheetBody({
 
         {/* Pinned to the bottom of the scrolling sheet so a verdict is always in reach. */}
         {(mode === "existing" || candidate) && (
-          <div
+          <StickySheetFooter
             role="group"
             aria-label="Verdict"
-            className="sticky bottom-0 -mx-4 -mb-4 mt-auto flex flex-wrap gap-2 border-t bg-px-elevated px-4 py-3"
+            className="flex flex-wrap gap-2 bg-px-elevated pt-3 pointer-coarse:[&_button]:h-11"
           >
             {mode === "candidate" ? (
               <>
@@ -342,7 +343,7 @@ function CompareSheetBody({
                 </Button>
               </>
             )}
-          </div>
+          </StickySheetFooter>
         )}
       </PanelSheetContent>
     </Sheet>

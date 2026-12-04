@@ -271,6 +271,19 @@
   padding-right: max(--spacing(4), env(safe-area-inset-right));
 }
 
+/* The footer of a sheet that stays in reach while the sheet scrolls (`StickySheetFooter`), flush
+   with the sheet's bottom edge. A sticky box stops short of its scroller's padding, and the content
+   scrolls on in that strip under it; the negative offsets, equal to a `FitSheetContent`'s bottom
+   padding, close it. */
+@utility sheet-footer {
+  position: sticky;
+  bottom: calc(-1 * max(--spacing(4), env(safe-area-inset-bottom)));
+  margin-top: auto;
+  margin-inline: calc(-1 * --spacing(4));
+  margin-bottom: calc(-1 * max(--spacing(4), env(safe-area-inset-bottom)));
+  padding-bottom: max(--spacing(4), env(safe-area-inset-bottom));
+}
+
 /* A finger-sized (44px) hit area around a smaller control, without changing how it looks or how
    much room it takes. Touch screens only. No effect on an element that clips its overflow. */
 @utility touch-target {

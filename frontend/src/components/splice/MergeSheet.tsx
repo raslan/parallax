@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
+import { StickySheetFooter } from "@/components/StickySheetFooter";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
@@ -275,8 +276,8 @@ export function MergeSheet({
         )}
         {startError && <p className="text-xs text-red-400">{startError}</p>}
 
-        <div className="sticky bottom-0 -mx-4 -mb-4 mt-auto border-t bg-[hsl(var(--sidebar))] p-4">
-          <Button className="w-full" onClick={onMerge} disabled={!canMerge}>
+        <StickySheetFooter>
+          <Button className="w-full pointer-coarse:h-11" onClick={onMerge} disabled={!canMerge}>
             {starting ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
@@ -284,7 +285,7 @@ export function MergeSheet({
             )}
             Merge {files.length} files
           </Button>
-        </div>
+        </StickySheetFooter>
       </PanelSheetContent>
     </Sheet>
   );

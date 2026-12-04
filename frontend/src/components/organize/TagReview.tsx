@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, Copy, Loader2, TriangleAlert, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StickySheetFooter } from "@/components/StickySheetFooter";
 import { Tip } from "@/components/Tip";
 import type { TagEdits } from "@/hooks/useOrganizeTagEdits";
 import { formatSize } from "@/lib/format";
@@ -37,7 +38,12 @@ function Value({
         {redact ? "Redacted" : text}
       </p>
       {long && !redact && (
-        <Button variant="ghost" size="sm" className="h-6 px-1 text-xs" onClick={() => setAll(!all)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="touch-target h-6 px-1 text-xs"
+          onClick={() => setAll(!all)}
+        >
           {all ? "Show less" : "Show full"}
         </Button>
       )}
@@ -60,7 +66,13 @@ export function TagReview({ edits, redact }: { edits: TagEdits; redact: boolean 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" disabled={applying} onClick={edits.closeReview}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={applying}
+          onClick={edits.closeReview}
+          className="pointer-coarse:h-11"
+        >
           <ArrowLeft className="mr-1 h-3.5 w-3.5" />
           Back to editing
         </Button>
@@ -69,7 +81,7 @@ export function TagReview({ edits, redact }: { edits: TagEdits; redact: boolean 
           size="sm"
           disabled={applying}
           onClick={edits.clearAll}
-          className="text-muted-foreground"
+          className="text-muted-foreground pointer-coarse:h-11"
         >
           Discard all edits
         </Button>
@@ -88,7 +100,7 @@ export function TagReview({ edits, redact }: { edits: TagEdits; redact: boolean 
         </p>
       )}
 
-      <ul className="space-y-3">
+      <ul className="space-y-3 wrap-anywhere">
         {review.rows.map((r) => {
           const result = results[r.path];
           return (
@@ -167,7 +179,7 @@ export function TagReview({ edits, redact }: { edits: TagEdits; redact: boolean 
         })}
       </ul>
 
-      <div className="sticky bottom-0 space-y-2 bg-background pb-2 pt-2">
+      <StickySheetFooter className="space-y-2">
         {review.neededBytes > 0 && (
           <p className="text-xs text-muted-foreground">
             The biggest rewrite needs about {formatSize(review.neededBytes)} of free space
@@ -183,7 +195,11 @@ export function TagReview({ edits, redact }: { edits: TagEdits; redact: boolean 
         <p className="text-xs text-muted-foreground">
           Applying changes the files for good. There is no undo.
         </p>
-        <Button className="w-full" disabled={!canApply} onClick={() => void edits.apply()}>
+        <Button
+          className="w-full pointer-coarse:h-11"
+          disabled={!canApply}
+          onClick={() => void edits.apply()}
+        >
           {applying ? (
             <>
               <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -193,7 +209,7 @@ export function TagReview({ edits, redact }: { edits: TagEdits; redact: boolean 
             `Apply ${changeCount} ${changeCount === 1 ? "change" : "changes"}`
           )}
         </Button>
-      </div>
+      </StickySheetFooter>
     </div>
   );
 }
