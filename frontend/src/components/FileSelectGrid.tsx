@@ -230,6 +230,7 @@ export function FileListRow({
   className,
   actions,
   playable = true,
+  bordered = false,
 }: {
   file: {
     id: number;
@@ -264,6 +265,8 @@ export function FileListRow({
    * menu has no Play entry and `clickAction="play"` falls back to selecting.
    */
   playable?: boolean;
+  /** A row that is its own card, framed on every side, not divided from its neighbours. */
+  bordered?: boolean;
 }) {
   const menuActions = buildRowActions({
     onPlay: playable ? onPlay : undefined,
@@ -272,8 +275,8 @@ export function FileListRow({
   });
   return (
     // The row's `stacked:` layout asks this wrapper's width. It is also the list's real child, so
-    // "no border under the last row" is decided here.
-    <div className="@container/filelist last:*:border-0">
+    // "no line under the last row" is decided here.
+    <div className={cn("@container/filelist", !bordered && "last:*:border-0")}>
       <RowContextMenu actions={menuActions}>
         <div
           role={role}
@@ -281,7 +284,8 @@ export function FileListRow({
             // A stacked row has a fixed height, so a meta line that wraps cannot grow the row past
             // its virtualised slot. The ⋯ button is overlaid: touch always shows it, so touch
             // keeps the right edge free for it.
-            "relative group/row flex items-center gap-3 pl-4 pr-4 py-2 touch:pr-10 stacked:pr-10 stacked:h-12 stacked:py-0 border-b border-border/50 hover:bg-muted/30 transition-colors cursor-pointer select-none",
+            "relative group/row flex items-center gap-3 pl-4 pr-4 py-2 touch:pr-10 stacked:pr-10 stacked:h-12 stacked:py-0 border-border/50 hover:bg-muted/30 transition-colors cursor-pointer select-none",
+            bordered ? "rounded-md border" : "border-b",
             selected && "bg-primary/5",
             className,
           )}

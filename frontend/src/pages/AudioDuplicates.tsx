@@ -73,18 +73,21 @@ function useClusterAudioDuplicates(files: AudioFile[], criteria: AudioDuplicateC
   return { groups: response?.groups ?? EMPTY_GROUPS, isComputing: pending };
 }
 
+const COLUMN = "shrink-0 font-mono text-xs text-muted-foreground tabular-nums";
+
+// The row's own cells, not a box of them: a stacked row can then wrap them one by one.
 function DuplicateColumns({ file }: { file: AudioFile }) {
   return (
-    <div className="flex shrink-0 items-center gap-x-3 text-xs text-muted-foreground tabular-nums">
-      <span className="font-mono">{formatSize(file.size)}</span>
-      {file.duration != null && <span className="font-mono">{formatDuration(file.duration)}</span>}
-      {file.bitrate != null && <span className="font-mono">{formatBitrate(file.bitrate)}</span>}
+    <>
+      <span className={COLUMN}>{formatSize(file.size)}</span>
+      {file.duration != null && <span className={COLUMN}>{formatDuration(file.duration)}</span>}
+      {file.bitrate != null && <span className={COLUMN}>{formatBitrate(file.bitrate)}</span>}
       {file.codec_name && (
-        <Badge variant="secondary" className="px-1 py-0 text-xs">
+        <Badge variant="secondary" className="shrink-0 px-1 py-0 text-xs">
           {file.codec_name}
         </Badge>
       )}
-    </div>
+    </>
   );
 }
 
@@ -118,7 +121,17 @@ function GroupCard({
               <FileListRow
                 key={f.id}
                 file={f}
-                className="rounded-md border"
+                bordered
+                // Which copy goes is decided by the name, so a stacked row shows all of it.
+                className="stacked:h-auto stacked:min-h-12 stacked:py-1.5"
+                name={
+                  <span
+                    className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground stacked:flex-none stacked:whitespace-normal stacked:wrap-anywhere"
+                    title={f.path}
+                  >
+                    {f.filename}
+                  </span>
+                }
                 clickAction="play"
                 selected={deleteIds.has(f.id)}
                 onToggle={() => onToggle(f.id)}

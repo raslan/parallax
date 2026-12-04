@@ -220,6 +220,26 @@ describe("FileListRow name", () => {
 });
 
 describe("file list layout", () => {
+  // A list separates its rows with a line and drops it under the last; a card row keeps all four.
+  it("frames a bordered row on every side, even as the last one", () => {
+    const { container } = render(
+      <FileListRow file={file} bordered selected={false} onToggle={vi.fn()} onPlay={vi.fn()} />,
+    );
+    const wrapper = container.getElementsByClassName("@container/filelist")[0];
+    expect(wrapper?.classList).not.toContain("last:*:border-0");
+    expect(wrapper?.firstElementChild?.classList).toContain("border");
+    expect(wrapper?.firstElementChild?.classList).not.toContain("border-b");
+  });
+
+  it("divides plain rows and drops the line under the last", () => {
+    const { container } = render(
+      <FileListRow file={file} selected={false} onToggle={vi.fn()} onPlay={vi.fn()} />,
+    );
+    const wrapper = container.getElementsByClassName("@container/filelist")[0];
+    expect(wrapper?.classList).toContain("last:*:border-0");
+    expect(wrapper?.firstElementChild?.classList).toContain("border-b");
+  });
+
   // The ⋯ button is always there on touch, so the row keeps its right edge clear of the columns,
   // and the header keeps the same edge to stay over them.
   it("keeps the touch menu off the last column, in the row and the header alike", () => {
