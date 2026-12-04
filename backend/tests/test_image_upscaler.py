@@ -467,17 +467,22 @@ def test_replace_does_not_clobber_an_earlier_quarantined_copy(env):
     assert status == "quarantined" and filename == "p.jpg" and Image.open(path).size == (40, 30)
 
 
+def _fail_the_swap(monkeypatch) -> None:
+    """The rename of the new file into its place fails."""
+    real_replace = os.replace
+
+    def failing(a, b):
+        if os.path.basename(str(a)).startswith(".compressing"):
+            raise OSError("disk full")
+        return real_replace(a, b)
+
+    monkeypatch.setattr(image_replace.os, "replace", failing)
+
+
 def test_replace_puts_the_original_back_if_the_swap_fails(env, monkeypatch):
     fid, src = env.add_image("p.jpg", (40, 30))
     before = src.read_bytes()
-    real_move = up.shutil.move
-
-    def failing_move(a, b, *args, **kw):
-        if os.path.basename(str(a)).startswith(".compressing"):
-            raise OSError("disk full")
-        return real_move(a, b, *args, **kw)
-
-    monkeypatch.setattr(up.shutil, "move", failing_move)
+    _fail_the_swap(monkeypatch)
     job_id = env.new_job()
 
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
@@ -560,14 +565,7 @@ def test_heic_overwrite_removes_the_original_and_forgets_its_row(env):
 def test_failed_heic_replace_leaves_original_and_no_jpg(env, monkeypatch):
     fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
     before = src.read_bytes()
-    real_move = up.shutil.move
-
-    def failing_move(a, b, *args, **kw):
-        if os.path.basename(str(a)).startswith(".compressing"):
-            raise OSError("disk full")
-        return real_move(a, b, *args, **kw)
-
-    monkeypatch.setattr(up.shutil, "move", failing_move)
+    _fail_the_swap(monkeypatch)
     job_id = env.new_job()
 
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)

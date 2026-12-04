@@ -54,6 +54,18 @@ def same(p):
     return p
 
 
+def _fail_the_swap(monkeypatch, tmp: str) -> None:
+    """The rename of the new file into its place fails."""
+    real_replace = os.replace
+
+    def failing(a, b):
+        if str(a) == tmp:
+            raise OSError("disk full")
+        return real_replace(a, b)
+
+    monkeypatch.setattr(image_replace.os, "replace", failing)
+
+
 # --------------------------------------------------------------------------- same path
 
 
@@ -78,14 +90,7 @@ def test_same_path_without_keep_originals_overwrites_and_forgets_the_row(env):
 def test_same_path_swap_failure_restores_the_original_and_commits_nothing(env, monkeypatch):
     fid, path = env.add("a.jpg")
     tmp = env.tmp_file()
-    real_move = shutil.move
-
-    def failing(a, b, *args, **kw):
-        if str(a) == tmp:
-            raise OSError("disk full")
-        return real_move(a, b, *args, **kw)
-
-    monkeypatch.setattr(image_replace.shutil, "move", failing)
+    _fail_the_swap(monkeypatch, tmp)
     with pytest.raises(OSError):
         replace_original(fid, path, tmp, same, True)
     assert open(path, "rb").read() == b"original"
@@ -170,14 +175,7 @@ def test_without_keep_originals_nothing_is_recorded(env, fs_db):
 def test_a_failed_swap_records_nothing(env, fs_db, monkeypatch):
     fid, path = env.add("a.jpg")
     tmp = env.tmp_file()
-    real_move = shutil.move
-
-    def failing(a, b, *args, **kw):
-        if str(a) == tmp:
-            raise OSError("disk full")
-        return real_move(a, b, *args, **kw)
-
-    monkeypatch.setattr(image_replace.shutil, "move", failing)
+    _fail_the_swap(monkeypatch, tmp)
     with pytest.raises(OSError):
         replace_original(fid, path, tmp, same, True)
     assert _link(fs_db, fid) == (None, None, None)
@@ -267,14 +265,7 @@ def test_a_swap_failure_puts_photo_and_clip_back(env, monkeypatch):
     fid, path = env.add("a.jpg")
     clip = _clip(env)
     tmp = env.tmp_file()
-    real_move = shutil.move
-
-    def failing(a, b, *args, **kw):
-        if str(a) == tmp:
-            raise OSError("disk full")
-        return real_move(a, b, *args, **kw)
-
-    monkeypatch.setattr(image_replace.shutil, "move", failing)
+    _fail_the_swap(monkeypatch, tmp)
     with pytest.raises(OSError):
         replace_original(fid, path, tmp, same, True, clip)
     assert open(path, "rb").read() == b"original"
@@ -291,12 +282,11 @@ def test_a_failed_clip_move_back_does_not_hide_the_swap_error(env, monkeypatch, 
     real_move = shutil.move
 
     def failing(a, b, *args, **kw):
-        if str(a) == tmp:
-            raise OSError("disk full")
         if str(a) == q_clip:
             raise OSError("clip stuck")
         return real_move(a, b, *args, **kw)
 
+    _fail_the_swap(monkeypatch, tmp)
     monkeypatch.setattr(image_replace.shutil, "move", failing)
     with caplog.at_level("WARNING"), pytest.raises(OSError, match="disk full"):
         replace_original(fid, path, tmp, same, True, clip)

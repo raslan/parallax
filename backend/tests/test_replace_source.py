@@ -13,13 +13,22 @@ import pytest
 
 from app.models.audio_file import AudioFile  # noqa: F401 - its table, for `fs_db`
 from app.models.file import File  # noqa: F401
-from app.services import audio_compressor, audio_toolbox, common, compressor, toolbox
+from app.models.image import ImageFile
+from app.models.image_library import ImageLibrary
+from app.services import (
+    audio_compressor,
+    audio_toolbox,
+    common,
+    compressor,
+    image_replace,
+    toolbox,
+)
 from tests.audio_samples import ffmpeg, needs_ffmpeg
 
 
 @pytest.fixture(autouse=True)
 def sessions(fs_db, monkeypatch):
-    for module in (compressor, toolbox, audio_compressor, audio_toolbox):
+    for module in (compressor, toolbox, audio_compressor, audio_toolbox, image_replace):
         monkeypatch.setattr(module, "SessionLocal", fs_db)
 
 
@@ -203,3 +212,36 @@ def test_a_source_deleted_during_the_job_is_not_brought_back(media, move_aside):
         common.replace_source(tmp, src, dst, move_aside)
 
     assert _files(media) == {}
+
+
+# --- the image swap (Image Compress, Upscale) --------------------------------
+
+
+@pytest.mark.parametrize("dst_name", ["a.heic", "a.jpg"])
+@pytest.mark.parametrize("keep", [True, False], ids=["keep", "delete"])
+def test_a_failed_move_off_the_scratch_disk_leaves_the_photo(
+    fs_db, media, scratch, full_disk, dst_name, keep
+):
+    src = media / "a.heic"
+    src.write_bytes(b"original")
+    with fs_db() as db:
+        library = ImageLibrary(name="L", path=str(media))
+        db.add(library)
+        db.flush()
+        row = ImageFile(
+            library_id=library.id, path=str(src), filename=src.name, extension="heic", size=8
+        )
+        db.add(row)
+        db.commit()
+        image_id = row.id
+    tmp = scratch / ".compressing-1.jpg"
+    tmp.write_bytes(b"result")
+
+    with pytest.raises(OSError, match="No space left"):
+        image_replace.replace_original(
+            image_id, str(src), str(tmp), lambda _: str(media / dst_name), keep
+        )
+
+    assert _files(media) == {"a.heic": b"original"}
+    with fs_db() as db:
+        assert db.get(ImageFile, image_id).path == str(src)

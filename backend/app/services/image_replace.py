@@ -13,7 +13,7 @@ from collections.abc import Callable
 from app.database import SessionLocal
 from app.models.image import ImageFile
 from app.services import file_props
-from app.services.common import apply_lock
+from app.services.common import apply_lock, staged_beside
 from app.services.image_quarantine import (
     file_sha256,
     forget_image_row,
@@ -62,35 +62,37 @@ def replace_original(
             # The exact bytes about to go in place, so Restore can later delete this file and
             # nothing else; hashed before the move so a failed swap leaves nothing recorded.
             link = (os.path.getsize(tmp), file_sha256(tmp)) if keep_original else None
-            if dest == src_path:
-                quarantined_to = move_to_quarantine(row, clip) if keep_original else None
-                try:
-                    shutil.move(tmp, dest)
-                except Exception:
-                    db.rollback()
-                    if quarantined_to:
-                        shutil.move(quarantined_to, src_path)
-                        if clip is not None:  # the clip sits beside the photo, under its stem
-                            stem = os.path.splitext(quarantined_to)[0]
-                            try:
-                                shutil.move(stem + os.path.splitext(clip.path)[1], clip.path)
-                            except OSError:
-                                logger.warning(
-                                    "Could not put the clip %s back", clip.path, exc_info=True
-                                )
-                    raise
-            else:
-                shutil.move(tmp, dest)
-                try:
-                    if keep_original:
-                        move_to_quarantine(row, clip)
-                    else:
-                        os.remove(src_path)
-                except Exception:
-                    db.rollback()
-                    with contextlib.suppress(OSError):
-                        os.remove(dest)
-                    raise
+            # In the destination's folder before the original is touched.
+            with staged_beside(tmp, dest) as staged:
+                if dest == src_path:
+                    quarantined_to = move_to_quarantine(row, clip) if keep_original else None
+                    try:
+                        os.replace(staged, dest)
+                    except Exception:
+                        db.rollback()
+                        if quarantined_to:
+                            shutil.move(quarantined_to, src_path)
+                            if clip is not None:  # the clip sits beside the photo, under its stem
+                                stem = os.path.splitext(quarantined_to)[0]
+                                try:
+                                    shutil.move(stem + os.path.splitext(clip.path)[1], clip.path)
+                                except OSError:
+                                    logger.warning(
+                                        "Could not put the clip %s back", clip.path, exc_info=True
+                                    )
+                        raise
+                else:
+                    os.replace(staged, dest)
+                    try:
+                        if keep_original:
+                            move_to_quarantine(row, clip)
+                        else:
+                            os.remove(src_path)
+                    except Exception:
+                        db.rollback()
+                        with contextlib.suppress(OSError):
+                            os.remove(dest)
+                        raise
             if link is not None and row is not None:
                 record_result(row, dest, *link)  # overwrites a link from an earlier swap
             if not keep_original and row is not None:
