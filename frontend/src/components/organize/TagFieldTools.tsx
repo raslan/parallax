@@ -92,7 +92,7 @@ function ToolsBody({
         )}
         <Button
           size="sm"
-          className="w-full"
+          className="w-full pointer-coarse:h-11"
           disabled={!find || !!rule.error || changed === 0}
           onClick={() => void run({ op: "replace", rule: { find, replace, regex } })}
         >
@@ -110,7 +110,7 @@ function ToolsBody({
           </Label>
           <Input id={`add-${field}`} value={text} onChange={(e) => setText(e.target.value)} />
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 pointer-coarse:[&_button]:h-11">
           <Button
             size="sm"
             variant="outline"
@@ -152,7 +152,12 @@ export function TagFieldTools({
     <Popover open={open} onOpenChange={setOpen}>
       <Tip label={`Find and replace, or add text, in ${label}`}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`Edit ${label} text`}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="touch-target h-6 w-6"
+            aria-label={`Edit ${label} text`}
+          >
             <Replace className="h-3.5 w-3.5" />
           </Button>
         </PopoverTrigger>

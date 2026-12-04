@@ -62,12 +62,16 @@ export function AddFieldMenu({
   return (
     <Popover open={open} onOpenChange={close}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="w-full">
+        <Button variant="outline" size="sm" className="w-full pointer-coarse:h-11">
           <Plus className="mr-1 h-3.5 w-3.5" />
           Add field…
         </Button>
       </PopoverTrigger>
-      <PopoverContent aria-label="Add field" align="start" className="p-2">
+      <PopoverContent
+        aria-label="Add field"
+        align="start"
+        className="max-h-(--radix-popover-content-available-height) overflow-y-auto p-2 pointer-coarse:[&_button]:h-11"
+      >
         {other ? (
           <div className="space-y-2 p-1">
             <Label htmlFor="other-tag-name" className="text-xs">

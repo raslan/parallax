@@ -14,6 +14,9 @@ import {
  * Pairs with `useSort`: `onSort(key)` is its `toggleSort`, so picking a new key
  * applies that key's default direction and the arrow re-sorts on the current key
  * (which reverses it). Props-in/callbacks-out.
+ *
+ * Below `sm` it takes the width its line has left and the picker grows, so the sorts of a
+ * toolbar share its two edges.
  */
 export function SortSelect<K extends string>({
   label,
@@ -30,14 +33,14 @@ export function SortSelect<K extends string>({
   onSort: (key: K) => void;
 }) {
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1 max-sm:grow max-sm:basis-44">
       <Select
         value={value}
         onValueChange={(v) => {
           if (v !== value) onSort(v as K);
         }}
       >
-        <SelectTrigger aria-label={label} className="h-8 w-36 text-xs">
+        <SelectTrigger aria-label={label} className="h-8 w-36 text-xs max-sm:flex-1">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

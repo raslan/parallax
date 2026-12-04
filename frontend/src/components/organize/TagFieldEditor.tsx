@@ -102,7 +102,7 @@ export function TagFieldEditor({
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6"
+              className="touch-target h-6 w-6"
               aria-label={`Undo ${label}`}
               onClick={() => edits.unstage(field)}
             >
@@ -114,7 +114,7 @@ export function TagFieldEditor({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6"
+                className="touch-target h-6 w-6"
                 aria-label={`Clear ${label}`}
                 onClick={() => run({ op: "clear" })}
               >
@@ -153,7 +153,8 @@ export function TagFieldEditor({
           )}
         </div>
         {canEdit && (
-          <div className="flex shrink-0 items-center gap-0.5">
+          // Far enough apart on touch that the 44px hit areas do not overlap.
+          <div className="flex shrink-0 items-center gap-0.5 pointer-coarse:gap-5">
             <TagFieldTools field={field} label={label} files={files} infos={infos} edits={edits} />
             {hasValue && (
               <Tip
@@ -162,7 +163,7 @@ export function TagFieldEditor({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-6 w-6"
+                  className="touch-target h-6 w-6"
                   aria-label={`Clear ${label}`}
                   onClick={() => run({ op: "clear" })}
                 >
@@ -175,7 +176,7 @@ export function TagFieldEditor({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-6 w-6"
+                  className="touch-target h-6 w-6"
                   aria-label={`Undo ${label}`}
                   onClick={() => edits.unstage(field)}
                 >
@@ -227,7 +228,12 @@ export function TagFieldEditor({
             {hashtags === 1 ? "hashtag" : "hashtags"}
           </span>
           {chars > LONG && (
-            <Button variant="ghost" size="sm" className="h-6 px-2" onClick={() => setAll(!all)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="touch-target h-6 px-2"
+              onClick={() => setAll(!all)}
+            >
               {all ? "Show less" : "Show all"}
             </Button>
           )}

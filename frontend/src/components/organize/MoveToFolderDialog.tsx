@@ -85,7 +85,7 @@ export function MoveToFolderDialog({
                   type="button"
                   onClick={() => onBrowse(c.path)}
                   className={cn(
-                    "rounded px-1 py-0.5 hover:bg-accent",
+                    "rounded px-1 py-0.5 wrap-anywhere hover:bg-accent pointer-coarse:min-h-11 pointer-coarse:px-2",
                     c.path === folder.path && "font-medium text-foreground",
                     c.path !== folder.path && "text-muted-foreground",
                   )}

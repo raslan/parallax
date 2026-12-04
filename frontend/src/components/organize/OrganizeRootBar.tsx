@@ -83,21 +83,33 @@ export function OrganizeRootBar({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Below `sm`: the tickbox on a line of its own, the two buttons sharing the next. */}
+        <div className="flex items-center gap-2 max-sm:basis-full max-sm:flex-wrap">
           <Tip label="Hide every folder and file name and thumbnail, handy for demos">
-            <label className="flex cursor-pointer items-center gap-2 pr-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+            <label className="flex cursor-pointer items-center gap-2 pr-1 text-xs text-muted-foreground transition-colors hover:text-foreground max-sm:basis-full pointer-coarse:min-h-11">
               <Checkbox checked={redact} onCheckedChange={(v) => onRedact(v === true)} />
               Redact names
             </label>
           </Tip>
           <Tip label="Re-read the folder from disk">
-            <Button size="sm" variant="outline" disabled={running} onClick={onRescan}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="max-sm:flex-1 pointer-coarse:h-11"
+              disabled={running}
+              onClick={onRescan}
+            >
               <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", running && "animate-spin")} />
               Rescan
             </Button>
           </Tip>
           <Tip label="Pick a different folder to organize">
-            <Button size="sm" variant="outline" onClick={onChangeFolder}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="max-sm:flex-1 pointer-coarse:h-11"
+              onClick={onChangeFolder}
+            >
               <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
               Change folder
             </Button>

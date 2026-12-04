@@ -71,11 +71,23 @@ export function OrganizeFilterCard({
         <SmartSelect options={smartOptions} />
         <div className="flex items-center gap-1">
           <Tip label="Select the shown files that are not selected, and deselect the rest">
-            <Button variant="outline" size="sm" disabled={visibleCount === 0} onClick={onInvert}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="pointer-coarse:h-11"
+              disabled={visibleCount === 0}
+              onClick={onInvert}
+            >
               Invert
             </Button>
           </Tip>
-          <Button variant="ghost" size="sm" disabled={!hasSelection} onClick={onClear}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="pointer-coarse:h-11"
+            disabled={!hasSelection}
+            onClick={onClear}
+          >
             Clear
           </Button>
         </div>
