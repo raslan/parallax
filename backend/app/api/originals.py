@@ -67,17 +67,7 @@ def restore_original(body: OriginalPathRequest, db: Session = Depends(get_db)):
 
 @router.post("/restore-batch", status_code=200)
 def restore_originals_batch(body: BulkOriginalPathsRequest, db: Session = Depends(get_db)):
-    restored = 0
-    failed: list[dict] = []
-    for path in body.paths:
-        try:
-            originals_common.restore_one(VIDEO_ORIGINALS, db, path)
-            restored += 1
-        except HTTPException as e:
-            failed.append({"path": path, "error": e.detail})
-        except Exception as e:
-            failed.append({"path": path, "error": str(e)})
-    return {"restored": restored, "failed": failed}
+    return originals_common.restore_batch(VIDEO_ORIGINALS, db, body.paths)
 
 
 @router.delete("/library/{library_id}", status_code=204)
