@@ -161,23 +161,29 @@ describe("Images page: quarantine and Live Photo clips", () => {
     expect(screen.getByText(/1 selected/i)).toBeDefined();
   });
 
-  it("does not ask when nothing selected is a Live Photo", async () => {
+  async function asksWithoutAClipNote() {
+    expect(await screen.findByText("Quarantine 1 image (10.0 B)?")).toBeDefined();
+    expect(imageApi.quarantineBulk).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /^Quarantine$/, hidden: false }));
+    await waitFor(() => expect(imageApi.quarantineBulk).toHaveBeenCalledWith([1]));
+  }
+
+  it("asks without a clip note when nothing selected is a Live Photo", async () => {
     lookup({ 2: { shared: false } });
     await selectCatAndQuarantine();
-    await waitFor(() => expect(imageApi.quarantineBulk).toHaveBeenCalledWith([1]));
-    expect(screen.queryByText(/Live Photo/)).toBeNull();
+    await asksWithoutAClipNote();
   });
 
-  it("does not ask for a shared clip", async () => {
+  it("leaves a shared clip out of the ask", async () => {
     lookup({ 1: { shared: true } });
     await selectCatAndQuarantine();
-    await waitFor(() => expect(imageApi.quarantineBulk).toHaveBeenCalledWith([1]));
+    await asksWithoutAClipNote();
   });
 
-  it("does not ask while the lookup is not ready", async () => {
+  it("names no clip while the lookup is not ready", async () => {
     lookup({}, false);
     await selectCatAndQuarantine();
-    await waitFor(() => expect(imageApi.quarantineBulk).toHaveBeenCalledWith([1]));
+    await asksWithoutAClipNote();
   });
 
   it("a tile's own Quarantine asks the same way", async () => {
@@ -191,10 +197,13 @@ describe("Images page: quarantine and Live Photo clips", () => {
     await waitFor(() => expect(imageApi.quarantineImage).toHaveBeenCalledWith(1));
   });
 
-  it("a tile's own Quarantine does not ask for a photo without a clip", async () => {
+  it("a tile's own Quarantine asks for a photo without a clip too", async () => {
     wrap(<Images />);
     await screen.findByText("cat.jpg");
     fireEvent.click(screen.getAllByRole("button", { name: "Quarantine" })[0]!);
+    expect(await screen.findByText("Quarantine 1 image (10.0 B)?")).toBeDefined();
+    expect(imageApi.quarantineImage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /^Quarantine$/, hidden: false }));
     await waitFor(() => expect(imageApi.quarantineImage).toHaveBeenCalledWith(1));
   });
 });

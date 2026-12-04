@@ -18,6 +18,9 @@ import { contentReviewFields } from "@/lib/contentReviewFields";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PageTitle } from "@/components/PageTitle";
 import { SelectAllNone } from "@/components/SelectAllNone";
+import { useConfirm } from "@/hooks/useConfirm";
+import { sumSizeOf } from "@/lib/format";
+import { quarantineAsk } from "@/lib/quarantineAsk";
 
 const detectionName = (label: string) => label.replace(/_/g, " ").toLowerCase();
 
@@ -107,6 +110,7 @@ export function ContentReview() {
     setOrder,
   } = useSelection();
   const [quarantining, setQuarantining] = useState(false);
+  const confirm = useConfirm();
   const hoverless = useMediaQuery("(hover: none)");
   const [viewingImg, setViewingImg] = useState<ImageFile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -176,6 +180,8 @@ export function ContentReview() {
 
   async function quarantineSelected() {
     if (!selectedIds.size) return;
+    const bytes = sumSizeOf(allImages ?? [], selectedIds);
+    if (!(await confirm(quarantineAsk(selectedIds.size, bytes)))) return;
     setQuarantining(true);
     setError(null);
     try {

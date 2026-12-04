@@ -15,6 +15,7 @@ import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { useConfirm } from "@/hooks/useConfirm";
 import { liveClipAsk } from "@/lib/liveClips";
+import { quarantineAsk } from "@/lib/quarantineAsk";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
@@ -170,21 +171,15 @@ export function Images() {
   // the search box never changes the lookup (no refetch, no badge flicker).
   const { clips: liveClips, ready: liveReady } = useLiveClips(images.map((i) => i.id));
 
-  // Quarantine moves a Live Photo's clip with it, so say so first.
-  async function confirmClips(ids: number[]): Promise<boolean> {
-    const note = liveClipAsk(ids, liveClips, liveReady);
-    if (!note) return true;
-    return confirm({
-      title: "Quarantine with their clips?",
-      description: `${note} You can restore both from Quarantined.`,
-      confirmText: "Quarantine",
-      destructive: false,
-    });
+  // Quarantine moves a Live Photo's clip with it, so the ask says so.
+  function confirmQuarantine(ids: ReadonlySet<number>): Promise<boolean> {
+    const note = liveClipAsk([...ids], liveClips, liveReady);
+    return confirm(quarantineAsk(ids.size, sumSizeOf(images, ids), note));
   }
 
   async function quarantineSelected() {
     if (!selectedIds.size) return;
-    if (!(await confirmClips([...selectedIds]))) return;
+    if (!(await confirmQuarantine(selectedIds))) return;
     setQuarantining(true);
     try {
       await imageApi.quarantineBulk([...selectedIds]);
@@ -197,7 +192,7 @@ export function Images() {
   }
 
   async function quarantineOne(id: number) {
-    if (!(await confirmClips([id]))) return;
+    if (!(await confirmQuarantine(new Set([id])))) return;
     await imageApi.quarantineImage(id).catch(() => {});
     reload();
   }

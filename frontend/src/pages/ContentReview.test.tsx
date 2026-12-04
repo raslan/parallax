@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const images = vi.hoisted(() =>
@@ -25,12 +25,15 @@ vi.mock("@/lib/api", async (importOriginal) => {
     imageApi: {
       ...actual.imageApi,
       listImages: vi.fn().mockResolvedValue({ items: images, total: 2 }),
+      quarantineBulk: vi.fn().mockResolvedValue({}),
     },
   };
 });
 
 import { MemoryRouter } from "react-router";
 import { ContentReview } from "./ContentReview";
+import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { imageApi } from "@/lib/api";
 
 afterEach(cleanup);
 
@@ -38,12 +41,26 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
-        <ContentReview />
-      </MemoryRouter>
+      <ConfirmProvider>
+        <MemoryRouter>
+          <ContentReview />
+        </MemoryRouter>
+      </ConfirmProvider>
     </QueryClientProvider>,
   );
 }
+
+describe("ContentReview quarantine", () => {
+  it("quarantines only after a confirm", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quarantine 2" }));
+    expect(await screen.findByText("Quarantine 2 images (20.0 B)?")).toBeTruthy();
+    expect(imageApi.quarantineBulk).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Quarantine" }));
+    await waitFor(() => expect(imageApi.quarantineBulk).toHaveBeenCalledWith([1, 2]));
+  });
+});
 
 describe("ContentReview selection", () => {
   it("selects all and none with the toolbar's links, quarantine shown only with a selection", async () => {

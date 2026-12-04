@@ -14,13 +14,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { WorkingState } from "@/components/WorkingState";
 import { Slider } from "@/components/ui/slider";
-import { formatSize, describeSelection, sumSizeOf } from "@/lib/format";
+import { formatSize, sumSizeOf } from "@/lib/format";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
 import { LIVE_QUIET_MS, ignoreLiveStream } from "@/lib/duplicateCriteria";
 import { keeperFirst, pickImageKeep } from "@/lib/pickKeep";
 import { useConfirm } from "@/hooks/useConfirm";
+import { quarantineAsk } from "@/lib/quarantineAsk";
 import { PageTitle } from "@/components/PageTitle";
 
 function ImageCard({
@@ -243,15 +244,8 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
 
   const handleQuarantine = async () => {
     if (!deleteIds.size) return;
-    if (
-      !(await confirm({
-        title: "Quarantine images?",
-        description: `Quarantine ${describeSelection(deleteIds.size, "image", sumSizeOf([...allImages.values()], deleteIds))}?`,
-        confirmText: "Quarantine",
-        destructive: true,
-      }))
-    )
-      return;
+    const bytes = sumSizeOf([...allImages.values()], deleteIds);
+    if (!(await confirm(quarantineAsk(deleteIds.size, bytes)))) return;
     setQuarantining(true);
     try {
       await imageApi.quarantineBulk([...deleteIds]);
