@@ -179,7 +179,7 @@ export function TagReview({ edits, redact }: { edits: TagEdits; redact: boolean 
         })}
       </ul>
 
-      <StickySheetFooter className="space-y-2">
+      <StickySheetFooter className="mt-0 space-y-2">
         {review.neededBytes > 0 && (
           <p className="text-xs text-muted-foreground">
             The biggest rewrite needs about {formatSize(review.neededBytes)} of free space

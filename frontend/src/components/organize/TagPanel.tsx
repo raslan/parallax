@@ -228,7 +228,7 @@ export function TagPanel({
         )}
 
         {!reviewing && !redact && edits.stagedCount > 0 && (
-          <StickySheetFooter>
+          <StickySheetFooter className="mt-0">
             <Button className="w-full pointer-coarse:h-11" onClick={() => void edits.openReview()}>
               Review changes ({edits.stagedCount} {edits.stagedCount === 1 ? "file" : "files"})
             </Button>
