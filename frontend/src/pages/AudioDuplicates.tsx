@@ -105,7 +105,7 @@ function GroupCard({
   const checkedCount = group.files.filter((f) => deleteIds.has(f.id)).length;
   return (
     <Card>
-      <CardHeader className="pb-2">
+      <CardHeader className="pb-2 max-sm:px-3">
         <CardTitle className="text-sm font-normal text-muted-foreground">
           {group.files.length} copies · {formatSize(group.files[0]!.size)}
           {checkedCount > 0 && (
@@ -113,7 +113,7 @@ function GroupCard({
           )}
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="max-sm:px-3">
         <div className="flex flex-col gap-2">
           {group.files.map((f) => {
             const isSuggested = f.id === group.keep_id && !deleteIds.has(f.id);
@@ -307,7 +307,8 @@ export function AudioDuplicates() {
 
   return (
     <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
-      <div className="flex items-start justify-between gap-4 shrink-0">
+      {/* On a phone the button takes its own line, so the text keeps the width. */}
+      <div className="flex items-start justify-between gap-4 shrink-0 max-sm:flex-wrap">
         <div>
           <PageTitle>Duplicates</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
@@ -315,7 +316,7 @@ export function AudioDuplicates() {
             tracks share audio, which the Shared audio criterion needs.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:*:flex-1 pointer-coarse:*:h-11">
           <Button onClick={handleFindDuplicates} disabled={extracting || !selectedId}>
             {extracting ? (
               <>
@@ -355,21 +356,29 @@ export function AudioDuplicates() {
       )}
 
       {showStaleBanner && groups.length > 0 && (
-        <div className="shrink-0 flex items-center justify-between rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
+        <div className="shrink-0 flex items-center justify-between gap-x-3 gap-y-2 max-sm:flex-wrap rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
           <span className="text-amber-400">
             {resultsStale || criteriaOutgrewExtraction
               ? `Results may be incomplete — ${resultsStale ? "files changed" : "criteria now reach further than the last run"}.`
               : "Shared audio was measured with different Sounds alike / Shared for at least settings than the ones set now."}
           </span>
-          <Button size="sm" variant="outline" onClick={handleFindDuplicates} disabled={extracting}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleFindDuplicates}
+            disabled={extracting}
+            className="ml-auto shrink-0 pointer-coarse:h-11"
+          >
             Find duplicates
           </Button>
         </div>
       )}
 
       {groups.length > 0 && (
-        <div className="shrink-0 flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3">
-          <p className="text-sm">
+        // On a phone the counts take the card's width and the button sits under them, at its own
+        // size on the right.
+        <div className="shrink-0 flex items-center justify-between gap-3 max-sm:flex-wrap rounded-lg border border-border bg-card px-4 py-3">
+          <p className="text-sm max-sm:w-full">
             <span className="font-semibold tabular-nums font-mono">{groups.length}</span> duplicate
             group{groups.length !== 1 ? "s" : ""} found
             {clustering && (
@@ -390,6 +399,7 @@ export function AudioDuplicates() {
             size="sm"
             onClick={handleDelete}
             disabled={deleting || deleteIds.size === 0}
+            className="ml-auto shrink-0 pointer-coarse:h-11"
           >
             {deleting ? (
               <>

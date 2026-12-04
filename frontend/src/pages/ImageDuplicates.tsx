@@ -39,7 +39,7 @@ function ImageCard({
   return (
     <div
       onClick={onView}
-      className={`relative cursor-pointer rounded-md overflow-hidden border flex-1 min-w-[140px] max-w-[220px] aspect-square transition-all ${
+      className={`relative cursor-pointer rounded-md overflow-hidden border flex-1 min-w-[140px] max-w-[220px] max-md:max-w-none aspect-square transition-all ${
         isChecked
           ? "border-destructive/50 ring-1 ring-destructive/40"
           : "border-border hover:border-muted-foreground/50"
@@ -109,7 +109,8 @@ function ClusterCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="px-4 pb-4">
-        <div className="flex flex-wrap gap-3">
+        {/* A grid on a phone, so a copy alone on the last line is no larger than the others. */}
+        <div className="flex flex-wrap gap-3 max-md:grid max-md:grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
           {images.map((img) => (
             <ImageCard
               key={img.id}
@@ -264,7 +265,8 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
 
   return (
     <div className="p-4 md:p-8 space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      {/* On a phone the button takes its own line, so the text keeps the width. */}
+      <div className="flex items-start justify-between gap-4 max-sm:flex-wrap">
         <div>
           <PageTitle>Image Duplicates</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
@@ -276,7 +278,8 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
             variant="destructive"
             disabled={deleteIds.size === 0 || quarantining}
             onClick={handleQuarantine}
-            className="shrink-0"
+            // Not stretched on a phone: a destructive button gets no wider a target than it needs.
+            className="ml-auto shrink-0 pointer-coarse:h-11"
           >
             <FolderX className="h-4 w-4 mr-2" />
             {quarantining ? "Quarantining…" : `Quarantine ${deleteIds.size} Selected`}
@@ -288,7 +291,7 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
       <Card>
         <CardContent className="px-4 py-4">
           <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-sm:w-full">
               <span className="text-xs text-muted-foreground whitespace-nowrap">
                 Min similarity
               </span>
@@ -300,11 +303,16 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
                 onValueChange={([v]) =>
                   setThreshold(Math.round((1 - (v ?? similarityPct) / 100) * 64))
                 }
-                className="w-32"
+                className="touch-target w-32 max-sm:flex-1"
               />
               <span className="text-xs font-mono tabular-nums w-8">{similarityPct}%</span>
             </div>
-            <Button size="sm" onClick={handleFind} disabled={loading || extracting}>
+            <Button
+              size="sm"
+              onClick={handleFind}
+              disabled={loading || extracting}
+              className="max-sm:w-full pointer-coarse:h-11"
+            >
               {extracting ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -344,11 +352,16 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
       )}
 
       {clusters.length > 0 && resultsStale && (
-        <div className="flex items-center justify-between rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
+        <div className="flex items-center justify-between gap-x-3 gap-y-2 max-sm:flex-wrap rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
           <span className="text-amber-400">
             Images changed since this scan ran — results may be out of date.
           </span>
-          <Button size="sm" variant="outline" onClick={handleFind}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleFind}
+            className="ml-auto shrink-0 pointer-coarse:h-11"
+          >
             Refresh
           </Button>
         </div>
