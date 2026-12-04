@@ -401,17 +401,26 @@ function ExpandedClause<T>({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
+  // A press that starts outside folds the editor, but only once the click has landed: folding on
+  // the press moves everything below the editor out from under the pointer or finger.
+  const pressedOutside = useRef(false);
+
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
+    function handlePress(e: PointerEvent) {
       const target = e.target as Element | null;
       // The operator <Select>'s dropdown renders in a portal on document.body,
       // outside `ref`. Without this guard, clicking an option (e.g. "doesn't
       // contain") counts as an outside click and collapses the editor before
       // Radix can fire onValueChange, so the operator never changes.
-      if (target?.closest?.("[data-radix-popper-content-wrapper]")) return;
-      if (ref.current && !ref.current.contains(target as Node)) {
-        onCollapse();
-      }
+      pressedOutside.current =
+        !target?.closest?.("[data-radix-popper-content-wrapper]") &&
+        !!ref.current &&
+        !ref.current.contains(target as Node);
+    }
+
+    function handleClick() {
+      if (pressedOutside.current) onCollapse();
+      pressedOutside.current = false;
     }
 
     function handleKeyDown(e: KeyboardEvent) {
@@ -420,11 +429,14 @@ function ExpandedClause<T>({
       }
     }
 
-    document.addEventListener("mousedown", handleClickOutside);
+    // Capture, so a control that stops its click still folds the editor.
+    document.addEventListener("pointerdown", handlePress, true);
+    document.addEventListener("click", handleClick, true);
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("pointerdown", handlePress, true);
+      document.removeEventListener("click", handleClick, true);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [onCollapse]);
