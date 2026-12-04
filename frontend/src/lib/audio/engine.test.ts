@@ -104,6 +104,21 @@ describe("AudioEngine", () => {
     expect(fake.paused).toBe(false);
   });
 
+  it("takes a length the browser corrects later, without playing", () => {
+    const { fake, engine } = setup();
+    const seen: number[] = [];
+    const onDuration = vi.fn();
+    engine.registerSink((_position, duration) => seen.push(duration));
+    engine.on("duration", onDuration);
+    engine.load("a", false);
+    fake.duration = 313;
+    fake.fire("loadedmetadata");
+    fake.duration = 900;
+    fake.fire("durationchange");
+    expect(seen.at(-1)).toBe(900);
+    expect(onDuration).toHaveBeenCalledTimes(2);
+  });
+
   it("advances to the next entry on ended while one remains", () => {
     const { fake, engine } = setup();
     engine.setQueue(["a", "b", "c"], 0, true);

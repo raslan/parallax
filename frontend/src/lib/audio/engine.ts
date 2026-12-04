@@ -68,10 +68,14 @@ export class AudioEngine {
       // Never auto-advance because of where a drag happened to land.
       if (this.scrubResume === null) this.onEnded();
     });
-    this.listen("loadedmetadata", () => {
-      this.pushSinks(); // duration is known now, even if nothing is playing
+    // Duration is known now, even if nothing is playing; a browser may also correct it later
+    // (a paused or hidden page has no frame loop to notice).
+    const onDuration = () => {
+      this.pushSinks();
       this.emit("duration");
-    });
+    };
+    this.listen("loadedmetadata", onDuration);
+    this.listen("durationchange", onDuration);
     this.listen("seeked", () => this.emit("seeked"));
     // One listener for the element's lifetime. A newer load() cancels the older
     // load's pending events, so an error here always belongs to `currentPath`.
