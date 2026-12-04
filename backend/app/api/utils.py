@@ -25,7 +25,10 @@ def player_file_response(
     copy = playback_copy.playback_copy(path)
     if copy is None:
         return FileResponse(path, media_type=media_type, headers=headers)
-    return FileResponse(copy.path, media_type=copy.media_type, headers={**headers, **copy.headers})
+    # `stat_result`, not headers of our own: it is also what an If-Range is compared with.
+    return FileResponse(
+        copy.path, media_type=copy.media_type, headers=headers, stat_result=copy.stat
+    )
 
 
 def active_job_exists(db: Session, library_id: int, job_type: str) -> bool:

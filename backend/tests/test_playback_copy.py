@@ -182,7 +182,10 @@ def test_only_the_last_few_files_played_are_kept(library, store, monkeypatch):
     assert not os.path.exists(first_a.path)
     again = playback_copy.playback_copy(a)  # evicted: the same bytes, the same validators
     assert open(again.path, "rb").read() == bytes_a
-    assert again.headers == first_a.headers
+    assert (again.stat.st_mtime, again.stat.st_size) == (
+        first_a.stat.st_mtime,
+        first_a.stat.st_size,
+    )
 
 
 # ── the routes ────────────────────────────────────────────────────────────────

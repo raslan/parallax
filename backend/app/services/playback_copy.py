@@ -18,7 +18,6 @@ import shutil
 import sys
 import threading
 from dataclasses import dataclass
-from email.utils import formatdate
 
 from app.config import DATA_DIR
 from app.services import audio_scanner, media_serve_common
@@ -55,8 +54,9 @@ _M4A = _Form(
 class PlaybackCopy:
     path: str
     media_type: str
-    # Validators taken from the source, so a copy made again answers a resumed request the same.
-    headers: dict[str, str]
+    # The copy's size under the source's mtime: what the response's validators are made from, so
+    # a copy made again answers a resumed request the same.
+    stat: os.stat_result
 
 
 class _Unreadable(Exception):
@@ -123,11 +123,9 @@ def playback_copy(src: str) -> PlaybackCopy | None:
             if path is None:
                 return None
             if os.path.exists(path):
-                headers = {
-                    "ETag": f'"{key}"',
-                    "Last-Modified": formatdate(st.st_mtime, usegmt=True),
-                }
-                return PlaybackCopy(path, form.media_type, headers)
+                made = os.stat(path)
+                dated = os.stat_result((*made[:8], st.st_mtime, made[9]))
+                return PlaybackCopy(path, form.media_type, dated)
     except OSError:
         pass
     return None
