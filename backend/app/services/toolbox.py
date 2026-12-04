@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from app.database import SessionLocal
 from app.models.job import Job, JobStatus
-from app.services import file_props
+from app.services import file_props, media_length
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -104,7 +104,8 @@ def _build_toolbox_cmd(
     else:
         cmd += ["-map", "0:v:0", "-map", "0:a?", "-map", "0:s?", "-map_chapters", "0"]
 
-    if trim_start > 0 or trim_end > 0:
+    # Only a trim from the end limits the length: with none, ffmpeg copies to the real end.
+    if trim_end > 0:
         # In copy mode, ffmpeg's `-ss` seek actually lands on `copy_seek_start`
         # (the nearest preceding keyframe), not on `trim_start` — so the clip
         # length must be measured from there or the requested tail gets clipped.
@@ -302,11 +303,16 @@ def _toolbox_fix_one(
 
     trim_start = settings.get("trim_start") or 0
     trim_end = settings.get("trim_end") or 0
+    trimming = trim_start > 0 or trim_end > 0
 
-    if (trim_start > 0 or trim_end > 0) and (
-        duration <= 0 or duration - trim_start - trim_end < 1.0
-    ):
-        return False, "Could not determine file duration or trim exceeds duration", None, False
+    if trimming:
+        # The header's length (above, for progress) can be wrong; a cut is sized from the packets.
+        measured = media_length.packet_length(src, video=True, job_id=job_id)
+        if should_cancel(job_id):
+            return False, "Cancelled", None, False
+        if measured is None or measured - trim_start - trim_end < 1.0:
+            return False, "Could not determine file duration or trim exceeds duration", None, False
+        duration = measured
 
     force_video_reencode = False
     nearest_kf: float | None = None
@@ -547,6 +553,23 @@ def _toolbox_fix_one(
         else:
             _cleanup(err_path)
             _free_gpu()
+
+        if trimming:
+            # Stream copy keeps from the keyframe before; a delayed audio track, with no cut at
+            # the end, makes the file longer by its delay.
+            extra = _TRIM_KEYFRAME_TOLERANCE if trim_start > 0 else 0.0
+            if trim_end <= 0:
+                extra += max(0.0, (settings.get("sync_offset_ms") or 0) / 1000)
+            written = media_length.packet_length(tmp, video=True, job_id=job_id)
+            if should_cancel(job_id):
+                _cleanup(tmp)
+                return False, "Cancelled", None, False
+            problem = media_length.trim_mismatch(
+                duration, written, trim_start, trim_end, extra=extra
+            )
+            if problem:
+                _cleanup(tmp)
+                return False, problem, None, False
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         if keep_original:

@@ -22,7 +22,7 @@ from app.database import SessionLocal
 from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus
 from app.models.settings import get_setting
-from app.services import audio_scanner, file_props
+from app.services import audio_scanner, file_props, media_length
 from app.services.audio_compressor import _has_encoder
 from app.services.common import (
     arm_cancel,
@@ -133,9 +133,9 @@ def _build_audio_toolbox_cmd(
         cmd += ["-ss", str(trim_start)]
     cmd += ["-i", src]
 
-    if trim_start > 0 or trim_end > 0:
-        clip_len = duration - trim_start - trim_end
-        cmd += ["-t", str(clip_len)]
+    # Only a trim from the end limits the length: with none, ffmpeg copies to the real end.
+    if trim_end > 0:
+        cmd += ["-t", str(duration - trim_start - trim_end)]
 
     cmd += ["-map", "0:a:0", "-map_metadata", "0", "-map_metadata:s:a", "0", "-map_chapters", "0"]
 
@@ -248,6 +248,16 @@ def _toolbox_fix_one(
     normalize = bool(settings.get("normalize"))
     trim_start = float(settings.get("trim_start") or 0.0)
     trim_end = float(settings.get("trim_end") or 0.0)
+    trimming = trim_start > 0 or trim_end > 0
+    if trimming:
+        # The catalogue's length can be a header guess; a cut is only ever sized from the packets.
+        duration = media_length.packet_length(src, job_id=job_id)
+        if should_cancel(job_id):
+            return False, "Cancelled"
+        if duration is None:
+            return False, "Could not read the file's length, so nothing was trimmed"
+        if duration - trim_start - trim_end <= 0:
+            return False, f"The trim is longer than the file ({duration:.0f} s)"
 
     encoder, bitrate_arg = _encoder_for_source(codec_name, bitrate_bps)
     measured = _measure_loudnorm(src, job_id) if normalize else None
@@ -301,6 +311,16 @@ def _toolbox_fix_one(
             _safe_remove(err_path)
             return False, stderr_text or f"ffmpeg exit {proc.returncode}"
         _safe_remove(err_path)
+
+        if trimming:
+            written = media_length.packet_length(tmp, job_id=job_id)
+            if should_cancel(job_id):
+                _safe_remove(tmp)
+                return False, "Cancelled"
+            problem = media_length.trim_mismatch(duration, written, trim_start, trim_end)
+            if problem:
+                _safe_remove(tmp)
+                return False, problem
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         if keep_original:
