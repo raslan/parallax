@@ -1586,6 +1586,7 @@
       "get": {
         "tags": ["audio-files"],
         "summary": "Stream Audio File",
+        "description": "The file's audio for the player, with Range support. Ogg Opus is sent as an M4A copy of\nthe same audio, not re-encoded, so that seeking works in every browser.",
         "operationId": "stream_audio_file_api_audio_files__file_id__stream_get",
         "parameters": [
           {
@@ -2539,6 +2540,7 @@
       "get": {
         "tags": ["organize"],
         "summary": "Read File",
+        "description": "A photo, video or audio file in the Organize folder, with Range support. HEIC and HEIF\nphotos are sent as a JPEG copy. Ogg Opus is sent as an M4A copy of the same audio, not\nre-encoded, so that seeking works in every browser.",
         "operationId": "read_file_api_organize_file_get",
         "parameters": [
           {
@@ -3411,7 +3413,7 @@
       "get": {
         "tags": ["observatory"],
         "summary": "A file's bytes",
-        "description": "Serves a photo, video or audio file Observatory has listed, with Range support so a\nplayer can seek. Only listed media is served; anything else is refused. HEIC and HEIF\nphotos are sent as a JPEG copy, which browsers can show. Audio a browser cannot play (WMA,\nAIFF and the like) is sent as an MP3 copy, made on the first request.",
+        "description": "Serves a photo, video or audio file Observatory has listed, with Range support so a\nplayer can seek. Only listed media is served; anything else is refused. HEIC and HEIF\nphotos are sent as a JPEG copy, which browsers can show. Audio a browser cannot play (WMA,\nAIFF and the like) is sent as an MP3 copy, made on the first request. Ogg Opus is sent as\nan M4A copy of the same audio, not re-encoded, so that seeking works in every browser.",
         "operationId": "read_file_api_observatory_file_get",
         "parameters": [
           {
@@ -8244,6 +8246,7 @@
       "get": {
         "tags": ["downloads"],
         "summary": "Stream File",
+        "description": "A downloaded file for the player, with Range support. Ogg Opus is sent as an M4A copy of\nthe same audio, not re-encoded, so that seeking works in every browser.",
         "operationId": "stream_file_api_downloads__download_id__stream_get",
         "parameters": [
           {

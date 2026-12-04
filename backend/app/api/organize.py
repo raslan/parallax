@@ -4,10 +4,10 @@ import os
 import shutil
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.api.utils import heif_jpeg_response
+from app.api.utils import heif_jpeg_response, player_file_response
 from app.database import get_db
 from app.models.settings import get_setting, set_setting
 from app.schemas import (
@@ -259,14 +259,16 @@ def read_thumbnail(path: str, db: Session = Depends(get_db)):
 
 @router.get("/file")
 def read_file(path: str, db: Session = Depends(get_db)):
+    """A photo, video or audio file in the Organize folder, with Range support. HEIC and HEIF
+    photos are sent as a JPEG copy. Ogg Opus is sent as an M4A copy of the same audio, not
+    re-encoded, so that seeking works in every browser."""
     real = _servable(db, path)
     if kind_of(real) == "other":  # media only: never serve e.g. HTML same-origin
         raise HTTPException(415, "Not a media file")
     headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
     if is_heif(real):  # browsers cannot show HEIC/HEIF: send a JPEG copy, as the image viewer does
         return heif_jpeg_response(real, headers)
-    # FileResponse handles Range (206) for video/audio seeking.
-    return FileResponse(real, headers=headers)
+    return player_file_response(real, headers)  # Range (206) for video/audio seeking
 
 
 @router.get("/audio")

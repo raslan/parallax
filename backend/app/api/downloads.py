@@ -4,10 +4,11 @@ import os
 import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.api.utils import player_file_response
 from app.database import SessionLocal, get_db
 from app.models.download import Download, DownloadStatus
 from app.models.settings import get_setting
@@ -394,12 +395,16 @@ async def thumbnail(download_id: int):
 
 @router.get("/{download_id}/stream")
 def stream_file(download_id: int, db: Session = Depends(get_db)):
+    """A downloaded file for the player, with Range support. Ogg Opus is sent as an M4A copy of
+    the same audio, not re-encoded, so that seeking works in every browser."""
     download = db.get(Download, download_id)
     if not download:
         raise HTTPException(404, "Download not found")
-    if not download.output_path or not os.path.isfile(download.output_path):
+    path = download.output_path
+    db.close()  # making a copy takes a moment: hold no session over it
+    if not path or not os.path.isfile(path):
         raise HTTPException(404, "File not found on disk")
-    return FileResponse(download.output_path)
+    return player_file_response(path, {})
 
 
 @router.delete("/{download_id}", status_code=204)

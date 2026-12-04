@@ -323,6 +323,9 @@ async def lifespan(app: FastAPI):
     from app.services.subtitle_downloads import sweep as sweep_downloads
 
     sweep_downloads()  # nor do the cached raw downloads
+    from app.services import playback_copy
+
+    playback_copy.clear()  # nor copies made for the player
     detect_encoder()
     # Load saved concurrency setting before starting the worker
     from app.database import SessionLocal

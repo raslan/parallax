@@ -2,12 +2,13 @@ import asyncio
 import os
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.api.utils import player_file_response
 from app.database import SessionLocal, get_db
 from app.models.audio_file import AudioFile
 from app.schemas import AudioFileRead
@@ -87,10 +88,14 @@ def list_audio_files(
 
 @router.get("/{file_id}/stream")
 def stream_audio_file(file_id: int, db: Session = Depends(get_db)):
+    """The file's audio for the player, with Range support. Ogg Opus is sent as an M4A copy of
+    the same audio, not re-encoded, so that seeking works in every browser."""
     f = db.get(AudioFile, file_id)
-    if not f or not os.path.isfile(f.path):
+    path = f.path if f else None
+    db.close()  # making a copy takes a moment: hold no session over it
+    if path is None or not os.path.isfile(path):
         raise HTTPException(404, "File not found")
-    return FileResponse(f.path, headers={"Cache-Control": "no-store"})
+    return player_file_response(path, {"Cache-Control": "no-store"})
 
 
 class AudioFileDeleteRequest(BaseModel):

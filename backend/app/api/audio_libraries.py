@@ -15,6 +15,7 @@ from app.schemas import (
     AudioLibraryRead,
     AudioLibraryUpdate,
 )
+from app.services import playback_copy
 from app.services.common import library_overlap, request_cancel
 
 router = APIRouter(prefix="/audio-libraries", tags=["audio-libraries"])
@@ -183,6 +184,7 @@ def delete_audio_library(
     if lingering:
         db.query(AudioFile).filter(AudioFile.library_id == library_id).delete()
         db.commit()
+    playback_copy.clear()  # no copy of a removed library's audio stays behind
 
     if delete_leftovers:
         import shutil
