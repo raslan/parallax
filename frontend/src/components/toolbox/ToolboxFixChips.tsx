@@ -205,7 +205,11 @@ export function ToolboxFixChips({
                   )}
                 </button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-88 p-3">
+              <PopoverContent
+                align="start"
+                collisionPadding={16}
+                className="w-88 max-w-[calc(100vw-2rem)] p-3"
+              >
                 <p className="mb-3 text-sm font-semibold">{FIX_LABEL[key]}</p>
                 <FixEditor fixKey={key} values={values} onChange={onChange} />
               </PopoverContent>
