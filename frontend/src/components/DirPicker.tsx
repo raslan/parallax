@@ -70,7 +70,8 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
       </div>
 
       <div className="border border-border rounded-md overflow-hidden">
-        <div className="max-h-48 overflow-y-auto">
+        {/* Off desktop the list takes what the screen has left after the rest of its dialog. */}
+        <div className="max-h-48 overflow-y-auto max-md:max-h-[max(12rem,calc(var(--dialog-max-h)-20rem))]">
           {loading && (
             <div className="flex justify-center py-6">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -89,7 +90,9 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
                 className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors text-left pointer-coarse:min-h-11"
               >
                 <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate">{d}</span>
+                <span className="min-w-0 truncate" title={d}>
+                  {d}
+                </span>
                 <ChevronRight className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
               </button>
             ))}
@@ -107,7 +110,7 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
               handleManualGo();
             }
           }}
-          className="text-sm font-mono"
+          className="text-sm font-mono pointer-coarse:h-11"
         />
         <Button
           type="button"
