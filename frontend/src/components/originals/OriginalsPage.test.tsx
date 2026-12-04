@@ -127,13 +127,14 @@ describe("OriginalsPage restore", () => {
     ).toBeTruthy();
   });
 
-  it("shows the server's message when a restore fails", async () => {
-    renderPage({
+  it("shows the server's message when a restore fails, and lists again", async () => {
+    const kind = renderPage({
       restore: vi.fn().mockRejectedValue(new Error('409: {"detail":"Nothing was changed"}')),
     });
     await askToRestoreOne();
     await confirmWith("Restore");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nothing was changed"));
+    await waitFor(() => expect(kind.list).toHaveBeenCalledTimes(2));
   });
 
   it("lists what Restore all could not restore", async () => {
@@ -152,13 +153,14 @@ describe("OriginalsPage restore", () => {
     );
   });
 
-  it("shows the server's message when Restore all fails outright", async () => {
-    renderPage({
+  it("shows the server's message when Restore all fails outright, and lists again", async () => {
+    const kind = renderPage({
       restoreBatch: vi.fn().mockRejectedValue(new Error('500: {"detail":"Disk fault"}')),
     });
     await askToRestoreAll();
     await confirmWith("Restore all");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Disk fault"));
+    await waitFor(() => expect(kind.list).toHaveBeenCalledTimes(2));
   });
 
   it("stays quiet when everything is restored", async () => {

@@ -131,10 +131,11 @@ function LibraryGroup({
     setPathBusy(path, true);
     try {
       await kind.deleteFile(path);
-      onRefresh();
     } catch (e) {
       toast.error(errorDetail(e, "Could not delete the original"));
     } finally {
+      // A failure can mean the list is out of date, so list again either way.
+      onRefresh();
       setPathBusy(path, false);
     }
   };
@@ -152,10 +153,10 @@ function LibraryGroup({
     setPathBusy(path, true);
     try {
       await kind.restore(path);
-      onRefresh();
     } catch (e) {
       toast.error(errorDetail(e, "Could not restore the original"));
     } finally {
+      onRefresh();
       setPathBusy(path, false);
     }
   };
@@ -172,7 +173,6 @@ function LibraryGroup({
     setRestoringAll(true);
     try {
       const { failed } = await kind.restoreBatch(entries.map((e) => e.path));
-      onRefresh();
       if (failed.length > 0) {
         const were = failed.length === 1 ? "was" : "were";
         toastFailureList(
@@ -184,6 +184,8 @@ function LibraryGroup({
     } catch (e) {
       toast.error(errorDetail(e, "Could not restore the originals"));
     } finally {
+      // Some may have been restored before a failure.
+      onRefresh();
       setRestoringAll(false);
     }
   };
