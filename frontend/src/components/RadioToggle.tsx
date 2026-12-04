@@ -50,8 +50,13 @@ export function RadioToggle<T extends string>({
                 active ? "border-primary bg-primary" : "border-muted-foreground/40",
               )}
             />
-            <span className="font-medium">{opt.label}</span>
-            {opt.detail && <span className="text-2xs text-muted-foreground/60">{opt.detail}</span>}
+            {/* A long detail goes under the label where the two cannot share a line. */}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-left wrap-anywhere">
+              <span className="font-medium">{opt.label}</span>
+              {opt.detail && (
+                <span className="text-2xs text-muted-foreground/60">{opt.detail}</span>
+              )}
+            </span>
             {opt.hint && (
               <Tooltip>
                 <TooltipTrigger asChild>
