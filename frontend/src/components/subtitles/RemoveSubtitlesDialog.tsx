@@ -227,7 +227,7 @@ function RemoveBody({
               </table>
             </div>
             <p className="text-xs text-muted-foreground">
-              Real does not include hearing impaired files: they have their own column. Removing
+              Real does not include hearing impaired files: those are counted separately. Removing
               deletes the files for good.
             </p>
           </>
