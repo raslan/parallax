@@ -149,13 +149,11 @@ export function ImageCompressPanel({
             <SettingsSheetTrigger
               action="Compression settings"
               value={FORMAT_LABEL[format]}
-              detail={
-                <>
-                  {lossy && ` · quality ${quality}`}
-                  {capped && ` · max ${selectedResolution.label}`}
-                  {strip && " · metadata stripped"}
-                </>
-              }
+              details={[
+                lossy && `quality ${quality}`,
+                capped && `max ${selectedResolution.label}`,
+                strip && "metadata stripped",
+              ]}
             />
           </SheetTrigger>
 

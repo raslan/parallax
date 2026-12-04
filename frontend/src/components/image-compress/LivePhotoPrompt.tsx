@@ -101,7 +101,7 @@ export function LivePhotoSheet(props: ComponentProps<typeof LivePhotoPrompt>) {
         <SheetTrigger asChild>
           <SettingsSheetTrigger
             value={livePhotoCount(count)}
-            detail={` · ${fellBack ? "Switched to " : ""}${LABEL[value]}`}
+            details={[`${fellBack ? "Switched to " : ""}${LABEL[value]}`]}
             action="Choose"
           />
         </SheetTrigger>

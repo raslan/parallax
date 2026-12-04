@@ -221,16 +221,14 @@ export function CompressEstimatePanel({
             <SettingsSheetTrigger
               action="Encoding settings"
               value={selectedCodec?.label ?? codec.toUpperCase()}
-              detail={
-                <>
-                  {" · "}CRF {crf}
-                  {showSpeed && <> · {speed}</>}
-                  {selectedResolution && selectedResolution.id !== "original" && (
-                    <> · max {selectedResolution.label}</>
-                  )}
-                  {" · "}audio {AUDIO_MODE_OPTIONS.find((m) => m.id === audio.mode)?.label}
-                </>
-              }
+              details={[
+                `CRF ${crf}`,
+                showSpeed && speed,
+                selectedResolution &&
+                  selectedResolution.id !== "original" &&
+                  `max ${selectedResolution.label}`,
+                `audio ${AUDIO_MODE_OPTIONS.find((m) => m.id === audio.mode)?.label}`,
+              ]}
             />
           </SheetTrigger>
 

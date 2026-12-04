@@ -117,7 +117,7 @@ export function UpscalePanel({
           <SettingsSheetTrigger
             action="Upscale settings"
             value={current?.label ?? tier}
-            detail={` · ${summary}`}
+            details={[summary]}
           />
         </SheetTrigger>
 

@@ -108,7 +108,7 @@ export function AudioEstimatePanel({
           <SettingsSheetTrigger
             action="Encoding settings"
             value={selectedCodec?.label ?? codec.toUpperCase()}
-            detail={` · ${bitrate}k`}
+            details={[`${bitrate}k`]}
           />
         </SheetTrigger>
 
