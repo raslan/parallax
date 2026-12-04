@@ -16,11 +16,11 @@ import copy
 import json
 import os
 import queue as _queue
-import shutil
 import subprocess
 import tempfile
 import threading
 from collections.abc import Callable
+from functools import partial
 
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
@@ -33,8 +33,8 @@ from app.services.common import (
     kill_on_cancel,
     log,
     now,
-    output_lock,
     output_name_taken,
+    replace_source,
     should_cancel,
     temp_sibling_path,
 )
@@ -315,21 +315,9 @@ def _compress_one(
         _cleanup(err_path)
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        with output_lock:
-            if taken := output_name_taken(src, final):
-                _cleanup(tmp)
-                return False, taken
-            if keep_original:
-                back_up(SessionLocal, AudioFile, src)
-
-            shutil.move(tmp, final)  # tmp may live on SCRATCH_DIR (another filesystem)
-
-            if (
-                not keep_original
-                and os.path.abspath(src) != os.path.abspath(final)
-                and os.path.exists(src)
-            ):
-                os.remove(src)
+        move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
+        if taken := replace_source(tmp, src, final, move_aside):
+            return False, taken
 
         _rescan_after_compress(src, final, ext)
         return True, None

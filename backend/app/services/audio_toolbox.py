@@ -12,11 +12,11 @@ import json
 import logging
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import threading
 from collections.abc import Callable
+from functools import partial
 
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
@@ -30,6 +30,7 @@ from app.services.common import (
     fail_job,
     kill_on_cancel,
     now,
+    replace_source,
     should_cancel,
     temp_sibling_path,
 )
@@ -315,9 +316,9 @@ def _toolbox_fix_one(
                 return False, problem
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        if keep_original:
-            back_up(SessionLocal, AudioFile, src)
-        shutil.move(tmp, src)  # tmp may live on SCRATCH_DIR (another filesystem)
+        move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
+        # Its own name, so there is no other file to find in the way.
+        replace_source(tmp, src, src, move_aside)
 
         db = SessionLocal()
         try:

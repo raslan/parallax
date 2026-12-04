@@ -2,8 +2,10 @@
 
 import contextlib
 import os
+import shutil
 import threading
 from collections import Counter
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 
 from app.config import SCRATCH_DIR
@@ -71,10 +73,58 @@ def temp_sibling_path(src: str, ext: str, infix: str) -> str:
     `infix` ("compressing" / "transcoding") keeps the fs-watcher skipping it.
     """
     directory = SCRATCH_DIR if os.path.isdir(SCRATCH_DIR) else os.path.dirname(src)
-    return os.path.join(
-        directory,
-        f".{infix}-{os.getpid()}-{threading.get_ident()}{ext}",
-    )
+    return _temp_path(directory, ext, infix)
+
+
+def _temp_path(directory: str, ext: str, infix: str) -> str:
+    return os.path.join(directory, f".{infix}-{os.getpid()}-{threading.get_ident()}{ext}")
+
+
+@contextlib.contextmanager
+def staged_beside(tmp: str, dst: str) -> Iterator[str]:
+    """The finished temp file `tmp`, brought into `dst`'s folder so that putting it at `dst` is
+    one rename. With `SCRATCH_DIR` on another filesystem this is a copy and the step that can
+    fail, so do it before anything happens to a file being replaced. A staged file still there
+    on exit, a half-copied one included, is removed; scans and the watcher ignore its name."""
+    folder = os.path.dirname(dst)
+    staged = tmp
+    if os.path.dirname(tmp) != folder:
+        staged = _temp_path(folder, os.path.splitext(tmp)[1], "compressing")
+    try:
+        if staged != tmp:
+            shutil.move(tmp, staged)
+        yield staged
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(staged)
+
+
+def replace_source(
+    tmp: str, src: str, dst: str, move_aside: Callable[[str], str] | None
+) -> str | None:
+    """Put the finished temp file `tmp` in `src`'s place, under the name `dst`.
+
+    `move_aside(src)` moves the source out of the way and returns where it went; None means the
+    source is deleted. Returns why nothing was done when another file has the name, and raises
+    when the swap fails. Either way the source is left as it was and no partial file stays."""
+    with staged_beside(tmp, dst) as staged, output_lock:
+        if taken := output_name_taken(src, dst):
+            return taken
+        os.stat(src)  # a source deleted while the job ran is not brought back
+        kept = move_aside(src) if move_aside else None
+        try:
+            os.replace(staged, dst)
+        except OSError:
+            if kept:
+                shutil.move(kept, src)
+            raise
+        if kept is None and not os.path.samefile(src, dst):
+            try:
+                os.remove(src)
+            except OSError:
+                os.remove(dst)
+                raise
+    return None
 
 
 def now() -> datetime:

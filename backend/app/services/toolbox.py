@@ -3,11 +3,11 @@ import json
 import os
 import queue as _queue
 import re
-import shutil
 import subprocess
 import tempfile
 import threading
 from collections.abc import Callable
+from functools import partial
 
 from app.database import SessionLocal
 from app.models.file import File
@@ -20,8 +20,8 @@ from app.services.common import (
     kill_on_cancel,
     log,
     now,
-    output_lock,
     output_name_taken,
+    replace_source,
     should_cancel,
     temp_sibling_path,
 )
@@ -654,15 +654,9 @@ def _toolbox_fix_one(
                 return False, problem, None, False
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        with output_lock:
-            if taken := output_name_taken(src, dst):
-                _cleanup(tmp)
-                return False, taken, None, False
-            if keep_original:
-                back_up(SessionLocal, File, src)
-            else:
-                os.remove(src)
-            shutil.move(tmp, dst)
+        move_aside = partial(back_up, SessionLocal, File) if keep_original else None
+        if taken := replace_source(tmp, src, dst, move_aside):
+            return False, taken, None, False
         return True, None, dst, False
 
     except Exception as e:
