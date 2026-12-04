@@ -7,7 +7,6 @@ import {
   StopCircle,
   Trash2,
   Loader2,
-  AlertTriangle,
   Settings2,
   Link,
   RefreshCw,
@@ -21,6 +20,7 @@ import type { DownloadItem, DownloadRequest } from "@/types/download";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { SectionHeader } from "@/components/SectionHeader";
 import { DownloadCard } from "@/components/downloads/DownloadCard";
+import { DuplicateUrlDialog } from "@/components/downloads/DuplicateUrlDialog";
 import { PlaylistGroup } from "@/components/downloads/PlaylistGroup";
 import { OptionsPanel } from "@/components/downloads/OptionsPanel";
 import { TwoColumnShell } from "@/components/TwoColumnShell";
@@ -369,7 +369,7 @@ export function Downloads() {
               <Button
                 onClick={handleSubmit}
                 disabled={!urlInput.trim() || submitting}
-                className="gap-2"
+                className="gap-2 pointer-coarse:h-11"
               >
                 {submitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -385,7 +385,7 @@ export function Downloads() {
             {/* Queue */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <SectionHeader>Queue</SectionHeader>
                   {activeCount > 0 && (
                     <Badge
@@ -402,7 +402,7 @@ export function Downloads() {
                           key={f}
                           onClick={() => setStatusFilter(f)}
                           className={cn(
-                            "px-2 py-0.5 rounded text-3xs font-medium transition-colors capitalize",
+                            "px-2 py-0.5 rounded text-3xs font-medium transition-colors capitalize pointer-coarse:min-h-11 pointer-coarse:px-3",
                             statusFilter === f
                               ? "bg-primary/15 text-primary border border-primary/30"
                               : "text-muted-foreground/50 hover:text-muted-foreground border border-transparent",
@@ -414,9 +414,10 @@ export function Downloads() {
                     </div>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
+                {/* Wraps between actions, never inside a label. */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 *:whitespace-nowrap pointer-coarse:gap-x-5 pointer-coarse:*:min-h-11">
                   {ytdlp.version && (
-                    <span className="text-3xs text-muted-foreground/40 font-mono">
+                    <span className="text-3xs text-muted-foreground/40 font-mono pointer-coarse:content-center">
                       yt-dlp {ytdlp.version}
                     </span>
                   )}
@@ -554,7 +555,7 @@ export function Downloads() {
             <button
               onClick={() => setShowCookiesModal(true)}
               className={cn(
-                "relative flex items-center gap-1.5 px-2.5 py-1 rounded text-xs border transition-colors",
+                "relative flex items-center gap-1.5 px-2.5 py-1 rounded text-xs border transition-colors pointer-coarse:min-h-11",
                 activeCookies
                   ? "border-amber-500/50 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
                   : "border-border/50 text-muted-foreground/60 hover:text-foreground hover:border-border",
@@ -584,45 +585,11 @@ export function Downloads() {
         onClose={() => setShowCookiesModal(false)}
       />
 
-      {/* Duplicate URL confirmation dialog */}
-      {dupeUrls.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs">
-          <div className="bg-background border border-border rounded-lg shadow-2xl p-6 max-w-md w-full mx-4 space-y-4">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
-              <div>
-                <h3 className="text-sm font-semibold text-foreground">Already in queue</h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {dupeUrls.length === 1
-                    ? "This URL was already submitted:"
-                    : `${dupeUrls.length} URLs were already submitted:`}
-                </p>
-              </div>
-            </div>
-            <ul className="space-y-1 max-h-40 overflow-y-auto">
-              {dupeUrls.map((u) => (
-                <li key={u} className="text-xs font-mono text-muted-foreground/70 truncate px-1">
-                  {u}
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={handleDupeCancel}
-                className="px-3 py-1.5 text-xs border border-border rounded hover:bg-accent transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDupeConfirm}
-                className="px-3 py-1.5 text-xs bg-amber-500 text-black font-medium rounded hover:bg-amber-400 transition-colors"
-              >
-                Download anyway
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <DuplicateUrlDialog
+        urls={dupeUrls}
+        onConfirm={handleDupeConfirm}
+        onCancel={handleDupeCancel}
+      />
     </div>
   );
 }
