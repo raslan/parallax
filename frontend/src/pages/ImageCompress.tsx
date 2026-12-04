@@ -110,7 +110,8 @@ export function ImageCompress() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   // The prompt sits in the selection bar on desktop; a phone's bar opens it in a sheet.
-  const LiveChoice = useIsDesktop() ? LivePhotoPrompt : LivePhotoSheet;
+  const isDesktop = useIsDesktop();
+  const LiveChoice = isDesktop ? LivePhotoPrompt : LivePhotoSheet;
   const [libraryId, setLibraryId] = useState<number | null>(null);
   const [format, setFormat] = useState<ImageCompressFormat>("same");
   const [quality, setQuality] = useState(80);
@@ -734,11 +735,16 @@ export function ImageCompress() {
                 </span>
               )}
               {(estimating || pending) && (
-                <Loader2
-                  data-testid="estimate-spinner"
-                  className="h-3.5 w-3.5 animate-spin text-muted-foreground"
-                  aria-hidden
-                />
+                <span className="flex items-center gap-2 text-sm">
+                  {/* A phone gives the figures a line of their own: until they arrive, say
+                      what the line is for. */}
+                  {!isDesktop && !haveSelEstimate && <SelectionResultLead />}
+                  <Loader2
+                    data-testid="estimate-spinner"
+                    className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                    aria-hidden
+                  />
+                </span>
               )}
             </span>
             {convertedCount > 0 && (

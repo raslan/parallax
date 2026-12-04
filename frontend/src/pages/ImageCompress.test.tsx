@@ -334,6 +334,15 @@ describe("ImageCompress", () => {
     expect(screen.queryByText(/→/)).toBeNull();
   });
 
+  // The line is the one the figures will take, so a phone says what it is waiting for.
+  it("leads the lone spinner as it leads the figures, until they arrive", async () => {
+    vi.mocked(imageCompressApi.estimate).mockImplementation((() => new Promise(() => {})) as never);
+    renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    const spinner = await screen.findByTestId("estimate-spinner");
+    expect(spinner.parentElement?.textContent).toBe("after:");
+  });
+
   it("lists groups the service could not estimate", async () => {
     mockImages([img(1, "a.jpg", ".jpg", 3000), img(2, "b.heic", ".heic", 1000)]);
     vi.mocked(imageCompressApi.estimate).mockResolvedValue({
