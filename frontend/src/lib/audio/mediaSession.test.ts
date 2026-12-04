@@ -108,6 +108,20 @@ describe("bindMediaSession", () => {
     expect(session.position).toBeNull();
   });
 
+  it("takes the media keys only while something is queued", () => {
+    const { engine, session } = setup();
+    // Nothing queued: the keys stay with whatever else is playing, such as a viewer video.
+    expect(session.handlers.size).toBe(0);
+    engine.setQueue(["a.mp3"], 0, true);
+    const actions = [...session.handlers.keys()];
+    expect(actions).toContain("play");
+    expect(actions).toContain("pause");
+    engine.clear();
+    expect(session.handlers.size).toBe(0);
+    engine.setQueue(["b.mp3"], 0, false);
+    expect([...session.handlers.keys()]).toEqual(actions);
+  });
+
   it("keeps the failed track's title, paused and with no position, so next still works", () => {
     const { fake, engine, session } = setup();
     engine.setQueue(["a.mp3", "b.mp3"], 0, true);
@@ -136,6 +150,7 @@ describe("bindMediaSession", () => {
     const engine = new AudioEngine(fake as unknown as HTMLAudioElement, null, (p) => p);
     const session = fakeMediaSession(["seekto"]);
     bindMediaSession(engine, (p) => p, session as unknown as MediaSession);
+    engine.setQueue(["a.mp3"], 0, false);
     expect(session.handlers.has("play")).toBe(true);
     expect(session.handlers.has("seekforward")).toBe(true);
     expect(session.handlers.has("seekto")).toBe(false);

@@ -29,38 +29,6 @@ export function bindMediaSession(
         : undefined,
     );
   };
-  const empty = () => {
-    session.metadata = null;
-    session.playbackState = "none";
-    session.setPositionState?.();
-  };
-  const setState = (state: MediaSessionPlaybackState) => {
-    // A real element queues its pause event, so one can arrive after the queue was cleared.
-    if (engine.currentPath === null) return;
-    session.playbackState = state;
-    updatePosition();
-  };
-
-  const offs = [
-    engine.on("track", (path) => {
-      if (path === undefined) return;
-      session.metadata = new MediaMetadata({ title: titleFor(path) });
-      session.setPositionState?.();
-    }),
-    engine.on("play", () => setState("playing")),
-    engine.on("pause", () => setState("paused")),
-    engine.on("ended", () => setState("paused")),
-    engine.on("duration", updatePosition),
-    engine.on("seeked", updatePosition),
-    engine.on("rate", updatePosition),
-    // The title stays, so previous and next can still move off the file that failed.
-    engine.on("error", () => {
-      session.playbackState = "paused";
-      session.setPositionState?.();
-    }),
-    engine.on("clear", empty),
-  ];
-
   const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
     ["play", () => engine.play()],
     ["pause", () => engine.pause()],
@@ -82,11 +50,45 @@ export function bindMediaSession(
       // This browser has no such action; the others still work.
     }
   };
-  handlers.forEach(([action, handler]) => setHandler(action, handler));
+  // Held only while something is queued: with nothing queued, media keys and a headset's pause
+  // must reach whatever else the page is playing, such as a viewer video.
+  const takeKeys = () => handlers.forEach(([action, handler]) => setHandler(action, handler));
+  const empty = () => {
+    handlers.forEach(([action]) => setHandler(action, null));
+    session.metadata = null;
+    session.playbackState = "none";
+    session.setPositionState?.();
+  };
+  const setState = (state: MediaSessionPlaybackState) => {
+    // A real element queues its pause event, so one can arrive after the queue was cleared.
+    if (engine.currentPath === null) return;
+    session.playbackState = state;
+    updatePosition();
+  };
+
+  const offs = [
+    engine.on("track", (path) => {
+      if (path === undefined) return;
+      takeKeys();
+      session.metadata = new MediaMetadata({ title: titleFor(path) });
+      session.setPositionState?.();
+    }),
+    engine.on("play", () => setState("playing")),
+    engine.on("pause", () => setState("paused")),
+    engine.on("ended", () => setState("paused")),
+    engine.on("duration", updatePosition),
+    engine.on("seeked", updatePosition),
+    engine.on("rate", updatePosition),
+    // The title stays, so previous and next can still move off the file that failed.
+    engine.on("error", () => {
+      session.playbackState = "paused";
+      session.setPositionState?.();
+    }),
+    engine.on("clear", empty),
+  ];
 
   return () => {
     offs.forEach((off) => off());
-    handlers.forEach(([action]) => setHandler(action, null));
     empty();
   };
 }
