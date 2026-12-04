@@ -61,7 +61,7 @@ function CleanupColumns({ file }: { file: VideoFile }) {
         {formatUnixDate(file.file_date)}
       </span>
       <span className="hidden lg:block stacked:block text-xs text-muted-foreground font-mono w-24 text-right shrink-0 stacked:before:content-['modified:_']">
-        <RelativeTime unix={file.file_mtime} fallback="—" />
+        <RelativeTime unix={file.file_mtime} fallback="—" inControl />
       </span>
       <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
         {formatSize(file.size)}

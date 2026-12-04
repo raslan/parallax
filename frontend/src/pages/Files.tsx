@@ -108,7 +108,7 @@ function VideoColumns({ file }: { file: VideoFile }) {
         role="cell"
         className="hidden lg:block stacked:block w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono stacked:before:content-['modified:_']"
       >
-        <RelativeTime unix={file.file_mtime} fallback="—" />
+        <RelativeTime unix={file.file_mtime} fallback="—" inControl />
       </span>
       <span
         role="cell"
