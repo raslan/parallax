@@ -296,3 +296,26 @@ def test_a_failed_restore_puts_the_current_file_back(db, media, monkeypatch):
 
     assert open(made.current).read() == "current"
     assert _contents(media.root) == EVERYTHING
+
+
+def test_restore_all_never_touches_the_duplicate_that_was_kept(db, media):
+    """Duplicates keeps one format and removes two: the two backups share the kept file's stem,
+    and neither makes it a version of the other."""
+    kept_ext, removed = (
+        (".mkv", [".mp4", ".m4v"]) if media.ext == ".mp4" else (".flac", [".mp3", ".m4a"])
+    )
+    kept = _write(media.root / f"track{kept_ext}", "kept")
+    row = media.row(f"track{kept_ext}")
+    backups = [_write(media.root / "_originals" / f"track{ext}", ext) for ext in removed]
+
+    entries = oc.scan_library_originals(media.kind, media.library, db)
+    assert [e["current_path"] for e in entries] == [None, None]
+
+    assert oc.restore_batch(media.kind, db, backups) == {"restored": 2, "failed": []}
+
+    assert sorted(p.name for p in media.root.iterdir()) == sorted(
+        [f"track{kept_ext}", *(f"track{ext}" for ext in removed)]
+    )
+    assert open(kept).read() == "kept"
+    db.refresh(row)
+    assert row.path == kept and row.status == FileStatus.DONE

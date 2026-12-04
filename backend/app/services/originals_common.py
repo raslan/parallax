@@ -115,8 +115,11 @@ def _identify(kind: OriginalsKind, db, path: str) -> tuple[str, int | None]:
     return _stem(path), None
 
 
-def _has_other_backups(kind: OriginalsKind, db, path: str, stem: str) -> bool:
+def _other_backups(kind: OriginalsKind, db, path: str, stem: str) -> list[str | None]:
+    """The other backups of `stem` beside `path`. None stands for a name that could be either
+    of two files' backup, so it may or may not be one."""
     originals_dir = os.path.dirname(path)
+    others: list[str | None] = []
     for name in os.listdir(originals_dir):
         other = os.path.join(originals_dir, name)
         if other == path or (
@@ -125,10 +128,10 @@ def _has_other_backups(kind: OriginalsKind, db, path: str, stem: str) -> bool:
             continue
         try:
             if _identify(kind, db, other)[0] == stem:
-                return True
+                others.append(other)
         except HTTPException:
-            return True  # it may be one: err towards keeping
-    return False
+            others.append(None)
+    return others
 
 
 def _job_could_make(kind: OriginalsKind, db, backup: str, current: str) -> bool:
@@ -172,10 +175,11 @@ def _locate(kind: OriginalsKind, db, path: str) -> tuple[str, str | None, int | 
         and os.path.isfile(os.path.join(parent, n))
     ]
     current = found[0] if len(found) == 1 else None
-    if current and not (
-        _job_could_make(kind, db, path, current) or _has_other_backups(kind, db, path, stem)
-    ):
-        current = None  # somebody else's file, e.g. the duplicate that was kept
+    if current:
+        # A backup that may not be this file's never vouches for it.
+        backups = [path, *filter(None, _other_backups(kind, db, path, stem))]
+        if not any(_job_could_make(kind, db, backup, current) for backup in backups):
+            current = None  # somebody else's file, e.g. the duplicate that was kept
     return restore_path, current, row_id
 
 
@@ -270,7 +274,8 @@ def restore_one(kind: OriginalsKind, db, path: str) -> str:
     restore_path, current, row_id = _locate(kind, db, path)
     filename = os.path.basename(restore_path)
     keep = current is not None and (
-        row_id is not None or _has_other_backups(kind, db, path, _stem(restore_path))
+        # One that may be another backup counts: err towards keeping.
+        row_id is not None or bool(_other_backups(kind, db, path, _stem(restore_path)))
     )
 
     file_model = kind.file_model
