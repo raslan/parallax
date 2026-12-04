@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import stat
 
 import numpy as np
@@ -181,6 +182,25 @@ def test_keep_both_copy_takes_the_originals_dates_and_mode(env):
     out = os.stat(env.dir / "p_2x.jpg")
     assert out.st_mtime_ns == old_ns
     assert stat.S_IMODE(out.st_mode) == 0o640
+
+
+def test_keep_both_leaves_no_partial_file_when_the_move_from_scratch_fails(
+    env, tmp_path_factory, monkeypatch
+):
+    """With `SCRATCH_DIR` on another filesystem the move is a copy, which can stop half way."""
+    monkeypatch.setattr(common, "SCRATCH_DIR", str(tmp_path_factory.mktemp("scratch")))
+    fid, _ = env.add_image("p.jpg", (40, 30))
+
+    def half_copy(src, dst):
+        with open(dst, "wb") as fh:
+            fh.write(b"half")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(shutil, "move", half_copy)
+
+    up.run_image_upscale_job(env.new_job(), [fid], "fast", 2, False)
+
+    assert sorted(os.listdir(env.dir)) == ["p.jpg"]
 
 
 def test_job_collision_suffix(env):

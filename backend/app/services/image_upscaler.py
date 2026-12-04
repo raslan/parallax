@@ -10,7 +10,6 @@ import contextlib
 import json
 import logging
 import os
-import shutil
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -34,6 +33,7 @@ from app.services.common import (
     fail_job,
     now,
     should_cancel,
+    staged_beside,
     temp_sibling_path,
 )
 from app.services.image_replace import replace_original
@@ -208,7 +208,8 @@ def _upscale_one(
         else:
             final = upscale_plan.output_path(src.path, scale, prescale=prescale)
             file_props.copy_props(src.path, tmp)  # the copy sorts next to its original
-            shutil.move(tmp, final)
+            with staged_beside(tmp, final) as staged:
+                os.replace(staged, final)
         result["output"] = final
     except Exception as exc:
         logger.warning("upscale of %s failed", src.path, exc_info=True)
