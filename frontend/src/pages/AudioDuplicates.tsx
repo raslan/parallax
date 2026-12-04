@@ -444,15 +444,17 @@ export function AudioDuplicates() {
               items={groups}
               getKey={(group) => group.keep_id}
               itemHeight={220}
-              gap={16}
               resetKey={`${selectedId}-${groups.length}`}
+              // A list adds no gap between its rows, so each card brings its own.
               renderItem={(group) => (
-                <GroupCard
-                  group={group}
-                  deleteIds={deleteIds}
-                  onToggle={toggleDelete}
-                  onPlay={setPlayingFile}
-                />
+                <div className="pb-4">
+                  <GroupCard
+                    group={group}
+                    deleteIds={deleteIds}
+                    onToggle={toggleDelete}
+                    onPlay={setPlayingFile}
+                  />
+                </div>
               )}
             />
           </div>
