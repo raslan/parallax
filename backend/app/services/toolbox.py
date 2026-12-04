@@ -44,6 +44,12 @@ _TRIM_KEYFRAME_TOLERANCE = 0.5  # seconds — how close a preceding keyframe mus
 # decoding (verified empirically — this is not true in `-c copy` mode, which is
 # exactly why this check exists).
 
+# Matroska's demuxer lands on the keyframe *before* the one aimed at (ffmpeg backs the seek off
+# to allow for B-frame reordering), so a copy trim there aims a little past the keyframe, as
+# `stream_cache` does. MP4 and MOV seek exactly, and aiming past would hide the first frames.
+_SEEKS_EARLY = {".mkv", ".webm"}
+_SEEK_MARGIN = 0.2
+
 
 def _build_toolbox_cmd(
     input_path: str,
@@ -64,6 +70,7 @@ def _build_toolbox_cmd(
     rebase_pts: bool = False,  # matroska-family output needs pts rezeroed after a trimmed reencode
     gpu: GPUDevice | None = None,
     encoder: str | None = None,  # resolved by the caller; falls back to the source's tier
+    copy_seek_to: float | None = None,  # copy-mode `-ss` when it must differ from trim_start
 ) -> list[str]:
     needs_video_reencode = rotate_deg is not None or force_video_reencode
     needs_audio_reencode = audio_channel is not None or normalize or rebase_pts
@@ -94,7 +101,9 @@ def _build_toolbox_cmd(
             if rotate_deg is None:
                 hwaccel_args += ["-hwaccel_output_format", "vaapi"]
 
-    ss_args = ["-ss", str(trim_start)] if trim_start > 0 else []
+    aimed = copy_seek_to is not None and not needs_video_reencode
+    seek_to = copy_seek_to if aimed else trim_start
+    ss_args = ["-ss", str(seek_to)] if trim_start > 0 else []
 
     cmd = ["ffmpeg", "-y", *hwaccel_args, *ss_args, "-i", input_path]
 
@@ -109,7 +118,10 @@ def _build_toolbox_cmd(
         # In copy mode, ffmpeg's `-ss` seek actually lands on `copy_seek_start`
         # (the nearest preceding keyframe), not on `trim_start` — so the clip
         # length must be measured from there or the requested tail gets clipped.
-        if copy_seek_start is not None and not needs_video_reencode:
+        # An aimed seek counts `-t` from where it aimed, not from the keyframe it lands on.
+        if aimed:
+            seek_start = copy_seek_to
+        elif copy_seek_start is not None and not needs_video_reencode:
             seek_start = copy_seek_start
         else:
             seek_start = trim_start
@@ -199,28 +211,20 @@ def _parse_last_keyframe_at_or_before(csv_output: str, target: float) -> float |
     return last_kf
 
 
-def _nearest_keyframe_at_or_before(path: str, target: float) -> float | None:
-    """Probe the video stream for the last keyframe at or before `target` seconds —
-    the point ffmpeg's stream-copy seek will actually land on for `-ss target`."""
-    # Bound the interval's start so ffprobe seeks near `target` instead of
-    # demuxing every packet from the start of the file — an unbounded `%target`
-    # is cheap for early trims but reads the whole prefix (and can time out) on
-    # a deep trim into a long file. Any keyframe outside this window is already
-    # further than _TRIM_KEYFRAME_TOLERANCE away, so it would force a re-encode
-    # regardless — narrowing the window doesn't change the result.
-    window_start = max(0.0, target - 30)
+def _timeline_offset(path: str) -> float:
+    """How far after zero a Matroska file's timestamps start: `-ss` counts from there, packet
+    times do not. 0 for other containers, an unreadable file, or a slightly negative start (audio
+    priming)."""
+    if os.path.splitext(path)[1].lower() not in _SEEKS_EARLY:
+        return 0.0
     try:
         proc = subprocess.run(
             [
                 "ffprobe",
                 "-v",
                 "error",
-                "-select_streams",
-                "v:0",
                 "-show_entries",
-                "packet=pts_time,flags",
-                "-read_intervals",
-                f"{window_start}%{target}",
+                "format=start_time",
                 "-of",
                 "csv=p=0",
                 path,
@@ -229,9 +233,76 @@ def _nearest_keyframe_at_or_before(path: str, target: float) -> float | None:
             text=True,
             timeout=30,
         )
+        return max(0.0, float(proc.stdout.strip()))
+    except Exception:
+        return 0.0
+
+
+def _video_packets(path: str, start: float, end: float) -> str:
+    """ffprobe's `pts_time,flags` lines for the video packets between two timestamps."""
+    proc = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "packet=pts_time,flags",
+            "-read_intervals",
+            f"{start}%{end}",
+            "-of",
+            "csv=p=0",
+            path,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    return proc.stdout
+
+
+def _nearest_keyframe_at_or_before(path: str, target: float) -> float | None:
+    """Probe the video stream for the last keyframe at or before `target` seconds, on the
+    timeline `-ss` uses: where a stream-copy trim there can start."""
+    offset = _timeline_offset(path)
+    at = target + offset
+    # Bound the interval's start so ffprobe seeks near `target` instead of
+    # demuxing every packet from the start of the file — an unbounded `%target`
+    # is cheap for early trims but reads the whole prefix (and can time out) on
+    # a deep trim into a long file. Any keyframe outside this window is already
+    # further than _TRIM_KEYFRAME_TOLERANCE away, so it would force a re-encode
+    # regardless — narrowing the window doesn't change the result.
+    # The end is a second past the target: ffprobe stops short of a packet right on it.
+    try:
+        lines = _video_packets(path, max(0.0, at - 30), at + 1)
     except Exception:
         return None
-    return _parse_last_keyframe_at_or_before(proc.stdout, target)
+    found = _parse_last_keyframe_at_or_before(lines, at + 0.001)
+    return None if found is None else found - offset
+
+
+def _seek_past_keyframe(path: str, keyframe: float) -> float:
+    """The `-ss` that makes a Matroska stream copy start on `keyframe`: `_SEEK_MARGIN` past it,
+    but short of the next keyframe, so the cut can never take more than was asked."""
+    offset = _timeline_offset(path)
+    at = keyframe + offset
+    try:
+        lines = _video_packets(path, max(0.0, at), at + _SEEK_MARGIN + 1)
+    except Exception:
+        return keyframe  # at worst it lands early, which the length check refuses
+    aim = keyframe + _SEEK_MARGIN
+    for line in lines.splitlines():
+        pts, _, flags = line.partition(",")
+        if "K" not in flags:
+            continue
+        try:
+            later = float(pts) - offset
+        except ValueError:
+            continue
+        if later > keyframe + 0.001:
+            aim = min(aim, later - 0.001)
+    return round(aim, 6)
 
 
 def detect_louder_channel(path: str) -> str:
@@ -329,6 +400,9 @@ def _toolbox_fix_one(
                 )
 
     needs_video_reencode = settings.get("rotate_deg") is not None or force_video_reencode
+    copy_seek_to = None
+    if nearest_kf is not None and not needs_video_reencode and ext.lower() in _SEEKS_EARLY:
+        copy_seek_to = _seek_past_keyframe(src, nearest_kf)
 
     if needs_video_reencode and ext.lower() in _NEEDS_REMUX:
         # The chosen hardware/software encoder is almost always H.264/HEVC —
@@ -446,6 +520,7 @@ def _toolbox_fix_one(
         rebase_pts=rebase_pts,
         gpu=gpu,
         encoder=reencode_encoder,
+        copy_seek_to=copy_seek_to,
     )
 
     proc = None
@@ -507,6 +582,7 @@ def _toolbox_fix_one(
                     rebase_pts=rebase_pts,
                     gpu=retry_gpu,
                     encoder=reencode_encoder,
+                    copy_seek_to=copy_seek_to,
                 )
                 retry_err_fd, retry_err_path = tempfile.mkstemp(suffix=".log", prefix="toolbox_")
                 try:
