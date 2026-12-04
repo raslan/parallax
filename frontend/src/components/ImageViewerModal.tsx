@@ -26,17 +26,17 @@ export function ImageViewerModal({
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center" onClick={onClose}>
       <div className="fixed inset-0 bg-black/80" />
       <div
-        className="relative z-10 max-w-5xl w-full px-4 flex flex-col gap-3"
+        className="relative z-10 max-w-5xl w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <p className="text-white text-sm font-medium truncate pr-4" title={img.path}>
+          <p className="min-w-0 text-white text-sm font-medium truncate pr-4" title={img.path}>
             {img.filename}
           </p>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="text-white/70 hover:text-white transition-colors shrink-0"
+            className="touch-target text-white/70 hover:text-white transition-colors shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
@@ -44,9 +44,9 @@ export function ImageViewerModal({
         <img
           src={src ?? imageApi.fullUrl(img.id)}
           alt={img.filename}
-          className="max-h-[80vh] w-auto mx-auto rounded-lg object-contain"
+          className="min-h-0 max-h-[80vh] w-auto max-w-full mx-auto rounded-lg object-contain"
         />
-        <p className="text-white/50 text-xs text-center">
+        <p className="text-white/50 text-xs text-center wrap-anywhere">
           {img.width && img.height ? `${img.width}×${img.height} · ` : ""}
           {formatSize(img.size)} · {img.path}
         </p>

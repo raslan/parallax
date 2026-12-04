@@ -96,17 +96,17 @@ export function VideoPlayerModal({
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center" onClick={onClose}>
       <div className="fixed inset-0 bg-black/85" />
       <div
-        className={`relative z-10 w-full px-4 flex flex-col gap-3 max-h-screen py-4 ${isAudio ? "max-w-lg" : "max-w-5xl"}`}
+        className={`relative z-10 w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4 ${isAudio ? "max-w-lg" : "max-w-5xl"}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between shrink-0">
-          <p className="text-white text-sm font-medium truncate pr-4" title={file.path}>
+          <p className="min-w-0 text-white text-sm font-medium truncate pr-4" title={file.path}>
             {file.filename}
           </p>
           <button
             onClick={onClose}
             aria-label="Close player"
-            className="text-white/70 hover:text-white transition-colors shrink-0"
+            className="touch-target text-white/70 hover:text-white transition-colors shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
@@ -154,7 +154,7 @@ export function VideoPlayerModal({
             </Suspense>
           )}
         </div>
-        <p className="text-white/50 text-xs text-center shrink-0">
+        <p className="text-white/50 text-xs text-center shrink-0 wrap-anywhere">
           {file.size ? formatSize(file.size) : ""}
           {file.duration ? ` · ${formatDuration(file.duration)}` : ""}
           {file.codec_name ? ` · ${file.codec_name.toUpperCase()}` : ""}

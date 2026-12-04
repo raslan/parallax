@@ -96,7 +96,8 @@ export default function VideoJsPlayer({
             "bg-black",
             compact
               ? "[&_video]:max-h-[35dvh]"
-              : (videoClassName ?? "[&_video]:max-h-[calc(100vh-8rem)]"),
+              : (videoClassName ??
+                  "[&_video]:max-h-[calc(100dvh-8rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"),
           )}
           style={MEDIA_THEME_STYLE}
         >
