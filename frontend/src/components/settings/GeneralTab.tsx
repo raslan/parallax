@@ -30,11 +30,11 @@ function ThemePreview({ option }: { option: ThemeMeta }) {
       {/* Scoped theme sandbox — renders a mini app chrome in `option.id` */}
       <div
         data-theme={option.id}
-        className="flex h-[96px] overflow-hidden rounded-[0.3rem]"
+        className="flex h-[96px] overflow-hidden rounded-[0.3rem] max-md:h-16"
         style={{ background: "hsl(var(--background))" }}
       >
         <div className="w-3 shrink-0" style={{ background: "hsl(var(--sidebar))" }} />
-        <div className="flex flex-1 flex-col gap-1.5 p-2">
+        <div className="flex flex-1 flex-col gap-1.5 p-2 max-md:gap-1 max-md:p-1.5">
           <div
             className="flex-1 rounded-[0.3rem] border p-1.5"
             style={{ background: "hsl(var(--card))", borderColor: "hsl(var(--border))" }}
@@ -78,7 +78,7 @@ function ThemeGroup({ title, options }: { title: string; options: readonly Theme
       <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
         {title}
       </p>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5 max-md:grid-cols-[repeat(auto-fill,minmax(88px,1fr))]">
         {options.map((o) => (
           <ThemePreview key={o.id} option={o} />
         ))}
