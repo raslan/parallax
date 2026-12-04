@@ -216,7 +216,7 @@ export function MatchRow({
     >
       <TapHint content={first.filename}>
         <span
-          className="font-mono text-xs wrap-anywhere max-sm:font-semibold sm:truncate"
+          className="font-mono text-xs wrap-anywhere @max-2xl/matches:font-semibold @2xl/matches:truncate"
           title={first.filename}
         >
           {episodeLabel(first)}
@@ -226,7 +226,7 @@ export function MatchRow({
         const row = cells[i];
         return (
           <div key={language} className="min-w-0">
-            <p className="text-3xs font-medium uppercase tracking-widest text-muted-foreground sm:hidden">
+            <p className="text-3xs font-medium uppercase tracking-widest text-muted-foreground @2xl/matches:hidden">
               {languageName(language)}
             </p>
             {row ? (
