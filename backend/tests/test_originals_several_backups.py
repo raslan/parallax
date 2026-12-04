@@ -5,6 +5,7 @@ the re-probe and the stats write are stubbed."""
 import itertools
 import os
 import time
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -55,6 +56,7 @@ def media(request, db, tmp_path):
         rescan_fn=lambda db, f: None,
         route_prefix="/originals",
         media=request.param,
+        reset_at_field="transcoded_at" if video else "compressed_at",
         extensions=VIDEO_EXTENSIONS if video else AUDIO_EXTENSIONS,
         dotted_extension=not video,
     )
@@ -226,6 +228,23 @@ def test_a_sibling_no_job_made_is_not_deleted(db, media):
     assert _contents(media.root) == ["kept", "removed"]
     db.refresh(row)
     assert row.path == kept and row.status == FileStatus.DONE
+
+
+@pytest.mark.parametrize("compressed", [True, False], ids=["compress-result", "kept-duplicate"])
+def test_audio_of_another_extension_is_replaced_only_when_compress_made_it(db, media, compressed):
+    """`song.flac` is in `_originals/` and `song.mp3` beside it: Compress's result, or the copy
+    Duplicates kept. Only Compress stamps its result."""
+    if media.kind.media != "audio":
+        pytest.skip("video rows carry no such stamp")
+    _write(media.root / "song.mp3", "mp3")
+    row = media.row("song.mp3")
+    row.compressed_at = datetime(2026, 1, 1) if compressed else None
+    db.commit()
+    backup = _write(media.root / "_originals" / "song.flac", "flac")
+
+    oc.restore_one(media.kind, db, backup)
+
+    assert _contents(media.root) == (["flac"] if compressed else ["flac", "mp3"])
 
 
 def test_with_two_possible_results_neither_is_deleted(db, media):

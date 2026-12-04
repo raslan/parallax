@@ -131,13 +131,16 @@ def _has_other_backups(kind: OriginalsKind, db, path: str, stem: str) -> bool:
     return False
 
 
-def _job_could_make(kind: OriginalsKind, backup: str, current: str) -> bool:
+def _job_could_make(kind: OriginalsKind, db, backup: str, current: str) -> bool:
     """Whether a Compress or Toolbox job on `backup` could have written `current`."""
     was, now = _extension(backup), _extension(current)
     if was == now:
         return True
     if kind.media == "audio":
-        return now in (".mp3", ".opus", ".m4a")  # the Compress codecs
+        # One of the Compress codecs, and stamped by it: not a copy Duplicates kept.
+        row = db.query(kind.file_model).filter(kind.file_model.path == current).first()
+        stamped = row is not None and getattr(row, kind.reset_at_field) is not None
+        return now in (".mp3", ".opus", ".m4a") and stamped
     return (now == ".mkv" and was in (".webm", ".flv", ".avi", ".wmv")) or (
         was == ".m4v" and now == ".mp4"
     )
@@ -170,7 +173,7 @@ def _locate(kind: OriginalsKind, db, path: str) -> tuple[str, str | None, int | 
     ]
     current = found[0] if len(found) == 1 else None
     if current and not (
-        _job_could_make(kind, path, current) or _has_other_backups(kind, db, path, stem)
+        _job_could_make(kind, db, path, current) or _has_other_backups(kind, db, path, stem)
     ):
         current = None  # somebody else's file, e.g. the duplicate that was kept
     return restore_path, current, row_id
