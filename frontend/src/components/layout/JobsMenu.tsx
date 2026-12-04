@@ -66,7 +66,8 @@ export function JobsMenu() {
       >
         <JobRadialIcon progress={aggregateProgress} count={activeCount} />
       </PopoverTrigger>
-      <PopoverContent className="w-[min(20rem,calc(100vw-2rem))]">
+      {/* The padding keeps it a rem off the screen edge on a phone, where it is nearly as wide. */}
+      <PopoverContent collisionPadding={16} className="w-[min(20rem,calc(100vw-2rem))]">
         <div className="flex items-center justify-between border-b px-3 py-2">
           <span className="text-sm font-semibold">Jobs</span>
         </div>
