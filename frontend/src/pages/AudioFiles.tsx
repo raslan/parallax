@@ -177,10 +177,11 @@ export function AudioFiles() {
 
       <LibraryBar libraries={libraries} libraryId={libraryId} onLibraryChange={setLibraryId} />
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <div className="flex flex-wrap items-center gap-1 ml-auto">
+      {/* As on Files: in a narrow column the sort stretches across its line. */}
+      <div className="@container shrink-0">
+        <div className="flex items-center gap-1 justify-end">
           <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
-            <SelectTrigger className="h-8 w-36 text-xs">
+            <SelectTrigger className="h-8 w-36 text-xs @max-3xl:grow">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
