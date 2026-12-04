@@ -56,7 +56,7 @@ export function UrlInput({
         <label className="text-xs font-medium text-muted-foreground">Gallery URLs</label>
       </div>
       <Tabs value={mode} onValueChange={(v) => onModeChange(v as "paste" | "file")}>
-        <TabsList>
+        <TabsList className="pointer-coarse:h-auto pointer-coarse:*:min-h-11">
           <TabsTrigger value="paste">Paste</TabsTrigger>
           <TabsTrigger value="file">File</TabsTrigger>
         </TabsList>
@@ -81,7 +81,7 @@ export function UrlInput({
               <button
                 type="button"
                 onClick={onNewList}
-                className="inline-flex items-center gap-1.5 rounded border border-border/50 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+                className="inline-flex items-center gap-1.5 rounded border border-border/50 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground pointer-coarse:min-h-11"
               >
                 <FilePlus className="h-3 w-3" />
                 Create a list
@@ -89,9 +89,13 @@ export function UrlInput({
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Select value={selected ? listName : undefined} onValueChange={onListChange}>
-                  <SelectTrigger className="h-8 w-64 max-w-full text-xs" aria-label="URL list">
+                  {/* Takes its own line on a phone, so Edit and New list stay on screen. */}
+                  <SelectTrigger
+                    className="h-8 w-64 max-w-full text-xs max-sm:w-full"
+                    aria-label="URL list"
+                  >
                     <SelectValue placeholder={lists ? "Pick a list" : "Loading…"} />
                   </SelectTrigger>
                   <SelectContent>
@@ -109,7 +113,7 @@ export function UrlInput({
                   type="button"
                   onClick={onEditList}
                   disabled={!selected}
-                  className="inline-flex items-center gap-1.5 rounded border border-border/50 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded border border-border/50 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:px-4"
                 >
                   <FilePen className="h-3 w-3" />
                   Edit
@@ -117,7 +121,7 @@ export function UrlInput({
                 <button
                   type="button"
                   onClick={onNewList}
-                  className="inline-flex items-center gap-1.5 rounded border border-border/50 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+                  className="inline-flex items-center gap-1.5 rounded border border-border/50 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:px-4"
                 >
                   <FilePlus className="h-3 w-3" />
                   New list

@@ -358,11 +358,11 @@ export function Galleries() {
               onNewList={openNewList}
               onSubmit={doSubmit}
             />
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Button
                 onClick={doSubmit}
                 disabled={submitting || (inputMode === "paste" && !pasteInput.trim())}
-                className="gap-2"
+                className="gap-2 pointer-coarse:h-11"
               >
                 {submitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -375,7 +375,7 @@ export function Galleries() {
               <button
                 type="button"
                 onClick={() => setShowYtdl(true)}
-                className="flex items-center gap-1.5 rounded border border-border/50 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+                className="flex items-center gap-1.5 whitespace-nowrap rounded border border-border/50 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground pointer-coarse:min-h-11"
               >
                 <MonitorPlay className="h-3.5 w-3.5" />
                 YouTube options
@@ -429,7 +429,7 @@ export function Galleries() {
             <button
               onClick={() => setShowCookies(true)}
               className={cn(
-                "relative flex items-center gap-1.5 px-2.5 py-1 rounded text-xs border transition-colors",
+                "relative flex items-center gap-1.5 px-2.5 py-1 rounded text-xs border transition-colors pointer-coarse:min-h-11",
                 activeCookies
                   ? "border-amber-500/50 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
                   : "border-border/50 text-muted-foreground/60 hover:text-foreground hover:border-border",

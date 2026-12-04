@@ -68,7 +68,7 @@ const ScopeToggle = ({
         aria-pressed={value === id}
         onClick={() => onChange(id)}
         className={cn(
-          "px-2 py-0.5 transition-colors",
+          "px-2 py-0.5 transition-colors pointer-coarse:min-h-11 pointer-coarse:px-3",
           value === id
             ? "bg-primary/15 text-foreground"
             : "text-muted-foreground hover:text-foreground",
@@ -156,7 +156,7 @@ export function GalleryOptionsPanel({
             type="button"
             disabled={listDirScope && !listDir.data}
             onClick={() => setShowDirPicker((v) => !v)}
-            className="text-3xs text-primary/70 hover:text-primary underline underline-offset-2 shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
+            className="touch-target text-3xs text-primary/70 hover:text-primary underline underline-offset-2 shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Change
           </button>
@@ -168,7 +168,7 @@ export function GalleryOptionsPanel({
             <button
               type="button"
               onClick={listDir.onClear}
-              className="text-primary/70 hover:text-primary underline underline-offset-2"
+              className="touch-target text-primary/70 hover:text-primary underline underline-offset-2"
             >
               Use global
             </button>
@@ -201,7 +201,7 @@ export function GalleryOptionsPanel({
           step={1}
           value={[o.maxParallel]}
           onValueChange={([v]) => set("maxParallel", v ?? o.maxParallel)}
-          className="w-full"
+          className="w-full pointer-coarse:h-11"
         />
       </div>
 
@@ -228,7 +228,7 @@ export function GalleryOptionsPanel({
               <label
                 key={key}
                 className={cn(
-                  "flex items-center gap-2 px-2.5 py-1.5 rounded border text-xs cursor-pointer transition-colors",
+                  "flex items-center gap-2 px-2.5 py-1.5 rounded border text-xs cursor-pointer transition-colors pointer-coarse:min-h-11",
                   types[key]
                     ? "border-primary/60 bg-primary/10 text-foreground"
                     : "border-border/50 text-muted-foreground hover:border-border",
@@ -252,7 +252,7 @@ export function GalleryOptionsPanel({
             <button
               type="button"
               onClick={listTypes.onClear}
-              className="text-primary/70 hover:text-primary underline underline-offset-2"
+              className="touch-target text-primary/70 hover:text-primary underline underline-offset-2"
             >
               Use global
             </button>
@@ -294,7 +294,7 @@ export function GalleryOptionsPanel({
           <button
             type="button"
             onClick={() => setShowMin(true)}
-            className="text-3xs text-primary/70 hover:text-primary underline underline-offset-2"
+            className="text-3xs text-primary/70 hover:text-primary underline underline-offset-2 pointer-coarse:min-h-11"
           >
             ＋ min size
           </button>
@@ -370,7 +370,7 @@ export function GalleryOptionsPanel({
 
       {/* Archive */}
       <div className="space-y-1.5">
-        <label className="flex items-center gap-2 cursor-pointer">
+        <label className="flex items-center gap-2 cursor-pointer pointer-coarse:min-h-11">
           <Checkbox checked={o.useArchive} onCheckedChange={(c) => set("useArchive", c === true)} />
           <span className="text-xs text-foreground">Skip already-downloaded (archive)</span>
         </label>
@@ -394,7 +394,7 @@ export function GalleryOptionsPanel({
                 type="button"
                 onClick={onResetArchive}
                 disabled={!archive?.exists}
-                className="inline-flex shrink-0 items-center gap-1 rounded border border-border/50 px-2 py-1 text-3xs text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex shrink-0 items-center gap-1 rounded border border-border/50 px-2 py-1 text-3xs text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:px-3"
               >
                 <RotateCcw className="h-3 w-3" />
                 Reset archive

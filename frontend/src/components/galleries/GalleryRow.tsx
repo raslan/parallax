@@ -47,10 +47,16 @@ export function GalleryRow({
   const isHttp = !isFileMode && /^https?:\/\//i.test(row.url);
   const urlLabel = isFileMode ? "urls.txt (file mode)" : row.url;
 
+  const act =
+    "p-1 rounded hover:bg-muted/60 text-muted-foreground transition-colors pointer-coarse:flex pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:items-center pointer-coarse:justify-center";
+
   const urlLine = (
     <div className="flex items-center gap-2 min-w-0">
       <span
-        className={cn("truncate", isActive ? "text-sm font-medium" : "text-sm")}
+        className={cn(
+          "min-w-0 wrap-anywhere @max-lg:line-clamp-2 @lg:truncate",
+          isActive ? "text-sm font-medium" : "text-sm",
+        )}
         title={row.url}
       >
         {urlLabel}
@@ -60,7 +66,8 @@ export function GalleryRow({
           href={row.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity text-muted-foreground hover:text-foreground shrink-0"
+          aria-label="Open source URL"
+          className="touch-target opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity text-muted-foreground hover:text-foreground shrink-0"
         >
           <ExternalLink className="h-3 w-3" />
         </a>
@@ -69,7 +76,10 @@ export function GalleryRow({
   );
 
   const errorBlock = row.error ? (
-    <button onClick={() => setErrorExpanded((v) => !v)} className="text-left w-full">
+    <button
+      onClick={() => setErrorExpanded((v) => !v)}
+      className="text-left w-full wrap-anywhere pointer-coarse:min-h-11"
+    >
       {errorExpanded ? (
         <pre className="text-2xs text-destructive whitespace-pre-wrap break-all font-mono leading-relaxed">
           {row.error}
@@ -85,7 +95,7 @@ export function GalleryRow({
       <div>
         <button
           onClick={() => setLogExpanded((v) => !v)}
-          className="text-2xs text-muted-foreground/60 hover:text-muted-foreground inline-flex items-center gap-1 transition-colors"
+          className="text-2xs text-muted-foreground/60 hover:text-muted-foreground inline-flex items-center gap-1 transition-colors pointer-coarse:min-h-11"
         >
           <ChevronRight
             className={cn("h-3 w-3 transition-transform", logExpanded && "rotate-90")}
@@ -107,7 +117,7 @@ export function GalleryRow({
         <IconButton
           label="Stop"
           onClick={() => onStop(row.id)}
-          className="p-1 rounded hover:bg-muted/60 text-muted-foreground hover:text-red-400 transition-colors"
+          className={cn(act, "hover:text-red-400")}
         >
           <StopCircle className="h-3.5 w-3.5" />
         </IconButton>
@@ -116,7 +126,7 @@ export function GalleryRow({
         <IconButton
           label="Retry"
           onClick={() => onRetry(row.id)}
-          className="p-1 rounded hover:bg-muted/60 text-muted-foreground hover:text-primary transition-colors"
+          className={cn(act, "hover:text-primary")}
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </IconButton>
@@ -125,7 +135,7 @@ export function GalleryRow({
         <IconButton
           label="Remove from list"
           onClick={() => onRemove(row.id)}
-          className="p-1 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors"
+          className={cn(act, "hover:text-foreground")}
         >
           <X className="h-3.5 w-3.5" />
         </IconButton>
@@ -136,10 +146,12 @@ export function GalleryRow({
   // ---- Terminal row: compact history ---------------------------------------
   if (!isActive) {
     return (
-      <div className="flex items-start gap-3 px-4 py-3 border-l-2 border-transparent border-b border-border/40 last:border-b-0 hover:bg-muted/20 transition-colors group">
+      // The row answers to its own width: the queue is also narrow in a narrow desktop window.
+      <div className="@container flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 border-l-2 border-transparent border-b border-border/40 last:border-b-0 hover:bg-muted/20 transition-colors group">
         <DownloadStatusBadge status={row.status} />
 
-        <div className="flex-1 min-w-0 space-y-1">
+        {/* In a narrow row the details take their own line, under the badge and actions. */}
+        <div className="flex-1 min-w-0 space-y-1 @max-lg:order-last @max-lg:basis-full">
           {urlLine}
 
           {upToDate ? (
@@ -148,7 +160,7 @@ export function GalleryRow({
               Up to date — nothing new to download
             </p>
           ) : (
-            <div className="flex items-center gap-3 text-xs tabular-nums text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3 text-xs tabular-nums text-muted-foreground *:whitespace-nowrap">
               <span className="inline-flex items-center gap-1 text-emerald-400">
                 <Check className="h-3 w-3 shrink-0" />
                 {row.files_done} downloaded
@@ -179,7 +191,7 @@ export function GalleryRow({
           {logBlock}
         </div>
 
-        {actions}
+        <div className="@max-lg:ml-auto">{actions}</div>
       </div>
     );
   }
@@ -188,10 +200,10 @@ export function GalleryRow({
   const recent = row.recent_files.slice(-3);
 
   return (
-    <div className="border-l-2 border-primary/50 border-b border-border/40 last:border-b-0 px-4 py-4 hover:bg-muted/20 transition-colors group">
-      <div className="flex items-start gap-4">
+    <div className="@container border-l-2 border-primary/50 border-b border-border/40 last:border-b-0 px-4 py-4 hover:bg-muted/20 transition-colors group">
+      <div className="flex flex-wrap items-start gap-4 @lg:flex-nowrap">
         {/* Left: badge + url + filename stream */}
-        <div className="flex-1 min-w-0 space-y-2">
+        <div className="flex-1 min-w-0 space-y-2 @max-lg:basis-full">
           <div className="flex items-center gap-2">
             <DownloadStatusBadge status={row.status} />
             {isRunning && (
@@ -218,7 +230,7 @@ export function GalleryRow({
         </div>
 
         {/* Right: 3-up stat strip + hover actions */}
-        <div className="flex items-start gap-4 shrink-0">
+        <div className="flex items-start gap-4 shrink-0 @max-lg:basis-full">
           <div className="flex flex-col items-center min-w-14">
             <span
               key={row.files_done}
@@ -262,7 +274,7 @@ export function GalleryRow({
             </div>
           )}
 
-          {actions}
+          <div className="@max-lg:ml-auto">{actions}</div>
         </div>
       </div>
 
