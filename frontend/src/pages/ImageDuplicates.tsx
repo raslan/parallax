@@ -58,7 +58,8 @@ function ImageCard({
           e.stopPropagation();
           onToggle();
         }}
-        className={`absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer transition-colors z-10 ${
+        // Further in on touch, so the card's clipped edge does not cut the hit area.
+        className={`touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer transition-colors z-10 ${
           isChecked
             ? "bg-destructive border-destructive"
             : "bg-background/80 border-muted-foreground hover:border-foreground"

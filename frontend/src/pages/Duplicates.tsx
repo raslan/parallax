@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Loader2, ShieldCheck, Trash2, Play } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
-import { RowContextMenu } from "@/components/RowMenu";
+import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
 import { buildRowActions } from "@/lib/rowActions";
 import { QueryError } from "@/components/QueryError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -78,19 +78,27 @@ function FileCard({
             imgClassName="w-full h-full object-cover"
             iconClassName="h-6 w-6 text-muted-foreground"
           />
+          {/* Without hover the glyph stays, on its own disc so the picture is not dimmed. */}
           <button
             onClick={onPlay}
             title="Play video"
-            className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity"
+            className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity touch:bg-transparent touch:opacity-100"
           >
-            <Play className="h-6 w-6 text-white fill-white" />
+            <span className="touch:rounded-full touch:bg-black/60 touch:p-2.5">
+              <Play className="h-6 w-6 text-white fill-white" />
+            </span>
           </button>
+          {/* A long press opens no context menu on an iPhone, so touch gets the actions' button. */}
+          <div className="absolute bottom-3 left-3 hidden touch:block">
+            <RowMoreMenu actions={actions} className="bg-black/60 text-white hover:bg-black/80" />
+          </div>
           <div
             onClick={(e) => {
               e.stopPropagation();
               onToggle();
             }}
-            className={`absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer transition-colors z-10 ${
+            // Further in on touch, so the clipped edge does not cut the hit area.
+            className={`touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer transition-colors z-10 ${
               isChecked
                 ? "bg-destructive border-destructive"
                 : "bg-background/80 border-muted-foreground hover:border-foreground"
