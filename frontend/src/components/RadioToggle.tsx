@@ -1,11 +1,11 @@
 import { Info } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TapHint } from "@/components/TapHint";
 import { cn } from "@/lib/utils";
 
 /**
- * Pill-style single choice. `hint` renders as an "i" tooltip on the right of the option, not inline
- * copy; `detail` is a short muted tag after the label (e.g. "Fast"); a `disabled` option stays
- * visible but can't be picked. Must sit inside a `TooltipProvider` when any option has a hint.
+ * Pill-style single choice. `hint` is behind an "i" on the right of the option (a tooltip, or a
+ * tap where nothing hovers), not inline copy; `detail` is a short muted tag after the label (e.g.
+ * "Fast"); a `disabled` option stays visible but can't be picked.
  */
 export function RadioToggle<T extends string>({
   value,
@@ -29,50 +29,53 @@ export function RadioToggle<T extends string>({
       {options.map((opt) => {
         const active = value === opt.id;
         return (
-          <button
-            key={opt.id}
-            type="button"
-            disabled={opt.disabled}
-            aria-pressed={active}
-            aria-describedby={opt.describedBy}
-            onClick={() => onChange(opt.id)}
-            className={cn(
-              "flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors pointer-coarse:min-h-11",
-              active
-                ? "border-primary/60 bg-primary/10 text-foreground"
-                : "border-border bg-background text-muted-foreground hover:border-border/80 hover:text-foreground",
-              opt.disabled && "cursor-not-allowed opacity-40 hover:border-border",
-            )}
-          >
-            <span
+          // The "i" is a button of its own laid over the pill's right end: a button holds none.
+          <div key={opt.id} className="group/option relative flex">
+            <button
+              type="button"
+              disabled={opt.disabled}
+              aria-pressed={active}
+              aria-describedby={opt.describedBy}
+              onClick={() => onChange(opt.id)}
               className={cn(
-                "h-3.5 w-3.5 shrink-0 rounded-full border-2 transition-colors",
-                active ? "border-primary bg-primary" : "border-muted-foreground/40",
+                "flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors pointer-coarse:min-h-11",
+                opt.hint && "pr-9",
+                active
+                  ? "border-primary/60 bg-primary/10 text-foreground"
+                  : "border-border bg-background text-muted-foreground group-hover/option:border-border/80 group-hover/option:text-foreground",
+                opt.disabled &&
+                  "cursor-not-allowed opacity-40 group-hover/option:border-border group-hover/option:text-muted-foreground",
               )}
-            />
-            {/* A long detail goes under the label where the two cannot share a line. */}
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-left wrap-anywhere">
-              <span className="font-medium">{opt.label}</span>
-              {opt.detail && (
-                <span className="text-2xs text-muted-foreground/60">{opt.detail}</span>
-              )}
-            </span>
+            >
+              <span
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0 rounded-full border-2 transition-colors",
+                  active ? "border-primary bg-primary" : "border-muted-foreground/40",
+                )}
+              />
+              {/* A long detail goes under the label where the two cannot share a line. */}
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-left wrap-anywhere">
+                <span className="font-medium">{opt.label}</span>
+                {opt.detail && (
+                  <span className="text-2xs text-muted-foreground/60">{opt.detail}</span>
+                )}
+              </span>
+            </button>
             {opt.hint && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span
-                    onClick={(e) => e.stopPropagation()}
-                    className="ml-0.5 text-muted-foreground/40 hover:text-muted-foreground"
-                  >
-                    <Info className="h-3.5 w-3.5" />
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="top" className="max-w-[220px]">
-                  {opt.hint}
-                </TooltipContent>
-              </Tooltip>
+              <TapHint content={opt.hint} tooltip={{ side: "top", className: "max-w-[220px]" }}>
+                <button
+                  type="button"
+                  aria-label="About this option"
+                  className={cn(
+                    "touch-target absolute inset-y-0 right-px flex w-9 cursor-default items-center justify-end pr-3 text-muted-foreground/40 hover:text-muted-foreground",
+                    opt.disabled && "opacity-40",
+                  )}
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+              </TapHint>
             )}
-          </button>
+          </div>
         );
       })}
     </div>
