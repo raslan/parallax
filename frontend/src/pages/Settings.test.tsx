@@ -26,9 +26,13 @@ vi.mock("@/components/settings/ModelsTab", () => ({ ModelsTab: () => <div>ai mod
 vi.mock("@/components/settings/DownloadsTab", () => ({ DownloadsTab: () => <div>downloads</div> }));
 vi.mock("@/components/settings/CreditsTab", () => ({ CreditsTab: () => <div>credits</div> }));
 
+const device = vi.hoisted(() => ({ desktop: true }));
+vi.mock("@/hooks/useIsDesktop", () => ({ useIsDesktop: () => device.desktop }));
+
 const scrollIntoView = vi.fn();
 
 beforeEach(() => {
+  device.desktop = true;
   Element.prototype.scrollIntoView = scrollIntoView;
 });
 afterEach(() => {
@@ -125,6 +129,38 @@ describe("Settings and the #account link", () => {
     fireEvent.click(screen.getByRole("link", { name: "Account settings" })); // same #account again
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
     expect(screen.getByText("general tab with the account card")).toBeTruthy();
+  });
+});
+
+describe("Settings on a phone", () => {
+  beforeEach(() => {
+    device.desktop = false;
+  });
+
+  const picker = () => screen.getByRole("combobox", { name: "Settings section" });
+
+  it("picks the tab from a dropdown that holds every tab, with no tab strip", () => {
+    at("/settings");
+    expect(screen.queryByRole("button", { name: "AI Models" })).toBeNull();
+    fireEvent.keyDown(picker(), { key: "ArrowDown" });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "General",
+      "Transcoder",
+      "Subtitles",
+      "Keys & Accounts",
+      "AI Models",
+      "Hardware",
+      "Downloads",
+      "Credits",
+    ]);
+    fireEvent.keyDown(screen.getByRole("option", { name: "Hardware" }), { key: "Enter" });
+    expect(screen.getByText("hardware tab")).toBeTruthy();
+  });
+
+  it("still opens the tab named in the address", () => {
+    at("/settings?tab=downloads");
+    expect(picker().textContent).toContain("Downloads");
+    expect(screen.getByText("downloads")).toBeTruthy();
   });
 });
 
