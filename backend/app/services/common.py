@@ -43,6 +43,21 @@ def library_overlap(existing_paths, path: str) -> str | None:
     return None
 
 
+# Held while a job checks that its output name is free and puts the file there, so two jobs
+# (`a.avi` and `a.webm` both becoming `a.mkv`) cannot both pass the check.
+output_lock = threading.Lock()
+
+
+def output_name_taken(src: str, dst: str) -> str | None:
+    """Why a job must not write `dst` in place of `src`: another file already has that name."""
+    if dst == src or not os.path.lexists(dst):
+        return None
+    # `a.MP3` -> `a.mp3` on a case-insensitive filesystem is the source itself.
+    if dst.lower() == src.lower() and os.path.samefile(src, dst):
+        return None
+    return f"{os.path.basename(dst)} already exists, so nothing was changed"
+
+
 def temp_sibling_path(src: str, ext: str, infix: str) -> str:
     """A short, collision-free temp path for in-progress media output — in
     `SCRATCH_DIR` if that's actually mounted (a fast disk staging area, opt-in

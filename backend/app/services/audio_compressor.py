@@ -33,6 +33,8 @@ from app.services.common import (
     kill_on_cancel,
     log,
     now,
+    output_lock,
+    output_name_taken,
     should_cancel,
     temp_sibling_path,
 )
@@ -264,6 +266,8 @@ def _compress_one(
     base = os.path.splitext(src)[0]
     tmp = temp_sibling_path(src, ext, "compressing")  # fs watcher skips `.compressing*`
     final = base + ext
+    if taken := output_name_taken(src, final):
+        return False, taken
 
     proc = None
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="audiocompress_")
@@ -311,17 +315,21 @@ def _compress_one(
         _cleanup(err_path)
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        if keep_original:
-            back_up(SessionLocal, AudioFile, src)
+        with output_lock:
+            if taken := output_name_taken(src, final):
+                _cleanup(tmp)
+                return False, taken
+            if keep_original:
+                back_up(SessionLocal, AudioFile, src)
 
-        shutil.move(tmp, final)  # tmp may live on SCRATCH_DIR (another filesystem)
+            shutil.move(tmp, final)  # tmp may live on SCRATCH_DIR (another filesystem)
 
-        if (
-            not keep_original
-            and os.path.abspath(src) != os.path.abspath(final)
-            and os.path.exists(src)
-        ):
-            os.remove(src)
+            if (
+                not keep_original
+                and os.path.abspath(src) != os.path.abspath(final)
+                and os.path.exists(src)
+            ):
+                os.remove(src)
 
         _rescan_after_compress(src, final, ext)
         return True, None

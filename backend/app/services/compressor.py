@@ -21,6 +21,8 @@ from app.services.common import (
     kill_on_cancel,
     log,
     now,
+    output_lock,
+    output_name_taken,
     should_cancel,
     temp_sibling_path,
 )
@@ -545,6 +547,8 @@ def _compress_one(
         changing_container = False
     tmp = temp_sibling_path(src, out_ext, "compressing")
     dst = src if out_ext == ext.lower() else (base + out_ext)
+    if taken := output_name_taken(src, dst):
+        return False, taken, None, False
 
     # A changed container converts every audio track (as before), whatever the user picked.
     streams = _probe_streams(src)
@@ -666,12 +670,15 @@ def _compress_one(
         _cleanup(err_path)
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        if keep_original:
-            back_up(SessionLocal, File, src)
-        else:
-            os.remove(src)
-
-        shutil.move(tmp, dst)
+        with output_lock:
+            if taken := output_name_taken(src, dst):
+                _cleanup(tmp)
+                return False, taken, None, False
+            if keep_original:
+                back_up(SessionLocal, File, src)
+            else:
+                os.remove(src)
+            shutil.move(tmp, dst)
         return True, None, dst, False
 
     except Exception as e:

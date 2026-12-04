@@ -20,6 +20,8 @@ from app.services.common import (
     kill_on_cancel,
     log,
     now,
+    output_lock,
+    output_name_taken,
     should_cancel,
     temp_sibling_path,
 )
@@ -416,6 +418,8 @@ def _toolbox_fix_one(
         out_ext = ext.lower() or ".mkv"
     tmp = temp_sibling_path(src, out_ext, "compressing")  # fs watcher skips `.compressing*`
     dst = src if out_ext == ext.lower() else (base + out_ext)
+    if taken := output_name_taken(src, dst):
+        return False, taken, None, False
 
     # Matroska (the only remux target, and a source that's already native .mkv)
     # doesn't auto-rezero timestamps after a reencoded `-ss` trim the way mp4
@@ -650,12 +654,15 @@ def _toolbox_fix_one(
                 return False, problem, None, False
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        if keep_original:
-            back_up(SessionLocal, File, src)
-        else:
-            os.remove(src)
-
-        shutil.move(tmp, dst)
+        with output_lock:
+            if taken := output_name_taken(src, dst):
+                _cleanup(tmp)
+                return False, taken, None, False
+            if keep_original:
+                back_up(SessionLocal, File, src)
+            else:
+                os.remove(src)
+            shutil.move(tmp, dst)
         return True, None, dst, False
 
     except Exception as e:
