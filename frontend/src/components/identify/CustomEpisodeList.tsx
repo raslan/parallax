@@ -130,7 +130,9 @@ function SortableRow({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex items-center gap-3 border-b border-border bg-(--px-bg-base) px-3 py-2.5 last:border-0 ${
+      // Below `sm` the title and file name take a line of their own: beside the rest they have
+      // no room.
+      className={`flex flex-wrap items-center gap-3 border-b border-border bg-(--px-bg-base) px-3 py-2.5 last:border-0 sm:flex-nowrap ${
         isDragging ? "relative z-10 shadow-lg" : ""
       }`}
     >
@@ -138,7 +140,7 @@ function SortableRow({
         type="button"
         {...attributes}
         {...listeners}
-        className="shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
+        className="touch-target shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
         title="Drag to reorder"
       >
         <GripVertical className="h-4 w-4" />
@@ -161,7 +163,7 @@ function SortableRow({
         onCommit={(n) => onSetEpisode(row.path, n)}
       />
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-sm:basis-full">
         <input
           type="text"
           value={row.title}
@@ -169,7 +171,10 @@ function SortableRow({
           disabled={genericTitles}
           className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60"
         />
-        <p className="mt-1 truncate font-mono text-xs text-muted-foreground" title={row.path}>
+        <p
+          className="mt-1 font-mono text-xs text-muted-foreground wrap-anywhere md:truncate"
+          title={row.path}
+        >
           {filename(row.path)}
         </p>
       </div>
@@ -289,7 +294,7 @@ function SeasonHeader({
         type="button"
         {...attributes}
         {...listeners}
-        className="shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
+        className="touch-target shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
         title="Drag to reorder seasons"
       >
         <GripVertical className="h-4 w-4" />
@@ -303,7 +308,7 @@ function SeasonHeader({
         onCommit={(n) => onSeasonNumberChange(group.folderName, n)}
       />
       {group.folderName && (
-        <span className="truncate text-xs normal-case tracking-normal text-muted-foreground/70">
+        <span className="min-w-0 truncate text-xs normal-case tracking-normal text-muted-foreground/70">
           {group.folderName}
         </span>
       )}
@@ -361,9 +366,9 @@ export function CustomEpisodeList({
           {totalCount === 1 ? "" : "s"}
           {grouped && <span className="ml-1.5 font-mono">· {groups.length} seasons</span>}
         </p>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:basis-full">
           {showFoldersAsSeasonsToggle && (
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:min-h-11">
               <Checkbox
                 checked={groupFoldersAsSeasons}
                 onCheckedChange={(c) => onGroupFoldersAsSeasonsChange(c === true)}
@@ -371,34 +376,45 @@ export function CustomEpisodeList({
               Folders are seasons
             </label>
           )}
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:min-h-11">
             <Checkbox
               checked={genericTitles}
               onCheckedChange={(c) => onGenericTitlesChange(c === true)}
             />
             Generic titles
           </label>
-          <span className="text-xs text-muted-foreground">Sort</span>
-          <div className="flex overflow-hidden rounded-md border border-border text-xs">
-            {SORTS.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => onSort(key)}
-                disabled={key === "date" && datesLoading}
-                className={`flex items-center gap-1.5 px-2.5 py-1 transition-colors ${
-                  activeSort === key ? "bg-primary text-primary-foreground" : "hover:bg-accent"
-                }`}
-              >
-                {key === "date" && datesLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {label}
-              </button>
-            ))}
+          {/* One unit, so "Sort" never wraps away from what it names. */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Sort</span>
+            <div className="flex overflow-hidden rounded-md border border-border text-xs">
+              {SORTS.map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => onSort(key)}
+                  disabled={key === "date" && datesLoading}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 transition-colors pointer-coarse:min-h-11 ${
+                    activeSort === key ? "bg-primary text-primary-foreground" : "hover:bg-accent"
+                  }`}
+                >
+                  {key === "date" && datesLoading && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={onReverse}
+              className="gap-1.5 pointer-coarse:h-11"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5" />
+              Reverse
+            </Button>
           </div>
-          <Button type="button" size="sm" variant="ghost" onClick={onReverse} className="gap-1.5">
-            <ArrowUpDown className="h-3.5 w-3.5" />
-            Reverse
-          </Button>
         </div>
       </div>
 

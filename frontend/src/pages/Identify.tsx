@@ -556,6 +556,7 @@ export function Identify() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="pointer-coarse:h-11"
                       onClick={() => setSearchOpen(true)}
                     >
                       <Search className="h-4 w-4" />
@@ -566,6 +567,7 @@ export function Identify() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="pointer-coarse:h-11"
                       onClick={() => changeMode("custom")}
                     >
                       Use a custom show
@@ -594,7 +596,12 @@ export function Identify() {
               </>
             )}
           </p>
-          <Button type="button" onClick={openPreview} disabled={!canPreview} className="gap-2">
+          <Button
+            type="button"
+            onClick={openPreview}
+            disabled={!canPreview}
+            className="gap-2 pointer-coarse:h-11"
+          >
             Preview renames
             <ChevronRight className="h-4 w-4" />
           </Button>

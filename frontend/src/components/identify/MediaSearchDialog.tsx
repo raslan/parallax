@@ -80,13 +80,14 @@ export function MediaSearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <FitDialogContent className="max-w-2xl">
+      <FitDialogContent className="max-w-2xl" onClose={() => onOpenChange(false)}>
         <DialogHeader>
           <DialogTitle>Find the {mediaType === "tv" ? "show" : "movie"} on TMDB</DialogTitle>
         </DialogHeader>
 
-        <div className="flex gap-2">
-          <div className="flex overflow-hidden rounded-md border border-border text-xs">
+        {/* Below `sm` the media type takes a line of its own, over the box and its button. */}
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <div className="flex shrink-0 overflow-hidden rounded-md border border-border text-xs max-sm:basis-full">
             {(["tv", "movie"] as MediaType[]).map((t) => (
               <button
                 key={t}
@@ -96,7 +97,7 @@ export function MediaSearchDialog({
                   setResults([]);
                   setSearchedFor("");
                 }}
-                className={`px-3 py-2 transition-colors ${
+                className={`px-3 py-2 transition-colors max-sm:flex-1 pointer-coarse:min-h-11 ${
                   mediaType === t ? "bg-primary text-primary-foreground" : "hover:bg-accent"
                 }`}
               >
@@ -111,7 +112,7 @@ export function MediaSearchDialog({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && doSearch(query, mediaType)}
             placeholder="Breaking Bad…"
-            className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary"
+            className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary"
           />
           {withYear && (
             <input
@@ -128,8 +129,10 @@ export function MediaSearchDialog({
           <Button
             type="button"
             size="sm"
+            aria-label="Search"
             onClick={() => doSearch(query, mediaType)}
             disabled={loading || !query.trim()}
+            className="pointer-coarse:h-11 pointer-coarse:w-11"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />

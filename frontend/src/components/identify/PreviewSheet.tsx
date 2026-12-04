@@ -105,7 +105,7 @@ export function PreviewSheet({
                       key={f.path}
                       className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 font-mono text-xs"
                     >
-                      <p className="truncate text-muted-foreground">{f.path}</p>
+                      <p className="text-muted-foreground wrap-anywhere md:truncate">{f.path}</p>
                       <p className="text-destructive">{f.error}</p>
                     </div>
                   ))}
@@ -128,8 +128,10 @@ export function PreviewSheet({
                       key={op.old_path}
                       className="space-y-0.5 rounded bg-muted/30 px-3 py-2 font-mono text-xs"
                     >
-                      <p className="truncate text-muted-foreground line-through">{op.old_path}</p>
-                      <p className="truncate text-primary">{op.new_path}</p>
+                      <p className="text-muted-foreground line-through wrap-anywhere md:truncate">
+                        {op.old_path}
+                      </p>
+                      <p className="text-primary wrap-anywhere md:truncate">{op.new_path}</p>
                     </div>
                   ))}
                 </div>
@@ -146,10 +148,12 @@ export function PreviewSheet({
                         key={op.old_path}
                         className="space-y-0.5 border-b border-border px-3 py-2 font-mono text-xs last:border-0"
                       >
-                        <p className="truncate text-muted-foreground line-through">
+                        <p className="text-muted-foreground line-through wrap-anywhere md:truncate">
                           {basename(op.old_path)}
                         </p>
-                        <p className="truncate text-primary">{basename(op.new_path)}</p>
+                        <p className="text-primary wrap-anywhere md:truncate">
+                          {basename(op.new_path)}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -169,7 +173,7 @@ export function PreviewSheet({
                     {nfoOps.map((op) => (
                       <p
                         key={op.path}
-                        className="truncate border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground last:border-0"
+                        className="border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere last:border-0 md:truncate"
                         title={op.path}
                       >
                         {basename(op.path)}
@@ -191,7 +195,7 @@ export function PreviewSheet({
                     {unplacedSubtitles.map((p) => (
                       <p
                         key={p}
-                        className="truncate border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground last:border-0"
+                        className="border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere last:border-0 md:truncate"
                         title={p}
                       >
                         {p}
@@ -214,7 +218,7 @@ export function PreviewSheet({
                     {imagePaths.map((p) => (
                       <p
                         key={p}
-                        className="truncate border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground last:border-0"
+                        className="border-b border-border px-3 py-2 font-mono text-xs text-muted-foreground wrap-anywhere last:border-0 md:truncate"
                         title={p}
                       >
                         {basename(p)}
@@ -229,13 +233,13 @@ export function PreviewSheet({
 
         <div className="flex justify-end gap-2 border-t border-border pt-3">
           {result ? (
-            <Button type="button" onClick={onReset}>
+            <Button type="button" onClick={onReset} className="pointer-coarse:h-11">
               Identify another folder
             </Button>
           ) : (
             <>
               <SheetClose asChild>
-                <Button type="button" variant="outline">
+                <Button type="button" variant="outline" className="pointer-coarse:h-11">
                   Cancel
                 </Button>
               </SheetClose>
@@ -243,7 +247,7 @@ export function PreviewSheet({
                 type="button"
                 onClick={onApply}
                 disabled={loadingApply || loadingPreview || nothingToDo}
-                className="gap-2"
+                className="gap-2 pointer-coarse:h-11"
               >
                 {loadingApply ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

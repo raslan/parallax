@@ -80,12 +80,16 @@ export function SetupBar({
   onSeasonChange,
 }: SetupBarProps) {
   return (
-    <div className="grid gap-3 md:grid-cols-3">
+    // `grid-cols-1`: the one implicit column of a phone would grow to a long folder path.
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       {/* Source */}
       <Segment>
         <SegmentLabel>Source folder</SegmentLabel>
         <div className="flex items-center gap-2">
-          <span className="flex-1 truncate font-mono text-sm text-foreground" title={folderPath}>
+          <span
+            className="min-w-0 flex-1 font-mono text-sm text-foreground wrap-anywhere md:truncate"
+            title={folderPath}
+          >
             {folderPath || <span className="italic text-muted-foreground">None selected</span>}
           </span>
           {loadingFiles && (
@@ -96,7 +100,7 @@ export function SetupBar({
             variant="outline"
             size="sm"
             onClick={onBrowseSource}
-            className="shrink-0 gap-1.5"
+            className="shrink-0 gap-1.5 pointer-coarse:h-11"
           >
             <FolderOpen className="h-4 w-4" />
             Browse
@@ -119,7 +123,7 @@ export function SetupBar({
         <SegmentLabel>Move to</SegmentLabel>
         <div className="flex items-center gap-2">
           <span
-            className="flex-1 truncate font-mono text-sm text-muted-foreground"
+            className="min-w-0 flex-1 font-mono text-sm text-muted-foreground wrap-anywhere md:truncate"
             title={targetDir}
           >
             {targetDir || <span className="italic">Rename in place</span>}
@@ -130,7 +134,7 @@ export function SetupBar({
               variant="ghost"
               size="sm"
               onClick={onClearTarget}
-              className="shrink-0"
+              className="shrink-0 pointer-coarse:h-11"
             >
               Clear
             </Button>
@@ -142,7 +146,7 @@ export function SetupBar({
             onClick={onBrowseTarget}
             disabled={!folderPath}
             title={folderPath ? undefined : "Pick a source folder first"}
-            className="shrink-0 gap-1.5"
+            className="shrink-0 gap-1.5 pointer-coarse:h-11"
           >
             <FolderInput className="h-4 w-4" />
             Choose
@@ -163,7 +167,7 @@ export function SetupBar({
                 key={m.key}
                 type="button"
                 onClick={() => onModeChange(m.key)}
-                className={`px-2.5 py-1 transition-colors ${
+                className={`px-2.5 py-1 transition-colors pointer-coarse:min-h-11 pointer-coarse:px-4 ${
                   mode === m.key ? "bg-primary text-primary-foreground" : "hover:bg-accent"
                 }`}
               >
@@ -180,7 +184,7 @@ export function SetupBar({
               value={showName}
               onChange={(e) => onShowNameChange(e.target.value)}
               placeholder="Show name"
-              className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary"
+              className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary"
             />
             <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
               Season
@@ -227,7 +231,7 @@ export function SetupBar({
               variant="ghost"
               size="sm"
               onClick={onOpenSearch}
-              className="shrink-0"
+              className="shrink-0 pointer-coarse:h-11"
             >
               Change
             </Button>
@@ -238,7 +242,7 @@ export function SetupBar({
             variant="outline"
             size="sm"
             onClick={onOpenSearch}
-            className="w-full gap-1.5"
+            className="w-full gap-1.5 pointer-coarse:h-11"
           >
             <Search className="h-4 w-4" />
             Search TMDB
