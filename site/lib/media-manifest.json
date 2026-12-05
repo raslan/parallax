@@ -7,7 +7,7 @@
     "src": "tools/organize/name-groups.webp",
     "width": 1184,
     "height": 290,
-    "bytes": 40336,
+    "bytes": 40738,
     "quality": 90
   },
   "features/files/grid": {
@@ -18,7 +18,7 @@
     "src": "features/files/grid.webp",
     "width": 1184,
     "height": 580,
-    "bytes": 217758,
+    "bytes": 223546,
     "quality": 90
   },
   "features/cleanup/duration-filter": {
@@ -30,7 +30,7 @@
     "poster": "features/cleanup/duration-filter.poster.webp",
     "width": 960,
     "height": 510,
-    "bytes": 123069,
+    "bytes": 110564,
     "crf": 26
   },
   "getting-started/concepts/jobs": {
@@ -41,7 +41,7 @@
     "src": "getting-started/concepts/jobs.webp",
     "width": 1184,
     "height": 420,
-    "bytes": 39546,
+    "bytes": 43400,
     "quality": 90
   },
   "getting-started/hardware/transcoder-tab": {
@@ -51,8 +51,8 @@
     "route": "/settings?tab=transcoder",
     "src": "getting-started/hardware/transcoder-tab.webp",
     "width": 1176,
-    "height": 380,
-    "bytes": 74444,
+    "height": 364,
+    "bytes": 72472,
     "quality": 90
   },
   "getting-started/first-scan/add-library": {
@@ -63,7 +63,7 @@
     "src": "getting-started/first-scan/add-library.webp",
     "width": 516,
     "height": 342,
-    "bytes": 29610,
+    "bytes": 29810,
     "quality": 90
   },
   "getting-started/first-scan/folder-picker": {
@@ -73,8 +73,8 @@
     "route": "/libraries",
     "src": "getting-started/first-scan/folder-picker.webp",
     "width": 516,
-    "height": 396,
-    "bytes": 17418,
+    "height": 428,
+    "bytes": 19704,
     "quality": 90
   },
   "features/libraries/overview": {
@@ -85,7 +85,7 @@
     "src": "features/libraries/overview.webp",
     "width": 1184,
     "height": 270,
-    "bytes": 18452,
+    "bytes": 21112,
     "quality": 90
   },
   "features/files/list": {
@@ -96,7 +96,7 @@
     "src": "features/files/list.webp",
     "width": 1184,
     "height": 454,
-    "bytes": 101126,
+    "bytes": 103076,
     "quality": 90
   },
   "features/duplicates/results": {
@@ -107,7 +107,7 @@
     "src": "features/duplicates/results.webp",
     "width": 1184,
     "height": 700,
-    "bytes": 88560,
+    "bytes": 89596,
     "quality": 90
   },
   "features/compress/select": {
@@ -118,7 +118,7 @@
     "src": "features/compress/select.webp",
     "width": 1184,
     "height": 520,
-    "bytes": 130938,
+    "bytes": 129402,
     "quality": 90
   },
   "features/compress/settings": {
@@ -129,7 +129,7 @@
     "src": "features/compress/settings.webp",
     "width": 608,
     "height": 1180,
-    "bytes": 99122,
+    "bytes": 100380,
     "quality": 90
   },
   "features/toolbox/fixes": {
@@ -140,7 +140,7 @@
     "src": "features/toolbox/fixes.webp",
     "width": 1184,
     "height": 520,
-    "bytes": 142102,
+    "bytes": 150614,
     "quality": 90
   },
   "features/splice/merge": {
@@ -151,7 +151,7 @@
     "src": "features/splice/merge.webp",
     "width": 480,
     "height": 500,
-    "bytes": 48374,
+    "bytes": 46822,
     "quality": 90
   },
   "features/originals/list": {
@@ -162,7 +162,7 @@
     "src": "features/originals/list.webp",
     "width": 1184,
     "height": 380,
-    "bytes": 37870,
+    "bytes": 39182,
     "quality": 90
   },
   "features/files/audio": {
@@ -173,7 +173,7 @@
     "src": "features/files/audio.webp",
     "width": 1184,
     "height": 420,
-    "bytes": 36278,
+    "bytes": 39182,
     "quality": 90
   },
   "features/duplicates/images": {
@@ -184,7 +184,7 @@
     "src": "features/duplicates/images.webp",
     "width": 1184,
     "height": 560,
-    "bytes": 92530,
+    "bytes": 91838,
     "quality": 90
   },
   "features/duplicates/audio": {
@@ -195,7 +195,7 @@
     "src": "features/duplicates/audio.webp",
     "width": 1184,
     "height": 640,
-    "bytes": 63494,
+    "bytes": 65070,
     "quality": 90
   },
   "features/compress/audio": {
@@ -206,7 +206,7 @@
     "src": "features/compress/audio.webp",
     "width": 608,
     "height": 560,
-    "bytes": 42568,
+    "bytes": 42226,
     "quality": 90
   },
   "features/files/images": {
@@ -217,7 +217,7 @@
     "src": "features/files/images.webp",
     "width": 1184,
     "height": 560,
-    "bytes": 209192,
+    "bytes": 223702,
     "quality": 75
   },
   "features/originals/quarantined": {
@@ -228,7 +228,7 @@
     "src": "features/originals/quarantined.webp",
     "width": 1184,
     "height": 360,
-    "bytes": 44434,
+    "bytes": 45896,
     "quality": 90
   },
   "features/image-upscale/options": {
@@ -239,7 +239,7 @@
     "src": "features/image-upscale/options.webp",
     "width": 608,
     "height": 490,
-    "bytes": 45530,
+    "bytes": 45198,
     "quality": 90
   },
   "features/content-review/label-filter": {
@@ -250,7 +250,7 @@
     "src": "features/content-review/label-filter.webp",
     "width": 1184,
     "height": 410,
-    "bytes": 27352,
+    "bytes": 28744,
     "quality": 90
   },
   "tools/identify/tv-match": {
@@ -261,7 +261,7 @@
     "src": "tools/identify/tv-match.webp",
     "width": 1184,
     "height": 760,
-    "bytes": 108650,
+    "bytes": 114556,
     "quality": 90
   },
   "tools/identify/preview": {
@@ -272,7 +272,7 @@
     "src": "tools/identify/preview.webp",
     "width": 576,
     "height": 490,
-    "bytes": 79814,
+    "bytes": 83038,
     "quality": 90
   },
   "tools/identify/custom": {
@@ -283,7 +283,7 @@
     "src": "tools/identify/custom.webp",
     "width": 1184,
     "height": 760,
-    "bytes": 102690,
+    "bytes": 104754,
     "quality": 90
   },
   "tools/subtitles/scan": {
@@ -294,7 +294,7 @@
     "src": "tools/subtitles/scan.webp",
     "width": 1184,
     "height": 640,
-    "bytes": 75572,
+    "bytes": 80584,
     "quality": 90
   },
   "tools/organize/folders": {
@@ -305,7 +305,7 @@
     "src": "tools/organize/folders.webp",
     "width": 1184,
     "height": 560,
-    "bytes": 56602,
+    "bytes": 58548,
     "quality": 90
   },
   "tools/downloads/options": {
@@ -316,7 +316,7 @@
     "src": "tools/downloads/options.webp",
     "width": 292,
     "height": 698,
-    "bytes": 31796,
+    "bytes": 38474,
     "quality": 90
   },
   "tools/galleries/options": {
@@ -327,7 +327,7 @@
     "src": "tools/galleries/options.webp",
     "width": 292,
     "height": 656,
-    "bytes": 28036,
+    "bytes": 28914,
     "quality": 90
   },
   "app/home/dashboard": {
@@ -338,7 +338,7 @@
     "src": "app/home/dashboard.webp",
     "width": 1184,
     "height": 440,
-    "bytes": 54224,
+    "bytes": 47486,
     "quality": 90
   },
   "app/palette/open": {
@@ -349,7 +349,7 @@
     "src": "app/palette/open.webp",
     "width": 560,
     "height": 340,
-    "bytes": 12478,
+    "bytes": 14144,
     "quality": 90
   },
   "app/themes/picker": {
@@ -360,7 +360,7 @@
     "src": "app/themes/picker.webp",
     "width": 1184,
     "height": 570,
-    "bytes": 41716,
+    "bytes": 47276,
     "quality": 90
   },
   "app/settings/ai-models": {
@@ -371,7 +371,7 @@
     "src": "app/settings/ai-models.webp",
     "width": 1184,
     "height": 640,
-    "bytes": 61964,
+    "bytes": 63036,
     "quality": 90
   },
   "app/filters/builder": {
@@ -382,7 +382,7 @@
     "src": "app/filters/builder.webp",
     "width": 1184,
     "height": 110,
-    "bytes": 9938,
+    "bytes": 9490,
     "quality": 90
   },
   "app/player/open": {
@@ -393,7 +393,7 @@
     "src": "app/player/open.webp",
     "width": 1440,
     "height": 780,
-    "bytes": 203450,
+    "bytes": 215472,
     "quality": 90
   },
   "landing/hero/files-grid": {
@@ -404,17 +404,17 @@
     "src": "landing/hero/files-grid.webp",
     "width": 1440,
     "height": 690,
-    "bytes": 237178,
+    "bytes": 255708,
     "variants": [
       {
         "src": "landing/hero/files-grid-720w.webp",
         "width": 720,
-        "bytes": 108476
+        "bytes": 114724
       },
       {
         "src": "landing/hero/files-grid-1080w.webp",
         "width": 1080,
-        "bytes": 178884
+        "bytes": 191458
       }
     ],
     "quality": 90
@@ -427,7 +427,7 @@
     "src": "landing/hero/files-grid-mobile.webp",
     "width": 430,
     "height": 900,
-    "bytes": 117104,
+    "bytes": 129382,
     "quality": 90
   },
   "landing/beats/cleanup": {
@@ -439,8 +439,8 @@
     "poster": "landing/beats/cleanup.poster.webp",
     "width": 2000,
     "height": 1064,
-    "bytes": 407710,
-    "duration": 11.27,
+    "bytes": 414952,
+    "duration": 11.2,
     "camera": [
       {
         "t": 0,
@@ -464,42 +464,42 @@
         "h": 0.2667
       },
       {
-        "t": 3.22,
+        "t": 3.19,
         "x": 0,
         "y": 0,
         "w": 0.5068,
         "h": 0.2667
       },
       {
-        "t": 4.02,
+        "t": 3.99,
         "x": 0.174,
         "y": 0,
         "w": 0.5642,
         "h": 0.2667
       },
       {
-        "t": 7.97,
+        "t": 7.9,
         "x": 0.174,
         "y": 0,
         "w": 0.5642,
         "h": 0.2667
       },
       {
-        "t": 8.77,
+        "t": 8.7,
         "x": 0,
         "y": 0.2317,
         "w": 0.8277,
         "h": 0.6
       },
       {
-        "t": 9.87,
+        "t": 9.8,
         "x": 0,
         "y": 0.2317,
         "w": 0.8277,
         "h": 0.6
       },
       {
-        "t": 10.67,
+        "t": 10.6,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -517,164 +517,8 @@
     "poster": "landing/beats/organize.poster.webp",
     "width": 2000,
     "height": 810,
-    "bytes": 169199,
-    "duration": 8.13,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.72,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.52,
-        "x": 0,
-        "y": 0.2542,
-        "w": 0.3994,
-        "h": 0.2167
-      },
-      {
-        "t": 3.2,
-        "x": 0,
-        "y": 0.2542,
-        "w": 0.3994,
-        "h": 0.2167
-      },
-      {
-        "t": 4,
-        "x": 0,
-        "y": 0.3521,
-        "w": 0.6462,
-        "h": 0.2813
-      },
-      {
-        "t": 4.86,
-        "x": 0,
-        "y": 0.3521,
-        "w": 0.6462,
-        "h": 0.2813
-      },
-      {
-        "t": 5.66,
-        "x": 0,
-        "y": 0.7917,
-        "w": 1,
-        "h": 0.2083
-      },
-      {
-        "t": 6.86,
-        "x": 0,
-        "y": 0.7917,
-        "w": 1,
-        "h": 0.2083
-      },
-      {
-        "t": 7.66,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/identify": {
-    "id": "landing/beats/identify",
-    "kind": "clip",
-    "alt": "In Identify, a folder of badly named episodes is matched to a TV show: the show is picked from the search results, every file drops into its episode slot, and the preview lists each old name next to its new, properly formatted name.",
-    "route": "/identify",
-    "src": "landing/beats/identify.mp4",
-    "poster": "landing/beats/identify.poster.webp",
-    "width": 2000,
-    "height": 1500,
-    "bytes": 399712,
-    "duration": 9.57,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.6,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.4,
-        "x": 0.1042,
-        "y": 0.2478,
-        "w": 0.5925,
-        "h": 0.5056
-      },
-      {
-        "t": 3.18,
-        "x": 0.1042,
-        "y": 0.2478,
-        "w": 0.5925,
-        "h": 0.5056
-      },
-      {
-        "t": 3.98,
-        "x": 0.0133,
-        "y": 0.3567,
-        "w": 0.68,
-        "h": 0.5778
-      },
-      {
-        "t": 5.89,
-        "x": 0.0133,
-        "y": 0.3567,
-        "w": 0.68,
-        "h": 0.5778
-      },
-      {
-        "t": 6.69,
-        "x": 0.52,
-        "y": 0,
-        "w": 0.48,
-        "h": 0.5444
-      },
-      {
-        "t": 8.19,
-        "x": 0.52,
-        "y": 0,
-        "w": 0.48,
-        "h": 0.5444
-      },
-      {
-        "t": 8.99,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/compress": {
-    "id": "landing/beats/compress",
-    "kind": "clip",
-    "alt": "On the Compress page, the encoding settings drawer opens and the quality slider is moved. The estimated output size and savings change as it moves.",
-    "route": "/compress",
-    "src": "landing/beats/compress.mp4",
-    "poster": "landing/beats/compress.poster.webp",
-    "width": 2000,
-    "height": 1500,
-    "bytes": 501552,
-    "duration": 13.47,
+    "bytes": 165032,
+    "duration": 8.23,
     "camera": [
       {
         "t": 0,
@@ -692,862 +536,30 @@
       },
       {
         "t": 1.56,
-        "x": 0.605,
-        "y": 0.2389,
-        "w": 0.395,
-        "h": 0.1067
-      },
-      {
-        "t": 2.62,
-        "x": 0.605,
-        "y": 0.2389,
-        "w": 0.395,
-        "h": 0.1067
-      },
-      {
-        "t": 3.42,
-        "x": 0.5075,
-        "y": 0.3333,
-        "w": 0.4792,
-        "h": 0.1667
-      },
-      {
-        "t": 6.56,
-        "x": 0.5075,
-        "y": 0.3333,
-        "w": 0.4792,
-        "h": 0.1667
-      },
-      {
-        "t": 7.36,
-        "x": 0.5075,
-        "y": 0.7111,
-        "w": 0.4792,
-        "h": 0.2333
-      },
-      {
-        "t": 12.09,
-        "x": 0.5075,
-        "y": 0.7111,
-        "w": 0.4792,
-        "h": 0.2333
-      },
-      {
-        "t": 12.89,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/duplicates": {
-    "id": "landing/beats/duplicates",
-    "kind": "clip",
-    "alt": "On the Duplicates page, the row of match criteria is edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
-    "route": "/duplicates",
-    "src": "landing/beats/duplicates.mp4",
-    "poster": "landing/beats/duplicates.poster.webp",
-    "width": 2000,
-    "height": 1352,
-    "bytes": 264668,
-    "duration": 10.67,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.7,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.5,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
-      },
-      {
-        "t": 3.75,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
-      },
-      {
-        "t": 4.55,
-        "x": 0.0135,
-        "y": 0.3125,
-        "w": 0.973,
-        "h": 0.625
-      },
-      {
-        "t": 5.95,
-        "x": 0.0135,
-        "y": 0.3125,
-        "w": 0.973,
-        "h": 0.625
-      },
-      {
-        "t": 6.75,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
-      },
-      {
-        "t": 7.22,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
-      },
-      {
-        "t": 8.02,
-        "x": 0.0135,
-        "y": 0.2188,
-        "w": 0.5405,
-        "h": 0.35
-      },
-      {
-        "t": 9.63,
-        "x": 0.0135,
-        "y": 0.2188,
-        "w": 0.5405,
-        "h": 0.35
-      },
-      {
-        "t": 10.43,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/hero/files-grid.elegance": {
-    "id": "landing/hero/files-grid.elegance",
-    "kind": "still",
-    "alt": "The Parallax Files page: the top bar with the section tabs, the sidebar, and a grid of video thumbnails with codec, size and duration under each.",
-    "route": "/files",
-    "theme": "elegance",
-    "baseId": "landing/hero/files-grid",
-    "src": "landing/hero/files-grid.elegance.webp",
-    "width": 1440,
-    "height": 690,
-    "bytes": 233972,
-    "variants": [
-      {
-        "src": "landing/hero/files-grid.elegance-720w.webp",
-        "width": 720,
-        "bytes": 106106
-      },
-      {
-        "src": "landing/hero/files-grid.elegance-1080w.webp",
-        "width": 1080,
-        "bytes": 175642
-      }
-    ],
-    "quality": 90
-  },
-  "landing/hero/files-grid.graphite": {
-    "id": "landing/hero/files-grid.graphite",
-    "kind": "still",
-    "alt": "The Parallax Files page: the top bar with the section tabs, the sidebar, and a grid of video thumbnails with codec, size and duration under each.",
-    "route": "/files",
-    "theme": "graphite",
-    "baseId": "landing/hero/files-grid",
-    "src": "landing/hero/files-grid.graphite.webp",
-    "width": 1440,
-    "height": 690,
-    "bytes": 236626,
-    "variants": [
-      {
-        "src": "landing/hero/files-grid.graphite-720w.webp",
-        "width": 720,
-        "bytes": 107848
-      },
-      {
-        "src": "landing/hero/files-grid.graphite-1080w.webp",
-        "width": 1080,
-        "bytes": 177008
-      }
-    ],
-    "quality": 90
-  },
-  "landing/hero/files-grid.rose": {
-    "id": "landing/hero/files-grid.rose",
-    "kind": "still",
-    "alt": "The Parallax Files page: the top bar with the section tabs, the sidebar, and a grid of video thumbnails with codec, size and duration under each.",
-    "route": "/files",
-    "theme": "rose",
-    "baseId": "landing/hero/files-grid",
-    "src": "landing/hero/files-grid.rose.webp",
-    "width": 1440,
-    "height": 690,
-    "bytes": 238880,
-    "variants": [
-      {
-        "src": "landing/hero/files-grid.rose-720w.webp",
-        "width": 720,
-        "bytes": 108380
-      },
-      {
-        "src": "landing/hero/files-grid.rose-1080w.webp",
-        "width": 1080,
-        "bytes": 178252
-      }
-    ],
-    "quality": 90
-  },
-  "landing/hero/files-grid.oled": {
-    "id": "landing/hero/files-grid.oled",
-    "kind": "still",
-    "alt": "The Parallax Files page: the top bar with the section tabs, the sidebar, and a grid of video thumbnails with codec, size and duration under each.",
-    "route": "/files",
-    "theme": "oled",
-    "baseId": "landing/hero/files-grid",
-    "src": "landing/hero/files-grid.oled.webp",
-    "width": 1440,
-    "height": 690,
-    "bytes": 242524,
-    "variants": [
-      {
-        "src": "landing/hero/files-grid.oled-720w.webp",
-        "width": 720,
-        "bytes": 111296
-      },
-      {
-        "src": "landing/hero/files-grid.oled-1080w.webp",
-        "width": 1080,
-        "bytes": 183280
-      }
-    ],
-    "quality": 90
-  },
-  "landing/beats/cleanup.elegance": {
-    "id": "landing/beats/cleanup.elegance",
-    "kind": "clip",
-    "alt": "On the Cleanup page, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
-    "route": "/cleanup",
-    "theme": "elegance",
-    "baseId": "landing/beats/cleanup",
-    "src": "landing/beats/cleanup.elegance.mp4",
-    "poster": "landing/beats/cleanup.elegance.poster.webp",
-    "width": 2000,
-    "height": 1064,
-    "bytes": 374172,
-    "duration": 11.23,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.8,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.6,
-        "x": 0,
-        "y": 0,
-        "w": 0.5068,
-        "h": 0.2667
-      },
-      {
-        "t": 3.17,
-        "x": 0,
-        "y": 0,
-        "w": 0.5068,
-        "h": 0.2667
-      },
-      {
-        "t": 3.97,
-        "x": 0.174,
-        "y": 0,
-        "w": 0.5642,
-        "h": 0.2667
-      },
-      {
-        "t": 7.99,
-        "x": 0.174,
-        "y": 0,
-        "w": 0.5642,
-        "h": 0.2667
-      },
-      {
-        "t": 8.79,
-        "x": 0,
-        "y": 0.2317,
-        "w": 0.8277,
-        "h": 0.6
-      },
-      {
-        "t": 9.89,
-        "x": 0,
-        "y": 0.2317,
-        "w": 0.8277,
-        "h": 0.6
-      },
-      {
-        "t": 10.69,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/cleanup.graphite": {
-    "id": "landing/beats/cleanup.graphite",
-    "kind": "clip",
-    "alt": "On the Cleanup page, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
-    "route": "/cleanup",
-    "theme": "graphite",
-    "baseId": "landing/beats/cleanup",
-    "src": "landing/beats/cleanup.graphite.mp4",
-    "poster": "landing/beats/cleanup.graphite.poster.webp",
-    "width": 2000,
-    "height": 1064,
-    "bytes": 388731,
-    "duration": 11.2,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.8,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.6,
-        "x": 0,
-        "y": 0,
-        "w": 0.5068,
-        "h": 0.2667
-      },
-      {
-        "t": 3.15,
-        "x": 0,
-        "y": 0,
-        "w": 0.5068,
-        "h": 0.2667
-      },
-      {
-        "t": 3.95,
-        "x": 0.174,
-        "y": 0,
-        "w": 0.5642,
-        "h": 0.2667
-      },
-      {
-        "t": 7.88,
-        "x": 0.174,
-        "y": 0,
-        "w": 0.5642,
-        "h": 0.2667
-      },
-      {
-        "t": 8.68,
-        "x": 0,
-        "y": 0.2317,
-        "w": 0.8277,
-        "h": 0.6
-      },
-      {
-        "t": 9.78,
-        "x": 0,
-        "y": 0.2317,
-        "w": 0.8277,
-        "h": 0.6
-      },
-      {
-        "t": 10.58,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/cleanup.rose": {
-    "id": "landing/beats/cleanup.rose",
-    "kind": "clip",
-    "alt": "On the Cleanup page, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
-    "route": "/cleanup",
-    "theme": "rose",
-    "baseId": "landing/beats/cleanup",
-    "src": "landing/beats/cleanup.rose.mp4",
-    "poster": "landing/beats/cleanup.rose.poster.webp",
-    "width": 2000,
-    "height": 1064,
-    "bytes": 374702,
-    "duration": 11.27,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.8,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.6,
-        "x": 0,
-        "y": 0,
-        "w": 0.5068,
-        "h": 0.2667
-      },
-      {
-        "t": 3.27,
-        "x": 0,
-        "y": 0,
-        "w": 0.5068,
-        "h": 0.2667
-      },
-      {
-        "t": 4.07,
-        "x": 0.174,
-        "y": 0,
-        "w": 0.5642,
-        "h": 0.2667
-      },
-      {
-        "t": 7.97,
-        "x": 0.174,
-        "y": 0,
-        "w": 0.5642,
-        "h": 0.2667
-      },
-      {
-        "t": 8.77,
-        "x": 0,
-        "y": 0.2317,
-        "w": 0.8277,
-        "h": 0.6
-      },
-      {
-        "t": 9.87,
-        "x": 0,
-        "y": 0.2317,
-        "w": 0.8277,
-        "h": 0.6
-      },
-      {
-        "t": 10.67,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/cleanup.oled": {
-    "id": "landing/beats/cleanup.oled",
-    "kind": "clip",
-    "alt": "On the Cleanup page, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
-    "route": "/cleanup",
-    "theme": "oled",
-    "baseId": "landing/beats/cleanup",
-    "src": "landing/beats/cleanup.oled.mp4",
-    "poster": "landing/beats/cleanup.oled.poster.webp",
-    "width": 2000,
-    "height": 1064,
-    "bytes": 404431,
-    "duration": 11.2,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.8,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.6,
-        "x": 0,
-        "y": 0,
-        "w": 0.5068,
-        "h": 0.2667
-      },
-      {
-        "t": 3.18,
-        "x": 0,
-        "y": 0,
-        "w": 0.5068,
-        "h": 0.2667
-      },
-      {
-        "t": 3.98,
-        "x": 0.174,
-        "y": 0,
-        "w": 0.5642,
-        "h": 0.2667
-      },
-      {
-        "t": 7.92,
-        "x": 0.174,
-        "y": 0,
-        "w": 0.5642,
-        "h": 0.2667
-      },
-      {
-        "t": 8.72,
-        "x": 0,
-        "y": 0.2317,
-        "w": 0.8277,
-        "h": 0.6
-      },
-      {
-        "t": 9.82,
-        "x": 0,
-        "y": 0.2317,
-        "w": 0.8277,
-        "h": 0.6
-      },
-      {
-        "t": 10.62,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/organize.elegance": {
-    "id": "landing/beats/organize.elegance",
-    "kind": "clip",
-    "alt": "In Organize, a messy folder shows common names found in its file names. Clicking one filters the folder to those files, then one click selects all the images, and the action bar for moving, renaming and deleting appears.",
-    "route": "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
-    "theme": "elegance",
-    "baseId": "landing/beats/organize",
-    "src": "landing/beats/organize.elegance.mp4",
-    "poster": "landing/beats/organize.elegance.poster.webp",
-    "width": 2000,
-    "height": 810,
-    "bytes": 159969,
-    "duration": 8.17,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.73,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.53,
         "x": 0,
         "y": 0.2542,
-        "w": 0.3994,
+        "w": 0.3927,
         "h": 0.2167
       },
       {
-        "t": 3.24,
+        "t": 3.26,
         "x": 0,
         "y": 0.2542,
-        "w": 0.3994,
+        "w": 0.3927,
         "h": 0.2167
       },
       {
-        "t": 4.04,
+        "t": 4.06,
         "x": 0,
         "y": 0.3521,
-        "w": 0.6462,
-        "h": 0.2813
-      },
-      {
-        "t": 4.9,
-        "x": 0,
-        "y": 0.3521,
-        "w": 0.6462,
-        "h": 0.2813
-      },
-      {
-        "t": 5.7,
-        "x": 0,
-        "y": 0.7917,
-        "w": 1,
-        "h": 0.2083
-      },
-      {
-        "t": 6.9,
-        "x": 0,
-        "y": 0.7917,
-        "w": 1,
-        "h": 0.2083
-      },
-      {
-        "t": 7.7,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/organize.graphite": {
-    "id": "landing/beats/organize.graphite",
-    "kind": "clip",
-    "alt": "In Organize, a messy folder shows common names found in its file names. Clicking one filters the folder to those files, then one click selects all the images, and the action bar for moving, renaming and deleting appears.",
-    "route": "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
-    "theme": "graphite",
-    "baseId": "landing/beats/organize",
-    "src": "landing/beats/organize.graphite.mp4",
-    "poster": "landing/beats/organize.graphite.poster.webp",
-    "width": 2000,
-    "height": 810,
-    "bytes": 154735,
-    "duration": 8.23,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.72,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.52,
-        "x": 0,
-        "y": 0.2542,
-        "w": 0.3994,
-        "h": 0.2167
-      },
-      {
-        "t": 3.28,
-        "x": 0,
-        "y": 0.2542,
-        "w": 0.3994,
-        "h": 0.2167
-      },
-      {
-        "t": 4.08,
-        "x": 0,
-        "y": 0.3521,
-        "w": 0.6462,
-        "h": 0.2813
-      },
-      {
-        "t": 4.98,
-        "x": 0,
-        "y": 0.3521,
-        "w": 0.6462,
-        "h": 0.2813
-      },
-      {
-        "t": 5.78,
-        "x": 0,
-        "y": 0.7917,
-        "w": 1,
-        "h": 0.2083
-      },
-      {
-        "t": 6.98,
-        "x": 0,
-        "y": 0.7917,
-        "w": 1,
-        "h": 0.2083
-      },
-      {
-        "t": 7.78,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/organize.rose": {
-    "id": "landing/beats/organize.rose",
-    "kind": "clip",
-    "alt": "In Organize, a messy folder shows common names found in its file names. Clicking one filters the folder to those files, then one click selects all the images, and the action bar for moving, renaming and deleting appears.",
-    "route": "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
-    "theme": "rose",
-    "baseId": "landing/beats/organize",
-    "src": "landing/beats/organize.rose.mp4",
-    "poster": "landing/beats/organize.rose.poster.webp",
-    "width": 2000,
-    "height": 810,
-    "bytes": 173216,
-    "duration": 8.13,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.71,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.51,
-        "x": 0,
-        "y": 0.2542,
-        "w": 0.3994,
-        "h": 0.2167
-      },
-      {
-        "t": 3.21,
-        "x": 0,
-        "y": 0.2542,
-        "w": 0.3994,
-        "h": 0.2167
-      },
-      {
-        "t": 4.01,
-        "x": 0,
-        "y": 0.3521,
-        "w": 0.6462,
-        "h": 0.2813
-      },
-      {
-        "t": 4.87,
-        "x": 0,
-        "y": 0.3521,
-        "w": 0.6462,
-        "h": 0.2813
-      },
-      {
-        "t": 5.67,
-        "x": 0,
-        "y": 0.7917,
-        "w": 1,
-        "h": 0.2083
-      },
-      {
-        "t": 6.87,
-        "x": 0,
-        "y": 0.7917,
-        "w": 1,
-        "h": 0.2083
-      },
-      {
-        "t": 7.67,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/organize.oled": {
-    "id": "landing/beats/organize.oled",
-    "kind": "clip",
-    "alt": "In Organize, a messy folder shows common names found in its file names. Clicking one filters the folder to those files, then one click selects all the images, and the action bar for moving, renaming and deleting appears.",
-    "route": "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
-    "theme": "oled",
-    "baseId": "landing/beats/organize",
-    "src": "landing/beats/organize.oled.mp4",
-    "poster": "landing/beats/organize.oled.poster.webp",
-    "width": 2000,
-    "height": 810,
-    "bytes": 176522,
-    "duration": 8.2,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.74,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.54,
-        "x": 0,
-        "y": 0.2542,
-        "w": 0.3994,
-        "h": 0.2167
-      },
-      {
-        "t": 3.27,
-        "x": 0,
-        "y": 0.2542,
-        "w": 0.3994,
-        "h": 0.2167
-      },
-      {
-        "t": 4.07,
-        "x": 0,
-        "y": 0.3521,
-        "w": 0.6462,
+        "w": 0.6301,
         "h": 0.2813
       },
       {
         "t": 4.96,
         "x": 0,
         "y": 0.3521,
-        "w": 0.6462,
+        "w": 0.6301,
         "h": 0.2813
       },
       {
@@ -1574,19 +586,17 @@
     ],
     "crf": 28
   },
-  "landing/beats/identify.elegance": {
-    "id": "landing/beats/identify.elegance",
+  "landing/beats/identify": {
+    "id": "landing/beats/identify",
     "kind": "clip",
     "alt": "In Identify, a folder of badly named episodes is matched to a TV show: the show is picked from the search results, every file drops into its episode slot, and the preview lists each old name next to its new, properly formatted name.",
     "route": "/identify",
-    "theme": "elegance",
-    "baseId": "landing/beats/identify",
-    "src": "landing/beats/identify.elegance.mp4",
-    "poster": "landing/beats/identify.elegance.poster.webp",
+    "src": "landing/beats/identify.mp4",
+    "poster": "landing/beats/identify.poster.webp",
     "width": 2000,
     "height": 1500,
-    "bytes": 282069,
-    "duration": 9.47,
+    "bytes": 312957,
+    "duration": 9.73,
     "camera": [
       {
         "t": 0,
@@ -1610,42 +620,42 @@
         "h": 0.5056
       },
       {
-        "t": 3.16,
+        "t": 3.21,
         "x": 0.1042,
         "y": 0.2478,
         "w": 0.5925,
         "h": 0.5056
       },
       {
-        "t": 3.96,
+        "t": 4.01,
         "x": 0.0133,
         "y": 0.3567,
         "w": 0.68,
         "h": 0.5778
       },
       {
-        "t": 5.86,
+        "t": 5.93,
         "x": 0.0133,
         "y": 0.3567,
         "w": 0.68,
         "h": 0.5778
       },
       {
-        "t": 6.66,
+        "t": 6.73,
         "x": 0.52,
         "y": 0,
         "w": 0.48,
         "h": 0.5444
       },
       {
-        "t": 8.16,
+        "t": 8.22,
         "x": 0.52,
         "y": 0,
         "w": 0.48,
         "h": 0.5444
       },
       {
-        "t": 8.97,
+        "t": 9.02,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -1654,19 +664,17 @@
     ],
     "crf": 28
   },
-  "landing/beats/identify.graphite": {
-    "id": "landing/beats/identify.graphite",
+  "landing/beats/compress": {
+    "id": "landing/beats/compress",
     "kind": "clip",
-    "alt": "In Identify, a folder of badly named episodes is matched to a TV show: the show is picked from the search results, every file drops into its episode slot, and the preview lists each old name next to its new, properly formatted name.",
-    "route": "/identify",
-    "theme": "graphite",
-    "baseId": "landing/beats/identify",
-    "src": "landing/beats/identify.graphite.mp4",
-    "poster": "landing/beats/identify.graphite.poster.webp",
+    "alt": "On the Compress page, the encoding settings drawer opens and the quality slider is moved. The estimated output size and savings change as it moves.",
+    "route": "/compress",
+    "src": "landing/beats/compress.mp4",
+    "poster": "landing/beats/compress.poster.webp",
     "width": 2000,
     "height": 1500,
-    "bytes": 282685,
-    "duration": 9.37,
+    "bytes": 520024,
+    "duration": 13.97,
     "camera": [
       {
         "t": 0,
@@ -1676,136 +684,56 @@
         "h": 1
       },
       {
-        "t": 0.6,
+        "t": 0.71,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 1.4,
-        "x": 0.1042,
-        "y": 0.2478,
-        "w": 0.5925,
-        "h": 0.5056
+        "t": 1.51,
+        "x": 0.6117,
+        "y": 0.2389,
+        "w": 0.3883,
+        "h": 0.1067
       },
       {
-        "t": 3.15,
-        "x": 0.1042,
-        "y": 0.2478,
-        "w": 0.5925,
-        "h": 0.5056
+        "t": 2.6,
+        "x": 0.6117,
+        "y": 0.2389,
+        "w": 0.3883,
+        "h": 0.1067
       },
       {
-        "t": 3.95,
-        "x": 0.0133,
-        "y": 0.3567,
-        "w": 0.68,
-        "h": 0.5778
+        "t": 3.4,
+        "x": 0.5075,
+        "y": 0.3333,
+        "w": 0.4792,
+        "h": 0.1667
       },
       {
-        "t": 5.82,
-        "x": 0.0133,
-        "y": 0.3567,
-        "w": 0.68,
-        "h": 0.5778
+        "t": 6.6,
+        "x": 0.5075,
+        "y": 0.3333,
+        "w": 0.4792,
+        "h": 0.1667
       },
       {
-        "t": 6.62,
-        "x": 0.52,
-        "y": 0,
-        "w": 0.48,
-        "h": 0.5444
+        "t": 7.4,
+        "x": 0.5075,
+        "y": 0.7111,
+        "w": 0.4792,
+        "h": 0.2333
       },
       {
-        "t": 8.12,
-        "x": 0.52,
-        "y": 0,
-        "w": 0.48,
-        "h": 0.5444
+        "t": 12.59,
+        "x": 0.5075,
+        "y": 0.7111,
+        "w": 0.4792,
+        "h": 0.2333
       },
       {
-        "t": 8.92,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/identify.rose": {
-    "id": "landing/beats/identify.rose",
-    "kind": "clip",
-    "alt": "In Identify, a folder of badly named episodes is matched to a TV show: the show is picked from the search results, every file drops into its episode slot, and the preview lists each old name next to its new, properly formatted name.",
-    "route": "/identify",
-    "theme": "rose",
-    "baseId": "landing/beats/identify",
-    "src": "landing/beats/identify.rose.mp4",
-    "poster": "landing/beats/identify.rose.poster.webp",
-    "width": 2000,
-    "height": 1500,
-    "bytes": 276255,
-    "duration": 9.53,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.6,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.4,
-        "x": 0.1042,
-        "y": 0.2478,
-        "w": 0.5925,
-        "h": 0.5056
-      },
-      {
-        "t": 3.14,
-        "x": 0.1042,
-        "y": 0.2478,
-        "w": 0.5925,
-        "h": 0.5056
-      },
-      {
-        "t": 3.94,
-        "x": 0.0133,
-        "y": 0.3567,
-        "w": 0.68,
-        "h": 0.5778
-      },
-      {
-        "t": 5.84,
-        "x": 0.0133,
-        "y": 0.3567,
-        "w": 0.68,
-        "h": 0.5778
-      },
-      {
-        "t": 6.64,
-        "x": 0.52,
-        "y": 0,
-        "w": 0.48,
-        "h": 0.5444
-      },
-      {
-        "t": 8.14,
-        "x": 0.52,
-        "y": 0,
-        "w": 0.48,
-        "h": 0.5444
-      },
-      {
-        "t": 8.94,
+        "t": 13.39,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -1814,192 +742,16 @@
     ],
     "crf": 28
   },
-  "landing/beats/identify.oled": {
-    "id": "landing/beats/identify.oled",
-    "kind": "clip",
-    "alt": "In Identify, a folder of badly named episodes is matched to a TV show: the show is picked from the search results, every file drops into its episode slot, and the preview lists each old name next to its new, properly formatted name.",
-    "route": "/identify",
-    "theme": "oled",
-    "baseId": "landing/beats/identify",
-    "src": "landing/beats/identify.oled.mp4",
-    "poster": "landing/beats/identify.oled.poster.webp",
-    "width": 2000,
-    "height": 1500,
-    "bytes": 284756,
-    "duration": 9.57,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.6,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.4,
-        "x": 0.1042,
-        "y": 0.2478,
-        "w": 0.5925,
-        "h": 0.5056
-      },
-      {
-        "t": 3.16,
-        "x": 0.1042,
-        "y": 0.2478,
-        "w": 0.5925,
-        "h": 0.5056
-      },
-      {
-        "t": 3.96,
-        "x": 0.0133,
-        "y": 0.3567,
-        "w": 0.68,
-        "h": 0.5778
-      },
-      {
-        "t": 5.88,
-        "x": 0.0133,
-        "y": 0.3567,
-        "w": 0.68,
-        "h": 0.5778
-      },
-      {
-        "t": 6.68,
-        "x": 0.52,
-        "y": 0,
-        "w": 0.48,
-        "h": 0.5444
-      },
-      {
-        "t": 8.18,
-        "x": 0.52,
-        "y": 0,
-        "w": 0.48,
-        "h": 0.5444
-      },
-      {
-        "t": 8.98,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/duplicates.elegance": {
-    "id": "landing/beats/duplicates.elegance",
+  "landing/beats/duplicates": {
+    "id": "landing/beats/duplicates",
     "kind": "clip",
     "alt": "On the Duplicates page, the row of match criteria is edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
     "route": "/duplicates",
-    "theme": "elegance",
-    "baseId": "landing/beats/duplicates",
-    "src": "landing/beats/duplicates.elegance.mp4",
-    "poster": "landing/beats/duplicates.elegance.poster.webp",
+    "src": "landing/beats/duplicates.mp4",
+    "poster": "landing/beats/duplicates.poster.webp",
     "width": 2000,
     "height": 1352,
-    "bytes": 256814,
-    "duration": 10.67,
-    "camera": [
-      {
-        "t": 0,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 0.7,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      },
-      {
-        "t": 1.5,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
-      },
-      {
-        "t": 3.71,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
-      },
-      {
-        "t": 4.51,
-        "x": 0.0135,
-        "y": 0.3125,
-        "w": 0.973,
-        "h": 0.625
-      },
-      {
-        "t": 5.91,
-        "x": 0.0135,
-        "y": 0.3125,
-        "w": 0.973,
-        "h": 0.625
-      },
-      {
-        "t": 6.71,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
-      },
-      {
-        "t": 7.16,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
-      },
-      {
-        "t": 7.96,
-        "x": 0.0135,
-        "y": 0.2188,
-        "w": 0.5405,
-        "h": 0.35
-      },
-      {
-        "t": 9.58,
-        "x": 0.0135,
-        "y": 0.2188,
-        "w": 0.5405,
-        "h": 0.35
-      },
-      {
-        "t": 10.38,
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
-      }
-    ],
-    "crf": 28
-  },
-  "landing/beats/duplicates.graphite": {
-    "id": "landing/beats/duplicates.graphite",
-    "kind": "clip",
-    "alt": "On the Duplicates page, the row of match criteria is edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
-    "route": "/duplicates",
-    "theme": "graphite",
-    "baseId": "landing/beats/duplicates",
-    "src": "landing/beats/duplicates.graphite.mp4",
-    "poster": "landing/beats/duplicates.graphite.poster.webp",
-    "width": 2000,
-    "height": 1352,
-    "bytes": 257436,
+    "bytes": 257454,
     "duration": 10.73,
     "camera": [
       {
@@ -2052,28 +804,28 @@
         "h": 0.1838
       },
       {
-        "t": 7.23,
+        "t": 7.26,
         "x": 0.0135,
         "y": 0.1688,
         "w": 0.973,
         "h": 0.1838
       },
       {
-        "t": 8.03,
+        "t": 8.06,
         "x": 0.0135,
         "y": 0.2188,
         "w": 0.5405,
         "h": 0.35
       },
       {
-        "t": 9.63,
+        "t": 9.67,
         "x": 0.0135,
         "y": 0.2188,
         "w": 0.5405,
         "h": 0.35
       },
       {
-        "t": 10.43,
+        "t": 10.47,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -2082,19 +834,519 @@
     ],
     "crf": 28
   },
-  "landing/beats/duplicates.rose": {
-    "id": "landing/beats/duplicates.rose",
-    "kind": "clip",
-    "alt": "On the Duplicates page, the row of match criteria is edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
-    "route": "/duplicates",
+  "landing/hero/files-grid.elegance": {
+    "id": "landing/hero/files-grid.elegance",
+    "kind": "still",
+    "alt": "The Parallax Files page: the top bar with the section tabs, the sidebar, and a grid of video thumbnails with codec, size and duration under each.",
+    "route": "/files",
+    "theme": "elegance",
+    "baseId": "landing/hero/files-grid",
+    "src": "landing/hero/files-grid.elegance.webp",
+    "width": 1440,
+    "height": 690,
+    "bytes": 252660,
+    "variants": [
+      {
+        "src": "landing/hero/files-grid.elegance-720w.webp",
+        "width": 720,
+        "bytes": 112012
+      },
+      {
+        "src": "landing/hero/files-grid.elegance-1080w.webp",
+        "width": 1080,
+        "bytes": 187296
+      }
+    ],
+    "quality": 90
+  },
+  "landing/hero/files-grid.graphite": {
+    "id": "landing/hero/files-grid.graphite",
+    "kind": "still",
+    "alt": "The Parallax Files page: the top bar with the section tabs, the sidebar, and a grid of video thumbnails with codec, size and duration under each.",
+    "route": "/files",
+    "theme": "graphite",
+    "baseId": "landing/hero/files-grid",
+    "src": "landing/hero/files-grid.graphite.webp",
+    "width": 1440,
+    "height": 690,
+    "bytes": 251788,
+    "variants": [
+      {
+        "src": "landing/hero/files-grid.graphite-720w.webp",
+        "width": 720,
+        "bytes": 113306
+      },
+      {
+        "src": "landing/hero/files-grid.graphite-1080w.webp",
+        "width": 1080,
+        "bytes": 187392
+      }
+    ],
+    "quality": 90
+  },
+  "landing/hero/files-grid.rose": {
+    "id": "landing/hero/files-grid.rose",
+    "kind": "still",
+    "alt": "The Parallax Files page: the top bar with the section tabs, the sidebar, and a grid of video thumbnails with codec, size and duration under each.",
+    "route": "/files",
     "theme": "rose",
-    "baseId": "landing/beats/duplicates",
-    "src": "landing/beats/duplicates.rose.mp4",
-    "poster": "landing/beats/duplicates.rose.poster.webp",
+    "baseId": "landing/hero/files-grid",
+    "src": "landing/hero/files-grid.rose.webp",
+    "width": 1440,
+    "height": 690,
+    "bytes": 254774,
+    "variants": [
+      {
+        "src": "landing/hero/files-grid.rose-720w.webp",
+        "width": 720,
+        "bytes": 113892
+      },
+      {
+        "src": "landing/hero/files-grid.rose-1080w.webp",
+        "width": 1080,
+        "bytes": 189034
+      }
+    ],
+    "quality": 90
+  },
+  "landing/hero/files-grid.oled": {
+    "id": "landing/hero/files-grid.oled",
+    "kind": "still",
+    "alt": "The Parallax Files page: the top bar with the section tabs, the sidebar, and a grid of video thumbnails with codec, size and duration under each.",
+    "route": "/files",
+    "theme": "oled",
+    "baseId": "landing/hero/files-grid",
+    "src": "landing/hero/files-grid.oled.webp",
+    "width": 1440,
+    "height": 690,
+    "bytes": 259026,
+    "variants": [
+      {
+        "src": "landing/hero/files-grid.oled-720w.webp",
+        "width": 720,
+        "bytes": 116802
+      },
+      {
+        "src": "landing/hero/files-grid.oled-1080w.webp",
+        "width": 1080,
+        "bytes": 193300
+      }
+    ],
+    "quality": 90
+  },
+  "landing/beats/cleanup.elegance": {
+    "id": "landing/beats/cleanup.elegance",
+    "kind": "clip",
+    "alt": "On the Cleanup page, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
+    "route": "/cleanup",
+    "theme": "elegance",
+    "baseId": "landing/beats/cleanup",
+    "src": "landing/beats/cleanup.elegance.mp4",
+    "poster": "landing/beats/cleanup.elegance.poster.webp",
     "width": 2000,
-    "height": 1352,
-    "bytes": 269946,
-    "duration": 11.37,
+    "height": 1064,
+    "bytes": 368829,
+    "duration": 11.17,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.8,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.6,
+        "x": 0,
+        "y": 0,
+        "w": 0.5068,
+        "h": 0.2667
+      },
+      {
+        "t": 3.21,
+        "x": 0,
+        "y": 0,
+        "w": 0.5068,
+        "h": 0.2667
+      },
+      {
+        "t": 4.01,
+        "x": 0.174,
+        "y": 0,
+        "w": 0.5642,
+        "h": 0.2667
+      },
+      {
+        "t": 7.9,
+        "x": 0.174,
+        "y": 0,
+        "w": 0.5642,
+        "h": 0.2667
+      },
+      {
+        "t": 8.7,
+        "x": 0,
+        "y": 0.2317,
+        "w": 0.8277,
+        "h": 0.6
+      },
+      {
+        "t": 9.8,
+        "x": 0,
+        "y": 0.2317,
+        "w": 0.8277,
+        "h": 0.6
+      },
+      {
+        "t": 10.6,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/cleanup.graphite": {
+    "id": "landing/beats/cleanup.graphite",
+    "kind": "clip",
+    "alt": "On the Cleanup page, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
+    "route": "/cleanup",
+    "theme": "graphite",
+    "baseId": "landing/beats/cleanup",
+    "src": "landing/beats/cleanup.graphite.mp4",
+    "poster": "landing/beats/cleanup.graphite.poster.webp",
+    "width": 2000,
+    "height": 1064,
+    "bytes": 391647,
+    "duration": 11.23,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.8,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.6,
+        "x": 0,
+        "y": 0,
+        "w": 0.5068,
+        "h": 0.2667
+      },
+      {
+        "t": 3.22,
+        "x": 0,
+        "y": 0,
+        "w": 0.5068,
+        "h": 0.2667
+      },
+      {
+        "t": 4.02,
+        "x": 0.174,
+        "y": 0,
+        "w": 0.5642,
+        "h": 0.2667
+      },
+      {
+        "t": 7.99,
+        "x": 0.174,
+        "y": 0,
+        "w": 0.5642,
+        "h": 0.2667
+      },
+      {
+        "t": 8.79,
+        "x": 0,
+        "y": 0.2317,
+        "w": 0.8277,
+        "h": 0.6
+      },
+      {
+        "t": 9.89,
+        "x": 0,
+        "y": 0.2317,
+        "w": 0.8277,
+        "h": 0.6
+      },
+      {
+        "t": 10.69,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/cleanup.rose": {
+    "id": "landing/beats/cleanup.rose",
+    "kind": "clip",
+    "alt": "On the Cleanup page, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
+    "route": "/cleanup",
+    "theme": "rose",
+    "baseId": "landing/beats/cleanup",
+    "src": "landing/beats/cleanup.rose.mp4",
+    "poster": "landing/beats/cleanup.rose.poster.webp",
+    "width": 2000,
+    "height": 1064,
+    "bytes": 391837,
+    "duration": 11.27,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.8,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.6,
+        "x": 0,
+        "y": 0,
+        "w": 0.5068,
+        "h": 0.2667
+      },
+      {
+        "t": 3.17,
+        "x": 0,
+        "y": 0,
+        "w": 0.5068,
+        "h": 0.2667
+      },
+      {
+        "t": 3.97,
+        "x": 0.174,
+        "y": 0,
+        "w": 0.5642,
+        "h": 0.2667
+      },
+      {
+        "t": 7.87,
+        "x": 0.174,
+        "y": 0,
+        "w": 0.5642,
+        "h": 0.2667
+      },
+      {
+        "t": 8.67,
+        "x": 0,
+        "y": 0.2317,
+        "w": 0.8277,
+        "h": 0.6
+      },
+      {
+        "t": 9.77,
+        "x": 0,
+        "y": 0.2317,
+        "w": 0.8277,
+        "h": 0.6
+      },
+      {
+        "t": 10.57,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/cleanup.oled": {
+    "id": "landing/beats/cleanup.oled",
+    "kind": "clip",
+    "alt": "On the Cleanup page, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
+    "route": "/cleanup",
+    "theme": "oled",
+    "baseId": "landing/beats/cleanup",
+    "src": "landing/beats/cleanup.oled.mp4",
+    "poster": "landing/beats/cleanup.oled.poster.webp",
+    "width": 2000,
+    "height": 1064,
+    "bytes": 416620,
+    "duration": 11.17,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.8,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.6,
+        "x": 0,
+        "y": 0,
+        "w": 0.5068,
+        "h": 0.2667
+      },
+      {
+        "t": 3.15,
+        "x": 0,
+        "y": 0,
+        "w": 0.5068,
+        "h": 0.2667
+      },
+      {
+        "t": 3.95,
+        "x": 0.174,
+        "y": 0,
+        "w": 0.5642,
+        "h": 0.2667
+      },
+      {
+        "t": 7.87,
+        "x": 0.174,
+        "y": 0,
+        "w": 0.5642,
+        "h": 0.2667
+      },
+      {
+        "t": 8.67,
+        "x": 0,
+        "y": 0.2317,
+        "w": 0.8277,
+        "h": 0.6
+      },
+      {
+        "t": 9.77,
+        "x": 0,
+        "y": 0.2317,
+        "w": 0.8277,
+        "h": 0.6
+      },
+      {
+        "t": 10.57,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/organize.elegance": {
+    "id": "landing/beats/organize.elegance",
+    "kind": "clip",
+    "alt": "In Organize, a messy folder shows common names found in its file names. Clicking one filters the folder to those files, then one click selects all the images, and the action bar for moving, renaming and deleting appears.",
+    "route": "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
+    "theme": "elegance",
+    "baseId": "landing/beats/organize",
+    "src": "landing/beats/organize.elegance.mp4",
+    "poster": "landing/beats/organize.elegance.poster.webp",
+    "width": 2000,
+    "height": 810,
+    "bytes": 161258,
+    "duration": 8.17,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.73,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.53,
+        "x": 0,
+        "y": 0.2542,
+        "w": 0.3927,
+        "h": 0.2167
+      },
+      {
+        "t": 3.21,
+        "x": 0,
+        "y": 0.2542,
+        "w": 0.3927,
+        "h": 0.2167
+      },
+      {
+        "t": 4.01,
+        "x": 0,
+        "y": 0.3521,
+        "w": 0.6301,
+        "h": 0.2813
+      },
+      {
+        "t": 4.91,
+        "x": 0,
+        "y": 0.3521,
+        "w": 0.6301,
+        "h": 0.2813
+      },
+      {
+        "t": 5.71,
+        "x": 0,
+        "y": 0.7917,
+        "w": 1,
+        "h": 0.2083
+      },
+      {
+        "t": 6.91,
+        "x": 0,
+        "y": 0.7917,
+        "w": 1,
+        "h": 0.2083
+      },
+      {
+        "t": 7.71,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/organize.graphite": {
+    "id": "landing/beats/organize.graphite",
+    "kind": "clip",
+    "alt": "In Organize, a messy folder shows common names found in its file names. Clicking one filters the folder to those files, then one click selects all the images, and the action bar for moving, renaming and deleting appears.",
+    "route": "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
+    "theme": "graphite",
+    "baseId": "landing/beats/organize",
+    "src": "landing/beats/organize.graphite.mp4",
+    "poster": "landing/beats/organize.graphite.poster.webp",
+    "width": 2000,
+    "height": 810,
+    "bytes": 173196,
+    "duration": 8.13,
     "camera": [
       {
         "t": 0,
@@ -2112,62 +1364,48 @@
       },
       {
         "t": 1.51,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
+        "x": 0,
+        "y": 0.2542,
+        "w": 0.3927,
+        "h": 0.2167
       },
       {
-        "t": 3.92,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
+        "t": 3.21,
+        "x": 0,
+        "y": 0.2542,
+        "w": 0.3927,
+        "h": 0.2167
       },
       {
-        "t": 4.72,
-        "x": 0.0135,
-        "y": 0.3125,
-        "w": 0.973,
-        "h": 0.625
+        "t": 4.01,
+        "x": 0,
+        "y": 0.3521,
+        "w": 0.6301,
+        "h": 0.2813
       },
       {
-        "t": 6.14,
-        "x": 0.0135,
-        "y": 0.3125,
-        "w": 0.973,
-        "h": 0.625
+        "t": 4.88,
+        "x": 0,
+        "y": 0.3521,
+        "w": 0.6301,
+        "h": 0.2813
       },
       {
-        "t": 6.94,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
+        "t": 5.68,
+        "x": 0,
+        "y": 0.7917,
+        "w": 1,
+        "h": 0.2083
       },
       {
-        "t": 7.45,
-        "x": 0.0135,
-        "y": 0.1688,
-        "w": 0.973,
-        "h": 0.1838
+        "t": 6.88,
+        "x": 0,
+        "y": 0.7917,
+        "w": 1,
+        "h": 0.2083
       },
       {
-        "t": 8.25,
-        "x": 0.0135,
-        "y": 0.2188,
-        "w": 0.5405,
-        "h": 0.35
-      },
-      {
-        "t": 9.95,
-        "x": 0.0135,
-        "y": 0.2188,
-        "w": 0.5405,
-        "h": 0.35
-      },
-      {
-        "t": 10.75,
+        "t": 7.68,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -2176,18 +1414,498 @@
     ],
     "crf": 28
   },
-  "landing/beats/duplicates.oled": {
-    "id": "landing/beats/duplicates.oled",
+  "landing/beats/organize.rose": {
+    "id": "landing/beats/organize.rose",
+    "kind": "clip",
+    "alt": "In Organize, a messy folder shows common names found in its file names. Clicking one filters the folder to those files, then one click selects all the images, and the action bar for moving, renaming and deleting appears.",
+    "route": "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
+    "theme": "rose",
+    "baseId": "landing/beats/organize",
+    "src": "landing/beats/organize.rose.mp4",
+    "poster": "landing/beats/organize.rose.poster.webp",
+    "width": 2000,
+    "height": 810,
+    "bytes": 169707,
+    "duration": 8.2,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.74,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.54,
+        "x": 0,
+        "y": 0.2542,
+        "w": 0.3927,
+        "h": 0.2167
+      },
+      {
+        "t": 3.25,
+        "x": 0,
+        "y": 0.2542,
+        "w": 0.3927,
+        "h": 0.2167
+      },
+      {
+        "t": 4.05,
+        "x": 0,
+        "y": 0.3521,
+        "w": 0.6301,
+        "h": 0.2813
+      },
+      {
+        "t": 4.93,
+        "x": 0,
+        "y": 0.3521,
+        "w": 0.6301,
+        "h": 0.2813
+      },
+      {
+        "t": 5.73,
+        "x": 0,
+        "y": 0.7917,
+        "w": 1,
+        "h": 0.2083
+      },
+      {
+        "t": 6.93,
+        "x": 0,
+        "y": 0.7917,
+        "w": 1,
+        "h": 0.2083
+      },
+      {
+        "t": 7.73,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/organize.oled": {
+    "id": "landing/beats/organize.oled",
+    "kind": "clip",
+    "alt": "In Organize, a messy folder shows common names found in its file names. Clicking one filters the folder to those files, then one click selects all the images, and the action bar for moving, renaming and deleting appears.",
+    "route": "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
+    "theme": "oled",
+    "baseId": "landing/beats/organize",
+    "src": "landing/beats/organize.oled.mp4",
+    "poster": "landing/beats/organize.oled.poster.webp",
+    "width": 2000,
+    "height": 810,
+    "bytes": 162408,
+    "duration": 8.27,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.74,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.54,
+        "x": 0,
+        "y": 0.2542,
+        "w": 0.3927,
+        "h": 0.2167
+      },
+      {
+        "t": 3.23,
+        "x": 0,
+        "y": 0.2542,
+        "w": 0.3927,
+        "h": 0.2167
+      },
+      {
+        "t": 4.03,
+        "x": 0,
+        "y": 0.3521,
+        "w": 0.6301,
+        "h": 0.2813
+      },
+      {
+        "t": 5.01,
+        "x": 0,
+        "y": 0.3521,
+        "w": 0.6301,
+        "h": 0.2813
+      },
+      {
+        "t": 5.81,
+        "x": 0,
+        "y": 0.7917,
+        "w": 1,
+        "h": 0.2083
+      },
+      {
+        "t": 7.01,
+        "x": 0,
+        "y": 0.7917,
+        "w": 1,
+        "h": 0.2083
+      },
+      {
+        "t": 7.81,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/identify.elegance": {
+    "id": "landing/beats/identify.elegance",
+    "kind": "clip",
+    "alt": "In Identify, a folder of badly named episodes is matched to a TV show: the show is picked from the search results, every file drops into its episode slot, and the preview lists each old name next to its new, properly formatted name.",
+    "route": "/identify",
+    "theme": "elegance",
+    "baseId": "landing/beats/identify",
+    "src": "landing/beats/identify.elegance.mp4",
+    "poster": "landing/beats/identify.elegance.poster.webp",
+    "width": 2000,
+    "height": 1500,
+    "bytes": 301163,
+    "duration": 9.47,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.6,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.4,
+        "x": 0.1042,
+        "y": 0.2478,
+        "w": 0.5925,
+        "h": 0.5056
+      },
+      {
+        "t": 3.18,
+        "x": 0.1042,
+        "y": 0.2478,
+        "w": 0.5925,
+        "h": 0.5056
+      },
+      {
+        "t": 3.98,
+        "x": 0.0133,
+        "y": 0.3567,
+        "w": 0.68,
+        "h": 0.5778
+      },
+      {
+        "t": 5.91,
+        "x": 0.0133,
+        "y": 0.3567,
+        "w": 0.68,
+        "h": 0.5778
+      },
+      {
+        "t": 6.71,
+        "x": 0.52,
+        "y": 0,
+        "w": 0.48,
+        "h": 0.5444
+      },
+      {
+        "t": 8.21,
+        "x": 0.52,
+        "y": 0,
+        "w": 0.48,
+        "h": 0.5444
+      },
+      {
+        "t": 9.01,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/identify.graphite": {
+    "id": "landing/beats/identify.graphite",
+    "kind": "clip",
+    "alt": "In Identify, a folder of badly named episodes is matched to a TV show: the show is picked from the search results, every file drops into its episode slot, and the preview lists each old name next to its new, properly formatted name.",
+    "route": "/identify",
+    "theme": "graphite",
+    "baseId": "landing/beats/identify",
+    "src": "landing/beats/identify.graphite.mp4",
+    "poster": "landing/beats/identify.graphite.poster.webp",
+    "width": 2000,
+    "height": 1500,
+    "bytes": 309057,
+    "duration": 9.67,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.6,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.4,
+        "x": 0.1042,
+        "y": 0.2478,
+        "w": 0.5925,
+        "h": 0.5056
+      },
+      {
+        "t": 3.23,
+        "x": 0.1042,
+        "y": 0.2478,
+        "w": 0.5925,
+        "h": 0.5056
+      },
+      {
+        "t": 4.03,
+        "x": 0.0133,
+        "y": 0.3567,
+        "w": 0.68,
+        "h": 0.5778
+      },
+      {
+        "t": 5.95,
+        "x": 0.0133,
+        "y": 0.3567,
+        "w": 0.68,
+        "h": 0.5778
+      },
+      {
+        "t": 6.75,
+        "x": 0.52,
+        "y": 0,
+        "w": 0.48,
+        "h": 0.5444
+      },
+      {
+        "t": 8.25,
+        "x": 0.52,
+        "y": 0,
+        "w": 0.48,
+        "h": 0.5444
+      },
+      {
+        "t": 9.05,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/identify.rose": {
+    "id": "landing/beats/identify.rose",
+    "kind": "clip",
+    "alt": "In Identify, a folder of badly named episodes is matched to a TV show: the show is picked from the search results, every file drops into its episode slot, and the preview lists each old name next to its new, properly formatted name.",
+    "route": "/identify",
+    "theme": "rose",
+    "baseId": "landing/beats/identify",
+    "src": "landing/beats/identify.rose.mp4",
+    "poster": "landing/beats/identify.rose.poster.webp",
+    "width": 2000,
+    "height": 1500,
+    "bytes": 304319,
+    "duration": 9.63,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.6,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.4,
+        "x": 0.1042,
+        "y": 0.2478,
+        "w": 0.5925,
+        "h": 0.5056
+      },
+      {
+        "t": 3.23,
+        "x": 0.1042,
+        "y": 0.2478,
+        "w": 0.5925,
+        "h": 0.5056
+      },
+      {
+        "t": 4.03,
+        "x": 0.0133,
+        "y": 0.3567,
+        "w": 0.68,
+        "h": 0.5778
+      },
+      {
+        "t": 5.95,
+        "x": 0.0133,
+        "y": 0.3567,
+        "w": 0.68,
+        "h": 0.5778
+      },
+      {
+        "t": 6.75,
+        "x": 0.52,
+        "y": 0,
+        "w": 0.48,
+        "h": 0.5444
+      },
+      {
+        "t": 8.25,
+        "x": 0.52,
+        "y": 0,
+        "w": 0.48,
+        "h": 0.5444
+      },
+      {
+        "t": 9.05,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/identify.oled": {
+    "id": "landing/beats/identify.oled",
+    "kind": "clip",
+    "alt": "In Identify, a folder of badly named episodes is matched to a TV show: the show is picked from the search results, every file drops into its episode slot, and the preview lists each old name next to its new, properly formatted name.",
+    "route": "/identify",
+    "theme": "oled",
+    "baseId": "landing/beats/identify",
+    "src": "landing/beats/identify.oled.mp4",
+    "poster": "landing/beats/identify.oled.poster.webp",
+    "width": 2000,
+    "height": 1500,
+    "bytes": 291846,
+    "duration": 9,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.6,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.4,
+        "x": 0.1042,
+        "y": 0.2478,
+        "w": 0.5925,
+        "h": 0.5056
+      },
+      {
+        "t": 2.69,
+        "x": 0.1042,
+        "y": 0.2478,
+        "w": 0.5925,
+        "h": 0.5056
+      },
+      {
+        "t": 3.49,
+        "x": 0.0133,
+        "y": 0.3567,
+        "w": 0.68,
+        "h": 0.5778
+      },
+      {
+        "t": 5.37,
+        "x": 0.0133,
+        "y": 0.3567,
+        "w": 0.68,
+        "h": 0.5778
+      },
+      {
+        "t": 6.17,
+        "x": 0.52,
+        "y": 0,
+        "w": 0.48,
+        "h": 0.5444
+      },
+      {
+        "t": 7.67,
+        "x": 0.52,
+        "y": 0,
+        "w": 0.48,
+        "h": 0.5444
+      },
+      {
+        "t": 8.47,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/duplicates.elegance": {
+    "id": "landing/beats/duplicates.elegance",
     "kind": "clip",
     "alt": "On the Duplicates page, the row of match criteria is edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
     "route": "/duplicates",
-    "theme": "oled",
+    "theme": "elegance",
     "baseId": "landing/beats/duplicates",
-    "src": "landing/beats/duplicates.oled.mp4",
-    "poster": "landing/beats/duplicates.oled.poster.webp",
+    "src": "landing/beats/duplicates.elegance.mp4",
+    "poster": "landing/beats/duplicates.elegance.poster.webp",
     "width": 2000,
     "height": 1352,
-    "bytes": 262965,
+    "bytes": 247021,
     "duration": 10.63,
     "camera": [
       {
@@ -2240,14 +1958,14 @@
         "h": 0.1838
       },
       {
-        "t": 7.19,
+        "t": 7.16,
         "x": 0.0135,
         "y": 0.1688,
         "w": 0.973,
         "h": 0.1838
       },
       {
-        "t": 7.99,
+        "t": 7.96,
         "x": 0.0135,
         "y": 0.2188,
         "w": 0.5405,
@@ -2270,6 +1988,288 @@
     ],
     "crf": 28
   },
+  "landing/beats/duplicates.graphite": {
+    "id": "landing/beats/duplicates.graphite",
+    "kind": "clip",
+    "alt": "On the Duplicates page, the row of match criteria is edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
+    "route": "/duplicates",
+    "theme": "graphite",
+    "baseId": "landing/beats/duplicates",
+    "src": "landing/beats/duplicates.graphite.mp4",
+    "poster": "landing/beats/duplicates.graphite.poster.webp",
+    "width": 2000,
+    "height": 1352,
+    "bytes": 249204,
+    "duration": 10.67,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.7,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.5,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 3.73,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 4.53,
+        "x": 0.0135,
+        "y": 0.3125,
+        "w": 0.973,
+        "h": 0.625
+      },
+      {
+        "t": 5.93,
+        "x": 0.0135,
+        "y": 0.3125,
+        "w": 0.973,
+        "h": 0.625
+      },
+      {
+        "t": 6.73,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 7.18,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 7.98,
+        "x": 0.0135,
+        "y": 0.2188,
+        "w": 0.5405,
+        "h": 0.35
+      },
+      {
+        "t": 9.58,
+        "x": 0.0135,
+        "y": 0.2188,
+        "w": 0.5405,
+        "h": 0.35
+      },
+      {
+        "t": 10.38,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/duplicates.rose": {
+    "id": "landing/beats/duplicates.rose",
+    "kind": "clip",
+    "alt": "On the Duplicates page, the row of match criteria is edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
+    "route": "/duplicates",
+    "theme": "rose",
+    "baseId": "landing/beats/duplicates",
+    "src": "landing/beats/duplicates.rose.mp4",
+    "poster": "landing/beats/duplicates.rose.poster.webp",
+    "width": 2000,
+    "height": 1352,
+    "bytes": 254063,
+    "duration": 10.67,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.7,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.5,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 3.75,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 4.55,
+        "x": 0.0135,
+        "y": 0.3125,
+        "w": 0.973,
+        "h": 0.625
+      },
+      {
+        "t": 5.95,
+        "x": 0.0135,
+        "y": 0.3125,
+        "w": 0.973,
+        "h": 0.625
+      },
+      {
+        "t": 6.75,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 7.24,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 8.04,
+        "x": 0.0135,
+        "y": 0.2188,
+        "w": 0.5405,
+        "h": 0.35
+      },
+      {
+        "t": 9.64,
+        "x": 0.0135,
+        "y": 0.2188,
+        "w": 0.5405,
+        "h": 0.35
+      },
+      {
+        "t": 10.44,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
+  "landing/beats/duplicates.oled": {
+    "id": "landing/beats/duplicates.oled",
+    "kind": "clip",
+    "alt": "On the Duplicates page, the row of match criteria is edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
+    "route": "/duplicates",
+    "theme": "oled",
+    "baseId": "landing/beats/duplicates",
+    "src": "landing/beats/duplicates.oled.mp4",
+    "poster": "landing/beats/duplicates.oled.poster.webp",
+    "width": 2000,
+    "height": 1352,
+    "bytes": 249458,
+    "duration": 10.6,
+    "camera": [
+      {
+        "t": 0,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 0.7,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "t": 1.5,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 3.69,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 4.49,
+        "x": 0.0135,
+        "y": 0.3125,
+        "w": 0.973,
+        "h": 0.625
+      },
+      {
+        "t": 5.89,
+        "x": 0.0135,
+        "y": 0.3125,
+        "w": 0.973,
+        "h": 0.625
+      },
+      {
+        "t": 6.69,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 7.14,
+        "x": 0.0135,
+        "y": 0.1688,
+        "w": 0.973,
+        "h": 0.1838
+      },
+      {
+        "t": 7.94,
+        "x": 0.0135,
+        "y": 0.2188,
+        "w": 0.5405,
+        "h": 0.35
+      },
+      {
+        "t": 9.55,
+        "x": 0.0135,
+        "y": 0.2188,
+        "w": 0.5405,
+        "h": 0.35
+      },
+      {
+        "t": 10.35,
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      }
+    ],
+    "crf": 28
+  },
   "landing/beats/compress.elegance": {
     "id": "landing/beats/compress.elegance",
     "kind": "clip",
@@ -2281,7 +2281,7 @@
     "poster": "landing/beats/compress.elegance.poster.webp",
     "width": 2000,
     "height": 1500,
-    "bytes": 492490,
+    "bytes": 504932,
     "duration": 13.4,
     "camera": [
       {
@@ -2292,56 +2292,56 @@
         "h": 1
       },
       {
-        "t": 0.72,
+        "t": 0.73,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 1.52,
-        "x": 0.605,
+        "t": 1.53,
+        "x": 0.6117,
         "y": 0.2389,
-        "w": 0.395,
+        "w": 0.3883,
         "h": 0.1067
       },
       {
-        "t": 2.61,
-        "x": 0.605,
+        "t": 2.63,
+        "x": 0.6117,
         "y": 0.2389,
-        "w": 0.395,
+        "w": 0.3883,
         "h": 0.1067
       },
       {
-        "t": 3.41,
+        "t": 3.43,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 6.6,
+        "t": 6.54,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 7.4,
+        "t": 7.34,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.11,
+        "t": 12.15,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.91,
+        "t": 12.95,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -2361,8 +2361,8 @@
     "poster": "landing/beats/compress.graphite.poster.webp",
     "width": 2000,
     "height": 1500,
-    "bytes": 515901,
-    "duration": 13.4,
+    "bytes": 507522,
+    "duration": 13.33,
     "camera": [
       {
         "t": 0,
@@ -2372,56 +2372,56 @@
         "h": 1
       },
       {
-        "t": 0.72,
+        "t": 0.71,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 1.52,
-        "x": 0.605,
+        "t": 1.51,
+        "x": 0.6117,
         "y": 0.2389,
-        "w": 0.395,
+        "w": 0.3883,
         "h": 0.1067
       },
       {
-        "t": 2.61,
-        "x": 0.605,
+        "t": 2.58,
+        "x": 0.6117,
         "y": 0.2389,
-        "w": 0.395,
+        "w": 0.3883,
         "h": 0.1067
       },
       {
-        "t": 3.41,
+        "t": 3.38,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 6.59,
+        "t": 6.48,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 7.39,
+        "t": 7.28,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.14,
+        "t": 12.09,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.94,
+        "t": 12.89,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -2441,8 +2441,8 @@
     "poster": "landing/beats/compress.rose.poster.webp",
     "width": 2000,
     "height": 1500,
-    "bytes": 503911,
-    "duration": 13.27,
+    "bytes": 513434,
+    "duration": 13.37,
     "camera": [
       {
         "t": 0,
@@ -2452,28 +2452,28 @@
         "h": 1
       },
       {
-        "t": 0.72,
+        "t": 0.71,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 1.52,
-        "x": 0.605,
+        "t": 1.51,
+        "x": 0.6117,
         "y": 0.2389,
-        "w": 0.395,
+        "w": 0.3883,
         "h": 0.1067
       },
       {
-        "t": 2.59,
-        "x": 0.605,
+        "t": 2.62,
+        "x": 0.6117,
         "y": 0.2389,
-        "w": 0.395,
+        "w": 0.3883,
         "h": 0.1067
       },
       {
-        "t": 3.39,
+        "t": 3.42,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
@@ -2494,14 +2494,14 @@
         "h": 0.2333
       },
       {
-        "t": 11.97,
+        "t": 12.09,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.77,
+        "t": 12.89,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -2521,8 +2521,8 @@
     "poster": "landing/beats/compress.oled.poster.webp",
     "width": 2000,
     "height": 1500,
-    "bytes": 514754,
-    "duration": 13.37,
+    "bytes": 512989,
+    "duration": 13.53,
     "camera": [
       {
         "t": 0,
@@ -2532,56 +2532,56 @@
         "h": 1
       },
       {
-        "t": 0.72,
+        "t": 0.71,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 1.52,
-        "x": 0.605,
+        "t": 1.51,
+        "x": 0.6117,
         "y": 0.2389,
-        "w": 0.395,
+        "w": 0.3883,
         "h": 0.1067
       },
       {
-        "t": 2.62,
-        "x": 0.605,
+        "t": 2.61,
+        "x": 0.6117,
         "y": 0.2389,
-        "w": 0.395,
+        "w": 0.3883,
         "h": 0.1067
       },
       {
-        "t": 3.42,
+        "t": 3.41,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 6.58,
+        "t": 6.66,
         "x": 0.5075,
         "y": 0.3333,
         "w": 0.4792,
         "h": 0.1667
       },
       {
-        "t": 7.38,
+        "t": 7.46,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.06,
+        "t": 12.26,
         "x": 0.5075,
         "y": 0.7111,
         "w": 0.4792,
         "h": 0.2333
       },
       {
-        "t": 12.86,
+        "t": 13.06,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -2600,7 +2600,7 @@
     "src": "landing/hero/files-grid-mobile.elegance.webp",
     "width": 430,
     "height": 900,
-    "bytes": 115292,
+    "bytes": 128610,
     "quality": 90
   },
   "landing/hero/files-grid-mobile.graphite": {
@@ -2613,7 +2613,7 @@
     "src": "landing/hero/files-grid-mobile.graphite.webp",
     "width": 430,
     "height": 900,
-    "bytes": 115502,
+    "bytes": 127946,
     "quality": 90
   },
   "landing/hero/files-grid-mobile.rose": {
@@ -2626,7 +2626,7 @@
     "src": "landing/hero/files-grid-mobile.rose.webp",
     "width": 430,
     "height": 900,
-    "bytes": 116346,
+    "bytes": 128736,
     "quality": 90
   },
   "landing/hero/files-grid-mobile.oled": {
@@ -2639,7 +2639,7 @@
     "src": "landing/hero/files-grid-mobile.oled.webp",
     "width": 430,
     "height": 900,
-    "bytes": 117300,
+    "bytes": 129284,
     "quality": 90
   },
   "auth/account/setup": {
@@ -2650,7 +2650,7 @@
     "src": "auth/account/setup.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 37418,
+    "bytes": 38394,
     "quality": 90
   },
   "auth/account/login": {
@@ -2661,7 +2661,7 @@
     "src": "auth/account/login.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 35018,
+    "bytes": 35886,
     "quality": 90
   },
   "auth/account/settings": {
@@ -2672,7 +2672,7 @@
     "src": "auth/account/settings.webp",
     "width": 606,
     "height": 626,
-    "bytes": 35534,
+    "bytes": 35632,
     "quality": 90
   },
   "tools/organize/tags": {
@@ -2683,7 +2683,7 @@
     "src": "tools/organize/tags.webp",
     "width": 1200,
     "height": 900,
-    "bytes": 113626,
+    "bytes": 118438,
     "quality": 90
   },
   "tools/organize/tag-edit": {
@@ -2694,7 +2694,7 @@
     "src": "tools/organize/tag-edit.webp",
     "width": 1200,
     "height": 900,
-    "bytes": 120226,
+    "bytes": 127836,
     "quality": 90
   },
   "tools/organize/tag-review": {
@@ -2705,8 +2705,8 @@
     "src": "tools/organize/tag-review.webp",
     "width": 1200,
     "height": 900,
-    "bytes": 148402,
-    "quality": 90
+    "bytes": 128854,
+    "quality": 85
   },
   "app/settings/subtitles": {
     "id": "app/settings/subtitles",
@@ -2716,7 +2716,7 @@
     "src": "app/settings/subtitles.webp",
     "width": 1184,
     "height": 820,
-    "bytes": 123484,
+    "bytes": 124900,
     "quality": 90
   },
   "app/settings/hardware": {
@@ -2727,7 +2727,7 @@
     "src": "app/settings/hardware.webp",
     "width": 1184,
     "height": 640,
-    "bytes": 90346,
+    "bytes": 82586,
     "quality": 90
   },
   "tools/subtitles/season-filter": {
@@ -2738,7 +2738,7 @@
     "src": "tools/subtitles/season-filter.webp",
     "width": 1184,
     "height": 400,
-    "bytes": 89352,
+    "bytes": 86728,
     "quality": 90
   },
   "tools/subtitles/titles-step": {
@@ -2749,7 +2749,7 @@
     "src": "tools/subtitles/titles-step.webp",
     "width": 1184,
     "height": 760,
-    "bytes": 102186,
+    "bytes": 104156,
     "quality": 90
   },
   "tools/subtitles/matches-searching": {
@@ -2760,7 +2760,7 @@
     "src": "tools/subtitles/matches-searching.webp",
     "width": 1184,
     "height": 730,
-    "bytes": 80570,
+    "bytes": 81672,
     "quality": 90
   },
   "tools/subtitles/matches": {
@@ -2771,7 +2771,7 @@
     "src": "tools/subtitles/matches.webp",
     "width": 1184,
     "height": 760,
-    "bytes": 112594,
+    "bytes": 113700,
     "quality": 90
   },
   "tools/subtitles/compare": {
@@ -2782,7 +2782,7 @@
     "src": "tools/subtitles/compare.webp",
     "width": 1440,
     "height": 844,
-    "bytes": 150476,
+    "bytes": 151936,
     "quality": 70
   },
   "tools/subtitles/last-search": {
@@ -2793,7 +2793,7 @@
     "src": "tools/subtitles/last-search.webp",
     "width": 1208,
     "height": 106,
-    "bytes": 7658,
+    "bytes": 7836,
     "quality": 90
   },
   "tools/subtitles/activity": {
@@ -2804,7 +2804,7 @@
     "src": "tools/subtitles/activity.webp",
     "width": 1208,
     "height": 144,
-    "bytes": 13852,
+    "bytes": 14730,
     "quality": 90
   },
   "tools/subtitles/left-for-you": {
@@ -2815,7 +2815,7 @@
     "src": "tools/subtitles/left-for-you.webp",
     "width": 1184,
     "height": 690,
-    "bytes": 103926,
+    "bytes": 103364,
     "quality": 90
   },
   "tools/subtitles/remove": {
@@ -2825,8 +2825,8 @@
     "route": "/subtitles?path=%2Fmedia%2Fshows",
     "src": "tools/subtitles/remove.webp",
     "width": 822,
-    "height": 416,
-    "bytes": 40664,
+    "height": 396,
+    "bytes": 38972,
     "quality": 90
   },
   "features/image-compress/options": {
@@ -2837,7 +2837,7 @@
     "src": "features/image-compress/options.webp",
     "width": 608,
     "height": 810,
-    "bytes": 65558,
+    "bytes": 66490,
     "quality": 90
   },
   "features/image-compress/page": {
@@ -2848,7 +2848,7 @@
     "src": "features/image-compress/page.webp",
     "width": 1184,
     "height": 800,
-    "bytes": 215126,
+    "bytes": 199518,
     "quality": 75
   },
   "observatory/library/folders": {
@@ -2859,7 +2859,7 @@
     "src": "observatory/library/folders.webp",
     "width": 1440,
     "height": 760,
-    "bytes": 184204,
+    "bytes": 190770,
     "quality": 90
   },
   "observatory/library/folder": {
@@ -2870,7 +2870,7 @@
     "src": "observatory/library/folder.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 206108,
+    "bytes": 206336,
     "quality": 90
   },
   "observatory/library/folder.elegance": {
@@ -2883,7 +2883,7 @@
     "src": "observatory/library/folder.elegance.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 204860,
+    "bytes": 205538,
     "quality": 90
   },
   "observatory/library/folder.graphite": {
@@ -2896,7 +2896,7 @@
     "src": "observatory/library/folder.graphite.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 204622,
+    "bytes": 205602,
     "quality": 90
   },
   "observatory/library/folder.rose": {
@@ -2909,7 +2909,7 @@
     "src": "observatory/library/folder.rose.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 205528,
+    "bytes": 205826,
     "quality": 90
   },
   "observatory/library/folder.oled": {
@@ -2922,7 +2922,7 @@
     "src": "observatory/library/folder.oled.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 206772,
+    "bytes": 206510,
     "quality": 90
   },
   "observatory/library/viewer-photo": {
@@ -2933,7 +2933,7 @@
     "src": "observatory/library/viewer-photo.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 368622,
+    "bytes": 363382,
     "quality": 80
   },
   "observatory/library/viewer-video": {
@@ -2944,7 +2944,7 @@
     "src": "observatory/library/viewer-video.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 202370,
+    "bytes": 203496,
     "quality": 90
   },
   "observatory/audio/dock": {
@@ -2955,7 +2955,7 @@
     "src": "observatory/audio/dock.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 65538,
+    "bytes": 63112,
     "quality": 90
   },
   "observatory/audio/dock.elegance": {
@@ -2968,7 +2968,7 @@
     "src": "observatory/audio/dock.elegance.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 66638,
+    "bytes": 64214,
     "quality": 90
   },
   "observatory/audio/dock.graphite": {
@@ -2981,7 +2981,7 @@
     "src": "observatory/audio/dock.graphite.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 63652,
+    "bytes": 61058,
     "quality": 90
   },
   "observatory/audio/dock.rose": {
@@ -2994,7 +2994,7 @@
     "src": "observatory/audio/dock.rose.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 65436,
+    "bytes": 62864,
     "quality": 90
   },
   "observatory/audio/dock.oled": {
@@ -3007,7 +3007,7 @@
     "src": "observatory/audio/dock.oled.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 65154,
+    "bytes": 62652,
     "quality": 90
   },
   "observatory/audio/player": {
@@ -3018,7 +3018,7 @@
     "src": "observatory/audio/player.webp",
     "width": 840,
     "height": 500,
-    "bytes": 23672,
+    "bytes": 23586,
     "quality": 90
   },
   "observatory/audio/player.elegance": {
@@ -3031,7 +3031,7 @@
     "src": "observatory/audio/player.elegance.webp",
     "width": 840,
     "height": 500,
-    "bytes": 24998,
+    "bytes": 25078,
     "quality": 90
   },
   "observatory/audio/player.graphite": {
@@ -3044,7 +3044,7 @@
     "src": "observatory/audio/player.graphite.webp",
     "width": 840,
     "height": 500,
-    "bytes": 23348,
+    "bytes": 23230,
     "quality": 90
   },
   "observatory/audio/player.rose": {
@@ -3057,7 +3057,7 @@
     "src": "observatory/audio/player.rose.webp",
     "width": 840,
     "height": 500,
-    "bytes": 24198,
+    "bytes": 24110,
     "quality": 90
   },
   "observatory/audio/player.oled": {
@@ -3070,7 +3070,7 @@
     "src": "observatory/audio/player.oled.webp",
     "width": 840,
     "height": 500,
-    "bytes": 24226,
+    "bytes": 24208,
     "quality": 90
   },
   "observatory/search/results": {
@@ -3081,7 +3081,7 @@
     "src": "observatory/search/results.webp",
     "width": 1024,
     "height": 764,
-    "bytes": 148554,
+    "bytes": 143620,
     "quality": 90
   },
   "observatory/favorites/folders": {
@@ -3092,7 +3092,7 @@
     "src": "observatory/favorites/folders.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 171562,
+    "bytes": 160994,
     "quality": 90
   },
   "observatory/favorites/folders.elegance": {
@@ -3105,7 +3105,7 @@
     "src": "observatory/favorites/folders.elegance.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 170586,
+    "bytes": 160658,
     "quality": 90
   },
   "observatory/favorites/folders.graphite": {
@@ -3118,7 +3118,7 @@
     "src": "observatory/favorites/folders.graphite.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 169464,
+    "bytes": 159198,
     "quality": 90
   },
   "observatory/favorites/folders.rose": {
@@ -3131,7 +3131,7 @@
     "src": "observatory/favorites/folders.rose.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 171584,
+    "bytes": 160908,
     "quality": 90
   },
   "observatory/favorites/folders.oled": {
@@ -3144,7 +3144,7 @@
     "src": "observatory/favorites/folders.oled.webp",
     "width": 1440,
     "height": 650,
-    "bytes": 171668,
+    "bytes": 161204,
     "quality": 90
   },
   "observatory/favorites/all": {
@@ -3155,7 +3155,7 @@
     "src": "observatory/favorites/all.webp",
     "width": 1440,
     "height": 800,
-    "bytes": 219844,
+    "bytes": 212328,
     "quality": 90
   },
   "observatory/header/observatory-pill": {
@@ -3164,9 +3164,9 @@
     "alt": "The Observatory pill in Parallax's header: the O lettermark with a star in orbit, and the word Observatory.",
     "route": "/files",
     "src": "observatory/header/observatory-pill.webp",
-    "width": 154,
+    "width": 146,
     "height": 52,
-    "bytes": 3312,
+    "bytes": 3024,
     "quality": 90
   },
   "observatory/header/parallax-pill": {
@@ -3175,9 +3175,9 @@
     "alt": "The Parallax pill in Observatory's header: the P lettermark with its own star in orbit, and the word Parallax.",
     "route": "/observatory",
     "src": "observatory/header/parallax-pill.webp",
-    "width": 124,
+    "width": 122,
     "height": 52,
-    "bytes": 2526,
+    "bytes": 2326,
     "quality": 90
   },
   "observatory/audio/expand": {
@@ -3189,7 +3189,7 @@
     "poster": "observatory/audio/expand.poster.webp",
     "width": 960,
     "height": 600,
-    "bytes": 40824,
+    "bytes": 40799,
     "crf": 26
   },
   "observatory/header/orbit": {
@@ -3201,8 +3201,8 @@
     "poster": "observatory/header/orbit.poster.webp",
     "width": 760,
     "height": 112,
-    "bytes": 16858,
-    "duration": 4.53,
+    "bytes": 18209,
+    "duration": 4.43,
     "camera": [],
     "crf": 28
   },
@@ -3215,7 +3215,7 @@
     "poster": "observatory/library/open-viewer.poster.webp",
     "width": 960,
     "height": 600,
-    "bytes": 432704,
+    "bytes": 401125,
     "crf": 26
   },
   "observatory/audio/rows": {
@@ -3226,7 +3226,7 @@
     "src": "observatory/audio/rows.webp",
     "width": 1440,
     "height": 520,
-    "bytes": 43712,
+    "bytes": 41406,
     "quality": 90
   },
   "observatory/libraries/switcher": {
@@ -3237,7 +3237,7 @@
     "src": "observatory/libraries/switcher.webp",
     "width": 800,
     "height": 260,
-    "bytes": 47022,
+    "bytes": 96128,
     "quality": 90
   },
   "observatory/libraries/settings": {
@@ -3248,7 +3248,7 @@
     "src": "observatory/libraries/settings.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 77988,
+    "bytes": 78280,
     "quality": 90
   },
   "observatory/libraries/add": {
@@ -3259,7 +3259,7 @@
     "src": "observatory/libraries/add.webp",
     "width": 480,
     "height": 502,
-    "bytes": 29406,
+    "bytes": 31676,
     "quality": 90
   },
   "observatory/libraries/remove": {
@@ -3270,29 +3270,40 @@
     "src": "observatory/libraries/remove.webp",
     "width": 544,
     "height": 400,
-    "bytes": 45910,
+    "bytes": 43014,
     "quality": 90
   },
   "observatory/library/tile-size": {
     "id": "observatory/library/tile-size",
     "kind": "still",
-    "alt": "The Folders controls with the Tile size switch showing S, M, L and XL, beside the kind switch, the name box, sort and filters.",
+    "alt": "Observatory's View & Filter panel on the Folders page: a name box, the All, Photos and Videos switch, tile size S, M, L and XL, sort, and filters.",
     "route": "/observatory/folders?path=showcase",
     "src": "observatory/library/tile-size.webp",
-    "width": 1440,
-    "height": 100,
-    "bytes": 46336,
+    "width": 384,
+    "height": 520,
+    "bytes": 15402,
     "quality": 90
   },
   "observatory/library/all": {
     "id": "observatory/library/all",
     "kind": "still",
-    "alt": "Observatory's Library page: every photo and video in the library in one wrapping grid, each tile with its file name underneath, above the All, Photos and Videos switch, sort, filters and tile size controls.",
+    "alt": "Observatory's Library page: every photo and video in the library in one wrapping grid, each tile with its file name underneath, below the Browse and Favorites switch and the View & Filter button.",
     "route": "/observatory",
     "src": "observatory/library/all.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 285664,
+    "bytes": 279266,
     "quality": 85
+  },
+  "app/phone/pages": {
+    "id": "app/phone/pages",
+    "kind": "still",
+    "alt": "The Files page on a phone: the video cards in a narrow column, and the bar along the bottom with Videos, Images, Audio, Tools and Observatory.",
+    "route": "/files",
+    "src": "app/phone/pages.webp",
+    "width": 390,
+    "height": 844,
+    "bytes": 76572,
+    "quality": 90
   }
 }

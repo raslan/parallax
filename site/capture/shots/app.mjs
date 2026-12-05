@@ -9,6 +9,17 @@ export default [
     crop: { rect: { x: 240, y: 80, width: 1184, height: 440 } },
   },
   {
+    id: "app/phone/pages",
+    kind: "still",
+    route: "/files",
+    viewport: { width: 390, height: 844 },
+    alt: "The Files page on a phone: the video cards in a narrow column, and the bar along the bottom with Videos, Images, Audio, Tools and Observatory.",
+    waitFor: [/Big Buck Bunny/],
+    crop: { rect: { x: 0, y: 0, width: 390, height: 844 } },
+    settleMs: 1200,
+    budgetKB: 200,
+  },
+  {
     id: "app/palette/open",
     kind: "still",
     route: "/",

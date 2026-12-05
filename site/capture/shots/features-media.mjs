@@ -51,6 +51,10 @@ export default [
         .getByText(/duplicate groups? found/)
         .first()
         .waitFor({ timeout: 120000 });
+      // An earlier run's groups show while the new scan runs: let the button finish too.
+      const scanning = page.getByRole("button", { name: /scanning/i });
+      await scanning.waitFor({ timeout: 5000 }).catch(() => {});
+      await scanning.waitFor({ state: "detached", timeout: 120000 });
     },
     crop: { rect: { x: 240, y: 80, width: 1184, height: 640 } },
   },

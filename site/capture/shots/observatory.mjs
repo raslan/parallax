@@ -6,7 +6,7 @@ export default [
     id: "observatory/library/all",
     kind: "still",
     route: "/observatory",
-    alt: "Observatory's Library page: every photo and video in the library in one wrapping grid, each tile with its file name underneath, above the All, Photos and Videos switch, sort, filters and tile size controls.",
+    alt: "Observatory's Library page: every photo and video in the library in one wrapping grid, each tile with its file name underneath, below the Browse and Favorites switch and the View & Filter button.",
     waitFor: [/weekend|Weekend mix|Blue mosque/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 560 } },
     settleMs: 1400,
@@ -149,10 +149,14 @@ export default [
         .getByRole("radiogroup", { name: "Browse or Favorites" })
         .getByRole("radio", { name: "Favorites" })
         .click();
+      await page.getByRole("button", { name: /^View & Filter/ }).click();
       await page
         .getByRole("radiogroup", { name: "Favorites layout" })
         .getByRole("radio", { name: "All", exact: true })
         .click();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached", timeout: 15000 });
+      await page.evaluate(() => document.activeElement?.blur());
       await page
         .locator('[data-ob-entry="images/Travel/IMG_0042.jpg"]')
         .waitFor({ timeout: 15000 });
@@ -295,9 +299,14 @@ export default [
     id: "observatory/library/tile-size",
     kind: "still",
     route: "/observatory/folders?path=showcase",
-    alt: "The Folders controls with the Tile size switch showing S, M, L and XL, beside the kind switch, the name box, sort and filters.",
+    alt: "Observatory's View & Filter panel on the Folders page: a name box, the All, Photos and Videos switch, tile size S, M, L and XL, sort, and filters.",
     waitFor: [/Weekend mix/, /Blue mosque\.jpg/],
-    crop: { rect: { x: 0, y: 340, width: 1440, height: 100 } },
+    setup: async (page) => {
+      await page.getByRole("button", { name: /^View & Filter/ }).click();
+      await page.getByRole("dialog").waitFor({ timeout: 15000 });
+      await page.waitForTimeout(600);
+    },
+    crop: { rect: { x: 1056, y: 0, width: 384, height: 520 } },
     settleMs: 900,
   },
 ];

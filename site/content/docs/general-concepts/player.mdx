@@ -29,6 +29,10 @@ Some videos use a sound format that browsers cannot play, which is common with f
 
 The technical details are in [Playback and audio conversion](/docs/advanced/playback).
 
+The same happens for a few videos that Apple devices cannot play as they are (HEVC stored with the `hev1` label): they are converted as you watch on those devices only.
+
 ## Audio files
 
 Audio files use the same player, without a picture. On the Audio pages, press the play button on a row.
+
+Some recordings do not tell a browser how long they are, so it guesses, and jumping around lands in the wrong place. This happens with Opus files, and with some MP3 and AAC files. For these, Parallax plays a temporary copy of the same sound, without re-encoding it, so the length and seeking are right. Your file is not changed.
