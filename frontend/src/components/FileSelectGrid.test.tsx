@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { FileGridCard, FileListRow } from "@/components/FileSelectGrid";
+import {
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  FileRowName,
+} from "@/components/FileSelectGrid";
 
 const file = {
   id: 7,
@@ -192,5 +197,93 @@ describe("FileListRow", () => {
     await openMoreMenu();
     expect(screen.getByRole("menuitem", { name: "Play" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Copy path" })).toBeTruthy();
+  });
+});
+
+describe("FileListRow name", () => {
+  it("shows a caller's name cell in place of the filename, and can be a table row", () => {
+    render(
+      <FileListRow
+        role="row"
+        file={file}
+        selected={false}
+        onToggle={vi.fn()}
+        onPlay={vi.fn()}
+        name={<FileRowName filename={file.filename} path={file.path} />}
+      />,
+    );
+    const row = screen.getByRole("row");
+    expect(row.textContent).toContain("a.mkv/m/a.mkv");
+    expect(screen.getAllByText("a.mkv")).toHaveLength(1);
+    expect(screen.getByRole("cell").textContent).toBe("a.mkv/m/a.mkv");
+  });
+});
+
+describe("file list layout", () => {
+  // A list separates its rows with a line and drops it under the last; a card row keeps all four.
+  it("frames a bordered row on every side, even as the last one", () => {
+    const { container } = render(
+      <FileListRow file={file} bordered selected={false} onToggle={vi.fn()} onPlay={vi.fn()} />,
+    );
+    const wrapper = container.getElementsByClassName("@container/filelist")[0];
+    expect(wrapper?.classList).not.toContain("last:*:border-0");
+    expect(wrapper?.firstElementChild?.classList).toContain("border");
+    expect(wrapper?.firstElementChild?.classList).not.toContain("border-b");
+  });
+
+  it("divides plain rows and drops the line under the last", () => {
+    const { container } = render(
+      <FileListRow file={file} selected={false} onToggle={vi.fn()} onPlay={vi.fn()} />,
+    );
+    const wrapper = container.getElementsByClassName("@container/filelist")[0];
+    expect(wrapper?.classList).toContain("last:*:border-0");
+    expect(wrapper?.firstElementChild?.classList).toContain("border-b");
+  });
+
+  // The ⋯ button is always there on touch, so the row keeps its right edge clear of the columns,
+  // and the header keeps the same edge to stay over them.
+  it("keeps the touch menu off the last column, in the row and the header alike", () => {
+    const { container } = render(
+      <>
+        <FileListHeader>
+          <span>Filename</span>
+        </FileListHeader>
+        <FileListRow file={file} selected={false} onToggle={vi.fn()} onPlay={vi.fn()} />
+      </>,
+    );
+    for (const box of container.getElementsByClassName("@container/filelist")) {
+      expect(box.firstElementChild?.classList).toContain("touch:pr-10");
+    }
+  });
+
+  // `stacked:` asks the width of the list, which only an ancestor can answer.
+  it("measures each row and the header against the list's width", () => {
+    const { container } = render(
+      <>
+        <FileListHeader className="header">
+          <span>Filename</span>
+        </FileListHeader>
+        <FileListRow file={file} selected={false} onToggle={vi.fn()} onPlay={vi.fn()} />
+      </>,
+    );
+    const containers = container.getElementsByClassName("@container/filelist");
+    expect(containers).toHaveLength(2);
+    expect(containers[0]?.firstElementChild?.classList).toContain("header");
+    expect(containers[1]?.firstElementChild?.textContent).toContain("a.mkv");
+  });
+
+  // Same columns as a row, so a stacked header starts where the names it heads do.
+  it("heads the checkbox and thumbnail columns, then the cells as one block", () => {
+    render(
+      <FileListHeader className="header">
+        <span>Filename</span>
+        <span>Codec</span>
+      </FileListHeader>,
+    );
+    const cells = screen.getByText("Filename").parentElement;
+    const header = cells?.parentElement;
+    expect(header?.classList).toContain("header");
+    expect(header?.children).toHaveLength(3);
+    expect(header?.lastElementChild).toBe(cells);
   });
 });

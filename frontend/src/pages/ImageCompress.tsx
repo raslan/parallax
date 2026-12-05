@@ -17,19 +17,25 @@ import type {
 } from "@/types/imageCompress";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
-import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
+import { FileToolbar } from "@/components/FileToolbar";
 import { useConfirm } from "@/hooks/useConfirm";
-import { GridSizeControl } from "@/components/GridSizeControl";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
-import { SelectionBar } from "@/components/SelectionBar";
+import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
-import { Tip } from "@/components/Tip";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { TapHint } from "@/components/TapHint";
+import { PageGrid } from "@/components/PageGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
-import { LivePhotoPrompt } from "@/components/image-compress/LivePhotoPrompt";
-import { ColHeader, FileGridCard, FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import { LivePhotoPrompt, LivePhotoSheet } from "@/components/image-compress/LivePhotoPrompt";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
+import {
+  ColHeader,
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  type SortDir,
+} from "@/components/FileSelectGrid";
 import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -103,6 +109,9 @@ function spread(ids: number[], count: number): number[] {
 export function ImageCompress() {
   const qc = useQueryClient();
   const confirm = useConfirm();
+  // The prompt sits in the selection bar on desktop; a phone's bar opens it in a sheet.
+  const isDesktop = useIsDesktop();
+  const LiveChoice = isDesktop ? LivePhotoPrompt : LivePhotoSheet;
   const [libraryId, setLibraryId] = useState<number | null>(null);
   const [format, setFormat] = useState<ImageCompressFormat>("same");
   const [quality, setQuality] = useState(80);
@@ -440,7 +449,7 @@ export function ImageCompress() {
   const haveSelEstimate = sampleCount !== null && selSavings.sizeIn > 0;
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       {viewing && <ImageViewerModal img={viewing} onClose={() => setViewing(null)} />}
 
       <div className="shrink-0">
@@ -518,28 +527,21 @@ export function ImageCompress() {
       {sorted && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
           <SmartSelect options={smartOptions} />
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {sorted.length} image{sorted.length !== 1 ? "s" : ""}
-              <span className="hidden text-muted-foreground/50 md:inline"> · drag to select</span>
-            </span>
-            <button
-              onClick={() => selectAll(sorted.map((f) => f.id))}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              None
-            </button>
-            <ToolbarSearch value={search} onChange={setSearch} placeholder="Search images…" />
-            <div className="flex-1" />
-            <ViewToggle value={viewMode} onChange={setViewMode} />
-            {viewMode === "grid" && <GridSizeControl value={gridSize} onChange={setGridSize} />}
-          </div>
+          <FileToolbar
+            count={sorted.length}
+            noun="image"
+            dragHint
+            onAll={() => selectAll(sorted.map((f) => f.id))}
+            onNone={selectNone}
+            search={search}
+            onSearchChange={setSearch}
+            view={{
+              mode: viewMode,
+              onModeChange: setViewMode,
+              gridSize,
+              onGridSizeChange: setGridSize,
+            }}
+          />
 
           {sorted.length === 0 ? (
             <EmptyState
@@ -548,7 +550,7 @@ export function ImageCompress() {
             />
           ) : viewMode === "grid" ? (
             <div className="flex-1 min-h-[200px]">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={sorted}
                 getKey={(f) => f.id}
@@ -600,9 +602,7 @@ export function ImageCompress() {
             </div>
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border/30 bg-muted/20 shrink-0">
-                <span className="w-4 shrink-0" />
-                <span className="w-14 shrink-0" />
+              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
                   sortKey="filename"
@@ -638,9 +638,9 @@ export function ImageCompress() {
                   onSort={toggleSort}
                   className="w-14 justify-end shrink-0"
                 />
-              </div>
+              </FileListHeader>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={sorted}
                   getKey={(f) => f.id}
@@ -676,6 +676,8 @@ export function ImageCompress() {
                             <span
                               className={cn(
                                 "text-xs shrink-0 w-16 text-right font-mono",
+                                // Under the name no header says which size is which.
+                                ratio !== null && "stacked:before:content-['→_']",
                                 ratio !== null && ratio > 1
                                   ? "text-red-400"
                                   : "text-muted-foreground/70",
@@ -709,36 +711,43 @@ export function ImageCompress() {
         onClear={selectNone}
         summary={
           <>
-            {haveSelEstimate && (
-              <span className="flex items-center gap-2 text-sm">
-                <span aria-hidden className="text-muted-foreground">
-                  →
-                </span>
-                <span className="tabular-nums">{formatSize(selSavings.sizeOut)}</span>
-                <Tip
-                  label={`Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
-                >
-                  <Badge
-                    variant="secondary"
-                    className={cn(
-                      "font-mono text-xs",
-                      selPct > 0 && "text-green-400 bg-green-400/10",
-                      selPct < 0 && "text-red-400 bg-red-400/10",
-                    )}
+            {/* One item of the bar, so the spinner never takes a line away from its figures. */}
+            <span className="flex items-center gap-3 empty:hidden">
+              {haveSelEstimate && (
+                <span className="flex items-center gap-2 text-sm">
+                  <SelectionResultLead />
+                  <span className="tabular-nums">{formatSize(selSavings.sizeOut)}</span>
+                  <TapHint
+                    content={`Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
+                    tooltip
                   >
-                    <TrendingDown className="h-3 w-3 mr-1" />
-                    {selPct > 0 ? `-${selPct}%` : selPct < 0 ? `+${Math.abs(selPct)}%` : "0%"}
-                  </Badge>
-                </Tip>
-              </span>
-            )}
-            {(estimating || pending) && (
-              <Loader2
-                data-testid="estimate-spinner"
-                className="h-3.5 w-3.5 animate-spin text-muted-foreground"
-                aria-hidden
-              />
-            )}
+                    <Badge
+                      variant="secondary"
+                      className={cn(
+                        "touch-target font-mono text-xs",
+                        selPct > 0 && "text-green-400 bg-green-400/10",
+                        selPct < 0 && "text-red-400 bg-red-400/10",
+                      )}
+                    >
+                      <TrendingDown className="h-3 w-3 mr-1" />
+                      {selPct > 0 ? `-${selPct}%` : selPct < 0 ? `+${Math.abs(selPct)}%` : "0%"}
+                    </Badge>
+                  </TapHint>
+                </span>
+              )}
+              {(estimating || pending) && (
+                <span className="flex items-center gap-2 text-sm">
+                  {/* A phone gives the figures a line of their own: until they arrive, say
+                      what the line is for. */}
+                  {!isDesktop && !haveSelEstimate && <SelectionResultLead />}
+                  <Loader2
+                    data-testid="estimate-spinner"
+                    className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                    aria-hidden
+                  />
+                </span>
+              )}
+            </span>
             {convertedCount > 0 && (
               <span className="text-xs text-muted-foreground">
                 {convertedCount} of the selected images will be saved as {targetLabel}
@@ -746,7 +755,7 @@ export function ImageCompress() {
               </span>
             )}
             {livePhotos.length > 0 && (
-              <LivePhotoPrompt
+              <LiveChoice
                 count={livePhotos.length}
                 value={liveChoice}
                 onChange={changeLivePref}

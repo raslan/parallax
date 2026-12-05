@@ -74,8 +74,9 @@ _state: dict = {
 }
 
 
-def _probe_codecs(video_path: str) -> tuple[str | None, str | None, str | None]:
-    """(video codec, audio codec, container) of the first stream of each kind; None where absent.
+def _probe_codecs(video_path: str) -> tuple[str | None, str | None, str | None, str | None]:
+    """(video codec, audio codec, container, video codec tag) of the first stream of each kind;
+    None where absent.
 
     The container is ffprobe's `format_name` read from the bytes, not the file extension: a
     transport stream saved as `.mp4` is `mpegts`."""
@@ -88,7 +89,7 @@ def _probe_codecs(video_path: str) -> tuple[str | None, str | None, str | None]:
                 "-print_format",
                 "json",
                 "-show_entries",
-                "stream=codec_type,codec_name:format=format_name",
+                "stream=codec_type,codec_name,codec_tag_string:format=format_name",
                 video_path,
             ],
             capture_output=True,
@@ -97,12 +98,18 @@ def _probe_codecs(video_path: str) -> tuple[str | None, str | None, str | None]:
         )
         probed = json.loads(result.stdout)
     except Exception:
-        return None, None, None
-    found: dict[str, str] = {}
+        return None, None, None, None
+    found: dict[str, dict] = {}
     for s in probed.get("streams") or []:
-        found.setdefault(s.get("codec_type"), s.get("codec_name"))
+        found.setdefault(s.get("codec_type"), s)
+    video, audio = found.get("video", {}), found.get("audio", {})
     container = (probed.get("format") or {}).get("format_name")
-    return found.get("video"), found.get("audio"), container
+    return (
+        video.get("codec_name"),
+        audio.get("codec_name"),
+        container,
+        video.get("codec_tag_string"),
+    )
 
 
 def _session_dir(sid: str) -> str:
@@ -363,30 +370,40 @@ _DIRECT = {"status": "ready", "progress": 100.0, "error": None, "mode": "direct"
 _NOT_STARTED = {"status": "not_started", "progress": 0.0, "error": None, "mode": "hls", "url": None}
 
 
-def needs_prepare(video_path: str) -> dict:
-    """Non-blocking status check. Does not start a session — call start_prepare() for that."""
+def _plays_as_is(video_path: str, plays_hev1: bool) -> bool:
+    video, audio, container, tag = _probe_codecs(video_path)
+    if container is not None and container not in _BROWSER_CONTAINERS:
+        return False
+    # Apple decodes HEVC in an MP4 only when it is tagged hvc1; the converted stream retags it.
+    if video == "hevc" and tag == "hev1" and not plays_hev1:
+        return False
+    return audio is None or audio in WEB_SAFE_AUDIO_CODECS
+
+
+def needs_prepare(video_path: str, plays_hev1: bool = True) -> dict:
+    """Non-blocking status check. Does not start a session — call start_prepare() for that.
+
+    `plays_hev1` is the asking browser's own answer. A browser that can play the original gets it
+    even while a converted session of the same file is open for another."""
     with _lock:
         _sweep_locked()
+    if _plays_as_is(video_path, plays_hev1):
+        return dict(_DIRECT)
+    with _lock:
         if _state["path"] == video_path and _state["status"] in ("planning", "ready", "error"):
             _state["touched"] = time.time()
             return _status_locked()
-
-    _, audio, container = _probe_codecs(video_path)
-    if container is not None and container not in _BROWSER_CONTAINERS:
-        return dict(_NOT_STARTED)
-    if audio is None or audio in WEB_SAFE_AUDIO_CODECS:
-        return dict(_DIRECT)
     return dict(_NOT_STARTED)
 
 
-def start_prepare(video_path: str) -> dict:
+def start_prepare(video_path: str, plays_hev1: bool = True) -> dict:
     """Idempotent: starts planning if no session covers this file, and always returns the
     current status (same shape as needs_prepare)."""
-    status = needs_prepare(video_path)
+    status = needs_prepare(video_path, plays_hev1)
     if status["status"] != "not_started":
         return status
 
-    video, _, _ = _probe_codecs(video_path)
+    video = _probe_codecs(video_path)[0]
     with _lock:
         # Re-check inside the lock in case another request just started it.
         if _state["path"] == video_path and _state["status"] in ("planning", "ready"):

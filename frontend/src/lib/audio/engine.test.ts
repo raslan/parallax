@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AudioEngine } from "./engine";
 import { AUDIO_PREFS_KEY } from "./prefs";
 import { FakeAudioContext, fakeAudio } from "./testFakes";
@@ -104,6 +104,34 @@ describe("AudioEngine", () => {
     expect(fake.paused).toBe(false);
   });
 
+  it("takes a length the browser corrects later, without playing", () => {
+    const { fake, engine } = setup();
+    const seen: number[] = [];
+    const onDuration = vi.fn();
+    engine.registerSink((_position, duration) => seen.push(duration));
+    engine.on("duration", onDuration);
+    engine.load("a", false);
+    fake.duration = 313;
+    fake.fire("loadedmetadata");
+    fake.duration = 900;
+    fake.fire("durationchange");
+    expect(seen.at(-1)).toBe(900);
+    expect(onDuration).toHaveBeenCalledTimes(2);
+  });
+
+  it("names the entry that comes after the playing one", () => {
+    const { engine } = setup();
+    expect(engine.upcoming()).toBeNull();
+    engine.setQueue(["a", "b"], 0, false);
+    expect(engine.upcoming()).toBe("b");
+    engine.next();
+    expect(engine.upcoming()).toBeNull();
+    engine.setRepeat("queue");
+    expect(engine.upcoming()).toBe("a");
+    engine.setQueue(["a"], 0, false);
+    expect(engine.upcoming()).toBeNull();
+  });
+
   it("advances to the next entry on ended while one remains", () => {
     const { fake, engine } = setup();
     engine.setQueue(["a", "b", "c"], 0, true);
@@ -180,6 +208,83 @@ describe("AudioEngine", () => {
     expect(again.setBoost(200)).toBe(true);
     expect(FakeAudioContext.instances).toHaveLength(2);
     expect(FakeAudioContext.instances[1]!.gain.gain.value).toBe(2);
+  });
+
+  describe("the system audio session", () => {
+    const audioSession = { type: "auto" };
+
+    beforeEach(() => {
+      audioSession.type = "auto";
+      Object.defineProperty(navigator, "audioSession", {
+        configurable: true,
+        value: audioSession,
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, "audioSession");
+      vi.restoreAllMocks();
+    });
+
+    it("is declared as playback before the element starts, not before there is a play", () => {
+      const { fake, engine } = setup();
+      engine.load("a.mp3", false);
+      expect(audioSession.type).toBe("auto");
+      let atPlay = "";
+      fake.play = () => {
+        atPlay = audioSession.type;
+        return Promise.resolve();
+      };
+      engine.play();
+      expect(atPlay).toBe("playback");
+    });
+
+    it("is handed back when the queue is cleared and when the engine goes", () => {
+      const { engine } = setup();
+      engine.setQueue(["a"], 0, true);
+      engine.clear();
+      expect(audioSession.type).toBe("auto");
+      engine.setQueue(["a"], 0, true);
+      engine.dispose();
+      expect(audioSession.type).toBe("auto");
+    });
+  });
+
+  describe("coming back to the page", () => {
+    const show = (state: DocumentVisibilityState) => {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("resumes the boost context while the file plays, since iOS leaves it interrupted", () => {
+      const { engine } = setup();
+      engine.setQueue(["a"], 0, true);
+      engine.setBoost(200);
+      const ctx = FakeAudioContext.instances[0]!;
+      const before = ctx.resumes;
+      show("hidden");
+      expect(ctx.resumes).toBe(before);
+      show("visible");
+      expect(ctx.resumes).toBe(before + 1);
+    });
+
+    it("leaves a paused or disposed engine's context alone", () => {
+      const { engine } = setup();
+      engine.setQueue(["a"], 0, true);
+      engine.setBoost(200);
+      const ctx = FakeAudioContext.instances[0]!;
+      engine.pause();
+      const before = ctx.resumes;
+      show("visible");
+      expect(ctx.resumes).toBe(before);
+      engine.dispose();
+      show("visible");
+      expect(ctx.resumes).toBe(before);
+    });
   });
 
   it("prev restarts past 3 seconds, else goes back", () => {

@@ -3,21 +3,27 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Film, Loader2, Merge, SearchX } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
-import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
+import { FileToolbar } from "@/components/FileToolbar";
 import { api, compressApi, qk, spliceApi } from "@/lib/api";
 import type { VideoFile } from "@/types/file";
-import { ColHeader, FileGridCard, FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import {
+  ColHeader,
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  type SortDir,
+} from "@/components/FileSelectGrid";
 import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { CompressProgress } from "@/components/compress/CompressProgress";
-import { GridSizeControl } from "@/components/GridSizeControl";
 import { LibraryBar } from "@/components/LibraryBar";
 import { QueryBuilder } from "@/components/QueryBuilder";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { cleanupFields } from "@/lib/cleanupFields";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { SelectionBar } from "@/components/SelectionBar";
+import { TapHint } from "@/components/TapHint";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -301,7 +307,7 @@ export function MergeTab() {
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="h-full flex flex-col gap-6">
+    <div className="md:h-full flex flex-col gap-6">
       {playingFile && (
         <VideoPlayerModal
           file={playingFile}
@@ -367,29 +373,20 @@ export function MergeTab() {
 
       {filteredFiles && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
-            </span>
-            <button
-              onClick={selectAll}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              None
-            </button>
-            <ToolbarSearch value={search} onChange={setSearch} />
-            <div className="flex-1" />
-
-            <ViewToggle value={viewMode} onChange={setViewMode} />
-
-            {viewMode === "grid" && <GridSizeControl value={gridSize} onChange={setGridSize} />}
-          </div>
+          <FileToolbar
+            count={filteredFiles.length}
+            noun="file"
+            onAll={selectAll}
+            onNone={selectNone}
+            search={search}
+            onSearchChange={setSearch}
+            view={{
+              mode: viewMode,
+              onModeChange: setViewMode,
+              gridSize,
+              onGridSizeChange: setGridSize,
+            }}
+          />
 
           {filteredFiles.length === 0 ? (
             <EmptyState
@@ -398,7 +395,7 @@ export function MergeTab() {
             />
           ) : viewMode === "grid" ? (
             <div className="flex-1 min-h-[200px]">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={filteredFiles}
                 getKey={(f) => f.id}
@@ -420,9 +417,7 @@ export function MergeTab() {
             </div>
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border/30 bg-muted/20 shrink-0">
-                <span className="w-4 shrink-0" />
-                <span className="w-14 shrink-0" />
+              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
                   sortKey="filename"
@@ -455,9 +450,9 @@ export function MergeTab() {
                   onSort={handleSort}
                   className="w-16 justify-end shrink-0"
                 />
-              </div>
+              </FileListHeader>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={filteredFiles}
                   getKey={(f) => f.id}
@@ -494,15 +489,17 @@ export function MergeTab() {
         bytes={sumSizeOf(files ?? [], selected)}
         onClear={selectNone}
       >
-        <Button
-          size="sm"
-          onClick={() => setSheetOpen(true)}
-          disabled={selected.size < 2 || isRunning}
-          title={selected.size < 2 ? "Select at least two files" : undefined}
-        >
-          <Merge className="h-4 w-4 mr-2" />
-          Merge
-        </Button>
+        <TapHint content={selected.size < 2 ? "Select at least two files" : undefined}>
+          <Button
+            size="sm"
+            onClick={() => setSheetOpen(true)}
+            disabled={selected.size < 2 || isRunning}
+            title={selected.size < 2 ? "Select at least two files" : undefined}
+          >
+            <Merge className="h-4 w-4 mr-2" />
+            Merge
+          </Button>
+        </TapHint>
       </SelectionBar>
 
       {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="video" />}

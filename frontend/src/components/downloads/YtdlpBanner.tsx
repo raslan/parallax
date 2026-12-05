@@ -18,7 +18,7 @@ export function YtdlpBanner({ onDismiss }: { onDismiss: () => void }) {
       <button
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="text-amber-400/60 hover:text-amber-400 transition-colors shrink-0"
+        className="touch-target text-amber-400/60 hover:text-amber-400 transition-colors shrink-0"
       >
         <X className="h-3.5 w-3.5" />
       </button>

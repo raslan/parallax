@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { CircleDot } from "lucide-react";
+import { OB_CONTROL } from "@/lib/observatoryControls";
 import { fileUrl } from "@/lib/observatoryMedia";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
@@ -34,7 +35,10 @@ export function LiveToggle({ playing, onToggle }: { playing: boolean; onToggle: 
       aria-pressed={playing}
       aria-label="Play Live Photo"
       onClick={onToggle}
-      className="flex items-center gap-1 rounded-md bg-white/15 px-2 py-1 text-xs text-white transition-colors hover:bg-white/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-white/30"
+      className={cn(
+        OB_CONTROL,
+        "flex items-center gap-1 rounded-md bg-white/15 text-xs text-white transition-colors hover:bg-white/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-white/30",
+      )}
     >
       <CircleDot className="h-3.5 w-3.5" aria-hidden />
       Live

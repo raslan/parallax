@@ -12,17 +12,17 @@ import json
 import logging
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import threading
 from collections.abc import Callable
+from functools import partial
 
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus
 from app.models.settings import get_setting
-from app.services import audio_scanner, file_props
+from app.services import audio_scanner, file_props, media_length
 from app.services.audio_compressor import _has_encoder
 from app.services.common import (
     arm_cancel,
@@ -30,9 +30,11 @@ from app.services.common import (
     fail_job,
     kill_on_cancel,
     now,
+    replace_source,
     should_cancel,
     temp_sibling_path,
 )
+from app.services.originals_common import back_up
 
 logger = logging.getLogger(__name__)
 
@@ -133,9 +135,9 @@ def _build_audio_toolbox_cmd(
         cmd += ["-ss", str(trim_start)]
     cmd += ["-i", src]
 
-    if trim_start > 0 or trim_end > 0:
-        clip_len = duration - trim_start - trim_end
-        cmd += ["-t", str(clip_len)]
+    # Only a trim from the end limits the length: with none, ffmpeg copies to the real end.
+    if trim_end > 0:
+        cmd += ["-t", str(duration - trim_start - trim_end)]
 
     cmd += ["-map", "0:a:0", "-map_metadata", "0", "-map_metadata:s:a", "0", "-map_chapters", "0"]
 
@@ -213,15 +215,6 @@ def _safe_remove(path: str) -> None:
         pass
 
 
-def _row_id_for(src: str) -> int:
-    db = SessionLocal()
-    try:
-        row = db.query(AudioFile).filter(AudioFile.path == src).first()
-        return row.id if row else 0
-    finally:
-        db.close()
-
-
 def _toolbox_fix_one(
     src: str,
     settings: dict,
@@ -248,6 +241,16 @@ def _toolbox_fix_one(
     normalize = bool(settings.get("normalize"))
     trim_start = float(settings.get("trim_start") or 0.0)
     trim_end = float(settings.get("trim_end") or 0.0)
+    trimming = trim_start > 0 or trim_end > 0
+    if trimming:
+        # The catalogue's length can be a header guess; a cut is only ever sized from the packets.
+        duration = media_length.packet_length(src, job_id=job_id)
+        if should_cancel(job_id):
+            return False, "Cancelled"
+        if duration is None:
+            return False, "Could not read the file's length, so nothing was trimmed"
+        if duration - trim_start - trim_end <= 0:
+            return False, f"The trim is longer than the file ({duration:.0f} s)"
 
     encoder, bitrate_arg = _encoder_for_source(codec_name, bitrate_bps)
     measured = _measure_loudnorm(src, job_id) if normalize else None
@@ -302,21 +305,20 @@ def _toolbox_fix_one(
             return False, stderr_text or f"ffmpeg exit {proc.returncode}"
         _safe_remove(err_path)
 
+        if trimming:
+            written = media_length.packet_length(tmp, job_id=job_id)
+            if should_cancel(job_id):
+                _safe_remove(tmp)
+                return False, "Cancelled"
+            problem = media_length.trim_mismatch(duration, written, trim_start, trim_end)
+            if problem:
+                _safe_remove(tmp)
+                return False, problem
+
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        if keep_original:
-            originals_dir = os.path.join(os.path.dirname(src), "_originals")
-            os.makedirs(originals_dir, exist_ok=True)
-            dest = os.path.join(originals_dir, os.path.basename(src))
-            if os.path.exists(dest):
-                b, e = os.path.splitext(os.path.basename(src))
-                rid = _row_id_for(src)
-                dest = os.path.join(originals_dir, f"{b}_{rid}{e}")
-                n = 1
-                while os.path.exists(dest):
-                    dest = os.path.join(originals_dir, f"{b}_{rid}_{n}{e}")
-                    n += 1
-            shutil.move(src, dest)
-        shutil.move(tmp, src)  # tmp may live on SCRATCH_DIR (another filesystem)
+        move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
+        # Its own name, so there is no other file to find in the way.
+        replace_source(tmp, src, src, move_aside)
 
         db = SessionLocal()
         try:

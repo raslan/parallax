@@ -42,7 +42,7 @@ export function StatsCard() {
           <BarChart3 className="h-4 w-4 text-muted-foreground" />
           <p className="text-sm font-medium">Statistics</p>
         </div>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4 max-md:flex-col max-md:items-start">
           <p className="text-xs text-muted-foreground">
             Parallax keeps a private, file-agnostic record of what it has done — jobs run, space
             saved — with no filenames, paths or URLs. It survives removing libraries and
@@ -58,7 +58,7 @@ export function StatsCard() {
           <Button
             variant="outline"
             size="sm"
-            className="shrink-0"
+            className="shrink-0 pointer-coarse:h-11"
             disabled={clear.isPending || !data || data.jobs === 0}
             onClick={handleClear}
           >

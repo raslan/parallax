@@ -1,4 +1,6 @@
 import { useRef } from "react";
+import type { LucideIcon } from "lucide-react";
+import { OB_INSET_SEGMENT, OB_SEGMENT } from "@/lib/observatoryControls";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,11 +12,14 @@ export function PillSwitch<T extends string>({
   value,
   onChange,
   options,
+  inset = false,
 }: {
   label: string;
   value: T;
   onChange: (v: T) => void;
-  options: { id: T; label: string }[];
+  options: { id: T; label: string; icon?: LucideIcon }[];
+  /** The choice sits as its own pill inside the group's border, for a page's main switch. */
+  inset?: boolean;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -44,7 +49,11 @@ export function PillSwitch<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="inline-flex overflow-hidden rounded-(--ob-radius-pill) border border-border text-xs"
+      className={cn(
+        "inline-flex rounded-(--ob-radius-pill) border border-border text-xs",
+        // Inset segments are shorter than a finger, so nothing may clip their hit area.
+        inset ? "gap-0.5 p-0.5" : "overflow-hidden",
+      )}
     >
       {options.map((o, i) => (
         <button
@@ -59,10 +68,12 @@ export function PillSwitch<T extends string>({
           onClick={() => onChange(o.id)}
           onKeyDown={(e) => onKeyDown(e, i)}
           className={cn(
-            "min-h-8 px-3.5 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            inset ? [OB_INSET_SEGMENT, "touch-target rounded-(--ob-radius-pill)"] : OB_SEGMENT,
+            "inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             value === o.id ? "bg-primary/20 text-foreground" : "text-muted-foreground",
           )}
         >
+          {o.icon && <o.icon className="size-3.5 shrink-0" aria-hidden />}
           {o.label}
         </button>
       ))}

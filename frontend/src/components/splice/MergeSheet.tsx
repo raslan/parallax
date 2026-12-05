@@ -16,14 +16,21 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
+import { StickySheetFooter } from "@/components/StickySheetFooter";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatDuration, formatSize } from "@/lib/format";
 import { MergeOrderList } from "./MergeOrderList";
 
 const SPEEDS = ["slow", "medium", "fast"];
+const SORTS: { mode: SortMode; label: string }[] = [
+  { mode: "name", label: "Name" },
+  { mode: "duration", label: "Duration" },
+  { mode: "date", label: "Content date" },
+  { mode: "added", label: "Added to library" },
+  { mode: "modified", label: "Date modified" },
+];
 
 interface MergeSheetProps {
   open: boolean;
@@ -107,7 +114,7 @@ export function MergeSheet({
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
       <PanelSheetContent
         overlay={false}
-        className="w-full overflow-y-auto sm:w-120"
+        className="w-full sm:w-120"
         onInteractOutside={(e) => e.preventDefault()}
       >
         <SheetHeader>
@@ -119,20 +126,23 @@ export function MergeSheet({
         </SheetHeader>
 
         <div className="flex items-center gap-2">
-          <ToggleGroup
-            type="single"
-            size="sm"
-            variant="outline"
-            value={sortMode ?? ""}
-            onValueChange={(v) => v && onSort(v as SortMode)}
-          >
-            <ToggleGroupItem value="name">Name</ToggleGroupItem>
-            <ToggleGroupItem value="duration">Duration</ToggleGroupItem>
-            <ToggleGroupItem value="date">Content date</ToggleGroupItem>
-            <ToggleGroupItem value="added">Added to library</ToggleGroupItem>
-            <ToggleGroupItem value="modified">Date modified</ToggleGroupItem>
-          </ToggleGroup>
-          <Button size="sm" variant="outline" onClick={onReverse}>
+          {/* A dropdown: neither a phone nor the side panel has room for a row of five. */}
+          <Select value={sortMode ?? ""} onValueChange={(v) => onSort(v as SortMode)}>
+            <SelectTrigger
+              aria-label="Sort order"
+              className="h-8 min-w-0 flex-1 pointer-coarse:h-11"
+            >
+              <SelectValue placeholder="Sort by…" />
+            </SelectTrigger>
+            <SelectContent>
+              {SORTS.map((s) => (
+                <SelectItem key={s.mode} value={s.mode}>
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button size="sm" variant="outline" onClick={onReverse} className="pointer-coarse:h-11">
             <ArrowUpDown className="mr-1 h-3.5 w-3.5" />
             Reverse
             {reverse ? " ✓" : ""}
@@ -212,6 +222,7 @@ export function MergeSheet({
                 step={1}
                 value={[crf]}
                 onValueChange={([v]) => onCrfChange(v ?? crf)}
+                className="touch-target"
               />
             </div>
             <div className="space-y-1.5">
@@ -231,7 +242,12 @@ export function MergeSheet({
             </div>
             <div className="flex items-center justify-between">
               <Label htmlFor="splice-cpu">Encode on CPU</Label>
-              <Switch id="splice-cpu" checked={forceCpu} onCheckedChange={onForceCpuChange} />
+              <Switch
+                id="splice-cpu"
+                checked={forceCpu}
+                onCheckedChange={onForceCpuChange}
+                className="touch-target"
+              />
             </div>
             <p className="text-xs text-muted-foreground">
               Output matches the starred file&apos;s size and frame rate; the others are scaled with
@@ -242,7 +258,12 @@ export function MergeSheet({
 
         <div className="flex items-center justify-between">
           <Label htmlFor="splice-chapters">One chapter per file</Label>
-          <Switch id="splice-chapters" checked={chapters} onCheckedChange={onChaptersChange} />
+          <Switch
+            id="splice-chapters"
+            checked={chapters}
+            onCheckedChange={onChaptersChange}
+            className="touch-target"
+          />
         </div>
 
         {lowDisk && (
@@ -255,8 +276,8 @@ export function MergeSheet({
         )}
         {startError && <p className="text-xs text-red-400">{startError}</p>}
 
-        <div className="sticky bottom-0 -mx-4 -mb-4 mt-auto border-t bg-[hsl(var(--sidebar))] p-4">
-          <Button className="w-full" onClick={onMerge} disabled={!canMerge}>
+        <StickySheetFooter>
+          <Button className="w-full pointer-coarse:h-11" onClick={onMerge} disabled={!canMerge}>
             {starting ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
@@ -264,7 +285,7 @@ export function MergeSheet({
             )}
             Merge {files.length} files
           </Button>
-        </div>
+        </StickySheetFooter>
       </PanelSheetContent>
     </Sheet>
   );

@@ -32,7 +32,7 @@ function SliderRow({
           max={max}
           value={[value ?? min]}
           onValueChange={([v]) => onChange(v ?? min)}
-          className="w-48"
+          className="touch-target w-48"
         />
         <span className={`text-sm font-mono ${unit ? "w-16 text-right" : "w-4 text-center"}`}>
           {value}
@@ -45,7 +45,7 @@ function SliderRow({
             key={n}
             type="button"
             onClick={() => onChange(n)}
-            className={`px-3 py-1 rounded text-xs border transition-colors ${
+            className={`px-3 py-1 rounded text-xs border transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${
               value === n
                 ? "bg-primary text-primary-foreground border-primary"
                 : "border-border hover:bg-accent"

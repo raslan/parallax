@@ -93,7 +93,7 @@ export function AccountCard() {
       <CardContent className="space-y-5 pt-6">
         <div>
           <p className="text-sm font-medium">Account</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground wrap-anywhere">
             Signed in as <span className="font-medium text-foreground">{data.username}</span>.
             Change your username, your password, or both. Changing the password signs every other
             browser out.
@@ -166,7 +166,7 @@ export function AccountCard() {
             )}
           </div>
 
-          <Button type="submit" disabled={save.isPending}>
+          <Button type="submit" disabled={save.isPending} className="pointer-coarse:h-11">
             {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save changes
           </Button>
@@ -179,6 +179,7 @@ export function AccountCard() {
           <Button
             variant="outline"
             size="sm"
+            className="pointer-coarse:h-11"
             disabled={signOutEverywhere.isPending}
             onClick={() => signOutEverywhere.mutate()}
           >

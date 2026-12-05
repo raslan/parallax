@@ -102,7 +102,7 @@ def test_build_cmd_force_video_reencode_without_rotate():
     )
     assert cmd[cmd.index("-c:v") + 1] != "copy"
     assert cmd[cmd.index("-ss") + 1] == "3.0"
-    assert cmd[cmd.index("-t") + 1] == "57.0"
+    assert "-t" not in cmd  # nothing trimmed from the end
 
 
 def test_build_cmd_force_video_reencode_uses_source_codec():
@@ -561,6 +561,12 @@ def _patch_ffprobe_duration(monkeypatch, duration: float):
         return real_run(cmd, *a, **k)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
+    # The packet walk behind a trim: the source is `duration` long, the output lost the 3 s the
+    # trim tests ask for.
+    monkeypatch.setattr(
+        "app.services.media_length.packet_length",
+        lambda path, **k: duration - 3 if ".compressing" in path else duration,
+    )
 
 
 def test_toolbox_fix_one_force_reencode_when_keyframe_far(monkeypatch, tmp_path):
@@ -670,7 +676,7 @@ def test_build_cmd_copy_mode_uses_keyframe_snapped_seek_for_clip_len():
         "/lib/movie.fixing.mp4",
         duration=100.0,
         trim_start=3.0,
-        trim_end=0,
+        trim_end=10,
         audio_channel=None,
         rotate_deg=None,
         normalize=False,
@@ -679,7 +685,7 @@ def test_build_cmd_copy_mode_uses_keyframe_snapped_seek_for_clip_len():
         copy_seek_start=2.9,
     )
     assert cmd[cmd.index("-c:v") + 1] == "copy"
-    assert cmd[cmd.index("-t") + 1] == "97.1"
+    assert cmd[cmd.index("-t") + 1] == "87.1"
 
 
 def test_build_cmd_force_reencode_ignores_copy_seek_start_for_clip_len():
@@ -688,7 +694,7 @@ def test_build_cmd_force_reencode_ignores_copy_seek_start_for_clip_len():
         "/lib/movie.fixing.mp4",
         duration=100.0,
         trim_start=3.0,
-        trim_end=0,
+        trim_end=10,
         audio_channel=None,
         rotate_deg=None,
         normalize=False,
@@ -697,7 +703,7 @@ def test_build_cmd_force_reencode_ignores_copy_seek_start_for_clip_len():
         force_video_reencode=True,
         copy_seek_start=0.0,
     )
-    assert cmd[cmd.index("-t") + 1] == "97.0"
+    assert cmd[cmd.index("-t") + 1] == "87.0"
 
 
 def test_build_cmd_rebase_pts_adds_setpts_and_forces_audio_reencode():

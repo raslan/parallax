@@ -29,7 +29,9 @@ export function Layout() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 overflow-y-auto pb-16 outline-hidden md:pb-0"
+          // The phone's bottom bar is fixed over the page, so the page ends above it, and above
+          // the selection bar while there is one.
+          className="flex-1 overflow-y-auto px-safe-0 pb-(--bottom-nav-h) max-md:pb-[calc(var(--bottom-nav-h)+var(--selection-bar-room,0px))] outline-hidden"
         >
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />

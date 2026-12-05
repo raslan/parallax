@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { ObButton } from "@/components/observatory/ObButton";
 import type { ObsRemovedRoot } from "@/types/observatory";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -31,19 +31,19 @@ export function RemovedLibraries({
         {removed.map((r) => (
           <li key={r.id} className="space-y-2 p-3">
             <div className="min-w-0">
-              <p className="font-medium">{r.name}</p>
+              <p className="font-medium wrap-anywhere">{r.name}</p>
               <p className="break-all text-xs text-muted-foreground">
                 {r.path} · {plural(r.favorites, "favorite", "favorites")} ·{" "}
                 {plural(r.names, "folder name", "folder names")}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => onRestore(r.id)} disabled={busy}>
+              <ObButton variant="outline" size="sm" onClick={() => onRestore(r.id)} disabled={busy}>
                 Restore <span className="sr-only">{r.name}</span>
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => onDelete(r)} disabled={busy}>
+              </ObButton>
+              <ObButton variant="ghost" size="sm" onClick={() => onDelete(r)} disabled={busy}>
                 Delete for good… <span className="sr-only">{r.name}</span>
-              </Button>
+              </ObButton>
             </div>
           </li>
         ))}

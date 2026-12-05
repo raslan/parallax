@@ -146,7 +146,7 @@ export function TitleFiles({
             e.stopPropagation();
             onManage(f);
           }}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="touch-target flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
         </button>
@@ -158,186 +158,205 @@ export function TitleFiles({
   const lone = titles.length === 1;
 
   return (
-    <div className="flex gap-6">
-      <nav
-        aria-label="Titles"
-        className={cn("hidden w-52 shrink-0 space-y-0.5", !lone && "md:block")}
-        hidden={lone}
-      >
-        <button
-          type="button"
-          onClick={() => onOpenTitle(null)}
-          className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+    // The rail stands only where the width left beside it still reads the files.
+    <div className="@container">
+      <div className="flex gap-6">
+        <nav
+          aria-label="Titles"
+          className={cn("hidden w-52 shrink-0 space-y-0.5", !lone && "md:@2xl:block")}
+          hidden={lone}
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          All titles
-        </button>
-        {titles.map((t) => (
-          <button
-            key={t.group.key}
-            type="button"
-            aria-current={t.group.key === openKey ? "page" : undefined}
-            onClick={() => onOpenTitle(t.group.key)}
-            className={cn(
-              "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
-              t.group.key === openKey
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
-            )}
-          >
-            <span className="truncate">{name(t)}</span>
-            <span className="shrink-0 font-mono text-3xs tabular-nums">{t.files.length}</span>
-          </button>
-        ))}
-      </nav>
-
-      <div className="min-w-0 flex-1 space-y-3">
-        <div className={cn("flex items-center gap-2 md:hidden", lone && "hidden")} hidden={lone}>
           <button
             type="button"
             onClick={() => onOpenTitle(null)}
-            aria-label="All titles"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground"
+            className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
+            All titles
           </button>
-          <Select value={openKey} onValueChange={(v) => onOpenTitle(v)}>
-            <SelectTrigger aria-label="Title" className="h-8 min-w-0 flex-1 text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {titles.map((t) => (
-                <SelectItem key={t.group.key} value={t.group.key}>
-                  {name(t)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto hidden truncate text-lg font-semibold tracking-tight md:block">
-            {open ? name(open) : ""}
-          </h2>
-          <ToolbarSearch value={search} onChange={onSearch} />
-          {seasons.length > 1 && (
-            <Select
-              value={String(season)}
-              onValueChange={(v) => onSeason(v === "all" ? "all" : Number(v))}
+          {titles.map((t) => (
+            <button
+              key={t.group.key}
+              type="button"
+              aria-current={t.group.key === openKey ? "page" : undefined}
+              onClick={() => onOpenTitle(t.group.key)}
+              className={cn(
+                "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11",
+                t.group.key === openKey
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+              )}
             >
-              <SelectTrigger aria-label="Season" className="h-8 w-36 text-xs">
+              <span className="truncate">{name(t)}</span>
+              <span className="shrink-0 font-mono text-3xs tabular-nums">{t.files.length}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="min-w-0 flex-1 space-y-3">
+          <div
+            className={cn("flex items-center gap-2 md:@2xl:hidden", lone && "hidden")}
+            hidden={lone}
+          >
+            <button
+              type="button"
+              onClick={() => onOpenTitle(null)}
+              aria-label="All titles"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-input text-muted-foreground pointer-coarse:h-11 pointer-coarse:w-11"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
+            <Select value={openKey} onValueChange={(v) => onOpenTitle(v)}>
+              <SelectTrigger aria-label="Title" className="h-8 min-w-0 flex-1 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All seasons</SelectItem>
-                {seasons.map((n) => (
-                  <SelectItem key={n} value={String(n)}>
-                    Season {n}
+                {titles.map((t) => (
+                  <SelectItem key={t.group.key} value={t.group.key}>
+                    {name(t)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-          )}
-          <Select value={show} onValueChange={(v) => onShow(v as AttentionFilter)}>
-            <SelectTrigger aria-label="Show" className="h-8 w-56 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(FILTER_LABELS) as AttentionFilter[]).map((k) => (
-                <SelectItem key={k} value={k}>
-                  {FILTER_LABELS[k]} ({counts[k]})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {files.length > 0 && (
-          <div className="flex items-center gap-1">
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onSelectAll}>
-              Select all{files.length !== totalFiles ? ` shown (${files.length})` : ""}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 text-xs"
-              onClick={onSelectNone}
-              disabled={!files.some((f) => selected.has(f.path))}
-            >
-              Select none
-            </Button>
           </div>
-        )}
 
-        {files.length === 0 ? (
-          <EmptyState
-            icon={Clapperboard}
-            size="sm"
-            title={totalFiles === 0 ? "No videos in this title" : "No files match"}
-            description={totalFiles === 0 ? undefined : "Clear the search or show all files."}
-          />
-        ) : viewMode === "grid" ? (
-          <VirtualizedGrid
-            items={files}
-            getKey={(f) => f.path}
-            mode="grid"
-            itemHeight={CARD_CHROME + cardSize * 0.75}
-            itemAspectRatio={4 / 3}
-            itemChromeHeight={CARD_CHROME}
-            minColumnWidth={cardSize}
-            scrollElement={scrollElement}
-            {...marquee}
-            renderItem={(f) => (
-              <FileGridCard
-                file={card(f)}
-                selected={selected.has(f.path)}
-                onToggle={() => onToggleSelect(f.path)}
-                onPlay={() => onPlay(f)}
-                thumbnail={<Thumb path={f.path} />}
-                badge={
-                  episodeLabel(f) && (
-                    <span className="rounded bg-black/60 px-1.5 py-0.5 font-mono text-3xs text-white">
-                      {episodeLabel(f)}
-                    </span>
-                  )
-                }
-                footer={badges(f)}
-              />
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Without the rail the title select above names the title, unless there is one only. */}
+            <h2
+              className={cn(
+                "mr-auto hidden truncate text-lg font-semibold tracking-tight",
+                lone ? "md:block" : "md:@2xl:block",
+              )}
+            >
+              {open ? name(open) : ""}
+            </h2>
+            {/* Below `sm`: the search takes a line, and the two filters share the next. */}
+            <ToolbarSearch value={search} onChange={onSearch} className="max-sm:w-full" />
+            {seasons.length > 1 && (
+              <Select
+                value={String(season)}
+                onValueChange={(v) => onSeason(v === "all" ? "all" : Number(v))}
+              >
+                <SelectTrigger aria-label="Season" className="h-8 w-36 text-xs max-sm:flex-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All seasons</SelectItem>
+                  {seasons.map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      Season {n}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          />
-        ) : (
-          <div className="overflow-hidden rounded-lg border bg-px-elevated">
+            <Select value={show} onValueChange={(v) => onShow(v as AttentionFilter)}>
+              <SelectTrigger aria-label="Show" className="h-8 w-56 text-xs max-sm:flex-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(FILTER_LABELS) as AttentionFilter[]).map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {FILTER_LABELS[k]} ({counts[k]})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {files.length > 0 && (
+            // Pulled out by the buttons' own padding, so their text starts on the toolbar's edge.
+            <div className="flex items-center gap-1 max-md:-ml-3">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs pointer-coarse:h-11"
+                onClick={onSelectAll}
+              >
+                Select all{files.length !== totalFiles ? ` shown (${files.length})` : ""}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs pointer-coarse:h-11"
+                onClick={onSelectNone}
+                disabled={!files.some((f) => selected.has(f.path))}
+              >
+                Select none
+              </Button>
+            </div>
+          )}
+
+          {files.length === 0 ? (
+            <EmptyState
+              icon={Clapperboard}
+              size="sm"
+              title={totalFiles === 0 ? "No videos in this title" : "No files match"}
+              description={totalFiles === 0 ? undefined : "Clear the search or show all files."}
+            />
+          ) : viewMode === "grid" ? (
             <VirtualizedGrid
               items={files}
               getKey={(f) => f.path}
-              mode="list"
-              itemHeight={ROW_HEIGHT}
+              mode="grid"
+              itemHeight={CARD_CHROME + cardSize * 0.75}
+              itemAspectRatio={4 / 3}
+              itemChromeHeight={CARD_CHROME}
+              minColumnWidth={cardSize}
               scrollElement={scrollElement}
               {...marquee}
               renderItem={(f) => (
-                <FileListRow
+                <FileGridCard
                   file={card(f)}
                   selected={selected.has(f.path)}
                   onToggle={() => onToggleSelect(f.path)}
                   onPlay={() => onPlay(f)}
-                  thumbnail={
-                    <span className="relative flex h-8 w-14 items-center justify-center overflow-hidden rounded bg-muted">
-                      <Thumb path={f.path} />
-                    </span>
-                  }
-                  columns={
-                    <>
-                      <span className="hidden w-16 shrink-0 font-mono text-xs text-muted-foreground sm:block">
+                  thumbnail={<Thumb path={f.path} />}
+                  badge={
+                    episodeLabel(f) && (
+                      <span className="rounded bg-black/60 px-1.5 py-0.5 font-mono text-3xs text-white">
                         {episodeLabel(f)}
                       </span>
-                      <span className="flex w-40 shrink-0 justify-end sm:w-56">{badges(f)}</span>
-                    </>
+                    )
                   }
+                  footer={badges(f)}
                 />
               )}
             />
-          </div>
-        )}
+          ) : (
+            <div className="overflow-hidden rounded-lg border bg-px-elevated">
+              <VirtualizedGrid
+                items={files}
+                getKey={(f) => f.path}
+                mode="list"
+                itemHeight={ROW_HEIGHT}
+                scrollElement={scrollElement}
+                {...marquee}
+                renderItem={(f) => (
+                  <FileListRow
+                    file={card(f)}
+                    selected={selected.has(f.path)}
+                    onToggle={() => onToggleSelect(f.path)}
+                    onPlay={() => onPlay(f)}
+                    thumbnail={
+                      <span className="relative flex h-8 w-14 items-center justify-center overflow-hidden rounded bg-muted">
+                        <Thumb path={f.path} />
+                      </span>
+                    }
+                    columns={
+                      <>
+                        <span className="hidden w-16 shrink-0 font-mono text-xs text-muted-foreground sm:block stacked:block">
+                          {episodeLabel(f)}
+                        </span>
+                        <span className="flex w-40 shrink-0 justify-end sm:w-56">{badges(f)}</span>
+                      </>
+                    }
+                  />
+                )}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

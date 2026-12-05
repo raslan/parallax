@@ -334,6 +334,15 @@ describe("ImageCompress", () => {
     expect(screen.queryByText(/→/)).toBeNull();
   });
 
+  // The line is the one the figures will take, so a phone says what it is waiting for.
+  it("leads the lone spinner as it leads the figures, until they arrive", async () => {
+    vi.mocked(imageCompressApi.estimate).mockImplementation((() => new Promise(() => {})) as never);
+    renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    const spinner = await screen.findByTestId("estimate-spinner");
+    expect(spinner.parentElement?.textContent).toBe("after:");
+  });
+
   it("lists groups the service could not estimate", async () => {
     mockImages([img(1, "a.jpg", ".jpg", 3000), img(2, "b.heic", ".heic", 1000)]);
     vi.mocked(imageCompressApi.estimate).mockResolvedValue({
@@ -392,10 +401,20 @@ describe("ImageCompress", () => {
   });
 
   describe("Live Photos", () => {
+    // The desktop bar holds the prompt itself.
+    const phoneMedia = window.matchMedia;
     beforeEach(() => {
+      vi.stubGlobal("matchMedia", () => ({
+        matches: true,
+        addEventListener() {},
+        removeEventListener() {},
+      }));
       vi.mocked(imageApi.liveClips).mockResolvedValue({
         clips: { 1: { clip_name: "a.mov", clip_size: 10, shared: false } },
       });
+    });
+    afterEach(() => {
+      vi.stubGlobal("matchMedia", phoneMedia);
     });
 
     it("shows the prompt only when a selected image is a Live Photo", async () => {
@@ -597,6 +616,50 @@ describe("ImageCompress", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
       await waitFor(() => expect(imageCompressApi.start).toHaveBeenCalledTimes(1));
       expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+  });
+
+  describe("Live Photos on a phone", () => {
+    beforeEach(() => {
+      vi.mocked(imageApi.liveClips).mockResolvedValue({
+        clips: { 1: { clip_name: "a.mov", clip_size: 10, shared: false } },
+      });
+    });
+
+    const trigger = () => screen.findByRole("button", { name: /1 Live Photo.*Choose/ });
+
+    it("shows the current choice in the bar and keeps the prompt in a sheet", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      const open = await trigger();
+      expect(open.textContent).toContain("Keep the clip");
+      expect(screen.queryByRole("group", { name: "Live Photos" })).toBeNull();
+
+      fireEvent.click(open);
+      const sheet = await screen.findByRole("dialog", { name: "Live Photos" });
+      expect(within(sheet).getByRole("group", { name: "Live Photos" })).toBeDefined();
+      fireEvent.click(within(sheet).getByRole("button", { name: /Skip Live Photos/ }));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect((await trigger()).textContent).toContain("Skip Live Photos");
+
+      await clickCompress();
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ live_photos: "skip" }),
+        ),
+      );
+    });
+
+    it("says in the bar that it switched the choice itself", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await trigger();
+      openSettings();
+      fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect((await trigger()).textContent).toContain("Switched to Skip Live Photos");
     });
   });
 

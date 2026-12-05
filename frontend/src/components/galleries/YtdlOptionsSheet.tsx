@@ -35,7 +35,7 @@ const inputCls =
 
 const chipCls = (active: boolean) =>
   cn(
-    "px-2.5 py-1.5 rounded border text-xs font-medium transition-colors",
+    "px-2.5 py-1.5 rounded border text-xs font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
     active
       ? "border-primary/60 bg-primary/10 text-foreground"
       : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground",
@@ -72,7 +72,7 @@ export function YtdlOptionsSheet({
       <PanelSheetContent
         overlay={false}
         onInteractOutside={() => onOpenChange(false)}
-        className="w-md max-w-[92vw] gap-4 overflow-y-auto bg-card"
+        className="w-md max-w-[92vw] gap-4 bg-card"
       >
         <SheetHeader>
           <SheetTitle>YouTube options</SheetTitle>
@@ -96,7 +96,7 @@ export function YtdlOptionsSheet({
                   type="button"
                   onClick={() => setAudioOnly(id)}
                   className={cn(
-                    "flex items-center gap-2 px-3 py-2 rounded border text-sm font-medium transition-colors",
+                    "flex items-center gap-2 px-3 py-2 rounded border text-sm font-medium transition-colors pointer-coarse:min-h-11",
                     o.ytAudioOnly === id
                       ? "border-primary/60 bg-primary/10 text-foreground"
                       : "border-border/50 bg-background text-muted-foreground hover:border-border hover:text-foreground",

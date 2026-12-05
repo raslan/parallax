@@ -111,7 +111,14 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const passwordType = showPassword ? "text" : "password";
 
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center gap-8 bg-background px-4 pb-16 pt-10">
+    <main className="relative flex min-h-dvh flex-col items-center justify-center gap-8 bg-background px-safe-4 pb-safe-16 pt-safe-10">
+      {/* There is no top bar here, and without a solid fixed box across the top iOS blurs it
+          in a home screen app (see `app-header`). Over 10px tall so that it counts; the page's
+          own colour, so it does not show. */}
+      <div
+        aria-hidden
+        className="fixed inset-x-0 top-0 z-10 hidden h-[max(env(safe-area-inset-top),0.75rem)] bg-background pointer-coarse:block"
+      />
       <AuthSky />
       <div className="relative z-10 flex items-center gap-3">
         <ParallaxLogo className="h-10 w-10 shrink-0" />
@@ -148,7 +155,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   id={ids.password}
                   type={passwordType}
                   autoComplete={mode === "setup" ? "new-password" : "current-password"}
-                  className="pr-10"
+                  className="pr-10 pointer-coarse:pr-11"
                   aria-invalid={!!errors.password}
                   aria-describedby={
                     errors.password
@@ -164,7 +171,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
-                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary pointer-coarse:w-11"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -199,7 +206,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
               )}
             </div>
 
-            <Button type="submit" className="w-full" disabled={pending}>
+            <Button type="submit" className="w-full pointer-coarse:h-11" disabled={pending}>
               {pending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

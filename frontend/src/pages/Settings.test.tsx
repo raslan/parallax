@@ -26,9 +26,13 @@ vi.mock("@/components/settings/ModelsTab", () => ({ ModelsTab: () => <div>ai mod
 vi.mock("@/components/settings/DownloadsTab", () => ({ DownloadsTab: () => <div>downloads</div> }));
 vi.mock("@/components/settings/CreditsTab", () => ({ CreditsTab: () => <div>credits</div> }));
 
+const device = vi.hoisted(() => ({ desktop: true }));
+vi.mock("@/hooks/useIsDesktop", () => ({ useIsDesktop: () => device.desktop }));
+
 const scrollIntoView = vi.fn();
 
 beforeEach(() => {
+  device.desktop = true;
   Element.prototype.scrollIntoView = scrollIntoView;
 });
 afterEach(() => {
@@ -68,6 +72,31 @@ describe("Settings and the #account link", () => {
     expect(screen.getByText("ai models")).toBeTruthy();
   });
 
+  it("scrolls the tab strip so the open tab is in view", () => {
+    // jsdom lays nothing out: 120px tabs in a 300px strip.
+    const size = (name: string, get: (el: HTMLElement) => number) =>
+      Object.defineProperty(HTMLElement.prototype, name, {
+        configurable: true,
+        get() {
+          return get(this as HTMLElement);
+        },
+      });
+    size("offsetLeft", (el) => 120 * [...el.parentElement!.children].indexOf(el));
+    size("offsetWidth", () => 120);
+    size("clientWidth", () => 300);
+    const scrolled = vi.spyOn(Element.prototype, "scrollLeft", "set");
+
+    at("/settings?tab=credits"); // the eighth tab: starts at 840
+    expect(scrolled).toHaveBeenLastCalledWith(750);
+    fireEvent.click(screen.getByRole("button", { name: "AI Models" }));
+    expect(scrolled).toHaveBeenLastCalledWith(390);
+
+    scrolled.mockRestore();
+    for (const name of ["offsetLeft", "offsetWidth", "clientWidth"]) {
+      Reflect.deleteProperty(HTMLElement.prototype, name);
+    }
+  });
+
   it("has a Subtitles tab right after Transcoder", () => {
     at("/settings?tab=subtitles");
     expect(screen.getByText("subtitles tab")).toBeTruthy();
@@ -100,6 +129,38 @@ describe("Settings and the #account link", () => {
     fireEvent.click(screen.getByRole("link", { name: "Account settings" })); // same #account again
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
     expect(screen.getByText("general tab with the account card")).toBeTruthy();
+  });
+});
+
+describe("Settings on a phone", () => {
+  beforeEach(() => {
+    device.desktop = false;
+  });
+
+  const picker = () => screen.getByRole("combobox", { name: "Settings section" });
+
+  it("picks the tab from a dropdown that holds every tab, with no tab strip", () => {
+    at("/settings");
+    expect(screen.queryByRole("button", { name: "AI Models" })).toBeNull();
+    fireEvent.keyDown(picker(), { key: "ArrowDown" });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "General",
+      "Transcoder",
+      "Subtitles",
+      "Keys & Accounts",
+      "AI Models",
+      "Hardware",
+      "Downloads",
+      "Credits",
+    ]);
+    fireEvent.keyDown(screen.getByRole("option", { name: "Hardware" }), { key: "Enter" });
+    expect(screen.getByText("hardware tab")).toBeTruthy();
+  });
+
+  it("still opens the tab named in the address", () => {
+    at("/settings?tab=downloads");
+    expect(picker().textContent).toContain("Downloads");
+    expect(screen.getByText("downloads")).toBeTruthy();
   });
 });
 

@@ -35,7 +35,7 @@ export function RightNow({
           {active.map((j) => (
             <li key={j.id}>
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <Link to={`/jobs?focus=${j.id}`} className="hover:underline">
+                <Link to={`/jobs?focus=${j.id}`} className="touch-target hover:underline">
                   {jobLabel(j.type, j.settings)}
                 </Link>
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">
@@ -76,7 +76,7 @@ export function RightNow({
             {loaded.map((l, i) => (
               <span key={l.to}>
                 {i > 0 && ", "}
-                <Link to={l.to} className="text-foreground hover:underline">
+                <Link to={l.to} className="touch-target text-foreground hover:underline">
                   {l.count} {l.label}
                 </Link>
               </span>
@@ -85,7 +85,7 @@ export function RightNow({
         ) : (
           <p className="text-muted-foreground">No libraries are loaded.</p>
         )}
-        <Link to="/jobs" className="text-primary hover:underline">
+        <Link to="/jobs" className="touch-target text-primary hover:underline">
           All jobs
         </Link>
       </div>

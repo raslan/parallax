@@ -45,6 +45,7 @@ function view(over: Partial<PlayerView> = {}): PlayerView {
     boost: 100,
     repeat: "off",
     volume: 80,
+    volumeSettable: true,
     failed: false,
     onToggle: vi.fn(),
     onPrev: vi.fn(),
@@ -57,6 +58,7 @@ function view(over: Partial<PlayerView> = {}): PlayerView {
     onCycleRepeat: vi.fn(),
     onVolume: vi.fn(),
     onBoost: vi.fn(),
+    onStop: vi.fn(),
     ...over,
   };
 }
@@ -162,6 +164,13 @@ describe("AudioDock", () => {
     expect(onExpand).toHaveBeenCalledTimes(1);
   });
 
+  it("has a button that closes the player", () => {
+    const v = view();
+    dock(v);
+    fireEvent.click(screen.getByRole("button", { name: "Close player" }));
+    expect(v.onStop).toHaveBeenCalledTimes(1);
+  });
+
   it("says so when the file failed to load", () => {
     dock(view({ failed: true }));
     expect(screen.getByText("Couldn't play this file")).toBeTruthy();
@@ -220,6 +229,18 @@ describe("FullScreenPlayer", () => {
     expect(v.onBoost).toHaveBeenLastCalledWith(100);
   });
 
+  it("offers no volume slider where the platform ignores it, and warns by boost", () => {
+    open(view({ volumeSettable: false }));
+    expect(screen.queryByRole("slider", { name: "Volume" })).toBeNull();
+    expect(screen.getByText("Boost may stop playback when the screen locks.")).toBeTruthy();
+  });
+
+  it("keeps the volume slider and says nothing about locking where volume works", () => {
+    open(view());
+    expect(screen.getByRole("slider", { name: "Volume" })).toBeTruthy();
+    expect(screen.queryByText(/screen locks/)).toBeNull();
+  });
+
   it("only says limited while boosting", () => {
     open(view({ boost: 100 }));
     expect(screen.queryByText(/limited/i)).toBeNull();
@@ -247,6 +268,16 @@ describe("FullScreenPlayer", () => {
       </button>,
     );
     expect(document.activeElement).toBe(expandRef.current);
+  });
+
+  it("leaves full screen without stopping, and closes the player with its own button", () => {
+    const v = view();
+    const { onClose } = open(v);
+    fireEvent.click(screen.getByRole("button", { name: "Exit full-screen player" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(v.onStop).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close player" }));
+    expect(v.onStop).toHaveBeenCalledTimes(1);
   });
 
   it("Tab wraps inside the dialog", () => {

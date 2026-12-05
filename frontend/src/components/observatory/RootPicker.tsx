@@ -1,6 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { DirPicker } from "@/components/DirPicker";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errorDetail } from "@/lib/api/client";
 
 const DESCRIPTION_ID = "ob-root-picker-description";
@@ -28,7 +29,7 @@ export function RootPicker({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
+      <FitDialogContent
         role="dialog"
         aria-label={title}
         aria-describedby={DESCRIPTION_ID}
@@ -54,7 +55,7 @@ export function RootPicker({
             {errorDetail(error, "Couldn't use that folder. Try another one.")}
           </p>
         )}
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

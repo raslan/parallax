@@ -74,7 +74,7 @@ function Entry({ entry }: { entry: CreditEntry }) {
         )}
         {entry.text && (
           <details className="pt-1">
-            <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+            <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground pointer-coarse:py-3">
               Licence text
             </summary>
             <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/30 p-3 text-2xs text-muted-foreground">

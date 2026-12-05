@@ -35,12 +35,12 @@ The colour behind a folder's cover is taken from the picture the cover shows, so
 
 ## Photos, videos, sort and filters
 
-Above the files are these controls:
+Above the files, **Browse** and **Favorites** sit on the left, with **Feed** (not ready yet) and **View & Filter** on the right. **View & Filter** holds these:
 
 - **All**, **Photos** and **Videos** decide which kinds you see. Library never shows audio. Picking **Photos** or **Videos** also hides the folders that hold none of that kind anywhere inside them.
 - **Filter by name** is a quick box: type part of a name and the files and the folder cards narrow as you type (a folder you renamed matches on its new name). Capital letters and accents do not matter. The small × (or Escape) clears it, and it empties by itself when you open another folder. It only looks at the open folder; to find a file anywhere, use [search](/docs/observatory/search-and-filters).
 - **Sort** orders by **Name**, **Extension**, **Size**, **Duration**, **Bitrate**, **Content date**, **Added to library** or **Date modified**, the same choices as Parallax's file pages. Name and Extension start A to Z and the others start with the largest, longest or newest. The arrow button next to it reverses the order: a down arrow is ascending (A, the smallest or the oldest first, so the values grow as you read down) and an up arrow is descending, the same way Excel and Google Sheets draw it. Hover the button to see the order in words. Sort orders the files only: folder cards are always A to Z, whatever you pick. A folder that holds only other folders has no files to sort, so the sort menu is hidden there. **Content date** is the date stored inside the file, such as when a photo was taken or a video was uploaded, and it falls back to the file's own date when there is none. **Added to library** is when Observatory first saw the file, so the files you scanned most recently come first. **Date modified** is the file's own date on disk. **Bitrate** is the file's average, its size over its length. A photo has no length, so it stays at the end when you sort by Duration or Bitrate.
-- **Filters** opens the filter sheet, which is described in [Search and filters](/docs/observatory/search-and-filters). Its conditions (size, date, dimensions and so on) apply to files only, because a folder has no size or date of its own to test.
+- **Filters** are conditions you add, described in [Search and filters](/docs/observatory/search-and-filters). The conditions (size, date, dimensions and so on) apply to files only, because a folder has no size or date of its own to test.
 - **Tile size** has four choices, **S**, **M**, **L** and **XL**. Larger sizes make the pictures taller and the folder cards wider, so fewer fit in a row. The page itself keeps the same width and margins at every size. Observatory remembers the size on each device you use. Audio and search keep their own sizes.
 
 <Shot id="observatory/library/tile-size" />
@@ -56,6 +56,7 @@ Click a picture or a video and it grows out of its tile into a full-screen viewe
 - Step through the folder with the **Previous** and **Next** arrows, the left and right arrow keys, or a swipe on a phone.
 - The filmstrip along the bottom shows the nearby pictures and videos. Click one to jump to it.
 - Click the dark space around the picture, press **Esc**, or use the close button to return to the grid.
+- On a touch screen the picture or video fills the width, and a tap shows or hides the arrows and the video's controls.
 - A video plays with its own controls. Opening a video pauses anything playing in the Audio page, so only one thing plays at a time.
 - **Subtitles** beside a video show up under the **CC** button, found the same way Parallax finds them: a file with the video's name and `.srt` or `.vtt`, a language such as `name.en.srt`, or one in a folder below it (Observatory looks three levels down and skips hidden folders). Only `.srt` and `.vtt` files can play. `.ass`, `.ssa` and `.sub` files are ignored here, as they are in Parallax.
 

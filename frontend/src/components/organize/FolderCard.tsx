@@ -111,11 +111,12 @@ export function FolderCard({
   // Position for the shared `stagger` utility (index.css), which caps and spaces the delay.
   const style = { "--stagger": index } as CSSProperties;
   const actionClass =
-    "flex h-7 w-7 items-center justify-center rounded-md border bg-px-elevated text-muted-foreground opacity-0 transition-[opacity,color,border-color] duration-100 focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100";
+    "touch-target flex h-7 w-7 items-center justify-center rounded-md border bg-px-elevated text-muted-foreground opacity-0 transition-[opacity,color,border-color] duration-100 focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100";
   const trash = (onDelete || onRename) && (
     <div
       className={cn(
-        "absolute z-10 flex gap-1",
+        // Far enough apart on touch that the two 44px hit areas do not overlap.
+        "absolute z-10 flex gap-1 pointer-coarse:gap-4",
         layout === "grid" ? "right-2 top-2" : "right-3 top-1/2 -translate-y-1/2",
       )}
     >
@@ -152,22 +153,28 @@ export function FolderCard({
         <Link
           to={to}
           draggable={false}
-          className="flex h-full w-full items-center gap-3 px-3 pr-20 text-left transition-colors duration-100 hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-hidden"
+          className="flex h-full w-full items-center gap-3 px-3 pr-20 text-left transition-colors duration-100 hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-hidden pointer-coarse:pr-24"
         >
           <Folder className="h-4 w-4 shrink-0 text-primary/80" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{name}</span>
-            <ShareBar share={share} by={shareBy} className="mt-1.5 max-w-48" />
-          </span>
-          <span className="hidden shrink-0 md:block">
-            <CountChips total={folder.total} />
-          </span>
-          <span className="w-20 shrink-0 text-right font-mono text-xs tabular-nums">
-            {files.toLocaleString()}
-            <span className="ml-1 text-muted-foreground">{files === 1 ? "file" : "files"}</span>
-          </span>
-          <span className="w-20 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground">
-            {formatSize(folder.total.bytes)}
+          {/* As in `FileListRow`: stacked, the columns go under the name, which they would
+              otherwise leave no room. */}
+          <span className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-col stacked:gap-1">
+            <span className="min-w-0 flex-1 stacked:flex-none">
+              <span className="block truncate text-sm font-medium">{name}</span>
+              <ShareBar share={share} by={shareBy} className="mt-1.5 max-w-48 stacked:mt-1" />
+            </span>
+            <span className="contents stacked:flex stacked:items-center stacked:gap-x-2 stacked:overflow-hidden">
+              <span className="hidden shrink-0 md:block">
+                <CountChips total={folder.total} />
+              </span>
+              <span className="w-20 shrink-0 text-right font-mono text-xs tabular-nums stacked:w-auto">
+                {files.toLocaleString()}
+                <span className="ml-1 text-muted-foreground">{files === 1 ? "file" : "files"}</span>
+              </span>
+              <span className="w-20 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground stacked:w-auto">
+                {formatSize(folder.total.bytes)}
+              </span>
+            </span>
           </span>
         </Link>
         {trash}
@@ -182,7 +189,7 @@ export function FolderCard({
         draggable={false}
         className="flex h-full w-full flex-col gap-2 rounded-lg border bg-px-elevated p-3 text-left transition-[transform,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 focus-visible:-translate-y-0.5 focus-visible:border-primary/60 focus-visible:outline-hidden"
       >
-        <div className="flex items-start gap-2 pr-16">
+        <div className="flex items-start gap-2 pr-16 pointer-coarse:pr-20">
           <Folder className="mt-0.5 h-4 w-4 shrink-0 text-primary/80 transition-transform duration-150 group-hover:scale-110" />
           <Tip label={name}>
             <span className="line-clamp-2 min-w-0 text-sm font-medium leading-snug break-words">

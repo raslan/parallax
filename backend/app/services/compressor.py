@@ -3,11 +3,11 @@ import json
 import os
 import queue as _queue
 import re
-import shutil
 import subprocess
 import tempfile
 import threading
 from collections.abc import Callable
+from functools import partial
 from typing import NamedTuple
 
 from app.database import SessionLocal
@@ -21,6 +21,8 @@ from app.services.common import (
     kill_on_cancel,
     log,
     now,
+    output_name_taken,
+    replace_source,
     should_cancel,
     temp_sibling_path,
 )
@@ -31,6 +33,7 @@ from app.services.encoder import (
     hw_upload_filter,
 )
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
+from app.services.originals_common import back_up
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
 from app.services.stats import note_bytes
@@ -544,6 +547,8 @@ def _compress_one(
         changing_container = False
     tmp = temp_sibling_path(src, out_ext, "compressing")
     dst = src if out_ext == ext.lower() else (base + out_ext)
+    if taken := output_name_taken(src, dst):
+        return False, taken, None, False
 
     # A changed container converts every audio track (as before), whatever the user picked.
     streams = _probe_streams(src)
@@ -665,14 +670,9 @@ def _compress_one(
         _cleanup(err_path)
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        if keep_original:
-            originals_dir = os.path.join(os.path.dirname(src), "_originals")
-            os.makedirs(originals_dir, exist_ok=True)
-            shutil.move(src, os.path.join(originals_dir, os.path.basename(src)))
-        else:
-            os.remove(src)
-
-        shutil.move(tmp, dst)
+        move_aside = partial(back_up, SessionLocal, File) if keep_original else None
+        if taken := replace_source(tmp, src, dst, move_aside):
+            return False, taken, None, False
         return True, None, dst, False
 
     except Exception as e:

@@ -146,6 +146,7 @@ export function PercentSlider({
         step={1}
         value={[value]}
         onValueChange={([v]) => onChange(v ?? value)}
+        className="pointer-coarse:h-11"
       />
     </div>
   );
@@ -169,7 +170,7 @@ function PresetChips<T>({
           type="button"
           onClick={() => onChange(p.value)}
           className={cn(
-            "rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors",
+            "rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors pointer-coarse:min-h-11",
             value === p.value
               ? "border-primary bg-primary/15 text-primary"
               : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
@@ -230,7 +231,7 @@ function ValueEditor<T>({
     const absolute = isAbsoluteDate(dv);
     const modeBtn = (active: boolean) =>
       cn(
-        "flex-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+        "flex-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors pointer-coarse:min-h-11",
         active
           ? "border-primary bg-primary/15 text-primary"
           : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
@@ -268,7 +269,7 @@ function ValueEditor<T>({
               <PopoverTrigger asChild>
                 <button
                   type="button"
-                  className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 font-mono text-sm"
+                  className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 font-mono text-sm pointer-coarse:h-11"
                 >
                   <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                   {dv.date}
@@ -313,7 +314,7 @@ function ValueEditor<T>({
               type="button"
               onClick={() => onChange({ ...v, unit })}
               className={cn(
-                "flex-1 rounded-md border px-2.5 py-1 text-xs font-medium capitalize transition-colors",
+                "flex-1 rounded-md border px-2.5 py-1 text-xs font-medium capitalize transition-colors pointer-coarse:min-h-11",
                 v.unit === unit
                   ? "border-primary bg-primary/15 text-primary"
                   : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
@@ -335,7 +336,7 @@ function ValueEditor<T>({
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              "rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
+              "rounded-md border px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
               value === opt.value
                 ? "border-primary bg-primary/15 text-primary"
                 : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
@@ -400,17 +401,26 @@ function ExpandedClause<T>({
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
+  // A press that starts outside folds the editor, but only once the click has landed: folding on
+  // the press moves everything below the editor out from under the pointer or finger.
+  const pressedOutside = useRef(false);
+
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
+    function handlePress(e: PointerEvent) {
       const target = e.target as Element | null;
       // The operator <Select>'s dropdown renders in a portal on document.body,
       // outside `ref`. Without this guard, clicking an option (e.g. "doesn't
       // contain") counts as an outside click and collapses the editor before
       // Radix can fire onValueChange, so the operator never changes.
-      if (target?.closest?.("[data-radix-popper-content-wrapper]")) return;
-      if (ref.current && !ref.current.contains(target as Node)) {
-        onCollapse();
-      }
+      pressedOutside.current =
+        !target?.closest?.("[data-radix-popper-content-wrapper]") &&
+        !!ref.current &&
+        !ref.current.contains(target as Node);
+    }
+
+    function handleClick() {
+      if (pressedOutside.current) onCollapse();
+      pressedOutside.current = false;
     }
 
     function handleKeyDown(e: KeyboardEvent) {
@@ -419,11 +429,14 @@ function ExpandedClause<T>({
       }
     }
 
-    document.addEventListener("mousedown", handleClickOutside);
+    // Capture, so a control that stops its click still folds the editor.
+    document.addEventListener("pointerdown", handlePress, true);
+    document.addEventListener("click", handleClick, true);
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("pointerdown", handlePress, true);
+      document.removeEventListener("click", handleClick, true);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [onCollapse]);
@@ -448,7 +461,7 @@ function ExpandedClause<T>({
         <button
           type="button"
           onClick={() => onCollapse()}
-          className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
+          className="touch-target flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -470,7 +483,7 @@ function JoinerSwitch({ value, onToggle }: { value: "AND" | "OR"; onToggle: () =
     <button
       type="button"
       onClick={onToggle}
-      className="relative flex h-[34px] w-[88px] shrink-0 items-center rounded-full border border-border bg-px-elevated p-[3px]"
+      className="touch-target relative flex h-[34px] w-[88px] shrink-0 items-center rounded-full border border-border bg-px-elevated p-[3px]"
     >
       <span
         className="absolute top-[3px] h-[26px] w-[41px] rounded-full transition-all"
@@ -537,8 +550,12 @@ export function QueryBuilder<T>({
         const field = fieldsByKey[clause.fieldKey];
         if (!field) return null;
         const isExpanded = expandedId === clause.id;
+        // In a narrow chip the long part breaks, so the ✕ is never pushed out of it: typed text,
+        // or else the field's name (some detection labels are longer than a phone is wide).
+        const textValue = field.valueType === "text";
         return (
-          <div key={clause.id} className="flex items-center gap-3">
+          // Wraps, so the joiner drops under a clause that fills a narrow row.
+          <div key={clause.id} className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
             {isExpanded ? (
               <ExpandedClause
                 field={field}
@@ -549,16 +566,28 @@ export function QueryBuilder<T>({
             ) : (
               <div
                 onClick={() => setExpandedId(clause.id)}
-                className="flex cursor-pointer items-stretch overflow-hidden rounded-md border text-sm"
+                className="flex min-w-0 max-w-full cursor-pointer items-stretch overflow-hidden rounded-md border text-sm pointer-coarse:min-h-11"
                 style={{ borderLeft: `3px solid ${CATEGORY_COLOR[field.category]}` }}
               >
-                <span className="px-3 py-2 font-semibold">{field.label}</span>
+                <span
+                  className={cn(
+                    "px-3 py-2 font-semibold",
+                    textValue ? "shrink-0" : "min-w-0 wrap-anywhere",
+                  )}
+                >
+                  {field.label}
+                </span>
                 {field.valueType !== "boolean" && (
                   <>
                     <span className="border-l px-3 py-2 text-muted-foreground">
                       {OPERATOR_LABEL[clause.operator]}
                     </span>
-                    <span className="border-l px-3 py-2 font-mono">
+                    <span
+                      className={cn(
+                        "border-l px-3 py-2 font-mono",
+                        textValue ? "min-w-0 wrap-anywhere" : "shrink-0",
+                      )}
+                    >
                       {formatValue(field, clause.operator, clause.value)}
                     </span>
                   </>
@@ -569,7 +598,7 @@ export function QueryBuilder<T>({
                     e.stopPropagation();
                     onRemove(clause.id);
                   }}
-                  className="flex w-9 items-center justify-center border-l text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
+                  className="flex w-9 shrink-0 items-center justify-center border-l text-muted-foreground hover:bg-destructive/20 hover:text-destructive pointer-coarse:w-11"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -591,7 +620,7 @@ export function QueryBuilder<T>({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground hover:border-solid"
+            className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground hover:border-solid pointer-coarse:min-h-11"
           >
             <Plus className="h-3.5 w-3.5" />
             Add filter
@@ -600,7 +629,8 @@ export function QueryBuilder<T>({
         <PopoverContent align="start" className="w-[min(360px,92vw)] p-0">
           <Command>
             <CommandInput placeholder="Search fields…" />
-            <CommandList className="max-h-[360px]">
+            {/* Never past the screen (a phone on its side): the 3rem is the search field. */}
+            <CommandList className="max-h-[min(360px,calc(var(--radix-popover-content-available-height)-3rem))]">
               <CommandEmpty>No fields match.</CommandEmpty>
               {Object.entries(grouped).map(([section, fields]) => (
                 <CommandGroup

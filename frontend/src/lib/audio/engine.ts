@@ -1,3 +1,4 @@
+import { setAudioSessionType } from "./platform";
 import {
   BOOST_MIN,
   SPEEDS,
@@ -8,7 +9,8 @@ import {
   type RepeatMode,
 } from "./prefs";
 
-export type EngineEvent = "play" | "pause" | "ended" | "error" | "duration" | "seeked" | "track";
+export type EngineEvent =
+  "play" | "pause" | "ended" | "error" | "duration" | "seeked" | "track" | "rate" | "clear";
 export type Sink = (position: number, duration: number) => void;
 
 /** Seconds kept before the end when seeking, so a seek can never itself end (and advance) the track. */
@@ -66,17 +68,30 @@ export class AudioEngine {
       // Never auto-advance because of where a drag happened to land.
       if (this.scrubResume === null) this.onEnded();
     });
-    this.listen("loadedmetadata", () => {
-      this.pushSinks(); // duration is known now, even if nothing is playing
+    // Duration is known now, even if nothing is playing; a browser may also correct it later
+    // (a paused or hidden page has no frame loop to notice).
+    const onDuration = () => {
+      this.pushSinks();
       this.emit("duration");
-    });
+    };
+    this.listen("loadedmetadata", onDuration);
+    this.listen("durationchange", onDuration);
     this.listen("seeked", () => this.emit("seeked"));
     // One listener for the element's lifetime. A newer load() cancels the older
     // load's pending events, so an error here always belongs to `currentPath`.
     this.listen("error", () => {
       if (this.currentPath !== null) this.emit("error", this.currentPath);
     });
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
   }
+
+  /**
+   * iOS Safari leaves an AudioContext "interrupted" once the page has been away (another tab or
+   * app, a locked screen) until it is resumed, and a boosted element is silent without it.
+   */
+  private onVisibilityChange = (): void => {
+    if (document.visibilityState === "visible" && !this.audio.paused) this.resumeContext();
+  };
 
   private listen(type: string, fn: () => void): void {
     this.audio.addEventListener(type, fn);
@@ -119,7 +134,9 @@ export class AudioEngine {
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.audio.load();
+    setAudioSessionType("auto");
     this.pushSinks();
+    this.emit("clear");
   }
 
   /** Next entry; at the end it wraps only under repeat "queue". Returns false when there is none. */
@@ -129,6 +146,13 @@ export class AudioEngine {
     if (last && this.prefs.repeat !== "queue") return false;
     this.goTo(last ? 0 : this.index + 1, !this.audio.paused);
     return true;
+  }
+
+  /** The entry `next()` would move to, or null when there is none besides the playing one. */
+  upcoming(): string | null {
+    const after = this.queue[this.index + 1];
+    const next = after ?? (this.prefs.repeat === "queue" ? this.queue[0] : undefined);
+    return this.index < 0 || next === undefined || next === this.currentPath ? null : next;
   }
 
   /** Restart the track when past a few seconds, else step back (wrapping under repeat "queue"). */
@@ -201,6 +225,7 @@ export class AudioEngine {
     this.prefs = { ...this.prefs, speed };
     this.applyRate();
     savePrefs(this.prefs);
+    this.emit("rate");
   }
 
   setRepeat(repeat: RepeatMode): void {
@@ -281,9 +306,11 @@ export class AudioEngine {
       this.audio.removeEventListener(type, fn);
     });
     this.domListeners = [];
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.audio.load();
+    setAudioSessionType("auto");
     void this.boostGraph?.ctx.close().catch(() => {
       // already closed
     });
@@ -348,6 +375,7 @@ export class AudioEngine {
 
   /** play() rejects when blocked (autoplay policy) or interrupted; the former must not leave the UI "playing". */
   private tryPlay(): void {
+    setAudioSessionType("playback");
     this.resumeContext();
     void this.audio.play().catch(() => {
       if (this.audio.paused) this.emit("pause");

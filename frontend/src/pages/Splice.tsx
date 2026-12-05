@@ -5,7 +5,7 @@ import { PageTitle } from "@/components/PageTitle";
 
 export function Splice() {
   return (
-    <div className="p-4 md:p-8 h-full flex flex-col gap-4">
+    <div className="p-4 md:p-8 md:h-full flex flex-col gap-4">
       <div>
         <PageTitle>Splice</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">

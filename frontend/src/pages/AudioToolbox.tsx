@@ -1,20 +1,20 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AudioLines, Wrench, X, Loader2, SearchX } from "lucide-react";
+import { AudioLines, Wrench, Loader2, SearchX } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
-import { ToolbarSearch } from "@/components/DataToolbar";
+import { FileToolbar } from "@/components/FileToolbar";
 import { api, audioFilesApi, audioLibrariesApi, audioToolboxApi, qk } from "@/lib/api";
 import type { AudioToolboxStartBody } from "@/lib/api/audioToolbox";
 import type { AudioFile } from "@/types/audio";
-import { FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
+import { FileListHeader, FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import {
   AudioToolboxFixChips,
   type AudioFixKey,
@@ -22,13 +22,19 @@ import {
 } from "@/components/audio-toolbox/AudioToolboxFixChips";
 import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
 import { SelectionBar } from "@/components/SelectionBar";
+import { TapHint } from "@/components/TapHint";
+import { CompressProgress } from "@/components/compress/CompressProgress";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { ProgressBar } from "@/components/ProgressBar";
-import { cn } from "@/lib/utils";
 import { PageTitle } from "@/components/PageTitle";
 
 type SortKey = "filename" | "codec" | "duration" | "size";
+
+const FIX_LABELS = {
+  done: "Fix complete",
+  failed: "Fix failed",
+  running: (file: string) => `Fixing: ${file}`,
+};
 
 const AUDIO_FIX_DEFAULTS: AudioFixValues = {
   trimStart: 0,
@@ -220,7 +226,7 @@ export function AudioToolbox() {
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       {playingFile && (
         <VideoPlayerModal
           file={playingFile}
@@ -258,45 +264,17 @@ export function AudioToolbox() {
 
       {/* Job progress */}
       {(isRunning || isDone) && jobId != null && (
-        <div
-          className={cn(
-            "rounded-lg border px-4 py-3 space-y-2 max-w-2xl",
-            isDone && jobStatus === "completed"
-              ? "border-green-500/30 bg-green-500/5"
-              : isDone
-                ? "border-red-500/30 bg-red-500/5"
-                : "border-primary/30 bg-primary/5",
-          )}
-        >
-          <div className="flex items-center gap-3">
-            {isRunning && <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />}
-            <span className="text-sm font-medium flex-1">
-              {jobStatus === "completed"
-                ? "Fix complete"
-                : jobStatus === "cancelled"
-                  ? "Cancelled"
-                  : jobStatus === "failed"
-                    ? "Fix failed"
-                    : jobCurrentFile
-                      ? `Fixing: ${jobCurrentFile}`
-                      : "Starting…"}
-            </span>
-            {isRunning && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={handleCancel}
-                className="h-7 px-2 text-muted-foreground"
-              >
-                <X className="h-3.5 w-3.5 mr-1" /> Cancel
-              </Button>
-            )}
-          </div>
-          <ProgressBar value={jobProgress} label="Job progress" />
-          {(jobError || startError) && (
-            <p className="text-xs text-red-400">{jobError || startError}</p>
-          )}
-        </div>
+        <CompressProgress
+          isRunning={isRunning}
+          isDone={isDone}
+          jobStatus={jobStatus}
+          jobProgress={jobProgress}
+          jobCurrentFile={jobCurrentFile}
+          jobError={jobError}
+          startError={startError}
+          onCancel={handleCancel}
+          labels={FIX_LABELS}
+        />
       )}
 
       {loadingFiles && (
@@ -308,24 +286,14 @@ export function AudioToolbox() {
 
       {filteredFiles && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
-            </span>
-            <button
-              onClick={selectAll}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              None
-            </button>
-            <ToolbarSearch value={search} onChange={setSearch} />
-          </div>
+          <FileToolbar
+            count={filteredFiles.length}
+            noun="file"
+            onAll={selectAll}
+            onNone={selectNone}
+            search={search}
+            onSearchChange={setSearch}
+          />
 
           {filteredFiles.length === 0 ? (
             <EmptyState
@@ -334,9 +302,7 @@ export function AudioToolbox() {
             />
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border/30 bg-muted/20 shrink-0">
-                <span className="w-4 shrink-0" />
-                <span className="w-14 shrink-0" />
+              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
                   sortKey="filename"
@@ -369,9 +335,9 @@ export function AudioToolbox() {
                   onSort={handleSort}
                   className="w-16 justify-end shrink-0"
                 />
-              </div>
+              </FileListHeader>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={filteredFiles}
                   getKey={(f) => f.id}
@@ -399,19 +365,21 @@ export function AudioToolbox() {
         bytes={sumSizeOf(filteredFiles ?? [], selected)}
         onClear={selectNone}
       >
-        <Button
-          size="sm"
-          onClick={handleStart}
-          disabled={!hasFix || isRunning || starting}
-          title={!hasFix ? "Pick at least one fix" : undefined}
-        >
-          {starting ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <Wrench className="h-4 w-4 mr-2" />
-          )}
-          Fix
-        </Button>
+        <TapHint content={hasFix ? undefined : "Pick at least one fix"}>
+          <Button
+            size="sm"
+            onClick={handleStart}
+            disabled={!hasFix || isRunning || starting}
+            title={!hasFix ? "Pick at least one fix" : undefined}
+          >
+            {starting ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Wrench className="h-4 w-4 mr-2" />
+            )}
+            Fix
+          </Button>
+        </TapHint>
       </SelectionBar>
 
       {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="audio" />}

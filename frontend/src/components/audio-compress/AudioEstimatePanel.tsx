@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { SlidersHorizontal, ChevronRight } from "lucide-react";
+import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
 import type { Library } from "@/types/library";
 import type { AudioCodec } from "@/types/audio";
 import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
 import { Slider } from "@/components/ui/slider";
+import { RadioToggle } from "@/components/RadioToggle";
 import {
   Sheet,
   SheetDescription,
@@ -104,23 +105,17 @@ export function AudioEstimatePanel({
 
       <Sheet open={open} onOpenChange={setOpen} modal={false}>
         <SheetTrigger asChild>
-          <button className="flex w-full items-center gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-primary/15">
-            <SlidersHorizontal className="h-4 w-4 shrink-0 text-primary" />
-            <span className="min-w-0 flex-1 truncate text-sm">
-              <span className="font-medium">{selectedCodec?.label ?? codec.toUpperCase()}</span>
-              <span className="text-muted-foreground">{` · ${bitrate}k`}</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-              Encoding settings
-              <ChevronRight className="h-3.5 w-3.5" />
-            </span>
-          </button>
+          <SettingsSheetTrigger
+            action="Encoding settings"
+            value={selectedCodec?.label ?? codec.toUpperCase()}
+            details={[`${bitrate}k`]}
+          />
         </SheetTrigger>
 
         <PanelSheetContent
           overlay={false}
           onInteractOutside={() => setOpen(false)}
-          className="w-136 max-w-[92vw] gap-4 overflow-y-auto bg-card sm:w-152"
+          className="w-136 max-w-[92vw] gap-4 bg-card sm:w-152"
         >
           <SheetHeader>
             <SheetTitle>Encoding settings</SheetTitle>
@@ -144,31 +139,7 @@ export function AudioEstimatePanel({
                   </p>
                   <p className="mt-0.5 text-2xs text-muted-foreground/60">Output audio format</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {codecs.map((c) => {
-                    const active = c.id === codec;
-                    return (
-                      <button
-                        key={c.id}
-                        onClick={() => onCodecChange(c.id)}
-                        className={cn(
-                          "flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
-                          active
-                            ? "border-primary/60 bg-primary/10 text-foreground"
-                            : "border-border bg-background text-muted-foreground hover:border-border/80 hover:text-foreground",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "h-3.5 w-3.5 shrink-0 rounded-full border-2 transition-colors",
-                            active ? "border-primary bg-primary" : "border-muted-foreground/40",
-                          )}
-                        />
-                        <span className="font-medium">{c.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <RadioToggle value={codec} onChange={onCodecChange} options={codecs} />
               </div>
 
               {/* Bitrate */}
@@ -198,6 +169,7 @@ export function AudioEstimatePanel({
                     onBitrateChange(v ?? selectedCodec?.bitrate_default ?? bitrate)
                   }
                   data-testid="bitrate-slider"
+                  className="touch-target"
                 />
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>{selectedCodec?.bitrate_min ?? 32}k</span>

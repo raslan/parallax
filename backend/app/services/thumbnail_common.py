@@ -96,17 +96,26 @@ def touch_if_stale(path: str) -> None:
             os.utime(path)
 
 
+def expire_failed(failed: str, ttl: float) -> None:
+    """Forget a ``.failed`` marker older than ``ttl`` seconds, so a later try can succeed."""
+    with contextlib.suppress(OSError):
+        if time.time() - os.path.getmtime(failed) > ttl:
+            os.remove(failed)
+
+
 def evict(
     directory: str,
     pattern: re.Pattern[str],
     *,
     max_age: float = MAX_AGE,
     max_bytes: int = MAX_BYTES,
+    max_files: int | None = None,
     now: float | None = None,
 ) -> int:
     """Delete cache entries older than ``max_age`` (by mtime), then the oldest until the cache is
-    under ``max_bytes``. Only regular files whose whole name matches ``pattern``, directly inside
-    ``directory`` (no recursion, no symlinks). Never raises. Returns the number removed."""
+    under ``max_bytes`` and holds at most ``max_files``. Only regular files whose whole name
+    matches ``pattern``, directly inside ``directory`` (no recursion, no symlinks). Never raises.
+    Returns the number removed."""
     now = time.time() if now is None else now
     entries: list[tuple[float, int, str]] = []
     try:
@@ -127,7 +136,8 @@ def evict(
     total = sum(size for _, size, _ in entries)
     removed = 0
     for mtime, size, path in entries:
-        if now - mtime <= max_age and total <= max_bytes:
+        fits = total <= max_bytes and (max_files is None or len(entries) - removed <= max_files)
+        if now - mtime <= max_age and fits:
             break  # sorted oldest first: everything after is newer and fits
         try:
             os.remove(path)

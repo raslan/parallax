@@ -8,12 +8,13 @@ import { ListSkeleton } from "@/components/Skeletons";
 import { audioFilesApi, audioLibrariesApi, qk } from "@/lib/api";
 import type { AudioFile } from "@/types/audio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { LibraryBar } from "@/components/LibraryBar";
-import { FileListRow, type SortDir } from "@/components/FileSelectGrid";
+import { FileListHeader, FileListRow, type SortDir } from "@/components/FileSelectGrid";
 import { applySortDir } from "@/lib/fileGrid";
 import { createdAtSeconds } from "@/lib/fileFieldFactories";
 import { useSort } from "@/hooks/useSort";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { formatSize, formatDuration, formatBitrate, formatUnixDate } from "@/lib/format";
 import {
@@ -39,10 +40,11 @@ function AudioFileColumns({ file }: { file: AudioFile }) {
       <span className="w-20 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono">
         {file.bitrate ? formatBitrate(file.bitrate) : "—"}
       </span>
-      <span className="w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono">
+      {/* Stacked, no header stands over a date to say which one it is. */}
+      <span className="w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono stacked:before:content-['content:_']">
         {formatUnixDate(file.file_date)}
       </span>
-      <span className="w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono">
+      <span className="w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono stacked:before:content-['modified:_']">
         {formatUnixDate(file.file_mtime)}
       </span>
       <span className="w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground">
@@ -54,8 +56,10 @@ function AudioFileColumns({ file }: { file: AudioFile }) {
 
 function AudioFileListHeader() {
   return (
-    <div className="flex items-center gap-3 px-4 py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider rounded-t-lg">
-      <div className="w-14 shrink-0" />
+    <FileListHeader
+      selectable={false}
+      className="py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider rounded-t-lg"
+    >
       <div className="flex-1">Filename</div>
       <div className="w-16 shrink-0 text-right">Codec</div>
       <div className="w-16 shrink-0 text-right">Duration</div>
@@ -63,7 +67,7 @@ function AudioFileListHeader() {
       <div className="w-24 shrink-0 text-right">Content date</div>
       <div className="w-24 shrink-0 text-right">Date modified</div>
       <div className="w-16 shrink-0 text-right">Size</div>
-    </div>
+    </FileListHeader>
   );
 }
 
@@ -126,6 +130,8 @@ export function AudioFiles() {
   const qc = useQueryClient();
   const [libraryId, setLibraryId] = useState<number | null>(null);
   const { sortKey, setSortKey, sortDir, setSortDir } = useSort<SortKey>("filename");
+  // On a phone the two labelled dates take a third line, so a row is taller.
+  const isDesktop = useIsDesktop();
   const [playing, setPlaying] = useState<AudioFile | null>(null);
 
   const { data: libraries = [] } = useQuery({
@@ -161,7 +167,7 @@ export function AudioFiles() {
   );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       <div className="shrink-0">
         <PageTitle>Files</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
@@ -171,10 +177,11 @@ export function AudioFiles() {
 
       <LibraryBar libraries={libraries} libraryId={libraryId} onLibraryChange={setLibraryId} />
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <div className="flex flex-wrap items-center gap-1 ml-auto">
+      {/* As on Files: in a narrow column the sort stretches across its line. */}
+      <div className="@container shrink-0">
+        <div className="flex items-center gap-1 justify-end">
           <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
-            <SelectTrigger className="h-8 w-36 text-xs">
+            <SelectTrigger className="h-8 w-36 text-xs @max-3xl:grow">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -210,11 +217,11 @@ export function AudioFiles() {
             description="Add a library and run a scan to populate this view."
           />
         ) : (
-          <div className="h-full flex flex-col gap-3">
+          <div className="md:h-full flex flex-col gap-3">
             <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border overflow-hidden">
               <AudioFileListHeader />
               <div className="flex-1 min-h-0">
-                <VirtualizedGrid
+                <PageGrid
                   items={sortedFiles}
                   getKey={(f) => f.id}
                   mode="list"
@@ -230,6 +237,7 @@ export function AudioFiles() {
                       onToggle={() => {}}
                       onPlay={() => setPlaying(f)}
                       columns={<AudioFileColumns file={f} />}
+                      className={isDesktop ? undefined : "stacked:h-15"}
                     />
                   )}
                 />

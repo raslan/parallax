@@ -22,6 +22,7 @@ import { QuickStart, type QuickStartItem } from "@/components/dashboard/QuickSta
 import { RightNow, type LibraryCount } from "@/components/dashboard/RightNow";
 import { SavedHero } from "@/components/dashboard/SavedHero";
 import { SavingsChart } from "@/components/dashboard/SavingsChart";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { api, audioLibrariesApi, imageApi, qk, statsApi } from "@/lib/api";
 import {
   DEFAULT_RANGE,
@@ -137,6 +138,7 @@ export function Home() {
   }, [rangeKey]);
 
   const range = rangeOf(rangeKey);
+  const isDesktop = useIsDesktop();
   const lifetime = useQuery({ queryKey: qk.statsSummary(0), queryFn: () => statsApi.summary(0) });
   const summary = useQuery({
     queryKey: qk.statsSummary(range.days),
@@ -193,6 +195,13 @@ export function Home() {
   const failed = lifetime.error ?? summary.error;
   const firstRun = lifetime.data?.jobs === 0;
 
+  // A phone has one column: what is happening now leads it, above the totals.
+  const rightNow = (
+    <Panel title="Right now">
+      <RightNow active={active} recent={recent} libraries={libraries} />
+    </Panel>
+  );
+
   return (
     <div className="space-y-6 p-4 md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -212,13 +221,15 @@ export function Home() {
             aria-label="Time range"
           >
             {RANGES.map((r) => (
-              <ToggleGroupItem key={r.key} value={r.key}>
+              <ToggleGroupItem key={r.key} value={r.key} className="pointer-coarse:h-11">
                 {r.label}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         )}
       </div>
+
+      {!isDesktop && rightNow}
 
       {failed ? (
         <QueryError
@@ -250,7 +261,7 @@ export function Home() {
               previousSaved={previousSaved}
               rangeLabel={range.label}
             />
-            <div className="grid gap-6 lg:grid-cols-12">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <Panel title="Space saved over time" className="lg:col-span-7">
                 {series.isLoading ? (
                   <Skeleton className="h-40 w-full" />
@@ -266,14 +277,12 @@ export function Home() {
         )
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Panel title="Start something" className="lg:col-span-7">
           <QuickStart items={QUICK_START} />
         </Panel>
         <div className="space-y-6 lg:col-span-5">
-          <Panel title="Right now">
-            <RightNow active={active} recent={recent} libraries={libraries} />
-          </Panel>
+          {isDesktop && rightNow}
           {!firstRun && (
             <Panel title="Activity, last 26 weeks">
               {heat.isLoading ? (

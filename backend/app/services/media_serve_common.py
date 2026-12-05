@@ -43,15 +43,28 @@ def stream_audio_mp3(path: str) -> Iterator[bytes]:
 def convert_to_mp3(src: str, tmp: str) -> bool:
     """Convert ``src`` to an MP3 file at ``tmp``. True when ffmpeg succeeded and wrote data.
     Blocking (a long recording takes a while); the caller moves ``tmp`` into place."""
+    return _write_file(src, tmp, [*_MP3_ARGS, "-f", "mp3"])
+
+
+def remux_audio(src: str, tmp: str, args: list[str]) -> bool:
+    """Copy the first audio stream of ``src``, not re-encoded, into the container ``args`` name,
+    keeping the tags and chapters. Same result contract as ``convert_to_mp3``."""
+    return _write_file(
+        src, tmp, ["-map", "0:a:0", "-map_chapters", "0", "-c", "copy", *args], timeout=300
+    )
+
+
+def _write_file(src: str, tmp: str, args: list[str], timeout: float | None = None) -> bool:
     try:
         done = subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-i", src, *_MP3_ARGS, "-f", "mp3", tmp],
+            ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", src, *args, tmp],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=False,
+            timeout=timeout,
         )
         ok = done.returncode == 0 and os.path.getsize(tmp) > 0
-    except OSError:
+    except (OSError, subprocess.TimeoutExpired):
         ok = False
     if not ok:
         with contextlib.suppress(OSError):

@@ -42,13 +42,13 @@ export function RetryCpuButton({
         variant="outline"
         onClick={handleClick}
         disabled={busy || disabled}
-        className="h-7 px-2"
+        className="h-7 px-2 pointer-coarse:h-11"
       >
         <Cpu className="h-3.5 w-3.5 mr-1.5" />
         Retry with CPU
       </Button>
       {helperText && !error && <span className="text-xs text-muted-foreground">{helperText}</span>}
-      {error && <span className="text-xs text-red-400">{error}</span>}
+      {error && <span className="min-w-0 text-xs text-red-400 wrap-anywhere">{error}</span>}
     </div>
   );
 }

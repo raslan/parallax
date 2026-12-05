@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import stat
 
 import numpy as np
@@ -181,6 +182,25 @@ def test_keep_both_copy_takes_the_originals_dates_and_mode(env):
     out = os.stat(env.dir / "p_2x.jpg")
     assert out.st_mtime_ns == old_ns
     assert stat.S_IMODE(out.st_mode) == 0o640
+
+
+def test_keep_both_leaves_no_partial_file_when_the_move_from_scratch_fails(
+    env, tmp_path_factory, monkeypatch
+):
+    """With `SCRATCH_DIR` on another filesystem the move is a copy, which can stop half way."""
+    monkeypatch.setattr(common, "SCRATCH_DIR", str(tmp_path_factory.mktemp("scratch")))
+    fid, _ = env.add_image("p.jpg", (40, 30))
+
+    def half_copy(src, dst):
+        with open(dst, "wb") as fh:
+            fh.write(b"half")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(shutil, "move", half_copy)
+
+    up.run_image_upscale_job(env.new_job(), [fid], "fast", 2, False)
+
+    assert sorted(os.listdir(env.dir)) == ["p.jpg"]
 
 
 def test_job_collision_suffix(env):
@@ -467,17 +487,22 @@ def test_replace_does_not_clobber_an_earlier_quarantined_copy(env):
     assert status == "quarantined" and filename == "p.jpg" and Image.open(path).size == (40, 30)
 
 
+def _fail_the_swap(monkeypatch) -> None:
+    """The rename of the new file into its place fails."""
+    real_replace = os.replace
+
+    def failing(a, b):
+        if os.path.basename(str(a)).startswith(".compressing"):
+            raise OSError("disk full")
+        return real_replace(a, b)
+
+    monkeypatch.setattr(image_replace.os, "replace", failing)
+
+
 def test_replace_puts_the_original_back_if_the_swap_fails(env, monkeypatch):
     fid, src = env.add_image("p.jpg", (40, 30))
     before = src.read_bytes()
-    real_move = up.shutil.move
-
-    def failing_move(a, b, *args, **kw):
-        if os.path.basename(str(a)).startswith(".compressing"):
-            raise OSError("disk full")
-        return real_move(a, b, *args, **kw)
-
-    monkeypatch.setattr(up.shutil, "move", failing_move)
+    _fail_the_swap(monkeypatch)
     job_id = env.new_job()
 
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
@@ -560,14 +585,7 @@ def test_heic_overwrite_removes_the_original_and_forgets_its_row(env):
 def test_failed_heic_replace_leaves_original_and_no_jpg(env, monkeypatch):
     fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
     before = src.read_bytes()
-    real_move = up.shutil.move
-
-    def failing_move(a, b, *args, **kw):
-        if os.path.basename(str(a)).startswith(".compressing"):
-            raise OSError("disk full")
-        return real_move(a, b, *args, **kw)
-
-    monkeypatch.setattr(up.shutil, "move", failing_move)
+    _fail_the_swap(monkeypatch)
     job_id = env.new_job()
 
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)

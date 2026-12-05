@@ -1,15 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Folder } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { ObButton } from "@/components/observatory/ObButton";
 import { QueryError } from "@/components/QueryError";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLibraryActions } from "@/hooks/observatory/useLibraryActions";
 import { observatoryApi, qk } from "@/lib/api";
@@ -27,14 +22,14 @@ export function AudioStartPicker({ library }: { library: ObsRoot }) {
   const { setAudioStart, pending } = useLibraryActions();
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{library.name}</p>
+      <div className="min-w-0 flex-1 max-md:basis-full">
+        <p className="truncate text-sm font-medium">{library.name}</p>
         <p className="truncate text-xs text-muted-foreground">
           Audio starts in{" "}
           {library.audioStart ? `“${library.audioStart}”` : "the top of the library"}
         </p>
       </div>
-      <Button
+      <ObButton
         variant="outline"
         size="sm"
         aria-label={`Choose where audio starts in ${library.name}`}
@@ -42,8 +37,8 @@ export function AudioStartPicker({ library }: { library: ObsRoot }) {
         disabled={pending}
       >
         Choose folder
-      </Button>
-      <Button
+      </ObButton>
+      <ObButton
         variant="ghost"
         size="sm"
         aria-label={`Clear where audio starts in ${library.name}`}
@@ -51,7 +46,7 @@ export function AudioStartPicker({ library }: { library: ObsRoot }) {
         disabled={pending || library.audioStart === null}
       >
         Clear
-      </Button>
+      </ObButton>
       {open && (
         <FolderChoice
           library={library}
@@ -85,7 +80,7 @@ function FolderChoice({
   const title = `Where audio starts in ${library.name}`;
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent role="dialog" aria-label={title} className="max-w-md" onClose={onCancel}>
+      <FitDialogContent role="dialog" aria-label={title} className="max-w-md" onClose={onCancel}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -97,11 +92,11 @@ function FolderChoice({
           <div className="space-y-3">
             <nav aria-label="Folder path" className="flex flex-wrap items-center gap-1 text-sm">
               {view.data.breadcrumbs.map((c, i) => (
-                <span key={c.relPath} className="flex items-center gap-1">
+                <span key={c.relPath} className="flex min-w-0 items-center gap-1">
                   {i > 0 && <ChevronRight className="size-3 text-muted-foreground" aria-hidden />}
                   <button
                     type="button"
-                    className="rounded px-1 hover:bg-muted"
+                    className="max-w-full truncate rounded px-1 hover:bg-muted pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                     onClick={() => setPath(c.relPath)}
                     aria-current={c.relPath === path || undefined}
                   >
@@ -118,7 +113,7 @@ function FolderChoice({
                 <li key={f.relPath}>
                   <button
                     type="button"
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted pointer-coarse:min-h-11"
                     onClick={() => setPath(f.relPath)}
                   >
                     <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -130,14 +125,17 @@ function FolderChoice({
           </div>
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+          <ObButton variant="ghost" onClick={onCancel} disabled={busy}>
             Cancel
-          </Button>
-          <Button onClick={() => onChoose(path)} disabled={busy || view.isPending || view.isError}>
+          </ObButton>
+          <ObButton
+            onClick={() => onChoose(path)}
+            disabled={busy || view.isPending || view.isError}
+          >
             Use this folder
-          </Button>
+          </ObButton>
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

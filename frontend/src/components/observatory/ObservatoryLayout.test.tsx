@@ -151,6 +151,37 @@ describe("ObservatoryLayout audio dock", () => {
     );
   });
 
+  it("opens the full-screen player outside the fixed dock slot, so the tab bar cannot cover it", () => {
+    const { container } = withPlayback(false);
+    fireEvent.click(screen.getByRole("button", { name: "Open full-screen player" }));
+    // A fixed box is a stacking layer: anything inside it stays under the bar above that layer.
+    const slot = container.querySelector('[data-slot="observatory-dock"]');
+    expect(slot?.contains(screen.getByRole("dialog"))).toBe(false);
+  });
+
+  it("closing the player stops it, removes the dock and moves focus to the page", () => {
+    const { fake } = withPlayback();
+    fireEvent.click(screen.getByRole("button", { name: "Close player" }));
+    expect(fake.paused).toBe(true);
+    expect(screen.queryByRole("region", { name: "Audio player" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  it("closing from full screen does the same, and the next recording opens in the dock", () => {
+    const { fake } = withPlayback();
+    fireEvent.click(screen.getByRole("button", { name: "Open full-screen player" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Close player" }),
+    );
+    expect(fake.paused).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Audio player" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+    fireEvent.click(screen.getByRole("button", { name: "start rain" }));
+    expect(screen.getByRole("region", { name: "Audio player" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("sits in flow on wide screens", () => {
     const { container } = withPlayback(true);
     const slot = container.querySelector<HTMLElement>('[data-slot="observatory-dock"]');
@@ -183,6 +214,24 @@ describe("ObservatoryLayout audio dock", () => {
     expect(shell?.style.getPropertyValue("--ob-dock-h")).toBe("190px");
     reportDockHeight(0);
     expect(shell?.style.getPropertyValue("--ob-dock-h")).toBe("0px");
+  });
+
+  it("publishes the room the phone dock covers, so toasts can clear it, and takes it back", () => {
+    const room = () => document.documentElement.style.getPropertyValue("--dock-room");
+    const { unmount } = withPlayback(false);
+    reportDockHeight(190);
+    expect(room()).toBe("190px");
+    reportDockHeight(0);
+    expect(room()).toBe("");
+    reportDockHeight(120);
+    unmount();
+    expect(room()).toBe("");
+  });
+
+  it("publishes no dock room on the desktop layout", () => {
+    withPlayback(true);
+    reportDockHeight(120);
+    expect(document.documentElement.style.getPropertyValue("--dock-room")).toBe("");
   });
 });
 
@@ -241,7 +290,7 @@ describe("ObservatoryLayout", () => {
     expect(screen.queryByRole("navigation", { name: "Observatory sections" })).toBeNull();
   });
 
-  it("shows a four-item bottom bar below md", () => {
+  it("shows a five-item bottom bar below md", () => {
     media.desktop = false;
     renderAt("/observatory");
     const bar = screen.getByRole("navigation", { name: "Observatory sections" });
@@ -249,9 +298,10 @@ describe("ObservatoryLayout", () => {
     expect(within(bar).getByRole("link", { name: "Folders" })).toBeTruthy();
     expect(within(bar).getByRole("link", { name: "Audio" })).toBeTruthy();
     expect(within(bar).getByRole("button", { name: "Search" })).toBeTruthy();
+    expect(within(bar).getByRole("link", { name: "Parallax" })).toBeTruthy();
     expect(
       within(bar).getAllByRole("link").length + within(bar).getAllByRole("button").length,
-    ).toBe(4);
+    ).toBe(5);
   });
 });
 

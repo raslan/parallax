@@ -27,7 +27,8 @@ export function SmartSelect({ options }: { options: SmartSelectOption[] }) {
   if (shown.length === 0) return null;
   return (
     <div
-      className="flex shrink-0 gap-2 overflow-x-auto pb-1"
+      // Never wider than its row: the shortcuts scroll inside it, not the page.
+      className="flex max-w-full shrink-0 gap-2 overflow-x-auto pb-1"
       role="group"
       aria-label="Quick selections"
     >

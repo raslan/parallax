@@ -2,14 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Loader2, Trash2 } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { LibraryBase, LibraryKind } from "./types";
 
 export function DeleteAllLibrariesDialog<T extends LibraryBase>({
@@ -59,7 +54,7 @@ export function DeleteAllLibrariesDialog<T extends LibraryBase>({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent onClose={onClose}>
+      <FitDialogContent onClose={onClose}>
         <DialogHeader>
           <DialogTitle>Delete all {kind.entityPlural}</DialogTitle>
         </DialogHeader>
@@ -82,7 +77,7 @@ export function DeleteAllLibrariesDialog<T extends LibraryBase>({
             </div>
           )}
         </div>
-        <DialogFooter className="flex-col gap-2 sm:flex-col">
+        <DialogFooter className="flex-col gap-2 sm:flex-col pointer-coarse:*:h-11">
           {!checking && hasLeftovers ? (
             <>
               <Button
@@ -139,7 +134,7 @@ export function DeleteAllLibrariesDialog<T extends LibraryBase>({
             </>
           )}
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

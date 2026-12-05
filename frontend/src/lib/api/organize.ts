@@ -13,6 +13,7 @@ import type {
   TagPlansResult,
 } from "@/types/organize";
 import type { StreamPrepareStatus } from "@/types/stream";
+import { playsHev1 } from "@/lib/videoSupport";
 
 const q = (path: string) => `path=${encodeURIComponent(path)}`;
 
@@ -89,10 +90,12 @@ export const organizeApi = {
   organizeStreamPrepare: (path: string) =>
     req<StreamPrepareStatus>("/organize/stream/prepare", {
       method: "POST",
-      body: JSON.stringify({ path }),
+      body: JSON.stringify({ path, plays_hev1: playsHev1() }),
     }),
   organizeStreamPrepareStatus: (path: string) =>
-    req<StreamPrepareStatus>(`/organize/stream/prepare-status?${q(path)}`),
+    req<StreamPrepareStatus>(
+      `/organize/stream/prepare-status?${q(path)}&plays_hev1=${playsHev1()}`,
+    ),
   organizeThumbnailUrl: (path: string) => `${BASE}/organize/thumbnail?${q(path)}`,
   organizeFileUrl: (path: string) => `${BASE}/organize/file?${q(path)}`,
   organizeAudioUrl: (path: string) => `${BASE}/organize/audio?${q(path)}`,

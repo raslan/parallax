@@ -56,7 +56,7 @@ export function CompressProgress({
     >
       <div className="flex items-center gap-3">
         {isRunning && <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />}
-        <span role="status" className="text-sm font-medium flex-1">
+        <span role="status" className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">
           {jobStatus === "completed"
             ? labels.done
             : jobStatus === "cancelled"
@@ -72,14 +72,16 @@ export function CompressProgress({
             size="sm"
             variant="ghost"
             onClick={onCancel}
-            className="h-7 px-2 text-muted-foreground"
+            className="touch-target h-7 px-2 text-muted-foreground"
           >
             <X className="h-3.5 w-3.5 mr-1" /> Cancel
           </Button>
         )}
       </div>
       <ProgressBar value={jobProgress} label="Job progress" />
-      {(jobError || startError) && <p className="text-xs text-red-400">{jobError || startError}</p>}
+      {(jobError || startError) && (
+        <p className="text-xs text-red-400 wrap-anywhere">{jobError || startError}</p>
+      )}
       {isDone && canRetry && jobId != null && onRetried && (
         <RetryCpuButton jobId={jobId} onRetried={onRetried} />
       )}

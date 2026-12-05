@@ -33,18 +33,22 @@ export function SavingsChart({ points }: { points: readonly StatsPoint[] }) {
   const active =
     hover == null ? null : { point: points[hover]!, total: values[hover]!, at: xy[hover]! };
 
+  const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = (e.clientX - rect.left) / rect.width;
+    setHover(Math.max(0, Math.min(points.length - 1, Math.round(ratio * (points.length - 1)))));
+  };
+
   return (
     <div>
+      {/* A mouse hovers; a finger taps or drags sideways, and an up or down drag still scrolls
+          the page (which cancels the pointer). A lifted finger leaves the read-out up. */}
       <div
-        className="relative"
-        onPointerLeave={() => setHover(null)}
-        onPointerMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          const ratio = (e.clientX - rect.left) / rect.width;
-          setHover(
-            Math.max(0, Math.min(points.length - 1, Math.round(ratio * (points.length - 1)))),
-          );
-        }}
+        className="relative touch-pan-y"
+        onPointerDown={scrub}
+        onPointerMove={scrub}
+        onPointerCancel={() => setHover(null)}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
       >
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -78,7 +82,7 @@ export function SavingsChart({ points }: { points: readonly StatsPoint[] }) {
               style={{ left: `${(active.at.x / W) * 100}%` }}
             />
             <div
-              className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs shadow-md"
+              className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs shadow-md"
               style={{ left: `clamp(15%, ${(active.at.x / W) * 100}%, 85%)` }}
             >
               <p className="font-mono font-semibold tabular-nums">{formatSize(active.total)}</p>

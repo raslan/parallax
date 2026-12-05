@@ -5,6 +5,29 @@
 /* v4 gates hover:/group-hover: behind (hover: hover); hover-revealed controls add
    touch:opacity-100 so they stay reachable on touch-only devices. */
 @custom-variant touch (@media (hover: none));
+/* `md:` means "desktop layout": wide enough, and not a short touch screen, so a phone on its side
+   keeps the phone layout. The same query is DESKTOP_QUERY in hooks/useIsDesktop.ts. */
+@custom-variant md {
+  @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (pointer: fine) {
+    @slot;
+  }
+}
+@custom-variant max-md {
+  @media not ((min-width: 768px) and ((min-height: 501px) or (pointer: fine))) {
+    @slot;
+  }
+}
+/* A file list's stacked rows (`components/FileSelectGrid.tsx`): on a phone, and wherever the list
+   itself is too narrow to give the columns and still leave the name room (a tablet, a small
+   window). The width asked is that of the nearest `@container/filelist`. */
+@custom-variant stacked {
+  @media not ((min-width: 768px) and ((min-height: 501px) or (pointer: fine))) {
+    @slot;
+  }
+  @container filelist (width < 40rem) {
+    @slot;
+  }
+}
 
 /* Theme variables are bare HSL triplets, so the colour tokens wrap them in hsl()
    and are resolved at use time (`inline`) — opacity modifiers keep working. */
@@ -40,11 +63,14 @@
   --color-popover: hsl(var(--popover));
   --color-popover-foreground: hsl(var(--popover-foreground));
 
-  /* Tailwind v4's default sans stack leads with -apple-system/Segoe UI; keep the v3
-     system stack the app was designed against. */
+  /* Geist and Geist Mono, bundled (main.tsx imports them). The rest of each stack covers the
+     characters they lack. */
   --font-sans:
-    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
-    "Noto Color Emoji";
+    "Geist Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono:
+    "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
 
   /* Same line-heights as v3, but as fixed rem lengths: v4 defaults them to unitless
      ratios, which descendants of a different size (text-2xs/3xs inside text-xs/sm)
@@ -206,10 +232,90 @@
   animation-fill-mode: backwards;
 }
 
+/* Safe areas (notch, rounded corners, home indicator). Each pads by the larger of its spacing step
+   and the screen's inset, so a screen with no inset looks exactly like the plain `p*-N`. Use one
+   instead of the matching `p*-N`, never beside it. */
+@utility pt-safe-* {
+  padding-top: max(--spacing(--value(number)), env(safe-area-inset-top));
+}
+@utility pb-safe-* {
+  padding-bottom: max(--spacing(--value(number)), env(safe-area-inset-bottom));
+}
+@utility pl-safe-* {
+  padding-left: max(--spacing(--value(number)), env(safe-area-inset-left));
+}
+@utility pr-safe-* {
+  padding-right: max(--spacing(--value(number)), env(safe-area-inset-right));
+}
+@utility px-safe-* {
+  padding-left: max(--spacing(--value(number)), env(safe-area-inset-left));
+  padding-right: max(--spacing(--value(number)), env(safe-area-inset-right));
+}
+@utility mx-safe-* {
+  margin-left: max(--spacing(--value(number)), env(safe-area-inset-left));
+  margin-right: max(--spacing(--value(number)), env(safe-area-inset-right));
+}
+@utility inset-x-safe-* {
+  left: max(--spacing(--value(number)), env(safe-area-inset-left));
+  right: max(--spacing(--value(number)), env(safe-area-inset-right));
+}
+
+/* The top bar of both shells. Sticky although it never scrolls: iOS draws a blur over the top of a
+   home screen app unless a full-width fixed or sticky box with a solid background sits there. */
+@utility app-header {
+  position: sticky;
+  top: 0;
+  height: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  padding-left: max(--spacing(4), env(safe-area-inset-left));
+  padding-right: max(--spacing(4), env(safe-area-inset-right));
+}
+
+/* The footer of a sheet that stays in reach while the sheet scrolls (`StickySheetFooter`), flush
+   with the sheet's bottom edge. A sticky box stops short of its scroller's padding, and the content
+   scrolls on in that strip under it; the negative offsets, equal to a `FitSheetContent`'s bottom
+   padding, close it. */
+@utility sheet-footer {
+  position: sticky;
+  bottom: calc(-1 * max(--spacing(4), env(safe-area-inset-bottom)));
+  margin-top: auto;
+  margin-inline: calc(-1 * --spacing(4));
+  margin-bottom: calc(-1 * max(--spacing(4), env(safe-area-inset-bottom)));
+  padding-bottom: max(--spacing(4), env(safe-area-inset-bottom));
+}
+
+/* A finger-sized (44px) hit area around a smaller control, without changing how it looks or how
+   much room it takes. Touch screens only. No effect on an element that clips its overflow. */
+@utility touch-target {
+  @media (pointer: coarse) {
+    :where(&) {
+      position: relative;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((100% - 2.75rem) / 2));
+    }
+  }
+}
+
 :root {
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 98%;
   --radius: 0.4rem;
+  /* Height of a phone's bottom tab bar, without the home indicator: both shells' bars use it. */
+  --tab-bar-h: 3.5rem;
+  /* What the bottom edge of the screen is taken by in the Parallax shell: its phone section bar
+     (with the home indicator under it), or just the indicator on the desktop layout. Floating bars
+     sit above it. */
+  --bottom-nav-h: calc(var(--tab-bar-h) + env(safe-area-inset-bottom));
+  @variant md {
+    --bottom-nav-h: env(safe-area-inset-bottom);
+  }
+  /* Tallest a centred dialog can be and stay clear of the notch and home indicator. */
+  --dialog-max-h: calc(
+    100dvh - 2rem - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom))
+  );
   /* Categorical hues for filter/criteria chips: fixed across themes so they stay
      distinct from the theme accent. --px-on-accent is dark text for use on an
      accent- or category-filled surface. */
@@ -234,7 +340,7 @@
   /* Phone bottom bar height (without the safe-area inset): the bar, the dock's offset and the
      page's bottom padding derive from it. --ob-dock-h (the dock's measured px height) is written
      on the shell root by ObservatoryLayout, never fixed here. */
-  --ob-bar-h: 3.5rem;
+  --ob-bar-h: var(--tab-bar-h);
   /* Darkens the bottom of a thumbnail so text over it stays readable. */
   --ob-scrim: linear-gradient(0deg, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0) 60%);
   /* Elevation: a short, soft coloured halo, not a page-wide glow. */
@@ -262,6 +368,26 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+  @media (pointer: coarse) {
+    /* The page itself never rubber bands or pull-to-refreshes; the shells scroll inside it.
+       Touch only: on a desktop this would also stop the two-finger swipe back and forward. */
+    html,
+    body {
+      overscroll-behavior: none;
+    }
+    /* Menu and listbox rows are stacked, so a finger needs the rows themselves to be tall. */
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"] {
+      min-height: 2.75rem;
+    }
+    /* Fields and select triggers are finger-sized too, whatever height class they carry. */
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    [role="combobox"] {
+      min-height: 2.75rem;
+    }
   }
 
   /* v4 preflight dims placeholders to 50% of currentColor; v3 used gray-400. */
@@ -307,6 +433,16 @@
   }
   ::-webkit-scrollbar-corner {
     background: transparent;
+  }
+}
+
+/* iOS zooms the page into a focused field whose text is under 16px, and does not zoom back.
+   Unlayered on purpose: it has to beat the `text-sm`/`text-xs` utilities on the fields. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
   }
 }
 

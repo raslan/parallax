@@ -28,7 +28,7 @@ from app.models.observatory import (
     ObsPeaks,
     ObsRoot,
 )
-from app.services import audio_scanner, scanner
+from app.services import audio_scanner, media_length, scanner
 from app.services.image_exif import read_exif
 from app.services.image_formats import displayed_size
 from app.services.observatory_keys import name_key
@@ -60,6 +60,7 @@ class EntryRecord:
     # file that lost its date tag has no date any more); a failed probe says nothing, so the row
     # keeps what an earlier scan learned.
     probed: bool = False
+    length_checked: bool = False  # audio: `duration` is the real length, not a guess
 
 
 @dataclass
@@ -183,7 +184,11 @@ def _probe_audio(path: str) -> dict:
         return {}
     # Like a video: a content date only when the file carries one (not just its mtime).
     taken = meta["file_date"] if meta["file_date"] != meta["file_mtime"] else None
-    return {"duration": meta["duration"], "taken_at": taken}
+    return {
+        "duration": meta["duration"],
+        "taken_at": taken,
+        "length_checked": meta["length_checked"],
+    }
 
 
 def _probe_image(path: str) -> dict:
@@ -233,6 +238,7 @@ def _apply(row: ObsEntry, rec: EntryRecord) -> None:
     row.name_key = name_key(rec.name)
     row.size, row.mtime, row.missing = rec.size, rec.mtime, False
     row.disk_rel = rec.disk_rel
+    row.length_checked = rec.length_checked
     for key in _META_FIELDS:
         value = getattr(rec, key)
         if rec.probed or value is not None:  # a failed re-probe keeps what was learned before
@@ -271,6 +277,18 @@ def scan_root(
             ).where(ObsEntry.root_id == root_id)
         )
     }
+    # Audio catalogued before lengths were checked: read once more, though unchanged.
+    unchecked = {
+        rel
+        for rel in db.scalars(
+            select(ObsEntry.rel_path).where(
+                ObsEntry.root_id == root_id,
+                ObsEntry.kind == "audio",
+                ObsEntry.length_checked.is_not(True),
+            )
+        )
+        if os.path.splitext(rel)[1].lower() in audio_scanner.GUESSABLE_EXTENSIONS
+    }
     has_stars = bool(
         db.scalar(select(ObsFavorite.rel_path).where(ObsFavorite.root_id == root_id).limit(1))
     )
@@ -287,6 +305,7 @@ def scan_root(
         i
         for i in walk.items
         if refresh
+        or i.rel in unchecked
         or (cur := existing.get(i.rel)) is None
         or cur != (i.size, i.mtime, False, i.disk_rel)
     ]
@@ -298,7 +317,12 @@ def scan_root(
         batch = todo[start : start + BATCH_SIZE]
         records = [
             _record(i)
-            if (refresh or i.rel not in existing or existing[i.rel][:2] != (i.size, i.mtime))
+            if (
+                refresh
+                or i.rel in unchecked
+                or i.rel not in existing
+                or existing[i.rel][:2] != (i.size, i.mtime)
+            )
             else None
             for i in batch
         ]
@@ -314,7 +338,14 @@ def scan_root(
                 entry.missing = False
                 entry.disk_rel = item.disk_rel
             else:
+                before = entry.duration
                 _apply(entry, rec)
+                if rec.kind == "audio" and media_length.length_moved(before, entry.duration):
+                    db.execute(  # its waveform was drawn against the old length
+                        delete(ObsPeaks).where(
+                            ObsPeaks.root_id == root_id, ObsPeaks.rel_path == item.rel
+                        )
+                    )
             result.updated += 1
         db.commit()
         done += len(batch)
@@ -417,4 +448,5 @@ def _fields(rec: EntryRecord) -> dict:
         "taken_at": rec.taken_at,
         "missing": False,
         "disk_rel": rec.disk_rel,
+        "length_checked": rec.length_checked,
     }

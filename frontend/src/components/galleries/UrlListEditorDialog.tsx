@@ -1,14 +1,9 @@
 import type { KeyboardEvent } from "react";
 import { Loader2, Trash2 } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** URLs in a list's text: one per line, blank lines and `#` comments skipped (as the backend). */
 function countUrls(text: string): number {
@@ -57,12 +52,14 @@ export function UrlListEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="mx-4 flex max-h-[90vh] max-w-3xl flex-col" onClose={onClose}>
+      <FitDialogContent className="flex max-w-3xl flex-col md:max-h-[90vh]" onClose={onClose}>
         <DialogHeader>
           <DialogTitle>{isNew ? "New URL list" : "Edit URL list"}</DialogTitle>
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
+        {/* Shrinks only on desktop: on a phone on its side the dialog scrolls instead of
+            squeezing the textarea under the buttons. */}
+        <div className="flex flex-1 flex-col gap-3 md:min-h-0">
           <div className="space-y-1">
             <label className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
               Name
@@ -76,7 +73,7 @@ export function UrlListEditorDialog({
             />
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col space-y-1">
+          <div className="flex flex-1 flex-col space-y-1 md:min-h-0">
             <label className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
               URLs — one per line, <span className="font-mono"># comment</span> lines are skipped
             </label>
@@ -95,7 +92,7 @@ export function UrlListEditorDialog({
           {error && <p className="text-xs text-red-400">{error}</p>}
         </div>
 
-        <DialogFooter className="items-center">
+        <DialogFooter className="items-center pointer-coarse:[&>button]:min-h-11">
           {!isNew && (
             <Button
               type="button"
@@ -120,7 +117,7 @@ export function UrlListEditorDialog({
             Save
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

@@ -10,6 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { ChevronDown, ChevronRight, GripVertical, Film, Plus, X, Clapperboard } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { TapHint } from "@/components/TapHint";
 import { api } from "@/lib/api";
 import type { Episode } from "@/types/identify";
 import { placeFile, poolFiles, seasonsWithMatches, slotKey } from "@/lib/episodeMatching";
@@ -44,7 +45,7 @@ function FileCard({ filePath, onRemove }: { filePath: string; onRemove?: () => v
           }}
         />
         <span
-          className="flex-1 truncate font-mono text-xs text-foreground"
+          className="min-w-0 flex-1 font-mono text-xs text-foreground wrap-anywhere md:truncate"
           title={filename(filePath)}
         >
           {filename(filePath)}
@@ -56,7 +57,7 @@ function FileCard({ filePath, onRemove }: { filePath: string; onRemove?: () => v
           type="button"
           onClick={onRemove}
           title="Move back to unassigned"
-          className="rounded p-1 text-muted-foreground transition-colors hover:text-destructive"
+          className="touch-target shrink-0 rounded p-1 text-muted-foreground transition-colors hover:text-destructive"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -72,14 +73,18 @@ function AssignMenu({ pool, onPick }: { pool: string[]; onPick: (filePath: strin
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex w-full items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+          className="flex w-full items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground pointer-coarse:min-h-11"
         >
           <Plus className="h-3.5 w-3.5" />
           Assign file
           <ChevronDown className="ml-auto h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-88 p-1">
+      <PopoverContent
+        align="start"
+        className="w-88 max-w-[calc(100vw-2rem)] p-1"
+        collisionPadding={16}
+      >
         {pool.length === 0 ? (
           <p className="px-2 py-3 text-xs text-muted-foreground">No unassigned files left.</p>
         ) : (
@@ -92,7 +97,7 @@ function AssignMenu({ pool, onPick }: { pool: string[]; onPick: (filePath: strin
                   onPick(f);
                   setOpen(false);
                 }}
-                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-colors hover:bg-accent"
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left transition-colors hover:bg-accent pointer-coarse:min-h-11"
               >
                 <img
                   src={api.identifyThumbnailUrl(f)}
@@ -103,7 +108,10 @@ function AssignMenu({ pool, onPick }: { pool: string[]; onPick: (filePath: strin
                     (e.target as HTMLImageElement).style.display = "none";
                   }}
                 />
-                <span className="flex-1 truncate font-mono text-xs" title={filename(f)}>
+                <span
+                  className="min-w-0 flex-1 font-mono text-xs wrap-anywhere md:truncate"
+                  title={filename(f)}
+                >
                   {filename(f)}
                 </span>
               </button>
@@ -162,7 +170,8 @@ function EpisodeRow({
   return (
     <div
       ref={setNodeRef}
-      className={`grid grid-cols-[minmax(0,15rem)_1fr] items-center gap-4 border-b border-border px-3 py-3 last:border-0 ${
+      // Below `sm` the file goes under its episode: beside it, no name has room.
+      className={`grid grid-cols-1 items-center gap-2 border-b border-border px-3 py-3 last:border-0 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:gap-4 ${
         isOver ? "bg-primary/10" : ""
       }`}
     >
@@ -170,9 +179,14 @@ function EpisodeRow({
         <EpisodeStill path={episode.still_path} alt={episode.name} />
         <div className="min-w-0">
           <p className="font-mono text-xs font-medium text-muted-foreground">{code}</p>
-          <p className="truncate text-sm font-medium text-foreground" title={episode.name}>
-            {episode.name}
-          </p>
+          <TapHint content={episode.name}>
+            <p
+              className="text-sm font-medium text-foreground wrap-anywhere md:truncate"
+              title={episode.name}
+            >
+              {episode.name}
+            </p>
+          </TapHint>
         </div>
       </div>
       <div className="min-w-0">
@@ -274,7 +288,7 @@ export function MatchBoard({
       onDragStart={(e: DragStartEvent) => setActiveFile(String(e.active.id))}
       onDragEnd={handleDragEnd}
     >
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-3">
           {mediaType === "movie" ? (
             <div className="overflow-hidden rounded-md border border-border">
@@ -306,7 +320,7 @@ export function MatchBoard({
                   <button
                     type="button"
                     onClick={() => toggleSeason(sn)}
-                    className="flex w-full items-center gap-2 bg-muted/40 px-3 py-2 text-left text-sm font-medium hover:bg-muted/70"
+                    className="flex w-full items-center gap-2 bg-muted/40 px-3 py-2 text-left text-sm font-medium hover:bg-muted/70 pointer-coarse:min-h-11"
                   >
                     {open ? (
                       <ChevronDown className="h-4 w-4 shrink-0" />

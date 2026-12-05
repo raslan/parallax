@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2, AlertCircle, Settings, Search, ChevronRight, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { qk } from "@/lib/api/queryKeys";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DirPicker } from "@/components/DirPicker";
 import { SetupBar, type SelectedMedia, type IdentifyMode } from "@/components/identify/SetupBar";
 import { MediaSearchDialog } from "@/components/identify/MediaSearchDialog";
@@ -555,6 +556,7 @@ export function Identify() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="pointer-coarse:h-11"
                       onClick={() => setSearchOpen(true)}
                     >
                       <Search className="h-4 w-4" />
@@ -565,6 +567,7 @@ export function Identify() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="pointer-coarse:h-11"
                       onClick={() => changeMode("custom")}
                     >
                       Use a custom show
@@ -577,7 +580,7 @@ export function Identify() {
       </div>
 
       {workReady && (
-        <div className="sticky bottom-14 md:bottom-0 z-10 -mx-4 mt-4 flex items-center justify-between gap-3 border-t border-border bg-(--px-bg-base)/95 px-4 py-3 backdrop-blur-sm md:-mx-8 md:px-8">
+        <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex items-center justify-between gap-3 border-t border-border bg-(--px-bg-base)/95 px-4 py-3 backdrop-blur-sm md:-mx-8 md:px-8">
           <p className="text-sm text-muted-foreground">
             {mode === "custom" ? (
               <>
@@ -593,7 +596,12 @@ export function Identify() {
               </>
             )}
           </p>
-          <Button type="button" onClick={openPreview} disabled={!canPreview} className="gap-2">
+          <Button
+            type="button"
+            onClick={openPreview}
+            disabled={!canPreview}
+            className="gap-2 pointer-coarse:h-11"
+          >
             Preview renames
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -634,16 +642,16 @@ export function Identify() {
       />
 
       <Dialog open={picking} onOpenChange={setPicking}>
-        <DialogContent className="max-w-md">
+        <FitDialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Select source folder</DialogTitle>
           </DialogHeader>
           <DirPicker onSelect={handleSourceSelect} onClose={() => setPicking(false)} />
-        </DialogContent>
+        </FitDialogContent>
       </Dialog>
 
       <Dialog open={pickingTarget} onOpenChange={setPickingTarget}>
-        <DialogContent className="max-w-md">
+        <FitDialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Move renamed folder to…</DialogTitle>
           </DialogHeader>
@@ -654,7 +662,7 @@ export function Identify() {
             }}
             onClose={() => setPickingTarget(false)}
           />
-        </DialogContent>
+        </FitDialogContent>
       </Dialog>
     </div>
   );

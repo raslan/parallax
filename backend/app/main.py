@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import mimetypes
 import os
 import threading
 from contextlib import asynccontextmanager
@@ -322,6 +323,9 @@ async def lifespan(app: FastAPI):
     from app.services.subtitle_downloads import sweep as sweep_downloads
 
     sweep_downloads()  # nor do the cached raw downloads
+    from app.services import playback_copy
+
+    playback_copy.clear()  # nor copies made for the player
     detect_encoder()
     # Load saved concurrency setting before starting the worker
     from app.database import SessionLocal
@@ -346,6 +350,11 @@ async def lifespan(app: FastAPI):
     from app.services import stream_cache
 
     stream_cache.start_sweeper()
+
+    # Audio lengths stored before they were checked are put right once, in the background.
+    from app.services import length_backfill
+
+    length_backfill.start()
 
     # Organize's thumbnail cache is per-session: wipe it on boot (background thread). While
     # the app runs it is still trimmed by age + size, lazily, from thumbnail requests.
@@ -535,6 +544,9 @@ app.include_router(galleries_router, prefix="/api")
 app.include_router(splice_router, prefix="/api", tags=["splice"])
 app.include_router(toolbox_router, prefix="/api", tags=["toolbox"])
 app.include_router(stream_router, prefix="/api")
+
+# The image's Python does not know the bundled fonts' type, and would send them as text.
+mimetypes.add_type("font/woff2", ".woff2")
 
 # Serve the built React frontend — must come after all API routes
 if os.path.isdir(STATIC_DIR):

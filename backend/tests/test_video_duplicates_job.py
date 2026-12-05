@@ -27,6 +27,12 @@ def criteria(**over) -> dict:
 
 
 @pytest.fixture
+def engine(fs_db):
+    """A private database: these tests read job logs by id, and the shared one reuses ids."""
+    return fs_db.kw["bind"]
+
+
+@pytest.fixture
 def seeded(engine, tmp_path):
     Session = sessionmaker(bind=engine)
     db = Session()

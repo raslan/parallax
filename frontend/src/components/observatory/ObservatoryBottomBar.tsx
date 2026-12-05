@@ -1,20 +1,20 @@
 import { Link, useLocation } from "react-router";
 import { Search } from "lucide-react";
+import { BOTTOM_TAB } from "@/components/layout/bottom-tab";
+import { CrossOverTab } from "@/components/layout/CrossOverTab";
 import { cn } from "@/lib/utils";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { observatoryTab, observatoryTabs } from "./observatory-nav";
+import { ParallaxMark } from "./ParallaxMark";
 
-const ITEM =
-  "flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium transition-colors";
-
-/** Small-screen bar: Library, Folders, Audio and Search, all within thumb reach. */
+/** Small-screen bar: Library, Folders, Audio, Search and the way back, all within thumb reach. */
 export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => void }) {
   const active = observatoryTab(useLocation().pathname);
   const { rootId } = useCurrentRoot();
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(var(--ob-bar-h)+env(safe-area-inset-bottom))] items-stretch border-t border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(var(--ob-bar-h)+env(safe-area-inset-bottom))] items-stretch border-t border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] px-safe-0 pb-safe-0"
       aria-label="Observatory sections"
     >
       {observatoryTabs(rootId).map((t) => (
@@ -24,7 +24,7 @@ export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => voi
           data-active={String(active === t.id)}
           aria-current={active === t.id ? "page" : undefined}
           className={cn(
-            ITEM,
+            BOTTOM_TAB,
             active === t.id ? "text-primary" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -36,11 +36,12 @@ export function ObservatoryBottomBar({ onOpenSearch }: { onOpenSearch: () => voi
         type="button"
         onClick={onOpenSearch}
         data-ob-search-trigger
-        className={cn(ITEM, "text-muted-foreground hover:text-foreground")}
+        className={cn(BOTTOM_TAB, "text-muted-foreground hover:text-foreground")}
       >
         <Search className="h-4 w-4 shrink-0" />
         Search
       </button>
+      <CrossOverTab to="/" label="Parallax" mark={<ParallaxMark size={24} animate />} />
     </nav>
   );
 }

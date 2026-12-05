@@ -26,7 +26,7 @@ export function GridSizeControl({
         step={10}
         value={[value]}
         onValueChange={([v]) => onChange(v ?? value)}
-        className="w-20"
+        className="w-20 pointer-coarse:h-11"
       />
       <LayoutGrid className="h-4 w-4 shrink-0 text-muted-foreground" />
     </div>

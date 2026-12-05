@@ -29,7 +29,9 @@ export function WorkflowBar({
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
       {stage === "machine" ? (
-        <span className="font-medium">Generated and translated subtitles</span>
+        <span className="min-w-0 font-medium max-sm:flex-1">
+          Generated and translated subtitles
+        </span>
       ) : (
         <ol className="flex items-center gap-1" aria-label="Find subtitles">
           {STEPS.map((s, i) => {
@@ -42,7 +44,7 @@ export function WorkflowBar({
                   <button
                     type="button"
                     onClick={onTitles}
-                    className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    className="touch-target text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                   >
                     {s.label}
                   </button>
@@ -59,12 +61,18 @@ export function WorkflowBar({
           })}
         </ol>
       )}
-      <span className="text-muted-foreground">
+      {/* Below `sm` the note goes last, so Back stays on the first line with the steps. */}
+      <span className="text-muted-foreground max-sm:order-last max-sm:basis-full">
         {stage === "run"
           ? "The run carries on if you leave; it shows under Activity."
           : "Temporary view. Nothing is changed until you approve."}
       </span>
-      <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={onBack}>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="ml-auto h-7 pointer-coarse:h-11"
+        onClick={onBack}
+      >
         <ArrowLeft className="mr-1 h-3.5 w-3.5" />
         Back to folder
       </Button>

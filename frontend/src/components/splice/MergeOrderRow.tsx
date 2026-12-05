@@ -6,6 +6,7 @@ import type { SplicePreflightFile } from "@/types/splice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
+import { TapHint } from "@/components/TapHint";
 import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ export function MergeOrderRow({
         {...attributes}
         {...listeners}
         title="Drag to reorder"
-        className="shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
+        className="touch-target shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
       >
         <GripVertical className="h-4 w-4" />
       </button>
@@ -61,9 +62,14 @@ export function MergeOrderRow({
         />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm" title={file.filename}>
-          {file.filename}
-        </p>
+        <TapHint content={file.filename}>
+          <p
+            className="text-sm max-md:line-clamp-2 max-md:wrap-anywhere md:truncate"
+            title={file.filename}
+          >
+            {file.filename}
+          </p>
+        </TapHint>
         <div className="mt-0.5 flex flex-wrap items-center gap-1">
           <span className="text-xs tabular-nums text-muted-foreground">
             {formatDuration(file.duration)}
@@ -84,7 +90,7 @@ export function MergeOrderRow({
           type="button"
           variant="ghost"
           size="icon"
-          className="h-7 w-7 shrink-0"
+          className="touch-target h-7 w-7 shrink-0"
           onClick={onPickReference}
           title={isReference ? "Reference format" : "Use as reference format"}
         >
@@ -100,7 +106,8 @@ export function MergeOrderRow({
         type="button"
         variant="ghost"
         size="icon"
-        className="h-7 w-7 shrink-0 text-muted-foreground"
+        // Set apart on touch screens, so its 44px hit area doesn't cover the star's.
+        className="touch-target h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:ml-2"
         onClick={onRemove}
         title="Remove from merge"
       >

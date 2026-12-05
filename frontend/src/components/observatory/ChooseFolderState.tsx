@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { AddLibraryPicker } from "@/components/observatory/AddLibraryPicker";
-import { Button } from "@/components/ui/button";
+import { ObButton } from "@/components/observatory/ObButton";
 
 /** What a page shows before any library is added: the way to add the first one. */
 export function ChooseFolderState({ what }: { what: string }) {
@@ -13,7 +13,7 @@ export function ChooseFolderState({ what }: { what: string }) {
         icon={FolderSearch}
         title="Choose your media folder"
         description={`Pick the folder that holds your ${what}. Observatory only reads it and never changes your files.`}
-        action={<Button onClick={() => setOpen(true)}>Choose folder</Button>}
+        action={<ObButton onClick={() => setOpen(true)}>Choose folder</ObButton>}
       />
       <AddLibraryPicker open={open} onOpenChange={setOpen} />
     </>

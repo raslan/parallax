@@ -1,6 +1,4 @@
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -9,23 +7,20 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { FavoriteStar } from "@/components/observatory/FavoriteStar";
+import { TapHint } from "@/components/TapHint";
 import { Filmstrip } from "@/components/observatory/Filmstrip";
-import { LivePhoto, LiveToggle } from "@/components/observatory/LivePhoto";
+import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/observatory/LivePhoto";
+import { ViewerVideo } from "@/components/observatory/ViewerVideo";
 import { useLiveClip } from "@/hooks/observatory/useLiveClip";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
-import { useVideoSource } from "@/hooks/useVideoSource";
-import { observatoryApi } from "@/lib/api";
+import { useViewerOverlay } from "@/hooks/observatory/useViewerOverlay";
 import { flipFrom } from "@/lib/flip";
 import { fileUrl } from "@/lib/observatoryMedia";
+import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
-
-// Video.js and its skin load on first open so they stay out of the main bundle.
-import { useSubtitleTracks } from "@/hooks/observatory/useSubtitleTracks";
-
-const VideoJsPlayer = lazy(() => import("@/components/VideoJsPlayer"));
 
 const OPEN_MS = 240;
 const CLOSE_MS = 180;
@@ -34,16 +29,22 @@ const SWIPE_PX = 50;
 // `[data-ob-player]` wraps the video player: Video.js 10's skin carries no `.video-js` class.
 const OWN_KEYS = "input, [role='slider'], video, [data-ob-player]";
 const OWN_TOUCH = "[role='slider'], input, [data-ob-player]";
+// On a touch screen the video fills the width, so a swipe across it must navigate: only the
+// player's own control surfaces (`[data-interactive]` is its control bar) keep their drags.
+const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interactive]";
 /** Seconds from an edge that count as being at it. */
 const EDGE_S = 0.5;
 /** Seconds an arrow seeks in the viewer (audio's waveform uses the same step). */
 const KEY_SEEK_S = 5;
 
-const spinner = (
-  <div className="flex justify-center py-24">
-    <Loader2 className="h-6 w-6 animate-spin text-white/70" aria-label="Loading" />
-  </div>
-);
+/** Whether a finger that went down at `from` and is now at `to` swiped sideways. */
+function isSwipe(
+  from: { x: number; y: number },
+  to: { clientX: number; clientY: number },
+): boolean {
+  const dx = to.clientX - from.x;
+  return Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(to.clientY - from.y);
+}
 
 /**
  * The grid tile of an entry, when it is mounted (a virtualised row may be off screen). The last
@@ -58,48 +59,11 @@ function findTile(relPath: string): HTMLElement | null {
   return found;
 }
 
-/** A video's tallest size inside the viewer: the viewport less its title bar, counter and filmstrip. */
-const VIDEO_FIT = "[&_video]:max-h-[calc(100dvh-15rem)]";
-
-function VideoStage({ entry, rootId }: { entry: ObsEntry; rootId: number }) {
-  // `useVideoSource` wants stable functions: these close over the root and change only with it.
-  const prepareFn = useCallback(
-    (path: string) => observatoryApi.streamPrepare(path, rootId),
-    [rootId],
-  );
-  const statusFn = useCallback(
-    (path: string) => observatoryApi.streamStatus(path, rootId),
-    [rootId],
-  );
-  const { status, hlsUrl } = useVideoSource({
-    path: entry.relPath,
-    streamUrl: fileUrl(entry.relPath, rootId),
-    prepareFn,
-    statusFn,
-  });
-  const tracks = useSubtitleTracks(entry.relPath, rootId);
-  if (status === "checking" || status === "running") return spinner;
-  return (
-    // The skin rings its whole container when it has :focus-visible, and the viewer focuses the
-    // player on mount (which is keyboard modality after a file switch), so that ring reads as a
-    // border around the video. Inner controls keep their own focus rings.
-    <div data-ob-player className="[&_.media-container:focus-visible]:outline-hidden">
-      <Suspense fallback={spinner}>
-        <VideoJsPlayer
-          streamUrl={fileUrl(entry.relPath, rootId)}
-          hlsUrl={hlsUrl}
-          tracks={tracks}
-          videoClassName={VIDEO_FIT}
-        />
-      </Suspense>
-    </div>
-  );
-}
-
 /**
  * Photos and videos in one full-screen viewer. Opens by growing out of the clicked thumbnail
  * and closes back into it (a plain fade under reduced motion); Escape closes and focus returns
- * to the thumbnail. Nothing here changes a file.
+ * to the thumbnail. On a touch screen the media runs edge to edge and a tap shows or hides the
+ * controls over it. Nothing here changes a file.
  */
 export function ViewerModal(props: {
   entries: ObsEntry[];
@@ -137,7 +101,12 @@ function ViewerBody({
   const panel = useRef<HTMLDivElement>(null);
   const latest = useRef(entry.relPath);
   const closing = useRef(false);
+  // A one-finger touch that may become a swipe.
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  // When the finger went down, and whether it stayed long enough to be a hold rather than a tap.
+  const touchedAt = useRef(0);
+  const held = useRef(false);
+  const overlay = useViewerOverlay();
   // A press that starts on the backdrop: only a still click (not a drag or a swipe) closes.
   const press = useRef<{ x: number; y: number } | null>(null);
   // A swipe navigates; the click a browser may dispatch afterwards must not also close.
@@ -205,38 +174,45 @@ function ViewerBody({
   );
 
   /**
-   * Close only on a genuine backdrop click: the target must be outside the media itself (the
-   * picture's own box, or a video's player box, so the letterbox around a portrait photo is
-   * backdrop), outside the chrome (title, counters, filmstrip) and outside every control; and
-   * the press must be a still click with no text selected, so a swipe or a drag that ends on
+   * With a mouse, close only on a genuine backdrop click: the target must be outside the media
+   * itself (the picture's own box, or a video's player box, so the letterbox around a portrait
+   * photo is backdrop), outside the bars (title, counters, filmstrip) and outside every control;
+   * and the press must be a still click with no text selected, so a swipe or a drag that ends on
    * the backdrop never closes it.
+   *
+   * On a touch screen the media fills the stage, so nothing there closes: a tap on it shows or
+   * hides the controls over it (a tap on the video itself is the player's to handle).
    */
-  const onBackdropClick = useCallback(
-    (e: ReactMouseEvent<HTMLDivElement>) => {
-      if (suppressClick.current) {
-        suppressClick.current = false;
-        return;
-      }
-      const from = press.current;
-      press.current = null;
-      if (closing.current) return;
-      if (window.getSelection()?.toString()) return;
-      const target = e.target;
-      if (!(target instanceof Element)) return;
-      const media =
-        panel.current?.querySelectorAll<HTMLElement>("img, video, [data-ob-player]") ?? [];
-      if ([...media].some((m) => m.contains(target))) return;
-      if (
-        target.closest("[data-ob-chrome]") ||
-        target.closest("button, a, input, [role='slider'], [data-ob-player]")
-      ) {
-        return;
-      }
-      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) return;
-      close();
-    },
-    [close],
-  );
+  const onClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    const from = press.current;
+    press.current = null;
+    if (closing.current) return;
+    if (window.getSelection()?.toString()) return;
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    if (overlay.touch) {
+      const onStage =
+        target.closest("[data-ob-stage]") &&
+        !target.closest("button, a, input, [role='slider'], [data-ob-player]");
+      if (onStage && !held.current) overlay.show(!overlay.shown);
+      return;
+    }
+    const media =
+      panel.current?.querySelectorAll<HTMLElement>("img, video, [data-ob-player]") ?? [];
+    if ([...media].some((m) => m.contains(target))) return;
+    if (
+      target.closest("[data-ob-overlay]") ||
+      target.closest("button, a, input, [role='slider'], [data-ob-player]")
+    ) {
+      return;
+    }
+    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) return;
+    close();
+  };
 
   useFocusTrap(dialog, { onEscape: close });
 
@@ -285,8 +261,19 @@ function ViewerBody({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [close, go, index]);
 
-  const arrow =
-    "absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-opacity hover:bg-black/70 disabled:opacity-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring touch:opacity-100";
+  /** An arrow's click; on touch the arrows stay up, ready for the next step. */
+  const step = (to: number) => {
+    overlay.setPressing(false);
+    if (overlay.touch) overlay.show(true);
+    go(to);
+  };
+
+  const arrow = cn(
+    "touch-target absolute top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white transition-opacity hover:bg-black/70 disabled:opacity-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+    // Hidden but still there for a screen reader, and shown by keyboard focus; a tap passes
+    // through to the media.
+    overlay.hidden && "pointer-events-none opacity-0 disabled:opacity-0 focus-visible:opacity-100",
+  );
 
   return (
     <div
@@ -295,40 +282,60 @@ function ViewerBody({
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 outline-hidden"
-      onClick={onBackdropClick}
+      className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 px-safe-0 outline-hidden"
+      onClick={onClick}
+      onPointerDownCapture={(e) => {
+        const t = e.target;
+        overlay.setPressing(t instanceof Element && t.closest("[data-ob-step]") !== null);
+      }}
+      onPointerCancel={() => overlay.setPressing(false)}
       onMouseDown={(e) => {
         press.current = { x: e.clientX, y: e.clientY };
       }}
       onTouchStart={(e) => {
         const t = e.target;
         const t0 = e.touches[0];
-        const own = t instanceof HTMLElement && t.closest(OWN_TOUCH);
+        const own =
+          t instanceof HTMLElement && t.closest(overlay.touch ? OWN_TOUCH_COARSE : OWN_TOUCH);
+        touchedAt.current = Date.now();
+        held.current = false;
         if (e.touches.length === 1 && t0) press.current = { x: t0.clientX, y: t0.clientY };
         touchStart.current =
           e.touches.length === 1 && t0 && !own ? { x: t0.clientX, y: t0.clientY } : null;
       }}
+      // The video player counts any quick pointer release as a tap, however far the finger went,
+      // and would show its controls after a swipe: the end of a swipe stays here.
+      onPointerUpCapture={(e) => {
+        if (overlay.touch && touchStart.current && isSwipe(touchStart.current, e)) {
+          e.stopPropagation();
+        }
+      }}
       onTouchEnd={(e) => {
+        held.current = Date.now() - touchedAt.current >= HOLD_MS;
         const from = touchStart.current;
         touchStart.current = null;
         const t0 = e.changedTouches[0];
         if (!from || !t0) return;
-        const dx = t0.clientX - from.x;
-        const dy = t0.clientY - from.y;
-        if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+        if (isSwipe(from, t0)) {
           // The click a browser may dispatch after this swipe must not also close the viewer.
           suppressClick.current = true;
           window.setTimeout(() => {
             suppressClick.current = false;
           }, 400);
-          go(index + (dx < 0 ? 1 : -1));
+          go(index + (t0.clientX < from.x ? 1 : -1));
         }
       }}
     >
-      <div data-ob-chrome className="flex shrink-0 items-center justify-between gap-4 px-4 py-3">
-        <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
-          {entry.name}
-        </p>
+      <div
+        data-ob-overlay
+        className="flex shrink-0 items-center justify-between gap-4 px-4 pb-3 pt-safe-3"
+      >
+        {/* The tiles and the filmstrip open or select on a tap, so the full name is read here. */}
+        <TapHint content={entry.relPath}>
+          <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
+            {entry.name}
+          </p>
+        </TapHint>
         <div className="flex shrink-0 items-center gap-3">
           {clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
           {onToggleFavorite && (
@@ -343,7 +350,7 @@ function ViewerBody({
             type="button"
             onClick={close}
             aria-label="Close viewer"
-            className="text-white/70 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="touch-target text-white/70 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-5 w-5" />
           </button>
@@ -352,13 +359,18 @@ function ViewerBody({
 
       <div
         data-ob-stage
-        className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-14"
+        // With a mouse the arrows sit beside the media; on touch they lie over it.
+        className={cn(
+          "relative flex min-h-0 flex-1 touch-pan-y items-center justify-center",
+          !overlay.touch && "px-14",
+        )}
       >
         <button
           type="button"
           aria-label="Previous"
+          data-ob-step
           disabled={index === 0}
-          onClick={() => go(index - 1)}
+          onClick={() => step(index - 1)}
           className={`${arrow} left-3`}
         >
           <ChevronLeft className="h-5 w-5" />
@@ -367,14 +379,19 @@ function ViewerBody({
           ref={panel}
           className={
             entry.kind === "video"
-              ? "w-full max-w-5xl"
+              ? cn("w-full", !overlay.touch && "max-w-5xl")
               : // A definite height: a content-sized wrapper makes the photo's max-height
                 // resolve to none, so a tall photo overflowed above the title bar.
                 "flex h-full w-full items-center justify-center"
           }
         >
           {entry.kind === "video" ? (
-            <VideoStage key={entry.relPath} entry={entry} rootId={rootId} />
+            <ViewerVideo
+              key={entry.relPath}
+              entry={entry}
+              rootId={rootId}
+              tapControls={overlay.tapControls}
+            />
           ) : clip ? (
             <LivePhoto
               key={entry.relPath}
@@ -397,15 +414,16 @@ function ViewerBody({
         <button
           type="button"
           aria-label="Next"
+          data-ob-step
           disabled={index === entries.length - 1}
-          onClick={() => go(index + 1)}
+          onClick={() => step(index + 1)}
           className={`${arrow} right-3`}
         >
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
 
-      <div data-ob-chrome className="shrink-0">
+      <div data-ob-overlay className="shrink-0 pb-safe-0">
         <p className="text-center text-xs text-white/70">
           {index + 1} of {entries.length}
         </p>

@@ -553,6 +553,7 @@ class OrganizeDetails(BaseModel):
 
 class OrganizeStreamBody(BaseModel):
     path: str
+    plays_hev1: bool = True
 
 
 class OrganizeTagsBody(BaseModel):
@@ -961,6 +962,9 @@ class ObsFavoriteBody(ObsModel):
 class ObsStreamBody(ObsModel):
     path: str = Field(description="The video's path, relative to its folder.")
     root: int | None = _ROOT_FIELD
+    plays_hev1: bool = Field(
+        True, description="Whether the asking browser can play HEVC tagged hev1 in an MP4."
+    )
 
 
 class ObsFavoriteOut(ObsModel):

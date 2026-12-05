@@ -234,6 +234,11 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         landing: "jump anywhere from the keyboard",
       },
       {
+        href: "/docs/general-concepts/phone",
+        title: "Phones and tablets",
+        summary: "Use every page on a phone, and add Parallax to your home screen.",
+      },
+      {
         href: "/docs/general-concepts/themes",
         title: "Themes",
         summary: "Change the colours to suit you.",

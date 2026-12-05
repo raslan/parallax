@@ -10,6 +10,7 @@ import os
 import shutil
 
 from app.services import observatory_files as files
+from app.services import playback_copy
 
 
 def thumb_dir(root_id: int) -> str:
@@ -34,6 +35,7 @@ def _remove_folder(folder: str) -> int:
 def remove_library_cache(root_id: int) -> None:
     for folder in (thumb_dir(root_id), audio_dir(root_id)):
         _remove_folder(folder)
+    playback_copy.clear()  # its copies are not told apart by library; the rest are made again
 
 
 def sweep_strays(active_root_ids: set[int]) -> int:

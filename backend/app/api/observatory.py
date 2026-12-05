@@ -16,7 +16,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy.orm import Session
 
-from app.api.utils import heif_jpeg_response
+from app.api.utils import heif_jpeg_response, player_file_response
 from app.database import get_db
 from app.models.job import Job, JobStatus, JobType
 from app.observatory_db import ObservatoryUnavailable, get_obs_db
@@ -390,7 +390,9 @@ def read_file(
     """Serves a photo, video or audio file Observatory has listed, with Range support so a
     player can seek. Only listed media is served; anything else is refused. HEIC and HEIF
     photos are sent as a JPEG copy, which browsers can show. Audio a browser cannot play (WMA,
-    AIFF and the like) is sent as an MP3 copy, made on the first request."""
+    AIFF and the like) is sent as an MP3 copy, made on the first request. Ogg Opus, and an MP3
+    or raw AAC file that states no length, are sent as a copy of the same audio, not
+    re-encoded, so that the length is right and seeking works."""
     served = files.resolve(db, root, path)
     if is_heif(served.real):
         return heif_jpeg_response(served.real, {"Cache-Control": "no-store", **_NO_SNIFF})
@@ -401,10 +403,10 @@ def read_file(
             raise HTTPException(422, "Could not convert this audio file")
         real, media_type = converted, "audio/mpeg"
     ext = os.path.splitext(real)[1].lower()
-    return FileResponse(
+    return player_file_response(
         real,
-        media_type=media_type or files.MIME_TYPES.get(ext, "application/octet-stream"),
-        headers={"Cache-Control": "no-store", "Content-Disposition": "inline", **_NO_SNIFF},
+        {"Cache-Control": "no-store", "Content-Disposition": "inline", **_NO_SNIFF},
+        media_type or files.MIME_TYPES.get(ext, "application/octet-stream"),
     )
 
 
@@ -478,16 +480,21 @@ async def read_peaks(
 def stream_prepare(body: ObsStreamBody, db: Session = Depends(get_obs_db)):
     """Starts (or reports) the preparation a video may need before it plays smoothly. Same
     response as the player's own prepare call."""
-    return stream_cache.start_prepare(files.streamable(db, body.root, body.path))
+    return stream_cache.start_prepare(files.streamable(db, body.root, body.path), body.plays_hev1)
 
 
 @router.get("/stream/prepare-status", summary="Check on a video being prepared")
 def stream_prepare_status(
     path: str = Query(description="The video's path, relative to its folder."),
     root: RootId = None,
+    plays_hev1: bool = Query(
+        True,
+        alias="playsHev1",
+        description="Whether the asking browser can play HEVC tagged hev1 in an MP4.",
+    ),
     db: Session = Depends(get_obs_db),
 ):
-    return stream_cache.needs_prepare(files.streamable(db, root, path))
+    return stream_cache.needs_prepare(files.streamable(db, root, path), plays_hev1)
 
 
 @router.post("/live-clips", response_model=ObsLiveClipsOut, summary="Find the clips of Live Photos")

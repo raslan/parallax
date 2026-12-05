@@ -80,6 +80,8 @@ class ObsEntry(ObsBase):
     width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     height: Mapped[int | None] = mapped_column(Integer, nullable=True)
     duration: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Audio only: `duration` is known to be the real length (see `AudioFile.length_checked`).
+    length_checked: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     orientation: Mapped[int | None] = mapped_column(Integer, nullable=True)
     taken_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     # When a scan first saw the file (unix seconds); null on a row from before this existed.

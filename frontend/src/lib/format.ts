@@ -1,5 +1,5 @@
 /** Placeholder shown by every formatter when a value is missing or invalid. */
-const EMPTY_VALUE = "—";
+export const EMPTY_VALUE = "—";
 
 export function formatSize(bytes: number | null | undefined): string {
   if (bytes == null || isNaN(bytes) || bytes < 0) return EMPTY_VALUE;

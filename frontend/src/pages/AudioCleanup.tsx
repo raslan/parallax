@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
 import { Scissors, Loader2, Trash2 } from "lucide-react";
-import { SortDirButton } from "@/components/SortDir";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/Skeletons";
@@ -11,8 +10,8 @@ import { audioFilesApi, audioLibrariesApi, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import type { AudioFile } from "@/types/audio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
-import { FileListRow } from "@/components/FileSelectGrid";
+import { PageGrid } from "@/components/PageGrid";
+import { FileListHeader, FileListRow } from "@/components/FileSelectGrid";
 import {
   formatSize,
   formatDuration,
@@ -22,20 +21,14 @@ import {
 } from "@/lib/format";
 import { QueryBuilder } from "@/components/QueryBuilder";
 import { LibraryBar } from "@/components/LibraryBar";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { MatchToolbar } from "@/components/MatchToolbar";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { audioCleanupFields } from "@/lib/audioCleanupFields";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { PageTitle } from "@/components/PageTitle";
 
 function CleanupColumns({ file }: { file: AudioFile }) {
@@ -44,10 +37,11 @@ function CleanupColumns({ file }: { file: AudioFile }) {
       <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
         {formatDuration(file.duration)}
       </span>
-      <span className="text-xs text-muted-foreground font-mono w-24 text-right shrink-0">
+      {/* Stacked, no header stands over a date to say which one it is. */}
+      <span className="text-xs text-muted-foreground font-mono w-24 text-right shrink-0 stacked:before:content-['content:_']">
         {formatUnixDate(file.file_date)}
       </span>
-      <span className="text-xs text-muted-foreground font-mono w-24 text-right shrink-0">
+      <span className="text-xs text-muted-foreground font-mono w-24 text-right shrink-0 stacked:before:content-['modified:_']">
         {formatUnixDate(file.file_mtime)}
       </span>
       <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
@@ -61,6 +55,8 @@ export function AudioCleanup() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const queryClient = useQueryClient();
   const confirm = useConfirm();
+  // On a phone the two labelled dates can take a third line, so a row and its slot are taller.
+  const isDesktop = useIsDesktop();
 
   const { clauses, fieldsByKey, addClause, removeClause, updateClause, evaluate } =
     useQueryBuilder(audioCleanupFields);
@@ -177,7 +173,7 @@ export function AudioCleanup() {
   };
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       <div className="flex items-start justify-between gap-4 shrink-0">
         <div>
           <PageTitle>Cleanup</PageTitle>
@@ -238,39 +234,16 @@ export function AudioCleanup() {
 
       {!loading && sortedResults !== null && sortedResults.length > 0 && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <div className="flex items-center justify-between shrink-0">
-            <p className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground tabular-nums font-mono">
-                {sortedResults.length}
-              </span>{" "}
-              file{sortedResults.length !== 1 ? "s" : ""} match
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <Checkbox
-                  checked={selected.size === sortedResults.length && sortedResults.length > 0}
-                  onCheckedChange={() => toggleAll()}
-                />
-                Select all
-              </label>
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="h-8 w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SORT_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <SortDirButton
-                dir={sortDir}
-                onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-              />
-            </div>
-          </div>
+          <MatchToolbar
+            count={sortedResults.length}
+            allSelected={selected.size === sortedResults.length && sortedResults.length > 0}
+            onToggleAll={toggleAll}
+            sortBy={sortBy}
+            onSortByChange={setSortBy}
+            sortOptions={SORT_OPTIONS}
+            sortDir={sortDir}
+            onToggleSortDir={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+          />
           <SelectionBar
             count={selected.size}
             bytes={allFiles ? sumSizeOf(allFiles, selected) : undefined}
@@ -292,22 +265,20 @@ export function AudioCleanup() {
           </SelectionBar>
 
           <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border overflow-hidden">
-            <div className="flex items-center gap-3 px-4 py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider shrink-0">
-              <span className="w-4 shrink-0" />
-              <span className="w-14 shrink-0" />
+            <FileListHeader className="py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider">
               <span className="flex-1 min-w-0">Filename</span>
               <span className="w-16 text-right shrink-0">Duration</span>
               <span className="w-24 text-right shrink-0">Content date</span>
               <span className="w-24 text-right shrink-0">Date modified</span>
               <span className="w-16 text-right shrink-0">Size</span>
-            </div>
+            </FileListHeader>
             <div className="flex-1 min-h-0">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={sortedResults}
                 getKey={(f) => f.id}
                 mode="list"
-                itemHeight={50}
+                itemHeight={isDesktop ? 50 : 62}
                 resetKey={`${selectedId}-${sortBy}-${sortDir}`}
                 renderItem={(f) => (
                   <FileListRow
@@ -317,6 +288,7 @@ export function AudioCleanup() {
                     onToggle={() => toggleOne(f.id)}
                     onPlay={() => setPlayingFile(f)}
                     columns={<CleanupColumns file={f} />}
+                    className={isDesktop ? undefined : "stacked:h-15"}
                   />
                 )}
               />

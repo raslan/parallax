@@ -1,5 +1,5 @@
 import { DatabaseZap, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ObButton } from "@/components/observatory/ObButton";
 import { formatRelative, parseServerDate } from "@/lib/format";
 import type { ObsRoot } from "@/types/observatory";
 
@@ -45,7 +45,7 @@ export function LibraryList({
           return (
             <li key={r.id} className="space-y-2 p-3">
               <div className="min-w-0">
-                <p className="font-medium">
+                <p className="font-medium wrap-anywhere">
                   {r.name}
                   {current && <span className="ml-2 text-xs text-muted-foreground">· current</span>}
                 </p>
@@ -56,11 +56,11 @@ export function LibraryList({
               </div>
               <div className="flex flex-wrap gap-2">
                 {!current && (
-                  <Button variant="outline" size="sm" onClick={() => onMakeCurrent(r.id)}>
+                  <ObButton variant="outline" size="sm" onClick={() => onMakeCurrent(r.id)}>
                     Make current <span className="sr-only">{r.name}</span>
-                  </Button>
+                  </ObButton>
                 )}
-                <Button
+                <ObButton
                   variant="ghost"
                   size="sm"
                   onClick={() => onRescan(r.id)}
@@ -72,8 +72,8 @@ export function LibraryList({
                     <RefreshCw className="mr-1.5 size-3.5" aria-hidden />
                   )}
                   Rescan <span className="sr-only">{r.name}</span>
-                </Button>
-                <Button
+                </ObButton>
+                <ObButton
                   variant="ghost"
                   size="sm"
                   onClick={() => onRefresh(r.id)}
@@ -82,25 +82,25 @@ export function LibraryList({
                 >
                   <DatabaseZap className="mr-1.5 size-3.5" aria-hidden />
                   Refresh data <span className="sr-only">{r.name}</span>
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => onRemove(r)} disabled={busy}>
+                </ObButton>
+                <ObButton variant="ghost" size="sm" onClick={() => onRemove(r)} disabled={busy}>
                   <Trash2 className="mr-1.5 size-3.5" aria-hidden />
                   Remove… <span className="sr-only">{r.name}</span>
-                </Button>
+                </ObButton>
               </div>
             </li>
           );
         })}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={onAdd}>
+        <ObButton variant="outline" onClick={onAdd}>
           <Plus className="mr-1.5 size-4" aria-hidden />
           Add library
-        </Button>
+        </ObButton>
         {roots.length >= 2 && (
-          <Button variant="ghost" onClick={onRemoveAll} disabled={busy}>
+          <ObButton variant="ghost" onClick={onRemoveAll} disabled={busy}>
             Remove all…
-          </Button>
+          </ObButton>
         )}
       </div>
     </section>

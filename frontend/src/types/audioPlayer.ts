@@ -19,6 +19,8 @@ export interface PlayerView {
   repeat: RepeatMode;
   /** 0..100 */
   volume: number;
+  /** False where the platform ignores the volume (iOS): no volume slider there. */
+  volumeSettable: boolean;
   /** The file failed to load. */
   failed: boolean;
   onToggle: () => void;
@@ -33,4 +35,6 @@ export interface PlayerView {
   onCycleRepeat: () => void;
   onVolume: (volume: number) => void;
   onBoost: (percent: number) => void;
+  /** Stop for good: empty the queue and take the player away. */
+  onStop: () => void;
 }

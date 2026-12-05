@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, qk } from "@/lib/api";
 import type { Job } from "@/types/job";
 import { RelativeTime } from "@/components/RelativeTime";
+import { TapHint } from "@/components/TapHint";
 import { DeleteLibraryDialog } from "./DeleteLibraryDialog";
 import { DeleteAllLibrariesDialog } from "./DeleteAllLibrariesDialog";
 import type { LibraryBase, LibraryKind } from "./types";
@@ -65,13 +66,14 @@ export function LibraryManagerPage<T extends LibraryBase>({ kind }: { kind: Libr
   const EmptyIcon = kind.emptyIcon;
 
   return (
-    <div className="p-8 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="p-4 md:p-8 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <PageTitle>{kind.title}</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">{kind.subtitle(libraries)}</p>
         </div>
-        <div className="flex gap-2">
+        {/* On a phone the two take their own line and share its width. */}
+        <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1 pointer-coarse:*:h-11">
           {libraries.length > 0 && (
             <Button variant="outline" onClick={() => setDeleteAllOpen(true)}>
               <Trash2 className="h-4 w-4 mr-2" />
@@ -112,15 +114,17 @@ export function LibraryManagerPage<T extends LibraryBase>({ kind }: { kind: Libr
           action={<Button onClick={() => setDialogOpen(true)}>Add library</Button>}
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {libraries.map((lib) => {
             const count = kind.getCount(lib);
             return (
               <Card key={lib.id}>
                 <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-base leading-tight">{lib.name}</CardTitle>
-                    <div className="flex gap-1 shrink-0 items-center relative">
+                  <div className="flex items-start justify-between gap-2 pointer-coarse:items-center">
+                    <CardTitle className="min-w-0 text-base leading-tight wrap-anywhere">
+                      {lib.name}
+                    </CardTitle>
+                    <div className="flex gap-1 shrink-0 items-center relative pointer-coarse:*:size-11">
                       <ScanControl
                         libraryId={lib.id}
                         scanning={scanningIds.has(lib.id)}
@@ -141,7 +145,11 @@ export function LibraryManagerPage<T extends LibraryBase>({ kind }: { kind: Libr
                 <CardContent className="space-y-3">
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate font-mono">{lib.path}</span>
+                    <TapHint content={lib.path}>
+                      <span className="min-w-0 truncate font-mono" title={lib.path}>
+                        {lib.path}
+                      </span>
+                    </TapHint>
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {count > 0 ? (

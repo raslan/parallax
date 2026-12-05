@@ -1586,6 +1586,7 @@
       "get": {
         "tags": ["audio-files"],
         "summary": "Stream Audio File",
+        "description": "The file's audio for the player, with Range support. Ogg Opus, and an MP3 or raw AAC file\nthat states no length, are sent as a copy of the same audio, not re-encoded, so that the\nlength is right and seeking works.",
         "operationId": "stream_audio_file_api_audio_files__file_id__stream_get",
         "parameters": [
           {
@@ -2539,6 +2540,7 @@
       "get": {
         "tags": ["organize"],
         "summary": "Read File",
+        "description": "A photo, video or audio file in the Organize folder, with Range support. HEIC and HEIF\nphotos are sent as a JPEG copy. Ogg Opus, and an MP3 or raw AAC file that states no\nlength, are sent as a copy of the same audio, not re-encoded, so that the length is right\nand seeking works.",
         "operationId": "read_file_api_organize_file_get",
         "parameters": [
           {
@@ -2663,6 +2665,16 @@
             "schema": {
               "type": "string",
               "title": "Path"
+            }
+          },
+          {
+            "name": "plays_hev1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Plays Hev1"
             }
           }
         ],
@@ -3401,7 +3413,7 @@
       "get": {
         "tags": ["observatory"],
         "summary": "A file's bytes",
-        "description": "Serves a photo, video or audio file Observatory has listed, with Range support so a\nplayer can seek. Only listed media is served; anything else is refused. HEIC and HEIF\nphotos are sent as a JPEG copy, which browsers can show. Audio a browser cannot play (WMA,\nAIFF and the like) is sent as an MP3 copy, made on the first request.",
+        "description": "Serves a photo, video or audio file Observatory has listed, with Range support so a\nplayer can seek. Only listed media is served; anything else is refused. HEIC and HEIF\nphotos are sent as a JPEG copy, which browsers can show. Audio a browser cannot play (WMA,\nAIFF and the like) is sent as an MP3 copy, made on the first request. Ogg Opus, and an MP3\nor raw AAC file that states no length, are sent as a copy of the same audio, not\nre-encoded, so that the length is right and seeking works.",
         "operationId": "read_file_api_observatory_file_get",
         "parameters": [
           {
@@ -3654,6 +3666,18 @@
               "title": "Root"
             },
             "description": "Which folder to use (its id); the first one when left out."
+          },
+          {
+            "name": "playsHev1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Whether the asking browser can play HEVC tagged hev1 in an MP4.",
+              "default": true,
+              "title": "Playshev1"
+            },
+            "description": "Whether the asking browser can play HEVC tagged hev1 in an MP4."
           }
         ],
         "responses": {
@@ -8222,6 +8246,7 @@
       "get": {
         "tags": ["downloads"],
         "summary": "Stream File",
+        "description": "A downloaded file for the player, with Range support. Ogg Opus, and an MP3 or raw AAC\nfile that states no length, are sent as a copy of the same audio, not re-encoded, so that\nthe length is right and seeking works.",
         "operationId": "stream_file_api_downloads__download_id__stream_get",
         "parameters": [
           {
@@ -9346,7 +9371,7 @@
       "post": {
         "tags": ["stream"],
         "summary": "Prepare Stream",
-        "description": "Check whether a video needs its audio converted for browser playback, and plan an\non-demand HLS stream if so. Idempotent \u2014 safe to call repeatedly while polling. Used by\nVideoPlayerModal before it opens a player: `mode` is `direct` (play the file as-is) or\n`hls` (play `url` once `status` is `ready`).",
+        "description": "Check whether a video needs converting for browser playback (its audio, its container, or\nfor a browser that cannot play it, an HEVC `hev1` tag), and plan an on-demand HLS stream if so.\nIdempotent \u2014 safe to call repeatedly while polling. Used by VideoPlayerModal before it opens a\nplayer: `mode` is `direct` (play the file as-is) or `hls` (play `url` once `status` is\n`ready`).",
         "operationId": "prepare_stream_api_stream_prepare_post",
         "requestBody": {
           "content": {
@@ -9393,6 +9418,16 @@
             "schema": {
               "type": "string",
               "title": "Path"
+            }
+          },
+          {
+            "name": "plays_hev1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Plays Hev1"
             }
           }
         ],
@@ -13463,6 +13498,12 @@
             ],
             "title": "Root",
             "description": "Which folder to use (its id); the first one when left out."
+          },
+          "playsHev1": {
+            "type": "boolean",
+            "title": "Playshev1",
+            "description": "Whether the asking browser can play HEVC tagged hev1 in an MP4.",
+            "default": true
           }
         },
         "type": "object",
@@ -14023,6 +14064,11 @@
           "path": {
             "type": "string",
             "title": "Path"
+          },
+          "plays_hev1": {
+            "type": "boolean",
+            "title": "Plays Hev1",
+            "default": true
           }
         },
         "type": "object",
@@ -14492,6 +14538,11 @@
           "path": {
             "type": "string",
             "title": "Path"
+          },
+          "plays_hev1": {
+            "type": "boolean",
+            "title": "Plays Hev1",
+            "default": true
           }
         },
         "type": "object",

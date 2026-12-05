@@ -138,12 +138,22 @@ def _stale_files(root_id: int, folder: str) -> list[tuple[str, str, int, int, fl
     return stale
 
 
-def _store(root_id: int, rel: str, buckets: bytes | None, size: int, mtime_ns: int) -> None:
+def _store(
+    root_id: int,
+    rel: str,
+    buckets: bytes | None,
+    size: int,
+    mtime_ns: int,
+    duration: float | None,
+) -> None:
     obs = ObsSession()
     try:
         if not is_live(obs, root_id):  # the library was removed while this decoded
             return
-        if obs.get(ObsEntry, (root_id, rel)) is None:  # a rescan deleted the file meanwhile
+        entry = obs.get(ObsEntry, (root_id, rel))
+        if entry is None:  # a rescan deleted the file meanwhile
+            return
+        if entry.duration != duration:  # its length was corrected meanwhile: draw it again
             return
         row = obs.get(ObsPeaks, (root_id, rel))
         if row is None:
@@ -257,7 +267,7 @@ def run_peaks_job(job_id: int, root_id: int, folder: str) -> None:
                     )
                     continue
                 error = e
-            _store(root_id, rel, buckets, size, mtime_ns)
+            _store(root_id, rel, buckets, size, mtime_ns, duration)
             if error is not None:
                 db = SessionLocal()
                 try:

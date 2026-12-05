@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
 import { ArrowLeft, FolderOpen, MoreHorizontal, Music } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ObButton } from "@/components/observatory/ObButton";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { AliasEditor } from "@/components/observatory/AliasEditor";
 import { AudioFolderRow } from "@/components/observatory/AudioFolderRow";
 import { AudioRow } from "@/components/observatory/AudioRow";
-import { FilterSheet } from "@/components/observatory/FilterSheet";
+import { FolderCrumbs } from "@/components/observatory/FolderCrumbs";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import {
@@ -27,11 +27,12 @@ import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
+import { OB_ICON_CONTROL } from "@/lib/observatoryControls";
 import { countParts } from "@/lib/observatoryCounts";
+import { cn } from "@/lib/utils";
 import { audioFields } from "@/lib/observatoryFields";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { ObsEntry, ObsFolder } from "@/types/observatory";
 
 const SHELL = "mx-auto max-w-5xl space-y-5 px-4 py-6";
@@ -182,8 +183,6 @@ export function Audio() {
   const { folder } = v;
   const setAlias = useFolderAlias();
   const [aliasOpen, setAliasOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const desktop = useMediaQuery("(min-width: 768px)");
   const shown = useMemo(
     () =>
       v.browse === "browse"
@@ -244,23 +243,11 @@ export function Audio() {
     <div ref={topRef} className={SHELL}>
       <header className="space-y-1">
         {breadcrumbs.length > 1 && (
-          <nav
-            aria-label="Breadcrumb"
-            className="flex flex-wrap gap-x-1 text-xs text-muted-foreground"
-          >
-            {breadcrumbs.slice(0, -1).map((c) => (
-              <span key={c.relPath} className="flex gap-1">
-                <button
-                  type="button"
-                  className="rounded-sm hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => v.openFolder(c.relPath)}
-                >
-                  {c.name}
-                </button>
-                <span aria-hidden>/</span>
-              </span>
-            ))}
-          </nav>
+          <FolderCrumbs
+            crumbs={breadcrumbs.slice(0, -1)}
+            onNavigate={v.openFolder}
+            className="text-muted-foreground"
+          />
         )}
         <div className="flex items-center gap-2">
           <h1 className="min-w-0 truncate text-3xl font-light tracking-tight">
@@ -269,7 +256,10 @@ export function Audio() {
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Folder options"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                OB_ICON_CONTROL,
+                "flex items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+              )}
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
@@ -296,6 +286,7 @@ export function Audio() {
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}
+        feed={false}
         favoritesLayout={v.favoritesLayout}
         onFavoritesLayout={v.setFavoritesLayout}
         search={v.search}
@@ -304,23 +295,11 @@ export function Audio() {
         onSort={v.setSort}
         sortDir={v.sortDir}
         onSortDir={v.toggleSortDir}
-        filterCount={v.builder.clauses.length}
-        onOpenFilters={() => setFiltersOpen(true)}
         showSort={
           v.browse === "browse" ? folder.data.entries.length > 0 : v.favoriteEntries.length > 0
         }
-      />
-      <FilterSheet
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        phone={!desktop}
         registry={audioFields}
-        clauses={v.builder.clauses}
-        fieldsByKey={v.builder.fieldsByKey}
-        onAdd={v.builder.addClause}
-        onRemove={v.builder.removeClause}
-        onUpdate={v.builder.updateClause}
-        onClear={() => v.builder.clauses.forEach((c) => v.builder.removeClause(c.id))}
+        builder={v.builder}
       />
 
       {v.browse === "browse" ? (
@@ -361,21 +340,21 @@ export function Audio() {
       ) : v.openFavoriteGroup ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
+            <ObButton variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
               All favorite folders
-            </Button>
+            </ObButton>
             <h2 className="min-w-0 truncate text-sm font-medium">
               {folderLabel(v.openFavoriteGroup.relPath, favoriteFolders)}
             </h2>
-            <Button
+            <ObButton
               variant="outline"
               size="sm"
               onClick={() => goToFolder(v.openFavoriteGroup!.relPath)}
             >
               <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
               Open folder
-            </Button>
+            </ObButton>
           </div>
           <AudioList
             subfolders={NO_FOLDERS}

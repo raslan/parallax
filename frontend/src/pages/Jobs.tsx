@@ -27,6 +27,7 @@ import { api, qk } from "@/lib/api";
 import type { Job, JobLog } from "@/types/job";
 import { formatElapsed, parseServerDate } from "@/lib/format";
 import { RelativeTime } from "@/components/RelativeTime";
+import { TapHint } from "@/components/TapHint";
 import { cn } from "@/lib/utils";
 import { SectionHeader } from "@/components/SectionHeader";
 import { StatusDot } from "@/components/StatusDot";
@@ -73,7 +74,7 @@ const FILE_VERB: Record<string, string> = {
 
 function JobProgress({ value }: { value: number }) {
   return (
-    <div className="w-24 shrink-0">
+    <div className="w-24 shrink-0 max-md:order-last max-md:w-full max-md:pl-8">
       <ProgressBar
         value={value}
         label="Job progress"
@@ -132,7 +133,9 @@ function JobRow({
           "rounded-md ring-1 ring-primary ring-offset-2 ring-offset-background animate-pulse-ring",
       )}
     >
-      <div className="flex items-center gap-4 py-3">
+      {/* A phone row is the job and its button; progress and age go on their own lines under
+          it, so the name keeps the width. */}
+      <div className="flex items-center gap-4 py-3 max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-1.5">
         <div className="shrink-0">{STATUS_ICON[job.status] ?? <Clock className="h-4 w-4" />}</div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -157,16 +160,23 @@ function JobRow({
             )}
           </div>
           {job.status === "running" && job.current_file && (
-            <p className="text-xs text-muted-foreground truncate" title={job.current_file}>
-              {BARE_FILE_TYPES.has(job.type)
-                ? job.current_file
-                : `${FILE_VERB[job.type] ?? "Processing"}: ${job.current_file}`}
-            </p>
+            <TapHint content={job.current_file}>
+              <p className="text-xs text-muted-foreground truncate" title={job.current_file}>
+                {BARE_FILE_TYPES.has(job.type)
+                  ? job.current_file
+                  : `${FILE_VERB[job.type] ?? "Processing"}: ${job.current_file}`}
+              </p>
+            </TapHint>
           )}
           {job.error && (
-            <p className="text-xs text-destructive truncate" title={job.error}>
-              {job.error}
-            </p>
+            <TapHint content={job.error}>
+              <p
+                className="text-xs text-destructive truncate max-md:whitespace-normal max-md:wrap-anywhere"
+                title={job.error}
+              >
+                {job.error}
+              </p>
+            </TapHint>
           )}
         </div>
 
@@ -177,7 +187,7 @@ function JobRow({
             <Button
               size="icon"
               variant="ghost"
-              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive pointer-coarse:h-11 pointer-coarse:w-11"
               aria-label="Stop this job"
               onClick={() => onCancel(job.id)}
             >
@@ -190,7 +200,7 @@ function JobRow({
           <Button
             size="icon"
             variant="ghost"
-            className="h-7 w-7 shrink-0 text-muted-foreground"
+            className="h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:h-11 pointer-coarse:w-11"
             title="Show log"
             onClick={toggleLogs}
           >
@@ -202,13 +212,13 @@ function JobRow({
           </Button>
         )}
 
-        <div className="text-xs text-muted-foreground shrink-0 text-right min-w-[100px]">
+        <div className="text-xs text-muted-foreground shrink-0 text-right min-w-[100px] max-md:order-last max-md:w-full max-md:pl-7 max-md:text-left">
           <RelativeTime iso={job.created_at} />
         </div>
       </div>
 
       {logsOpen && (
-        <div className="ml-8 mb-3 rounded-md bg-muted/50 border border-border text-xs font-mono overflow-auto max-h-48">
+        <div className="ml-8 mb-3 rounded-md bg-muted/50 border border-border text-xs font-mono overflow-auto max-h-48 max-md:ml-7 max-md:wrap-anywhere">
           {logsLoading ? (
             <div className="p-3 text-muted-foreground">Loading…</div>
           ) : logs.length === 0 ? (
@@ -292,7 +302,7 @@ export function Jobs() {
               size="sm"
               onClick={handleClearHistory}
               disabled={clearing}
-              className="text-muted-foreground hover:text-destructive text-xs"
+              className="text-muted-foreground hover:text-destructive text-xs pointer-coarse:h-11"
             >
               {clearing && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
               Clear history
@@ -301,7 +311,7 @@ export function Jobs() {
           <IconButton
             label="Refresh"
             onClick={loadAll}
-            className="text-muted-foreground hover:text-foreground transition-colors"
+            className="text-muted-foreground hover:text-foreground transition-colors touch-target"
           >
             <RefreshCw className="h-4 w-4" />
           </IconButton>

@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import { ChevronRight, Loader2, SlidersHorizontal } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
 import type { Library } from "@/types/library";
 import type { ResolutionPreset } from "@/types/compress";
 import type { ImageCompressFormat } from "@/types/imageCompress";
@@ -145,30 +146,21 @@ export function ImageCompressPanel({
 
         <Sheet open={open} onOpenChange={setOpen} modal={false}>
           <SheetTrigger asChild>
-            <button
-              type="button"
-              className="flex w-full items-center gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-primary/15"
-            >
-              <SlidersHorizontal className="h-4 w-4 shrink-0 text-primary" />
-              <span className="min-w-0 flex-1 truncate text-sm">
-                <span className="font-medium">{FORMAT_LABEL[format]}</span>
-                <span className="text-muted-foreground">
-                  {lossy && ` · quality ${quality}`}
-                  {capped && ` · max ${selectedResolution.label}`}
-                  {strip && " · metadata stripped"}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                Compression settings
-                <ChevronRight className="h-3.5 w-3.5" />
-              </span>
-            </button>
+            <SettingsSheetTrigger
+              action="Compression settings"
+              value={FORMAT_LABEL[format]}
+              details={[
+                lossy && `quality ${quality}`,
+                capped && `max ${selectedResolution.label}`,
+                strip && "metadata stripped",
+              ]}
+            />
           </SheetTrigger>
 
           <PanelSheetContent
             overlay={false}
             onInteractOutside={() => setOpen(false)}
-            className="w-136 max-w-[92vw] gap-4 overflow-y-auto bg-card sm:w-152"
+            className="w-136 max-w-[92vw] gap-4 bg-card sm:w-152"
           >
             <SheetHeader>
               <SheetTitle>Compression settings</SheetTitle>
@@ -222,6 +214,7 @@ export function ImageCompressPanel({
                       onValueChange={([v]) => onQualityChange(v ?? quality)}
                       aria-label="Quality"
                       data-testid="quality-slider"
+                      className="touch-target"
                     />
                     <div className="flex justify-between text-xs text-muted-foreground">
                       <span>1 smallest</span>
@@ -246,7 +239,12 @@ export function ImageCompressPanel({
 
                 <div className="space-y-2 px-4 py-4">
                   <div className="flex items-center gap-3">
-                    <Switch id={stripId} checked={strip} onCheckedChange={onStripChange} />
+                    <Switch
+                      id={stripId}
+                      checked={strip}
+                      onCheckedChange={onStripChange}
+                      className="touch-target"
+                    />
                     <label htmlFor={stripId} className="cursor-pointer select-none text-sm">
                       Strip metadata
                     </label>

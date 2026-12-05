@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, Zap, Loader2, SearchX, TrendingDown } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
-import { ToolbarSearch } from "@/components/DataToolbar";
+import { FileToolbar } from "@/components/FileToolbar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, audioCompressApi, audioFilesApi, audioLibrariesApi, qk } from "@/lib/api";
 import { useJobPoll } from "@/hooks/useJobPoll";
@@ -11,18 +11,18 @@ import { useSort } from "@/hooks/useSort";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import type { AudioFile } from "@/types/audio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { AudioEstimatePanel } from "@/components/audio-compress/AudioEstimatePanel";
 import { CompressProgress } from "@/components/compress/CompressProgress";
-import { SelectionBar } from "@/components/SelectionBar";
+import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
-import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { estimateAudioSize, isAlreadyAtTarget } from "@/lib/audioCompress";
-import { FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
+import { FileListHeader, FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { PageTitle } from "@/components/PageTitle";
 
@@ -251,7 +251,7 @@ export function AudioCompress() {
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       {playing && (
         <VideoPlayerModal
           file={playing}
@@ -310,25 +310,15 @@ export function AudioCompress() {
       {filteredFiles && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
           <SmartSelect options={smartOptions} />
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
-              <span className="hidden text-muted-foreground/50 md:inline"> · drag to select</span>
-            </span>
-            <button
-              onClick={() => filteredFiles && selectAll(filteredFiles.map((f) => f.id))}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              None
-            </button>
-            <ToolbarSearch value={search} onChange={setSearch} />
-          </div>
+          <FileToolbar
+            count={filteredFiles.length}
+            noun="file"
+            dragHint
+            onAll={() => selectAll(filteredFiles.map((f) => f.id))}
+            onNone={selectNone}
+            search={search}
+            onSearchChange={setSearch}
+          />
 
           {filteredFiles.length === 0 ? (
             <EmptyState
@@ -337,9 +327,7 @@ export function AudioCompress() {
             />
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border/30 bg-muted/20 shrink-0">
-                <span className="w-4 shrink-0" />
-                <span className="w-14 shrink-0" />
+              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
                   sortKey="filename"
@@ -380,9 +368,9 @@ export function AudioCompress() {
                   onSort={toggleSort}
                   className="w-16 justify-end shrink-0"
                 />
-              </div>
+              </FileListHeader>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={filteredFiles}
                   getKey={(f) => f.id}
@@ -397,7 +385,10 @@ export function AudioCompress() {
                       onToggle={() => toggle(f.id)}
                       onPlay={() => setPlaying(f)}
                       trailing={
-                        <Badge variant="secondary" className="font-mono text-xs w-16 justify-end">
+                        <Badge
+                          variant="secondary"
+                          className="font-mono text-xs w-16 justify-end stacked:py-0 stacked:before:content-['→_']"
+                        >
                           {formatSize(estimateAudioSize(f.duration, bitrate))}
                         </Badge>
                       }
@@ -416,15 +407,13 @@ export function AudioCompress() {
         onClear={selectNone}
         summary={
           <span className="flex items-center gap-2 text-sm">
-            <span aria-hidden className="text-muted-foreground">
-              →
-            </span>
+            <SelectionResultLead />
             <span className="tabular-nums">{formatSize(estimatedBytes)}</span>
-            <Tip label="Estimate. The real size can differ.">
+            <TapHint content="Estimate. The real size can differ." tooltip>
               <Badge
                 variant="secondary"
                 className={cn(
-                  "font-mono text-xs",
+                  "touch-target font-mono text-xs",
                   estimatedBytes < currentBytes
                     ? "text-green-400 bg-green-400/10"
                     : "text-red-400 bg-red-400/10",
@@ -437,7 +426,7 @@ export function AudioCompress() {
                   : 0}
                 %
               </Badge>
-            </Tip>
+            </TapHint>
           </span>
         }
       >

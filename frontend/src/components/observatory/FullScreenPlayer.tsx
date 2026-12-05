@@ -1,5 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useRef, type RefObject } from "react";
-import { X } from "lucide-react";
+import { Minimize2, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { flipFrom } from "@/lib/flip";
 import { formatDuration } from "@/lib/format";
@@ -20,7 +20,8 @@ const time = (s: number) => (s > 0 ? formatDuration(s) : "0:00");
 /**
  * The player at full size: a big seekable waveform that grows out of the dock's waveform (and
  * shrinks back into it; a plain fade under reduced motion), transport, speed, repeat, volume and
- * the boost slider. Escape closes, Tab stays inside, and focus returns to the expand button.
+ * the boost slider. Escape leaves full screen, Tab stays inside, and focus returns to the expand
+ * button; the close button stops playback and takes the whole player away.
  */
 export function FullScreenPlayer({
   view,
@@ -77,17 +78,35 @@ export function FullScreenPlayer({
       }}
       className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-background outline-hidden"
     >
-      <div className="flex shrink-0 justify-end px-4 py-3">
-        <button type="button" aria-label="Close player" onClick={close} className={ICON_BUTTON}>
+      <div className="flex shrink-0 justify-end gap-3 px-safe-4 pb-3 pt-safe-3 max-md:landscape:pb-1">
+        <button
+          type="button"
+          aria-label="Exit full-screen player"
+          onClick={close}
+          className={ICON_BUTTON}
+        >
+          <Minimize2 className="size-5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Close player"
+          onClick={view.onStop}
+          className={ICON_BUTTON}
+        >
           <X className="size-5" />
         </button>
       </div>
-      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col justify-center gap-6 overflow-y-auto px-6 pb-10 text-center">
+      {/* Centred by auto margins, not `justify-center`: what is taller than a phone on its side
+          must scroll from its top instead of losing it above the edge. */}
+      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-6 overflow-y-auto px-safe-6 pb-safe-10 text-center max-md:landscape:gap-3 max-md:landscape:pb-safe-4 [&>:first-child]:mt-auto [&>:last-child]:mb-auto">
         <div>
-          <h2 id={titleId} className="text-3xl font-light tracking-tight">
+          <h2
+            id={titleId}
+            className="text-3xl font-light tracking-tight wrap-anywhere max-md:landscape:text-xl"
+          >
             {view.entry.name}
           </h2>
-          {folder && <p className="mt-1.5 text-xs text-muted-foreground">{folder}</p>}
+          {folder && <p className="mt-1.5 text-xs text-muted-foreground wrap-anywhere">{folder}</p>}
           {view.failed && (
             <p role="alert" className="mt-1.5 text-xs text-destructive">
               Couldn't play this file
@@ -106,7 +125,7 @@ export function FullScreenPlayer({
               onScrubStart={view.onScrubStart}
               onScrubEnd={view.onScrubEnd}
               bars={240}
-              className="h-32 rounded-(--ob-radius-card)"
+              className="h-32 rounded-(--ob-radius-card) max-md:landscape:h-16"
             />
           </div>
           <div className="mt-2 flex justify-between text-xs tabular-nums text-muted-foreground">
@@ -137,6 +156,12 @@ export function FullScreenPlayer({
             {/* Above 100 the output runs through a limiter, so peaks never clip. */}
             <span className="w-12 text-left text-xs">{view.boost > 100 ? "limited" : ""}</span>
           </div>
+          {/* The platforms that ignore the volume are the ones that may stop Web Audio on lock. */}
+          {!view.volumeSettable && (
+            <p className="basis-full text-xs text-muted-foreground">
+              Boost may stop playback when the screen locks.
+            </p>
+          )}
         </div>
       </div>
     </div>

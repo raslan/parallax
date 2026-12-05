@@ -1,13 +1,8 @@
 import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { ObButton } from "@/components/observatory/ObButton";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export type KeptCounts = { favorites: number; names: number };
 
@@ -43,7 +38,7 @@ export function RemoveAsk({
   const [pressed, setPressed] = useState<"keep" | "delete" | null>(null);
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent role="dialog" aria-label={title} onClose={onCancel}>
+      <FitDialogContent role="dialog" aria-label={title} onClose={onCancel}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -56,7 +51,7 @@ export function RemoveAsk({
           </p>
         </div>
         <DialogFooter className="flex-col gap-2 sm:flex-col">
-          <Button
+          <ObButton
             onClick={() => {
               setPressed("keep");
               onKeep();
@@ -66,8 +61,8 @@ export function RemoveAsk({
           >
             {busy && pressed === "keep" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Remove, keep favorites and names
-          </Button>
-          <Button
+          </ObButton>
+          <ObButton
             variant="destructive"
             onClick={() => {
               setPressed("delete");
@@ -82,12 +77,12 @@ export function RemoveAsk({
               <Trash2 className="mr-2 h-4 w-4" />
             )}
             Remove and delete them too
-          </Button>
-          <Button variant="outline" onClick={onCancel} disabled={busy} className="w-full">
+          </ObButton>
+          <ObButton variant="outline" onClick={onCancel} disabled={busy} className="w-full">
             Cancel
-          </Button>
+          </ObButton>
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

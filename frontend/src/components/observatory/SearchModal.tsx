@@ -10,6 +10,7 @@ import { PillSwitch } from "@/components/observatory/PillSwitch";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OB_CONTROL } from "@/lib/observatoryControls";
 import { entryAspect, tintFor } from "@/lib/observatoryMedia";
 import { formatDuration } from "@/lib/format";
 import { folderHref } from "@/lib/observatoryRoutes";
@@ -47,7 +48,7 @@ function PathLinks({
     <span className={cn("flex min-w-0 flex-wrap items-center gap-x-1 text-xs", className)}>
       {parts.length === 0 && <span>Library</span>}
       {parts.map((part, i) => (
-        <span key={i} className="flex items-center gap-1">
+        <span key={i} className="flex min-w-0 items-center gap-1">
           {i > 0 && <span aria-hidden>/</span>}
           <Link
             to={folderHref(parts.slice(0, i + 1).join("/"), rootId, audio)}
@@ -77,7 +78,7 @@ function GoToFile({
       aria-label={`Go to file ${entry.name}`}
       onClick={() => onGo(entry)}
       className={cn(
-        "rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+        "shrink-0 whitespace-nowrap rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
@@ -91,7 +92,10 @@ function ShowAll({ count, onClick }: { count: number; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="rounded-(--ob-radius-pill) border border-border px-4 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        OB_CONTROL,
+        "rounded-(--ob-radius-pill) border border-border text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+      )}
     >
       Show all {count}
     </button>
@@ -209,13 +213,13 @@ export function SearchModal({
       role="dialog"
       aria-modal="true"
       aria-label="Search"
-      className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center bg-black/70 p-0 outline-hidden sm:p-6"
+      className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center bg-black/70 p-0 outline-hidden max-md:px-safe-0 md:p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex h-full w-full max-w-5xl flex-col overflow-hidden border border-border bg-background shadow-(--ob-glow) sm:h-[85dvh] sm:rounded-(--ob-radius-card)">
-        <div className="flex shrink-0 items-center gap-3 border-b border-border p-4">
+      <div className="flex h-full w-full max-w-5xl flex-col overflow-hidden border border-border bg-background shadow-(--ob-glow) md:h-[85dvh] md:rounded-(--ob-radius-card)">
+        <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 pb-4 pt-safe-4">
           <Search className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
           <Input
             ref={input}
@@ -224,13 +228,14 @@ export function SearchModal({
             placeholder="Search photos, videos and audio"
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            className="h-11 border-0 bg-transparent text-base shadow-none focus-visible:ring-0"
+            // Less padding on a phone, so the placeholder is not cut off at 375px.
+            className="h-11 border-0 bg-transparent text-base shadow-none focus-visible:ring-0 max-md:px-1"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="touch-target shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-5 w-5" />
           </button>
@@ -241,10 +246,11 @@ export function SearchModal({
           </div>
         )}
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-safe-4 pt-4">
           {query.trim() === "" ? (
             <p className="py-16 text-center text-sm text-muted-foreground">
-              Type to search your photos, videos and audio. Press / anywhere to open this.
+              Type to search your photos, videos and audio.{" "}
+              <span className="touch:hidden">Press / anywhere to open this.</span>
             </p>
           ) : error ? (
             <QueryError title="Search failed" error={error} onRetry={onRetry} />
@@ -270,10 +276,13 @@ export function SearchModal({
                         key={f.relPath}
                         to={folderHref(f.relPath, rootId)}
                         onClick={onClose}
-                        className="inline-flex min-h-9 items-center gap-2 rounded-(--ob-radius-pill) border border-border px-3 text-sm hover:bg-foreground/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                        className={cn(
+                          OB_CONTROL,
+                          "inline-flex max-w-full items-center gap-2 rounded-(--ob-radius-pill) border border-border text-sm hover:bg-foreground/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                        )}
                       >
-                        <Folder className="h-4 w-4 text-muted-foreground" aria-hidden />
-                        {f.alias ?? f.name}
+                        <Folder className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                        <span className="truncate">{f.alias ?? f.name}</span>
                       </Link>
                     ))}
                   </div>
@@ -287,7 +296,7 @@ export function SearchModal({
                         <div className="aspect-video">
                           <EntryTile entry={e} rootId={rootId} onOpen={open} />
                         </div>
-                        <GoToFile entry={e} onGo={onGoToFile} />
+                        <GoToFile entry={e} onGo={onGoToFile} className="pointer-coarse:min-h-11" />
                         <PathLinks
                           relPath={e.relPath}
                           rootId={rootId}
@@ -380,7 +389,11 @@ export function SearchModal({
                               {e.name}
                             </p>
                             <div className="flex items-center gap-3">
-                              <GoToFile entry={e} onGo={onGoToFile} />
+                              <GoToFile
+                                entry={e}
+                                onGo={onGoToFile}
+                                className="pointer-coarse:min-h-11"
+                              />
                               <PathLinks
                                 relPath={e.relPath}
                                 rootId={rootId}

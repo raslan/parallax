@@ -1,17 +1,12 @@
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Loader2, Pencil } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getErrorMessage } from "@/lib/api/client";
 import {
   planBulkRename,
@@ -64,7 +59,7 @@ export function RenameDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" onClose={() => onOpenChange(false)}>
+      <FitDialogContent className="max-w-lg" onClose={() => onOpenChange(false)}>
         {/* The form lives inside the content, so it starts fresh on every open. */}
         <RenameForm
           noun={noun}
@@ -73,7 +68,7 @@ export function RenameDialog({
           onSubmit={onSubmit}
           onClose={() => onOpenChange(false)}
         />
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

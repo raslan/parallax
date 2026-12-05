@@ -47,7 +47,7 @@ vi.mock("@/components/VideoJsPlayer", () => ({
   },
 }));
 const mobile = vi.hoisted(() => ({ value: false }));
-vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: () => mobile.value }));
+vi.mock("@/hooks/useIsDesktop", () => ({ useIsDesktop: () => !mobile.value }));
 
 import { CompareSheet } from "./CompareSheet";
 
@@ -334,8 +334,7 @@ describe("CompareSheet", () => {
     renderSheet();
     await screen.findByText("Hello there");
     const group = screen.getByRole("group", { name: "Verdict" });
-    expect(group.className).toContain("sticky");
-    expect(group.className).toContain("bottom-0");
+    expect(group.className).toContain("sheet-footer");
     expect(screen.getByRole("list").className).toMatch(/max-h-/);
     expect(screen.getByRole("list").className).toContain("overflow-y-auto");
   });

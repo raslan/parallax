@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
+import { StickySheetFooter } from "@/components/StickySheetFooter";
 import { AddFieldMenu } from "@/components/organize/AddFieldMenu";
 import { TagFieldEditor } from "@/components/organize/TagFieldEditor";
 import { TagReview } from "@/components/organize/TagReview";
@@ -151,7 +152,7 @@ export function TagPanel({
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
       <PanelSheetContent
         overlay={false}
-        className="w-full overflow-y-auto sm:w-96"
+        className="w-full sm:w-96"
         onInteractOutside={(e) => e.preventDefault()}
         // A panel that follows the selection must not take focus from the page when it opens.
         onOpenAutoFocus={(e) => e.preventDefault()}
@@ -227,11 +228,11 @@ export function TagPanel({
         )}
 
         {!reviewing && !redact && edits.stagedCount > 0 && (
-          <div className="sticky bottom-0 bg-background pb-2 pt-2">
-            <Button className="w-full" onClick={() => void edits.openReview()}>
+          <StickySheetFooter className="mt-0">
+            <Button className="w-full pointer-coarse:h-11" onClick={() => void edits.openReview()}>
               Review changes ({edits.stagedCount} {edits.stagedCount === 1 ? "file" : "files"})
             </Button>
-          </div>
+          </StickySheetFooter>
         )}
       </PanelSheetContent>
     </Sheet>

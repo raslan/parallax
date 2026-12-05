@@ -4,8 +4,14 @@ import { act, cleanup, render, renderHook, screen } from "@testing-library/react
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { StrictMode, type ReactNode } from "react";
 import { AudioPlayerProvider } from "@/components/observatory/AudioPlayerProvider";
+import { observatoryApi } from "@/lib/api/observatory";
 import { AudioEngine } from "@/lib/audio/engine";
-import { FakeAudioContext, fakeAudio } from "@/lib/audio/testFakes";
+import {
+  FakeAudioContext,
+  fakeAudio,
+  fakeMediaSession,
+  FakeMediaMetadata,
+} from "@/lib/audio/testFakes";
 import type { ObsEntry } from "@/types/observatory";
 import { useMediaFocus } from "./useMediaFocus";
 import { useAudioPlayer } from "./useAudioPlayer";
@@ -61,6 +67,24 @@ describe("useAudioPlayer", () => {
     expect(result.current.current?.name).toBe("a.mp3");
   });
 
+  it("has the server get the next recording ready when one starts", () => {
+    const prepare = vi.spyOn(observatoryApi, "prepareFile").mockRejectedValue(new Error("off"));
+    const { fake, wrapper } = setup();
+    const { result } = renderHook(() => useAudioPlayer(), { wrapper });
+    act(() => {
+      result.current.playQueue([entry("a.opus"), entry("b.opus")], 0, 7);
+    });
+    expect(prepare).toHaveBeenCalledExactlyOnceWith("rec/b.opus", 7);
+    expect(fake.src).toBe("/f/rec/a.opus");
+    expect(result.current.playing).toBe(true);
+    prepare.mockClear();
+    act(() => {
+      result.current.next();
+    });
+    expect(prepare).not.toHaveBeenCalled(); // nothing follows the last one
+    prepare.mockRestore();
+  });
+
   it("stop clears the queue", () => {
     const { wrapper } = setup();
     const { result } = renderHook(() => useAudioPlayer(), { wrapper });
@@ -86,6 +110,32 @@ describe("useAudioPlayer", () => {
     expect(result.current.speed).toBe(1.5);
     expect(result.current.repeat).toBe("one");
     expect(result.current.volume).toBe(30);
+  });
+
+  it("names the playing recording on the lock screen until the queue is stopped", () => {
+    const session = fakeMediaSession();
+    vi.stubGlobal("MediaMetadata", FakeMediaMetadata);
+    Object.defineProperty(navigator, "mediaSession", { value: session, configurable: true });
+    const { wrapper } = setup();
+    const { result, unmount } = renderHook(() => useAudioPlayer(), { wrapper });
+    act(() => {
+      result.current.playQueue([entry("a.mp3"), entry("b.mp3")], 0, 1);
+    });
+    expect(session.metadata?.title).toBe("a.mp3");
+    act(() => {
+      session.act("nexttrack");
+    });
+    expect(result.current.current?.name).toBe("b.mp3");
+    expect(session.metadata?.title).toBe("b.mp3");
+    act(() => {
+      result.current.stop();
+    });
+    expect(session.metadata).toBeNull();
+    expect(session.playbackState).toBe("none");
+    unmount();
+    expect(session.handlers.size).toBe(0);
+    Reflect.deleteProperty(navigator, "mediaSession");
+    vi.unstubAllGlobals();
   });
 
   it("starting audio pauses registered video; opening video pauses audio", () => {

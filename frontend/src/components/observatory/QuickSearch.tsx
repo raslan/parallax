@@ -1,8 +1,10 @@
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { OB_HEIGHT } from "@/lib/observatoryControls";
+import { cn } from "@/lib/utils";
 
 /**
- * The quick file-name box in a page's control row: narrows the files being shown as you type.
+ * The quick file-name box of "View & Filter": narrows the files being shown as you type.
  * A plain text input with its own clear button (a `type="search"` box adds a second native one);
  * Escape also clears it.
  */
@@ -25,6 +27,7 @@ export function QuickSearch({
         type="text"
         aria-label={label}
         placeholder="Filter by name…"
+        enterKeyHint="done"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
@@ -33,14 +36,14 @@ export function QuickSearch({
             onChange("");
           }
         }}
-        className="h-8 w-44 pl-8 pr-7 text-xs sm:w-56"
+        className={cn(OB_HEIGHT, "pl-8 pr-7 text-xs")}
       />
       {value !== "" && (
         <button
           type="button"
           aria-label="Clear"
           onClick={() => onChange("")}
-          className="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="touch-target absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-3" aria-hidden />
         </button>

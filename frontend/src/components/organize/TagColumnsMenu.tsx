@@ -23,7 +23,7 @@ export function TagColumnsMenu({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" className="pointer-coarse:h-11">
           <Columns3 className="mr-1.5 h-3.5 w-3.5" />
           Columns
         </Button>

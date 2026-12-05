@@ -3,32 +3,38 @@ import { Search, Settings } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { SlidingTabs } from "@/components/layout/SlidingTabs";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useObservatoryScan } from "@/hooks/observatory/useObservatoryScan";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { OB_CONTROL, OB_HEADER_CONTROL, OB_ICON_CONTROL } from "@/lib/observatoryControls";
 import { observatoryHref } from "@/lib/observatoryRoutes";
+import { cn } from "@/lib/utils";
 import { LibrarySheet } from "./LibrarySheet";
 import { LibrarySwitcher } from "./LibrarySwitcher";
 import { ObservatoryMark } from "./ObservatoryMark";
 import { ParallaxMark } from "./ParallaxMark";
+import { RescanButton } from "./RescanButton";
 import { observatoryTab, observatoryTabs } from "./observatory-nav";
 
 /**
  * Fixed 56px bar in the shape of Parallax's own header: mark and name, sliding tabs, the library
- * switcher (two or more libraries), search, the settings gear, and the way back. Every link
- * names the current library.
+ * switcher (two or more libraries), Rescan (the only one), search, the settings gear, and the way
+ * back (on a phone the bottom bar carries it). Every link names the current library. It stays
+ * mounted across pages, so it is what follows the running scan.
  */
 export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }) {
   const active = observatoryTab(useLocation().pathname);
   const { rootId, roots, select } = useCurrentRoot();
-  const desktop = useMediaQuery("(min-width: 768px)");
+  const desktop = useIsDesktop();
+  const { scanning, progress, scan } = useObservatoryScan();
   const manageHref = observatoryHref(rootId, "settings");
   const switcher = { roots, currentId: rootId, onSelect: select, manageHref };
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] px-4">
+    <header className="app-header flex shrink-0 items-center gap-3 border-b border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))]">
       <Link
         to={observatoryHref(rootId, "library")}
         aria-label="Observatory home"
-        className="flex items-center gap-2.5"
+        className="touch-target flex items-center gap-2.5"
       >
         <ObservatoryMark size={26} animate />
         <span
@@ -54,14 +60,26 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         iconOnlyBelowLg
       />
 
-      <div className="ml-auto flex min-w-0 items-center gap-2">
+      <div className="ml-auto flex min-w-0 items-center gap-1">
         {desktop ? <LibrarySwitcher {...switcher} /> : <LibrarySheet {...switcher} />}
+        {rootId !== null && (
+          <RescanButton
+            scanning={scanning}
+            progress={progress}
+            pending={scan.isPending}
+            onRescan={() => scan.mutate()}
+          />
+        )}
         <button
           type="button"
           onClick={onOpenSearch}
           data-ob-search-trigger
           aria-label="Search your library"
-          className="hidden min-h-9 min-w-48 items-center gap-2 rounded-full border border-border px-4 text-xs text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground md:inline-flex"
+          className={cn(
+            OB_CONTROL,
+            OB_HEADER_CONTROL,
+            "hidden gap-2 text-xs text-muted-foreground hover:text-foreground md:inline-flex",
+          )}
         >
           <Search className="h-4 w-4 shrink-0" />
           Search your library
@@ -69,18 +87,28 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         <Link
           to={manageHref}
           aria-label="Observatory settings"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground md:min-h-9 md:min-w-9"
+          className={cn(
+            OB_ICON_CONTROL,
+            OB_HEADER_CONTROL,
+            "inline-flex justify-center text-muted-foreground hover:text-foreground",
+          )}
         >
           <Settings className="h-4 w-4" />
         </Link>
-        <Link
-          to="/"
-          aria-label="Parallax"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-2 text-sm md:min-h-9 text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))] md:px-3.5 md:pl-2.5"
-        >
-          <ParallaxMark size={20} animate />
-          <span className="hidden md:inline">Parallax</span>
-        </Link>
+        {/* On a phone the bottom bar carries this. */}
+        {desktop && (
+          <Link
+            to="/"
+            aria-label="Parallax"
+            className={cn(
+              OB_CONTROL,
+              "ml-1 inline-flex items-center gap-2 rounded-full border border-[var(--px-accent-border)] text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]",
+            )}
+          >
+            <ParallaxMark size={20} animate />
+            <span>Parallax</span>
+          </Link>
+        )}
       </div>
     </header>
   );

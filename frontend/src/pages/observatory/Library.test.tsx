@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { observatoryApi } from "@/lib/api";
 import type { ObsAllEntry } from "@/types/observatory";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
+import {
+  chooseInViewOptions,
+  closeViewOptions,
+  filterByName,
+  openViewOptions,
+  viewOptionsOffered,
+} from "@/test/viewOptions";
 import { Library } from "./Library";
 
 mockObservatoryApi();
@@ -72,7 +79,8 @@ function renderAt(url: string) {
   );
 }
 
-const quickBox = () => screen.getByRole("textbox", { name: "Filter by file name" });
+/** The library has been read: its grid is up. */
+const loaded = () => screen.findAllByRole("button", { name: /^Open folder / });
 
 describe("Library landing", () => {
   it("sends an old ?path= link to Folders, keeping every param", () => {
@@ -84,9 +92,8 @@ describe("Library landing", () => {
 
   it("paints tiles and each tile's folder label opens Folders", async () => {
     renderAt("/observatory?root=1");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Filter by file name" }), {
-      target: { value: "torii" },
-    });
+    await loaded();
+    await filterByName("torii");
     expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
     const label = screen.getByRole("button", { name: "Open folder Japan 2023" });
     fireEvent.click(label);
@@ -99,21 +106,48 @@ describe("Library landing", () => {
 
   it("Favorites narrows the same grid to starred files, as one flat list", async () => {
     renderAt("/observatory?root=1");
-    await screen.findByRole("textbox", { name: "Filter by file name" });
+    await loaded();
     fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
     // This page's favorites never group by folder, so no layout switch.
-    expect(screen.queryByRole("radiogroup", { name: "Favorites layout" })).toBeNull();
-    fireEvent.change(quickBox(), { target: { value: "torii" } });
+    expect((await viewOptionsOffered()).switches).toEqual(["Show", "Tile size"]);
+    await filterByName("torii");
     expect(await screen.findByText("Nothing matches")).toBeTruthy();
-    fireEvent.change(quickBox(), { target: { value: "ramen" } });
+    await filterByName("ramen");
     expect(await screen.findByRole("button", { name: "ramen.jpg" })).toBeTruthy();
+  });
+
+  it("has Feed, and offers its kinds, tile size, sort, name box and filters", async () => {
+    renderAt("/observatory?root=1");
+    await loaded();
+    expect(screen.getByRole("button", { name: "Feed" })).toBeTruthy();
+    expect(await viewOptionsOffered()).toEqual({
+      switches: ["Show", "Tile size"],
+      sort: true,
+      name: true,
+      filters: true,
+    });
+  });
+
+  it("keeps View & Filter open while another kind loads", async () => {
+    renderAt("/observatory?root=1");
+    await loaded();
+    vi.spyOn(observatoryApi, "allFiles").mockImplementation(
+      () => new Promise<ObsAllEntry[]>(() => {}),
+    );
+    const sheet = await openViewOptions();
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Videos" }));
+    await waitFor(() => expect(observatoryApi.allFiles).toHaveBeenCalled());
+    expect(screen.getByRole("dialog", { name: "View & Filter" })).toBe(sheet);
+    expect(within(sheet).getByRole("combobox", { name: "Sort" })).toBeTruthy();
+    closeViewOptions();
+    expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View & Filter, 1 active" })).toBeTruthy();
   });
 
   it("opens the viewer without leaving the page", async () => {
     renderAt("/observatory?root=1");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Filter by file name" }), {
-      target: { value: "torii" },
-    });
+    await loaded();
+    await filterByName("torii");
     fireEvent.click(await screen.findByRole("button", { name: "torii gate.jpg" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     const loc = screen.getByTestId("loc").textContent;
@@ -149,7 +183,7 @@ describe("Library landing", () => {
     vi.spyOn(observatoryApi, "allFiles").mockResolvedValue([]);
     renderAt("/observatory?root=1");
     fireEvent.click(await screen.findByRole("radio", { name: "Favorites" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Videos" }));
+    await chooseInViewOptions("Show", "Videos");
     expect(await screen.findByText("No favorites here yet")).toBeTruthy();
     expect(screen.queryByText("Nothing matches")).toBeNull();
   });

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import DATA_DIR, get_db
 from app.models.settings import get_setting, set_setting
 from app.queue import update_max_concurrent
-from app.services import gpu_accel, translate_packs
+from app.services import gpu_accel, playback_copy, translate_packs
 from app.services.downloader import set_max_concurrent as set_max_concurrent_downloads
 from app.services.gpu_pool import detect_gpus
 from app.services.image_analyzer import release_sessions
@@ -295,3 +295,4 @@ def purge_library_data(db: Session = Depends(get_db)):
     db.query(Library).delete(synchronize_session=False)
 
     db.commit()
+    playback_copy.clear()

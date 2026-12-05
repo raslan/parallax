@@ -78,7 +78,8 @@ export default [
     settleMs: 2500,
     crop: { rect: { x: 240, y: 420, width: 1184, height: 480 } },
     steps: async (page, { sleep, focus }) => {
-      const chip = page.getByRole("button", { name: /Holiday 2023/ });
+      // The chip comes before the grid, whose tick boxes carry the same name.
+      const chip = page.getByRole("button", { name: /Holiday 2023/ }).first();
       await sleep(700);
       await focus(chip, { pad: { x: 320, y: 40 } });
       await sleep(900);

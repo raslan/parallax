@@ -36,8 +36,9 @@ export function RepeatButton({ view }: { view: PlayerView }) {
   );
 }
 
-/** Volume, 0 to 100. */
+/** Volume, 0 to 100. Nothing where the platform ignores it. */
 export function VolumeSlider({ view, className }: { view: PlayerView; className?: string }) {
+  if (!view.volumeSettable) return null;
   const Icon = view.volume === 0 ? VolumeX : Volume2;
   return (
     <div className={cn("flex items-center gap-2 text-muted-foreground", className)}>

@@ -21,15 +21,24 @@ Backups come from:
 
 ## Restoring
 
-The restore button on a row puts the original back where it was. If a compressed or fixed version is sitting there, it is replaced by the original. For a file removed with Cleanup or Duplicates, the file simply comes back. **Restore all** does this for a whole library after asking you to confirm.
+The restore button on a row puts the original back where it was, after asking you to confirm. **Restore all** does this for a whole library. For a file removed with Cleanup or Duplicates, the file simply comes back.
+
+Restore is careful not to lose anything:
+
+- If the compressed or fixed version has **exactly the same name** as the original, and this is the only backup of that file, the original takes its place.
+- If the current version has a **different name or file type** (for example you compressed a `.flac` to Opus), it is moved into `_originals` instead of being deleted. Delete it there when you are sure you do not need it.
+- If a file has **several backups**, the current version is also moved into `_originals`. **Restore all** brings back the oldest one, which is your true original, and leaves the others listed.
+- If Parallax cannot tell which file a backup belongs to, it changes nothing and says why.
+
+If anything cannot be restored or deleted, a message names it and the reason.
 
 ## Deleting
 
-When you are happy with the results, delete the backups to free up the space. The delete button on a row removes that one, and **Delete all** removes every backup in the library after a confirmation. This is permanent.
+When you are happy with the results, delete the backups to free up the space. The delete button on a row removes that one, and **Delete all** removes every backup in the library. Both ask you to confirm first, because this is permanent.
 
 ## Quarantined images
 
-Images do not use `_originals`. When you set a picture aside from [Content Review](/docs/features/content-review), [Duplicates](/docs/features/duplicates) or the Images page, it goes to a `_quarantine` folder instead, and it shows up on **Images → Quarantine**.
+Images do not use `_originals`. When you set a picture aside from [Content Review](/docs/features/content-review), [Duplicates](/docs/features/duplicates) or the Images page, Parallax asks you to confirm, then moves it to a `_quarantine` folder instead, and it shows up on **Images → Quarantine**.
 
 <Shot id="features/originals/quarantined" />
 
@@ -43,7 +52,7 @@ An iPhone Live Photo is a picture with a short video clip saved right beside it.
 
 The clip stays with its picture:
 
-- **Quarantine** moves the clip into the `_quarantine` folder together with the picture. If any picture you chose has a clip, a prompt says how many clips go along before anything moves.
+- **Quarantine** moves the clip into the `_quarantine` folder together with the picture. If any picture you chose has a clip, the confirmation says how many clips go along.
 - **Restore** and **Restore all** put both back.
 - **Delete** and **Delete all** remove both for good. The confirmation tells you how many clips go along with the pictures.
 

@@ -161,11 +161,11 @@ def test_second_move_failure_rolls_back_first(tmp_path, monkeypatch):
     real = sp.move_to_originals
     calls = {"n": 0}
 
-    def flaky(path, file_id):
+    def flaky(path, filename, file_id):
         calls["n"] += 1
         if calls["n"] == 2:
             raise OSError("disk full")
-        return real(path, file_id)
+        return real(path, filename, file_id)
 
     monkeypatch.setattr(sp, "move_to_originals", flaky)
     with pytest.raises(RuntimeError):
@@ -314,11 +314,11 @@ def test_failed_rollback_names_the_files_left_in_originals(tmp_path, monkeypatch
     real_move = sp.shutil.move
     calls = {"n": 0}
 
-    def flaky(path, file_id):
+    def flaky(path, filename, file_id):
         calls["n"] += 1
         if calls["n"] == 2:
             raise OSError("disk full")
-        return real_originals(path, file_id)
+        return real_originals(path, filename, file_id)
 
     def move(src, dst):
         if str(src).endswith("_originals/a.mp4"):

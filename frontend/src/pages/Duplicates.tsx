@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Loader2, ShieldCheck, Trash2, Play } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
-import { RowContextMenu } from "@/components/RowMenu";
+import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
 import { buildRowActions } from "@/lib/rowActions";
 import { QueryError } from "@/components/QueryError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,11 +38,12 @@ import {
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { WorkingState } from "@/components/WorkingState";
 import { useClusterDuplicates } from "@/hooks/useClusterDuplicates";
 import { useConfirm } from "@/hooks/useConfirm";
 import { PageTitle } from "@/components/PageTitle";
+import { TapHint } from "@/components/TapHint";
 
 // Stable reference so `files` doesn't get a fresh `[]` identity every render
 // while the query has no data yet (e.g. still loading, or erroring with no
@@ -78,19 +79,27 @@ function FileCard({
             imgClassName="w-full h-full object-cover"
             iconClassName="h-6 w-6 text-muted-foreground"
           />
+          {/* Without hover the glyph stays, on its own disc so the picture is not dimmed. */}
           <button
             onClick={onPlay}
             title="Play video"
-            className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity"
+            className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity touch:bg-transparent touch:opacity-100"
           >
-            <Play className="h-6 w-6 text-white fill-white" />
+            <span className="touch:rounded-full touch:bg-black/60 touch:p-2.5">
+              <Play className="h-6 w-6 text-white fill-white" />
+            </span>
           </button>
+          {/* A long press opens no context menu on an iPhone, so touch gets the actions' button. */}
+          <div className="absolute bottom-3 left-3 hidden touch:block">
+            <RowMoreMenu actions={actions} className="bg-black/60 text-white hover:bg-black/80" />
+          </div>
           <div
             onClick={(e) => {
               e.stopPropagation();
               onToggle();
             }}
-            className={`absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer transition-colors z-10 ${
+            // Further in on touch, so the clipped edge does not cut the hit area.
+            className={`touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer transition-colors z-10 ${
               isChecked
                 ? "bg-destructive border-destructive"
                 : "bg-background/80 border-muted-foreground hover:border-foreground"
@@ -104,12 +113,17 @@ function FileCard({
             </div>
           )}
         </div>
-        <p className="text-xs font-medium truncate" title={file.filename}>
-          {file.filename}
-        </p>
-        <p className="text-xs text-muted-foreground truncate" title={file.path}>
-          {file.path}
-        </p>
+        {/* Which copy goes is decided by these, and a phone has no tooltip: shown whole there. */}
+        <TapHint content={file.filename}>
+          <p className="text-xs font-medium wrap-anywhere md:truncate" title={file.filename}>
+            {file.filename}
+          </p>
+        </TapHint>
+        <TapHint content={file.path}>
+          <p className="text-xs text-muted-foreground wrap-anywhere md:truncate" title={file.path}>
+            {file.path}
+          </p>
+        </TapHint>
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
           <span className="font-mono">{formatSize(file.size)}</span>
           {file.duration != null && (
@@ -143,7 +157,7 @@ function GroupCard({
   const checkedCount = group.files.filter((f) => deleteIds.has(f.id)).length;
   return (
     <Card>
-      <CardHeader className="pb-2">
+      <CardHeader className="pb-2 max-sm:px-3">
         <CardTitle className="text-sm text-muted-foreground font-normal">
           {group.files.length} copies · {formatSize(group.files[0]!.size)}
           {checkedCount > 0 && (
@@ -151,7 +165,7 @@ function GroupCard({
           )}
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="max-sm:px-3">
         {/* No independent scroll region here on purpose — a nested overflow:auto
             container (even unbounded) can end up with a sub-pixel sliver of real
             overflow, which steals the first tick of a scroll gesture from the
@@ -360,8 +374,9 @@ export function Duplicates() {
   );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
-      <div className="flex items-start justify-between gap-4 shrink-0">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
+      {/* On a phone the button takes its own line, so the text keeps the width. */}
+      <div className="flex items-start justify-between gap-4 shrink-0 max-sm:flex-wrap">
         <div>
           <PageTitle>Duplicates</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
@@ -369,7 +384,7 @@ export function Duplicates() {
             visual/audio/byte-hash signals those criteria need.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:*:flex-1 pointer-coarse:*:h-11">
           <Button onClick={handleExtract} disabled={extracting || !selectedId}>
             {extracting ? (
               <>
@@ -412,21 +427,29 @@ export function Duplicates() {
       )}
 
       {showStaleBanner && groups.length > 0 && (
-        <div className="shrink-0 flex items-center justify-between rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
+        <div className="shrink-0 flex items-center justify-between gap-x-3 gap-y-2 max-sm:flex-wrap rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
           <span className="text-amber-400">
             {resultsStale || criteriaOutgrewExtraction
               ? `Results may be incomplete — ${resultsStale ? "files changed" : "criteria now reach further than the last extract"}.`
               : "Shared audio was measured with different Sounds alike / Shared for at least settings than the ones set now."}
           </span>
-          <Button size="sm" variant="outline" onClick={handleExtract} disabled={extracting}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleExtract}
+            disabled={extracting}
+            className="ml-auto shrink-0 pointer-coarse:h-11"
+          >
             Extract
           </Button>
         </div>
       )}
 
       {groups.length > 0 && (
-        <div className="shrink-0 flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3">
-          <p className="text-sm">
+        // On a phone the counts take the card's width and the button sits under them, at its own
+        // size on the right.
+        <div className="shrink-0 flex items-center justify-between gap-3 max-sm:flex-wrap rounded-lg border border-border bg-card px-4 py-3">
+          <p className="text-sm max-sm:w-full">
             <span className="font-semibold tabular-nums font-mono">{groups.length}</span> duplicate
             group{groups.length !== 1 ? "s" : ""} found
             {clustering && (
@@ -447,6 +470,7 @@ export function Duplicates() {
             size="sm"
             onClick={handleDelete}
             disabled={deleting || deleteIds.size === 0}
+            className="ml-auto shrink-0 pointer-coarse:h-11"
           >
             {deleting ? (
               <>
@@ -481,21 +505,23 @@ export function Duplicates() {
 
         {groups.length > 0 && (
           <div className="flex-1 min-h-0">
-            <VirtualizedGrid
+            <PageGrid
               mode="list"
               dynamicHeight
               items={groups}
               getKey={(group) => group.keep_id}
               itemHeight={220}
-              gap={16}
               resetKey={`${selectedId}-${groups.length}`}
+              // A list adds no gap between its rows, so each card brings its own.
               renderItem={(group) => (
-                <GroupCard
-                  group={group}
-                  deleteIds={deleteIds}
-                  onToggle={toggleDelete}
-                  onPlay={setPlayingFile}
-                />
+                <div className="pb-4">
+                  <GroupCard
+                    group={group}
+                    deleteIds={deleteIds}
+                    onToggle={toggleDelete}
+                    onPlay={setPlayingFile}
+                  />
+                </div>
               )}
             />
           </div>

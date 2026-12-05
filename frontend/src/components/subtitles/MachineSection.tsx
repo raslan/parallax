@@ -26,7 +26,7 @@ function Reason({ text }: { text: string }) {
   return (
     <Link
       to={SETTINGS_LINK}
-      className="text-3xs text-muted-foreground underline hover:text-foreground"
+      className="text-3xs text-muted-foreground underline hover:text-foreground pointer-coarse:py-2"
     >
       {text}
     </Link>
@@ -107,7 +107,7 @@ export function MachineSection({
       </div>
 
       {onKeepExistingChange ? (
-        <label className="flex items-center gap-1.5 text-xs">
+        <label className="flex items-center gap-1.5 text-xs max-sm:flex-wrap pointer-coarse:min-h-11">
           <Checkbox
             checked={keepExisting}
             onCheckedChange={(v) => onKeepExistingChange(v === true)}
@@ -185,6 +185,7 @@ export function MachineSection({
           <Button
             size="sm"
             variant="outline"
+            className="pointer-coarse:h-11"
             disabled={
               !!translateBlocked || !language || translating || (choosing && source === null)
             }
@@ -239,6 +240,7 @@ export function MachineSection({
           <Button
             size="sm"
             variant="outline"
+            className="pointer-coarse:h-11"
             disabled={!!blocked.generate || generating || files.length === 0}
             onClick={() =>
               onGenerate({

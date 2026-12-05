@@ -1,15 +1,18 @@
 import { useLocation } from "react-router";
+import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
+import { BOTTOM_TAB } from "./bottom-tab";
+import { CrossOverTab } from "./CrossOverTab";
 import { SECTIONS, routeToTab, type SectionId } from "./nav-config";
 import { cn } from "@/lib/utils";
 
-/** @public — mobile-only fixed section bar; every tap opens the section Sheet. */
+/** @public — mobile-only fixed bar: each section tap opens its Sheet; the last item crosses to Observatory. */
 export function BottomBar({ onOpenSection }: { onOpenSection: (id: SectionId) => void }) {
   const { pathname } = useLocation();
   const active = routeToTab(pathname);
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex h-14 items-stretch border-t bg-[hsl(var(--sidebar))] border-[hsl(var(--sidebar-border))] pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-(--bottom-nav-h) items-stretch border-t bg-[hsl(var(--sidebar))] border-[hsl(var(--sidebar-border))] px-safe-0 pb-safe-0 md:hidden"
       aria-label="Sections"
     >
       {SECTIONS.map((s) => (
@@ -20,7 +23,7 @@ export function BottomBar({ onOpenSection }: { onOpenSection: (id: SectionId) =>
           data-active={String(active === s.id)}
           onClick={() => onOpenSection(s.id)}
           className={cn(
-            "flex flex-1 flex-col items-center justify-center gap-0.5 text-3xs font-medium transition-colors min-h-11",
+            BOTTOM_TAB,
             active === s.id ? "text-primary" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -28,6 +31,11 @@ export function BottomBar({ onOpenSection }: { onOpenSection: (id: SectionId) =>
           {s.label}
         </button>
       ))}
+      <CrossOverTab
+        to="/observatory"
+        label="Observatory"
+        mark={<ObservatoryMark size={24} animate />}
+      />
     </nav>
   );
 }

@@ -16,6 +16,7 @@ import type {
   ObsSortDir,
 } from "@/types/observatory";
 import type { StreamPrepareStatus } from "@/types/stream";
+import { playsHev1 } from "@/lib/videoSupport";
 import { BASE, rawReq, req } from "./client";
 
 type Param = string | number | boolean | undefined;
@@ -121,11 +122,13 @@ export const observatoryApi = {
   streamPrepare: (relPath: string, rootId: number) =>
     req<StreamPrepareStatus>("/observatory/stream/prepare", {
       method: "POST",
-      body: JSON.stringify({ path: relPath, root: rootId }),
+      body: JSON.stringify({ path: relPath, root: rootId, playsHev1: playsHev1() }),
     }),
   /** Poll the prep started by `streamPrepare`. Stable, module-level. */
   streamStatus: (relPath: string, rootId: number) =>
-    req<StreamPrepareStatus>(route("stream/prepare-status", { path: relPath, root: rootId })),
+    req<StreamPrepareStatus>(
+      route("stream/prepare-status", { path: relPath, root: rootId, playsHev1: playsHev1() }),
+    ),
   /**
    * 1024 amplitude buckets (0-255) of an audio file. Throws `PeaksPending` on a 202 (the query
    * retries). A file that cannot be decoded answers flat zeros (`X-Peaks-Failed`), which the
@@ -140,5 +143,14 @@ export const observatoryApi = {
     const bytes = Array.from(new Uint8Array(await res.arrayBuffer()));
     if (res.headers.get("X-Peaks-Failed") === "1") return new Array<number>(PEAK_BUCKETS).fill(0);
     return bytes;
+  },
+  /**
+   * Asks for one byte of a file. Whatever copy the server has to make before it can be played
+   * is then made, so a queued recording starts at once.
+   */
+  prepareFile: async (relPath: string, rootId: number): Promise<void> => {
+    await rawReq(route("file", { path: relPath, root: rootId }), {
+      headers: { Range: "bytes=0-0" },
+    });
   },
 };

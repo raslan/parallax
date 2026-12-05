@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, ArrowLeft, Folder, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TapHint } from "@/components/TapHint";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 
@@ -55,22 +56,25 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
           type="button"
           variant="ghost"
           size="icon"
-          className="h-7 w-7 shrink-0"
+          className="touch-target h-7 w-7 shrink-0"
           disabled={!parent || loading}
           onClick={() => parent && browse(parent)}
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <span
-          className="text-sm font-mono text-muted-foreground truncate flex-1"
-          title={currentPath}
-        >
-          {currentPath}
-        </span>
+        <TapHint content={currentPath}>
+          <span
+            className="text-sm font-mono text-muted-foreground truncate flex-1"
+            title={currentPath}
+          >
+            {currentPath}
+          </span>
+        </TapHint>
       </div>
 
       <div className="border border-border rounded-md overflow-hidden">
-        <div className="max-h-48 overflow-y-auto">
+        {/* Off desktop the list takes what the screen has left after the rest of its dialog. */}
+        <div className="max-h-48 overflow-y-auto max-md:max-h-[max(12rem,calc(var(--dialog-max-h)-20rem))]">
           {loading && (
             <div className="flex justify-center py-6">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -86,10 +90,12 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
                 key={d}
                 type="button"
                 onClick={() => browse(`${currentPath}/${d}`)}
-                className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors text-left"
+                className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors text-left pointer-coarse:min-h-11"
               >
                 <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate">{d}</span>
+                <span className="min-w-0 truncate" title={d}>
+                  {d}
+                </span>
                 <ChevronRight className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
               </button>
             ))}
@@ -107,7 +113,7 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
               handleManualGo();
             }
           }}
-          className="text-sm font-mono"
+          className="text-sm font-mono pointer-coarse:h-11"
         />
         <Button
           type="button"
@@ -115,20 +121,27 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
           size="sm"
           onClick={handleManualGo}
           disabled={!manualPath.trim() || loading}
+          className="pointer-coarse:h-11"
         >
           Go
         </Button>
       </div>
 
       <div className="flex justify-end gap-2 pt-1">
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onClose}
+          className="pointer-coarse:h-11"
+        >
           Cancel
         </Button>
         <Button
           type="button"
           size="sm"
           onClick={() => onSelect(currentPath)}
-          className="max-w-[50%] min-w-0"
+          className="max-w-[50%] min-w-0 pointer-coarse:h-11"
         >
           <span className="truncate min-w-0">Select "{currentPath.split("/").pop() || "/"}"</span>
         </Button>

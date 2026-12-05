@@ -149,20 +149,38 @@ describe("MergeSheet", () => {
   });
 });
 
-describe("MergeSheet order buttons", () => {
-  it("offers the three dates for what they mean, and no bare Date", () => {
-    render(<MergeSheet {...base} preflight={pre({})} />);
-    for (const name of ["Content date", "Added to library", "Date modified"]) {
-      expect(screen.getByRole("radio", { name })).toBeTruthy();
-    }
-    expect(screen.queryByRole("radio", { name: "Date" })).toBeNull();
+// The same at every size: the 480px side panel has no room for a row of five either.
+describe("MergeSheet order", () => {
+  // Radix Select scrolls its open list to the pick, which jsdom lacks.
+  Element.prototype.scrollIntoView = () => {};
+  const openSort = () =>
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort order" }), { key: "ArrowDown" });
+
+  it("holds every sort choice in a dropdown, with Reverse beside it", () => {
+    const onReverse = vi.fn();
+    render(<MergeSheet {...base} onReverse={onReverse} preflight={pre({})} />);
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+    expect(onReverse).toHaveBeenCalledOnce();
+    openSort();
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Name",
+      "Duration",
+      "Content date",
+      "Added to library",
+      "Date modified",
+    ]);
   });
 
-  it("reports each date as the order picked", () => {
+  it("reports the order picked and shows the one in force", () => {
     const onSort = vi.fn();
-    render(<MergeSheet {...base} onSort={onSort} preflight={pre({})} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Added to library" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Date modified" }));
-    expect(onSort.mock.calls.map((c) => c[0])).toEqual(["added", "modified"]);
+    const { rerender } = render(<MergeSheet {...base} onSort={onSort} preflight={pre({})} />);
+    openSort();
+    fireEvent.click(screen.getByRole("option", { name: "Added to library" }));
+    expect(onSort).toHaveBeenCalledWith("added");
+    rerender(<MergeSheet {...base} sortMode="added" preflight={pre({})} />);
+    expect(screen.getByRole("combobox", { name: "Sort order" }).textContent).toBe(
+      "Added to library",
+    );
   });
 });

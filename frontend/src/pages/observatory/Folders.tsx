@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { ArrowLeft, FolderOpen } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ObButton } from "@/components/observatory/ObButton";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
-import { ScanBar } from "@/components/observatory/ScanBar";
+import { ScanStatus } from "@/components/observatory/ScanStatus";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { AliasEditor } from "@/components/observatory/AliasEditor";
@@ -10,12 +10,11 @@ import { CoverPicker } from "@/components/observatory/CoverPicker";
 import { EntryTile } from "@/components/observatory/EntryTile";
 import { FavoriteFolderTile } from "@/components/observatory/FavoriteFolderTile";
 import { libraryFields } from "@/lib/observatoryFields";
-import { FilterSheet } from "@/components/observatory/FilterSheet";
 import { FolderCard } from "@/components/observatory/FolderCard";
 import { FolderHero } from "@/components/observatory/FolderHero";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
 import { useGridSize } from "@/hooks/observatory/useGridSize";
-import { GRID_SIZES } from "@/lib/observatoryGrid";
+import { folderColumns, GRID_SIZES } from "@/lib/observatoryGrid";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
@@ -28,7 +27,6 @@ import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { useLibraryView } from "@/hooks/observatory/useLibraryView";
 import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
 import { useViewer } from "@/hooks/observatory/useViewer";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { entryAspect } from "@/lib/observatoryMedia";
 import type { ObsEntry } from "@/types/observatory";
@@ -51,11 +49,9 @@ const toRows = (list: ObsEntry[]) =>
 export function Folders() {
   const v = useLibraryView();
   const topRef = usePageScrollTop(v.path);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const desktop = useMediaQuery("(min-width: 768px)");
   const [aliasOpen, setAliasOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
-  const { rootId, isLoading, error, refetch } = useCurrentRoot();
+  const { root, rootId, isLoading, error, refetch } = useCurrentRoot();
   const { folder } = v;
   const setFavorite = useSetFavorite();
   const setAlias = useFolderAlias();
@@ -104,7 +100,6 @@ export function Folders() {
 
   const [gridSize, setGridSize] = useGridSize();
   const grid = GRID_SIZES[gridSize];
-  const folderColumns = `repeat(auto-fill, minmax(min(${grid.cardWidth}px, 100%), 1fr))`;
 
   if (isLoading) return <LoadingState />;
   if (error) {
@@ -140,7 +135,7 @@ export function Folders() {
 
   return (
     <div ref={topRef} className={SHELL}>
-      <ScanBar />
+      {root && <ScanStatus root={root} />}
       <FolderHero
         folder={open}
         rootId={rootId}
@@ -172,6 +167,7 @@ export function Folders() {
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}
+        feed
         favoritesLayout={v.favoritesLayout}
         onFavoritesLayout={v.setFavoritesLayout}
         kind={v.kind}
@@ -182,8 +178,6 @@ export function Folders() {
         onSort={v.setSort}
         sortDir={v.sortDir}
         onSortDir={v.toggleSortDir}
-        filterCount={v.builder.clauses.length}
-        onOpenFilters={() => setFiltersOpen(true)}
         gridSize={gridSize}
         onGridSize={setGridSize}
         showSort={
@@ -191,24 +185,14 @@ export function Folders() {
             ? all.some((e) => e.kind !== "audio")
             : (v.favorites.data?.length ?? 0) > 0
         }
-      />
-      <FilterSheet
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        phone={!desktop}
         registry={libraryFields}
-        clauses={v.builder.clauses}
-        fieldsByKey={v.builder.fieldsByKey}
-        onAdd={v.builder.addClause}
-        onRemove={v.builder.removeClause}
-        onUpdate={v.builder.updateClause}
-        onClear={() => v.builder.clauses.forEach((c) => v.builder.removeClause(c.id))}
+        builder={v.builder}
       />
 
       {v.browse === "browse" ? (
         <>
           {subfolders.length > 0 && (
-            <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns }}>
+            <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns(gridSize) }}>
               {subfolders.map((f, i) => (
                 <FolderCard
                   key={f.relPath}
@@ -291,21 +275,21 @@ export function Folders() {
       ) : v.openFavoriteGroup ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
+            <ObButton variant="ghost" size="sm" onClick={() => v.setFavoritesIn(null)}>
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
               All favorite folders
-            </Button>
+            </ObButton>
             <h2 className="min-w-0 truncate text-sm font-medium">
               {folderLabel(v.openFavoriteGroup.relPath, favoriteFolders)}
             </h2>
-            <Button
+            <ObButton
               variant="outline"
               size="sm"
               onClick={() => goToFolder(v.openFavoriteGroup!.relPath)}
             >
               <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
               Open folder
-            </Button>
+            </ObButton>
           </div>
           <JustifiedRows
             items={toRows(v.openFavoriteGroup.entries)}
@@ -324,7 +308,7 @@ export function Folders() {
           />
         </>
       ) : (
-        <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns }}>
+        <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns(gridSize) }}>
           {v.favoriteGroups.map((g, i) => {
             const known = favoriteFolders.get(g.relPath);
             return (

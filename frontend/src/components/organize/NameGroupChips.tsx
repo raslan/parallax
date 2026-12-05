@@ -32,7 +32,7 @@ function Chip({
           <button
             type="button"
             onClick={() => onPick(group.text)}
-            className="flex min-w-0 items-center gap-1.5 px-2 py-1 transition-colors duration-100 hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-hidden"
+            className="flex min-w-0 items-center gap-1.5 px-2 py-1 transition-colors duration-100 hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-hidden pointer-coarse:min-h-11"
           >
             <span className="truncate">{group.text}</span>
             <span className="text-muted-foreground">·</span>
@@ -48,7 +48,7 @@ function Chip({
               aria-expanded={open}
               aria-label={`${open ? "Collapse" : "Expand"} ${group.text}`}
               onClick={() => setOpen((o) => !o)}
-              className="flex items-center border-l px-1 text-muted-foreground transition-colors duration-100 hover:bg-accent/50 hover:text-foreground focus-visible:outline-hidden"
+              className="flex items-center border-l px-1 text-muted-foreground transition-colors duration-100 hover:bg-accent/50 hover:text-foreground focus-visible:outline-hidden pointer-coarse:min-w-11 pointer-coarse:justify-center"
             >
               <ChevronRight
                 className={cn(
@@ -149,7 +149,7 @@ export function NameGroupChips({
               <button
                 type="button"
                 onClick={() => setAll((a) => !a)}
-                className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
+                className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground pointer-coarse:min-h-11"
               >
                 {all ? "Show fewer" : `Show ${shown.length - INITIAL_ROOTS} more`}
               </button>

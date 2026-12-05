@@ -20,6 +20,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { MatchRow } from "@/components/subtitles/MatchRow";
 import { RunOptionsControls } from "@/components/subtitles/RunOptionsControls";
 import { languageName } from "@/lib/subtitle-langs";
+import { MATCH_GRID, matchColumns } from "@/lib/matchGrid";
 import {
   LEFT_REASON_TEXT,
   defaultRunOptions,
@@ -241,7 +242,8 @@ export function MatchesView({
   const checking = running && !searching && !checksSkipped && checks.done < checks.total;
 
   return (
-    <div className="space-y-4 pb-24">
+    // On a phone the download dock stacks, so the page leaves it more room.
+    <div className="space-y-4 pb-24 max-sm:pb-44">
       {leftOver.total > 0 && (
         <section
           aria-label="Left for you"
@@ -260,7 +262,7 @@ export function MatchesView({
           <Button
             size="sm"
             variant="outline"
-            className="h-7"
+            className="h-7 pointer-coarse:h-11"
             onClick={() => setReviewing((v) => !v)}
           >
             {reviewing ? "Show all rows" : "Review"}
@@ -274,6 +276,7 @@ export function MatchesView({
           variant="outline"
           onClick={() => onApproveAllClean(unconfirmed)}
           disabled={clean === 0}
+          className="pointer-coarse:h-11"
         >
           Approve all clean rows ({clean})
         </Button>
@@ -310,7 +313,7 @@ export function MatchesView({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7"
+              className="h-7 pointer-coarse:h-11"
               onClick={onCancel}
               disabled={cancelling}
               aria-label="Cancel search"
@@ -371,144 +374,158 @@ export function MatchesView({
         </div>
       )}
 
-      <div className="flex gap-6">
-        {titles.length > 1 && (
-          <nav aria-label="Titles" className="hidden w-52 shrink-0 space-y-0.5 md:block">
-            {titles.map((t) => {
-              const s = unconfirmed.has(t.key)
-                ? { text: "identity not confirmed", tone: "bg-amber-500" }
-                : railStatus(counts(byTitle.get(t.key) ?? []));
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  aria-current={t.key === active?.key ? "page" : undefined}
-                  onClick={() => setPicked(t.key)}
-                  className={cn(
-                    "flex w-full flex-col rounded-md px-2 py-1.5 text-left text-sm transition-colors",
-                    t.key === active?.key
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
-                  )}
-                >
-                  <span className="truncate">{t.name}</span>
-                  <span className="flex items-center gap-1.5 text-3xs text-muted-foreground">
-                    <span className={cn("h-1.5 w-1.5 rounded-full", s.tone)} />
-                    {s.text}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
-
-        <div className="min-w-0 flex-1 space-y-3">
+      {/* The rail stands only where the width left beside it still reads; the download dock
+          stays outside this container, which would otherwise hold it. */}
+      <div className="@container">
+        <div className="flex gap-6">
           {titles.length > 1 && (
-            <Select value={active?.key ?? ""} onValueChange={setPicked}>
-              <SelectTrigger aria-label="Title" className="h-8 text-sm md:hidden">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {titles.map((t) => (
-                  <SelectItem key={t.key} value={t.key}>
-                    {t.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {active && (
-            <div>
-              <h2 className="truncate text-lg font-semibold tracking-tight">{active.name}</h2>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {countLine(counts(activeRows))}
-              </p>
-            </div>
-          )}
-
-          {active && unconfirmed.has(active.key) && (
-            <div
-              role="note"
-              className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500"
-            >
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span className="min-w-0 flex-1">
-                Identity not confirmed. Pick which show or film this is before trusting these
-                matches.
-              </span>
-              {onPickTitle && (
-                <Button size="sm" variant="outline" className="h-7" onClick={onPickTitle}>
-                  Pick which one…
-                </Button>
-              )}
-            </div>
-          )}
-
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <div className="min-w-[32rem]">
-              <div
-                className="grid gap-3 bg-muted/30 px-3 py-1.5 text-3xs font-medium uppercase tracking-widest text-muted-foreground"
-                style={{ gridTemplateColumns: `5.5rem repeat(${wanted.length}, minmax(0, 1fr))` }}
-              >
-                <span>Episode</span>
-                {wanted.map((l) => (
-                  <span key={l}>{languageName(l)}</span>
-                ))}
-              </div>
-              {seasons.map((s) => {
-                const open = quiet(s) === flipped.has(s.key);
-                const toggle = () =>
-                  setFlipped((f) => {
-                    const next = new Set(f);
-                    if (next.has(s.key)) next.delete(s.key);
-                    else next.add(s.key);
-                    return next;
-                  });
+            <nav aria-label="Titles" className="hidden w-52 shrink-0 space-y-0.5 md:@2xl:block">
+              {titles.map((t) => {
+                const s = unconfirmed.has(t.key)
+                  ? { text: "identity not confirmed", tone: "bg-amber-500" }
+                  : railStatus(counts(byTitle.get(t.key) ?? []));
                 return (
-                  <div key={s.key}>
-                    {seasons.length > 1 || quiet(s) ? (
-                      <button
-                        type="button"
-                        onClick={toggle}
-                        aria-expanded={open}
-                        className="grid w-full items-start gap-3 border-t border-border/60 px-3 py-2 text-left text-xs hover:bg-muted/20"
-                        style={{
-                          gridTemplateColumns: `5.5rem repeat(${wanted.length}, minmax(0, 1fr))`,
-                        }}
-                      >
-                        <span className="flex items-center gap-1 font-medium">
-                          {open ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          )}
-                          {s.label}
-                        </span>
-                        {wanted.map((l) => (
-                          <span key={l} className="text-muted-foreground">
-                            {open
-                              ? `${s.videos.length} ${s.videos.length === 1 ? "file" : "files"}`
-                              : seasonSummary(s, l)}
-                          </span>
-                        ))}
-                      </button>
-                    ) : null}
-                    {open &&
-                      s.videos.map((v) => (
-                        <MatchRow
-                          key={v.video}
-                          cells={v.cells}
-                          wanted={wanted}
-                          keepExisting={options.keepExisting}
-                          checksSkipped={checksSkipped}
-                          onToggleUse={onToggleUse}
-                          onFindAnother={onFindAnother}
-                          onCompare={onCompare}
-                        />
-                      ))}
-                  </div>
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-current={t.key === active?.key ? "page" : undefined}
+                    onClick={() => setPicked(t.key)}
+                    className={cn(
+                      "flex w-full flex-col rounded-md px-2 py-1.5 text-left text-sm transition-colors pointer-coarse:min-h-11",
+                      t.key === active?.key
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                    )}
+                  >
+                    <span className="truncate">{t.name}</span>
+                    <span className="flex items-center gap-1.5 text-3xs text-muted-foreground">
+                      <span className={cn("h-1.5 w-1.5 rounded-full", s.tone)} />
+                      {s.text}
+                    </span>
+                  </button>
                 );
               })}
+            </nav>
+          )}
+
+          <div className="min-w-0 flex-1 space-y-3">
+            {titles.length > 1 && (
+              <Select value={active?.key ?? ""} onValueChange={setPicked}>
+                <SelectTrigger aria-label="Title" className="h-8 text-sm md:@2xl:hidden">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {titles.map((t) => (
+                    <SelectItem key={t.key} value={t.key}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {active && (
+              <div>
+                <h2 className="truncate text-lg font-semibold tracking-tight">{active.name}</h2>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {countLine(counts(activeRows))}
+                </p>
+              </div>
+            )}
+
+            {active && unconfirmed.has(active.key) && (
+              <div
+                role="note"
+                className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500"
+              >
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  Identity not confirmed. Pick which show or film this is before trusting these
+                  matches.
+                </span>
+                {onPickTitle && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 pointer-coarse:h-11"
+                    onClick={onPickTitle}
+                  >
+                    Pick which one…
+                  </Button>
+                )}
+              </div>
+            )}
+
+            <div className="@container/matches overflow-x-auto rounded-lg border border-border">
+              <div>
+                <div
+                  className={cn(
+                    MATCH_GRID,
+                    "gap-3 bg-muted/30 px-3 py-1.5 text-3xs font-medium uppercase tracking-widest text-muted-foreground @max-2xl/matches:hidden",
+                  )}
+                  style={matchColumns(wanted.length)}
+                >
+                  <span>Episode</span>
+                  {wanted.map((l) => (
+                    <span key={l}>{languageName(l)}</span>
+                  ))}
+                </div>
+                {seasons.map((s) => {
+                  const open = quiet(s) === flipped.has(s.key);
+                  const toggle = () =>
+                    setFlipped((f) => {
+                      const next = new Set(f);
+                      if (next.has(s.key)) next.delete(s.key);
+                      else next.add(s.key);
+                      return next;
+                    });
+                  return (
+                    <div key={s.key}>
+                      {seasons.length > 1 || quiet(s) ? (
+                        <button
+                          type="button"
+                          onClick={toggle}
+                          aria-expanded={open}
+                          className={cn(
+                            MATCH_GRID,
+                            "w-full items-start gap-3 border-t border-border/60 px-3 py-2 text-left text-xs hover:bg-muted/20 @max-2xl/matches:gap-1 pointer-coarse:min-h-11",
+                          )}
+                          style={matchColumns(wanted.length)}
+                        >
+                          <span className="flex items-center gap-1 font-medium">
+                            {open ? (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            )}
+                            {s.label}
+                          </span>
+                          {wanted.map((l) => (
+                            <span key={l} className="text-muted-foreground">
+                              <span className="@2xl/matches:hidden">{languageName(l)}: </span>
+                              {open
+                                ? `${s.videos.length} ${s.videos.length === 1 ? "file" : "files"}`
+                                : seasonSummary(s, l)}
+                            </span>
+                          ))}
+                        </button>
+                      ) : null}
+                      {open &&
+                        s.videos.map((v) => (
+                          <MatchRow
+                            key={v.video}
+                            cells={v.cells}
+                            wanted={wanted}
+                            keepExisting={options.keepExisting}
+                            checksSkipped={checksSkipped}
+                            onToggleUse={onToggleUse}
+                            onFindAnother={onFindAnother}
+                            onCompare={onCompare}
+                          />
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -519,7 +536,7 @@ export function MatchesView({
       <div
         role="region"
         aria-label="Download"
-        className="fixed inset-x-4 bottom-20 z-30 flex animate-slide-up-fade flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:inset-x-auto md:bottom-6 md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2"
+        className="fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-xl md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 pointer-coarse:gap-y-3"
       >
         <span className="text-xs text-muted-foreground tabular-nums">{countLine(all)}</span>
         <RunOptionsControls
@@ -528,6 +545,7 @@ export function MatchesView({
         />
         <Button
           size="sm"
+          className="pointer-coarse:h-11"
           disabled={items.length === 0 || downloading}
           onClick={() =>
             onDownload({

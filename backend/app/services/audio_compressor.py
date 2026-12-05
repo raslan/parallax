@@ -16,11 +16,11 @@ import copy
 import json
 import os
 import queue as _queue
-import shutil
 import subprocess
 import tempfile
 import threading
 from collections.abc import Callable
+from functools import partial
 
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
@@ -33,9 +33,12 @@ from app.services.common import (
     kill_on_cancel,
     log,
     now,
+    output_name_taken,
+    replace_source,
     should_cancel,
     temp_sibling_path,
 )
+from app.services.originals_common import back_up
 from app.services.stats import note_bytes
 
 # Static codec metadata. `get_available_audio_codecs()` returns a deep copy with
@@ -263,6 +266,8 @@ def _compress_one(
     base = os.path.splitext(src)[0]
     tmp = temp_sibling_path(src, ext, "compressing")  # fs watcher skips `.compressing*`
     final = base + ext
+    if taken := output_name_taken(src, final):
+        return False, taken
 
     proc = None
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="audiocompress_")
@@ -310,19 +315,9 @@ def _compress_one(
         _cleanup(err_path)
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        if keep_original:
-            originals_dir = os.path.join(os.path.dirname(src), "_originals")
-            os.makedirs(originals_dir, exist_ok=True)
-            shutil.move(src, os.path.join(originals_dir, os.path.basename(src)))
-
-        shutil.move(tmp, final)  # tmp may live on SCRATCH_DIR (another filesystem)
-
-        if (
-            not keep_original
-            and os.path.abspath(src) != os.path.abspath(final)
-            and os.path.exists(src)
-        ):
-            os.remove(src)
+        move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
+        if taken := replace_source(tmp, src, final, move_aside):
+            return False, taken
 
         _rescan_after_compress(src, final, ext)
         return True, None

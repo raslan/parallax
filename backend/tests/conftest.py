@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -8,7 +10,8 @@ from app.main import app
 from app.models.auth import AuthSession, User
 from app.services import auth as auth_svc
 
-TEST_DB_URL = "sqlite:///./test_images.db"
+# One file per parallel worker: they would otherwise drop each other's tables.
+TEST_DB_URL = f"sqlite:///./test_images{os.environ.get('PYTEST_XDIST_WORKER', '')}.db"
 
 
 @pytest.fixture(scope="session")
@@ -80,6 +83,8 @@ def anon_client(engine, monkeypatch):
     monkeypatch.setattr("app.services.subtitle_sync.ensure_alass", lambda: None)
     monkeypatch.setattr("app.services.gallery_dl.install_gallerydl", lambda: None)
     monkeypatch.setattr("app.services.gallery_dl.ensure_deno", lambda: None)
+    # The start-up length check is a thread reading the databases: tested directly instead.
+    monkeypatch.setattr("app.services.length_backfill.start", lambda: None)
     # The auth middleware opens its own short-lived session; point it at the test database.
     monkeypatch.setattr("app.auth.SessionLocal", Session)
     monkeypatch.delenv("PARALLAX_AUTH", raising=False)

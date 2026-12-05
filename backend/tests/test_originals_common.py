@@ -365,6 +365,7 @@ def test_audio_restore_resets_compressed_at_and_keeps_the_dotted_extension(
 
     oc.restore_one(audio_kind, db, backup)
 
+    assert os.path.getsize(root / "_originals" / "song.opus") == 100
     db.refresh(row)
     assert row.compressed_at is None and row.status == FileStatus.UNKNOWN
     assert (row.path, row.extension) == (str(root / "song.flac"), ".flac")

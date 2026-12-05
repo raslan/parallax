@@ -51,7 +51,7 @@ export function GalleryQueue({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <SectionHeader>Queue</SectionHeader>
           {activeCount > 0 && (
             <Badge
@@ -63,7 +63,7 @@ export function GalleryQueue({
           )}
           {rows.length > 0 && (
             <Tabs value={statusFilter} onValueChange={(v) => onStatusFilterChange(v as Filter)}>
-              <TabsList>
+              <TabsList className="pointer-coarse:h-auto pointer-coarse:*:min-h-11">
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="active">Active</TabsTrigger>
                 <TabsTrigger value="done">Done</TabsTrigger>
@@ -73,9 +73,10 @@ export function GalleryQueue({
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* Wraps between actions, never inside a label. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 *:whitespace-nowrap pointer-coarse:gap-x-5 pointer-coarse:*:min-h-11">
           {gdl.version && (
-            <span className="text-3xs text-muted-foreground/40 font-mono">
+            <span className="text-3xs text-muted-foreground/40 font-mono pointer-coarse:content-center">
               gallery-dl {gdl.version}
             </span>
           )}

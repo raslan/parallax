@@ -1,17 +1,29 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
+import type { TapControls } from "@/components/PlayerControls";
 import type { ObsEntry } from "@/types/observatory";
 
+const screenIs = vi.hoisted(() => ({ touch: false }));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  useMediaQuery: (q: string) => q === "(pointer: coarse)" && screenIs.touch,
+}));
+
+/** The tap controls the viewer last handed the player. */
+const handed = vi.hoisted(() => ({ tapControls: undefined as TapControls | undefined }));
 vi.mock("@/components/VideoJsPlayer", () => ({
   // The real skin's own elements carry no `.video-js` class, so a control is just a nested node.
-  default: () => (
-    <div data-testid="player" tabIndex={0} data-ob-player="">
-      <video data-testid="media" />
-      <span data-testid="player-control" />
-    </div>
-  ),
+  default: ({ tapControls }: { tapControls?: TapControls }) => {
+    handed.tapControls = tapControls;
+    return (
+      <div data-testid="player" tabIndex={0} data-ob-player="">
+        <video data-testid="media" />
+        <span data-testid="player-control" />
+        <span data-testid="control-bar" data-interactive="" />
+      </div>
+    );
+  },
 }));
 
 // These tests are about navigation and focus, not Live Photos (LivePhoto.test.tsx covers those).
@@ -40,8 +52,13 @@ const entries = [mk("a.jpg", "image"), mk("b.mp4", "video"), mk("c.jpg", "image"
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
+  screenIs.touch = false;
+  handed.tapControls = undefined;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function Harness({ start }: { start: number }) {
   const [index, setIndex] = useState<number | null>(start);
@@ -301,6 +318,155 @@ describe("ViewerModal", () => {
     const name = within(thumb).getByTitle("a.jpg");
     expect(name.textContent).toBe("a.jpg");
     expect(name.className).toContain("truncate");
+  });
+
+  describe("with a mouse", () => {
+    it("always shows the arrows and leaves the player's controls alone", async () => {
+      render(<Harness start={1} />);
+      await screen.findByTestId("player");
+      expect(screen.getByRole("button", { name: "Next" }).className).not.toContain("opacity-0");
+      expect(handed.tapControls).toBeUndefined();
+    });
+  });
+
+  describe("on a touch screen", () => {
+    beforeEach(() => {
+      screenIs.touch = true;
+    });
+
+    const next = () => screen.getByRole("button", { name: "Next" });
+    const hidden = () => next().className.split(" ").includes("opacity-0");
+    const at = (x: number, y: number) => ({ clientX: x, clientY: y });
+
+    /** A finger down and up in one place, then the click a browser sends after it. */
+    const tap = (el: Element, heldMs = 50) => {
+      const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+      fireEvent.touchStart(el, { touches: [at(100, 100)] });
+      clock.mockReturnValue(1000 + heldMs);
+      fireEvent.touchEnd(el, { changedTouches: [at(100, 100)] });
+      fireEvent.mouseDown(el, at(100, 100));
+      fireEvent.click(el, at(100, 100));
+      clock.mockRestore();
+    };
+    const swipeLeft = (el: Element) => {
+      fireEvent.touchStart(el, { touches: [at(200, 100)] });
+      fireEvent.touchEnd(el, { changedTouches: [at(80, 104)] });
+    };
+    const photo = () => screen.getByRole("img", { name: "c.jpg" });
+
+    it("starts with only the media: the arrows wait for a tap and the next tap hides them", () => {
+      render(<Harness start={2} />);
+      expect(hidden()).toBe(true);
+      expect(next().className).toContain("pointer-events-none");
+      tap(photo());
+      expect(hidden()).toBe(false);
+      tap(photo());
+      expect(hidden()).toBe(true);
+    });
+
+    it("a tap beside the media toggles them too, and never closes the viewer", () => {
+      render(<Harness start={2} />);
+      const stage = screen.getByRole("dialog").querySelector("[data-ob-stage]")!;
+      tap(stage);
+      expect(hidden()).toBe(false);
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("keeps the close button on screen while the rest is hidden", async () => {
+      render(<Harness start={2} />);
+      tap(screen.getByRole("button", { name: "Close viewer" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("leaves the arrows reachable from the keyboard", () => {
+      render(<Harness start={2} />);
+      expect(next().className).toContain("focus-visible:opacity-100");
+      expect(screen.getByRole("button", { name: "Previous" })).toBeTruthy();
+    });
+
+    it("a hold (a Live Photo) is not a tap", () => {
+      render(<Harness start={2} />);
+      tap(photo(), 600);
+      expect(hidden()).toBe(true);
+    });
+
+    it("a swipe moves on without showing anything", () => {
+      render(<Harness start={0} />);
+      swipeLeft(screen.getByRole("img", { name: "a.jpg" }));
+      expect(screen.getByText("2 of 3")).toBeTruthy();
+      expect(hidden()).toBe(true);
+    });
+
+    it("hands the player its controls, hidden, and the arrows follow them", async () => {
+      render(<Harness start={1} />);
+      await screen.findByTestId("player");
+      expect(handed.tapControls?.startHidden).toBe(true);
+      expect(hidden()).toBe(true);
+      act(() => handed.tapControls!.onVisibleChange(true));
+      expect(hidden()).toBe(false);
+      act(() => handed.tapControls!.onVisibleChange(false));
+      expect(hidden()).toBe(true);
+    });
+
+    it("keeps an arrow under the finger when the player hides its controls mid-tap", async () => {
+      render(<Harness start={1} />);
+      await screen.findByTestId("player");
+      act(() => handed.tapControls!.onVisibleChange(true));
+      // A phone reports the "mouse" leaving the player between the finger lifting and the click.
+      fireEvent.pointerDown(next());
+      act(() => handed.tapControls!.onVisibleChange(false));
+      expect(next().className).not.toContain("pointer-events-none");
+      fireEvent.click(next());
+      expect(screen.getByText("3 of 3")).toBeTruthy();
+      expect(hidden()).toBe(false);
+    });
+
+    it("lets the arrows hide again once a press goes elsewhere", async () => {
+      render(<Harness start={1} />);
+      await screen.findByTestId("player");
+      fireEvent.pointerDown(next());
+      expect(hidden()).toBe(false);
+      fireEvent.pointerDown(screen.getByTestId("media"));
+      expect(hidden()).toBe(true);
+    });
+
+    it("leaves a tap on the video to the player", async () => {
+      render(<Harness start={1} />);
+      tap(await screen.findByTestId("player"));
+      expect(handed.tapControls?.request).toBeNull();
+      expect(hidden()).toBe(true);
+    });
+
+    it("asks the player to follow a tap beside the video", async () => {
+      render(<Harness start={1} />);
+      await screen.findByTestId("player");
+      tap(screen.getByRole("dialog").querySelector("[data-ob-stage]")!);
+      expect(handed.tapControls?.request).toMatchObject({ show: true });
+      expect(hidden()).toBe(false);
+    });
+
+    it("keeps the end of a swipe from the player, which would take it for a tap", async () => {
+      render(<Harness start={1} />);
+      const video = await screen.findByTestId("media");
+      const seen = vi.fn();
+      screen.getByTestId("player").addEventListener("pointerup", seen);
+      fireEvent.touchStart(video, { touches: [at(200, 100)] });
+      fireEvent.pointerUp(video, at(196, 101));
+      expect(seen).toHaveBeenCalledTimes(1);
+      fireEvent.touchStart(video, { touches: [at(200, 100)] });
+      fireEvent.pointerUp(video, at(80, 104));
+      expect(seen).toHaveBeenCalledTimes(1);
+      fireEvent.touchEnd(video, { changedTouches: [at(80, 104)] });
+      expect(screen.getByText("3 of 3")).toBeTruthy();
+      expect(hidden()).toBe(true);
+    });
+
+    it("a drag on the video's control bar does not move on", async () => {
+      render(<Harness start={1} />);
+      await screen.findByTestId("player");
+      swipeLeft(screen.getByTestId("control-bar"));
+      expect(screen.getByText("2 of 3")).toBeTruthy();
+    });
   });
 
   describe("closing from the backdrop", () => {

@@ -374,6 +374,7 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
     if (find(dbOf(rootId), relPath).kind !== "audio") throw notFound("not an audio file");
     return fixturePeaks(relPath);
   },
+  prepareFile: async () => {},
 };
 
 export function mockObservatoryApi(): void {

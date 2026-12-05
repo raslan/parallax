@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { Film, Zap, Loader2, TrendingDown, TrendingUp, Minus, SearchX } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
-import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
+import { FileToolbar } from "@/components/FileToolbar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { compressApi, api, qk } from "@/lib/api";
 import { useJobPoll } from "@/hooks/useJobPoll";
@@ -14,20 +14,25 @@ import { estimateLabel, estimateVideoSize } from "@/lib/compressEstimate";
 import { DEFAULT_AUDIO_PICK, estimateAudioBytes, type AudioPick } from "@/lib/compressAudio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
-import { GridSizeControl } from "@/components/GridSizeControl";
+import { PageGrid } from "@/components/PageGrid";
 import { useGridSize } from "@/hooks/useGridSize";
 import { CompressEstimatePanel } from "@/components/compress/CompressEstimatePanel";
 import { CompressProgress } from "@/components/compress/CompressProgress";
-import { SelectionBar } from "@/components/SelectionBar";
+import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
-import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { canRetryCpu } from "@/lib/retryCpu";
-import { FileGridCard, FileListRow, ColHeader, SortDir } from "@/components/FileSelectGrid";
+import {
+  FileGridCard,
+  FileListHeader,
+  FileListRow,
+  ColHeader,
+  SortDir,
+} from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { PageTitle } from "@/components/PageTitle";
@@ -427,7 +432,7 @@ export function Compress() {
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       {playingFile && (
         <VideoPlayerModal
           file={playingFile}
@@ -509,28 +514,21 @@ export function Compress() {
         <div className="flex-1 min-h-0 flex flex-col gap-3">
           {/* Toolbar */}
           <SmartSelect options={smartOptions} />
-          <div className="flex items-center gap-3 flex-wrap shrink-0">
-            <span className="text-sm text-muted-foreground">
-              {filteredFiles.length} file{filteredFiles.length !== 1 ? "s" : ""}
-              <span className="hidden text-muted-foreground/50 md:inline"> · drag to select</span>
-            </span>
-            <button
-              onClick={selectAll}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              All
-            </button>
-            <button
-              onClick={selectNone}
-              className="text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              None
-            </button>
-            <ToolbarSearch value={search} onChange={setSearch} />
-            <div className="flex-1" />
-            <ViewToggle value={viewMode} onChange={setViewMode} />
-            {viewMode === "grid" && <GridSizeControl value={gridSize} onChange={setGridSize} />}
-          </div>
+          <FileToolbar
+            count={filteredFiles.length}
+            noun="file"
+            dragHint
+            onAll={selectAll}
+            onNone={selectNone}
+            search={search}
+            onSearchChange={setSearch}
+            view={{
+              mode: viewMode,
+              onModeChange: setViewMode,
+              gridSize,
+              onGridSizeChange: setGridSize,
+            }}
+          />
 
           {filteredFiles.length === 0 ? (
             <EmptyState
@@ -539,7 +537,7 @@ export function Compress() {
             />
           ) : viewMode === "grid" ? (
             <div className="flex-1 min-h-[200px]">
-              <VirtualizedGrid
+              <PageGrid
                 {...marqueeProps}
                 items={filteredFiles}
                 getKey={(f) => f.id}
@@ -578,9 +576,7 @@ export function Compress() {
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
               {/* Headers */}
-              <div className="flex items-center gap-3 px-4 py-1.5 border-b border-border/30 bg-muted/20 shrink-0">
-                <span className="w-4 shrink-0" />
-                <span className="w-14 shrink-0" />
+              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
                   sortKey="filename"
@@ -624,9 +620,9 @@ export function Compress() {
                   onSort={handleSort}
                   className="w-24 justify-end shrink-0"
                 />
-              </div>
+              </FileListHeader>
               <div className="flex-1 min-h-[200px]">
-                <VirtualizedGrid
+                <PageGrid
                   {...marqueeProps}
                   items={filteredFiles}
                   getKey={(f) => f.id}
@@ -656,7 +652,8 @@ export function Compress() {
                           <>
                             <span
                               className={cn(
-                                "text-xs shrink-0 w-16 text-right font-mono",
+                                // Under the name no header says which size is which.
+                                "text-xs shrink-0 w-16 text-right font-mono stacked:before:content-['→_']",
                                 label.tone === "grow" ? "text-red-400" : "text-muted-foreground",
                               )}
                             >
@@ -690,25 +687,24 @@ export function Compress() {
         onClear={selectNone}
         summary={
           <span className="flex items-center gap-2 text-sm">
-            <span aria-hidden className="text-muted-foreground">
-              →
-            </span>
+            <SelectionResultLead />
             <span className="tabular-nums">{formatSize(totalEstSize)}</span>
-            <Tip
-              label={`Estimate. The real size can differ by about 20%.${
+            <TapHint
+              content={`Estimate. The real size can differ by about 20%.${
                 totalRoughFiles > 0 ? " Some files use a rough guess." : ""
               }`}
+              tooltip
             >
               <Badge
                 variant="secondary"
-                className={cn("font-mono text-xs", BADGE_TONE[totalLabel.tone])}
+                className={cn("touch-target font-mono text-xs", BADGE_TONE[totalLabel.tone])}
               >
                 <TotalIcon aria-hidden className="h-3 w-3 mr-1" />
                 {totalRoughFiles > 0 ? "~" : ""}
                 {totalLabel.text}
                 {totalRoughFiles > 0 && <span className="sr-only"> (rough estimate)</span>}
               </Badge>
-            </Tip>
+            </TapHint>
           </span>
         }
       >

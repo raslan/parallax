@@ -19,7 +19,7 @@ export function RunOptionsControls({
 }) {
   return (
     <>
-      <label className="flex items-center gap-1.5 text-xs">
+      <label className="flex items-center gap-1.5 text-xs pointer-coarse:min-h-9">
         <Checkbox
           checked={options.keepExisting}
           onCheckedChange={(v) => onChange({ keepExisting: v === true })}
@@ -28,7 +28,7 @@ export function RunOptionsControls({
         Keep existing subtitles
       </label>
       <span className="flex items-center gap-1.5 text-xs">
-        <label className="flex items-center gap-1.5">
+        <label className="flex items-center gap-1.5 pointer-coarse:min-h-9">
           <Checkbox
             checked={options.syncAfter}
             onCheckedChange={(v) => onChange({ syncAfter: v === true })}
@@ -44,7 +44,7 @@ export function RunOptionsControls({
               aria-pressed={options.engine === e}
               onClick={() => onChange({ engine: e })}
               className={cn(
-                "px-2 py-0.5 font-mono text-3xs transition-colors",
+                "px-2 py-0.5 font-mono text-3xs transition-colors pointer-coarse:min-h-9 pointer-coarse:px-3",
                 options.engine === e
                   ? "bg-primary/15 text-primary"
                   : "text-muted-foreground hover:text-foreground",

@@ -10,7 +10,7 @@ export default [
     route: "/",
     alt: "The first-run page: the Parallax logo and name above a card to create the account, with a username, a password and a confirmation field.",
     waitFor: [/Welcome to Parallax/],
-    crop: { selectors: ["main > div"], pad: 40 },
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 900 } },
   },
   {
     id: "auth/account/login",
@@ -19,7 +19,7 @@ export default [
     route: "/",
     alt: "The sign-in page: a card with a username field, a password field with a show button, and a Sign in button, with a note on how to reset a forgotten password.",
     waitFor: [/Forgot your password/],
-    crop: { selectors: ["main > div"], pad: 40 },
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 900 } },
   },
   {
     id: "auth/account/settings",

@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
-import { ChevronRight, SlidersHorizontal } from "lucide-react";
+import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
 import type { UpscaleResizeMode, UpscaleScale, UpscaleTier, UpscaleTierId } from "@/types/upscale";
 import { RadioToggle } from "@/components/RadioToggle";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
@@ -114,26 +114,17 @@ export function UpscalePanel({
     <TooltipProvider delayDuration={150}>
       <Sheet open={open} onOpenChange={setOpen} modal={false}>
         <SheetTrigger asChild>
-          <button
-            type="button"
-            className="flex w-full items-center gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-primary/15"
-          >
-            <SlidersHorizontal className="h-4 w-4 shrink-0 text-primary" />
-            <span className="min-w-0 flex-1 truncate text-sm">
-              <span className="font-medium">{current?.label ?? tier}</span>
-              <span className="text-muted-foreground">{` · ${summary}`}</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-              Upscale settings
-              <ChevronRight className="h-3.5 w-3.5" />
-            </span>
-          </button>
+          <SettingsSheetTrigger
+            action="Upscale settings"
+            value={current?.label ?? tier}
+            details={[summary]}
+          />
         </SheetTrigger>
 
         <PanelSheetContent
           overlay={false}
           onInteractOutside={() => setOpen(false)}
-          className="w-136 max-w-[92vw] gap-4 overflow-y-auto bg-card sm:w-152"
+          className="w-136 max-w-[92vw] gap-4 bg-card sm:w-152"
         >
           <SheetHeader>
             <SheetTitle>Upscale settings</SheetTitle>
@@ -243,7 +234,12 @@ export function UpscalePanel({
 
               <div className="space-y-2 px-4 py-4">
                 <div className="flex items-center gap-3">
-                  <Switch id={cpuId} checked={forceCpu} onCheckedChange={onForceCpuChange} />
+                  <Switch
+                    id={cpuId}
+                    checked={forceCpu}
+                    onCheckedChange={onForceCpuChange}
+                    className="touch-target"
+                  />
                   <label htmlFor={cpuId} className="cursor-pointer select-none text-sm">
                     Use CPU only
                   </label>

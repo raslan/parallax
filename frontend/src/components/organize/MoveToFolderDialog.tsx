@@ -1,13 +1,8 @@
 import { useState } from "react";
 import { ChevronRight, Folder, FolderOutput, Loader2 } from "lucide-react";
+import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getErrorMessage } from "@/lib/api/client";
 import { REDACTED_FOLDER } from "@/lib/organizeRedact";
 import { cn } from "@/lib/utils";
@@ -71,7 +66,7 @@ export function MoveToFolderDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(true) : close())}>
-      <DialogContent className="max-w-md" onClose={close}>
+      <FitDialogContent className="max-w-md" onClose={close}>
         <DialogHeader>
           <DialogTitle>Move to folder</DialogTitle>
           <p className="text-sm text-muted-foreground">
@@ -90,7 +85,7 @@ export function MoveToFolderDialog({
                   type="button"
                   onClick={() => onBrowse(c.path)}
                   className={cn(
-                    "rounded px-1 py-0.5 hover:bg-accent",
+                    "rounded px-1 py-0.5 wrap-anywhere hover:bg-accent pointer-coarse:min-h-11 pointer-coarse:px-2",
                     c.path === folder.path && "font-medium text-foreground",
                     c.path !== folder.path && "text-muted-foreground",
                   )}
@@ -154,7 +149,7 @@ export function MoveToFolderDialog({
             Move here
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

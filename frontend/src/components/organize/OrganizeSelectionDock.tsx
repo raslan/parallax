@@ -3,6 +3,10 @@ import { Button } from "@/components/ui/button";
 import { SelectionBar } from "@/components/SelectionBar";
 import { DELETE_CHUNK } from "@/lib/organizeDelete";
 
+// Five long labels: tighter on the phone layout, so they take two lines at 375px, not three.
+const ACTION = "max-md:px-2";
+const ICON = "mr-2 h-3.5 w-3.5 max-md:mr-0";
+
 /** The action dock shown while files are selected: move, rename and delete. */
 export function OrganizeSelectionDock({
   count,
@@ -33,30 +37,48 @@ export function OrganizeSelectionDock({
   onDelete: () => void;
 }) {
   return (
-    <SelectionBar count={count} bytes={bytes} onClear={onClear}>
-      <Button variant="outline" size="sm" disabled={deleting} onClick={onMoveToFolder}>
-        <FolderOutput className="mr-2 h-3.5 w-3.5" />
+    <SelectionBar count={count} bytes={bytes} onClear={onClear} crowded>
+      <Button
+        variant="outline"
+        size="sm"
+        className={ACTION}
+        disabled={deleting}
+        onClick={onMoveToFolder}
+      >
+        <FolderOutput className={ICON} />
         Move to folder
       </Button>
-      <Button variant="outline" size="sm" disabled={deleting} onClick={onMoveToSubfolder}>
-        <FolderInput className="mr-2 h-3.5 w-3.5" />
+      <Button
+        variant="outline"
+        size="sm"
+        className={ACTION}
+        disabled={deleting}
+        onClick={onMoveToSubfolder}
+      >
+        <FolderInput className={ICON} />
         Move to subfolder
       </Button>
-      <Button variant="outline" size="sm" disabled={deleting} onClick={onRename}>
-        <Pencil className="mr-2 h-3.5 w-3.5" />
+      <Button variant="outline" size="sm" className={ACTION} disabled={deleting} onClick={onRename}>
+        <Pencil className={ICON} />
         Rename
       </Button>
-      <Button variant="outline" size="sm" onClick={onTags}>
-        <Tags className="mr-2 h-3.5 w-3.5" />
+      <Button variant="outline" size="sm" className={ACTION} onClick={onTags}>
+        <Tags className={ICON} />
         Tags
         {editedCount > 0 && (
           <span className="ml-1.5 text-xs font-normal text-amber-400">· {editedCount} edited</span>
         )}
       </Button>
-      <Button variant="destructive" size="sm" disabled={deleting} onClick={onDelete}>
+      <Button
+        variant="destructive"
+        size="sm"
+        className={ACTION}
+        disabled={deleting}
+        onClick={onDelete}
+      >
         {deleting ? (
           <>
-            <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+            <Loader2 className={`${ICON} animate-spin`} />
             {progress && progress.total > DELETE_CHUNK ? (
               // Big selections go in batches of 500: show how far it has got.
               <span className="tabular-nums">
@@ -72,7 +94,7 @@ export function OrganizeSelectionDock({
           </>
         ) : (
           <>
-            <Trash2 className="mr-2 h-3.5 w-3.5" />
+            <Trash2 className={ICON} />
             Delete
           </>
         )}

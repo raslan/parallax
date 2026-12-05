@@ -15,11 +15,12 @@ import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { useConfirm } from "@/hooks/useConfirm";
 import { liveClipAsk } from "@/lib/liveClips";
+import { quarantineAsk } from "@/lib/quarantineAsk";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import { filterByFilename } from "@/lib/fileGrid";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { PageGrid } from "@/components/PageGrid";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { useGridSize } from "@/hooks/useGridSize";
 import {
@@ -170,21 +171,15 @@ export function Images() {
   // the search box never changes the lookup (no refetch, no badge flicker).
   const { clips: liveClips, ready: liveReady } = useLiveClips(images.map((i) => i.id));
 
-  // Quarantine moves a Live Photo's clip with it, so say so first.
-  async function confirmClips(ids: number[]): Promise<boolean> {
-    const note = liveClipAsk(ids, liveClips, liveReady);
-    if (!note) return true;
-    return confirm({
-      title: "Quarantine with their clips?",
-      description: `${note} You can restore both from Quarantined.`,
-      confirmText: "Quarantine",
-      destructive: false,
-    });
+  // Quarantine moves a Live Photo's clip with it, so the ask says so.
+  function confirmQuarantine(ids: ReadonlySet<number>): Promise<boolean> {
+    const note = liveClipAsk([...ids], liveClips, liveReady);
+    return confirm(quarantineAsk(ids.size, sumSizeOf(images, ids), note));
   }
 
   async function quarantineSelected() {
     if (!selectedIds.size) return;
-    if (!(await confirmClips([...selectedIds]))) return;
+    if (!(await confirmQuarantine(selectedIds))) return;
     setQuarantining(true);
     try {
       await imageApi.quarantineBulk([...selectedIds]);
@@ -197,7 +192,7 @@ export function Images() {
   }
 
   async function quarantineOne(id: number) {
-    if (!(await confirmClips([id]))) return;
+    if (!(await confirmQuarantine(new Set([id])))) return;
     await imageApi.quarantineImage(id).catch(() => {});
     reload();
   }
@@ -209,7 +204,7 @@ export function Images() {
   );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 h-full flex flex-col">
+    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
       <div className="shrink-0">
         <PageTitle>Images</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
@@ -217,76 +212,83 @@ export function Images() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <Select
-          value={statusFilter || "all"}
-          onValueChange={(v) => setStatusFilter(v === "all" ? "" : v)}
-        >
-          <SelectTrigger className="h-8 w-34 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            <SelectItem value="scanned">Scanned</SelectItem>
-            <SelectItem value="failed">Failed</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={detectionFilter || "all"}
-          onValueChange={(v) => setDetectionFilter(v === "all" ? "" : v)}
-        >
-          <SelectTrigger className="h-8 w-36 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All images</SelectItem>
-            <SelectItem value="any">Has detections</SelectItem>
-            <SelectItem value="exposed">Exposed only</SelectItem>
-            <SelectItem value="none">No detections</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <div className="relative">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search images…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-8 pl-7 pr-3 rounded-md border border-input bg-background text-xs focus:outline-hidden focus:ring-1 focus:ring-ring w-44"
-          />
-        </div>
-
-        <div className="flex items-center gap-1 ml-auto">
-          <Select value={sortBy} onValueChange={setSortBy}>
-            <SelectTrigger className="h-8 w-36 text-xs">
+      {/* In a narrow column the filters, the search and the sort each end their line at the right
+          edge, and Select and the card size stand at its two edges when they wrap. */}
+      <div className="@container shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={statusFilter || "all"}
+            onValueChange={(v) => setStatusFilter(v === "all" ? "" : v)}
+          >
+            <SelectTrigger className="h-8 w-34 text-xs @max-4xl:grow">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {SORT_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="scanned">Scanned</SelectItem>
+              <SelectItem value="failed">Failed</SelectItem>
             </SelectContent>
           </Select>
-          <SortDirButton
-            dir={sortDir}
-            onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-          />
-          <button
-            onClick={toggleSelectionMode}
-            className={`h-8 px-2.5 flex items-center gap-1.5 rounded-md border text-xs font-medium transition-colors ${
-              selectionMode
-                ? "bg-primary text-primary-foreground border-primary"
-                : "border-input text-muted-foreground hover:text-foreground hover:bg-accent"
-            }`}
+
+          <Select
+            value={detectionFilter || "all"}
+            onValueChange={(v) => setDetectionFilter(v === "all" ? "" : v)}
           >
-            <FolderX className="h-3.5 w-3.5" />
-            Select
-          </button>
-          <GridSizeControl value={gridSize} onChange={setGridSize} />
+            <SelectTrigger className="h-8 w-36 text-xs @max-4xl:grow">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All images</SelectItem>
+              <SelectItem value="any">Has detections</SelectItem>
+              <SelectItem value="exposed">Exposed only</SelectItem>
+              <SelectItem value="none">No detections</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <div className="relative @max-4xl:w-32 @max-4xl:grow-[999]">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search images…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-8 pl-7 pr-3 rounded-md border border-input bg-background text-xs focus:outline-hidden focus:ring-1 focus:ring-ring w-44 @max-4xl:w-full"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 ml-auto @max-4xl:w-full">
+            <Select value={sortBy} onValueChange={setSortBy}>
+              {/* Takes nearly all the spare width, so what shares its line keeps its own size. */}
+              <SelectTrigger className="h-8 w-36 text-xs @max-4xl:grow-[999]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <SortDirButton
+              dir={sortDir}
+              onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+            />
+            <div className="flex items-center gap-1 @max-4xl:grow @max-4xl:justify-between">
+              <button
+                onClick={toggleSelectionMode}
+                className={`h-8 px-2.5 flex items-center gap-1.5 rounded-md border text-xs font-medium transition-colors pointer-coarse:h-11 ${
+                  selectionMode
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "border-input text-muted-foreground hover:text-foreground hover:bg-accent"
+                }`}
+              >
+                <FolderX className="h-3.5 w-3.5" />
+                Select
+              </button>
+              <GridSizeControl value={gridSize} onChange={setGridSize} />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -299,7 +301,7 @@ export function Images() {
 
       {visibleImages.length > 0 && (
         <div className="flex-1 min-h-0">
-          <VirtualizedGrid
+          <PageGrid
             {...marqueeProps}
             items={visibleImages}
             getKey={(img) => img.id}
@@ -333,9 +335,14 @@ export function Images() {
       )}
 
       {selectionMode && selectedIds.size === 0 && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 z-30 -translate-x-1/2 flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-3 shadow-xl">
+        <div className="fixed bottom-[calc(var(--bottom-nav-h)+1.5rem)] left-1/2 z-30 -translate-x-1/2 flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-3 shadow-xl">
           <span className="text-sm text-muted-foreground">Click images to select</span>
-          <Button size="sm" variant="ghost" onClick={toggleSelectionMode}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={toggleSelectionMode}
+            className="pointer-coarse:h-11"
+          >
             Cancel
           </Button>
         </div>

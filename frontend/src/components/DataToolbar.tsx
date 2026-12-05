@@ -6,13 +6,16 @@ export function ToolbarSearch({
   value,
   onChange,
   placeholder = "Search files…",
+  className,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  /** Sizes the box in its toolbar. */
+  className?: string;
 }) {
   return (
-    <div className="relative">
+    <div className={cn("relative w-48", className)}>
       <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
       <input
         type="text"
@@ -20,7 +23,7 @@ export function ToolbarSearch({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 w-48 rounded-md border border-input bg-transparent pl-7 pr-3 text-sm focus:outline-hidden focus:ring-1 focus:ring-ring"
+        className="h-8 w-full rounded-md border border-input bg-transparent pl-7 pr-3 text-sm focus:outline-hidden focus:ring-1 focus:ring-ring"
       />
     </div>
   );
@@ -45,7 +48,7 @@ export function ViewToggle({
       title={label}
       data-testid={`view-${mode}`}
       className={cn(
-        "flex h-8 w-8 items-center justify-center transition-colors",
+        "flex h-8 w-8 items-center justify-center transition-colors pointer-coarse:h-full pointer-coarse:w-11",
         value === mode
           ? "bg-accent text-foreground"
           : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
@@ -55,7 +58,8 @@ export function ViewToggle({
     </button>
   );
   return (
-    <div className="flex overflow-hidden rounded-md border border-border">
+    // On touch the box, border and all, is as tall as the controls beside it.
+    <div className="flex overflow-hidden rounded-md border border-border pointer-coarse:h-11">
       {item("grid", "Grid view", LayoutGrid)}
       {item("list", "List view", List)}
     </div>

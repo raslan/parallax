@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router";
 import type { SubtitleFileInfo } from "@/types/subtitle";
 
-vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: () => false }));
+vi.mock("@/hooks/useIsDesktop", () => ({ useIsDesktop: () => true }));
 
 import { ManagePanel } from "./ManagePanel";
 

@@ -4,13 +4,13 @@ import { toast } from "sonner";
 import { QueryError } from "@/components/QueryError";
 import { AddLibraryPicker } from "@/components/observatory/AddLibraryPicker";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
+import { ObButton } from "@/components/observatory/ObButton";
 import { AudioStartPicker } from "@/components/observatory/settings/AudioStartPicker";
 import { DeleteForGoodDialog } from "@/components/observatory/settings/DeleteForGoodDialog";
 import { LibraryList } from "@/components/observatory/settings/LibraryList";
 import { RemoveAllLibrariesDialog } from "@/components/observatory/settings/RemoveAllLibrariesDialog";
 import { RemoveLibraryDialog } from "@/components/observatory/settings/RemoveLibraryDialog";
 import { RemovedLibraries } from "@/components/observatory/settings/RemovedLibraries";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
@@ -116,7 +116,7 @@ export function Settings() {
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm">Previews and converted audio are made again when needed.</p>
-            <Button
+            <ObButton
               variant="outline"
               size="sm"
               disabled={pending}
@@ -131,7 +131,7 @@ export function Settings() {
               }
             >
               Clear cached previews and converted audio
-            </Button>
+            </ObButton>
           </div>
         </section>
       )}

@@ -1,13 +1,8 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ObButton } from "./ObButton";
 
 const MAX = 120;
 
@@ -30,7 +25,7 @@ export function AliasEditor({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent role="dialog" aria-label="Rename folder" className="max-w-sm">
+      <FitDialogContent role="dialog" aria-label="Rename folder" className="max-w-sm">
         <AliasForm
           folderName={folderName}
           alias={alias}
@@ -40,7 +35,7 @@ export function AliasEditor({
           }}
           onCancel={() => onOpenChange(false)}
         />
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }
@@ -84,15 +79,15 @@ function AliasForm({
         </p>
       )}
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={() => onSave(null)}>
+        <ObButton type="button" variant="ghost" onClick={() => onSave(null)}>
           Use folder name
-        </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        </ObButton>
+        <ObButton type="button" variant="outline" onClick={onCancel}>
           Cancel
-        </Button>
-        <Button type="submit" disabled={tooLong}>
+        </ObButton>
+        <ObButton type="submit" disabled={tooLong}>
           Save
-        </Button>
+        </ObButton>
       </DialogFooter>
     </form>
   );

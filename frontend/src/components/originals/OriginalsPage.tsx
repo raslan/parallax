@@ -18,11 +18,16 @@ import { QueryError } from "@/components/QueryError";
 import { ListSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { errorDetail } from "@/lib/api/client";
+import { toastFailureList } from "@/lib/failureToast";
+import { baseName } from "@/lib/path";
 import { formatSize, describeSelection } from "@/lib/format";
 import { StatPanel } from "@/components/StatPanel";
 import { useConfirm } from "@/hooks/useConfirm";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
+import { TapHint } from "@/components/TapHint";
 import type { Original as OriginalEntry } from "@/types/original";
 import { PageTitle } from "@/components/PageTitle";
 
@@ -114,13 +119,23 @@ function LibraryGroup({
   };
 
   const handleDelete = async (path: string) => {
+    if (
+      !(await confirm({
+        title: "Delete original?",
+        description: `Delete the original "${baseName(path)}" from _originals/? This cannot be undone.`,
+        confirmText: "Delete",
+        destructive: true,
+      }))
+    )
+      return;
     setPathBusy(path, true);
     try {
       await kind.deleteFile(path);
-      onRefresh();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      toast.error(errorDetail(e, "Could not delete the original"));
     } finally {
+      // A failure can mean the list is out of date, so list again either way.
+      onRefresh();
       setPathBusy(path, false);
     }
   };
@@ -129,7 +144,8 @@ function LibraryGroup({
     if (
       !(await confirm({
         title: "Restore original?",
-        description: "Restore this original? The modified file will be replaced.",
+        description:
+          "Restore this original? The current version of the file is replaced. Where that might lose something, it is moved to _originals/ instead.",
         confirmText: "Restore",
       }))
     )
@@ -137,10 +153,10 @@ function LibraryGroup({
     setPathBusy(path, true);
     try {
       await kind.restore(path);
-      onRefresh();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      toast.error(errorDetail(e, "Could not restore the original"));
     } finally {
+      onRefresh();
       setPathBusy(path, false);
     }
   };
@@ -149,16 +165,27 @@ function LibraryGroup({
     if (
       !(await confirm({
         title: "Restore all originals?",
-        description: `Restore all ${entries.length} originals for "${libraryName}"? All modified files will be replaced.`,
+        description: `Restore all ${entries.length} originals for "${libraryName}"? Current versions are replaced, or moved to _originals/ where replacing might lose something. A file with several backups gets its oldest one back.`,
         confirmText: "Restore all",
       }))
     )
       return;
     setRestoringAll(true);
     try {
-      await kind.restoreBatch(entries.map((e) => e.path));
-      onRefresh();
+      const { failed } = await kind.restoreBatch(entries.map((e) => e.path));
+      if (failed.length > 0) {
+        const were = failed.length === 1 ? "was" : "were";
+        toastFailureList(
+          `${describeSelection(failed.length, "backup")} ${were} not restored`,
+          failed,
+          baseName,
+        );
+      }
+    } catch (e) {
+      toast.error(errorDetail(e, "Could not restore the originals"));
     } finally {
+      // Some may have been restored before a failure.
+      onRefresh();
       setRestoringAll(false);
     }
   };
@@ -180,42 +207,51 @@ function LibraryGroup({
     setDeletingAll(true);
     try {
       await kind.deleteLibraryOriginals(libraryId);
-      onRefresh();
-    } catch {
-      /* ignore */
+    } catch (e) {
+      toast.error(errorDetail(e, "Could not delete the originals"));
     } finally {
+      // Some may have gone before a failure, so list again either way.
+      onRefresh();
       setDeletingAll(false);
     }
   };
 
   return (
-    <Card>
+    <Card className="@container">
       <div
-        className="flex items-center justify-between px-5 py-3.5 cursor-pointer select-none"
+        className="flex items-center justify-between px-4 md:px-5 py-3.5 cursor-pointer select-none @max-xl:flex-wrap @max-xl:gap-y-2"
         onClick={() => setOpen((v) => !v)}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 @max-xl:w-full">
           {open ? (
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           ) : (
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="text-sm font-medium truncate">{libraryName}</span>
-          <span className="text-xs text-muted-foreground shrink-0">
-            {entries.length} {entries.length === 1 ? "backup" : "backups"} ·{" "}
-            {formatSize(totalOrigSize)}
-          </span>
-          {totalSavings > 0 && (
-            <span className="text-xs text-primary shrink-0">
-              · {formatSize(totalSavings)} recoverable
-            </span>
-          )}
+          {/* Narrow, the counts go under the library's name. */}
+          <div className="flex min-w-0 flex-col gap-0.5 @xl:flex-row @xl:items-center @xl:gap-3">
+            <span className="text-sm font-medium truncate">{libraryName}</span>
+            <div className="flex flex-wrap gap-x-1 @xl:contents">
+              <span className="text-xs text-muted-foreground shrink-0">
+                {entries.length} {entries.length === 1 ? "backup" : "backups"} ·{" "}
+                {formatSize(totalOrigSize)}
+              </span>
+              {totalSavings > 0 && (
+                <span className="text-xs text-primary shrink-0">
+                  · {formatSize(totalSavings)} recoverable
+                </span>
+              )}
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0 ml-4" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex items-center gap-1 shrink-0 ml-4 @max-xl:ml-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
           <Button
             size="sm"
             variant="ghost"
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className="text-xs text-muted-foreground hover:text-foreground pointer-coarse:h-11"
             disabled={restoringAll || deletingAll}
             onClick={handleRestoreAll}
           >
@@ -229,7 +265,7 @@ function LibraryGroup({
           <Button
             size="sm"
             variant="ghost"
-            className="text-xs text-muted-foreground hover:text-destructive"
+            className="text-xs text-muted-foreground hover:text-destructive pointer-coarse:h-11"
             disabled={deletingAll || restoringAll}
             onClick={handleDeleteAll}
           >
@@ -270,39 +306,46 @@ function LibraryGroup({
                     ],
                   })}
                 >
-                  <div className="flex items-center gap-4 px-5 py-3">
-                    {/* Filename */}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm truncate" title={entry.path}>
-                        {entry.filename}
-                      </p>
-                      {missing && (
-                        <p className="text-xs text-amber-400 flex items-center gap-1 mt-0.5">
-                          <AlertTriangle className="h-3 w-3" /> Modified file missing
-                        </p>
-                      )}
-                    </div>
+                  <div className="flex items-center gap-4 px-4 md:px-5 py-3">
+                    {/* Narrow, the sizes go under the filename. */}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
+                      {/* Filename */}
+                      <div className="min-w-0 @xl:flex-1">
+                        <TapHint content={entry.path}>
+                          <p className="text-sm truncate" title={entry.path}>
+                            {entry.filename}
+                          </p>
+                        </TapHint>
+                        {missing && (
+                          <p className="text-xs text-amber-400 flex items-center gap-1 mt-0.5">
+                            <AlertTriangle className="h-3 w-3" /> Modified file missing
+                          </p>
+                        )}
+                      </div>
 
-                    {/* Size comparison */}
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 tabular-nums">
-                      <span className="font-mono">{formatSize(entry.original_size)}</span>
-                      {entry.current_size !== null && (
-                        <>
-                          <ArrowRight className="h-3 w-3" />
-                          <span className="font-mono">{formatSize(entry.current_size)}</span>
-                        </>
-                      )}
-                    </div>
+                      <div className="flex flex-wrap items-center gap-2 @xl:contents">
+                        {/* Size comparison */}
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 tabular-nums">
+                          <span className="font-mono">{formatSize(entry.original_size)}</span>
+                          {entry.current_size !== null && (
+                            <>
+                              <ArrowRight className="h-3 w-3" />
+                              <span className="font-mono">{formatSize(entry.current_size)}</span>
+                            </>
+                          )}
+                        </div>
 
-                    <SavingsBadge bytes={entry.savings_bytes} />
+                        <SavingsBadge bytes={entry.savings_bytes} />
+                      </div>
+                    </div>
 
                     {/* Actions */}
                     <div className="flex items-center gap-1 shrink-0">
-                      <Tip label="Restore original (replaces modified file)">
+                      <Tip label="Restore original">
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                          className="h-7 w-7 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
                           aria-label="Restore original"
                           disabled={busy}
                           onClick={() => handleRestore(entry.path)}
@@ -318,7 +361,7 @@ function LibraryGroup({
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive pointer-coarse:size-11"
                           aria-label="Delete original"
                           disabled={busy}
                           onClick={() => handleDelete(entry.path)}

@@ -2,6 +2,7 @@ import { Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DateBasisChoice } from "@/components/duplicates/DateBasisChoice";
 import { SharedAudioEditor } from "@/components/duplicates/SharedAudioEditor";
+import { TapHint } from "@/components/TapHint";
 import type { AudioDuplicateCriteria } from "@/types/audioDuplicate";
 import { UnitInput } from "@/components/UnitInput";
 
@@ -128,29 +129,38 @@ export function AudioDuplicateCriteriaPanel({
             {def.editor ? (
               <Popover>
                 <PopoverTrigger asChild>
-                  <button className="flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-muted/50">
+                  <button className="flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-muted/50 pointer-coarse:min-h-11">
                     <span className="font-medium">{chipName}</span>
                     {summary && (
                       <span className="font-mono text-xs text-muted-foreground">{summary}</span>
                     )}
                   </button>
                 </PopoverTrigger>
-                <PopoverContent align="start" className="w-[20rem] p-3">
+                {/* The longer editors do not fit a phone's height: they scroll. */}
+                <PopoverContent
+                  align="start"
+                  className="max-h-(--radix-popover-content-available-height) w-[20rem] overflow-y-auto p-3"
+                >
                   <p className="text-sm font-semibold">{def.label}</p>
                   <p className="mb-3 mt-0.5 text-2xs text-muted-foreground/70">{def.hint}</p>
                   {def.editor(criteria, patch)}
                 </PopoverContent>
               </Popover>
             ) : (
-              <span className="px-3 py-1.5 font-medium" title={def.hint}>
-                {chipName}
-              </span>
+              <TapHint content={def.hint}>
+                <span
+                  className="flex items-center px-3 py-1.5 font-medium pointer-coarse:min-h-11"
+                  title={def.hint}
+                >
+                  {chipName}
+                </span>
+              </TapHint>
             )}
             <button
               type="button"
               onClick={() => patch({ [def.flag]: false } as Patch)}
               title={`Remove ${chipName}`}
-              className="flex w-8 items-center justify-center border-l text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
+              className="flex w-8 items-center justify-center border-l text-muted-foreground hover:bg-destructive/20 hover:text-destructive pointer-coarse:w-11"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -161,18 +171,21 @@ export function AudioDuplicateCriteriaPanel({
       {inactive.length > 0 && (
         <Popover>
           <PopoverTrigger asChild>
-            <button className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-solid hover:text-foreground">
+            <button className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-solid hover:text-foreground pointer-coarse:min-h-11">
               <Plus className="h-3.5 w-3.5" />
               Add criterion
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-72 p-1">
+          <PopoverContent
+            align="start"
+            className="max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto p-1"
+          >
             {inactive.map((def) => (
               <button
                 key={String(def.flag)}
                 type="button"
                 onClick={() => patch({ [def.flag]: true } as Patch)}
-                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent"
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent pointer-coarse:min-h-11"
               >
                 <span
                   className="h-1.5 w-1.5 shrink-0 rounded-full"

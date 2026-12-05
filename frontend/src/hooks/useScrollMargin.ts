@@ -30,5 +30,6 @@ export function useScrollMargin(
     return () => ro.disconnect();
   }, [content, scroller]);
 
-  return margin;
+  // A grid that goes back to its own scroller (a window widened to desktop) has no margin.
+  return scroller ? margin : 0;
 }

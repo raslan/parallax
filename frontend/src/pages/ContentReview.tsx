@@ -10,12 +10,21 @@ import { Button } from "@/components/ui/button";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { WorkingState } from "@/components/WorkingState";
 import { useJobPoll } from "@/hooks/useJobPoll";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { QueryBuilder } from "@/components/QueryBuilder";
 import { contentReviewFields } from "@/lib/contentReviewFields";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PageTitle } from "@/components/PageTitle";
+import { SelectAllNone } from "@/components/SelectAllNone";
+import { useConfirm } from "@/hooks/useConfirm";
+import { sumSizeOf } from "@/lib/format";
+import { quarantineAsk } from "@/lib/quarantineAsk";
+import { useLiveClips } from "@/hooks/useLiveClips";
+import { liveClipAsk } from "@/lib/liveClips";
+
+const detectionName = (label: string) => label.replace(/_/g, " ").toLowerCase();
 
 function ImageGrid({
   images,
@@ -49,7 +58,8 @@ function ImageGrid({
               e.stopPropagation();
               onToggle(img.id);
             }}
-            className={`absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer ${
+            // Further in on touch, so the tile's clipped edge does not cut the hit area.
+            className={`touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer ${
               selectedIds.has(img.id)
                 ? "bg-primary border-primary"
                 : "bg-background/80 border-muted-foreground"
@@ -72,7 +82,7 @@ function ImageGrid({
                     {img.detections.map((d) => (
                       <div key={d.id} className="flex justify-between gap-3">
                         <span className="text-muted-foreground truncate">
-                          {d.label.replace(/_/g, " ").toLowerCase()}
+                          {detectionName(d.label)}
                         </span>
                         <span className="font-mono tabular-nums shrink-0">
                           {(d.confidence * 100).toFixed(0)}%
@@ -96,11 +106,14 @@ export function ContentReview() {
     useQueryBuilder(contentReviewFields);
   const {
     selected: selectedIds,
-    setSelected: setSelectedIds,
     toggle: toggleId,
+    selectAll,
+    selectNone,
     setOrder,
   } = useSelection();
   const [quarantining, setQuarantining] = useState(false);
+  const confirm = useConfirm();
+  const hoverless = useMediaQuery("(hover: none)");
   const [viewingImg, setViewingImg] = useState<ImageFile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,6 +141,8 @@ export function ContentReview() {
   );
   const orderedIds = useMemo(() => allResults.map((i) => i.id), [allResults]);
   useSelectionOrder(setOrder, orderedIds);
+  // Keyed on every loaded image, as on the Images page, so a filter never changes the lookup.
+  const { clips: liveClips, ready: liveReady } = useLiveClips((allImages ?? []).map((i) => i.id));
 
   // NudeNet detections are written at scan time, so images the filesystem
   // watcher added have none and would silently never match a label filter (or
@@ -169,11 +184,14 @@ export function ContentReview() {
 
   async function quarantineSelected() {
     if (!selectedIds.size) return;
+    const bytes = sumSizeOf(allImages ?? [], selectedIds);
+    const note = liveClipAsk([...selectedIds], liveClips, liveReady);
+    if (!(await confirm(quarantineAsk(selectedIds.size, bytes, note)))) return;
     setQuarantining(true);
     setError(null);
     try {
       await imageApi.quarantineBulk([...selectedIds]);
-      setSelectedIds(new Set());
+      selectNone();
       // GET /images excludes quarantined images
       await queryClient.invalidateQueries({ queryKey: qk.images() });
     } catch (e: unknown) {
@@ -223,25 +241,7 @@ export function ContentReview() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <p className="text-sm text-muted-foreground">{allResults.length} results</p>
-              <div className="flex items-center gap-2 text-xs">
-                <button
-                  onClick={() => setSelectedIds(new Set(allResults.map((i) => i.id)))}
-                  className="text-primary hover:underline"
-                >
-                  Select all
-                </button>
-                {selectedIds.size > 0 && (
-                  <>
-                    <span className="text-muted-foreground">·</span>
-                    <button
-                      onClick={() => setSelectedIds(new Set())}
-                      className="text-muted-foreground hover:underline"
-                    >
-                      None
-                    </button>
-                  </>
-                )}
-              </div>
+              <SelectAllNone onAll={() => selectAll(orderedIds)} onNone={selectNone} />
             </div>
             {selectedIds.size > 0 && (
               <Button
@@ -249,6 +249,7 @@ export function ContentReview() {
                 variant="destructive"
                 disabled={quarantining}
                 onClick={quarantineSelected}
+                className="pointer-coarse:h-11"
               >
                 <FolderX className="h-3.5 w-3.5" />
                 Quarantine {selectedIds.size}
@@ -270,7 +271,28 @@ export function ContentReview() {
         </p>
       )}
 
-      {viewingImg && <ImageViewerModal img={viewingImg} onClose={() => setViewingImg(null)} />}
+      {viewingImg && (
+        <ImageViewerModal
+          img={viewingImg}
+          // Without hover the count badge's list is out of reach, and a tap there opens this.
+          detail={
+            hoverless &&
+            viewingImg.detections.length > 0 && (
+              <ul
+                aria-label="Detections"
+                className="flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-xs text-white/70"
+              >
+                {viewingImg.detections.map((d) => (
+                  <li key={d.id}>
+                    {detectionName(d.label)} {(d.confidence * 100).toFixed(0)}%
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+          onClose={() => setViewingImg(null)}
+        />
+      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   Video,
 } from "lucide-react";
 import { DirPicker } from "@/components/DirPicker";
+import { TapHint } from "@/components/TapHint";
 import {
   Select,
   SelectContent,
@@ -80,7 +81,7 @@ export function OptionsPanel({
               type="button"
               onClick={() => handleModeToggle(id)}
               className={cn(
-                "flex items-center gap-2 px-3 py-2 rounded border text-sm font-medium transition-colors",
+                "flex items-center gap-2 px-3 py-2 rounded border text-sm font-medium transition-colors pointer-coarse:min-h-11",
                 opts.audioOnly === id
                   ? "border-primary/60 bg-primary/10 text-foreground"
                   : "border-border/50 bg-background text-muted-foreground hover:border-border hover:text-foreground",
@@ -106,7 +107,7 @@ export function OptionsPanel({
                 type="button"
                 onClick={() => set("quality", q.id)}
                 className={cn(
-                  "px-2 py-1.5 rounded border text-xs font-medium transition-colors",
+                  "px-2 py-1.5 rounded border text-xs font-medium transition-colors pointer-coarse:min-h-11",
                   opts.quality === q.id
                     ? "border-primary/60 bg-primary/10 text-foreground"
                     : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground",
@@ -135,7 +136,7 @@ export function OptionsPanel({
                 type="button"
                 onClick={() => set("codec", c)}
                 className={cn(
-                  "px-2.5 py-1.5 rounded border text-xs font-medium transition-colors",
+                  "px-2.5 py-1.5 rounded border text-xs font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
                   opts.codec === c
                     ? "border-primary/60 bg-primary/10 text-foreground"
                     : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground",
@@ -202,16 +203,18 @@ export function OptionsPanel({
         </p>
         <div className="flex items-center gap-2 rounded border border-border/50 bg-muted/20 px-3 py-2">
           <Folder className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-          <span
-            className="text-xs font-mono text-muted-foreground truncate flex-1"
-            title={opts.outputDir}
-          >
-            {opts.outputDir || "Default"}
-          </span>
+          <TapHint content={opts.outputDir}>
+            <span
+              className="text-xs font-mono text-muted-foreground truncate flex-1"
+              title={opts.outputDir}
+            >
+              {opts.outputDir || "Default"}
+            </span>
+          </TapHint>
           <button
             type="button"
             onClick={() => setShowDirPicker(!showDirPicker)}
-            className="text-3xs text-primary/70 hover:text-primary transition-colors shrink-0 underline underline-offset-2"
+            className="touch-target text-3xs text-primary/70 hover:text-primary transition-colors shrink-0 underline underline-offset-2"
           >
             Change
           </button>
@@ -375,7 +378,7 @@ export function OptionsPanel({
                 type="button"
                 onClick={() => set("refererMode", id)}
                 className={cn(
-                  "flex-1 px-2 py-1 rounded border text-2xs font-medium transition-colors",
+                  "flex-1 px-2 py-1 rounded border text-2xs font-medium transition-colors pointer-coarse:min-h-11",
                   opts.refererMode === id
                     ? "border-primary/60 bg-primary/10 text-foreground"
                     : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground",

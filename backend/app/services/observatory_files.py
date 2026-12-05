@@ -13,7 +13,6 @@ import os
 import re
 import stat
 import threading
-import time
 from dataclasses import dataclass
 
 from PIL import Image, ImageOps
@@ -31,6 +30,7 @@ from app.services.thumbnail_common import (
     IMAGE_THUMB_SEMAPHORE,
     VIDEO_THUMB_SEMAPHORE,
     SweepState,
+    expire_failed,
     get_or_create,
     start_sweep_if_due,
     touch_if_stale,
@@ -224,7 +224,7 @@ def thumbnail_file(served: Served, size: int) -> tuple[str, str] | None:
     folder = thumb_dir(served.root_id)
     out = os.path.join(folder, f"{key}.webp")
     failed = f"{out}.failed"
-    _expire_failed(failed)
+    expire_failed(failed, FAILED_TTL)
     start_sweep_if_due(_thumb_sweeps.setdefault(served.root_id, SweepState()), folder, THUMB_NAME)
 
     def generate() -> bool:
@@ -264,13 +264,6 @@ def thumbnail_file(served: Served, size: int) -> tuple[str, str] | None:
         return None
 
 
-def _expire_failed(failed: str) -> None:
-    """Forget a `.failed` marker older than FAILED_TTL, so a later fix can recover."""
-    with contextlib.suppress(OSError):
-        if time.time() - os.path.getmtime(failed) > FAILED_TTL:
-            os.remove(failed)
-
-
 def needs_audio_conversion(served: Served) -> bool:
     """True for audio whose format browsers cannot play (WMA, AIFF, ALAC, ...)."""
     return served.kind == "audio" and not is_native_audio(served.real)
@@ -286,7 +279,7 @@ def audio_mp3_file(served: Served) -> str | None:
     folder = audio_dir(served.root_id)
     out = os.path.join(folder, f"{key}.mp3")
     failed = f"{out}.failed"
-    _expire_failed(failed)
+    expire_failed(failed, FAILED_TTL)
     start_sweep_if_due(
         _audio_sweeps.setdefault(served.root_id, SweepState()),
         folder,

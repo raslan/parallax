@@ -6,6 +6,13 @@ import { MemoryRouter, useLocation } from "react-router";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { observatoryApi } from "@/lib/api";
 import { fixtureObservatoryApi, mockObservatoryApi } from "@/test/mockObservatoryApi";
+import {
+  chooseInViewOptions,
+  closeViewOptions,
+  filterByName,
+  openViewOptions,
+  viewOptionsOffered,
+} from "@/test/viewOptions";
 import { Folders } from "./Folders";
 
 mockObservatoryApi();
@@ -157,10 +164,10 @@ describe("Folders page", () => {
   it("the kind switch filters rows", async () => {
     renderAt(JAPAN);
     await screen.findByRole("button", { name: "torii gate.jpg" });
-    fireEvent.click(screen.getByRole("radio", { name: "Videos" }));
+    await chooseInViewOptions("Show", "Videos");
     expect(screen.queryByRole("button", { name: "torii gate.jpg" })).toBeNull();
     expect(screen.getByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Photos" }));
+    await chooseInViewOptions("Show", "Photos");
     expect(screen.getByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Kyoto rain.mp4" })).toBeNull();
   });
@@ -169,24 +176,23 @@ describe("Folders page", () => {
     renderAt("/observatory/folders");
     await screen.findByRole("button", { name: /Travel/ });
     expect(screen.getByRole("button", { name: /^Sounds/ })).toBeTruthy(); // only recordings inside
-    fireEvent.click(screen.getByRole("radio", { name: "Videos" }));
+    await chooseInViewOptions("Show", "Videos");
     expect(screen.queryByRole("button", { name: /^Sounds/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Travel/ })).toBeTruthy(); // videos two levels down
-    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    await chooseInViewOptions("Show", "All");
     expect(screen.getByRole("button", { name: /^Sounds/ })).toBeTruthy();
   });
 
   it("a filename filter narrows the rows", async () => {
     renderAt(JAPAN);
     await screen.findByRole("button", { name: "torii gate.jpg" });
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    await openViewOptions();
     fireEvent.click(await screen.findByRole("button", { name: "Add filter" }));
     fireEvent.click(await screen.findByText("Name"));
     fireEvent.change(await screen.findByPlaceholderText("Type to match…"), {
       target: { value: "kyoto" },
     });
-    // the open sheet hides the page from the accessibility tree
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    closeViewOptions();
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "torii gate.jpg" })).toBeNull(),
     );
@@ -196,15 +202,14 @@ describe("Folders page", () => {
   it("the quick name box narrows the rows as you type, and clears", async () => {
     renderAt(JAPAN);
     await screen.findByRole("button", { name: "torii gate.jpg" });
-    const box = screen.getByRole("textbox", { name: "Filter by file name" });
-    fireEvent.change(box, { target: { value: "KYOTO" } });
+    await filterByName("KYOTO");
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "torii gate.jpg" })).toBeNull(),
     );
     expect(screen.getByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
-    fireEvent.change(box, { target: { value: "no such file" } });
+    await filterByName("no such file");
     expect(await screen.findByText("Nothing matches")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await filterByName("");
     expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
   });
 
@@ -212,26 +217,25 @@ describe("Folders page", () => {
     renderAt("/observatory/folders?path=Travel");
     await screen.findByRole("button", { name: /Japan 2023/ });
     expect(screen.getByRole("button", { name: /Iceland/ })).toBeTruthy();
-    const box = screen.getByRole("textbox", { name: "Filter by file name" });
-    fireEvent.change(box, { target: { value: "ICELAND" } });
+    await filterByName("ICELAND");
     await waitFor(() => expect(screen.queryByRole("button", { name: /Japan 2023/ })).toBeNull());
-    expect(screen.getByRole("button", { name: /Iceland/ })).toBeTruthy();
-    fireEvent.change(box, { target: { value: "no such folder" } });
+    expect(screen.getByRole("button", { name: /^Iceland/ })).toBeTruthy();
+    await filterByName("no such folder");
     expect(await screen.findByText("Nothing matches")).toBeTruthy();
   });
 
   it("the quick name box is forgotten when another folder opens", async () => {
     renderAt("/observatory/folders?path=Travel");
     await screen.findByRole("button", { name: /Japan 2023/ });
-    fireEvent.change(screen.getByRole("textbox", { name: "Filter by file name" }), {
-      target: { value: "japan" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Japan 2023/ }));
+    await filterByName("japan");
+    fireEvent.click(screen.getByRole("button", { name: /^Japan 2023/ }));
     await screen.findByRole("heading", { name: "Japan 2023" });
+    expect(screen.getByRole("button", { name: "View & Filter" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
+    await openViewOptions();
     expect(
       (screen.getByRole("textbox", { name: "Filter by file name" }) as HTMLInputElement).value,
     ).toBe("");
-    expect(await screen.findByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
   });
 
   it("sorts by duration, longest first, and the direction toggle reverses it", async () => {
@@ -241,6 +245,7 @@ describe("Folders page", () => {
       [...document.querySelectorAll("[data-ob-entry]")].map((n) =>
         n.getAttribute("data-ob-entry")!.split("/").pop(),
       );
+    await openViewOptions();
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("option", { name: "Sort: Duration" }));
     // Videos have a length and photos do not: the longest video leads and photos come last.
@@ -256,14 +261,28 @@ describe("Folders page", () => {
   it("hides the sort control on a page with only folders", async () => {
     renderAt("/observatory/folders?path=Travel");
     await screen.findByRole("button", { name: /Japan 2023/ });
+    await openViewOptions();
     expect(screen.queryByRole("combobox", { name: "Sort" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^(Ascending|Descending)/ })).toBeNull();
   });
 
-  it("keeps the sort control on a page with files", async () => {
+  it("has Feed, and offers its kinds, tile size, sort, name box and filters", async () => {
     renderAt(JAPAN);
     await screen.findByRole("heading", { name: "Japan 2023" });
-    expect(screen.getByRole("combobox", { name: "Sort" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Feed" })).toBeTruthy();
+    expect(await viewOptionsOffered()).toEqual({
+      switches: ["Show", "Tile size"],
+      sort: true,
+      name: true,
+      filters: true,
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+    expect(screen.getByRole("button", { name: "Feed" })).toBeTruthy();
+    expect((await viewOptionsOffered()).switches).toEqual([
+      "Show",
+      "Tile size",
+      "Favorites layout",
+    ]);
   });
 
   it("links to the Audio page only when the folder has audio", async () => {
@@ -326,8 +345,7 @@ describe("Folders page", () => {
     expect(await screen.findByRole("button", { name: /^Family/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Japan 2023/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "ramen.jpg" })).toBeNull();
-    const layout = within(screen.getByRole("radiogroup", { name: "Favorites layout" }));
-    fireEvent.click(layout.getByRole("radio", { name: "All" }));
+    await chooseInViewOptions("Favorites layout", "All");
     expect(screen.queryByRole("button", { name: /^Family/ })).toBeNull();
     expect(screen.getByRole("button", { name: "ramen.jpg" })).toBeTruthy();
   });
@@ -365,12 +383,14 @@ describe("Folders page", () => {
       renderAt(JAPAN);
       await screen.findByRole("button", { name: "torii gate.jpg" });
       slow();
+      await openViewOptions();
       const trigger = screen.getByRole("combobox", { name: "Sort" });
       fireEvent.keyDown(trigger, { key: "ArrowDown" });
       fireEvent.keyDown(await screen.findByRole("option", { name: "Sort: Size" }), {
         key: "Enter",
       });
       await waitFor(() => expect(observatoryApi.folder).toHaveBeenCalled());
+      closeViewOptions();
       expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
       expect(screen.getByRole("heading", { name: "Japan 2023" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
@@ -389,6 +409,7 @@ describe("Folders page", () => {
   it("moves the kind switch with the arrow keys, one tab stop", async () => {
     renderAt(JAPAN);
     await screen.findByRole("heading", { name: "Japan 2023" });
+    await openViewOptions();
     const all = screen.getByRole("radio", { name: "All" });
     expect(all.getAttribute("tabindex")).toBe("0");
     expect(screen.getByRole("radio", { name: "Photos" }).getAttribute("tabindex")).toBe("-1");

@@ -1,5 +1,5 @@
 import { useRef, type Ref } from "react";
-import { Maximize2 } from "lucide-react";
+import { Maximize2, X } from "lucide-react";
 import { formatDuration } from "@/lib/format";
 import { isPlayPauseKey } from "@/lib/audio/keys";
 import type { PlayerView } from "@/types/audioPlayer";
@@ -7,6 +7,7 @@ import { RepeatButton, SpeedButton, VolumeSlider } from "./AudioControls";
 import { AudioTransport, ICON_BUTTON } from "./AudioTransport";
 import { Waveform } from "./Waveform";
 import { audioBoundary } from "@/lib/audio/boundary";
+import { TapHint } from "@/components/TapHint";
 
 const time = (s: number) => (s > 0 ? formatDuration(s) : "0:00");
 
@@ -36,7 +37,8 @@ export function AudioDock({
         // Holding Space repeats keydown: toggle once.
         if (!e.repeat) view.onToggle();
       }}
-      className="border-t border-border bg-card/95 px-4 pb-2 pt-2 outline-hidden backdrop-blur"
+      // On the desktop layout the dock is the bottom of the screen; on phones the bar below is.
+      className="border-t border-border bg-card/95 px-safe-4 pb-2 pt-2 outline-hidden backdrop-blur md:pb-safe-2"
     >
       <div className="flex items-center gap-3 text-2xs tabular-nums text-muted-foreground">
         <span className="w-10 text-right">{time(view.position)}</span>
@@ -53,12 +55,23 @@ export function AudioDock({
           />
         </div>
         <span className="w-10">{time(view.duration)}</span>
+        {/* In the dock's top corner: the controls row below has no room left on a phone. */}
+        <button
+          type="button"
+          aria-label="Close player"
+          onClick={view.onStop}
+          className={ICON_BUTTON}
+        >
+          <X className="size-4" />
+        </button>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 md:flex-nowrap">
         <div className="min-w-0 basis-full md:w-[30%] md:basis-auto md:flex-none">
-          <p className="truncate text-sm font-semibold" title={view.entry.relPath}>
-            {view.entry.name}
-          </p>
+          <TapHint content={view.entry.relPath}>
+            <p className="truncate text-sm font-semibold" title={view.entry.relPath}>
+              {view.entry.name}
+            </p>
+          </TapHint>
           {view.failed && (
             <p role="alert" className="truncate text-2xs text-destructive">
               Couldn't play this file

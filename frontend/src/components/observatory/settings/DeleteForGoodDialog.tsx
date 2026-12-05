@@ -1,12 +1,7 @@
 import { Loader2, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FitDialogContent } from "@/components/FitDialogContent";
+import { ObButton } from "@/components/observatory/ObButton";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ObsRemovedRoot } from "@/types/observatory";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -26,7 +21,7 @@ export function DeleteForGoodDialog({
   const title = `Delete “${library.name}” for good?`;
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent role="dialog" aria-label={title} onClose={onCancel}>
+      <FitDialogContent role="dialog" aria-label={title} onClose={onCancel}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -35,19 +30,19 @@ export function DeleteForGoodDialog({
           {plural(library.names, "folder name", "folder names")}. This cannot be undone.
         </p>
         <DialogFooter className="flex-col gap-2 sm:flex-col">
-          <Button variant="destructive" onClick={onConfirm} disabled={busy} className="w-full">
+          <ObButton variant="destructive" onClick={onConfirm} disabled={busy} className="w-full">
             {busy ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
               <Trash2 className="mr-2 h-4 w-4" />
             )}
             Delete favorites and names
-          </Button>
-          <Button variant="outline" onClick={onCancel} disabled={busy} className="w-full">
+          </ObButton>
+          <ObButton variant="outline" onClick={onCancel} disabled={busy} className="w-full">
             Cancel
-          </Button>
+          </ObButton>
         </DialogFooter>
-      </DialogContent>
+      </FitDialogContent>
     </Dialog>
   );
 }

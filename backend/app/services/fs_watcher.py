@@ -445,9 +445,11 @@ def _refresh_audio_file(db, f, path: str, *, is_new: bool) -> None:
         f.channel_layout,
         f.file_date,
         f.file_mtime,
+        f.length_checked,
     )
 
-    meta = audio_scanner.probe_audio_metadata(path)
+    known = (f.size, f.file_mtime, f.duration) if f.length_checked else None
+    meta = audio_scanner.probe_audio_metadata(path, known)
     if meta["size"] is not None:
         f.size = meta["size"]
     if meta["probe_ok"]:
@@ -458,6 +460,7 @@ def _refresh_audio_file(db, f, path: str, *, is_new: bool) -> None:
             "sample_rate",
             "channels",
             "channel_layout",
+            "length_checked",
         ):
             setattr(f, key, meta[key])
         f.status = FileStatus.DONE
@@ -478,6 +481,7 @@ def _refresh_audio_file(db, f, path: str, *, is_new: bool) -> None:
         f.channel_layout,
         f.file_date,
         f.file_mtime,
+        f.length_checked,
     )
 
     if is_new or before != after:

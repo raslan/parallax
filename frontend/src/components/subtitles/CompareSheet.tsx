@@ -8,6 +8,8 @@ import { languageName } from "@/lib/subtitle-langs";
 import { sourceName } from "@/lib/subtitleRunDock";
 import { cn } from "@/lib/utils";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
+import { StickySheetFooter } from "@/components/StickySheetFooter";
+import { TapHint } from "@/components/TapHint";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type {
@@ -24,6 +26,8 @@ import { LineList } from "./LineList";
 
 export type CompareVerdict =
   "use" | "use_and_sync" | "skip" | "keep" | "sync" | "find_another" | "delete";
+
+const NO_OWNER = "No video owns this file. Rename it so it is named for the video first.";
 
 function TokenChip({ token }: { token: ReleaseToken }) {
   if (!token.value) return null;
@@ -192,13 +196,15 @@ function CompareSheetBody({
         overlay={false}
         aria-describedby={undefined}
         onInteractOutside={(e) => e.preventDefault()}
-        className="w-[26rem] max-w-full overflow-y-auto"
+        className="w-[26rem] max-w-full"
       >
         <SheetHeader>
           <SheetTitle>Compare subtitles</SheetTitle>
-          <SheetDescription className="truncate" title={video.name}>
-            {video.name}
-          </SheetDescription>
+          <TapHint content={video.name}>
+            <SheetDescription className="truncate" title={video.name}>
+              {video.name}
+            </SheetDescription>
+          </TapHint>
         </SheetHeader>
 
         <ComparePlayer
@@ -255,9 +261,11 @@ function CompareSheetBody({
           </>
         )}
         {mode === "existing" && existing && (
-          <p className="text-xs text-muted-foreground" title={existing.path}>
-            {existing.name}
-          </p>
+          <TapHint content={existing.path}>
+            <p className="text-xs text-muted-foreground" title={existing.path}>
+              {existing.name}
+            </p>
+          </TapHint>
         )}
         {(mode === "existing" ? !!existing : !!candidate) && (
           <>
@@ -288,10 +296,10 @@ function CompareSheetBody({
 
         {/* Pinned to the bottom of the scrolling sheet so a verdict is always in reach. */}
         {(mode === "existing" || candidate) && (
-          <div
+          <StickySheetFooter
             role="group"
             aria-label="Verdict"
-            className="sticky bottom-0 -mx-4 -mb-4 mt-auto flex flex-wrap gap-2 border-t bg-px-elevated px-4 py-3"
+            className="flex flex-wrap gap-2 bg-px-elevated pt-3 pointer-coarse:[&_button]:h-11"
           >
             {mode === "candidate" ? (
               <>
@@ -321,19 +329,17 @@ function CompareSheetBody({
                 <Button size="sm" onClick={() => onVerdict("keep")}>
                   Keep
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!!unmatchedRoot}
-                  title={
-                    unmatchedRoot
-                      ? "No video owns this file. Rename it so it is named for the video first."
-                      : undefined
-                  }
-                  onClick={() => onVerdict("sync")}
-                >
-                  Sync
-                </Button>
+                <TapHint content={unmatchedRoot ? NO_OWNER : undefined}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!!unmatchedRoot}
+                    title={unmatchedRoot ? NO_OWNER : undefined}
+                    onClick={() => onVerdict("sync")}
+                  >
+                    Sync
+                  </Button>
+                </TapHint>
                 <Button size="sm" variant="outline" onClick={() => onVerdict("find_another")}>
                   Find another
                 </Button>
@@ -342,7 +348,7 @@ function CompareSheetBody({
                 </Button>
               </>
             )}
-          </div>
+          </StickySheetFooter>
         )}
       </PanelSheetContent>
     </Sheet>

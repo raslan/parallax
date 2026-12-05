@@ -39,6 +39,15 @@ describe("SubtitleDock", () => {
     expect(screen.queryByText(GENERATE_REASON)).toBeNull();
   });
 
+  // A line of its own would make the dock taller for two words (jsdom is not a desktop).
+  it("puts the video count after the actions on a phone", () => {
+    renderDock(blockedReasons({ speechModelReady: true, packsInstalled: 2 }));
+    expect(
+      button(/Sync/).compareDocumentPosition(screen.getByText("34 videos")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("hides button labels below sm but keeps every action named", () => {
     // Class-level check for the phone layout; not verified in a browser.
     renderDock(blockedReasons({ speechModelReady: true, packsInstalled: 2 }));

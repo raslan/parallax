@@ -11,6 +11,13 @@ import type { ObsEntry, ObsFolderView } from "@/types/observatory";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { fileUrl } from "@/lib/observatoryMedia";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
+import {
+  chooseInViewOptions,
+  closeViewOptions,
+  filterByName,
+  openViewOptions,
+  viewOptionsOffered,
+} from "@/test/viewOptions";
 import { Audio } from "./Audio";
 
 mockObservatoryApi();
@@ -271,12 +278,27 @@ describe("Audio page", () => {
   });
 
   describe("finding a recording", () => {
-    const box = () => screen.getByRole("textbox", { name: "Filter by file name" });
+    const sortBox = () => screen.getByRole("combobox", { name: "Sort" });
+
+    it("has no Feed, and offers sort, name box and filters but no kinds or tile size", async () => {
+      renderAt(FIELD);
+      await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+      expect(screen.queryByRole("button", { name: "Feed" })).toBeNull();
+      expect(await viewOptionsOffered()).toEqual({
+        switches: [],
+        sort: true,
+        name: true,
+        filters: true,
+      });
+      fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+      expect(screen.queryByRole("button", { name: "Feed" })).toBeNull();
+      expect((await viewOptionsOffered()).switches).toEqual(["Favorites layout"]);
+    });
 
     it("the quick name box narrows the recordings as you type", async () => {
       renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
-      fireEvent.change(box(), { target: { value: "RAIN" } });
+      await filterByName("RAIN");
       await waitFor(() =>
         expect(screen.queryByRole("button", { name: "Play forest at dawn.wav" })).toBeNull(),
       );
@@ -287,18 +309,19 @@ describe("Audio page", () => {
       renderAt("/observatory/audio?path=Audio");
       await screen.findByRole("button", { name: /Podcasts/ });
       expect(screen.getByRole("button", { name: /Field recordings/ })).toBeTruthy();
-      fireEvent.change(box(), { target: { value: "pod" } });
+      await filterByName("pod");
       await waitFor(() =>
         expect(screen.queryByRole("button", { name: /Field recordings/ })).toBeNull(),
       );
-      expect(screen.getByRole("button", { name: /Podcasts/ })).toBeTruthy();
-      fireEvent.change(box(), { target: { value: "no such thing" } });
+      expect(screen.getByRole("button", { name: /^Podcasts/ })).toBeTruthy();
+      await filterByName("no such thing");
       expect(await screen.findByText("Nothing matches")).toBeTruthy();
     });
 
     it("hides the sort control on a page with only folders", async () => {
       renderAt("/observatory/audio?path=Audio");
       await screen.findByRole("button", { name: /Podcasts/ });
+      await openViewOptions();
       expect(screen.queryByRole("combobox", { name: "Sort" })).toBeNull();
       expect(screen.queryByRole("button", { name: /^(Ascending|Descending)/ })).toBeNull();
     });
@@ -306,7 +329,7 @@ describe("Audio page", () => {
     it("matches accents however they are typed", async () => {
       renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
-      fireEvent.change(box(), { target: { value: "cafe\u0301" } });
+      await filterByName("cafe\u0301");
       expect(await screen.findByRole("button", { name: /Play Café ambience/ })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Play forest at dawn.wav" })).toBeNull();
     });
@@ -314,26 +337,26 @@ describe("Audio page", () => {
     it("says so when nothing matches, and clearing brings the list back", async () => {
       renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
-      fireEvent.change(box(), { target: { value: "no such recording" } });
+      await filterByName("no such recording");
       expect(await screen.findByText("Nothing matches")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+      await filterByName("");
       expect(await screen.findByRole("button", { name: "Play forest at dawn.wav" })).toBeTruthy();
     });
 
     it("plays from the narrowed list: Next stays among the matches", async () => {
       const engine = renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
-      fireEvent.change(box(), { target: { value: "r" } }); // rain, forest, Lisboa: all contain r
-      fireEvent.change(box(), { target: { value: "rain" } });
+      await filterByName("r"); // rain, forest, Lisboa: all contain r
+      await filterByName("rain");
       fireEvent.click(await screen.findByRole("button", { name: "Play rain on tin roof.flac" }));
       expect(engine.currentPath).toBe("Audio/Field recordings/rain on tin roof.flac");
       expect(engine.index).toBe(0);
     });
 
-    it("has a Filters sheet with the recording fields, and a name condition narrows", async () => {
+    it("filters on the recording fields, and a name condition narrows", async () => {
       renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
-      fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+      await openViewOptions();
       fireEvent.click(await screen.findByRole("button", { name: "Add filter" }));
       // Recordings have no resolution or capture date, so the sheet does not offer them.
       expect(screen.queryByText("Resolution")).toBeNull();
@@ -342,7 +365,7 @@ describe("Audio page", () => {
       fireEvent.change(await screen.findByPlaceholderText("Type to match…"), {
         target: { value: "forest" },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      closeViewOptions();
       await waitFor(() =>
         expect(screen.queryByRole("button", { name: "Play rain on tin roof.flac" })).toBeNull(),
       );
@@ -353,7 +376,8 @@ describe("Audio page", () => {
       const folder = vi.spyOn(observatoryApi, "folder");
       renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
-      fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "ArrowDown" });
+      await openViewOptions();
+      fireEvent.keyDown(sortBox(), { key: "ArrowDown" });
       const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
       expect(options).toEqual([
         "Sort: Name",
@@ -388,7 +412,8 @@ describe("Audio page", () => {
       const folder = vi.spyOn(observatoryApi, "folder");
       renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
-      fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "ArrowDown" });
+      await openViewOptions();
+      fireEvent.keyDown(sortBox(), { key: "ArrowDown" });
       fireEvent.click(await screen.findByRole("option", { name: "Sort: Size" }));
       await waitFor(() => expect(folder.mock.calls.some((c) => c[1]?.sort === "size")).toBe(true));
     });
@@ -396,22 +421,20 @@ describe("Audio page", () => {
     it("the quick name box is forgotten when another folder opens", async () => {
       renderAt("/observatory/audio?path=Audio");
       const row = await screen.findByRole("button", { name: /Podcasts/ });
-      fireEvent.change(box(), { target: { value: "pod" } });
+      await filterByName("pod");
       fireEvent.click(row);
       await screen.findByRole("heading", { name: "Podcasts" });
-      expect((box() as HTMLInputElement).value).toBe("");
+      expect(screen.getByRole("button", { name: "View & Filter" })).toBeTruthy();
+      await openViewOptions();
+      const box = screen.getByRole("textbox", { name: "Filter by file name" });
+      expect((box as HTMLInputElement).value).toBe("");
     });
   });
 
   it("the Favorites view lists only favorite recordings", async () => {
     renderAt(FIELD);
     fireEvent.click(await screen.findByRole("radio", { name: "Favorites" }));
-    fireEvent.click(
-      within(await screen.findByRole("radiogroup", { name: "Favorites layout" })).getByRole(
-        "radio",
-        { name: "All" },
-      ),
-    );
+    await chooseInViewOptions("Favorites layout", "All");
     expect(await screen.findByRole("button", { name: "Play rain on tin roof.flac" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Play forest at dawn.wav" })).toBeNull();
   });
@@ -434,11 +457,7 @@ describe("Audio page", () => {
     fireEvent.click(await screen.findByRole("radio", { name: "Favorites" }));
     const row = await screen.findByRole("button", { name: /Field recordings/ });
     expect(within(row).getByText("1 favorite")).toBeTruthy();
-    fireEvent.click(
-      within(screen.getByRole("radiogroup", { name: "Favorites layout" })).getByRole("radio", {
-        name: "All",
-      }),
-    );
+    await chooseInViewOptions("Favorites layout", "All");
     const label = await screen.findByRole("button", { name: "Open folder Field recordings" });
     expect(label.className).toContain("touch:opacity-100");
     fireEvent.click(label);

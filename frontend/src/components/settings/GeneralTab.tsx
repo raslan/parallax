@@ -23,18 +23,18 @@ function ThemePreview({ option }: { option: ThemeMeta }) {
       type="button"
       onClick={() => setTheme(option.id)}
       aria-pressed={isActive}
-      className={`group w-full min-w-0 rounded-[0.4rem] border p-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+      className={`group w-full min-w-0 rounded-[0.4rem] border p-1 text-left transition-colors max-md:flex max-md:flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         isActive ? "border-primary ring-2 ring-primary" : "border-border hover:border-primary/40"
       }`}
     >
       {/* Scoped theme sandbox — renders a mini app chrome in `option.id` */}
       <div
         data-theme={option.id}
-        className="flex h-[96px] overflow-hidden rounded-[0.3rem]"
+        className="flex h-[96px] overflow-hidden rounded-[0.3rem] max-md:h-16"
         style={{ background: "hsl(var(--background))" }}
       >
         <div className="w-3 shrink-0" style={{ background: "hsl(var(--sidebar))" }} />
-        <div className="flex flex-1 flex-col gap-1.5 p-2">
+        <div className="flex flex-1 flex-col gap-1.5 p-2 max-md:gap-1 max-md:p-1.5">
           <div
             className="flex-1 rounded-[0.3rem] border p-1.5"
             style={{ background: "hsl(var(--card))", borderColor: "hsl(var(--border))" }}
@@ -65,7 +65,10 @@ function ThemePreview({ option }: { option: ThemeMeta }) {
         </div>
       </div>
       <div className="flex items-center justify-between px-1.5 pb-0.5 pt-1.5">
-        <span className="truncate text-xs font-medium">{option.label}</span>
+        {/* A compact swatch is narrower than the longer names: they take a second line. */}
+        <span className="truncate text-xs font-medium max-md:whitespace-normal max-md:leading-tight">
+          {option.label}
+        </span>
         {isActive && <Check className="h-3 w-3 text-primary" />}
       </div>
     </button>
@@ -78,7 +81,7 @@ function ThemeGroup({ title, options }: { title: string; options: readonly Theme
       <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
         {title}
       </p>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5 max-md:grid-cols-[repeat(auto-fill,minmax(88px,1fr))]">
         {options.map((o) => (
           <ThemePreview key={o.id} option={o} />
         ))}
@@ -132,7 +135,7 @@ export function GeneralTab() {
                       max={32}
                       value={[field.value ?? 1]}
                       onValueChange={([v]) => field.onChange(v ?? 1)}
-                      className="w-48"
+                      className="touch-target w-48"
                     />
                     <span className="text-sm font-mono w-4 text-center">{field.value}</span>
                   </div>

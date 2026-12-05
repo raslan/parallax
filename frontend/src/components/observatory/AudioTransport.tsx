@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import type { PlayerView } from "@/types/audioPlayer";
 
 export const ICON_BUTTON =
-  "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
+  "touch-target inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Previous, back 5 s, play or pause, forward 5 s, next. Shared by the dock and the full-screen player. */
 export function AudioTransport({ view, large = false }: { view: PlayerView; large?: boolean }) {
@@ -25,7 +25,7 @@ export function AudioTransport({ view, large = false }: { view: PlayerView; larg
         aria-label={view.playing ? "Pause" : "Play"}
         onClick={view.onToggle}
         className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+          "touch-target inline-flex shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
           large ? "size-14" : "size-10",
         )}
       >
