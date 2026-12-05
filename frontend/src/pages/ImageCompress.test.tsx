@@ -502,9 +502,9 @@ describe("ImageCompress", () => {
       expect(imageCompressApi.start).not.toHaveBeenCalled();
     });
 
-    it("enables Compress once every chunk of a 500+ selection has settled", async () => {
-      // Ids 1..520 fall in two id ranges of 500: 1-499 and 500-520.
-      mockImages(Array.from({ length: 520 }, (_, i) => img(i + 1, `p${i + 1}.jpg`, ".jpg", 1000)));
+    it("enables Compress only once every chunk of the lookup has settled", async () => {
+      // Ids 1 and 520 fall in different id ranges of 500, so two lookups run.
+      mockImages([img(1, "p1.jpg", ".jpg", 1000), img(520, "p520.jpg", ".jpg", 1000)]);
       let release!: () => void;
       vi.mocked(imageApi.liveClips).mockImplementation(((ids: number[]) =>
         ids.includes(520)
@@ -521,7 +521,7 @@ describe("ImageCompress", () => {
       expect(btn.disabled).toBe(true); // one chunk answered, one still loading
       release();
       await waitFor(() => expect(btn.disabled).toBe(false));
-    }, 20000); // renders 520 cards, slow when the whole suite runs in parallel
+    });
 
     it("keeps the count-free confirm for remove-motion when the lookup failed", async () => {
       const { qc } = renderPage();

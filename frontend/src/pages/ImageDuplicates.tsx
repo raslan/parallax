@@ -22,6 +22,8 @@ import { LIVE_QUIET_MS, ignoreLiveStream } from "@/lib/duplicateCriteria";
 import { keeperFirst, pickImageKeep } from "@/lib/pickKeep";
 import { useConfirm } from "@/hooks/useConfirm";
 import { quarantineAsk } from "@/lib/quarantineAsk";
+import { useLiveClips } from "@/hooks/useLiveClips";
+import { liveClipAsk } from "@/lib/liveClips";
 import { PageTitle } from "@/components/PageTitle";
 
 function ImageCard({
@@ -163,6 +165,8 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
   });
 
   const clusters = useMemo(() => data?.clusters ?? [], [data]);
+  // Keyed on every grouped image, so ticking a copy never changes the lookup.
+  const { clips: liveClips, ready: liveReady } = useLiveClips(clusters.flat());
   const allImages = useMemo(
     () => new Map<number, ImageFile>((data?.images ?? []).map((img) => [img.id, img])),
     [data],
@@ -245,7 +249,8 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
   const handleQuarantine = async () => {
     if (!deleteIds.size) return;
     const bytes = sumSizeOf([...allImages.values()], deleteIds);
-    if (!(await confirm(quarantineAsk(deleteIds.size, bytes)))) return;
+    const note = liveClipAsk([...deleteIds], liveClips, liveReady);
+    if (!(await confirm(quarantineAsk(deleteIds.size, bytes, note)))) return;
     setQuarantining(true);
     try {
       await imageApi.quarantineBulk([...deleteIds]);
