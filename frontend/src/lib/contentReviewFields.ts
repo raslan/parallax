@@ -114,7 +114,8 @@ const generalFields: FieldDef<ImageFile>[] = [
     operators: ["eq"],
     defaultOperator: "eq",
     defaultValue: true,
-    test: (row) => row.detections.length === 0,
+    // A face alone says nothing about the picture, so it does not count as a detection.
+    test: (row) => row.detections.every((d) => d.label.startsWith("FACE_")),
   },
 ];
 
