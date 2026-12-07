@@ -6,7 +6,7 @@ const OWN_ARROWS = "input, [role='slider'], [role^='menu']";
 
 /**
  * What makes the viewer's Feed variant step: ArrowDown and ArrowUp go to the next and previous
- * file, and the media panel slides in whenever the index changes. The keys are taken in the
+ * file, and the media panel slides in whenever the open file changes. The keys are taken in the
  * capture phase before the video player, which would otherwise use them for its volume; a held key
  * moves one file, and nothing moves past either end. Does nothing while `enabled` is false.
  */

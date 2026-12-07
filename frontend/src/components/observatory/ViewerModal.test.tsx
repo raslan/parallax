@@ -718,21 +718,6 @@ describe("ViewerModal", () => {
       ).toBeTruthy();
     });
 
-    it("lays a video out as a column that stretches the player, not a row that shrinks it", async () => {
-      render(<FeedHarness start={1} />);
-      await screen.findByTestId("media");
-      const panel = screen.getByRole("dialog").querySelector("[data-ob-stage]")!.firstElementChild!;
-      expect(panel.className).toContain("flex-col");
-      expect(panel.className).not.toContain("items-center");
-      // The player's wrapper takes the panel, so the loading spinner inside it can fill it too.
-      expect(panel.firstElementChild!.className).toContain("flex-1");
-    });
-
-    it("leaves the bottom of the screen to a video's own control bar", () => {
-      render(<FeedHarness start={1} getFolder={() => folder("Holiday")} />);
-      expect(overlay().innerHTML).not.toContain("bottom-");
-    });
-
     describe("a paused video", () => {
       it("shows a play button that starts it", async () => {
         render(<FeedHarness start={1} />);

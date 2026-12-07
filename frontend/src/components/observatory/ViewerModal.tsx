@@ -37,12 +37,6 @@ const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interact
 const EDGE_S = 0.5;
 /** Seconds an arrow seeks in the viewer (audio's waveform uses the same step). */
 const KEY_SEEK_S = 5;
-/**
- * Feed's video is the whole screen from the first frame (a video that has not reported its size
- * yet is otherwise a thin default-sized strip that jumps when it does), the picture contained
- * inside it. The viewer's default instead leaves room for its bars.
- */
-const FEED_VIDEO_FIT = "[&_video]:h-dvh [&_video]:w-full [&_video]:object-contain";
 
 /**
  * The grid tile of an entry, when it is mounted (a virtualised row may be off screen). The last
@@ -362,8 +356,8 @@ function ViewerBody({
       <div
         data-ob-stage
         // With a mouse the arrows sit beside the media; on touch they lie over it. Feed takes
-        // every touch itself (it pages on a vertical swipe) and fills the screen. That also stops
-        // native pinch: the zoom ticket (RAS-201) has to take this over.
+        // every touch itself (it pages on a vertical swipe) and fills the screen. That also turns
+        // off native pinch-zoom here.
         className={cn(
           "relative flex min-h-0 flex-1 items-center justify-center",
           feed ? "touch-none" : "touch-pan-y",
@@ -385,15 +379,12 @@ function ViewerBody({
         <div
           ref={panel}
           className={
-            entry.kind === "video"
-              ? feed
-                ? // A column, so the player stretches to the full width (a row would shrink it to
-                  // nothing) and sits in the middle; the loading spinner takes the whole height.
-                  "flex h-full w-full flex-col justify-center"
-                : cn("w-full", !overlay.touch && "max-w-5xl")
+            entry.kind === "video" && !feed
+              ? cn("w-full", !overlay.touch && "max-w-5xl")
               : // A definite height: a content-sized wrapper makes the photo's max-height
-                // resolve to none, so a tall photo overflowed above the title bar.
-                "flex h-full w-full items-center justify-center"
+                // resolve to none, so a tall photo overflowed above the title bar. Relative, so
+                // Feed's video and its spinner can fill it.
+                "relative flex h-full w-full items-center justify-center"
           }
         >
           {entry.kind === "video" ? (
@@ -402,8 +393,7 @@ function ViewerBody({
               entry={entry}
               rootId={rootId}
               tapControls={overlay.tapControls}
-              videoClassName={feed ? FEED_VIDEO_FIT : undefined}
-              fillWhileLoading={feed}
+              fill={feed}
             />
           ) : clip ? (
             <LivePhoto

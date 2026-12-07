@@ -11,10 +11,10 @@ import type { ObsEntry } from "@/types/observatory";
 // Video.js and its skin load on first open so they stay out of the main bundle.
 const VideoJsPlayer = lazy(() => import("@/components/VideoJsPlayer"));
 
-/** The loading spinner: a strip in the viewer; with `fill`, the whole space it is given. */
+/** The loading spinner: a strip in the viewer; with `fill`, centred over the whole panel. */
 function Spinner({ fill }: { fill: boolean }) {
   return (
-    <div className={cn("flex justify-center", fill ? "flex-1 items-center" : "py-24")}>
+    <div className={cn("flex justify-center", fill ? "absolute inset-0 items-center" : "py-24")}>
       <Loader2 className="h-6 w-6 animate-spin text-white/70" aria-label="Loading" />
     </div>
   );
@@ -27,21 +27,27 @@ function Spinner({ fill }: { fill: boolean }) {
 const VIDEO_FIT =
   "[&_video]:max-h-[calc(100dvh-15rem)] max-md:landscape:[&_video]:max-h-[calc(100dvh-10rem-env(safe-area-inset-bottom))]";
 
-/** The viewer's player for one video, prepared for the browser first when it needs it. */
+/**
+ * With `fill` (Feed) the video is the whole screen from the first frame, the picture contained
+ * inside it: a video that has not reported its size yet is otherwise a thin default-sized strip
+ * that jumps when it does. Feed has no bars, so the screen is the stage.
+ */
+const FILL_FIT = "[&_video]:h-dvh [&_video]:w-full [&_video]:object-contain";
+
+/**
+ * The viewer's player for one video, prepared for the browser first when it needs it. `fill`
+ * sizes the player, and the spinner before it, to the whole of the (relative) panel it is in.
+ */
 export function ViewerVideo({
   entry,
   rootId,
   tapControls,
-  videoClassName = VIDEO_FIT,
-  fillWhileLoading = false,
+  fill = false,
 }: {
   entry: ObsEntry;
   rootId: number;
   tapControls?: TapControls;
-  /** The video's height cap; the default leaves room for the viewer's title bar and filmstrip. */
-  videoClassName?: string;
-  /** Loading fills the space the viewer gives (Feed), instead of a strip in the middle of it. */
-  fillWhileLoading?: boolean;
+  fill?: boolean;
 }) {
   // `useVideoSource` wants stable functions: these close over the root and change only with it.
   const prepareFn = useCallback(
@@ -59,7 +65,7 @@ export function ViewerVideo({
     statusFn,
   });
   const tracks = useSubtitleTracks(entry.relPath, rootId);
-  const spinner = <Spinner fill={fillWhileLoading} />;
+  const spinner = <Spinner fill={fill} />;
   if (status === "checking" || status === "running") return spinner;
   return (
     // The skin rings its whole container when it has :focus-visible, and the viewer focuses the
@@ -69,8 +75,7 @@ export function ViewerVideo({
       data-ob-player
       className={cn(
         "[&_.media-container:focus-visible]:outline-hidden",
-        // Taking the whole panel is what lets the loading spinner inside it do the same.
-        fillWhileLoading && "flex flex-1 flex-col justify-center",
+        fill && "absolute inset-0 flex flex-col justify-center",
       )}
     >
       <Suspense fallback={spinner}>
@@ -78,7 +83,7 @@ export function ViewerVideo({
           streamUrl={fileUrl(entry.relPath, rootId)}
           hlsUrl={hlsUrl}
           tracks={tracks}
-          videoClassName={videoClassName}
+          videoClassName={fill ? FILL_FIT : VIDEO_FIT}
           tapControls={tapControls}
         />
       </Suspense>
