@@ -72,4 +72,63 @@ describe("useViewer", () => {
     expect(result.current.type).toBe("REPLACE");
     expect(result.current.loc.search).toBe("?path=x");
   });
+
+  describe("Feed", () => {
+    it("openFeed opens in Feed and marks the entry as ours", () => {
+      const { result } = setup("/?path=x");
+      act(() => result.current.v.openFeed(mk("b.jpg")));
+      expect(result.current.loc.search).toContain("open=b.jpg");
+      expect(result.current.loc.search).toContain("path=x");
+      expect(result.current.v.feed).toBe(true);
+      expect(result.current.loc.state).toEqual({ obViewer: true, obFeed: true });
+      expect(result.current.type).toBe("PUSH");
+    });
+
+    it("open is the regular viewer, not Feed", () => {
+      const { result } = setup("/");
+      act(() => result.current.v.open(mk("a.jpg")));
+      expect(result.current.v.feed).toBe(false);
+      expect(result.current.loc.state).toEqual({ obViewer: true });
+    });
+
+    it("stepping in Feed stays in Feed and replaces the entry", () => {
+      const { result } = setup("/");
+      act(() => result.current.v.openFeed(mk("a.jpg")));
+      act(() => result.current.v.step(1));
+      expect(result.current.v.index).toBe(1);
+      expect(result.current.v.feed).toBe(true);
+      expect(result.current.loc.state).toEqual({ obViewer: true, obFeed: true });
+      expect(result.current.type).toBe("REPLACE");
+    });
+
+    it("setFeed(false) leaves Feed but keeps the marker, by replace", () => {
+      const { result } = setup("/");
+      act(() => result.current.v.openFeed(mk("b.jpg")));
+      act(() => result.current.v.setFeed(false));
+      expect(result.current.v.feed).toBe(false);
+      expect(result.current.v.index).toBe(1);
+      expect(result.current.loc.state).toEqual({ obViewer: true });
+      expect(result.current.type).toBe("REPLACE");
+    });
+
+    it("setFeed(true) on a regular viewer enters Feed on the same file, by replace", () => {
+      const { result } = setup("/");
+      act(() => result.current.v.open(mk("b.jpg")));
+      act(() => result.current.v.setFeed(true));
+      expect(result.current.v.feed).toBe(true);
+      expect(result.current.v.index).toBe(1);
+      expect(result.current.loc.state).toEqual({ obViewer: true, obFeed: true });
+      expect(result.current.type).toBe("REPLACE");
+    });
+
+    it("on a viewer that came from a link, Feed adds no marker and closing still replaces", () => {
+      const { result } = setup("/?open=a.jpg");
+      act(() => result.current.v.setFeed(true));
+      expect(result.current.v.feed).toBe(true);
+      expect(result.current.loc.state).toEqual({ obFeed: true });
+      act(() => result.current.v.close());
+      expect(result.current.type).toBe("REPLACE");
+      expect(result.current.loc.search).toBe("");
+    });
+  });
 });
