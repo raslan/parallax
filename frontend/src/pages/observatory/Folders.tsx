@@ -67,9 +67,9 @@ export function Folders() {
   // From a favorites view, a folder link means "show me that folder", not more favorites.
   const { openFolder, setBrowse } = v;
   const goToFolder = useCallback(
-    (relPath: string) => {
+    (relPath: string, opts?: { replace?: boolean }) => {
       setBrowse("browse");
-      openFolder(relPath);
+      openFolder(relPath, opts);
     },
     [openFolder, setBrowse],
   );
@@ -172,7 +172,11 @@ export function Folders() {
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}
-        feed
+        feed={viewable.length > 0}
+        onFeed={() => {
+          const first = viewable[0];
+          if (first) viewer.openFeed(first);
+        }}
         favoritesLayout={v.favoritesLayout}
         onFavoritesLayout={v.setFavoritesLayout}
         kind={v.kind}
@@ -346,6 +350,21 @@ export function Folders() {
           onClose={viewer.close}
           rootId={rootId}
           onToggleFavorite={toggleFavorite}
+          feed={viewer.feed}
+          onFeedChange={viewer.setFeed}
+          getFolder={(i) => {
+            const e = viewable[i];
+            if (!e) return null;
+            // Browsing, every file is in the open folder: tapping it just leaves Feed.
+            if (v.browse === "browse") {
+              return { label: open.alias ?? open.name, onOpen: viewer.close };
+            }
+            const parent = parentOf(e.relPath);
+            return {
+              label: folderLabel(parent, favoriteFolders),
+              onOpen: () => goToFolder(parent, { replace: true }),
+            };
+          }}
         />
       )}
     </div>

@@ -101,7 +101,11 @@ function AllFiles() {
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}
-        feed
+        feed={viewable.length > 0}
+        onFeed={() => {
+          const first = viewable[0];
+          if (first) viewer.openFeed(first);
+        }}
         kind={v.kind}
         onKind={v.setKind}
         search={v.search}
@@ -163,6 +167,17 @@ function AllFiles() {
           onClose={viewer.close}
           rootId={rootId}
           onToggleFavorite={toggleFavorite}
+          feed={viewer.feed}
+          onFeedChange={viewer.setFeed}
+          getFolder={(i) => {
+            const e = viewable[i];
+            if (!e) return null;
+            return {
+              label: e.folderName,
+              // Replace the viewer's history entry, so Back returns to where Feed was opened.
+              onOpen: () => navigate(folderHref(e.folder, rootId), { replace: true }),
+            };
+          }}
         />
       )}
     </div>

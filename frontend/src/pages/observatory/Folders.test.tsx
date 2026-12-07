@@ -337,6 +337,22 @@ describe("Folders page", () => {
     expect(screen.getByTestId("loc").textContent).toContain("path=Travel%2FJapan+2023");
   });
 
+  it("Feed opens at the folder's first file; its folder line closes it", async () => {
+    renderAt(`${JAPAN}&root=1`);
+    await screen.findByRole("heading", { name: "Japan 2023" });
+    fireEvent.click(screen.getByRole("button", { name: "Feed" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(screen.getByTestId("loc").textContent).toContain("open=");
+    fireEvent.click(dialog.querySelector<HTMLButtonElement>("button[data-ob-folder]")!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("has no Feed in a folder with nothing to view", async () => {
+    renderAt("/observatory/folders?path=Travel%2FEmpty%20trip");
+    await screen.findByText("No photos or videos here");
+    expect(screen.queryByRole("button", { name: "Feed" })).toBeNull();
+  });
+
   it("Favorites groups by folder and an All switch flattens", async () => {
     renderAt("/observatory/folders");
     await screen.findByRole("heading", { name: "Library" });

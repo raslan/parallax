@@ -128,6 +128,28 @@ describe("Library landing", () => {
     });
   });
 
+  it("Feed opens the viewer as a feed on the first file, and its folder line leaves for that folder", async () => {
+    renderAt("/observatory?root=1");
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Feed" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(screen.getByTestId("loc").textContent).toContain("open=");
+    expect(within(dialog).queryByRole("group", { name: "Filmstrip" })).toBeNull();
+    const folder = dialog.querySelector<HTMLButtonElement>("button[data-ob-folder]")!;
+    fireEvent.click(folder);
+    await waitFor(() =>
+      expect(screen.getByTestId("loc").textContent).toMatch(/^\/observatory\/folders\?root=1/),
+    );
+  });
+
+  it("hides Feed when nothing is viewable", async () => {
+    renderAt("/observatory?root=1");
+    await loaded();
+    await filterByName("zzzz-no-such-file");
+    await screen.findByText("Nothing matches");
+    expect(screen.queryByRole("button", { name: "Feed" })).toBeNull();
+  });
+
   it("keeps View & Filter open while another kind loads", async () => {
     renderAt("/observatory?root=1");
     await loaded();

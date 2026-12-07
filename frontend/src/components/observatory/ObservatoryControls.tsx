@@ -23,12 +23,15 @@ export function ObservatoryControls({
   browse,
   onBrowse,
   feed,
+  onFeed,
   ...options
 }: ObsViewOptions & {
   browse: LibraryBrowse;
   onBrowse: (v: LibraryBrowse) => void;
   /** Whether this page has the Feed button. */
   feed: boolean;
+  /** Starts Feed over the page's files. */
+  onFeed?: () => void;
 }) {
   // The favorites layout is only a choice while the favorites are showing.
   const view = browse === "favorites" ? options : { ...options, favoritesLayout: undefined };
@@ -51,8 +54,7 @@ export function ObservatoryControls({
             type="button"
             variant="outline"
             aria-label="Feed"
-            // The Feed is a later feature; the button holds its place.
-            onClick={() => {}}
+            onClick={onFeed}
             className={ROW_BUTTON}
           >
             <GalleryVertical className="h-4 w-4" aria-hidden />

@@ -66,12 +66,13 @@ export function useLibraryView() {
   );
 
   const openFolder = useCallback(
-    (relPath: string) => {
+    (relPath: string, opts?: { replace?: boolean }) => {
       // Opening a folder keeps the library in the URL and drops everything else (`open`, `focus`).
+      // `replace` swaps the current entry (the open viewer's) so Back skips it.
       const next: Record<string, string> = {};
       if (rootId !== null) next.root = String(rootId);
       if (relPath) next.path = relPath;
-      setParams(next);
+      setParams(next, opts?.replace ? { replace: true } : undefined);
     },
     [rootId, setParams],
   );
