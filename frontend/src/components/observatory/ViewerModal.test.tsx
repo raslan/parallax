@@ -726,6 +726,14 @@ describe("ViewerModal", () => {
       expect(panel.className).not.toContain("flex");
     });
 
+    it("lifts the name and buttons above a video's own control bar", () => {
+      const { unmount } = render(<FeedHarness start={1} />);
+      expect(overlay().innerHTML).toContain("pb-safe-16");
+      unmount();
+      render(<FeedHarness start={0} />);
+      expect(overlay().innerHTML).not.toContain("pb-safe-16");
+    });
+
     describe("a paused video", () => {
       it("shows a play button that starts it", async () => {
         render(<FeedHarness start={1} />);

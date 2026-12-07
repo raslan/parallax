@@ -7,15 +7,12 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { FavoriteStar } from "@/components/observatory/FavoriteStar";
 import { FeedChrome } from "@/components/observatory/FeedChrome";
-import { FeedToggle } from "@/components/observatory/FeedToggle";
-import { TapHint } from "@/components/TapHint";
-import { Filmstrip } from "@/components/observatory/Filmstrip";
 import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/observatory/LivePhoto";
 import { PausedPlayButton } from "@/components/observatory/PausedPlayButton";
+import { ViewerFooter, ViewerTitleBar } from "@/components/observatory/ViewerBars";
 import { ViewerVideo } from "@/components/observatory/ViewerVideo";
 import { useFeedStep } from "@/hooks/observatory/useFeedStep";
 import { useLiveClip } from "@/hooks/observatory/useLiveClip";
@@ -152,6 +149,7 @@ function ViewerBody({
   const [livePlaying, setLivePlaying] = useState<string | null>(null);
   const playing = clip !== null && livePlaying === entry.relPath;
   const setPlaying = useCallback((on: boolean) => setLivePlaying(on ? latest.current : null), []);
+  const liveToggle = clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />;
 
   useEffect(() => {
     if (entry.kind === "video" || playing) claim("video");
@@ -347,41 +345,14 @@ function ViewerBody({
       }}
     >
       {!feed && (
-        <div
-          data-ob-overlay
-          className="flex shrink-0 items-center justify-between gap-4 px-4 pb-3 pt-safe-3"
-        >
-          {/* The tiles and the filmstrip open or select on a tap, so the full name is read here. */}
-          <TapHint content={entry.relPath}>
-            <p
-              id={titleId}
-              className="truncate text-sm font-medium text-white"
-              title={entry.relPath}
-            >
-              {entry.name}
-            </p>
-          </TapHint>
-          <div className="flex shrink-0 items-center gap-3">
-            {clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
-            {onToggleFavorite && (
-              <FavoriteStar
-                favorite={entry.favorite}
-                label={entry.name}
-                onToggle={() => onToggleFavorite(entry)}
-                className="text-white"
-              />
-            )}
-            {onFeedChange && <FeedToggle on={false} onToggle={() => onFeedChange(true)} />}
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Close viewer"
-              className="touch-target text-white/70 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
+        <ViewerTitleBar
+          entry={entry}
+          titleId={titleId}
+          live={liveToggle}
+          onToggleFavorite={onToggleFavorite}
+          onFeedChange={onFeedChange}
+          onClose={close}
+        />
       )}
 
       <div
@@ -462,7 +433,7 @@ function ViewerBody({
               entry={entry}
               titleId={titleId}
               folder={getFolder?.(index) ?? null}
-              live={clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
+              live={liveToggle}
               onToggleFavorite={onToggleFavorite}
               onFeedChange={onFeedChange}
               onClose={close}
@@ -472,14 +443,7 @@ function ViewerBody({
         )}
       </div>
 
-      {!feed && (
-        <div data-ob-overlay className="shrink-0 pb-safe-0">
-          <p className="text-center text-xs text-white/70">
-            {index + 1} of {entries.length}
-          </p>
-          <Filmstrip entries={entries} index={index} rootId={rootId} onSelect={go} />
-        </div>
-      )}
+      {!feed && <ViewerFooter entries={entries} index={index} rootId={rootId} onSelect={go} />}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { FavoriteStar } from "@/components/observatory/FavoriteStar";
 import { FeedToggle } from "@/components/observatory/FeedToggle";
+import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 
 /**
@@ -41,7 +42,13 @@ export function FeedChrome({
           <X className="h-6 w-6" />
         </button>
       </div>
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-safe-3">
+      <div
+        className={cn(
+          "absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4",
+          // A video's own control bar sits at the bottom of the screen: stay above it.
+          entry.kind === "video" ? "pb-safe-16" : "pb-safe-3",
+        )}
+      >
         <div className="min-w-0 text-white drop-shadow-md">
           <p id={titleId} className="truncate text-base font-semibold" title={entry.relPath}>
             {entry.name}
