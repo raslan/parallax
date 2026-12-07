@@ -5,16 +5,20 @@ import { useSubtitleTracks } from "@/hooks/observatory/useSubtitleTracks";
 import { useVideoSource } from "@/hooks/useVideoSource";
 import { observatoryApi } from "@/lib/api";
 import { fileUrl } from "@/lib/observatoryMedia";
+import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 
 // Video.js and its skin load on first open so they stay out of the main bundle.
 const VideoJsPlayer = lazy(() => import("@/components/VideoJsPlayer"));
 
-const spinner = (
-  <div className="flex justify-center py-24">
-    <Loader2 className="h-6 w-6 animate-spin text-white/70" aria-label="Loading" />
-  </div>
-);
+/** The loading spinner: a strip in the viewer; with `fill`, centred over the whole panel. */
+function Spinner({ fill }: { fill: boolean }) {
+  return (
+    <div className={cn("flex justify-center", fill ? "absolute inset-0 items-center" : "py-24")}>
+      <Loader2 className="h-6 w-6 animate-spin text-white/70" aria-label="Loading" />
+    </div>
+  );
+}
 
 /**
  * A video's tallest size inside the viewer: the viewport less its title bar, counter and filmstrip,
@@ -23,15 +27,27 @@ const spinner = (
 const VIDEO_FIT =
   "[&_video]:max-h-[calc(100dvh-15rem)] max-md:landscape:[&_video]:max-h-[calc(100dvh-10rem-env(safe-area-inset-bottom))]";
 
-/** The viewer's player for one video, prepared for the browser first when it needs it. */
+/**
+ * With `fill` (Feed) the video is the whole screen from the first frame, the picture contained
+ * inside it: a video that has not reported its size yet is otherwise a thin default-sized strip
+ * that jumps when it does. Feed has no bars, so the screen is the stage.
+ */
+const FILL_FIT = "[&_video]:h-dvh [&_video]:w-full [&_video]:object-contain";
+
+/**
+ * The viewer's player for one video, prepared for the browser first when it needs it. `fill`
+ * sizes the player, and the spinner before it, to the whole of the (relative) panel it is in.
+ */
 export function ViewerVideo({
   entry,
   rootId,
   tapControls,
+  fill = false,
 }: {
   entry: ObsEntry;
   rootId: number;
   tapControls?: TapControls;
+  fill?: boolean;
 }) {
   // `useVideoSource` wants stable functions: these close over the root and change only with it.
   const prepareFn = useCallback(
@@ -49,18 +65,25 @@ export function ViewerVideo({
     statusFn,
   });
   const tracks = useSubtitleTracks(entry.relPath, rootId);
+  const spinner = <Spinner fill={fill} />;
   if (status === "checking" || status === "running") return spinner;
   return (
     // The skin rings its whole container when it has :focus-visible, and the viewer focuses the
     // player on mount (which is keyboard modality after a file switch), so that ring reads as a
     // border around the video. Inner controls keep their own focus rings.
-    <div data-ob-player className="[&_.media-container:focus-visible]:outline-hidden">
+    <div
+      data-ob-player
+      className={cn(
+        "[&_.media-container:focus-visible]:outline-hidden",
+        fill && "absolute inset-0 flex flex-col justify-center",
+      )}
+    >
       <Suspense fallback={spinner}>
         <VideoJsPlayer
           streamUrl={fileUrl(entry.relPath, rootId)}
           hlsUrl={hlsUrl}
           tracks={tracks}
-          videoClassName={VIDEO_FIT}
+          videoClassName={fill ? FILL_FIT : VIDEO_FIT}
           tapControls={tapControls}
         />
       </Suspense>

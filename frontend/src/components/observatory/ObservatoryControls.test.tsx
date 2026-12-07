@@ -38,7 +38,17 @@ afterEach(() => {
 });
 
 /** The controls over real state, as a page holds it. `bare` leaves out what Audio does not have. */
-function Page({ bare = false, feed = true, showSort = true }) {
+function Page({
+  bare = false,
+  feed = true,
+  showSort = true,
+  onFeed,
+}: {
+  bare?: boolean;
+  feed?: boolean;
+  showSort?: boolean;
+  onFeed?: () => void;
+}) {
   const [browse, setBrowse] = useState<LibraryBrowse>("browse");
   const [layout, setLayout] = useState<FavoritesLayout>("folders");
   const [kind, setKind] = useState<LibraryKind>("all");
@@ -52,6 +62,7 @@ function Page({ bare = false, feed = true, showSort = true }) {
       browse={browse}
       onBrowse={setBrowse}
       feed={feed}
+      onFeed={onFeed}
       search={search}
       onSearch={setSearch}
       kind={bare ? undefined : kind}
@@ -95,10 +106,11 @@ describe("the control row", () => {
     expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
   });
 
-  it("has Feed only where the page says so, and pressing it does nothing", () => {
-    const { unmount } = render(<Page />);
+  it("has Feed only where the page says so, and pressing it asks the page to start it", () => {
+    const onFeed = vi.fn();
+    const { unmount } = render(<Page onFeed={onFeed} />);
     fireEvent.click(screen.getByRole("button", { name: "Feed" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onFeed).toHaveBeenCalledTimes(1);
     unmount();
     render(<Page feed={false} />);
     expect(screen.queryByRole("button", { name: "Feed" })).toBeNull();
