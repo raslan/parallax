@@ -69,6 +69,14 @@ describe("usePausedVideo", () => {
     await waitFor(() => expect(result.current.paused).toBe(true));
   });
 
+  it("is not paused once the video is removed", async () => {
+    const video = addVideo(true);
+    const { result } = hook();
+    expect(result.current.paused).toBe(true);
+    act(() => video.v.remove());
+    await waitFor(() => expect(result.current.paused).toBe(false));
+  });
+
   it("play() starts the video", () => {
     const video = addVideo(true);
     const { result } = hook();

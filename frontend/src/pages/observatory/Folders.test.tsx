@@ -347,6 +347,17 @@ describe("Folders page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("un-starring the open file in Favorites closes Feed instead of showing a stale file", async () => {
+    renderAt("/observatory/folders?root=1");
+    await screen.findByRole("heading", { name: "Library" });
+    fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+    await chooseInViewOptions("Favorites layout", "All");
+    fireEvent.click(await screen.findByRole("button", { name: "Feed" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Favorite / }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("has no Feed in a folder with nothing to view", async () => {
     renderAt("/observatory/folders?path=Travel%2FEmpty%20trip");
     await screen.findByText("No photos or videos here");

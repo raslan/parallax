@@ -13,12 +13,15 @@ const OWN_ARROWS = "input, [role='slider'], [role^='menu']";
 export function useFeedStep({
   enabled,
   index,
+  file,
   count,
   panel,
   go,
 }: {
   enabled: boolean;
   index: number;
+  /** The open file's identity (its path): the panel slides when this changes. */
+  file: string;
   count: number;
   panel: RefObject<HTMLElement | null>;
   go: (to: number) => void;
@@ -40,11 +43,13 @@ export function useFeedStep({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [enabled, index, count, go]);
 
-  const shown = useRef(index);
+  // The slide follows the file, not the index: a list that changes under the open file moves its
+  // index without a step.
+  const shown = useRef({ file, index });
   useLayoutEffect(() => {
     const was = shown.current;
-    shown.current = index;
-    if (!enabled || was === index || !panel.current) return;
-    slideIn(panel.current, index > was ? 1 : -1);
-  }, [enabled, index, panel]);
+    shown.current = { file, index };
+    if (!enabled || was.file === file || !panel.current) return;
+    slideIn(panel.current, index > was.index ? 1 : -1);
+  }, [enabled, file, index, panel]);
 }

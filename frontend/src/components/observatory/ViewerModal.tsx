@@ -183,7 +183,7 @@ function ViewerBody({
     },
     [entries.length, onIndexChange],
   );
-  useFeedStep({ enabled: feed, index, count: entries.length, panel, go });
+  useFeedStep({ enabled: feed, index, file: entry.relPath, count: entries.length, panel, go });
 
   /**
    * With a mouse, close only on a genuine backdrop click: the target must be outside the media
@@ -358,7 +358,8 @@ function ViewerBody({
       <div
         data-ob-stage
         // With a mouse the arrows sit beside the media; on touch they lie over it. Feed takes
-        // every touch itself (it pages on a vertical swipe) and fills the screen.
+        // every touch itself (it pages on a vertical swipe) and fills the screen. That also stops
+        // native pinch: the zoom ticket (RAS-201) has to take this over.
         className={cn(
           "relative flex min-h-0 flex-1 items-center justify-center",
           feed ? "touch-none" : "touch-pan-y",
@@ -381,8 +382,11 @@ function ViewerBody({
           ref={panel}
           className={
             entry.kind === "video"
-              ? // A block the player fills; a flex box would shrink it to nothing.
-                cn("w-full", !overlay.touch && !feed && "max-w-5xl")
+              ? feed
+                ? // A column, so the player stretches to the full width (a row would shrink it to
+                  // nothing) and sits in the middle; the loading spinner takes the whole height.
+                  "flex h-full w-full flex-col justify-center"
+                : cn("w-full", !overlay.touch && "max-w-5xl")
               : // A definite height: a content-sized wrapper makes the photo's max-height
                 // resolve to none, so a tall photo overflowed above the title bar.
                 "flex h-full w-full items-center justify-center"
@@ -395,6 +399,7 @@ function ViewerBody({
               rootId={rootId}
               tapControls={overlay.tapControls}
               videoClassName={feed ? FEED_VIDEO_FIT : undefined}
+              fillWhileLoading={feed}
             />
           ) : clip ? (
             <LivePhoto

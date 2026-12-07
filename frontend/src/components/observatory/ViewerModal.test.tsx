@@ -718,20 +718,19 @@ describe("ViewerModal", () => {
       ).toBeTruthy();
     });
 
-    it("gives a video a full-width block to fill, not a flex box that shrinks it to nothing", async () => {
+    it("lays a video out as a column that stretches the player, not a row that shrinks it", async () => {
       render(<FeedHarness start={1} />);
       await screen.findByTestId("media");
       const panel = screen.getByRole("dialog").querySelector("[data-ob-stage]")!.firstElementChild!;
-      expect(panel.className).toContain("w-full");
-      expect(panel.className).not.toContain("flex");
+      expect(panel.className).toContain("flex-col");
+      expect(panel.className).not.toContain("items-center");
+      // The player's wrapper takes the panel, so the loading spinner inside it can fill it too.
+      expect(panel.firstElementChild!.className).toContain("flex-1");
     });
 
-    it("lifts the name and buttons above a video's own control bar", () => {
-      const { unmount } = render(<FeedHarness start={1} />);
-      expect(overlay().innerHTML).toContain("pb-safe-16");
-      unmount();
-      render(<FeedHarness start={0} />);
-      expect(overlay().innerHTML).not.toContain("pb-safe-16");
+    it("leaves the bottom of the screen to a video's own control bar", () => {
+      render(<FeedHarness start={1} getFolder={() => folder("Holiday")} />);
+      expect(overlay().innerHTML).not.toContain("bottom-");
     });
 
     describe("a paused video", () => {

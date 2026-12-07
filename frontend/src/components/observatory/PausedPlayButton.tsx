@@ -15,7 +15,8 @@ export function PausedPlayButton({ root }: { root: RefObject<HTMLElement | null>
       type="button"
       aria-label="Play"
       onClick={play}
-      className="touch-target absolute inset-0 z-10 m-auto flex size-16 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      // Fades in after a beat: a new video is paused for a moment before it starts by itself.
+      className="touch-target absolute inset-0 z-10 m-auto flex size-16 animate-fade-in [animation-delay:400ms] [animation-fill-mode:backwards] items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Play className="h-7 w-7" aria-hidden />
     </button>

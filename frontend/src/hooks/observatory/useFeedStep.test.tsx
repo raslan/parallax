@@ -22,11 +22,16 @@ afterEach(() => {
   panel.remove();
 });
 
-type Props = { enabled: boolean; index: number; count: number };
+type Props = { enabled: boolean; index: number; count: number; file?: string };
 function setup(initial: Props) {
   return renderHook(
     (p: Props) =>
-      useFeedStep({ ...p, panel: { current: panel } as RefObject<HTMLElement | null>, go }),
+      useFeedStep({
+        ...p,
+        file: p.file ?? `file-${p.index}`,
+        panel: { current: panel } as RefObject<HTMLElement | null>,
+        go,
+      }),
     { initialProps: initial },
   );
 }
@@ -101,6 +106,12 @@ describe("useFeedStep slide", () => {
     expect(slide.slideIn).toHaveBeenLastCalledWith(panel, 1);
     rerender({ enabled: true, index: 0, count: 3 });
     expect(slide.slideIn).toHaveBeenLastCalledWith(panel, -1);
+  });
+
+  it("does not slide when the list moves the open file to another index", () => {
+    const { rerender } = setup({ enabled: true, index: 1, count: 3, file: "same" });
+    rerender({ enabled: true, index: 2, count: 4, file: "same" });
+    expect(slide.slideIn).not.toHaveBeenCalled();
   });
 
   it("does not slide when Feed is off", () => {
