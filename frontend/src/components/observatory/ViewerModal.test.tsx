@@ -718,6 +718,14 @@ describe("ViewerModal", () => {
       ).toBeTruthy();
     });
 
+    it("gives a video a full-width block to fill, not a flex box that shrinks it to nothing", async () => {
+      render(<FeedHarness start={1} />);
+      await screen.findByTestId("media");
+      const panel = screen.getByRole("dialog").querySelector("[data-ob-stage]")!.firstElementChild!;
+      expect(panel.className).toContain("w-full");
+      expect(panel.className).not.toContain("flex");
+    });
+
     describe("a paused video", () => {
       it("shows a play button that starts it", async () => {
         render(<FeedHarness start={1} />);

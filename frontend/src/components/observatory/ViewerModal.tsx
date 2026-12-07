@@ -409,8 +409,9 @@ function ViewerBody({
         <div
           ref={panel}
           className={
-            entry.kind === "video" && !feed
-              ? cn("w-full", !overlay.touch && "max-w-5xl")
+            entry.kind === "video"
+              ? // A block the player fills; a flex box would shrink it to nothing.
+                cn("w-full", !overlay.touch && !feed && "max-w-5xl")
               : // A definite height: a content-sized wrapper makes the photo's max-height
                 // resolve to none, so a tall photo overflowed above the title bar.
                 "flex h-full w-full items-center justify-center"
