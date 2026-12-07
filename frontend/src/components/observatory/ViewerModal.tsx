@@ -37,8 +37,12 @@ const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interact
 const EDGE_S = 0.5;
 /** Seconds an arrow seeks in the viewer (audio's waveform uses the same step). */
 const KEY_SEEK_S = 5;
-/** Feed's video fills the screen; the viewer's default leaves room for its bars. */
-const FEED_VIDEO_FIT = "[&_video]:max-h-dvh";
+/**
+ * Feed's video is the whole screen from the first frame (a video that has not reported its size
+ * yet is otherwise a thin default-sized strip that jumps when it does), the picture contained
+ * inside it. The viewer's default instead leaves room for its bars.
+ */
+const FEED_VIDEO_FIT = "[&_video]:h-dvh [&_video]:w-full [&_video]:object-contain";
 
 /**
  * The grid tile of an entry, when it is mounted (a virtualised row may be off screen). The last
