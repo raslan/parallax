@@ -19,12 +19,12 @@ import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 import { useViewerOverlay } from "@/hooks/observatory/useViewerOverlay";
 import { flipFrom } from "@/lib/flip";
 import { fileUrl } from "@/lib/observatoryMedia";
+import { swipeStep } from "@/lib/observatorySwipe";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 
 const OPEN_MS = 240;
 const CLOSE_MS = 180;
-const SWIPE_PX = 50;
 // The player owns these keys and drags (seek, volume); the viewer must not also navigate.
 // `[data-ob-player]` wraps the video player: Video.js 10's skin carries no `.video-js` class.
 const OWN_KEYS = "input, [role='slider'], video, [data-ob-player]";
@@ -36,15 +36,6 @@ const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interact
 const EDGE_S = 0.5;
 /** Seconds an arrow seeks in the viewer (audio's waveform uses the same step). */
 const KEY_SEEK_S = 5;
-
-/** Whether a finger that went down at `from` and is now at `to` swiped sideways. */
-function isSwipe(
-  from: { x: number; y: number },
-  to: { clientX: number; clientY: number },
-): boolean {
-  const dx = to.clientX - from.x;
-  return Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(to.clientY - from.y);
-}
 
 /**
  * The grid tile of an entry, when it is mounted (a virtualised row may be off screen). The last
@@ -306,7 +297,7 @@ function ViewerBody({
       // The video player counts any quick pointer release as a tap, however far the finger went,
       // and would show its controls after a swipe: the end of a swipe stays here.
       onPointerUpCapture={(e) => {
-        if (overlay.touch && touchStart.current && isSwipe(touchStart.current, e)) {
+        if (overlay.touch && touchStart.current && swipeStep(touchStart.current, e, "x") !== 0) {
           e.stopPropagation();
         }
       }}
@@ -316,13 +307,14 @@ function ViewerBody({
         touchStart.current = null;
         const t0 = e.changedTouches[0];
         if (!from || !t0) return;
-        if (isSwipe(from, t0)) {
+        const step = swipeStep(from, t0, "x");
+        if (step !== 0) {
           // The click a browser may dispatch after this swipe must not also close the viewer.
           suppressClick.current = true;
           window.setTimeout(() => {
             suppressClick.current = false;
           }, 400);
-          go(index + (t0.clientX < from.x ? 1 : -1));
+          go(index + step);
         }
       }}
     >
