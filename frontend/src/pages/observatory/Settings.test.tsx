@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
@@ -9,10 +9,13 @@ import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvide
 import { api, observatoryApi } from "@/lib/api";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { Settings } from "./Settings";
+import { stubLayout } from "@/test-layout";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 
 mockObservatoryApi();
+
+beforeAll(() => stubLayout());
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {

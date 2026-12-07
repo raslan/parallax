@@ -25,6 +25,7 @@ import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { TapHint } from "@/components/TapHint";
 import { PageGrid } from "@/components/PageGrid";
+import { SkippedImages } from "@/components/SkippedImages";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
 import { LivePhotoPrompt, LivePhotoSheet } from "@/components/image-compress/LivePhotoPrompt";
@@ -53,7 +54,6 @@ import {
 
 type SortKey = "filename" | "size" | "pixels" | "savings";
 
-const FETCH_ALL_PAGE_SIZE = 10000;
 /** How many library images are sent for the "if all selected" estimate. */
 const LIBRARY_SAMPLE_IDS = 200;
 const BIG_FILE_BYTES = 5 * 1024 * 1024;
@@ -153,16 +153,12 @@ export function ImageCompress() {
     refetch: refetchFiles,
   } = useQuery({
     queryKey: qk.images({ compressLibrary: libraryId }),
-    queryFn: async () =>
-      (
-        await imageApi.listImages({
-          library_id: libraryId as number,
-          page: 1,
-          page_size: FETCH_ALL_PAGE_SIZE,
-          sort_by: "filename",
-          sort_dir: "asc",
-        })
-      ).items,
+    queryFn: () =>
+      imageApi.listImages({
+        library_id: libraryId as number,
+        sort_by: "filename",
+        sort_dir: "asc",
+      }),
     enabled: libraryId != null,
   });
 
@@ -439,7 +435,6 @@ export function ImageCompress() {
 
   const isRunning = jobStatus === "running" || jobStatus === "pending";
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
-  const nameOf = (id: number) => files?.find((f) => f.id === id)?.filename ?? `#${id}`;
 
   const selSavings = totals.selection;
   const selPct =
@@ -502,20 +497,7 @@ export function ImageCompress() {
         />
       )}
 
-      {skipped.length > 0 && (
-        <div className="max-w-2xl shrink-0 rounded-lg border border-orange-500/30 bg-orange-500/5 px-4 py-3">
-          <p className="text-sm font-medium">
-            {skipped.length} image{skipped.length !== 1 ? "s were" : " was"} skipped
-          </p>
-          <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-            {skipped.map((s) => (
-              <li key={s.id}>
-                <span className="font-mono">{nameOf(s.id)}</span> — {s.reason}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {skipped.length > 0 && <SkippedImages skipped={skipped} files={files ?? []} />}
 
       {loadingFiles && (
         <div className="flex items-center gap-3 text-muted-foreground/60 text-sm">

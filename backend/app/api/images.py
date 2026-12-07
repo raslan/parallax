@@ -1,11 +1,13 @@
 import asyncio
 import logging
 import os
+from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import asc, desc, func, nullslast
+from sqlalchemy.orm import Query as OrmQuery
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -16,7 +18,6 @@ from app.models.job import Job, JobStatus, JobType
 from app.schemas import (
     ImageDetectionRead,
     ImageRead,
-    ImagesResponse,
     LiveClip,
     LiveClipsRequest,
     LiveClipsResponse,
@@ -102,21 +103,28 @@ async def stream_images(library_id: int | None = Query(None)):
     )
 
 
-def _detections_for(image_id: int, db: Session) -> list[ImageDetectionRead]:
-    rows = db.query(ImageDetection).filter(ImageDetection.image_id == image_id).all()
-    return [
-        ImageDetectionRead(
-            id=r.id,
-            image_id=r.image_id,
-            label=r.label,
-            confidence=r.confidence,
-            bbox_json=r.bbox_json,
-        )
-        for r in rows
-    ]
+def _detections_of(q: OrmQuery, db: Session) -> dict[int, list[ImageDetectionRead]]:
+    """The detections of every image `q` matches, by image id. One query for the whole list,
+    with the ids as a subquery so no list of them is ever bound as parameters."""
+    rows = (
+        db.query(ImageDetection)
+        .filter(ImageDetection.image_id.in_(q.with_entities(ImageFile.id)))
+        .order_by(ImageDetection.id)
+    )
+    found: dict[int, list[ImageDetectionRead]] = defaultdict(list)
+    for r in rows:
+        found[r.image_id].append(ImageDetectionRead.model_validate(r))
+    return found
 
 
-def _to_image_read(f: ImageFile, db: Session) -> ImageRead:
+def _image_reads(q: OrmQuery, order, db: Session) -> list[ImageRead]:
+    """Every image `q` matches, in `order`. The lists are never paged: the pages need all of
+    them and virtualise what they draw."""
+    detections = _detections_of(q, db)
+    return [_to_image_read(f, detections.get(f.id, [])) for f in q.order_by(order).all()]
+
+
+def _to_image_read(f: ImageFile, detections: list[ImageDetectionRead]) -> ImageRead:
     thumb = os.path.join(THUMBNAIL_DIR, f"{f.id}.jpg")
     return ImageRead(
         id=f.id,
@@ -136,17 +144,15 @@ def _to_image_read(f: ImageFile, db: Session) -> ImageRead:
         scanned_at=f.scanned_at,
         created_at=f.created_at,
         has_thumbnail=os.path.exists(thumb),
-        detections=_detections_for(f.id, db),
+        detections=detections,
     )
 
 
-@router.get("", response_model=ImagesResponse)
+@router.get("", response_model=list[ImageRead])
 def list_images(
     library_id: int | None = Query(None),
     status: str | None = Query(None),
     has_detections: str | None = Query(None),  # "any", "exposed", "none"
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=10000),
     sort_by: str = Query("filename"),
     sort_dir: str = Query("asc"),
     db: Session = Depends(get_db),
@@ -179,42 +185,21 @@ def list_images(
 
     col = _SORT_COLUMNS.get(sort_by, ImageFile.filename)
     order = nullslast(desc(col)) if sort_dir == "desc" else nullslast(asc(col))
-    total = q.with_entities(func.count(ImageFile.id)).scalar()
-    items = q.order_by(order).offset((page - 1) * page_size).limit(page_size).all()
-
-    return ImagesResponse(
-        items=[_to_image_read(f, db) for f in items],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return _image_reads(q, order, db)
 
 
-@router.get("/quarantined", response_model=ImagesResponse)
-def list_quarantined(
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=100000),
-    db: Session = Depends(get_db),
-):
+@router.get("/quarantined", response_model=list[ImageRead])
+def list_quarantined(db: Session = Depends(get_db)):
     q = db.query(ImageFile).filter(ImageFile.status == ImageStatus.QUARANTINED)
-    total = q.with_entities(func.count(ImageFile.id)).scalar()
-    items = q.order_by(ImageFile.filename).offset((page - 1) * page_size).limit(page_size).all()
-    return ImagesResponse(
-        items=[_to_image_read(f, db) for f in items],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return _image_reads(q, ImageFile.filename, db)
 
 
-@router.get("/detections", response_model=ImagesResponse)
+@router.get("/detections", response_model=list[ImageRead])
 def filter_by_detections(
     labels: str = Query(..., description="Comma-separated NudeNet labels"),
     min_confidence: float = Query(0.7, ge=0.0, le=1.0),
     exclude: bool = Query(False, description="Return images that do NOT match the criteria"),
     library_id: int | None = Query(None),
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=100000),
     db: Session = Depends(get_db),
 ):
     label_list = [label.strip() for label in labels.split(",") if label.strip()]
@@ -236,15 +221,7 @@ def filter_by_detections(
     if library_id is not None:
         q = q.filter(ImageFile.library_id == library_id)
 
-    total = q.with_entities(func.count(ImageFile.id)).scalar()
-    items = q.order_by(ImageFile.filename).offset((page - 1) * page_size).limit(page_size).all()
-
-    return ImagesResponse(
-        items=[_to_image_read(f, db) for f in items],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    return _image_reads(q, ImageFile.filename, db)
 
 
 @router.get("/duplicates", response_model=list[list[int]])

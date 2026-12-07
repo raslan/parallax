@@ -167,13 +167,6 @@ class FileRead(BaseModel):
         return str(v)
 
 
-class FilesResponse(BaseModel):
-    items: list[FileRead]
-    total: int
-    page: int
-    page_size: int
-
-
 class JobRead(BaseModel):
     id: int
     type: str
@@ -260,13 +253,6 @@ class ImageRead(BaseModel):
     detections: list[ImageDetectionRead] = []
 
     model_config = {"from_attributes": True}
-
-
-class ImagesResponse(BaseModel):
-    items: list[ImageRead]
-    total: int
-    page: int
-    page_size: int
 
 
 class LiveClipsRequest(BaseModel):

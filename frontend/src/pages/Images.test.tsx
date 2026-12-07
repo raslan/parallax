@@ -96,12 +96,7 @@ afterEach(() => {
 
 describe("Images page", () => {
   it("passes every loaded id to useLiveClips, whatever the search term", async () => {
-    vi.mocked(imageApi.listImages).mockResolvedValue({
-      items: [image(1, "cat.jpg"), image(2, "dog.jpg")],
-      total: 2,
-      page: 1,
-      page_size: 10000,
-    });
+    vi.mocked(imageApi.listImages).mockResolvedValue([image(1, "cat.jpg"), image(2, "dog.jpg")]);
     wrap(<Images />);
     await waitFor(() => expect(mockUseLiveClips).toHaveBeenLastCalledWith([1, 2]));
     fireEvent.change(screen.getByPlaceholderText("Search images…"), { target: { value: "cat" } });
@@ -111,6 +106,20 @@ describe("Images page", () => {
       expect(ids.length === 0 || ids.join() === "1,2").toBe(true);
     }
   });
+});
+
+describe("Images page: large libraries", () => {
+  it("asks for the whole list, never a page of it, and shows every image", async () => {
+    const many = Array.from({ length: 10_001 }, (_, i) => image(i + 1, `${i}.jpg`));
+    vi.mocked(imageApi.listImages).mockResolvedValue(many);
+    wrap(<Images />);
+    await waitFor(() => expect(mockUseLiveClips.mock.lastCall?.[0]).toHaveLength(10_001));
+    expect(vi.mocked(imageApi.listImages).mock.lastCall?.[0]).toEqual({
+      sort_by: "filename",
+      sort_dir: "asc",
+    });
+    expect(screen.queryByText(/Showing first/)).toBeNull();
+  }, 30_000);
 });
 
 describe("Images page: quarantine and Live Photo clips", () => {
@@ -125,12 +134,7 @@ describe("Images page: quarantine and Live Photo clips", () => {
 
   beforeEach(() => {
     mockUseLiveClips.mockReturnValue({ clips: {}, ready: true, settled: true });
-    vi.mocked(imageApi.listImages).mockResolvedValue({
-      items: [image(1, "cat.jpg"), image(2, "dog.jpg")],
-      total: 2,
-      page: 1,
-      page_size: 10000,
-    });
+    vi.mocked(imageApi.listImages).mockResolvedValue([image(1, "cat.jpg"), image(2, "dog.jpg")]);
     vi.mocked(imageApi.quarantineBulk).mockResolvedValue({} as never);
     vi.mocked(imageApi.quarantineImage).mockResolvedValue({} as never);
   });

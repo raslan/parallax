@@ -40,9 +40,9 @@ def _videos(lib_env):
 
 
 def _names(client, path, **params):
-    r = client.get(path, params={"page_size": 100, **params})
+    r = client.get(path, params=params)
     assert r.status_code == 200
-    return [f["filename"] for f in r.json()["items"]]
+    return [f["filename"] for f in r.json()]
 
 
 def test_files_sort_by_each_date(lib_env):

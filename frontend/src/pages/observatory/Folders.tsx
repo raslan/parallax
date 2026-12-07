@@ -14,7 +14,8 @@ import { FolderCard } from "@/components/observatory/FolderCard";
 import { FolderHero } from "@/components/observatory/FolderHero";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
 import { useGridSize } from "@/hooks/observatory/useGridSize";
-import { folderColumns, GRID_SIZES } from "@/lib/observatoryGrid";
+import { FlowGrid } from "@/components/FlowGrid";
+import { FOLDER_GAP, folderColumnCount, GRID_SIZES } from "@/lib/observatoryGrid";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
@@ -100,6 +101,10 @@ export function Folders() {
 
   const [gridSize, setGridSize] = useGridSize();
   const grid = GRID_SIZES[gridSize];
+  const folderColumnsFor = useCallback(
+    (width: number) => folderColumnCount(gridSize, width),
+    [gridSize],
+  );
 
   if (isLoading) return <LoadingState />;
   if (error) {
@@ -192,17 +197,18 @@ export function Folders() {
       {v.browse === "browse" ? (
         <>
           {subfolders.length > 0 && (
-            <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns(gridSize) }}>
-              {subfolders.map((f, i) => (
-                <FolderCard
-                  key={f.relPath}
-                  folder={f}
-                  rootId={rootId}
-                  index={i}
-                  onOpen={v.openFolder}
-                />
-              ))}
-            </div>
+            <FlowGrid
+              mode="grid"
+              items={subfolders}
+              getKey={(f) => f.relPath}
+              columns={folderColumnsFor}
+              gap={FOLDER_GAP}
+              itemHeight={200}
+              itemAspectRatio={4 / 3}
+              renderItem={(f, i) => (
+                <FolderCard folder={f} rootId={rootId} index={i} onOpen={v.openFolder} />
+              )}
+            />
           )}
           {rows.length > 0 ? (
             <JustifiedRows
@@ -308,12 +314,18 @@ export function Folders() {
           />
         </>
       ) : (
-        <div className="grid gap-4" style={{ gridTemplateColumns: folderColumns(gridSize) }}>
-          {v.favoriteGroups.map((g, i) => {
+        <FlowGrid
+          mode="grid"
+          items={v.favoriteGroups}
+          getKey={(g) => g.relPath}
+          columns={folderColumnsFor}
+          gap={FOLDER_GAP}
+          itemHeight={200}
+          itemAspectRatio={4 / 3}
+          renderItem={(g, i) => {
             const known = favoriteFolders.get(g.relPath);
             return (
               <FavoriteFolderTile
-                key={g.relPath}
                 label={folderLabel(g.relPath, favoriteFolders)}
                 rootId={rootId}
                 entries={g.entries}
@@ -323,8 +335,8 @@ export function Folders() {
                 onOpen={() => v.setFavoritesIn(g.relPath)}
               />
             );
-          })}
-        </div>
+          }}
+        />
       )}
       {viewer.index !== null && (
         <ViewerModal

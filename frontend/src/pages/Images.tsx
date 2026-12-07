@@ -41,8 +41,6 @@ const SORT_OPTIONS = [
   { value: "width", label: "Width" },
 ];
 
-const FETCH_ALL_PAGE_SIZE = 10000;
-
 function ImageCard({
   img,
   selectionMode,
@@ -141,12 +139,10 @@ export function Images() {
   const [quarantining, setQuarantining] = useState(false);
   const [viewingImg, setViewingImg] = useState<ImageFile | null>(null);
 
-  const { data } = useQuery({
+  const { data: images = [] } = useQuery({
     queryKey: qk.images({ sortBy, sortDir, statusFilter, detectionFilter }),
     queryFn: () =>
       imageApi.listImages({
-        page: 1,
-        page_size: FETCH_ALL_PAGE_SIZE,
         sort_by: sortBy,
         sort_dir: sortDir,
         ...(statusFilter ? { status: statusFilter } : {}),
@@ -155,8 +151,6 @@ export function Images() {
           : {}),
       }),
   });
-  const images = data?.items ?? [];
-  const total = data?.total ?? 0;
 
   const reload = () => queryClient.invalidateQueries({ queryKey: qk.images() });
 
@@ -291,13 +285,6 @@ export function Images() {
           </div>
         </div>
       </div>
-
-      {total > images.length && (
-        <p className="text-xs text-muted-foreground shrink-0">
-          Showing first {images.length.toLocaleString()} of {total.toLocaleString()} images — narrow
-          your filter to see more.
-        </p>
-      )}
 
       {visibleImages.length > 0 && (
         <div className="flex-1 min-h-0">

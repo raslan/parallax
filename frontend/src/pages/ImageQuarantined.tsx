@@ -20,6 +20,8 @@ import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
 import { TapHint } from "@/components/TapHint";
 import { PageTitle } from "@/components/PageTitle";
+import { FlowGrid } from "@/components/FlowGrid";
+import { cn } from "@/lib/utils";
 
 const REPLACE_NOTE =
   "If there is a processed copy of it in the library (from Compress or Upscale), it will be replaced.";
@@ -209,71 +211,83 @@ function LibraryGroup({
 
       {open && (
         <CardContent className="pt-0 pb-1 px-0">
-          <div className="border-t border-border divide-y divide-border">
-            {entries.map((img) => {
-              const busy = busyIds.has(img.id);
-              return (
-                <div key={img.id} className="flex items-center gap-4 px-4 md:px-5 py-3">
-                  {/* Narrow, the size goes under the filename. */}
-                  <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
-                    <div className="min-w-0 @xl:flex-1">
-                      <div className="flex items-center gap-2 min-w-0">
+          <div className="border-t border-border">
+            <FlowGrid
+              mode="list"
+              dynamicHeight
+              items={entries}
+              getKey={(img) => img.id}
+              itemHeight={61}
+              renderItem={(img, i) => {
+                const busy = busyIds.has(img.id);
+                return (
+                  <div
+                    className={cn(
+                      "flex items-center gap-4 px-4 md:px-5 py-3",
+                      i > 0 && "border-t border-border",
+                    )}
+                  >
+                    {/* Narrow, the size goes under the filename. */}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
+                      <div className="min-w-0 @xl:flex-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <TapHint content={img.path}>
+                            <p className="text-sm truncate" title={img.path}>
+                              {img.filename}
+                            </p>
+                          </TapHint>
+                          {img.id in liveClips && <LiveBadge className="shrink-0" />}
+                        </div>
                         <TapHint content={img.path}>
-                          <p className="text-sm truncate" title={img.path}>
-                            {img.filename}
+                          <p className="text-xs text-muted-foreground font-mono truncate mt-0.5">
+                            {img.path}
                           </p>
                         </TapHint>
-                        {img.id in liveClips && <LiveBadge className="shrink-0" />}
                       </div>
-                      <TapHint content={img.path}>
-                        <p className="text-xs text-muted-foreground font-mono truncate mt-0.5">
-                          {img.path}
-                        </p>
-                      </TapHint>
+
+                      <span className="text-xs text-muted-foreground shrink-0 font-mono tabular-nums">
+                        {formatSize(img.size)}
+                      </span>
                     </div>
 
-                    <span className="text-xs text-muted-foreground shrink-0 font-mono tabular-nums">
-                      {formatSize(img.size)}
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Tip label="Restore image">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
+                          aria-label="Restore image"
+                          disabled={busy}
+                          onClick={() => handleRestore(img)}
+                        >
+                          {busy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      </Tip>
+                      <Tip label="Permanently delete image">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive pointer-coarse:size-11"
+                          aria-label="Permanently delete image"
+                          disabled={busy}
+                          onClick={() => handleDelete(img)}
+                        >
+                          {busy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      </Tip>
+                    </div>
                   </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Tip label="Restore image">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
-                        aria-label="Restore image"
-                        disabled={busy}
-                        onClick={() => handleRestore(img)}
-                      >
-                        {busy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <RotateCcw className="h-3.5 w-3.5" />
-                        )}
-                      </Button>
-                    </Tip>
-                    <Tip label="Permanently delete image">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive pointer-coarse:size-11"
-                        aria-label="Permanently delete image"
-                        disabled={busy}
-                        onClick={() => handleDelete(img)}
-                      >
-                        {busy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
-                        )}
-                      </Button>
-                    </Tip>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              }}
+            />
           </div>
         </CardContent>
       )}
@@ -293,13 +307,13 @@ export function ImageQuarantined() {
     refetch: refetchQuarantined,
   } = useQuery({
     queryKey: qk.imageQuarantined(),
-    queryFn: () => imageApi.listQuarantined(1, 10000),
+    queryFn: () => imageApi.listQuarantined(),
   });
   const { data: libraries = [] } = useQuery({
     queryKey: qk.imageLibraries(),
     queryFn: () => imageApi.listLibraries(),
   });
-  const images = quarantined?.items ?? [];
+  const images = quarantined ?? [];
 
   const load = () => {
     queryClient.invalidateQueries({ queryKey: qk.imageQuarantined() });

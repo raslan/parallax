@@ -30,6 +30,8 @@ import { Tip } from "@/components/Tip";
 import { TapHint } from "@/components/TapHint";
 import type { Original as OriginalEntry } from "@/types/original";
 import { PageTitle } from "@/components/PageTitle";
+import { FlowGrid } from "@/components/FlowGrid";
+import { cn } from "@/lib/utils";
 
 // ── Kind config ───────────────────────────────────────────────────────────────
 // A TS shape (API fns + copy) — NOT the backend `OriginalsKind` dataclass. The
@@ -281,103 +283,114 @@ function LibraryGroup({
 
       {open && (
         <CardContent className="pt-0 pb-1 px-0">
-          <div className="border-t border-border divide-y divide-border">
-            {entries.map((entry) => {
-              const busy = busyPaths.has(entry.path);
-              const missing = entry.current_path === null;
-              return (
-                <RowContextMenu
-                  key={entry.path}
-                  actions={buildRowActions({
-                    path: entry.path,
-                    extra: [
-                      {
-                        label: "Restore original",
-                        icon: RotateCcw,
-                        onSelect: () => handleRestore(entry.path),
-                      },
-                      {
-                        label: "Delete original",
-                        icon: Trash2,
-                        onSelect: () => handleDelete(entry.path),
-                        destructive: true,
-                        separatorBefore: true,
-                      },
-                    ],
-                  })}
-                >
-                  <div className="flex items-center gap-4 px-4 md:px-5 py-3">
-                    {/* Narrow, the sizes go under the filename. */}
-                    <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
-                      {/* Filename */}
-                      <div className="min-w-0 @xl:flex-1">
-                        <TapHint content={entry.path}>
-                          <p className="text-sm truncate" title={entry.path}>
-                            {entry.filename}
-                          </p>
-                        </TapHint>
-                        {missing && (
-                          <p className="text-xs text-amber-400 flex items-center gap-1 mt-0.5">
-                            <AlertTriangle className="h-3 w-3" /> Modified file missing
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 @xl:contents">
-                        {/* Size comparison */}
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 tabular-nums">
-                          <span className="font-mono">{formatSize(entry.original_size)}</span>
-                          {entry.current_size !== null && (
-                            <>
-                              <ArrowRight className="h-3 w-3" />
-                              <span className="font-mono">{formatSize(entry.current_size)}</span>
-                            </>
+          <div className="border-t border-border">
+            <FlowGrid
+              mode="list"
+              dynamicHeight
+              items={entries}
+              getKey={(entry) => entry.path}
+              itemHeight={52}
+              renderItem={(entry, i) => {
+                const busy = busyPaths.has(entry.path);
+                const missing = entry.current_path === null;
+                return (
+                  <RowContextMenu
+                    actions={buildRowActions({
+                      path: entry.path,
+                      extra: [
+                        {
+                          label: "Restore original",
+                          icon: RotateCcw,
+                          onSelect: () => handleRestore(entry.path),
+                        },
+                        {
+                          label: "Delete original",
+                          icon: Trash2,
+                          onSelect: () => handleDelete(entry.path),
+                          destructive: true,
+                          separatorBefore: true,
+                        },
+                      ],
+                    })}
+                  >
+                    <div
+                      className={cn(
+                        "flex items-center gap-4 px-4 md:px-5 py-3",
+                        i > 0 && "border-t border-border",
+                      )}
+                    >
+                      {/* Narrow, the sizes go under the filename. */}
+                      <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
+                        {/* Filename */}
+                        <div className="min-w-0 @xl:flex-1">
+                          <TapHint content={entry.path}>
+                            <p className="text-sm truncate" title={entry.path}>
+                              {entry.filename}
+                            </p>
+                          </TapHint>
+                          {missing && (
+                            <p className="text-xs text-amber-400 flex items-center gap-1 mt-0.5">
+                              <AlertTriangle className="h-3 w-3" /> Modified file missing
+                            </p>
                           )}
                         </div>
 
-                        <SavingsBadge bytes={entry.savings_bytes} />
+                        <div className="flex flex-wrap items-center gap-2 @xl:contents">
+                          {/* Size comparison */}
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 tabular-nums">
+                            <span className="font-mono">{formatSize(entry.original_size)}</span>
+                            {entry.current_size !== null && (
+                              <>
+                                <ArrowRight className="h-3 w-3" />
+                                <span className="font-mono">{formatSize(entry.current_size)}</span>
+                              </>
+                            )}
+                          </div>
+
+                          <SavingsBadge bytes={entry.savings_bytes} />
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Tip label="Restore original">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
+                            aria-label="Restore original"
+                            disabled={busy}
+                            onClick={() => handleRestore(entry.path)}
+                          >
+                            {busy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            )}
+                          </Button>
+                        </Tip>
+                        <Tip label="Delete original (frees disk space)">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-destructive pointer-coarse:size-11"
+                            aria-label="Delete original"
+                            disabled={busy}
+                            onClick={() => handleDelete(entry.path)}
+                          >
+                            {busy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                          </Button>
+                        </Tip>
                       </div>
                     </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Tip label="Restore original">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
-                          aria-label="Restore original"
-                          disabled={busy}
-                          onClick={() => handleRestore(entry.path)}
-                        >
-                          {busy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <RotateCcw className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      </Tip>
-                      <Tip label="Delete original (frees disk space)">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive pointer-coarse:size-11"
-                          aria-label="Delete original"
-                          disabled={busy}
-                          onClick={() => handleDelete(entry.path)}
-                        >
-                          {busy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      </Tip>
-                    </div>
-                  </div>
-                </RowContextMenu>
-              );
-            })}
+                  </RowContextMenu>
+                );
+              }}
+            />
           </div>
         </CardContent>
       )}

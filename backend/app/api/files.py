@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.database import SessionLocal, get_db
 from app.models.file import File
-from app.schemas import FileRead, FilesResponse
+from app.schemas import FileRead
 from app.services.scanner import get_or_create_thumbnail, thumbnail_path
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -107,12 +107,10 @@ _SORT_COLUMNS = {
 }
 
 
-@router.get("", response_model=FilesResponse)
+@router.get("", response_model=list[FileRead])
 def list_files(
     library_id: int | None = Query(None),
     status: str | None = Query(None),
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=10000),
     sort_by: str = Query("filename"),
     sort_dir: str = Query("asc"),
     db: Session = Depends(get_db),
@@ -126,15 +124,8 @@ def list_files(
     col = _SORT_COLUMNS.get(sort_by, File.filename)
     order = nullslast(desc(col)) if sort_dir == "desc" else nullslast(asc(col))
 
-    total = q.with_entities(func.count(File.id)).scalar()
-    items = q.order_by(order).offset((page - 1) * page_size).limit(page_size).all()
-
-    return FilesResponse(
-        items=[_to_file_read(f) for f in items],
-        total=total,
-        page=page,
-        page_size=page_size,
-    )
+    # Never paged: the Files page needs every video and virtualises what it draws.
+    return [_to_file_read(f) for f in q.order_by(order).all()]
 
 
 @router.get("/{file_id}/thumbnail")

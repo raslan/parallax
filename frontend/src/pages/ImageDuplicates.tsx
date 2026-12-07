@@ -25,6 +25,7 @@ import { quarantineAsk } from "@/lib/quarantineAsk";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { liveClipAsk } from "@/lib/liveClips";
 import { PageTitle } from "@/components/PageTitle";
+import { FlowGrid } from "@/components/FlowGrid";
 
 function ImageCard({
   img,
@@ -155,9 +156,9 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
     queryFn: async () => {
       const [clusterData, imageData] = await Promise.all([
         imageApi.duplicates(libraryId, appliedThreshold),
-        imageApi.listImages({ library_id: libraryId, page: 1, page_size: 10000 }),
+        imageApi.listImages({ library_id: libraryId }),
       ]);
-      return { clusters: clusterData, images: imageData.items };
+      return { clusters: clusterData, images: imageData };
     },
     // "Find Duplicates" is an explicit rescan request — re-selecting a
     // previously-used threshold must hit the network, not serve a cached cluster.
@@ -382,18 +383,26 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
             </p>
           </div>
 
-          <div className="space-y-4">
-            {clusters.map((_, i) => (
-              <ClusterCard
-                key={i}
-                images={clusterImages[i] ?? []}
-                suggestedKeepId={keepIds[i] ?? null}
-                deleteIds={deleteIds}
-                onToggle={toggleDelete}
-                onView={setViewingImg}
-              />
-            ))}
-          </div>
+          {/* Only the outer list is virtualised, as on Duplicates. */}
+          <FlowGrid
+            mode="list"
+            dynamicHeight
+            items={clusters}
+            getKey={(ids) => ids[0]!}
+            itemHeight={220}
+            // A list adds no gap between its rows, so each card but the last brings its own.
+            renderItem={(_, i) => (
+              <div className={i < clusters.length - 1 ? "pb-4" : undefined}>
+                <ClusterCard
+                  images={clusterImages[i] ?? []}
+                  suggestedKeepId={keepIds[i] ?? null}
+                  deleteIds={deleteIds}
+                  onToggle={toggleDelete}
+                  onView={setViewingImg}
+                />
+              </div>
+            )}
+          />
         </>
       )}
 

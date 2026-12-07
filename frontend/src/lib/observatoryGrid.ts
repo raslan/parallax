@@ -19,11 +19,16 @@ export const GRID_SIZES: Record<
   xl: { label: "XL", rowHeight: 520, minHeight: 280, cardWidth: 600 },
 };
 
-/** `grid-template-columns` of the folder cards at a tile size, for a grid with `gap-4` (1rem). */
-export function folderColumns(size: GridSize): string {
+/** The gap between folder cards, in px. */
+export const FOLDER_GAP = 16;
+
+/** How many folder cards a grid `width` px wide holds in a row at a tile size. */
+export function folderColumnCount(size: GridSize, width: number): number {
   const { cardWidth, twoAcross } = GRID_SIZES[size];
-  const widest = twoAcross ? "(100% - 1rem) / 2" : "100%";
-  return `repeat(auto-fill, minmax(min(${cardWidth}px, ${widest}), 1fr))`;
+  const narrowest = Math.min(cardWidth, twoAcross ? (width - FOLDER_GAP) / 2 : width);
+  if (narrowest <= 0) return 1;
+  // The nudge keeps "exactly two across" from rounding down to one.
+  return Math.max(1, Math.floor((width + FOLDER_GAP) / (narrowest + FOLDER_GAP) + 1e-6));
 }
 
 export const GRID_STORAGE_KEY = "parallax-observatory-grid";

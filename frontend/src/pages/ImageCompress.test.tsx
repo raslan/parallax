@@ -63,12 +63,7 @@ const img = (id: number, name: string, extension: string, size: number, w = 4000
 const MB = 1024 * 1024;
 
 function mockImages(items: ReturnType<typeof img>[]) {
-  vi.mocked(imageApi.listImages).mockResolvedValue({
-    items,
-    total: items.length,
-    page: 1,
-    page_size: 10000,
-  } as never);
+  vi.mocked(imageApi.listImages).mockResolvedValue(items as never);
 }
 
 function renderPage() {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -24,7 +24,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
     ...actual,
     imageApi: {
       ...actual.imageApi,
-      listImages: vi.fn().mockResolvedValue({ items: images, total: 2 }),
+      listImages: vi.fn().mockResolvedValue(images),
       quarantineBulk: vi.fn().mockResolvedValue({}),
     },
   };
@@ -40,7 +40,9 @@ import { liveClipNote } from "@/lib/liveClips";
 import { ContentReview } from "./ContentReview";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { imageApi } from "@/lib/api";
+import { stubLayout } from "@/test-layout";
 
+beforeAll(() => stubLayout());
 afterEach(cleanup);
 
 function renderPage() {
@@ -89,6 +91,27 @@ describe("ContentReview selection", () => {
     fireEvent.click(screen.getByRole("button", { name: "None" }));
     expect(screen.queryByRole("button", { name: /^Quarantine/ })).toBeNull();
   });
+});
+
+describe("ContentReview large result sets", () => {
+  const many = Array.from({ length: 10_001 }, (_, i) => ({
+    ...images[0]!,
+    id: i + 1,
+    filename: `${i + 1}.jpg`,
+    detections: [],
+  }));
+
+  it("counts and selects every image but draws only the tiles near the view", async () => {
+    vi.mocked(imageApi.listImages).mockResolvedValueOnce(many as never);
+    renderPage();
+    expect(await screen.findByText("10001 results")).toBeTruthy();
+    expect(imageApi.listImages).toHaveBeenLastCalledWith({});
+    const drawn = screen.getAllByRole("img").length;
+    expect(drawn).toBeGreaterThan(0);
+    expect(drawn).toBeLessThan(100);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByRole("button", { name: "Quarantine 10001" })).toBeTruthy();
+  }, 30_000);
 });
 
 describe("ContentReview detections without hover", () => {

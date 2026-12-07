@@ -3,6 +3,7 @@ import { Loader2, ArrowLeft, Folder, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TapHint } from "@/components/TapHint";
 import { Input } from "@/components/ui/input";
+import { FlowGrid } from "@/components/FlowGrid";
 import { api } from "@/lib/api";
 
 interface DirPickerProps {
@@ -84,21 +85,28 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
           {!loading && !error && dirs.length === 0 && (
             <p className="text-xs text-muted-foreground px-3 py-2">No subdirectories</p>
           )}
-          {!loading &&
-            dirs.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => browse(`${currentPath}/${d}`)}
-                className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors text-left pointer-coarse:min-h-11"
-              >
-                <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="min-w-0 truncate" title={d}>
-                  {d}
-                </span>
-                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
-              </button>
-            ))}
+          {!loading && dirs.length > 0 && (
+            <FlowGrid
+              mode="list"
+              dynamicHeight
+              items={dirs}
+              getKey={(d) => d}
+              itemHeight={32}
+              renderItem={(d) => (
+                <button
+                  type="button"
+                  onClick={() => browse(`${currentPath}/${d}`)}
+                  className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors text-left pointer-coarse:min-h-11"
+                >
+                  <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  <span className="min-w-0 truncate" title={d}>
+                    {d}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
+                </button>
+              )}
+            />
+          )}
         </div>
       </div>
 

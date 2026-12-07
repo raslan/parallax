@@ -131,13 +131,12 @@ describe("Folders page", () => {
   it("lays subfolders out in a wrapping grid, never a horizontal scroller", async () => {
     renderAt("/observatory/folders?path=Travel");
     const card = await screen.findByRole("button", { name: /Iceland/ });
-    const grid = card.parentElement!;
-    expect(grid.className).toContain("grid");
-    expect(grid.style.gridTemplateColumns).toContain("auto-fill");
-    // A card never asks for more than the page has, so a big size cannot scroll a phone sideways.
-    expect(grid.style.gridTemplateColumns).toContain("min(");
-    expect(grid.className).not.toContain("overflow-x-auto");
-    expect(grid.className).not.toContain("flex");
+    // The card's cell, then the virtualised row that lays the cells out.
+    const row = card.parentElement!.parentElement!;
+    expect(row.style.display).toBe("grid");
+    // Three small cards (the default size) fit the 1000px page, and a column may shrink below its
+    // content, so a card never makes a phone scroll sideways.
+    expect(row.style.gridTemplateColumns).toBe("repeat(3, minmax(0, 1fr))");
   });
 
   it("does not call a folder that holds only subfolders empty", async () => {
