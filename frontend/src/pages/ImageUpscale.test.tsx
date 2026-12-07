@@ -82,12 +82,10 @@ beforeEach(() => {
   vi.mocked(imageApi.listLibraries).mockResolvedValue([
     { id: 1, name: "Photos", path: "/lib" },
   ] as never);
-  vi.mocked(imageApi.listImages).mockResolvedValue({
-    items: [img(1, "a.jpg", 1000, 800), img(2, "b.jpg", 4000, 3000)],
-    total: 2,
-    page: 1,
-    page_size: 10000,
-  } as never);
+  vi.mocked(imageApi.listImages).mockResolvedValue([
+    img(1, "a.jpg", 1000, 800),
+    img(2, "b.jpg", 4000, 3000),
+  ] as never);
   vi.mocked(upscaleApi.tiers).mockResolvedValue({
     gpu_available: false,
     tiers: [
@@ -141,16 +139,11 @@ describe("ImageUpscale", () => {
   });
 
   it("says how many selected images will be saved as JPEG", async () => {
-    vi.mocked(imageApi.listImages).mockResolvedValue({
-      items: [
-        { ...img(1, "a.HEIC", 1000, 800), extension: ".HEIC" },
-        img(2, "b.jpg", 4000, 3000),
-        { ...img(3, "c.avif", 500, 500), extension: ".avif" },
-      ],
-      total: 3,
-      page: 1,
-      page_size: 10000,
-    } as never);
+    vi.mocked(imageApi.listImages).mockResolvedValue([
+      { ...img(1, "a.HEIC", 1000, 800), extension: ".HEIC" },
+      img(2, "b.jpg", 4000, 3000),
+      { ...img(3, "c.avif", 500, 500), extension: ".avif" },
+    ] as never);
     renderPage();
     fireEvent.click(await screen.findByText("a.HEIC"));
     fireEvent.click(screen.getByText("b.jpg"));
@@ -248,12 +241,10 @@ describe("ImageUpscale", () => {
   });
 
   it("the overwrite confirmation says HEIC originals are deleted and replaced by a JPEG", async () => {
-    vi.mocked(imageApi.listImages).mockResolvedValue({
-      items: [{ ...img(1, "a.HEIC", 1000, 800), extension: ".HEIC" }, img(2, "b.jpg", 400, 300)],
-      total: 2,
-      page: 1,
-      page_size: 10000,
-    } as never);
+    vi.mocked(imageApi.listImages).mockResolvedValue([
+      { ...img(1, "a.HEIC", 1000, 800), extension: ".HEIC" },
+      img(2, "b.jpg", 400, 300),
+    ] as never);
     renderPage();
     fireEvent.click(await screen.findByText("a.HEIC"));
     fireEvent.click(screen.getByText("b.jpg"));
@@ -389,12 +380,7 @@ describe("ImageUpscale", () => {
   });
 
   it("blocks the run when the output would be over 150 MP", async () => {
-    vi.mocked(imageApi.listImages).mockResolvedValue({
-      items: [img(1, "huge.jpg", 15000, 11000)],
-      total: 1,
-      page: 1,
-      page_size: 10000,
-    } as never);
+    vi.mocked(imageApi.listImages).mockResolvedValue([img(1, "huge.jpg", 15000, 11000)] as never);
     renderPage();
     fireEvent.click(await screen.findByText("huge.jpg"));
     const btn = (await screen.findByRole("button", { name: /Upscale 1/ })) as HTMLButtonElement;

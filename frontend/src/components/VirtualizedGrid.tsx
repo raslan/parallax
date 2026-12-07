@@ -7,7 +7,14 @@ import { cn } from "@/lib/utils";
 export interface VirtualizedGridProps<T> {
   items: T[];
   getKey: (item: T) => string | number;
-  renderItem: (item: T) => React.ReactNode;
+  /** `index` is the item's position in `items`. */
+  renderItem: (item: T, index: number) => React.ReactNode;
+  /**
+   * Grid mode only. The column count, for a grid whose columns do not follow from
+   * `minColumnWidth`: a fixed count, or a function of the grid's width in px (keep its
+   * identity stable).
+   */
+  columns?: number | ((width: number) => number);
   /**
    * Fixed row height in px. Always used in `mode: "list"` (rows there are a fixed
    * height by construction) and used in `mode: "grid"` only as the fallback when
@@ -79,6 +86,7 @@ export function VirtualizedGrid<T>({
   items,
   getKey,
   renderItem,
+  columns,
   itemHeight,
   itemAspectRatio,
   itemChromeHeight = 0,
@@ -125,7 +133,10 @@ export function VirtualizedGrid<T>({
       const cs = getComputedStyle(el);
       const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
       const width = el.clientWidth - padX;
-      const cols = Math.max(1, Math.floor((width + gap) / (minColumnWidth + gap)));
+      const cols =
+        typeof columns === "function"
+          ? columns(width)
+          : (columns ?? Math.max(1, Math.floor((width + gap) / (minColumnWidth + gap))));
       setColumnCount(cols);
       setColumnWidth(Math.max(0, (width - gap * (cols - 1)) / cols));
     };
@@ -133,7 +144,7 @@ export function VirtualizedGrid<T>({
     const ro = new ResizeObserver(compute);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [mode, minColumnWidth, gap]);
+  }, [mode, minColumnWidth, gap, columns]);
 
   // In list mode there's a single column, so `gap` is not spacing between anything —
   // adding it to the row height would append a dead band under every row.
@@ -276,8 +287,8 @@ export function VirtualizedGrid<T>({
                 gap: rowGap,
               }}
             >
-              {rowItems.map((item) => (
-                <div key={getKey(item)}>{renderItem(item)}</div>
+              {rowItems.map((item, i) => (
+                <div key={getKey(item)}>{renderItem(item, start + i)}</div>
               ))}
             </div>
           );

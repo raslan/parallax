@@ -10,6 +10,7 @@ import { AudioRow } from "@/components/observatory/AudioRow";
 import { FolderCrumbs } from "@/components/observatory/FolderCrumbs";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { FlowGrid } from "@/components/FlowGrid";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -365,13 +366,16 @@ export function Audio() {
           />
         </>
       ) : (
-        <div>
-          {v.favoriteGroups.map((g) => {
+        <FlowGrid
+          mode="list"
+          items={v.favoriteGroups}
+          getKey={(g) => g.relPath}
+          itemHeight={ROW_HEIGHT}
+          renderItem={(g) => {
             const count = g.entries.length;
             const known = favoriteFolders.get(g.relPath);
             return (
               <AudioFolderRow
-                key={g.relPath}
                 folder={
                   known ?? {
                     relPath: g.relPath,
@@ -388,8 +392,8 @@ export function Audio() {
                 onOpen={v.setFavoritesIn}
               />
             );
-          })}
-        </div>
+          }}
+        />
       )}
     </div>
   );

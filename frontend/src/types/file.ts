@@ -52,10 +52,3 @@ export interface VideoFile {
   subtitle_tracks: SubtitleTrack[] | null;
   attachment_count: number | null;
 }
-
-export interface FilesResponse {
-  items: VideoFile[];
-  total: number;
-  page: number;
-  page_size: number;
-}

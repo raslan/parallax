@@ -1,5 +1,5 @@
 import { req } from "./client";
-import type { ImageLibrary, ImagesResponse, ImageScanRequest, LiveClip } from "@/types/image";
+import type { ImageFile, ImageLibrary, ImageScanRequest, LiveClip } from "@/types/image";
 
 export const imageApi = {
   listLibraries: () => req<ImageLibrary[]>("/image-libraries"),
@@ -36,12 +36,11 @@ export const imageApi = {
       { method: "POST" },
     ),
 
+  /** Every image that matches: the list is never paged. */
   listImages: (params: {
     library_id?: number;
     status?: string;
     has_detections?: "any" | "exposed" | "none";
-    page?: number;
-    page_size?: number;
     sort_by?: string;
     sort_dir?: "asc" | "desc";
   }) => {
@@ -49,7 +48,7 @@ export const imageApi = {
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined) p.set(k, String(v));
     });
-    return req<ImagesResponse>(`/images?${p}`);
+    return req<ImageFile[]>(`/images?${p}`);
   },
 
   thumbnailUrl: (id: number, version?: string | number | null) =>
@@ -67,8 +66,7 @@ export const imageApi = {
       body: JSON.stringify({ ids }),
     }),
 
-  listQuarantined: (page = 1, page_size = 50) =>
-    req<ImagesResponse>(`/images/quarantined?page=${page}&page_size=${page_size}`),
+  listQuarantined: () => req<ImageFile[]>("/images/quarantined"),
 
   restoreImage: (id: number) =>
     req<{ message: string }>(`/images/${id}/restore`, { method: "POST" }),
@@ -98,8 +96,6 @@ export const imageApi = {
     min_confidence: number;
     exclude?: boolean;
     library_id?: number;
-    page?: number;
-    page_size?: number;
   }) => {
     const p = new URLSearchParams({
       labels: params.labels.join(","),
@@ -107,9 +103,7 @@ export const imageApi = {
     });
     if (params.exclude) p.set("exclude", "true");
     if (params.library_id) p.set("library_id", String(params.library_id));
-    if (params.page) p.set("page", String(params.page));
-    if (params.page_size) p.set("page_size", String(params.page_size));
-    return req<ImagesResponse>(`/images/detections?${p}`);
+    return req<ImageFile[]>(`/images/detections?${p}`);
   },
 
   duplicates: (library_id?: number, threshold?: number) => {

@@ -30,8 +30,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PageTitle } from "@/components/PageTitle";
-
-const FETCH_ALL_PAGE_SIZE = 10000;
+import { FlowGrid } from "@/components/FlowGrid";
+import { useBreakpointColumns } from "@/hooks/useBreakpointColumns";
 
 // ─── Thumbnail card ───────────────────────────────────────────────────────────
 
@@ -260,6 +260,7 @@ function LibraryBrowser({
   onPlay: (f: VideoFile) => void;
 }) {
   const [path, setPath] = useState("");
+  const dirColumns = useBreakpointColumns(1, 2, 3, 4);
 
   useEffect(() => {
     // Prop-sync reset: clear the sub-path when the selected library changes
@@ -291,10 +292,17 @@ function LibraryBrowser({
       ) : (
         <div className="flex-1 min-h-0 flex flex-col gap-4">
           {browse.dirs.length > 0 && (
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 shrink-0">
-              {browse.dirs.map((dir) => (
-                <DirCard key={dir} name={dir} onClick={() => navigate(dir)} />
-              ))}
+            <div className="shrink-0">
+              <FlowGrid
+                mode="grid"
+                dynamicHeight
+                items={browse.dirs}
+                getKey={(dir) => dir}
+                columns={dirColumns}
+                gap={6}
+                itemHeight={42}
+                renderItem={(dir) => <DirCard name={dir} onClick={() => navigate(dir)} />}
+              />
             </div>
           )}
           {browse.files.length > 0 && (
@@ -372,22 +380,14 @@ function FlatView({
   onPlay: (f: VideoFile) => void;
 }) {
   const {
-    data,
+    data: files = [],
     isLoading: loading,
     error,
     refetch,
   } = useQuery({
     queryKey: qk.files({ sortBy, sortDir }),
-    queryFn: () =>
-      api.getFiles({
-        page: 1,
-        page_size: FETCH_ALL_PAGE_SIZE,
-        sort_by: sortBy,
-        sort_dir: sortDir,
-      }),
+    queryFn: () => api.getFiles({ sort_by: sortBy, sort_dir: sortDir }),
   });
-  const files = data?.items ?? [];
-  const total = data?.total ?? 0;
 
   if (loading) return <GridSkeleton />;
   if (error) return <QueryError error={error} onRetry={() => void refetch()} />;
@@ -411,12 +411,6 @@ function FlatView({
 
   return (
     <div className="md:h-full flex flex-col gap-3">
-      {total > files.length && (
-        <p className="text-xs text-muted-foreground shrink-0">
-          Showing first {files.length.toLocaleString()} of {total.toLocaleString()} files — narrow
-          your filter to see more.
-        </p>
-      )}
       {viewMode === "grid" ? (
         <div className="flex-1 min-h-0">
           {/* TODO(anim): useAutoAnimate here once this grid moves off PageGrid */}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -32,6 +32,9 @@ import { imageApi } from "@/lib/api";
 import { MemoryRouter } from "react-router";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { ImageQuarantined } from "./ImageQuarantined";
+import { stubLayout } from "@/test-layout";
+
+beforeAll(() => stubLayout());
 
 const img: ImageFile = {
   id: 1,
@@ -57,12 +60,7 @@ const img: ImageFile = {
 afterEach(cleanup);
 
 function renderPage() {
-  vi.mocked(imageApi.listQuarantined).mockResolvedValue({
-    items: [img],
-    total: 1,
-    page: 1,
-    page_size: 10000,
-  });
+  vi.mocked(imageApi.listQuarantined).mockResolvedValue([img]);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>

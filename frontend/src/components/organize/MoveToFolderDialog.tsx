@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronRight, Folder, FolderOutput, Loader2 } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
+import { FlowGrid } from "@/components/FlowGrid";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getErrorMessage } from "@/lib/api/client";
@@ -108,21 +109,24 @@ export function MoveToFolderDialog({
             ) : folder.subfolders.length === 0 ? (
               <p className="p-3 text-sm text-muted-foreground">No subfolders here.</p>
             ) : (
-              <ul>
-                {folder.subfolders.map((f) => (
-                  <li key={f.path}>
-                    <button
-                      type="button"
-                      onClick={() => onBrowse(f.path)}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-hidden"
-                    >
-                      <Folder className="h-4 w-4 shrink-0 text-primary/80" />
-                      <span className="min-w-0 flex-1 truncate">{label(f.name)}</span>
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <FlowGrid
+                mode="list"
+                dynamicHeight
+                items={folder.subfolders}
+                getKey={(f) => f.path}
+                itemHeight={36}
+                renderItem={(f) => (
+                  <button
+                    type="button"
+                    onClick={() => onBrowse(f.path)}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-hidden"
+                  >
+                    <Folder className="h-4 w-4 shrink-0 text-primary/80" />
+                    <span className="min-w-0 flex-1 truncate">{label(f.name)}</span>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  </button>
+                )}
+              />
             )}
           </div>
           {same && (

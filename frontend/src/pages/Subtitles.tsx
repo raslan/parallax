@@ -13,6 +13,7 @@ import {
 import { filterByFilename } from "@/lib/fileGrid";
 import type { ViewMode } from "@/components/DataToolbar";
 import { EmptyState } from "@/components/EmptyState";
+import { FlowGrid } from "@/components/FlowGrid";
 import { PageTitle } from "@/components/PageTitle";
 import { QueryError } from "@/components/QueryError";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -427,10 +428,15 @@ export function Subtitles() {
                 Find subtitles for this folder
               </Button>
             </div>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
-              {titles.map((t) => (
+            <FlowGrid
+              mode="grid"
+              dynamicHeight
+              items={titles}
+              getKey={(t) => t.group.key}
+              minColumnWidth={260}
+              itemHeight={120}
+              renderItem={(t) => (
                 <TitleCard
-                  key={t.group.key}
                   group={t.group}
                   files={t.files.length}
                   seasons={seasonCount(t.files)}
@@ -440,8 +446,8 @@ export function Subtitles() {
                   onToggleSelect={() => titleSel.toggle(t.group.key)}
                   onOpen={() => f.openTitle(t.group.key)}
                 />
-              ))}
-            </div>
+              )}
+            />
           </section>
         )}
       </div>

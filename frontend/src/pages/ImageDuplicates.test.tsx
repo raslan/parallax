@@ -28,7 +28,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
     imageApi: {
       ...actual.imageApi,
       duplicates: vi.fn().mockResolvedValue([[1, 2]]),
-      listImages: vi.fn().mockResolvedValue({ items: images, total: 2 }),
+      listImages: vi.fn().mockResolvedValue(images),
     },
   };
 });

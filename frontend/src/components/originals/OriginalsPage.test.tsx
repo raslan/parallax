@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { toast } from "sonner";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { OriginalsPage, type OriginalsKind } from "./OriginalsPage";
+import { stubLayout } from "@/test-layout";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+
+beforeAll(() => stubLayout());
 
 afterEach(() => {
   cleanup();

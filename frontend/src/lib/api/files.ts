@@ -1,23 +1,20 @@
 import { BASE, req } from "./client";
-import type { FilesResponse } from "@/types/file";
+import type { VideoFile } from "@/types/file";
 
 export const filesApi = {
+  /** Every video that matches: the list is never paged. */
   getFiles: (params: {
     library_id?: number;
     status?: string;
-    page?: number;
-    page_size?: number;
     sort_by?: string;
     sort_dir?: string;
   }) => {
     const q = new URLSearchParams();
     if (params.library_id !== undefined) q.set("library_id", String(params.library_id));
     if (params.status) q.set("status", params.status);
-    if (params.page) q.set("page", String(params.page));
-    if (params.page_size) q.set("page_size", String(params.page_size));
     if (params.sort_by) q.set("sort_by", params.sort_by);
     if (params.sort_dir) q.set("sort_dir", params.sort_dir);
-    return req<FilesResponse>(`/files?${q}`);
+    return req<VideoFile[]>(`/files?${q}`);
   },
   thumbnailUrl: (id: number, version?: string | number | null) =>
     `${BASE}/files/${id}/thumbnail${version ? `?v=${encodeURIComponent(String(version))}` : ""}`,

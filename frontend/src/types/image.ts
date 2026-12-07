@@ -42,13 +42,6 @@ export interface LiveClip {
   shared: boolean;
 }
 
-export interface ImagesResponse {
-  items: ImageFile[];
-  total: number;
-  page: number;
-  page_size: number;
-}
-
 export interface ImageScanRequest {
   run_phash: boolean;
   run_nudenet: boolean;

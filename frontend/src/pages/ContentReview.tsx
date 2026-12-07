@@ -23,6 +23,8 @@ import { sumSizeOf } from "@/lib/format";
 import { quarantineAsk } from "@/lib/quarantineAsk";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { liveClipAsk } from "@/lib/liveClips";
+import { FlowGrid } from "@/components/FlowGrid";
+import { useBreakpointColumns } from "@/hooks/useBreakpointColumns";
 
 const detectionName = (label: string) => label.replace(/_/g, " ").toLowerCase();
 
@@ -37,11 +39,18 @@ function ImageGrid({
   onToggle: (id: number) => void;
   onOpen: (img: ImageFile) => void;
 }) {
+  const columns = useBreakpointColumns(3, 4, 5, 6);
   return (
-    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-      {images.map((img) => (
+    <FlowGrid
+      mode="grid"
+      items={images}
+      getKey={(img) => img.id}
+      columns={columns}
+      gap={8}
+      itemHeight={140}
+      itemAspectRatio={1}
+      renderItem={(img) => (
         <div
-          key={img.id}
           onClick={() => onOpen(img)}
           className={`relative cursor-pointer rounded-md overflow-hidden border aspect-square ${
             selectedIds.has(img.id) ? "ring-2 ring-primary border-primary" : "border-border"
@@ -95,8 +104,8 @@ function ImageGrid({
             </TooltipProvider>
           )}
         </div>
-      ))}
-    </div>
+      )}
+    />
   );
 }
 
@@ -117,16 +126,14 @@ export function ContentReview() {
   const [viewingImg, setViewingImg] = useState<ImageFile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const imagesParams = { page_size: 10000 };
   const {
-    data: listData,
+    data: allImages = null,
     isLoading: loading,
     error: fetchError,
   } = useQuery({
-    queryKey: qk.images(imagesParams),
-    queryFn: () => imageApi.listImages(imagesParams),
+    queryKey: qk.images({ contentReview: true }),
+    queryFn: () => imageApi.listImages({}),
   });
-  const allImages = listData?.items ?? null;
   const displayError =
     error ??
     (fetchError

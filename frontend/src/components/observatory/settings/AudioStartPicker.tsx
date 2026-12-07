@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Folder } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
+import { FlowGrid } from "@/components/FlowGrid";
 import { ObButton } from "@/components/observatory/ObButton";
 import { QueryError } from "@/components/QueryError";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -105,12 +106,19 @@ function FolderChoice({
                 </span>
               ))}
             </nav>
-            <ul className="max-h-60 overflow-y-auto rounded-md border border-border">
+            <div className="max-h-60 overflow-y-auto rounded-md border border-border">
               {view.data.subfolders.length === 0 && (
-                <li className="px-3 py-2 text-sm text-muted-foreground">No folders in here.</li>
+                <p className="px-3 py-2 text-sm text-muted-foreground">No folders in here.</p>
               )}
-              {view.data.subfolders.map((f) => (
-                <li key={f.relPath}>
+              <FlowGrid
+                // A new folder starts at the top of the box.
+                key={path}
+                mode="list"
+                dynamicHeight
+                items={view.data.subfolders}
+                getKey={(f) => f.relPath}
+                itemHeight={36}
+                renderItem={(f) => (
                   <button
                     type="button"
                     className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted pointer-coarse:min-h-11"
@@ -119,9 +127,9 @@ function FolderChoice({
                     <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate">{f.alias ?? f.name}</span>
                   </button>
-                </li>
-              ))}
-            </ul>
+                )}
+              />
+            </div>
           </div>
         )}
         <DialogFooter>
