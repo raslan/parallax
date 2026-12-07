@@ -28,10 +28,13 @@ export function ViewerVideo({
   entry,
   rootId,
   tapControls,
+  videoClassName = VIDEO_FIT,
 }: {
   entry: ObsEntry;
   rootId: number;
   tapControls?: TapControls;
+  /** The video's height cap; the default leaves room for the viewer's title bar and filmstrip. */
+  videoClassName?: string;
 }) {
   // `useVideoSource` wants stable functions: these close over the root and change only with it.
   const prepareFn = useCallback(
@@ -60,7 +63,7 @@ export function ViewerVideo({
           streamUrl={fileUrl(entry.relPath, rootId)}
           hlsUrl={hlsUrl}
           tracks={tracks}
-          videoClassName={VIDEO_FIT}
+          videoClassName={videoClassName}
           tapControls={tapControls}
         />
       </Suspense>

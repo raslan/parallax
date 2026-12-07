@@ -26,8 +26,12 @@ vi.mock("@/components/VideoJsPlayer", () => ({
   },
 }));
 
-// These tests are about navigation and focus, not Live Photos (LivePhoto.test.tsx covers those).
-vi.mock("@/hooks/observatory/useLiveClip", () => ({ useLiveClip: () => null }));
+// These tests are about navigation and focus, not Live Photos (LivePhoto.test.tsx covers those);
+// `live.clip` lets one test give a photo a clip to see the Live control.
+const live = vi.hoisted(() => ({ clip: null as string | null }));
+vi.mock("@/hooks/observatory/useLiveClip", () => ({ useLiveClip: () => live.clip }));
+const slide = vi.hoisted(() => ({ slideIn: vi.fn(), SLIDE_MS: 220 }));
+vi.mock("@/lib/slide", () => slide);
 vi.mock("@/hooks/observatory/useSubtitleTracks", () => ({ useSubtitleTracks: () => [] }));
 
 import { ViewerModal } from "./ViewerModal";
@@ -54,6 +58,8 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
   screenIs.touch = false;
   handed.tapControls = undefined;
+  live.clip = null;
+  slide.slideIn.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -540,6 +546,196 @@ describe("ViewerModal", () => {
       } finally {
         selection.mockRestore();
       }
+    });
+  });
+
+  describe("Feed variant", () => {
+    const folder = (label: string, onOpen = vi.fn()) => ({ label, onOpen });
+    function FeedHarness({
+      start,
+      feed = true,
+      onFeedChange,
+      onClose = () => {},
+      getFolder,
+    }: {
+      start: number;
+      feed?: boolean;
+      onFeedChange?: (on: boolean) => void;
+      onClose?: () => void;
+      getFolder?: (i: number) => { label: string; onOpen: () => void } | null;
+    }) {
+      const [index, setIndex] = useState(start);
+      return (
+        <ViewerModal
+          rootId={1}
+          entries={entries}
+          index={index}
+          onIndexChange={setIndex}
+          onClose={onClose}
+          onToggleFavorite={() => {}}
+          feed={feed}
+          onFeedChange={onFeedChange}
+          getFolder={getFolder}
+        />
+      );
+    }
+    /** The file the viewer shows now: the dialog is named after it. */
+    const current = (name: string) => screen.getByRole("dialog", { name });
+    const overlay = () => screen.getByRole("dialog").querySelector("[data-ob-feed-overlay]")!;
+
+    it("shows the file full-bleed with its name and folder, and no position, filmstrip or arrows", () => {
+      render(<FeedHarness start={0} getFolder={() => folder("Holiday")} />);
+      expect(screen.queryByText("1 of 3")).toBeNull();
+      expect(screen.queryByRole("group", { name: "Filmstrip" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Previous" })).toBeNull();
+      expect(current("a.jpg")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Holiday" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Favorite a.jpg" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Close viewer" })).toBeTruthy();
+    });
+
+    it("never darkens the picture: the overlay has no background layer", () => {
+      render(<FeedHarness start={0} getFolder={() => folder("Holiday")} />);
+      const layers = [overlay(), ...overlay().querySelectorAll("*")].filter((n) =>
+        n.className
+          .toString()
+          .split(" ")
+          .some((c) => c.startsWith("bg-") || c.startsWith("from-")),
+      );
+      expect(layers).toEqual([]);
+    });
+
+    it("tapping the folder name opens that folder and does not just close the viewer", () => {
+      const onOpen = vi.fn();
+      const onClose = vi.fn();
+      render(
+        <FeedHarness start={0} onClose={onClose} getFolder={() => folder("Holiday", onOpen)} />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Holiday" }));
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("has no folder line when the page gives none", () => {
+      render(<FeedHarness start={0} getFolder={() => null} />);
+      expect(screen.getByRole("button", { name: "Close viewer" })).toBeTruthy();
+      expect(overlay().querySelectorAll("button[data-ob-folder]")).toHaveLength(0);
+    });
+
+    describe("the Feed toggle", () => {
+      it("is offered only where the page can switch", () => {
+        render(<FeedHarness start={0} feed={false} />);
+        expect(screen.queryByRole("button", { name: "Feed" })).toBeNull();
+      });
+
+      it("switches into Feed from the regular viewer and back out of it", () => {
+        const onFeedChange = vi.fn();
+        const { unmount } = render(
+          <FeedHarness start={0} feed={false} onFeedChange={onFeedChange} />,
+        );
+        expect(screen.getByText("1 of 3")).toBeTruthy();
+        const regular = screen.getByRole("button", { name: "Feed" });
+        expect(regular.getAttribute("aria-pressed")).toBe("false");
+        fireEvent.click(regular);
+        expect(onFeedChange).toHaveBeenLastCalledWith(true);
+        unmount();
+        render(<FeedHarness start={0} feed onFeedChange={onFeedChange} />);
+        const inFeed = screen.getByRole("button", { name: "Feed" });
+        expect(inFeed.getAttribute("aria-pressed")).toBe("true");
+        fireEvent.click(inFeed);
+        expect(onFeedChange).toHaveBeenLastCalledWith(false);
+      });
+    });
+
+    describe("stepping", () => {
+      const touch = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] });
+      const end = (x: number, y: number) => ({ changedTouches: [{ clientX: x, clientY: y }] });
+      beforeEach(() => {
+        screenIs.touch = true;
+      });
+
+      it("a swipe up goes to the next file and a swipe down to the previous one", () => {
+        render(<FeedHarness start={1} />);
+        const dialog = screen.getByRole("dialog");
+        fireEvent.touchStart(dialog, touch(200, 400));
+        fireEvent.touchEnd(dialog, end(204, 330));
+        current("c.jpg");
+        fireEvent.touchStart(dialog, touch(200, 200));
+        fireEvent.touchEnd(dialog, end(196, 280));
+        current("b.mp4");
+      });
+
+      it("a sideways swipe does nothing", () => {
+        render(<FeedHarness start={1} />);
+        const dialog = screen.getByRole("dialog");
+        fireEvent.touchStart(dialog, touch(300, 300));
+        fireEvent.touchEnd(dialog, end(180, 304));
+        current("b.mp4");
+      });
+
+      it("a swipe up on the last file stays put", () => {
+        render(<FeedHarness start={2} />);
+        const dialog = screen.getByRole("dialog");
+        fireEvent.touchStart(dialog, touch(200, 400));
+        fireEvent.touchEnd(dialog, end(200, 320));
+        current("c.jpg");
+      });
+
+      it("ArrowDown and ArrowUp step, and the next file slides in", () => {
+        render(<FeedHarness start={0} />);
+        expect(slide.slideIn).not.toHaveBeenCalled();
+        fireEvent.keyDown(document, { key: "ArrowDown" });
+        current("b.mp4");
+        expect(slide.slideIn).toHaveBeenLastCalledWith(expect.any(HTMLElement), 1);
+        fireEvent.keyDown(document, { key: "ArrowUp" });
+        current("a.jpg");
+        expect(slide.slideIn).toHaveBeenLastCalledWith(expect.any(HTMLElement), -1);
+      });
+
+      it("the regular viewer ignores ArrowDown", () => {
+        render(<FeedHarness start={0} feed={false} />);
+        fireEvent.keyDown(document, { key: "ArrowDown" });
+        expect(screen.getByText("1 of 3")).toBeTruthy();
+      });
+    });
+
+    it("a click beside the picture (the old backdrop) does not close it", () => {
+      screenIs.touch = false;
+      const onClose = vi.fn();
+      render(<FeedHarness start={0} onClose={onClose} />);
+      const stage = screen.getByRole("dialog").querySelector("[data-ob-stage]")!;
+      fireEvent.mouseDown(stage, { clientX: 4, clientY: 4 });
+      fireEvent.click(stage, { clientX: 4, clientY: 4 });
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("a Live Photo keeps its Live control", () => {
+      live.clip = "a.mov";
+      render(<FeedHarness start={0} />);
+      expect(
+        within(overlay() as HTMLElement).getByRole("button", { name: "Play Live Photo" }),
+      ).toBeTruthy();
+    });
+
+    describe("a paused video", () => {
+      it("shows a play button that starts it", async () => {
+        render(<FeedHarness start={1} />);
+        const video = (await screen.findByTestId("media")) as HTMLVideoElement;
+        const play = vi.fn(() => Promise.resolve());
+        video.play = play;
+        fireEvent.click(await screen.findByRole("button", { name: "Play" }));
+        expect(play).toHaveBeenCalledTimes(1);
+      });
+
+      it("is not shown over a photo or in the regular viewer", async () => {
+        render(<FeedHarness start={0} />);
+        expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+        cleanup();
+        render(<FeedHarness start={1} feed={false} />);
+        await screen.findByTestId("media");
+        expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+      });
     });
   });
 });

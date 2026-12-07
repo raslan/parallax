@@ -10,10 +10,14 @@ import {
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { FavoriteStar } from "@/components/observatory/FavoriteStar";
+import { FeedChrome } from "@/components/observatory/FeedChrome";
+import { FeedToggle } from "@/components/observatory/FeedToggle";
 import { TapHint } from "@/components/TapHint";
 import { Filmstrip } from "@/components/observatory/Filmstrip";
 import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/observatory/LivePhoto";
+import { PausedPlayButton } from "@/components/observatory/PausedPlayButton";
 import { ViewerVideo } from "@/components/observatory/ViewerVideo";
+import { useFeedStep } from "@/hooks/observatory/useFeedStep";
 import { useLiveClip } from "@/hooks/observatory/useLiveClip";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 import { useViewerOverlay } from "@/hooks/observatory/useViewerOverlay";
@@ -36,6 +40,8 @@ const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interact
 const EDGE_S = 0.5;
 /** Seconds an arrow seeks in the viewer (audio's waveform uses the same step). */
 const KEY_SEEK_S = 5;
+/** Feed's video fills the screen; the viewer's default leaves room for its bars. */
+const FEED_VIDEO_FIT = "[&_video]:max-h-dvh";
 
 /**
  * The grid tile of an entry, when it is mounted (a virtualised row may be off screen). The last
@@ -65,6 +71,12 @@ export function ViewerModal(props: {
   onToggleFavorite?: (entry: ObsEntry) => void;
   /** The library the entries belong to. */
   rootId: number;
+  /** Feed: the full-screen variant that pages with a vertical swipe. */
+  feed?: boolean;
+  /** Offers the Feed toggle (in both variants) and says what it switches to. */
+  onFeedChange?: (on: boolean) => void;
+  /** Feed's folder line for the file at `index`: its name and what tapping it does. */
+  getFolder?: (index: number) => { label: string; onOpen: () => void } | null;
 }) {
   const entry = props.entries[props.index];
   return entry ? <ViewerBody {...props} entry={entry} /> : null;
@@ -78,6 +90,9 @@ function ViewerBody({
   onClose,
   onToggleFavorite,
   rootId,
+  feed = false,
+  onFeedChange,
+  getFolder,
 }: {
   entries: ObsEntry[];
   index: number;
@@ -86,6 +101,9 @@ function ViewerBody({
   onClose: () => void;
   onToggleFavorite?: (entry: ObsEntry) => void;
   rootId: number;
+  feed?: boolean;
+  onFeedChange?: (on: boolean) => void;
+  getFolder?: (index: number) => { label: string; onOpen: () => void } | null;
 }) {
   const { claim, registerPause } = useMediaFocus();
   const dialog = useRef<HTMLDivElement>(null);
@@ -103,6 +121,10 @@ function ViewerBody({
   // A swipe navigates; the click a browser may dispatch afterwards must not also close.
   const suppressClick = useRef(false);
   const titleId = useId();
+  // Feed opens and closes with a plain fade: it often starts at a file with no tile to grow from.
+  const openedInFeed = useRef(feed);
+  // The swipe that steps: sideways in the viewer, vertical in Feed.
+  const axis = feed ? "y" : "x";
 
   useEffect(() => {
     latest.current = entry.relPath;
@@ -113,9 +135,8 @@ function ViewerBody({
   useLayoutEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (panel.current) {
-      flipFrom(findTile(latest.current)?.getBoundingClientRect() ?? null, panel.current, {
-        duration: OPEN_MS,
-      });
+      const from = openedInFeed.current ? null : findTile(latest.current);
+      flipFrom(from?.getBoundingClientRect() ?? null, panel.current, { duration: OPEN_MS });
     }
     dialog.current?.focus({ preventScroll: true });
     return () => {
@@ -147,15 +168,16 @@ function ViewerBody({
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
+    const to = feed ? null : findTile(latest.current);
     const anim = panel.current
-      ? flipFrom(findTile(latest.current)?.getBoundingClientRect() ?? null, panel.current, {
+      ? flipFrom(to?.getBoundingClientRect() ?? null, panel.current, {
           duration: CLOSE_MS,
           reverse: true,
         })
       : null;
     if (anim) anim.finished.then(onClose, onClose);
     else onClose();
-  }, [onClose]);
+  }, [onClose, feed]);
 
   const go = useCallback(
     (to: number) => {
@@ -163,6 +185,7 @@ function ViewerBody({
     },
     [entries.length, onIndexChange],
   );
+  useFeedStep({ enabled: feed, index, count: entries.length, panel, go });
 
   /**
    * With a mouse, close only on a genuine backdrop click: the target must be outside the media
@@ -192,6 +215,8 @@ function ViewerBody({
       if (onStage && !held.current) overlay.show(!overlay.shown);
       return;
     }
+    // Feed is edge to edge: there is no backdrop to click (the X, Escape and the folder close it).
+    if (feed) return;
     const media =
       panel.current?.querySelectorAll<HTMLElement>("img, video, [data-ob-player]") ?? [];
     if ([...media].some((m) => m.contains(target))) return;
@@ -273,7 +298,10 @@ function ViewerBody({
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/90 px-safe-0 outline-hidden"
+      className={cn(
+        "fixed inset-0 z-50 flex animate-fade-in flex-col px-safe-0 outline-hidden",
+        feed ? "bg-black" : "bg-black/90",
+      )}
       onClick={onClick}
       onPointerDownCapture={(e) => {
         const t = e.target;
@@ -297,7 +325,7 @@ function ViewerBody({
       // The video player counts any quick pointer release as a tap, however far the finger went,
       // and would show its controls after a swipe: the end of a swipe stays here.
       onPointerUpCapture={(e) => {
-        if (overlay.touch && touchStart.current && swipeStep(touchStart.current, e, "x") !== 0) {
+        if (overlay.touch && touchStart.current && swipeStep(touchStart.current, e, axis) !== 0) {
           e.stopPropagation();
         }
       }}
@@ -307,7 +335,7 @@ function ViewerBody({
         touchStart.current = null;
         const t0 = e.changedTouches[0];
         if (!from || !t0) return;
-        const step = swipeStep(from, t0, "x");
+        const step = swipeStep(from, t0, axis);
         if (step !== 0) {
           // The click a browser may dispatch after this swipe must not also close the viewer.
           suppressClick.current = true;
@@ -318,59 +346,70 @@ function ViewerBody({
         }
       }}
     >
-      <div
-        data-ob-overlay
-        className="flex shrink-0 items-center justify-between gap-4 px-4 pb-3 pt-safe-3"
-      >
-        {/* The tiles and the filmstrip open or select on a tap, so the full name is read here. */}
-        <TapHint content={entry.relPath}>
-          <p id={titleId} className="truncate text-sm font-medium text-white" title={entry.relPath}>
-            {entry.name}
-          </p>
-        </TapHint>
-        <div className="flex shrink-0 items-center gap-3">
-          {clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
-          {onToggleFavorite && (
-            <FavoriteStar
-              favorite={entry.favorite}
-              label={entry.name}
-              onToggle={() => onToggleFavorite(entry)}
-              className="text-white"
-            />
-          )}
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close viewer"
-            className="touch-target text-white/70 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="h-5 w-5" />
-          </button>
+      {!feed && (
+        <div
+          data-ob-overlay
+          className="flex shrink-0 items-center justify-between gap-4 px-4 pb-3 pt-safe-3"
+        >
+          {/* The tiles and the filmstrip open or select on a tap, so the full name is read here. */}
+          <TapHint content={entry.relPath}>
+            <p
+              id={titleId}
+              className="truncate text-sm font-medium text-white"
+              title={entry.relPath}
+            >
+              {entry.name}
+            </p>
+          </TapHint>
+          <div className="flex shrink-0 items-center gap-3">
+            {clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
+            {onToggleFavorite && (
+              <FavoriteStar
+                favorite={entry.favorite}
+                label={entry.name}
+                onToggle={() => onToggleFavorite(entry)}
+                className="text-white"
+              />
+            )}
+            {onFeedChange && <FeedToggle on={false} onToggle={() => onFeedChange(true)} />}
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close viewer"
+              className="touch-target text-white/70 transition-colors hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <div
         data-ob-stage
-        // With a mouse the arrows sit beside the media; on touch they lie over it.
+        // With a mouse the arrows sit beside the media; on touch they lie over it. Feed takes
+        // every touch itself (it pages on a vertical swipe) and fills the screen.
         className={cn(
-          "relative flex min-h-0 flex-1 touch-pan-y items-center justify-center",
-          !overlay.touch && "px-14",
+          "relative flex min-h-0 flex-1 items-center justify-center",
+          feed ? "touch-none" : "touch-pan-y",
+          !overlay.touch && !feed && "px-14",
         )}
       >
-        <button
-          type="button"
-          aria-label="Previous"
-          data-ob-step
-          disabled={index === 0}
-          onClick={() => step(index - 1)}
-          className={`${arrow} left-3`}
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
+        {!feed && (
+          <button
+            type="button"
+            aria-label="Previous"
+            data-ob-step
+            disabled={index === 0}
+            onClick={() => step(index - 1)}
+            className={`${arrow} left-3`}
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
         <div
           ref={panel}
           className={
-            entry.kind === "video"
+            entry.kind === "video" && !feed
               ? cn("w-full", !overlay.touch && "max-w-5xl")
               : // A definite height: a content-sized wrapper makes the photo's max-height
                 // resolve to none, so a tall photo overflowed above the title bar.
@@ -383,6 +422,7 @@ function ViewerBody({
               entry={entry}
               rootId={rootId}
               tapControls={overlay.tapControls}
+              videoClassName={feed ? FEED_VIDEO_FIT : undefined}
             />
           ) : clip ? (
             <LivePhoto
@@ -403,24 +443,42 @@ function ViewerBody({
             />
           )}
         </div>
-        <button
-          type="button"
-          aria-label="Next"
-          data-ob-step
-          disabled={index === entries.length - 1}
-          onClick={() => step(index + 1)}
-          className={`${arrow} right-3`}
-        >
-          <ChevronRight className="h-5 w-5" />
-        </button>
+        {!feed && (
+          <button
+            type="button"
+            aria-label="Next"
+            data-ob-step
+            disabled={index === entries.length - 1}
+            onClick={() => step(index + 1)}
+            className={`${arrow} right-3`}
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        )}
+        {feed && (
+          <>
+            <FeedChrome
+              entry={entry}
+              titleId={titleId}
+              folder={getFolder?.(index) ?? null}
+              live={clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
+              onToggleFavorite={onToggleFavorite}
+              onFeedChange={onFeedChange}
+              onClose={close}
+            />
+            <PausedPlayButton root={panel} />
+          </>
+        )}
       </div>
 
-      <div data-ob-overlay className="shrink-0 pb-safe-0">
-        <p className="text-center text-xs text-white/70">
-          {index + 1} of {entries.length}
-        </p>
-        <Filmstrip entries={entries} index={index} rootId={rootId} onSelect={go} />
-      </div>
+      {!feed && (
+        <div data-ob-overlay className="shrink-0 pb-safe-0">
+          <p className="text-center text-xs text-white/70">
+            {index + 1} of {entries.length}
+          </p>
+          <Filmstrip entries={entries} index={index} rootId={rootId} onSelect={go} />
+        </div>
+      )}
     </div>
   );
 }

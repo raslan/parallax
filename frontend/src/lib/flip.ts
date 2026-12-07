@@ -4,8 +4,11 @@ type FlipOptions = {
   reverse?: boolean;
 };
 
+/** The curve the viewer's open, close and step motion all ease with. */
+export const MOTION_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
+
 /** Whether the user asked the OS for less motion. */
-function prefersReducedMotion(): boolean {
+export function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
     !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
@@ -25,7 +28,7 @@ export function flipFrom(
   if (typeof el.animate !== "function") return null;
   const options: KeyframeAnimationOptions = {
     duration,
-    easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+    easing: MOTION_EASE,
     fill: "both",
   };
   if (!rect || prefersReducedMotion()) {
