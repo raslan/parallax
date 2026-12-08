@@ -16,6 +16,13 @@ from app.services.toolbox import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _private_db(fs_db, monkeypatch):
+    """Keeping the original looks the file's row up; the app's own database has no tables unless
+    an earlier test file happened to start the app."""
+    monkeypatch.setattr(tb, "SessionLocal", fs_db)
+
+
 def test_build_cmd_plain_copy_no_fixes():
     cmd = _build_toolbox_cmd(
         "/lib/movie.mp4",
