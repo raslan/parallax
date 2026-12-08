@@ -16,7 +16,7 @@ import re
 import subprocess
 import tempfile
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import partial
 
 from app.database import SessionLocal
@@ -44,31 +44,34 @@ LOUDNORM_TARGET = "I=-16:TP=-1.5:LRA=11"
 CHANNEL_OPS = ("mono", "downmix_stereo", "left_to_both", "right_to_both")
 
 # lossy source codec -> (preferred encoder, fallback encoder, fallback bitrate
-# when the source bitrate is unknown). Lossless codecs are handled separately.
+# when the source bitrate is unknown). Codecs without a bitrate are handled separately.
 _LOSSY_ENCODERS: dict[str, tuple[str, str, str]] = {
     "aac": ("libfdk_aac", "aac", "192k"),
     "mp3": ("libmp3lame", "libmp3lame", "192k"),
+    "mp2": ("mp2", "mp2", "192k"),
     "opus": ("libopus", "libopus", "128k"),
     "vorbis": ("libvorbis", "libvorbis", "160k"),
+    "wmav1": ("wmav1", "wmav1", "192k"),
+    "wmav2": ("wmav2", "wmav2", "192k"),
 }
-_LOSSLESS_ENCODERS: dict[str, str] = {
-    "flac": "flac",
-    "alac": "alac",
-}
-_DEFAULT_LOSSY = ("libfdk_aac", "aac", "192k")
+# Lossless or fixed-rate: the encoder has the codec's own name and takes no bitrate. So does
+# every `pcm_*` codec, whose name also states the sample format and byte order.
+_NO_BITRATE_CODECS = ("flac", "alac", "adpcm_ms", "adpcm_ima_wav", "adpcm_ima_qt")
 
 
-def _encoder_for_source(codec_name: str | None, bitrate_bps: int | None) -> tuple[str, str | None]:
-    """Resolve (encoder, bitrate_arg) for re-encoding a file back into its own
-    codec family. bitrate_arg is None for lossless targets."""
+def _encoder_for_source(
+    codec_name: str | None, bitrate_bps: int | None
+) -> tuple[str, str | None] | None:
+    """Resolve (encoder, bitrate_arg) for re-encoding a file back into its own codec, or None
+    when there is no encoder for it: another codec would not match the file's type."""
     codec = (codec_name or "").lower()
 
-    if codec.startswith("pcm_"):
-        return "pcm_s16le", None
-    if codec in _LOSSLESS_ENCODERS:
-        return _LOSSLESS_ENCODERS[codec], None
+    if codec.startswith("pcm_") or codec in _NO_BITRATE_CODECS:
+        return codec, None
+    if codec not in _LOSSY_ENCODERS:
+        return None
 
-    preferred, fallback, fallback_bitrate = _LOSSY_ENCODERS.get(codec, _DEFAULT_LOSSY)
+    preferred, fallback, fallback_bitrate = _LOSSY_ENCODERS[codec]
     encoder = preferred if _has_encoder(preferred) else fallback
 
     if bitrate_bps and bitrate_bps > 0:
@@ -76,6 +79,25 @@ def _encoder_for_source(codec_name: str | None, bitrate_bps: int | None) -> tupl
     else:
         bitrate_arg = fallback_bitrate
     return encoder, bitrate_arg
+
+
+def _format_args(stream: dict) -> list[str] | None:
+    """The arguments that keep the source's sample rate and bit depth through a re-encode, from
+    its ffprobe audio stream, or None when the depth cannot be written back.
+
+    Left to itself ffmpeg takes both from the last filter: loudnorm can hand on 192 kHz, and
+    makes 16-bit FLAC and ALAC come out as 24-bit."""
+    codec = stream.get("codec_name")
+    args = ["-ar", str(stream["sample_rate"])] if stream.get("sample_rate") else []
+    if codec not in ("flac", "alac"):
+        return args
+    if stream.get("sample_fmt"):
+        args += ["-sample_fmt", stream["sample_fmt"]]
+    if int(stream.get("bits_per_raw_sample") or 0) > 24:
+        if codec == "alac":  # ffmpeg's ALAC encoder stops at 24 bits
+            return None
+        args += ["-strict", "experimental"]  # what ffmpeg asks for to write 32-bit FLAC
+    return args
 
 
 def _parse_loudnorm_json(stderr_text: str) -> dict | None:
@@ -129,6 +151,7 @@ def _build_audio_toolbox_cmd(
     encoder: str,
     bitrate_arg: str | None,
     measured: dict | None,
+    format_args: Sequence[str] = (),
 ) -> list[str]:
     reencode = normalize or channel_op is not None
 
@@ -162,6 +185,7 @@ def _build_audio_toolbox_cmd(
         cmd += ["-c:a", encoder]
         if bitrate_arg:
             cmd += ["-b:a", bitrate_arg]
+        cmd += format_args
     else:
         cmd += ["-c:a", "copy"]
 
@@ -235,7 +259,6 @@ def _toolbox_fix_one(
     db = SessionLocal()
     try:
         row = db.query(AudioFile).filter(AudioFile.path == src).first()
-        codec_name = row.codec_name if row else None
         bitrate_bps = row.bitrate if row else None
         duration = float(row.duration or 0.0) if row else 0.0
     finally:
@@ -256,7 +279,19 @@ def _toolbox_fix_one(
         if duration - trim_start - trim_end <= 0:
             return False, f"The trim is longer than the file ({duration:.0f} s)"
 
-    encoder, bitrate_arg = _encoder_for_source(codec_name, bitrate_bps)
+    encoder, bitrate_arg, format_args = "copy", None, []
+    if normalize or channel_op is not None:
+        # Read from the file: the catalogue has no sample format or bit depth.
+        stream = next(iter(audio_scanner.probe_audio(src).get("streams") or []), {})
+        codec = stream.get("codec_name")
+        if not codec:
+            return False, "Could not read the file's audio format, so nothing was changed"
+        chosen = _encoder_for_source(codec, bitrate_bps)
+        format_args = _format_args(stream)
+        if chosen is None or format_args is None:
+            depth = f"{stream.get('bits_per_raw_sample')}-bit " if chosen else ""
+            return False, f"Cannot write {depth}{codec} audio, so the file was left unchanged"
+        encoder, bitrate_arg = chosen
     measured = _measure_loudnorm(src, job_id) if normalize else None
     if should_cancel(job_id):
         return False, "Cancelled"
@@ -274,6 +309,7 @@ def _toolbox_fix_one(
         encoder=encoder,
         bitrate_arg=bitrate_arg,
         measured=measured,
+        format_args=format_args,
     )
 
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="audiotoolbox_")

@@ -110,6 +110,7 @@ def probe_audio(path: str) -> dict:
                 "a:0",
                 "-show_entries",
                 "stream=codec_name,sample_rate,channels,channel_layout,bit_rate"
+                ",sample_fmt,bits_per_raw_sample"  # what a Toolbox re-encode has to keep
                 ":stream_tags=creation_time,date",
                 "-show_entries",
                 # `format_tags` returns the container's tags (`tags` inside `format=` returns none).
