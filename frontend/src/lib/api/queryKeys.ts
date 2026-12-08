@@ -33,6 +33,9 @@ export const qk = {
   audioLibraries: () => ["audio-libraries"] as const,
   audioLibraryLeftovers: (id: number) => ["audio-libraries", id, "leftovers"] as const,
   audioFiles: (libraryId: number) => ["audio-files", libraryId] as const,
+  // Under audioFiles, so invalidating a library's files refreshes this too.
+  audioAboveTarget: (libraryId: number, codec: string, kbps: number) =>
+    ["audio-files", libraryId, "above-target", codec, kbps] as const,
   audioCompressCodecs: () => ["audio-compress", "codecs"] as const,
   audioOriginals: (libraryId?: number) =>
     libraryId === undefined

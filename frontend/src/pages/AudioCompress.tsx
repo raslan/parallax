@@ -3,7 +3,7 @@ import { AudioLines, Zap, Loader2, SearchX, TrendingDown } from "lucide-react";
 import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { FileToolbar } from "@/components/FileToolbar";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, audioCompressApi, audioFilesApi, audioLibrariesApi, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { useJobPoll } from "@/hooks/useJobPoll";
@@ -22,7 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
-import { estimateAudioSize, isAlreadyAtTarget } from "@/lib/audioCompress";
+import { estimateAudioSize } from "@/lib/audioCompress";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FileListHeader, FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { PageTitle } from "@/components/PageTitle";
@@ -162,9 +163,20 @@ export function AudioCompress() {
     0,
   );
 
+  const targetKbps = useDebouncedValue(bitrate, 300);
+  const { data: aboveTarget } = useQuery({
+    queryKey: qk.audioAboveTarget(libraryId ?? -1, codec, targetKbps),
+    queryFn: () => audioCompressApi.aboveTarget(libraryId as number, codec, targetKbps),
+    enabled: libraryId != null,
+    placeholderData: keepPreviousData,
+  });
+
   // Quick selections with their totals; recomputes when the target bitrate moves,
   // not on every selection change.
   const smartSets = useMemo(() => {
+    const above = new Set(aboveTarget?.file_ids);
+    const pct = aboveTarget?.same_codec_headroom_pct;
+    const near = pct ? `within ${pct}% of it` : "close to it";
     const all = filteredFiles ?? [];
     const set = (id: string, label: string, hint: string, pick: (f: AudioFile) => boolean) => {
       const picked = all.filter(pick);
@@ -182,12 +194,12 @@ export function AudioCompress() {
       set(
         "bitrate",
         `above ${bitrate}k`,
-        `Files above the ${bitrate}k target. A ${codec} file already within 15% of it is left out: re-encoding it would only lose quality`,
-        (f) => !!f.bitrate && !isAlreadyAtTarget(f.codec_name, f.bitrate, codec, bitrate),
+        `Files above the ${bitrate}k target. A ${codec} file already ${near} is left out: re-encoding it would only lose quality`,
+        (f) => above.has(f.id),
       ),
       set("big", "over 50 MB", "Files larger than 50 MB", (f) => f.size > 50 * 1024 ** 2),
     ];
-  }, [filteredFiles, bitrate, codec]);
+  }, [filteredFiles, bitrate, codec, aboveTarget]);
   const smartOptions: SmartSelectOption[] = smartSets.map(({ ids, ...s }) => ({
     ...s,
     active: ids.length > 0 && ids.length === selected.size && ids.every((id) => selected.has(id)),

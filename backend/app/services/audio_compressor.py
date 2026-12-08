@@ -1,14 +1,10 @@
-"""Audio re-encode: codec table, size estimate, ffmpeg builder, compress job.
+"""Audio re-encode: codec table, skip rule, ffmpeg builder, compress job.
 
 Structurally this mirrors `services/compressor.py` (the video Compress page's job
 runner) minus video concerns: a `concurrent.futures.ThreadPoolExecutor` +
 `_cf.wait(pending, timeout=2.0)` poll loop, `should_cancel(job_id)` each
 iteration, incremental `job.processed_files` / `job.progress` commits, and
 `arm_cancel` / `clear_cancel` around the run.
-
-`estimate_audio_size` / `audio_savings_pct` are a plain linear model (bitrate ×
-duration + 2% container overhead); the same formulas are mirrored in TypeScript
-on the Compress page, so keep them byte-for-byte identical.
 """
 
 import concurrent.futures as _cf
@@ -21,6 +17,9 @@ import tempfile
 import threading
 from collections.abc import Callable
 from functools import partial
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
@@ -132,17 +131,6 @@ def get_available_audio_codecs() -> list[dict]:
     return codecs
 
 
-def estimate_audio_size(duration_s: float | None, bitrate_kbps: int) -> int:
-    """Estimated output size in bytes: bitrate × duration + 2% container overhead.
-
-    Returns 0 when `duration_s` is falsy or non-positive. Mirrored in TS on the
-    Compress page — keep the arithmetic identical.
-    """
-    if not duration_s or duration_s <= 0:
-        return 0
-    return int(duration_s * bitrate_kbps * 1000 / 8 * 1.02)
-
-
 # A lossy encode lands a little above the bitrate it was asked for (VBR, container
 # overhead): Opus @128k typically measures 116-140k. Without headroom, files this app
 # already compressed would be picked up and re-encoded again, losing quality for no gain.
@@ -154,9 +142,6 @@ def is_already_at_target(
 ) -> bool:
     """True when re-encoding can't help: the source is at/below the target bitrate, or is
     already the target codec within `SAME_CODEC_HEADROOM` of it. Unknown bitrate → False.
-
-    Mirrored in TS (`isAlreadyAtTarget`) for the Compress page's quick selection — keep
-    the arithmetic identical.
     """
     if not src_bitrate_bps:
         return False
@@ -166,14 +151,18 @@ def is_already_at_target(
     return src_bitrate_bps <= limit
 
 
-def audio_savings_pct(source_bytes: int, est_bytes: int) -> float:
-    """Percent smaller the estimate is vs the source, floored at 0, 1 decimal.
-
-    Returns 0.0 when `source_bytes` is falsy. Mirrored in TS — keep identical.
-    """
-    if not source_bytes:
-        return 0.0
-    return max(0.0, round((1 - est_bytes / source_bytes) * 100, 1))
+def above_target_ids(db: Session, library_id: int, codec: str, kbps: int) -> list[int]:
+    """The library's files with a known bitrate that a compress job would not skip."""
+    rows = db.execute(
+        select(AudioFile.id, AudioFile.codec_name, AudioFile.bitrate).where(
+            AudioFile.library_id == library_id
+        )
+    ).all()
+    return [
+        file_id
+        for file_id, src_codec, bitrate in rows
+        if bitrate and not is_already_at_target(src_codec, bitrate, codec, kbps)
+    ]
 
 
 def _build_audio_cmd(inp: str, out: str, encoder: str, bitrate_kbps: int) -> list[str]:
