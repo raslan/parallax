@@ -24,7 +24,14 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus
-from app.services import audio_cover, audio_scanner, audio_tags, file_props, observatory_user_data
+from app.services import (
+    audio_cover,
+    audio_scanner,
+    audio_tags,
+    file_props,
+    media_length,
+    observatory_user_data,
+)
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -304,6 +311,13 @@ def _compress_one(
             )
 
         _cleanup(err_path)
+
+        problem = media_length.cut_short(src, tmp, job_id=job_id)
+        if should_cancel(job_id):
+            problem = "Cancelled"
+        if problem:
+            _cleanup(tmp)
+            return False, problem
 
         for note in [*audio_tags.copy_custom_tags(src, tmp), *audio_cover.copy_pictures(src, tmp)]:
             if note_cb:

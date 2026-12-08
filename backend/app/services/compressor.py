@@ -14,7 +14,7 @@ from typing import NamedTuple
 from app.database import SessionLocal
 from app.models.file import File
 from app.models.job import Job, JobStatus
-from app.services import file_props
+from app.services import file_props, media_length
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -814,6 +814,13 @@ def _compress_one(
             return (False, gpu_failure_message(message) if hw else message, None, hw)
 
         _cleanup(err_path)
+
+        problem = media_length.cut_short(src, tmp, video=True, job_id=job_id)
+        if should_cancel(job_id):
+            problem = "Cancelled"
+        if problem:
+            _cleanup(tmp)
+            return False, problem, None, False
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         move_aside = partial(back_up, SessionLocal, File) if keep_original else None

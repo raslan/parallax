@@ -152,8 +152,9 @@ def _build_audio_toolbox_cmd(
     measured: dict | None,
     format_args: Sequence[str] = (),
     output_args: Sequence[str] = (),
+    force_encode: bool = False,
 ) -> list[str]:
-    reencode = normalize or channel_op is not None
+    reencode = force_encode or normalize or channel_op is not None
 
     cmd: list[str] = ["ffmpeg", "-y"]
     if trim_start > 0:
@@ -269,10 +270,12 @@ def _toolbox_fix_one(
     reencoding = normalize or channel_op is not None
 
     stream: dict = {}
-    if reencoding or to_m4a or ext.lower() in (".m4a", ".m4b"):
+    if reencoding or to_m4a or trimming or ext.lower() in (".m4a", ".m4b"):
         # Read from the file: the catalogue has no sample format or bit depth.
         stream = next(iter(audio_scanner.probe_audio(src).get("streams") or []), {})
     codec = stream.get("codec_name")
+    # A copied FLAC cut keeps the source's length in its header. Encoding it again loses nothing.
+    reencoding = reencoding or (trimming and codec == "flac")
     final = src
     if to_m4a:
         if codec != "opus" or ext.lower() not in (".opus", ".ogg", ".oga"):
@@ -320,6 +323,7 @@ def _toolbox_fix_one(
         measured=measured,
         format_args=format_args,
         output_args=audio_tags.container_args(codec, tmp),
+        force_encode=reencoding,
     )
 
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="audiotoolbox_")
@@ -360,7 +364,8 @@ def _toolbox_fix_one(
             if should_cancel(job_id):
                 _safe_remove(tmp)
                 return False, "Cancelled"
-            problem = media_length.trim_mismatch(duration, written, trim_start, trim_end)
+            what = "trimmed" if trimming else "new"
+            problem = media_length.trim_mismatch(duration, written, trim_start, trim_end, what=what)
             if problem:
                 _safe_remove(tmp)
                 return False, problem
