@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy.orm import sessionmaker
 
 import app.services.compressor as c
@@ -1076,3 +1077,109 @@ def test_build_cmd_stays_eight_bit_for_a_h264_target_or_an_eight_bit_source(monk
     assert "p010" not in cmd[cmd.index("-filter:v:0") + 1]
     cmd = _build_compress_cmd("/in.mkv", "/out.mkv", "hevc", 35, "medium", gpu=_intel_qsv())
     assert "nv12" in cmd[cmd.index("-filter:v:0") + 1]
+
+
+# --- odd-sized sources -------------------------------------------------------
+
+
+def _clip(path, size, pix_fmt="yuv420p"):
+    import subprocess
+
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=size={size}:rate=10:d=1"]
+        + ["-vf", f"format={pix_fmt}", "-c:v", "ffv1", str(path)],
+        check=True,
+    )
+    return str(path)
+
+
+def _picture(path):
+    import subprocess
+
+    return subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries"]
+        + ["stream=width,height,pix_fmt", "-of", "csv=p=0", path],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+@pytest.mark.parametrize("codec, encoder", [("h264", "libx264"), ("hevc", "libx265")])
+@pytest.mark.parametrize(
+    "size, pix_fmt, expected",
+    [
+        ("722x405", "yuv420p", "722,404,yuv420p"),
+        ("721x404", "yuv420p", "720,404,yuv420p"),
+        ("721x405", "yuv420p10le", "720,404,yuv420p10le"),
+        ("722x405", "yuv422p", "722,405,yuv422p"),  # 4:2:2 holds an odd height
+        ("721x405", "yuv444p", "721,405,yuv444p"),  # 4:4:4 holds both: nothing to drop
+    ],
+)
+def test_compress_handles_an_odd_sized_source(tmp_path, codec, encoder, size, pix_fmt, expected):
+    src = _clip(tmp_path / "in.mkv", size, pix_fmt)
+    notes = []
+
+    ok, err, final, _ = c._compress_one(
+        src,
+        codec,
+        35,
+        "fast",
+        1,
+        keep_original=False,
+        encoder=encoder,
+        note_cb=lambda level, msg: notes.append((level, msg)),
+    )
+
+    assert ok, err
+    assert _picture(final) == expected
+    assert any(level == "warning" and size in msg for level, msg in notes)
+
+
+@pytest.mark.parametrize(
+    "encoder, gpu, expected",
+    [
+        ("hevc_nvenc", _nvidia(), "crop=iw:ih:0:0"),
+        (
+            "hevc_vaapi",
+            _amd(),
+            "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,format=nv12,hwupload",
+        ),
+        (
+            "hevc_qsv",
+            _intel_qsv(),
+            "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,format=nv12,hwupload=extra_hw_frames=64",
+        ),
+    ],
+)
+def test_build_cmd_crops_an_odd_source_before_a_hevc_hardware_encoder(encoder, gpu, expected):
+    cmd = _build_compress_cmd(
+        "/in.mkv", "/out.mkv", "hevc", 28, "medium", gpu=gpu, encoder=encoder, odd_size=True
+    )
+
+    assert cmd[cmd.index("-filter:v:0") + 1] == expected
+    assert "-hwaccel_output_format" not in cmd  # the crop reads frames in system memory
+
+
+@pytest.mark.parametrize("encoder", ["h264_nvenc", "libsvtav1"])
+def test_build_cmd_leaves_an_odd_source_alone_for_an_encoder_that_writes_it(encoder):
+    args = ("/in.mkv", "/out.mkv", "h264", 23, "medium")
+
+    odd = _build_compress_cmd(*args, encoder=encoder, odd_size=True)
+
+    assert odd == _build_compress_cmd(*args, encoder=encoder)
+
+
+def test_build_cmd_needs_no_crop_when_it_already_scales():
+    cmd = _build_compress_cmd(
+        "/in.mkv",
+        "/out.mkv",
+        "h264",
+        23,
+        "medium",
+        encoder="libx264",
+        vf="scale=-2:480",
+        odd_size=True,
+    )
+
+    assert cmd[cmd.index("-filter:v:0") + 1] == "scale=-2:480"

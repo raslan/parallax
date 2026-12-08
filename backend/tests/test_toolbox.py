@@ -993,3 +993,64 @@ def test_build_cmd_vaapi_reencode_sets_a_constant_quality(monkeypatch):
     assert "-crf" not in cmd
     assert cmd[cmd.index("-rc_mode") + 1] == "CQP"
     assert cmd[cmd.index("-qp") + 1] == "12"
+
+
+@pytest.mark.parametrize("rotate_deg", [90, 180])
+def test_rotating_an_odd_sized_video_crops_it_to_even(tmp_path, rotate_deg):
+    src = str(tmp_path / "in.mp4")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=722x405:rate=10:d=1"]
+        + ["-vf", "format=yuv420p", "-c:v", "mpeg4", src],
+        check=True,
+    )
+    notes = []
+
+    ok, err, final, _ = _toolbox_fix_one(
+        src,
+        {"rotate_deg": rotate_deg},
+        1,
+        note_cb=notes.append,
+        keep_original=False,
+        force_cpu=True,
+    )
+
+    assert ok, err
+    size = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries"]
+        + ["stream=width,height", "-of", "csv=p=0", final],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert size == ("404,722" if rotate_deg == 90 else "722,404")
+    assert any("722x405" in n for n in notes)
+
+
+@pytest.mark.parametrize(
+    "encoder, vf",
+    [
+        ("hevc_nvenc", "crop=iw:ih:0:0"),
+        ("hevc_vaapi", "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,format=nv12,hwupload"),
+    ],
+)
+def test_trim_reencode_of_an_odd_source_crops_in_system_memory(encoder, vf):
+    cmd = _build_toolbox_cmd(
+        "in.mp4",
+        "out.mp4",
+        10.0,
+        3,
+        0,
+        None,
+        None,
+        False,
+        False,
+        None,
+        source_codec="hevc",
+        force_video_reencode=True,
+        gpu=GPUDevice(vendor="x", index="0", label="x", family="x"),
+        encoder=encoder,
+        odd_size=True,
+    )
+
+    assert cmd[cmd.index("-vf") + 1] == vf
+    assert "-hwaccel_output_format" not in cmd
