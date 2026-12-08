@@ -191,9 +191,23 @@ def test_only_the_last_few_files_played_are_kept(library, store, monkeypatch):
     )
 
 
+@pytest.mark.parametrize("rate", [8000, 11025, 44100])
+@pytest.mark.parametrize("mode", [["-q:a", "4"], ["-abr", "1", "-b:a", "32k"]], ids=["vbr", "abr"])
+def test_a_variable_bitrate_mp3_is_copied_into_m4a(library, rate, mode):
+    src = tone(library / "a.mp3", 3, "-ar", str(rate), "-c:a", "libmp3lame", *mode)
+    before = _snapshot(library)
+    copy = playback_copy.playback_copy(src)
+    assert copy is not None and copy.media_type == "audio/mp4"
+    info = _probe(copy.path)
+    assert "mp4" in info["format"]["format_name"]
+    assert info["streams"][0]["codec_name"] == "mp3"
+    assert _packets(copy.path) == _packets(src)
+    assert _snapshot(library) == before
+
+
 NO_LENGTH = {
-    "a.mp3": (["-c:a", "libmp3lame", "-write_xing", "0", "-f", "mp3"], "audio/mpeg", "mp3"),
-    "a.aac": (["-c:a", "aac", "-write_id3v2", "1", "-f", "adts"], "audio/mp4", "mp4"),
+    "a.mp3": ["-c:a", "libmp3lame", "-write_xing", "0", "-f", "mp3"],
+    "a.aac": ["-c:a", "aac", "-write_id3v2", "1", "-f", "adts"],
 }
 
 
@@ -204,7 +218,7 @@ def test_a_file_with_no_stated_length_is_sent_in_a_form_that_states_it(library, 
     assert abs(stated_length(src) - HEADERLESS_S) > 5
     before = _snapshot(library)
     copy = playback_copy.playback_copy(src)
-    assert copy is not None and copy.media_type == NO_LENGTH[name][1]
+    assert copy is not None and copy.media_type == "audio/mp4"
     assert stated_length(copy.path) == pytest.approx(HEADERLESS_S, abs=0.3)
     assert _probe(copy.path)["streams"][0]["codec_name"] in ("mp3", "aac")
     assert _snapshot(library) == before
@@ -212,7 +226,7 @@ def test_a_file_with_no_stated_length_is_sent_in_a_form_that_states_it(library, 
 
 @pytest.mark.parametrize("name", sorted(NO_LENGTH))
 def test_the_copy_of_a_file_with_no_length_keeps_its_tags_and_chapters(library, name):
-    codec, _, container = NO_LENGTH[name]
+    codec = NO_LENGTH[name]
     src = library / name
     meta = src.with_suffix(".txt")
     meta.write_text(TAGS + CHAPTERS)
@@ -223,7 +237,7 @@ def test_the_copy_of_a_file_with_no_length_keeps_its_tags_and_chapters(library, 
     meta.unlink()
     copy = playback_copy.playback_copy(str(src))
     info = _probe(copy.path)
-    assert container in info["format"]["format_name"]
+    assert "mp4" in info["format"]["format_name"]
     assert info["format"]["tags"]["title"] == "Talk"
     assert info["format"]["tags"]["artist"] == "Someone"
     assert [c["tags"]["title"] for c in info["chapters"]] == ["one", "two"]

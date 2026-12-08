@@ -2,9 +2,9 @@
 
 WebKit guesses the length of Ogg Opus from the size and the early bitrate, so a seek lands in the
 wrong place or restarts the track. An MP3 with no Xing header and a raw AAC stream state no length
-at all, so every browser guesses it. The same packets in a form that states the length play and
-seek correctly, so such a file is copied (never re-encoded) when it is played: Opus and AAC into
-M4A, MP3 into an MP3 with a Xing header. The user's file is only read.
+at all, so every browser guesses it. A variable bitrate MP3 states its length but only a coarse
+seek table, so a seek in a long one can miss by minutes. M4A indexes every packet, so such a file
+is copied into it (never re-encoded) when it is played. The user's file is only read.
 
 This is not a cache of anyone's library: it holds the last few files played, the least recently
 used going first, is wiped at start-up and is cleared when a library is removed.
@@ -20,6 +20,9 @@ import sys
 import threading
 from dataclasses import dataclass
 
+from mutagen import MutagenError
+from mutagen.mp3 import MP3, BitrateMode
+
 from app.config import DATA_DIR
 from app.services import audio_scanner, media_serve_common
 from app.services.thumbnail_common import evict, expire_failed, get_or_create
@@ -28,31 +31,19 @@ PLAY_DIR = os.path.join(DATA_DIR, "playback-copies")
 # The playing and the next track, for two browsers, with room for a skip back.
 KEEP_FILES = 6
 _RETRY_AFTER = 600  # a failed copy is not retried for this long
-_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.(m4a|mp3)")
+_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.m4a")
 _OGG = {".ogg", ".oga"}
 _LOOKED_AT = {".opus", *_OGG, *audio_scanner.GUESSABLE_EXTENSIONS}
 _LOCKS = [threading.Lock() for _ in range(8)]
 _SEMAPHORE = threading.Semaphore(2)
 
 
-@dataclass(frozen=True)
-class _Form:
-    extension: str
-    media_type: str
-    args: tuple[str, ...]
-
-
-# `0:s:a:0` too: Ogg keeps its tags on the stream.
-_M4A = _Form(
-    "m4a",
-    "audio/mp4",
-    (
-        "-map_metadata", "0", "-map_metadata", "0:s:a:0",
-        "-movflags", "+faststart+use_metadata_tags", "-f", "mp4",
-    ),
+# `0:s:a:0` too: Ogg keeps its tags on the stream. `-strict -1`: the MP4 writer otherwise
+# refuses MP3 below 16 kHz, common in voice recordings.
+_M4A_ARGS = (
+    "-map_metadata", "0", "-map_metadata", "0:s:a:0",
+    "-movflags", "+faststart+use_metadata_tags", "-strict", "-1", "-f", "mp4",
 )  # fmt: skip
-# ffmpeg writes the Xing header, which states the length, by default.
-_MP3 = _Form("mp3", "audio/mpeg", ("-map_metadata", "0", "-f", "mp3"))
 
 
 @dataclass
@@ -68,22 +59,29 @@ class _Unreadable(Exception):
     """The probe failed: say nothing, and ask again next time."""
 
 
+def _variable_bitrate(path: str) -> bool:
+    try:
+        return MP3(path).info.bitrate_mode in (BitrateMode.VBR, BitrateMode.ABR)
+    except (MutagenError, OSError):
+        return False
+
+
 @functools.lru_cache(maxsize=512)
-def _form_of(path: str, size: int, mtime_ns: int) -> _Form | None:
-    """The form `path` must be copied into, or None to serve it as it is. `size` and
-    `mtime_ns` make a changed file be looked at again."""
+def _needs_copy(path: str, size: int, mtime_ns: int) -> bool:
+    """`size` and `mtime_ns` make a changed file be looked at again."""
     extension = os.path.splitext(path)[1].lower()
     if extension == ".opus":
-        return _M4A
+        return True
     probed = audio_scanner.probe_audio(path)
     if not probed:
         raise _Unreadable
     if extension in _OGG:
         streams = probed.get("streams") or [{}]
-        return _M4A if streams[0].get("codec_name") == "opus" else None
-    if probed.get("length_estimated"):  # read from ffprobe, whatever the name says
-        return {"mp3": _MP3, "aac": _M4A}.get(probed.get("format", {}).get("format_name"))
-    return None
+        return streams[0].get("codec_name") == "opus"
+    container = probed.get("format", {}).get("format_name")  # whatever the name says
+    if probed.get("length_estimated"):
+        return container in ("mp3", "aac")
+    return container == "mp3" and _variable_bitrate(path)
 
 
 def playback_copy(src: str) -> PlaybackCopy | None:
@@ -93,22 +91,22 @@ def playback_copy(src: str) -> PlaybackCopy | None:
         return None
     try:
         st = os.stat(src)
-        form = _form_of(src, st.st_size, st.st_mtime_ns)
+        needed = _needs_copy(src, st.st_size, st.st_mtime_ns)
     except (OSError, _Unreadable):
         return None
-    if form is None:
+    if not needed:
         return None
     key = hashlib.sha1(
         f"{src}|{st.st_size}|{st.st_mtime_ns}".encode("utf-8", "surrogateescape")
     ).hexdigest()
-    out = os.path.join(PLAY_DIR, f"{key}.{form.extension}")
+    out = os.path.join(PLAY_DIR, f"{key}.m4a")
     failed = f"{out}.failed"
     expire_failed(failed, _RETRY_AFTER)
 
     def generate() -> bool:
         os.makedirs(PLAY_DIR, exist_ok=True)
-        tmp = os.path.join(PLAY_DIR, f"{key}.{threading.get_ident()}.tmp.{form.extension}")
-        if not media_serve_common.remux_audio(src, tmp, list(form.args)):
+        tmp = os.path.join(PLAY_DIR, f"{key}.{threading.get_ident()}.tmp.m4a")
+        if not media_serve_common.remux_audio(src, tmp, list(_M4A_ARGS)):
             return False
         os.replace(tmp, out)
         evict(PLAY_DIR, _NAME, max_files=KEEP_FILES, max_bytes=sys.maxsize)
@@ -134,7 +132,7 @@ def playback_copy(src: str) -> PlaybackCopy | None:
             if os.path.exists(path):
                 made = os.stat(path)
                 dated = os.stat_result((*made[:8], st.st_mtime, made[9]))
-                return PlaybackCopy(path, form.media_type, dated)
+                return PlaybackCopy(path, "audio/mp4", dated)
     except OSError:
         pass
     return None
@@ -146,7 +144,7 @@ def clear() -> None:
         lock.acquire()
     try:
         shutil.rmtree(PLAY_DIR, ignore_errors=True)
-        _form_of.cache_clear()
+        _needs_copy.cache_clear()
     finally:
         for lock in _LOCKS:
             lock.release()
