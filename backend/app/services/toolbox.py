@@ -564,10 +564,12 @@ def _toolbox_fix_one(
     reencode_encoder = None
     hw = False
     if needs_video_reencode:
+        # No GPU writes 10-bit H.264, so a deeper picture is encoded as a HEVC source would be.
+        like = "hevc" if ten_bit else source_codec
+        if note_cb and ten_bit and codec_for_source(source_codec) == "h264":
+            note_cb("10-bit picture: re-encoded as HEVC, which keeps 10-bit")
         reencode_encoder = (
-            software_encoder(codec_for_source(source_codec))
-            if force_cpu
-            else encoder_for_codec(source_codec)
+            software_encoder(codec_for_source(like)) if force_cpu else encoder_for_codec(like)
         )
         hw = family_for_encoder(reencode_encoder) != "software"
         if note_cb and odd_size and even_crop_filter(reencode_encoder):

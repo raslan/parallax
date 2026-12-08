@@ -1218,3 +1218,25 @@ def test_build_cmd_needs_no_crop_when_it_already_scales():
     )
 
     assert cmd[cmd.index("-filter:v:0") + 1] == "scale=-2:480"
+
+
+@pytest.mark.parametrize(
+    ("vf", "expected"),
+    [(None, "format=yuv420p"), ("scale=-2:480", "scale=-2:480,format=yuv420p")],
+)
+def test_build_cmd_converts_a_ten_bit_source_to_8_bit_for_h264_nvenc(vf, expected):
+    # NVENC has no 10-bit H.264 and fails on such frames.
+    cmd = _build_compress_cmd(
+        "/in.mkv", "/out.mkv", "h264", 23, "medium", encoder="h264_nvenc", vf=vf, ten_bit=True
+    )
+
+    assert cmd[cmd.index("-filter:v:0") + 1] == expected
+    assert "-hwaccel_output_format" not in cmd
+
+
+def test_build_cmd_keeps_a_ten_bit_source_deep_for_hevc_nvenc():
+    args = ("/in.mkv", "/out.mkv", "hevc", 23, "medium")
+
+    deep = _build_compress_cmd(*args, encoder="hevc_nvenc", ten_bit=True)
+
+    assert deep == _build_compress_cmd(*args, encoder="hevc_nvenc")
