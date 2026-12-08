@@ -23,7 +23,7 @@ from app.database import SessionLocal
 from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus
 from app.models.settings import get_setting
-from app.services import audio_cover, audio_scanner, file_props, media_length
+from app.services import audio_cover, audio_scanner, audio_tags, file_props, media_length
 from app.services.audio_compressor import _has_encoder
 from app.services.common import (
     arm_cancel,
@@ -141,7 +141,7 @@ def _build_audio_toolbox_cmd(
     if trim_end > 0:
         cmd += ["-t", str(duration - trim_start - trim_end)]
 
-    cmd += ["-map", "0:a:0", "-map_metadata", "0", "-map_metadata:s:a", "0", "-map_chapters", "0"]
+    cmd += ["-map", "0:a:0", *audio_tags.metadata_args(src, out), "-map_chapters", "0"]
 
     af: list[str] = []
     if channel_op == "left_to_both":
@@ -319,7 +319,8 @@ def _toolbox_fix_one(
                 _safe_remove(tmp)
                 return False, problem
 
-        for note in audio_cover.copy_pictures(src, tmp):
+        # Tags first: the pictures then go into the same ID3 block.
+        for note in [*audio_tags.copy_id3(src, tmp), *audio_cover.copy_pictures(src, tmp)]:
             if note_cb:
                 note_cb(note)
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps

@@ -78,7 +78,7 @@ def _attach(path: str, *images: bytes) -> None:
     """Embed `images` in `path` the way its format stores cover art: the first as the front."""
     kinds = [3, *[4] * (len(images) - 1)]
     pairs = list(zip(images, kinds, strict=True))
-    if path.endswith((".mp3", ".aac", ".wav", ".aiff")):
+    if path.endswith((".mp3", ".aac", ".wav", ".aiff", ".aif")):
         if path.endswith((".mp3", ".aac")):
             try:
                 tags, target = ID3(path), None

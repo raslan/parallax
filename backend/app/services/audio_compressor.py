@@ -25,7 +25,7 @@ from functools import partial
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus
-from app.services import audio_cover, audio_scanner, file_props
+from app.services import audio_cover, audio_scanner, audio_tags, file_props
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -178,8 +178,8 @@ def audio_savings_pct(source_bytes: int, est_bytes: int) -> float:
 
 
 def _build_audio_cmd(inp: str, out: str, encoder: str, bitrate_kbps: int) -> list[str]:
-    """ffmpeg argv for a metadata-preserving, audio-only re-encode (`audio_cover` carries the
-    cover art over afterwards)."""
+    """ffmpeg argv for a metadata-preserving (`audio_tags`), audio-only re-encode (`audio_cover`
+    carries the cover art over afterwards)."""
     return [
         "ffmpeg",
         "-y",
@@ -190,10 +190,7 @@ def _build_audio_cmd(inp: str, out: str, encoder: str, bitrate_kbps: int) -> lis
         encoder,
         "-b:a",
         f"{bitrate_kbps}k",
-        "-map_metadata",
-        "0",
-        "-map_metadata:s:a",
-        "0",
+        *audio_tags.metadata_args(inp, out),
         "-map_chapters",
         "0",
         "-progress",
