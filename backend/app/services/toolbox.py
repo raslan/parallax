@@ -533,9 +533,8 @@ def _toolbox_fix_one(
             pass
 
     # Compress's stream plan, every audio track "kept" (the audio fixes set their own codec).
-    # Data tracks stay out: ffmpeg cannot write some of them back (a timecode track in .mp4), which
-    # fails the job. MP4 subtitles are copied as they are by `_build_toolbox_cmd`, not planned.
-    skipped = {"data", "subtitle"} if out_ext in _MP4_FAMILY else {"data"}
+    # MP4 subtitles are copied as they are by `_build_toolbox_cmd`, not planned.
+    skipped = {"subtitle"} if out_ext in _MP4_FAMILY else set()
     streams = _probe_streams(src)
     cover_dir = tempfile.mkdtemp(prefix="covers_")  # removed after the encode
     unread = extract_covers(src, streams, cover_dir) if out_ext == ".mkv" else []
@@ -548,7 +547,7 @@ def _toolbox_fix_one(
             audio_input=1 if settings.get("sync_offset_ms") is not None else 0,
         )
     if note_cb:
-        lost = ["cover art and attachments left out: the file's streams could not be read"]
+        lost = ["cover art, attachments and data tracks left out: the streams could not be read"]
         for note in unread + (plan.notes if plan else lost):
             note_cb(note, "warning")
 
