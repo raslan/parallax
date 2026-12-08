@@ -27,7 +27,6 @@ import { PageTitle } from "@/components/PageTitle";
 
 type Filter = "all" | "active" | "done" | "failed";
 
-/** Draft of the URL-list editor dialog (`originalName` = the list as saved on disk). */
 type ListEditor = {
   isNew: boolean;
   originalName: string;
@@ -294,7 +293,6 @@ export function Galleries() {
     }
   };
 
-  // ── Submit ───────────────────────────────────────────────────────────────
   const doSubmit = async () => {
     setSubmitError(null);
     const baseDir =

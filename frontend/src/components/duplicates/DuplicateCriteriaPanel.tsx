@@ -48,14 +48,11 @@ type CritDef = {
   /** the `use_*` boolean flag on DuplicateCriteria */
   flag: keyof DuplicateCriteria;
   label: string;
-  /** what the active chip says when it depends on the criteria (the date being compared) */
   chipLabel?: (c: DuplicateCriteria) => string;
   category: "free" | "extraction";
-  /** short value text shown on the active chip (null = no params) */
   summary?: (c: DuplicateCriteria) => string | null;
   /** popover editor body (omit for a params-less criterion) */
   editor?: (c: DuplicateCriteria, onChange: (p: Patch) => void) => React.ReactNode;
-  /** one-liner shown in the editor + add menu */
   hint: string;
 };
 

@@ -71,7 +71,6 @@ def main() -> None:
             sys.exit(f"{ROOT} exists (use --force to rebuild)")
         shutil.rmtree(ROOT)
 
-    # Inbox: the unsorted pile. Several repeated name groups so the name chips have something to find.
     for n in range(1, 7):
         put(MP4, f"Inbox/Backyard Astronomy S01E{n:02d}.mp4")
     for n in range(1, 9):

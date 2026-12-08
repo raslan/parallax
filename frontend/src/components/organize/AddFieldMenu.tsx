@@ -19,10 +19,6 @@ function nameProblem(name: string): string | null {
   return standard ? `Use the ${fieldLabel(standard)} field.` : null;
 }
 
-/**
- * "Add field…": the standard fields the selected files can take that are not shown yet,
- * and "Other tag…" for any other tag name (only where a file can hold one).
- */
 export function AddFieldMenu({
   offered,
   canAddRaw,

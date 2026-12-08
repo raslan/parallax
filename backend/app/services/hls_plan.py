@@ -54,7 +54,6 @@ def plan_segments(
 
 
 def chunk_start(index: int, chunk: int = CHUNK_SEGMENTS) -> int:
-    """Index of the first segment of the chunk containing segment `index`."""
     return index - index % chunk
 
 

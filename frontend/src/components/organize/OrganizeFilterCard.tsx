@@ -9,11 +9,6 @@ import { organizeFields } from "@/lib/organizeSearch";
 
 type Filters = ReturnType<typeof useOrganizeFilters>;
 
-/**
- * The bordered card above the file list: the filter query builder, the "still loading"
- * note while enriched clauses wait on details, the shared-name chips, quick selection,
- * Invert and Clear.
- */
 export function OrganizeFilterCard({
   clauses,
   fieldsByKey,
@@ -40,7 +35,6 @@ export function OrganizeFilterCard({
   fileNames: string[];
   onPickName: (text: string) => void;
   smartOptions: SmartSelectOption[];
-  /** How many files the filters currently show. */
   visibleCount: number;
   hasSelection: boolean;
   onInvert: () => void;

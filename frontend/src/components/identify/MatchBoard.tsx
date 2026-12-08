@@ -170,7 +170,6 @@ function EpisodeRow({
   return (
     <div
       ref={setNodeRef}
-      // Below `sm` the file goes under its episode: beside it, no name has room.
       className={`grid grid-cols-1 items-center gap-2 border-b border-border px-3 py-3 last:border-0 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:gap-4 ${
         isOver ? "bg-primary/10" : ""
       }`}

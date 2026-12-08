@@ -65,7 +65,7 @@ export function dateField<T>(key: string, label: string, get: (row: T) => Num): 
     label,
     category: "numeric",
     valueType: "date_offset",
-    operators: ["gt", "lt"], // gt = after, lt = before
+    operators: ["gt", "lt"],
     defaultOperator: "lt",
     defaultValue: { n: 30, unit: "days" },
     test: (row, operator, value) => {
@@ -77,7 +77,6 @@ export function dateField<T>(key: string, label: string, get: (row: T) => Num): 
   };
 }
 
-/** File size in MB; the default and the quick-set presets suit each page's media. */
 export function sizeField<T>(
   get: (row: T) => number,
   { defaultValue, presets }: { defaultValue: number; presets: { label: string; value: number }[] },

@@ -103,7 +103,7 @@ MKV_NAMES: dict[str, str] = {
     "genre": "GENRE",
     "date": "DATE",
     "track": "TRACK",
-}  # "title" is the segment title, not a tag
+}
 ID3_FRAMES: dict[str, str] = {
     "title": "TIT2",
     "artist": "TPE1",
@@ -212,7 +212,6 @@ _READ_ONLY_IMAGE_EXTS = frozenset({".heic", ".heif", ".avif"})
 
 @functools.lru_cache(maxsize=1)
 def _exiftool_writable() -> frozenset[str]:
-    """Extensions (dotted, lower-case) exiftool can write, asked once per process."""
     try:
         done = subprocess.run(
             ["exiftool", "-listwf"], capture_output=True, text=True, timeout=20, check=False
@@ -393,8 +392,6 @@ _RAW_LISTERS = {
 
 
 def raw_names(path: str, family: Family) -> list[str]:
-    """Free tag names already on the file that can be edited or cleared, as the writer for
-    its family addresses them. Never raises."""
     try:
         return _RAW_LISTERS[family](path)
     except Exception:  # a tool or library failing must not hide the plan

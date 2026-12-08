@@ -256,8 +256,6 @@ def preview(body: PreviewRequest, db: Session = Depends(get_db)):
 
 
 def _final_video_resolver(body: PreviewRequest, file_ops: list[dict], folder_ops: list[dict]):
-    """(show_folder, fn) where fn maps a source video path to its final
-    post-rename, post-move location."""
     abs_folder = os.path.abspath(body.folder_path)
     show_folder = folder_ops[0]["new_path"] if folder_ops else abs_folder
     renamed = {os.path.abspath(op["old_path"]): op["new_path"] for op in file_ops}

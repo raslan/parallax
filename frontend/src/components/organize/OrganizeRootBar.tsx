@@ -9,10 +9,6 @@ import { REDACTED_FOLDER } from "@/lib/organizeRedact";
 import { cn } from "@/lib/utils";
 import type { ScanState } from "@/types/organize";
 
-/**
- * The strip across the top of Organize: the chosen root, its scan status and the
- * two root-level actions. Props-in/callbacks-out.
- */
 export function OrganizeRootBar({
   root,
   scan,
@@ -23,11 +19,9 @@ export function OrganizeRootBar({
   onRedact,
 }: {
   root: string;
-  /** Demo mode: the path and every name are hidden. */
   redact: boolean;
   onRedact: (v: boolean) => void;
   scan: ScanState | undefined;
-  /** A root save or scan start is in flight. */
   busy: boolean;
   onChangeFolder: () => void;
   onRescan: () => void;

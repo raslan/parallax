@@ -43,7 +43,7 @@ from app.services.upscale_runtime import release_sessions
 
 logger = logging.getLogger(__name__)
 
-_PROGRESS_INTERVAL = 0.5  # seconds between job-row progress writes
+_PROGRESS_INTERVAL = 0.5
 
 
 def _reflect(idx: np.ndarray, n: int) -> np.ndarray:
@@ -76,7 +76,7 @@ def upscale_array(
     """
     tile_fn = tile_fn or upscale_runtime.run_tile
     h, w = rgb.shape[:2]
-    upscale_plan.output_size(w, h, tier.scale, scale)  # validates the scale/native pair
+    upscale_plan.output_size(w, h, tier.scale, scale)
     padded = upscale_plan.TILE + 2 * upscale_plan.PAD
     out = np.empty((h * scale, w * scale, 3), dtype=np.uint8)
     crop_from = upscale_plan.PAD * scale
@@ -99,9 +99,6 @@ def upscale_array(
         out[oy : oy + ch, ox : ox + cw] = crop[:ch, :cw]
         on_tile()
     return out
-
-
-# --------------------------------------------------------------------------- job runner
 
 
 @dataclass

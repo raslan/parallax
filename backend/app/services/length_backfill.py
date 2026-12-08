@@ -38,7 +38,6 @@ def correct_stored_lengths(*, parallax: bool = True, observatory: bool = True) -
 
 
 def _true_length(path: str) -> dict | None:
-    """The probe of `path`, or None when its length could not be established."""
     meta = audio_scanner.probe_audio_metadata_guarded(path)
     return meta if meta["probe_ok"] and meta["length_checked"] else None
 

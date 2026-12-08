@@ -79,7 +79,6 @@ function ImageCard({
         </div>
       )}
 
-      {/* Filename + size overlay bottom */}
       <div className="absolute bottom-0 inset-x-0 bg-black/60 px-1.5 py-1">
         <p className="truncate text-3xs text-white leading-tight">{img.filename}</p>
         <p className="text-3xs text-white/60">{formatSize(img.size)}</p>

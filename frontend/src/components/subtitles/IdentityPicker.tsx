@@ -26,7 +26,6 @@ function parseYear(text: string): number | null {
   return n >= 1870 && n <= 2200 ? n : null;
 }
 
-/** A readable title from a subtitle-site page path (`/subtitles/the-office-us` → `the office us`). */
 function titleFromPath(path: string): string {
   const slug = path.split("/").filter(Boolean).pop() ?? "";
   return slug

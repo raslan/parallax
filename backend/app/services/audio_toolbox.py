@@ -54,8 +54,6 @@ _LOSSY_ENCODERS: dict[str, tuple[str, str, str]] = {
     "wmav1": ("wmav1", "wmav1", "192k"),
     "wmav2": ("wmav2", "wmav2", "192k"),
 }
-# Lossless or fixed-rate: the encoder has the codec's own name and takes no bitrate. So does
-# every `pcm_*` codec, whose name also states the sample format and byte order.
 _NO_BITRATE_CODECS = ("flac", "alac", "adpcm_ms", "adpcm_ima_wav", "adpcm_ima_qt")
 
 
@@ -193,9 +191,6 @@ def _build_audio_toolbox_cmd(
     return cmd
 
 
-# ---- runtime: loudnorm measure + per-file fix + job runner -------------------
-
-
 def _measure_loudnorm(path: str, job_id: int | None = None) -> dict | None:
     """First loudnorm pass — analysis only. Returns the measured dict or None. With a `job_id`
     a cancel kills the analysis at once (the caller then sees the cancel and stops)."""
@@ -249,8 +244,6 @@ def _toolbox_fix_one(
     progress_cb: Callable[[float], None] | None = None,
     note_cb: Callable[[str], None] | None = None,
 ) -> tuple[bool, str | None]:
-    """Apply the toolbox ops to one audio file in place. Returns (ok, error). `note_cb` gets a
-    line for anything the new file could not take over."""
     if should_cancel(job_id):
         return False, "Cancelled"
     if not os.path.isfile(src):

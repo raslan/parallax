@@ -26,13 +26,11 @@ interface SetupBarProps {
   mode: IdentifyMode;
   onModeChange: (m: IdentifyMode) => void;
 
-  // TMDB modes
   selected: SelectedMedia | null;
   loadingEpisodes: boolean;
   episodeCount: number;
   onOpenSearch: () => void;
 
-  // Custom mode
   showName: string;
   onShowNameChange: (v: string) => void;
   season: number;

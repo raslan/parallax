@@ -5,14 +5,12 @@ import { fileUrl } from "@/lib/observatoryMedia";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 
-/** How long a press must last before it counts as a hold. */
 export const HOLD_MS = 300;
 
 const reducedMotion = () =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The small "Live" mark on a tile. */
 export function LiveBadge({ className }: { className?: string }) {
   return (
     <span

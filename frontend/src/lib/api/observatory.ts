@@ -53,9 +53,7 @@ export class PeaksPending extends Error {
 const PEAK_BUCKETS = 1024;
 
 export const observatoryApi = {
-  /** Every Observatory folder, ordered by position. */
   roots: () => req<ObsRoot[]>("/observatory/roots"),
-  /** The removed libraries, with the favorites and folder names kept for each. */
   removedRoots: () => req<ObsRemovedRoot[]>(route("roots", { removed: true })),
   /** Add a folder as a library and scan it (refused when it overlaps one already added). */
   addRoot: (path: string) =>
@@ -63,7 +61,6 @@ export const observatoryApi = {
   /** Remove one library; `keep` holds on to its favorites and folder names. */
   removeRoot: (id: number, keep: boolean) =>
     req<void>(route(`roots/${id}`, { keep }), { method: "DELETE" }),
-  /** Remove every library the same way. */
   removeAllRoots: (keep: boolean) =>
     req<{ removed: number }>(route("roots", { keep }), { method: "DELETE" }),
   /** Bring a removed library back (its kept favorites and names return) and scan it. */
@@ -74,7 +71,6 @@ export const observatoryApi = {
   /** Set (or, with null, clear) the folder the Audio page opens in. */
   patchRoot: (id: number, body: { audioStart: string | null }) =>
     req<ObsRoot>(`/observatory/roots/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
-  /** Delete every library's cached previews and converted audio. */
   clearCache: () => req<{ removed: number }>("/observatory/cache/clear", { method: "POST" }),
   // Every method below takes the library's id (`rootId`), which becomes `?root=` or `root` in the body.
   scan: (rootId: number) =>
@@ -115,7 +111,6 @@ export const observatoryApi = {
       method: "POST",
       body: JSON.stringify({ paths, root: rootId }),
     }),
-  /** The subtitles beside a video: `SubtitleTrack`s whose urls serve WebVTT. */
   subtitleTracks: (relPath: string, rootId: number) =>
     req<ObsSubtitleTracks>(route("subtitle-tracks", { path: relPath, root: rootId })),
   /** Start the playback prep for a video. Stable, module-level. */

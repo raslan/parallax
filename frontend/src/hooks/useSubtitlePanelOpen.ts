@@ -11,11 +11,6 @@ function storage(): Storage | null {
   }
 }
 
-/**
- * Whether the Manage panel is switched on, remembered per viewer in `localStorage` (a
- * convenience only: it works the same, un-remembered, where storage is blocked). While on,
- * the panel follows a single selected video.
- */
 export function useSubtitlePanelOpen(): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(() => {
     try {

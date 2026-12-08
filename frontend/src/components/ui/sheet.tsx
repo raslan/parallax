@@ -24,7 +24,6 @@ const SheetContent = ({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   side?: "left" | "right" | "bottom";
-  /** dimmed click-catcher behind the sheet; set false for a non-modal side panel */
   overlay?: boolean;
 }) => (
   <DialogPrimitive.Portal>

@@ -21,7 +21,6 @@ export interface CreditEntry {
   url: string;
   how: CreditHow;
   note?: string;
-  /** Full licence text, for licences that ask for it to be reproduced. */
   text?: string;
   copyright?: string;
   /** Where the matching source code can be obtained, for GPL components that ship in the image. */

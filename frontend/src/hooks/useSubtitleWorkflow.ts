@@ -49,7 +49,6 @@ type Workflow =
   | { stage: "run"; earlier: RunEntry[] }
   | { stage: "machine"; files: ScanFile[]; keepExisting: boolean };
 
-/** The Titles and Matches stages: the ones that start and follow a search. */
 type StartedWorkflow = Extract<Workflow, { stage: "titles" | "matches" }>;
 
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
@@ -75,7 +74,6 @@ export function useSubtitleWorkflow({
   titles: TitleWithFiles[];
   wanted: string[];
   sources: SubtitleProvider[];
-  /** The sync engine Settings names: the run options start from it. */
   settingsEngine?: string;
 }) {
   const qc = useQueryClient();
@@ -315,8 +313,6 @@ export function useSubtitleWorkflow({
     setWf({ stage: "run", earlier: [] });
   };
 
-  // ---- Generated and translated ----
-
   const openMachine = (files: ScanFile[]) =>
     setWf({ stage: "machine", files, keepExisting: false });
   const setMachineKeep = (keepExisting: boolean) =>
@@ -373,7 +369,6 @@ export function useSubtitleWorkflow({
   return {
     wf,
     close: () => setWf(null),
-    // titles and matches
     choices: choices ?? [],
     unconfirmed,
     scope,
@@ -394,7 +389,6 @@ export function useSubtitleWorkflow({
     matches,
     matchesWanted,
     matchesUnconfirmed,
-    // run
     download,
     downloading: run.isPending,
     retry,

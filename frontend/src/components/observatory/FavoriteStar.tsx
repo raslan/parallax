@@ -14,7 +14,6 @@ export function FavoriteStar({
   className,
 }: {
   favorite: boolean;
-  /** The item's name; the button reads "Favorite <label>". */
   label: string;
   onToggle: () => void;
   reveal?: boolean;

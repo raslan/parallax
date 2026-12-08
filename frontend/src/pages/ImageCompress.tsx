@@ -362,7 +362,6 @@ export function ImageCompress() {
   const sendChoice: ImageCompressLivePhotos =
     liveReady && livePhotos.length === 0 ? "keep_clip" : liveChoice;
 
-  // ── Job ───────────────────────────────────────────────────────────────────────
   const {
     jobId,
     status: jobStatus,
@@ -659,7 +658,6 @@ export function ImageCompress() {
                             <span
                               className={cn(
                                 "text-xs shrink-0 w-16 text-right font-mono",
-                                // Under the name no header says which size is which.
                                 ratio !== null && "stacked:before:content-['→_']",
                                 ratio !== null && ratio > 1
                                   ? "text-red-400"

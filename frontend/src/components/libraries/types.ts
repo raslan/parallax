@@ -41,21 +41,18 @@ export interface LibraryKind<T extends LibraryBase> {
   emptyTitle: string;
   emptyBody: string;
 
-  // library card
   countNoun: string;
   getCount: (lib: T) => number;
   isScanned: (lib: T) => boolean;
   notScannedHint: string;
 
-  // job filtering
   jobType: string;
 
-  // delete-dialog vocabulary
-  entityLabel: string; // "library" | "image library"
-  entityPlural: string; // "libraries" | "image libraries"
-  recordNoun: string; // "file records" | "image records"
-  leftoverDir: string; // "_originals/" | "_quarantine/"
-  leftoverFoundNoun: string; // "original backups" | "quarantined images"
+  entityLabel: string;
+  entityPlural: string;
+  recordNoun: string;
+  leftoverDir: string;
+  leftoverFoundNoun: string;
   leftoverReviewRoute: string; // "/originals" | "/image-quarantined"
   leftoverButtons: {
     reviewFirst: string;
@@ -64,14 +61,12 @@ export interface LibraryKind<T extends LibraryBase> {
     deleteAllWith: string;
   };
 
-  // data
   listKey: () => readonly unknown[];
   leftoversKey: (id: number) => readonly unknown[];
   list: () => Promise<T[]>;
   leftovers: (id: number) => Promise<Leftovers>;
   remove: (id: number, deleteLeftovers: boolean) => Promise<unknown>;
 
-  // slots — the genuinely divergent pieces
   ScanControl: FC<ScanControlProps>;
   AddDialog: FC<AddDialogProps>;
 }

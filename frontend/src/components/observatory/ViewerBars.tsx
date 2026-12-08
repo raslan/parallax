@@ -6,7 +6,6 @@ import { Filmstrip } from "@/components/observatory/Filmstrip";
 import { TapHint } from "@/components/TapHint";
 import type { ObsEntry } from "@/types/observatory";
 
-/** The regular viewer's title bar: the file's name, then Live, the star, the Feed toggle and X. */
 export function ViewerTitleBar({
   entry,
   titleId,
@@ -17,7 +16,6 @@ export function ViewerTitleBar({
 }: {
   entry: ObsEntry;
   titleId: string;
-  /** The Live Photo control, when the open photo has a clip. */
   live: ReactNode;
   onToggleFavorite?: (entry: ObsEntry) => void;
   onFeedChange?: (on: boolean) => void;

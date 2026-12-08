@@ -22,13 +22,10 @@ from app.models.observatory import (
 )
 from app.services.common import now
 
-NO_ROOT = 0  # scope id used when no root exists yet: nothing is ever stored under it
+NO_ROOT = 0
 
 
 class CatalogueError(Exception):
-    """A refusal with a plain-English message; `status` is the HTTP status it maps to and
-    `code` (when set) lets a client tell two refusals with one status apart."""
-
     status = 400
     code: str | None = None
 
@@ -270,7 +267,6 @@ def delete_removed_data(db: Session, root_id: int) -> None:
 
 
 def removed_roots(db: Session) -> list[RemovedRoot]:
-    """Removed libraries, with how many favorites and folder names were kept for each."""
     out = []
     removed = db.scalars(
         select(ObsRoot).where(ObsRoot.removed_at.is_not(None)).order_by(ObsRoot.id)

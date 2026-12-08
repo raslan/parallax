@@ -29,12 +29,10 @@ Scope = Literal["app", "site"]
 
 
 def load_credits() -> dict:
-    """The whole file, unfiltered."""
     return json.loads((ASSETS_DIR / "credits.json").read_text(encoding="utf-8"))
 
 
 def credits_for(scope: Scope) -> dict:
-    """Groups and entries visible in `scope`, in file order, with empty groups dropped."""
     data = load_credits()
     entries = [dict(e) for e in data["entries"] if e["show"].get(scope)]
     for e in entries:

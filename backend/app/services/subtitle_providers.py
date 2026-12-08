@@ -28,7 +28,6 @@ class ProviderNetworkError(ProviderError):
 
 
 def request_failure(exc: requests.RequestException, message: str) -> ProviderError:
-    """`message` as a ProviderNetworkError for a connection-level failure, else a ProviderError."""
     connection_level = (
         requests.ConnectionError,
         requests.Timeout,
@@ -98,15 +97,11 @@ class Provider(Protocol):
 
     def extract(
         self, raw: bytes, *, season: int | None = None, episode: int | None = None
-    ) -> bytes | None:
-        """The one subtitle inside `raw`; for a season pack, the file of that episode."""
-        ...
+    ) -> bytes | None: ...
 
     def download(
         self, subtitle_id: str, *, season: int | None = None, episode: int | None = None
-    ) -> bytes | None:
-        """`extract(fetch(subtitle_id))`."""
-        ...
+    ) -> bytes | None: ...
 
     def close(self) -> None: ...
 

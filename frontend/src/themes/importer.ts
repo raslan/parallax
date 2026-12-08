@@ -464,7 +464,6 @@ export interface RenderInput {
   /** Attribution, e.g. "tweakcn 'Amber Minimal' (https://tweakcn.com/...)". */
   source?: string;
   vars: Record<string, string>;
-  /** Per-theme `--px-on-accent` override (see BuiltTheme.onAccent). */
   onAccent?: string;
 }
 

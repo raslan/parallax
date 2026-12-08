@@ -112,8 +112,6 @@ def generate_thumbnail(file_path: str, file_id: int, duration: float | None = No
 def grab_frame(
     file_path: str, out_path: str, duration: float | None = None, width: int = 320
 ) -> bool:
-    """ffmpeg a ``width``-px-wide (default 320) frame at 10% into the video to ``out_path``.
-    DB-id free."""
     try:
         if duration is None:
             data = probe_file(file_path)
@@ -327,7 +325,6 @@ def _int_or_none(value) -> int | None:
 
 
 def _track(s: dict, kind: str) -> dict:
-    """One audio or subtitle stream as the small dict stored in the file row."""
     tags = s.get("tags") or {}
     disp = s.get("disposition") or {}
     track = {

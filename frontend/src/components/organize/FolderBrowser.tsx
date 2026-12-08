@@ -19,7 +19,6 @@ import { REDACTED_FOLDER } from "@/lib/organizeRedact";
 import { sortFolders, type FolderSortKey } from "@/lib/organizeSort";
 import type { FolderNodeInfo, OrganizeFolder } from "@/types/organize";
 
-/** List-view column headers, in FolderCard's row order. */
 const SORT_HEADERS: { value: FolderSortKey; label: string; className: string }[] = [
   { value: "name", label: "Name", className: "flex-1 min-w-0" },
   { value: "files", label: "Files", className: "w-20 shrink-0 justify-end" },
@@ -61,17 +60,13 @@ export function FolderBrowser({
   sortKey: FolderSortKey;
   sortDir: SortDir;
   onSort: (key: FolderSortKey) => void;
-  /** Link target that opens the folder at `path`. */
   linkTo: (path: string) => To;
-  /** Delete one of the listed subfolders. */
   onDelete?: (folder: FolderNodeInfo) => void;
-  /** Rename one of the listed subfolders. */
   onRename?: (folder: FolderNodeInfo) => void;
   /** Delete the open folder itself (header action); omit at the root. */
   onDeleteOpen?: () => void;
   /** Subfolder paths playing their delete exit animation. */
   leaving?: ReadonlySet<string>;
-  /** Demo mode: show "Redacted folder" instead of real names. */
   redact?: boolean;
 }) {
   const cardWidth = folderCardWidth(cardSize);
@@ -174,7 +169,6 @@ export function FolderBrowser({
       ) : (
         // The rows and the header stack by this width (`stacked:`).
         <div className="@container/filelist overflow-hidden rounded-lg border bg-px-elevated">
-          {/* Same widths as FolderCard's list row: icon, name, files, size, action gutter. */}
           <div className="flex items-center gap-3 border-b border-border/30 bg-muted/20 px-3 py-1.5 pr-20 stacked:py-3 pointer-coarse:pr-24">
             <span className="w-4 shrink-0" />
             <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-wrap stacked:items-center stacked:gap-3 stacked:*:w-auto stacked:*:min-w-fit stacked:*:first:basis-full">

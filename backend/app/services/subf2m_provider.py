@@ -237,10 +237,6 @@ class Subf2mProvider:
     def close(self) -> None:
         self._session.close()
 
-    # ------------------------------------------------------------------
-    # HTTP helpers
-    # ------------------------------------------------------------------
-
     def _get_text(self, url: str, retry: int = 3) -> str:
         """The page text; "" when the page does not exist (404 after retries).
 
@@ -430,10 +426,6 @@ class Subf2mProvider:
                 subs.append(sub)
         return subs
 
-    # ------------------------------------------------------------------
-    # Public API
-    # ------------------------------------------------------------------
-
     def search(self, q: SearchQuery) -> list[dict]:
         """Return list of subtitle candidate dicts."""
         is_episode = q.identity.type == "tv"
@@ -529,10 +521,6 @@ class Subf2mProvider:
 
 PROVIDERS["subf2m"] = Subf2mProvider
 
-# ------------------------------------------------------------------
-# Archive extraction
-# ------------------------------------------------------------------
-
 _SUBTITLE_EXTS = {".srt", ".ass", ".ssa", ".vtt", ".sub"}
 
 
@@ -599,8 +587,6 @@ def _read_chosen(archive, season: int | None, episode: int | None) -> bytes | No
 def extract_from_archive(
     data: bytes, season: int | None = None, episode: int | None = None
 ) -> bytes | None:
-    """The subtitle inside a zip or rar download (or the download itself if it is one)."""
-    # Try zip first
     if data[:2] == b"PK":
         declared = _declared_zip_members(data)
         if declared is not None and declared > MAX_ARCHIVE_MEMBERS:

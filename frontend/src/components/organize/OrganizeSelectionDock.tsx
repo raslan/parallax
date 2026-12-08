@@ -32,7 +32,6 @@ export function OrganizeSelectionDock({
   onMoveToFolder: () => void;
   onMoveToSubfolder: () => void;
   onRename: () => void;
-  /** Show or hide the embedded-tags panel for the selection. */
   onTags: () => void;
   onDelete: () => void;
 }) {

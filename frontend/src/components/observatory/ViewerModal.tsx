@@ -62,15 +62,10 @@ export function ViewerModal(props: {
   index: number;
   onIndexChange: (index: number) => void;
   onClose: () => void;
-  /** Adds the favorite star to the header. */
   onToggleFavorite?: (entry: ObsEntry) => void;
-  /** The library the entries belong to. */
   rootId: number;
-  /** Feed: the full-screen variant that pages with a vertical swipe. */
   feed?: boolean;
-  /** Offers the Feed toggle (in both variants) and says what it switches to. */
   onFeedChange?: (on: boolean) => void;
-  /** Feed's folder line for the file at `index`: its name and what tapping it does. */
   getFolder?: (index: number) => { label: string; onOpen: () => void } | null;
 }) {
   const entry = props.entries[props.index];

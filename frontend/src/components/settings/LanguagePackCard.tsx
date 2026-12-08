@@ -10,14 +10,9 @@ import { errorDetail } from "@/lib/api/client";
 export interface PackActions {
   install: (id: string) => Promise<{ job_id: number }>;
   remove: (id: string) => Promise<void>;
-  /** Only for things the user picks one of globally (speech models): makes this one the one in use. */
   activate?: (id: string) => Promise<unknown>;
 }
 
-/**
- * One row of Settings → Subtitles → Language packs or Speech-to-text models: size, status,
- * Install / Remove, credit. `noun` is what it is called in the aria labels, `blurb` what it does.
- */
 export function LanguagePackCard({
   pack,
   onChange,

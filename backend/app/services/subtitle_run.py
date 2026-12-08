@@ -39,9 +39,6 @@ _CACHE: dict[tuple, tuple[float, list[dict]]] = {}
 _CACHE_LOCK = threading.Lock()
 
 
-# ---------------------------------------------------------------- search
-
-
 def _cache_key(provider: str, q: SearchQuery) -> tuple:
     ident = q.identity.imdb_id or (q.identity.title.strip().lower(), q.identity.year)
     return (provider, ident, q.identity.subf2m_path, tuple(q.languages), q.season, q.episode)
@@ -121,9 +118,6 @@ def search_candidates(
     else:
         candidates.sort(key=lambda c: c.get("score", 0), reverse=True)
     return {"candidates": candidates, "errors": errors}
-
-
-# ---------------------------------------------------------------- writing
 
 
 _PATH_LOCKS: dict[str, threading.Lock] = {}
@@ -269,9 +263,6 @@ def _run_item(item: dict, keep_existing: bool, sync_after: bool, engine: str) ->
             logger.warning("sync after download failed for %s: %s", path, exc)
             result["sync_error"] = str(exc)[:300]
     return result
-
-
-# ---------------------------------------------------------------- the job
 
 
 def _update_job(job_id: int, **fields) -> None:

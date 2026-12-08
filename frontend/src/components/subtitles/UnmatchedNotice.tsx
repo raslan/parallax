@@ -6,11 +6,6 @@ import type { UnmatchedSubtitle } from "@/types/subtitle";
 
 const SHOWN = 8;
 
-/**
- * Subtitle files in the folder that are named for no video (often a `Subs/` folder of
- * `2_English.srt` files). Read-only: this page cannot tell which video each belongs to,
- * and Identify can place them. Renders nothing when there are none. Props-in.
- */
 export function UnmatchedNotice({ files }: { files: UnmatchedSubtitle[] }) {
   if (files.length === 0) return null;
   return (

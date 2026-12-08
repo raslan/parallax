@@ -26,7 +26,6 @@ export function RemoveAsk({
   onCancel,
 }: {
   title: string;
-  /** The sentence naming what is removed ("Its file list, previews, ..."). */
   what: string;
   counts: KeptCounts;
   busy?: boolean;

@@ -25,9 +25,7 @@ export function ActivityBar({
   jobs: ActiveJob[];
   cancelling: ReadonlySet<number>;
   onCancel: (id: number) => void;
-  /** Opens a subtitle download's run view (its per-title progress and results). */
   onOpenRun?: (id: number) => void;
-  /** Opens a subtitle search's Matches view, as far as it has got. */
   onOpenMatches?: (id: number) => void;
 }) {
   if (jobs.length === 0) return null;

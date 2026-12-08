@@ -55,7 +55,6 @@ export function UpscalePanel({
   tier: UpscaleTierId;
   scale: UpscaleScale;
   resizeMode: UpscaleResizeMode;
-  /** Percent of the original size to resize to first (10–100). */
   prescale: number;
   forceCpu: boolean;
   gpuAvailable: boolean;

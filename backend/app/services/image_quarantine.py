@@ -20,7 +20,6 @@ logger = logging.getLogger(__name__)
 
 
 def _free_name(directory: str, filename: str, image_id: int) -> str:
-    """`filename`, or `<stem>_<id>[_<n>]<ext>` when something already sits at that name."""
     stem, ext = os.path.splitext(filename)
     candidate, n = filename, 0
     while os.path.exists(os.path.join(directory, candidate)):
@@ -30,8 +29,6 @@ def _free_name(directory: str, filename: str, image_id: int) -> str:
 
 
 class RestoreConflict(Exception):
-    """A file already sits at a destination Restore would write to; `name` is that file's name."""
-
     def __init__(self, name: str):
         super().__init__(name)
         self.name = name
@@ -149,7 +146,7 @@ def restore_from_quarantine(f: ImageFile, clip: ClipInfo | None = None) -> tuple
 
 
 class ResultChanged(RestoreConflict):
-    """The file Compress or Upscale made sits where the original must go, but was changed since."""
+    pass
 
 
 def file_sha256(path: str) -> str:

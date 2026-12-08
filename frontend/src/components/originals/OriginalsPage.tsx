@@ -319,9 +319,7 @@ function LibraryGroup({
                         i > 0 && "border-t border-border",
                       )}
                     >
-                      {/* Narrow, the sizes go under the filename. */}
                       <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
-                        {/* Filename */}
                         <div className="min-w-0 @xl:flex-1">
                           <TapHint content={entry.path}>
                             <p className="text-sm truncate" title={entry.path}>
@@ -434,7 +432,6 @@ export function OriginalsPage({ kind }: { kind: OriginalsKind }) {
 
   return (
     <div className="p-4 md:p-8 space-y-6">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <PageTitle>{kind.title}</PageTitle>

@@ -101,8 +101,8 @@ _SORT_COLUMNS = {
     "duration": File.duration,
     "video_bitrate": File.video_bitrate,
     "created_at": File.created_at,  # when the scanner first saw the file
-    "file_date": File.file_date,  # the content date (embedded, else mtime)
-    "file_mtime": File.file_mtime,  # the file's own modified time
+    "file_date": File.file_date,
+    "file_mtime": File.file_mtime,
     "extension": File.extension,
 }
 

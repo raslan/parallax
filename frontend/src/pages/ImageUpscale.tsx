@@ -73,7 +73,7 @@ export function ImageUpscale() {
   const qc = useQueryClient();
   const [libraryId, setLibraryId] = useState<number | null>(null);
   const [tier, setTier] = useState<UpscaleTierId>("fast");
-  const [scale, setScale] = useState<UpscaleScale>(4); // the default tier's native scale
+  const [scale, setScale] = useState<UpscaleScale>(4);
   const [resizeMode, setResizeMode] = useState<UpscaleResizeMode>("size");
   const [prescale, setPrescale] = useState(50);
   const [forceCpu, setForceCpu] = useState(false);

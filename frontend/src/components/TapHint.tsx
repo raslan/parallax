@@ -19,10 +19,6 @@ export function TapHint({
   children,
 }: {
   content: ReactNode;
-  /**
-   * With a mouse, show `content` in a themed tooltip (for a child with no `title` of its own),
-   * placed and sized as given.
-   */
   tooltip?: boolean | Pick<ComponentProps<typeof Tip>, "side" | "className">;
   /** One element that takes `onClick` and `ref`. */
   children: ReactElement<{ disabled?: boolean; className?: string }>;

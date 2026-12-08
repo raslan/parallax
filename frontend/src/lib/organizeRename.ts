@@ -70,7 +70,6 @@ function classify(
   });
 }
 
-/** One item renamed to a typed name (the whole name, extension included). */
 export function planSingleRename(
   item: RenameItem,
   typed: string,

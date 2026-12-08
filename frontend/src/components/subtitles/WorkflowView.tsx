@@ -38,7 +38,6 @@ export function WorkflowView({
   titleOf: (videoPath: string) => { key: string; name: string };
   queuePosition: number | null;
   cancelling: boolean;
-  /** Jobs whose Cancel is being sent (a search's, here). */
   cancellingSearch: ReadonlySet<number>;
   onCancel: (jobId: number) => void;
   onCompareRow: (row: MatchRowState) => void;

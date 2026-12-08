@@ -132,7 +132,6 @@ export function Subtitles() {
   // Manage entry selects that video; it is not a separate way of choosing one.
   const [panelOn, setPanelOn] = useSubtitlePanelOpen();
   const [renaming, setRenaming] = useState<{
-    /** null for a subtitle found beside no video. */
     video: { path: string; name: string } | null;
     file: { path: string; name: string };
   } | null>(null);

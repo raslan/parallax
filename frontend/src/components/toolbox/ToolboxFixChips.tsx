@@ -24,7 +24,6 @@ const FIX_LABEL: Record<FixKey, string> = {
 
 const FIX_ORDER: FixKey[] = ["trim", "audio", "rotate", "normalize", "faststart", "sync"];
 
-// One-line value summary shown on an active chip (null = no editable value).
 function chipSummary(key: FixKey, v: FixValues): string | null {
   switch (key) {
     case "trim":

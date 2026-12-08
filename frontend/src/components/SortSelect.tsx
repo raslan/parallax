@@ -25,7 +25,6 @@ export function SortSelect<K extends string>({
   dir,
   onSort,
 }: {
-  /** Accessible name of the key picker, e.g. "Sort files". */
   label: string;
   options: readonly { value: K; label: string }[];
   value: K;

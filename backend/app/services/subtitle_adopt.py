@@ -42,7 +42,6 @@ def _stem(name: str) -> str:
 
 
 def _episode_of(name: str) -> int | None:
-    """The episode number a subtitle's name implies, or None."""
     stem = _stem(name)
     if stem.isdigit() and len(stem) <= 4:
         return int(stem)
@@ -51,7 +50,6 @@ def _episode_of(name: str) -> int | None:
 
 
 def _marker_of(name: str) -> str | None:
-    """A label token from a subtitle's name (`sdh`, `cc`, `forced`, `commentary`)."""
     words = {w.lower() for w in re.split(r"[\s._\-()\[\]]+", _stem(name)) if w}
     for word in _MARKER_WORDS:
         if word in words:
@@ -125,12 +123,10 @@ class SubsIndex:
     """The subtitles found in `Subs`-style folders, already matched to a video."""
 
     def __init__(self, matches: list[tuple[str, dict]], unplaced: list[str]) -> None:
-        self._matches = matches  # [(sub_path, video)]
+        self._matches = matches
         self._unplaced = unplaced
 
     def ops(self, final_path) -> tuple[list[dict], list[str]]:
-        """Rename every matched subtitle to follow its video's final path.
-        Returns `(rename_ops, unplaced_paths)`."""
         ops: list[dict] = []
         taken: dict[tuple[str, str, str], set[str]] = {}
         for sub_path, video in self._matches:
@@ -168,8 +164,6 @@ class SubsIndex:
 
     @staticmethod
     def _token_for(marker: str | None, used: set[str]) -> str | None:
-        """The extra token that keeps a second subtitle of one language from
-        overwriting the first: its own label, else a numbered variant."""
         if marker is not None and marker not in used:
             return marker
         if "" not in used:
@@ -213,7 +207,6 @@ def build_subs_index(videos: list[dict], root: str) -> SubsIndex:
 
 
 def _match_one(sub_path: str, scope: list[dict]) -> dict | None:
-    """The one video `sub_path` belongs to, or None when it cannot be told."""
     stem = _stem(sub_path)
 
     # Already named for a video: "<video stem>.en.srt" beside or near it.

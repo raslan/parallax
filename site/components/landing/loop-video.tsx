@@ -5,7 +5,6 @@ import { DEFAULT_THEME } from "@/lib/themes.generated";
 import { useTheme } from "@/lib/use-theme";
 import { MOTION_EVENT } from "./motion";
 
-/** A camera position: the part of the clip to show, as fractions of its width and height. */
 export type CameraKey = {
   t: number;
   x: number;

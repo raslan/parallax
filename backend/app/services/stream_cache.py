@@ -163,9 +163,6 @@ def _clear_cache() -> None:
                 pass
 
 
-# ── ffmpeg runs ───────────────────────────────────────────────────────────────
-
-
 def _run_command(video_path: str, sid: str, first: int, rid: int):
     plan = _state["plan"]
     out = _session_dir(sid)
@@ -301,7 +298,7 @@ def _finish_run(sid: str, run: dict) -> None:
             return
         next_last = min(nxt + hls_plan.CHUNK_SEGMENTS, plan_len) - 1
         if os.path.exists(_segment_path(sid, next_last)):
-            return  # already converted earlier
+            return
         if _state["run"] is run:
             _start_run_locked(nxt // hls_plan.CHUNK_SEGMENTS)
 
@@ -438,8 +435,6 @@ def _fail(sid: str, message: str) -> None:
 
 
 def _prepare(video_path: str, sid: str) -> None:
-    """Plan the segments, convert the first chunk, and publish the playlists."""
-
     def on_progress(fraction: float) -> None:
         with _lock:
             if _state["sid"] == sid:
@@ -480,9 +475,6 @@ def _prepare(video_path: str, sid: str) -> None:
     except Exception as exc:
         logger.exception("Stream prepare failed for %s", video_path)
         _fail(sid, str(exc)[:1000])
-
-
-# ── serving ───────────────────────────────────────────────────────────────────
 
 
 def _get_segment(sid: str, index: int) -> str | None:

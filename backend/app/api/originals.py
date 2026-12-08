@@ -1,10 +1,3 @@
-"""Video Originals router — thin wrapper over `services.originals_common`.
-
-All the `_originals/` path logic lives in `originals_common`; this module is
-just the video `OriginalsKind` config plus route wiring. The audio equivalent
-is `api/audio_originals.py`.
-"""
-
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session

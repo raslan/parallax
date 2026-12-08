@@ -34,10 +34,6 @@ def _subtitle_search_dirs(video_path: str) -> list[str]:
 
 
 def find_subtitle_path(video_path: str) -> str | None:
-    """The subtitle the player should show by default, or None. A `.original` sync backup is
-    never served; a plain real subtitle wins over a labelled real one, which wins over a
-    machine-made one (generated/translated). Ties go to the video's own folder, then the
-    browser-friendliest extension, then the name."""
     stem = os.path.splitext(os.path.basename(video_path))[0]
     best: tuple | None = None
     for di, d in enumerate(_subtitle_search_dirs(video_path)):
@@ -61,8 +57,6 @@ def find_subtitle_path(video_path: str) -> str | None:
 def find_all_subtitle_tracks(
     video_path: str, dirs_cache: dict[str, list[str]] | None = None
 ) -> list[dict]:
-    """Return all subtitle files for the video with language metadata. `dirs_cache` (folder ->
-    search dirs) lets a caller covering many videos walk each distinct folder once."""
     import glob as _glob
 
     stem = os.path.splitext(os.path.basename(video_path))[0]
@@ -145,7 +139,6 @@ def subtitle_to_vtt(sub_path: str) -> str:
 
 
 def find_and_serve_vtt(video_path: str) -> str | None:
-    """Find subtitle alongside video and return as VTT string, or None if absent."""
     sub = find_subtitle_path(video_path)
     return subtitle_to_vtt(sub) if sub else None
 
@@ -153,9 +146,6 @@ def find_and_serve_vtt(video_path: str) -> str | None:
 def _tagged_files(
     video_path: str, search_dirs: list[str] | None = None
 ) -> list[tuple[str, subtitle_names.SubTag]]:
-    """Every subtitle file of this video that carries a language tag, with its parsed tag:
-    `<stem>.<lang>[.hi][.<token>].<ext>` in the video's folder or any folder below it. The stem
-    must match exactly (`stem + "."`), never as a prefix of another video's name."""
     stem = os.path.splitext(os.path.basename(video_path))[0]
     prefix = stem + "."
     found = []
@@ -188,13 +178,12 @@ def remove_machine_made(video_path: str, language: str) -> bool:
 
 
 def scan_directory(root_path: str) -> list[dict]:
-    """Walk directory and return its video files with the subtitle files beside each."""
     from guessit import guessit as _guessit
 
     from app.services.subtitle_files import list_subtitle_files
 
     results = []
-    dirs_cache: dict[str, list[str]] = {}  # one tree walk per distinct video folder
+    dirs_cache: dict[str, list[str]] = {}
     for dirpath, dirnames, filenames in os.walk(root_path):
         dirnames.sort()
         for fname in sorted(filenames):

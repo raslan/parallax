@@ -9,7 +9,6 @@ import {
   parseStretchSeconds,
 } from "@/lib/sharedAudio";
 
-/** The three shared-audio settings, as stored on both duplicate pages' criteria. */
 export interface SharedAudioSettings {
   audio_threshold: number;
   audio_similarity: number;
@@ -27,7 +26,6 @@ export function SharedAudioEditor({
   onChange,
 }: {
   settings: SharedAudioSettings;
-  /** The name of the page's button that runs the server scan ("Extract", "Find duplicates"). */
   runLabel: string;
   onChange: (patch: Partial<SharedAudioSettings>) => void;
 }) {

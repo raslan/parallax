@@ -71,7 +71,6 @@ export const subtitlesApi = {
 
   // ---- the redesigned page ----
 
-  /** Suggested title groups for the videos in a folder. */
   groups: (path: string) =>
     req<TitleGroup[]>("/subtitles/groups", { method: "POST", body: JSON.stringify({ path }) }),
 
@@ -89,11 +88,9 @@ export const subtitlesApi = {
       body: JSON.stringify({ path }),
     }),
 
-  /** Film cards from the YTS title search. */
   yts: (query: string) =>
     req<YtsTitle[]>("/subtitles/identity/yts", { method: "POST", body: JSON.stringify({ query }) }),
 
-  /** Resolve a pasted IMDB id / link or subtitle-site link; rejects (422) when unreadable. */
   parsePasted: (text: string) =>
     req<ParsedPaste>("/subtitles/identity/parse", {
       method: "POST",
@@ -110,7 +107,6 @@ export const subtitlesApi = {
     episode?: number;
   }) => req<SearchResult>("/subtitles/search", { method: "POST", body: JSON.stringify(body) }),
 
-  /** Start the subtitle search job for a folder: every row searched on the server. */
   startSearch: (body: SearchRequest) =>
     req<{ job_id: number }>("/subtitles/searches", { method: "POST", body: JSON.stringify(body) }),
 
@@ -203,14 +199,12 @@ export const subtitlesApi = {
       body: JSON.stringify({ video_paths, what }),
     }),
 
-  /** Subtitle files of the videos by language and kind (for Remove subtitles). Only reads. */
   removeCounts: (video_paths: string[]) =>
     req<RemoveCounts>("/subtitles/remove-counts", {
       method: "POST",
       body: JSON.stringify({ video_paths }),
     }),
 
-  /** Delete the chosen language and kind of subtitle files from the videos. Permanent. */
   removeByKind: (video_paths: string[], items: { language: string; kind: SubtitleKind }[]) =>
     req<{ removed: number }>("/subtitles/remove", {
       method: "POST",

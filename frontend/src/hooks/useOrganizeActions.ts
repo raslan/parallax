@@ -28,7 +28,6 @@ export function useOrganizeActions(a: {
   subfolders: FolderNodeInfo[] | undefined;
   exit: Pick<ReturnType<typeof useOrganizeExit>, "leaveFiles" | "leaveFolders" | "refreshListings">;
   replaceFolder: (path: string) => void;
-  /** A forced rescan: the backend may have removed part of the tree. */
   rescan: () => void;
   markGone: () => void;
   /** Files were moved, renamed or deleted: their staged tag edits are void. */

@@ -16,8 +16,8 @@ class ToolboxStartRequest(BaseModel):
     file_ids: list[int]
     trim_start: float = 0
     trim_end: float = 0
-    audio_channel: str | None = None  # "auto" | "left" | "right" | None
-    rotate_deg: int | None = None  # 90 | 180 | 270
+    audio_channel: str | None = None
+    rotate_deg: int | None = None
     normalize: bool = False
     faststart: bool = False
     sync_offset_ms: float | None = None

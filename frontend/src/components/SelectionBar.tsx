@@ -45,7 +45,6 @@ export function SelectionBar({
    */
   crowded?: boolean;
   count: number;
-  /** Combined size of the selection, shown beside the count when known. */
   bytes?: number;
   /**
    * What the action will do to the selection (e.g. "→ 15 GB −59%", led by `SelectionResultLead`),

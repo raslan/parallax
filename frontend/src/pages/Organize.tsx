@@ -83,7 +83,6 @@ export function Organize() {
   const [scroller, pageRef] = useScrollParent();
   // Demo mode: every folder/file name reads "Redacted …" and thumbnails stay hidden.
   const [redact, setRedact] = useState(false);
-  // One sort each for the folders and the files (Name ascending, counts/sizes descending).
   const folderSort = useSort<FolderSortKey>("files", folderSortDefaultDir);
   const fileSort = useSort<FileSortKey>("name", fileSortDefaultDir);
   const [tagColumns, setTagColumns] = useTagColumns();

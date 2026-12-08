@@ -67,7 +67,6 @@ _noted_lock = threading.Lock()
 
 
 def note_bytes(job_id: int, bytes_in: int, bytes_out: int, media_seconds: float = 0.0) -> None:
-    """Add one processed file's input/output size to the running job's tally."""
     with _noted_lock:
         tally = _noted[job_id]
         tally["in"] += max(0, int(bytes_in))
@@ -129,9 +128,6 @@ def record_finished_job(job_id: int | None) -> None:
         logger.exception("could not record stats for job %s", job_id)
     finally:
         db.close()
-
-
-# ─── Aggregation ──────────────────────────────────────────────────────────────
 
 
 def record_restore(media: str, bytes_original: int, bytes_current: int | None) -> None:
@@ -311,7 +307,6 @@ def breakdown(db: Session, by: str = "kind", days: int | None = None) -> list[di
 
 
 def clear(db: Session) -> int:
-    """Delete every stat event; returns how many were removed."""
     count = db.query(StatEvent).delete(synchronize_session=False)
     db.commit()
     return count

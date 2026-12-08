@@ -83,9 +83,6 @@ class Throttled(AuthError):
         self.retry_after = retry_after
 
 
-# ── passwords ────────────────────────────────────────────────────────────────
-
-
 def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     return hashlib.scrypt(
         password.encode(), salt=salt, n=n, r=r, p=p, maxmem=_SCRYPT_MAXMEM, dklen=32
@@ -150,9 +147,6 @@ THROTTLE = LoginThrottle()
 _PASSWORD_CHECK_LOCK = threading.Lock()
 
 
-# ── account ──────────────────────────────────────────────────────────────────
-
-
 def get_user(db: Session) -> User | None:
     return db.get(User, 1)
 
@@ -212,9 +206,6 @@ def update_account(
         db.execute(delete(AuthSession).where(AuthSession.id != session_id))
     db.commit()
     return user
-
-
-# ── sessions ─────────────────────────────────────────────────────────────────
 
 
 def _digest(token: str) -> str:

@@ -18,7 +18,6 @@ export const VIDEO_CODECS = [
   { id: "vp9", label: "VP9" },
 ];
 
-/** One-line summary of the current yt-dlp output, shown on the trigger button. */
 export function ytdlSummary(o: GalleryOptions): string {
   if (o.ytAudioOnly) return `Audio · ${o.ytCodec.toUpperCase()}`;
   const q = VIDEO_QUALITIES.find((x) => x.id === o.ytQuality)?.label ?? o.ytQuality;

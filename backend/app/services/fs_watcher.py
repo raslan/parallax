@@ -32,7 +32,7 @@ Kind = Literal["video", "image", "audio"]
 _Key = tuple[Kind, int]
 
 _observer = None
-_handles: dict[_Key, object] = {}  # (kind, library_id) -> watchdog watch handle
+_handles: dict[_Key, object] = {}
 _lock = threading.Lock()
 
 
@@ -155,7 +155,6 @@ def _folder_missing(kind: str, library) -> bool:
 
 
 def _refresh_video_file(db, f, path: str, *, is_new: bool) -> None:
-    """Re-probe one video row and commit it only if something really changed."""
     from app.services.scanner import (
         PROBED_COLUMNS,
         _now,
@@ -368,7 +367,6 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
             try:
                 f = db.query(ImageFile).filter(ImageFile.path == path).first()
                 if f:
-                    # Update existing record
                     before = (f.size, f.width, f.height, f.exif_date, f.exif_gps, f.exif_camera)
                     meta = get_image_metadata(path)
                     f.size = meta["size"]

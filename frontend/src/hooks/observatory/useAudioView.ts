@@ -36,7 +36,6 @@ export function useAudioView() {
 
   const [browse, setBrowseState] = useState<LibraryBrowse>("browse");
   const [favoritesLayout, setFavoritesLayoutState] = useState<FavoritesLayout>("folders");
-  // The folder whose favorites alone are shown (By folder layout); null lists every folder.
   const [favoritesIn, setFavoritesIn] = useState<string | null>(null);
   const setBrowse = useCallback((v: LibraryBrowse) => {
     setBrowseState(v);

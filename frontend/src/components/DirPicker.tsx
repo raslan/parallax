@@ -10,7 +10,6 @@ import { getErrorMessage } from "@/lib/api/client";
 interface DirPickerProps {
   onSelect: (path: string) => void;
   onClose: () => void;
-  /** Where to start browsing; `/media` when omitted. */
   initialPath?: string;
 }
 

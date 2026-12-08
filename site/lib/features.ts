@@ -6,10 +6,8 @@
  * Wording rule: say what it does for you, in a few plain words. How it works belongs on the page itself.
  */
 export type Feature = {
-  /** Docs path, e.g. "/docs/features/compress". */
   href: string;
   title: string;
-  /** What it does for you. One short sentence. */
   summary: string;
   /** A phrase for the landing page's "Parallax will ..." sentence. Left out for features the landing page does not name. */
   landing?: string;

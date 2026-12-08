@@ -18,7 +18,6 @@ function readStored(): ThemeId {
   return DEFAULT_THEME as ThemeId;
 }
 
-/** A small preview of a theme: its page colour with an accent dot on top. */
 function Swatch({ theme }: { theme: Theme }) {
   return (
     <span

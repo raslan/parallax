@@ -79,7 +79,6 @@ def _moment(text: str) -> datetime | None:
 
 
 def parse_date(value: object) -> float | None:
-    """Unix seconds for one raw tag value, or None when it is unparseable or junk."""
     if value is None:
         return None
     text = str(value).strip()
@@ -96,13 +95,11 @@ def parse_date(value: object) -> float | None:
 
 
 def collect(tags: Mapping[str, object] | None, names: Iterable[str]) -> list[str]:
-    """The values of the tags called any of `names`, whatever their case, as strings."""
     wanted = {n.lower() for n in names}
     return [str(v) for k, v in (tags or {}).items() if k.lower() in wanted and v is not None]
 
 
 def content_date(creation: Iterable[object], modified: Iterable[object] = ()) -> float | None:
-    """The oldest valid creation date; else the oldest valid modify date; else None."""
     for group in (creation, modified):
         stamps = [s for v in group if (s := parse_date(v)) is not None]
         if stamps:

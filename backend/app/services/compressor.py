@@ -87,7 +87,6 @@ _STALE_STATS_TAGS = (
 
 
 def _clear_stale_stats(kind: str, ordinal: int) -> list[str]:
-    """ffmpeg args that drop the statistics tags of one output stream (`kind` is `v` or `a`)."""
     return [a for tag in _STALE_STATS_TAGS for a in (f"-metadata:s:{kind}:{ordinal}", f"{tag}=")]
 
 
@@ -323,7 +322,7 @@ def _plan_streams(
     titled = 0
     mov_text = False
     has_cover = False
-    attached: list[dict] = []  # covers a Matroska output takes with `-attach`
+    attached: list[dict] = []
     attachments = 0
     timecode = any(
         s["codec_type"] == "video" and "timecode" in (s.get("tags") or {}) for s in streams
@@ -692,9 +691,8 @@ def _compress_one(
     if taken := output_name_taken(src, dst):
         return False, taken, None, False
 
-    # A changed container converts every audio track (as before), whatever the user picked.
     streams = _probe_streams(src)
-    cover_dir = tempfile.mkdtemp(prefix="covers_")  # removed after the encode
+    cover_dir = tempfile.mkdtemp(prefix="covers_")
     unread = extract_covers(src, streams, cover_dir) if out_ext in _ATTACHMENT_EXTS else []
     plan = _plan_streams(out_ext, streams, audio, force_audio=changing_container)
     if note_cb:

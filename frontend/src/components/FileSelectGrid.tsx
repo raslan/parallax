@@ -39,13 +39,9 @@ export function FileGridCard({
   badge?: ReactNode;
   /** Page-specific entries appended after Play / Copy path in the card's menu. */
   actions?: RowAction[];
-  /** Replaces the built-in `<VideoThumbnail>` inside the 4:3 well (e.g. Organize's path thumbnails). */
   thumbnail?: ReactNode;
-  /** Replaces the codec/size/duration meta row under the filename. */
   footer?: ReactNode;
-  /** When false, no preview button and no Play menu entry (files with nothing to preview). */
   playable?: boolean;
-  /** When false, no select mark and a body click does nothing. */
   selectable?: boolean;
   /** Merged onto the card root (e.g. enter/exit animation classes). */
   className?: string;
@@ -201,7 +197,6 @@ export function FileListHeader({
   );
 }
 
-/** A row's name over its folder path, for the video lists; pass it to `FileListRow` as `name`. */
 export function FileRowName({ filename, path }: { filename: string; path: string }) {
   return (
     <div role="cell" className="min-w-0 flex-1 stacked:flex-none">
@@ -240,9 +235,7 @@ export function FileListRow({
     duration?: number | null;
     size: number;
   };
-  /** For a list that is a `role="table"`. */
   role?: "row";
-  /** Replaces the filename cell (e.g. `<FileRowName>`). */
   name?: React.ReactNode;
   selected: boolean;
   onToggle: () => void;
@@ -254,7 +247,6 @@ export function FileListRow({
   selectable?: boolean;
   /** What a click on the row body does. Defaults to toggling selection. */
   clickAction?: "select" | "play";
-  /** Replaces the default codec/duration/size columns when provided. */
   columns?: React.ReactNode;
   /** Merged onto the row root — escape hatch for e.g. a bordered card row. */
   className?: string;

@@ -126,7 +126,6 @@ export function formatDurationWords(seconds: number): string {
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
-/** Share of the original size that was removed, e.g. 0.39 → "39%". */
 export function savedShare(bytesIn: number, bytesOut: number): number {
   if (bytesIn <= 0) return 0;
   return Math.max(0, Math.min(1, (bytesIn - bytesOut) / bytesIn));

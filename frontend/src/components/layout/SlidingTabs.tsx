@@ -23,7 +23,6 @@ export function SlidingTabs({
 }: {
   tabs: readonly SlidingTab[];
   activeId: string | null;
-  /** Names the `<nav>` landmark when the page has more than one. */
   label?: string;
   iconOnlyBelowLg?: boolean;
 }) {

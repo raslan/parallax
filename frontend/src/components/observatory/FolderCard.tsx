@@ -17,7 +17,6 @@ export function FolderCard({
   onOpen,
 }: {
   folder: ObsFolder;
-  /** The library the folder is in (its thumbnail is read from there). */
   rootId: number;
   /** Position in the grid: drives the short, capped enter stagger. */
   index?: number;

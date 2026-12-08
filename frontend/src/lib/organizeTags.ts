@@ -1,9 +1,3 @@
-/**
- * Organize's tag view helpers: which tag columns the list shows (remembered per viewer),
- * plain counts for a long text, and how one field reads across several selected files.
- * Pure; no interpretation of values.
- */
-
 import type { FileSortKey } from "@/lib/organizeSort";
 
 export const TAG_COLUMN_IDS = [
@@ -76,7 +70,6 @@ export function saveTagColumns(storage: Pick<Storage, "setItem">, cols: TagColum
 /** A `#` that starts a word and is followed by at least one letter, digit or underscore. */
 const HASHTAG = /(^|\s)#[\p{L}\p{N}_]+/gu;
 
-/** Plain facts about a text: how many characters (not UTF-16 units) and hashtags. */
 export function describeText(text: string): { chars: number; hashtags: number } {
   return { chars: Array.from(text).length, hashtags: text.match(HASHTAG)?.length ?? 0 };
 }

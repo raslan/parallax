@@ -22,7 +22,6 @@ export function AudioDock({
   expandRef,
 }: {
   view: PlayerView;
-  /** Called with the waveform's box, so the full-screen player can grow out of it. */
   onExpand: (waveRect: DOMRect | null) => void;
   expandRef: Ref<HTMLButtonElement>;
 }) {

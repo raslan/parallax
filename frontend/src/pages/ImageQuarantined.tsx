@@ -166,7 +166,6 @@ function LibraryGroup({
           ) : (
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           )}
-          {/* Narrow, the counts go under the library's name. */}
           <div className="flex min-w-0 flex-col gap-0.5 @xl:flex-row @xl:items-center @xl:gap-3">
             <span className="text-sm font-medium truncate">{libraryName}</span>
             <span className="text-xs text-muted-foreground shrink-0">
@@ -359,7 +358,6 @@ export function ImageQuarantined() {
         </IconButton>
       </div>
 
-      {/* Summary stats */}
       {hasEntries && (
         <StatPanel
           stats={[

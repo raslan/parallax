@@ -81,7 +81,6 @@ export default function App() {
                   <Route path="/originals" element={<Originals />} />
                   <Route path="/duplicates" element={<Duplicates />} />
                   <Route path="/cleanup" element={<Cleanup />} />
-                  {/* Tools */}
                   <Route path="/identify" element={<Identify />} />
                   <Route path="/subtitles" element={<Subtitles />} />
                   <Route path="/downloads" element={<Downloads />} />

@@ -17,7 +17,6 @@ export function groupByFolder(entries: ObsEntry[]): EntryGroup[] {
     .map(([relPath, list]) => ({ relPath, entries: list }));
 }
 
-/** The name to show for a folder: its alias, else its own name, else the last path segment. */
 export function folderLabel(relPath: string, folders: Map<string, ObsFolder>): string {
   const f = folders.get(relPath);
   if (f) return f.alias ?? f.name;

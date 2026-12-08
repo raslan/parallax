@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 const ResizablePanelGroup = Group;
 const ResizablePanel = Panel;
 
-/** Draggable divider between two panels; the grip shows on hover/focus. */
 function ResizableHandle({ className, ...props }: React.ComponentProps<typeof Separator>) {
   return (
     <Separator

@@ -23,7 +23,7 @@ MAX_FOLDERS = 300
 
 @dataclass
 class Track:
-    sub: str  # the file's path relative to the video's folder, '/' separated
+    sub: str
     lang: str
     label: str
     hearing_impaired: bool

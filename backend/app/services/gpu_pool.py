@@ -32,8 +32,8 @@ def is_hwaccel_failure(stderr_text: str) -> bool:
 @dataclass(frozen=True)
 class GPUDevice:
     vendor: str  # "nvidia" | "amd" | "intel" | "unknown"
-    index: str  # nvidia: "0", "1", ...; vaapi: "/dev/dri/renderD128" etc.
-    label: str  # GPU model name, or the bare node name if unknown
+    index: str
+    label: str
     family: str  # "nvenc" | "qsv" | "vaapi" — matches encoder.py's family strings
 
 

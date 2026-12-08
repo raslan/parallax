@@ -15,9 +15,7 @@ export function SettingsSheetTrigger({
   ...props
 }: Omit<ComponentProps<"button">, "value"> & {
   value: ReactNode;
-  /** The choices after the first, shown dot separated; falsy ones are left out. */
   details: (string | false | undefined)[];
-  /** What the bar opens, e.g. "Encoding settings". */
   action: string;
 }) {
   return (

@@ -129,7 +129,6 @@ class _Tree:
 
     root_rel: str
     direct: dict[str, dict[str, int]] = field(default_factory=dict)
-    # Everything inside each folder, at any depth: file counts per kind.
     deep: dict[str, dict[str, int]] = field(default_factory=dict)
     children: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
 
@@ -184,9 +183,6 @@ def _user_maps(db: Session, root_id: int, rel: str):
 
 
 def _folder(tree: _Tree, aliases: dict, covers: dict, autos: dict, rel: str) -> dict:
-    """The `ObsFolder`: the one cover to show and the colour of that same picture. The user's
-    pick when they made one, else the automatic cover (the newest photo or video anywhere inside)
-    with its cached colour, which is null until `observatory_cover` has filled it."""
     counts = tree.direct.get(rel, {})
     picked = covers.get(rel)
     auto = autos.get(rel)
@@ -235,7 +231,6 @@ def file_counts(db: Session) -> dict[int, int]:
 
 
 def kept_counts(db: Session) -> tuple[dict[int, int], dict[int, int]]:
-    """Favorites and folder names per library (what a removal could keep), one query each."""
     favorites = dict(
         db.execute(select(ObsFavorite.root_id, func.count()).group_by(ObsFavorite.root_id)).all()
     )
@@ -358,8 +353,6 @@ def all_files(
     sort: str,
     descending: bool | None = None,
 ) -> list[dict]:
-    """Every photo and video in one library, at any depth, sorted like `folder_view`; audio has
-    its own page. Each entry also names the folder it sits in."""
     stmt = (
         select(ObsEntry, ObsFavorite.rel_path)
         .outerjoin(ObsFavorite, _favorite_join())
@@ -390,7 +383,6 @@ def all_files(
 
 
 def folder_object(db: Session, root_id: int, rel: str) -> dict:
-    """One folder's `ObsFolder` (404 when unknown)."""
     tree = _tree(db, root_id, rel)
     if not tree.known:
         raise FolderNotFound("Folder not found")
@@ -408,15 +400,11 @@ def _fill_color(db: Session, root_id: int, folder: dict, autos: dict) -> dict:
     return folder
 
 
-# --- search -------------------------------------------------------------------------------
-
-
 def _like_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _rank(needle: str, hay: str) -> int | None:
-    """0 prefix, 1 word start, 2 substring, None no match (both already `name_key`s)."""
     if hay.startswith(needle):
         return 0
     if re.search(r"[ _\-.(\[]" + re.escape(needle), hay):
@@ -507,9 +495,6 @@ def set_favorite(db: Session, root_id: int, path: str, on: bool) -> str:
     return rel
 
 
-# --- aliases and covers -------------------------------------------------------------------
-
-
 def _need_root(root_id: int) -> None:
     """A write needs a real root: `NO_ROOT` means none exists yet and nothing may be stored."""
     if root_id == NO_ROOT:
@@ -543,9 +528,6 @@ def set_cover(db: Session, root_id: int, folder: str, path: str | None) -> dict:
         color = cover_svc.entry_color(db, root_id, cover)
     ud.set_cover(db, root_id, rel, cover, color)
     return folder_object(db, root_id, rel)
-
-
-# --- the roots ----------------------------------------------------------------------------
 
 
 def has_user_data(db: Session, root_id: int) -> bool:

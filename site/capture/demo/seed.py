@@ -26,8 +26,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[3] / "docs" / "demo"
 URL = (sys.argv[sys.argv.index("--url") + 1] if "--url" in sys.argv else "http://localhost:7898").rstrip("/")
 
-# (kind, API prefix, path inside container)
-# The video create endpoint stores the name as given (the UI always sends one), so name them here.
 LIBRARIES = [
     ("video", "/api/libraries", "/media/videos", "Videos"),
     ("image", "/api/image-libraries", "/media/images", "Images"),
@@ -351,7 +349,6 @@ def obs_warm_peaks(path: str) -> None:
 
 
 def obs_field_data() -> None:
-    """One favorite and one folder name in the second library, so removing it has something to keep."""
     status, roots = request("GET", "/api/observatory/roots")
     field = next((r for r in roots if r["path"] == "/field"), None) if status == 200 else None
     if field is None:
@@ -361,7 +358,6 @@ def obs_field_data() -> None:
 
 
 def obs_user_data() -> None:
-    """The names, covers and favorites the shots rely on; every write is an idempotent PUT."""
     obs_field_data()
     for folder, name in OBS_ALIASES.items():
         obs_put("aliases", {"folder": folder, "name": name}, f"alias {folder}")

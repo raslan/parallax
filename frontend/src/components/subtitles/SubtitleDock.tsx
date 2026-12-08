@@ -16,7 +16,6 @@ import { SETTINGS_LINK } from "@/lib/subtitleCoverage";
 
 const PICK_ONE = "Select one video to manage its subtitle files";
 
-/** An action's label: shown from `sm` up, icon only below it (the button keeps its name). */
 const Label = ({ children }: { children: string }) => (
   <span className="hidden sm:inline">{children}</span>
 );
@@ -42,9 +41,7 @@ export function SubtitleDock({
   onRemove,
   onClear,
 }: {
-  /** Selected titles or files. */
   count: number;
-  /** Videos the selection covers. */
   files: number;
   blocked: { translate: string | null; generate: string | null };
   syncing: boolean;
@@ -52,9 +49,7 @@ export function SubtitleDock({
   onTranslate: () => void;
   onGenerate: () => void;
   onSync: () => void;
-  /** Opens the Manage panel; enabled for exactly one selected video. */
   onManage?: () => void;
-  /** Opens Remove subtitles for the selected videos. */
   onRemove?: () => void;
   onClear: () => void;
 }) {

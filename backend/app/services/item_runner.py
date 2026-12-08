@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 class ItemCancelled(Exception):
-    """`work` stopped because the job was cancelled."""
+    pass
 
 
 class ItemFailed(Exception):
@@ -26,7 +26,7 @@ class ItemFailed(Exception):
 
 @dataclass
 class Outcome:
-    status: str  # "done" | "failed" | "cancelled" | "skipped" (never started)
+    status: str
     result: dict = field(default_factory=dict)
     error: str | None = None
 
@@ -39,7 +39,6 @@ class Ctx:
         self.device, self.device_index = device, device_index
 
     def progress(self, frac: float) -> None:
-        """Fraction of this file done, 0-100."""
         self._events.put(("progress", self._idx, frac))
 
     def log(self, message: str, level: str = "info") -> None:

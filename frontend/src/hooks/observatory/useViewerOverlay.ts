@@ -18,7 +18,6 @@ export function useViewerOverlay() {
   const [pressing, setPressing] = useState(false);
   const [request, setRequest] = useState<TapControls["request"]>(null);
 
-  /** Show or hide, the player's controls included. */
   const show = useCallback((next: boolean) => {
     setShown(next);
     setRequest((last) => ({ show: next, nonce: (last?.nonce ?? 0) + 1 }));
@@ -31,7 +30,6 @@ export function useViewerOverlay() {
     show,
     /** Whether the press now on screen is on an arrow. */
     setPressing,
-    /** For the video player; undefined with a mouse, which leaves it as it is. */
     tapControls: touch ? { startHidden: !shown, request, onVisibleChange: setShown } : undefined,
   };
 }

@@ -90,7 +90,7 @@ def _build_toolbox_cmd(
     copy_seek_start: float | None = None,  # actual keyframe-snapped seek point, copy-mode only
     rebase_pts: bool = False,  # matroska-family output needs pts rezeroed after a trimmed reencode
     gpu: GPUDevice | None = None,
-    encoder: str | None = None,  # resolved by the caller; falls back to the source's tier
+    encoder: str | None = None,
     copy_seek_to: float | None = None,  # copy-mode `-ss` when it must differ from trim_start
     odd_size: bool = False,  # a side of the source picture is odd
     ten_bit: bool = False,  # the source picture is deeper than 8 bits
@@ -234,7 +234,6 @@ _CHANNEL_BLOCK_RE = re.compile(r"Channel:\s*(\d+)\s*.*?RMS level dB:\s*(-?[\d.]+
 
 
 def parse_channel_rms(astats_output: str) -> dict[int, float]:
-    """Parse ffmpeg `-filter:a astats` stderr text into {channel_number: rms_db}."""
     result: dict[int, float] = {}
     for chan_str, rms_str in _CHANNEL_BLOCK_RE.findall(astats_output):
         result[int(chan_str)] = float("-inf") if rms_str == "-inf" else float(rms_str)
@@ -381,7 +380,7 @@ def _toolbox_fix_one(
     settings: dict,
     job_id: int,
     progress_cb: Callable[[float], None] | None = None,
-    note_cb: Callable[..., None] | None = None,  # (message, level="info")
+    note_cb: Callable[..., None] | None = None,
     keep_original: bool = True,
     gpu_pools: dict[str, GpuPool] | None = None,
     force_cpu: bool = False,

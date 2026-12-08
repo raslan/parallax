@@ -42,7 +42,6 @@ export function useSubtitleCompare({
   onExisting,
   searchFor,
 }: {
-  /** What to search for to list a row's whole candidate list; null when the page cannot say. */
   searchFor: (row: MatchRowState) => { identity: Identity; providers: SubtitleProvider[] } | null;
   /** What an existing subtitle's Sync, Find another and Delete do; resolves true when carried out. */
   onExisting: (
@@ -203,7 +202,6 @@ export function useSubtitleCompare({
 
   return {
     sheet,
-    /** Compare a subtitle file the video already has (Keep, Sync, Find another, Delete). */
     openExisting: (video: { path: string; name: string }, file: SubtitleFileInfo, stray = false) =>
       setOpen({ kind: "existing", video, file, stray }),
     openRow: (row: MatchRowState) => setOpen({ kind: "row", row }),
@@ -212,7 +210,6 @@ export function useSubtitleCompare({
         find.variables?.video_path === item.video_path && find.variables.language === item.language;
       if (!(find.isPending && same)) find.mutate(item);
     },
-    /** The run item whose search is in flight, else null. */
     searchingItem: find.isPending ? find.variables : null,
     verdict,
     close,

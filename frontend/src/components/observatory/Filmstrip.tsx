@@ -17,7 +17,6 @@ export function Filmstrip({
 }: {
   entries: ObsEntry[];
   index: number;
-  /** The library the entries are in (their thumbnails are read from there). */
   rootId: number;
   onSelect: (index: number) => void;
 }) {

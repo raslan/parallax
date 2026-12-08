@@ -28,7 +28,6 @@ export function SubtitleRenameDialog({
 }: {
   open: boolean;
   file: { path: string; name: string } | null;
-  /** The video the file belongs to; null for a subtitle found beside no video (nothing to warn about). */
   videoName: string | null;
   taken: ReadonlySet<string>;
   onSubmit: (newName: string) => Promise<void>;

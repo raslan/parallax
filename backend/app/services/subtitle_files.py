@@ -27,7 +27,7 @@ _WRITE_LOCK = threading.RLock()
 
 
 class SubtitleFileError(Exception):
-    """A refusal whose message is for the user. The HTTP status lives in api/subtitle_files.py."""
+    pass
 
 
 class SubtitleNotFound(SubtitleFileError):
@@ -53,9 +53,6 @@ def _require_video(video_path: str) -> None:
 def list_subtitle_files(
     video_path: str, dirs_cache: dict[str, list[str]] | None = None
 ) -> list[dict]:
-    """Every subtitle file of the video (the scan's own search dirs, exact `stem + "."`
-    match), including `original` backups. `dirs_cache` (folder -> search dirs) lets a caller
-    listing many videos walk each distinct folder once."""
     _require_video(video_path)
     if not os.path.isfile(video_path):
         raise SubtitleNotFound("That video file was not found.")
@@ -303,9 +300,6 @@ def _tidy_targets(files: list[dict], what: str) -> list[dict]:
 
 
 def tidy(video_paths: list[str], what: str) -> int:
-    """Delete one family of files across several videos; returns how many went. Each video's
-    folder is listed (one shared walk per distinct folder) before the write lock is taken; the
-    lock only covers re-checking the chosen files and deleting them."""
     if what not in TIDY_MODES:
         raise SubtitleFileError("Unknown tidy-up choice.")
     total = 0
@@ -331,17 +325,13 @@ REMOVE_KINDS = ("real", "hearing_impaired", "generated", "translated", "original
 
 
 def count_by_kind(video_paths: list[str]) -> dict[str, dict[str, int]]:
-    """How many subtitle files the videos have, `{language: {kind: count}}`, kinds as in
-    `REMOVE_KINDS` (a kind with none is left out). The count behind Remove subtitles: a labelled
-    real file counts as `real`, a `.hi` file as `hearing_impaired`, a sync backup as `original`.
-    One shared walk per distinct folder; nothing is written."""
     counts: dict[str, dict[str, int]] = {}
     dirs_cache: dict[str, list[str]] = {}
     for video in dict.fromkeys(video_paths):
         try:
             found = list_subtitle_files(video, dirs_cache)
         except SubtitleNotFound:
-            continue  # deleted since the scan: it has nothing to count, the rest still do
+            continue
         for f in found:
             by_kind = counts.setdefault(f["language"], {})
             by_kind[f["kind"]] = by_kind.get(f["kind"], 0) + 1

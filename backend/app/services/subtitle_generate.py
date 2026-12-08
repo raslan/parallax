@@ -49,10 +49,6 @@ def generate_one(
     device_index: int = 0,
     keep_existing: bool = False,
 ) -> str:
-    """Write `<stem>.en.generated.srt` next to the video (`generated-2`, ... with `keep_existing`,
-    otherwise an earlier one is overwritten) and return its path. The audio goes to a
-    temporary folder and the subtitle to a hidden temp name renamed on success, so a cancel or a
-    failure leaves nothing behind."""
     if not translate_packs.is_installed(model):
         raise subtitle_translate.TranslateError(f"The {model['name']} model is not installed.")
     work_root = SCRATCH_DIR if os.path.isdir(SCRATCH_DIR) else DATA_DIR

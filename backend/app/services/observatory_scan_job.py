@@ -79,9 +79,6 @@ async def queue_scan(job_id: int, root_id: int, path: str, refresh: bool = False
 
 
 def run_scan_job(job_id: int, root_id: int, path: str, refresh: bool = False) -> None:
-    """Job body (runs in a queue worker thread): scan, record the root's outcome, end its own
-    Job row. `path` is the folder the scan was queued for; if the root points elsewhere by the
-    time it runs, nothing is scanned (the owner chooses the folder again, which resets it)."""
     db = SessionLocal()
     obs = None
     job: Job | None = None

@@ -308,7 +308,6 @@ export function FileBrowser({
 }: {
   /** Already filtered and sorted by the page (undefined = loading). */
   files: OrganizeFile[] | undefined;
-  /** List view: which tags show as columns after the name, and the tags streamed so far. */
   tagColumns?: TagColumnId[];
   tags?: Record<string, OrganizeTagInfo | null>;
   tagsLoading?: boolean;
@@ -323,9 +322,7 @@ export function FileBrowser({
   onSort?: (key: FileSortKey) => void;
   details: DetailsMap;
   progress: { loaded: number; total: number; done: boolean };
-  /** Grid or list; owned by the page so folders and files share one toggle. */
   viewMode: ViewMode;
-  /** Shared card size (px); owned by the page. */
   cardSize: number;
   /**
    * The page scroller the grid virtualises against (null while it is being found).

@@ -1,10 +1,3 @@
-"""Audio duplicate detection is client-side grouping over an extraction-only job —
-like video's `find_duplicates`. This job measures which audio files share audio with
-which (`services/shared_audio.py`) and writes the result to `AudioFile.shared_audio`;
-size / duration / content-date criteria need no extraction (the scan already filled
-those columns). The browser (`clusterAudioDuplicates.ts`) does all the grouping.
-"""
-
 import logging
 
 from app.database import SessionLocal
@@ -25,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 
 def _funnel_criteria(criteria: dict) -> dict:
-    """The video funnel's criteria shape, with the video-only stages off."""
     return {
         "use_size": criteria.get("use_size", False),
         "use_duration": criteria.get("use_duration", False),

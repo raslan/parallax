@@ -240,8 +240,6 @@ function Breadcrumb({
   );
 }
 
-// ─── Library browser ──────────────────────────────────────────────────────────
-
 function LibraryBrowser({
   library,
   sortBy,
@@ -450,8 +448,6 @@ function FlatView({
     </div>
   );
 }
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
 
 const SORT_OPTIONS = [
   { value: "filename", label: "Name" },

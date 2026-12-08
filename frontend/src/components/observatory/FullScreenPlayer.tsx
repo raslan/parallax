@@ -30,7 +30,6 @@ export function FullScreenPlayer({
   expandRef,
 }: {
   view: PlayerView;
-  /** The dock waveform's box to grow out of, null for a plain fade. */
   fromRect: DOMRect | null;
   onClose: () => void;
   expandRef: RefObject<HTMLButtonElement | null>;

@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 export interface VirtualizedGridProps<T> {
   items: T[];
   getKey: (item: T) => string | number;
-  /** `index` is the item's position in `items`. */
   renderItem: (item: T, index: number) => React.ReactNode;
   /**
    * Grid mode only. The column count, for a grid whose columns do not follow from

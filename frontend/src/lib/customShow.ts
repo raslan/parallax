@@ -19,7 +19,6 @@ const TRAILING_MARKER = /\s*[-–|]?\s*\b(?:part|pt|episode|ep|e|#)\s*[.:#-]?\s*
 const BARE_TRAILING_NUM = /\s*[-–|]\s*(\d{1,4})\s*$/;
 const LEADING_INDEX = /^\s*(\d{1,4})\s*[-–.)_]+\s*/;
 
-/** The episode number a filename implies (leading index or trailing marker), or null. */
 export function episodeIndexOf(path: string): number | null {
   const s = stem(path);
   const trailing = s.match(TRAILING_MARKER) ?? s.match(BARE_TRAILING_NUM);

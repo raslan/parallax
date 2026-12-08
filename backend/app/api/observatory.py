@@ -217,7 +217,7 @@ def _remove_library(db: Session, main: Session, root_id: int, keep: bool) -> Non
     """Flag it removed first (committed: every route 404s from then on), then cancel its jobs,
     delete its index and last its cache files. A job still winding down cleans up after itself
     when it ends. The media files themselves are never touched."""
-    flag_removed(db, root_id)  # 404 for an unknown or already removed one
+    flag_removed(db, root_id)
     _cancel_library_jobs(main, root_id)
     purge_removed(db, root_id, keep)
     remove_library_cache(root_id)
@@ -279,7 +279,7 @@ async def restore_root_route(
     def prepare() -> tuple[ObsRootAdded, str]:
         root = restore_root(db, root_id)
         job_id = _scan_or_unrevive(db, main, root.id)
-        favorites, names = cat.kept_counts(db)  # the kept ones came back with it
+        favorites, names = cat.kept_counts(db)
         item = _root_item(root, True, 0, favorites.get(root.id, 0), names.get(root.id, 0))
         return ObsRootAdded(**item.model_dump(), job_id=job_id), root.path
 

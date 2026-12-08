@@ -28,14 +28,10 @@ export function FolderHero({
   onReset,
 }: {
   folder: ObsFolder;
-  /** The library the folder is in. */
   rootId: number;
-  /** Ancestors first; the last one is the folder itself and is not shown as a crumb. */
   breadcrumbs: ObsBreadcrumb[];
-  /** relPath of the entry shown as the cover, null when the folder has nothing to show. */
   coverPath: string | null;
   onNavigate: (relPath: string) => void;
-  /** Menu actions: a display name, the cover, and clearing both. None touches a file. */
   onRename: () => void;
   onChooseCover: () => void;
   onReset: () => void;

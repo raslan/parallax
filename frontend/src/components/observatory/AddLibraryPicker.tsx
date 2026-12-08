@@ -1,7 +1,6 @@
 import { RootPicker } from "@/components/observatory/RootPicker";
 import { useLibraryActions } from "@/hooks/observatory/useLibraryActions";
 
-/** The folder picker that adds a library (first run, "+ Add library"); closes once it is added. */
 export function AddLibraryPicker({
   open,
   onOpenChange,

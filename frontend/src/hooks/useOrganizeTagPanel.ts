@@ -19,7 +19,6 @@ export function useOrganizeTagPanel({
 }: {
   folderPath: string;
   files: OrganizeFile[];
-  /** The capped tags the list has streamed so far, by path. */
   tags: Record<string, OrganizeTagInfo | null>;
   enabled: boolean;
 }) {

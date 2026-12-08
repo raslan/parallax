@@ -24,7 +24,6 @@ export function CoverPicker({
   entries: ObsEntry[];
   /** The library the entries are in (their thumbnails are read from there). */
   rootId: number;
-  /** relPath of the cover the user picked; null while it is automatic (nothing is marked). */
   cover: string | null;
   onChoose: (relPath: string | null) => void;
 }) {

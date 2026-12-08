@@ -27,8 +27,8 @@ _MUSIC_EDGE = re.compile(rf"^([\s{re.escape(_MUSIC)}]*)(.*?)([\s{re.escape(_MUSI
 @dataclass(frozen=True)
 class Prepared:
     pre: str  # music markers before the words ("♪♪ ")
-    core: str  # what the model translates
-    post: str  # music markers after the words (" ♪♪")
+    core: str
+    post: str
 
 
 def prepare(raw: str, drop_hi: bool = False) -> Prepared:

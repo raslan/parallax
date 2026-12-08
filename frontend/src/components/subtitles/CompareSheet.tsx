@@ -80,7 +80,6 @@ type CompareSheetProps = {
   mode: "candidate" | "existing";
   candidates?: Candidate[];
   existing?: SubtitleFileInfo;
-  /** `length` is the shown candidate's length result, when its preview has loaded. */
   onVerdict: (v: CompareVerdict, candidate?: Candidate, length?: LengthResult) => void;
   onClose: () => void;
 };

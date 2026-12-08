@@ -8,12 +8,6 @@ import type { LanguageCoverage, TitleGroup } from "@/types/subtitle";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/**
- * One title of the folder (a show or a film) on the Home view: name, year, file and
- * season counts, a status pill, and a coverage bar per wanted language (real subtitles;
- * generated and translated ones are counted beside it, never as real). Clicking the name
- * opens the title's files; the checkbox selects it for the dock. Props-in/callbacks-out.
- */
 export function TitleCard({
   group,
   files,
@@ -31,7 +25,6 @@ export function TitleCard({
   wanted: string[];
   coverage: Record<string, LanguageCoverage>;
   selected: boolean;
-  /** Set aside by the user for this visit; only a label, the title still works. */
   skipped?: boolean;
   onToggleSelect: () => void;
   onOpen: () => void;

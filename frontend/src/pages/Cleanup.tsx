@@ -90,7 +90,6 @@ export function Cleanup() {
   const [error, setError] = useState<string | null>(null);
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
-  // A stacked row takes its name, path and up to three lines of values, so its slot is taller.
   const [stacked, listRef] = useStackedList();
   const [gridSize, setGridSize] = useGridSize(180);
   const {

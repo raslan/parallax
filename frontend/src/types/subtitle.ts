@@ -199,7 +199,6 @@ export interface SearchRowResult {
   saved: null | { provider: string; subtitle_id: string; file: string | null };
 }
 
-/** The options of automatic save, when a search was started with it. */
 export interface SaveOptions {
   keep_existing: boolean;
   sync_after: boolean;
@@ -292,7 +291,6 @@ export type ReleaseTokens = Record<"resolution" | "source" | "group", ReleaseTok
 
 export type TidyMode = "generated_translated" | "extra_versions" | "originals";
 
-/** An English subtitle file the user can pick to translate. */
 export interface TranslateSource {
   path: string;
   filename: string;

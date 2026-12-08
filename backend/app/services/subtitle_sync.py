@@ -265,7 +265,6 @@ def _update_job(job_id: int, **fields) -> None:
 
 
 def _log_job(job_id: int, message: str, level: str = "info") -> None:
-    """A job log line in its own short-lived session, like `_update_job`."""
     from app.database import SessionLocal
 
     db = SessionLocal()

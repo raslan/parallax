@@ -126,7 +126,6 @@ def _valid_paths(s: dict) -> bool:
 
 
 def restart_job(job: Job, new_job_id: int, paths: list[str]) -> tuple[Callable, tuple]:
-    """The runner and positional arguments that re-run `job` on the software encoder."""
     from app.services.compressor import RESOLUTION_PRESETS, AudioOptions, run_compress_job
     from app.services.splice import run_splice_job
     from app.services.toolbox import run_toolbox_job
@@ -158,10 +157,6 @@ def restart_job(job: Job, new_job_id: int, paths: list[str]) -> tuple[Callable, 
 
 
 def plan_retry(db, job_id: int) -> tuple[int, Callable, tuple]:
-    """Everything `POST /jobs/{job_id}/retry-cpu` decides, minus the enqueue.
-
-    Returns `(new_job_id, runner, args)`. Raises HTTPException for every refusal.
-    """
     old = db.get(Job, job_id)
     if old is None:
         raise HTTPException(404, "Job not found")

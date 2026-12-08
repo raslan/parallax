@@ -8,7 +8,6 @@ import { ObButton } from "./ObButton";
 import { PillSwitch } from "./PillSwitch";
 import { ViewOptionsSheet } from "./ViewOptionsSheet";
 
-/** A square icon on phone; from `md` up it also shows its name. */
 const ROW_BUTTON = cn(
   OB_CONTROL,
   "shrink-0 rounded-(--ob-radius-pill) text-xs max-md:w-9 max-md:px-0 max-md:pointer-coarse:w-11",
@@ -28,7 +27,6 @@ export function ObservatoryControls({
 }: ObsViewOptions & {
   browse: LibraryBrowse;
   onBrowse: (v: LibraryBrowse) => void;
-  /** Whether this page has the Feed button. */
   feed: boolean;
   /** Starts Feed over the page's files. */
   onFeed?: () => void;

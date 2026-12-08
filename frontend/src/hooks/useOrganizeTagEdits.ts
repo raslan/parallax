@@ -15,13 +15,11 @@ import {
 import { parentPath } from "@/lib/path";
 import type { OrganizeFile, OrganizeTagInfo, TagPlan } from "@/types/organize";
 
-/** Paths per plan request (the server allows 50). */
 const PLAN_CHUNK = 50;
 /** Full-tag reads in flight at once (one file per request). */
 const READ_CONCURRENCY = 4;
 const PLAN_STALE_MS = 60_000;
 
-/** What the hook returns: the staged edits and the actions on them, handed to the panel. */
 export type TagEdits = ReturnType<typeof useOrganizeTagEdits>;
 
 type Snapshots = Record<string, OrganizeTagInfo | null>;
@@ -65,7 +63,6 @@ export function useOrganizeTagEdits({
   onWritten,
   onGone,
 }: {
-  /** The open folder; staged edits are dropped when it changes. */
   folderPath: string;
   files: OrganizeFile[];
   redact: boolean;
@@ -123,7 +120,6 @@ export function useOrganizeTagEdits({
   });
   const plans = plansQ.data?.plans ?? NO_PLANS;
 
-  /** Full tags of `wanted`, one file per request with a few in flight; cached per folder. */
   const readFull = useCallback(
     async (wanted: string[], onProgress?: (done: number, total: number) => void) => {
       const out: Record<string, OrganizeTagInfo | null> = {};
@@ -289,7 +285,6 @@ export function useOrganizeTagEdits({
       /** Staged files whose values equal what they already have: nothing to write. */
       skippedCount: Math.max(0, Object.keys(staged).length - rows.length),
       neededBytes: needed,
-      /** Free space of the tightest folder a rewrite goes to; null when nothing is rewritten. */
       freeBytes: frees.length > 0 ? Math.min(...frees) : null,
     };
   }, [rows, reviewOpen, reviewLoading, reviewPlans, reviewFree, staged]);

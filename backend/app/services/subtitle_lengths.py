@@ -17,7 +17,6 @@ PROBE_WORKERS = 4
 # `original` sync backups are never checked.
 CHECKED_KINDS = ("real", "generated", "translated", "hearing_impaired")
 
-# A subtitle ending before 88% of the runtime is "short" (credits and recaps leave some slack).
 SHORT_TOLERANCE = 0.12
 # A subtitle ending more than 5% past the runtime is "long".
 LONG_THRESHOLD = 1.05

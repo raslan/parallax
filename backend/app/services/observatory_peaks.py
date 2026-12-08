@@ -26,11 +26,11 @@ DEFAULT_TIMEOUT = 3600.0
 
 
 class PeaksCancelled(Exception):
-    """The job was cancelled mid-decode; nothing is stored."""
+    pass
 
 
 class PeaksDecodeError(Exception):
-    """ffmpeg could not decode the file (or it holds no audio)."""
+    pass
 
 
 def _normalise(peaks: np.ndarray) -> bytes:

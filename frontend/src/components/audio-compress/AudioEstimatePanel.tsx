@@ -126,7 +126,6 @@ export function AudioEstimatePanel({
 
           <div className="space-y-4">
             <div className="divide-y divide-border/40 rounded-lg border border-border/50 bg-muted/10">
-              {/* Codec */}
               <div className="space-y-2 px-4 py-4">
                 <div>
                   <p className="text-xs font-medium text-foreground">

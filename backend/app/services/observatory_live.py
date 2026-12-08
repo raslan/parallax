@@ -90,9 +90,6 @@ def _relink(db: Session, root_id: int, clip_rel: str) -> None:
 def store(
     db: Session, root_id: int, sigs: dict[str, str], found: dict[str, str | None]
 ) -> dict[str, str | None]:
-    """Cache `found` (photo rel -> clip rel or None) against `sigs` (the signature each photo
-    was read at). A clip the catalogue has no present video row for answers None and is not
-    cached, so a later scan can pair it. Returns what each photo now answers."""
     wanted = {c for c in found.values() if c}
     present = set(
         db.scalars(

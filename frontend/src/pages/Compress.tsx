@@ -162,8 +162,6 @@ function sortFiles(
   return applySortDir(sorted, dir);
 }
 
-// ── Main page ─────────────────────────────────────────────────────────────────
-
 export function Compress() {
   const queryClient = useQueryClient();
   const [libraryId, setLibraryId] = useState<number | null>(null);
@@ -443,7 +441,6 @@ export function Compress() {
         />
       )}
 
-      {/* Header */}
       <div>
         <PageTitle>Compress</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
@@ -513,7 +510,6 @@ export function Compress() {
       {/* File list */}
       {filteredFiles && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
-          {/* Toolbar */}
           <SmartSelect options={smartOptions} />
           <FileToolbar
             count={filteredFiles.length}

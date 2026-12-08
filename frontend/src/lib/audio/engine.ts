@@ -106,7 +106,6 @@ export class AudioEngine {
     return this.prefs.repeat;
   }
 
-  /** 0..100 */
   get volume(): number {
     return this.prefs.volume;
   }
@@ -125,7 +124,6 @@ export class AudioEngine {
     this.goTo(Math.min(Math.max(0, index), this.queue.length - 1), autoplay);
   }
 
-  /** Empty the queue and stop. */
   clear(): void {
     this.queue = [];
     this.index = -1;

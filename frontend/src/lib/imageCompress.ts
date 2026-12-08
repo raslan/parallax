@@ -40,7 +40,6 @@ export function cappedSize(w: number, h: number, cap: number | null): [number, n
   return w >= h ? [scaled(w), cap] : [cap, scaled(h)];
 }
 
-/** Estimate group of an input: lowercase extension, jpg/jpeg and heic/heif merged. */
 export function formatGroup(extension: string): string {
   const ext = normalizeExtension(extension).slice(1);
   if (ext === "jpeg") return "jpg";

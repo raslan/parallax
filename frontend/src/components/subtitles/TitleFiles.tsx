@@ -101,7 +101,6 @@ export function TitleFiles({
   titles: TitleWithFiles[];
   openKey: string;
   onOpenTitle: (key: string | null) => void;
-  /** The open title's files after search and filter, in display order. */
   files: ScanFile[];
   totalFiles: number;
   wanted: string[];
@@ -110,18 +109,15 @@ export function TitleFiles({
   onSearch: (v: string) => void;
   show: AttentionFilter;
   onShow: (v: AttentionFilter) => void;
-  /** The seasons the open title has (the filter shows from two up). */
   seasons: number[];
   season: number | "all";
   onSeason: (v: number | "all") => void;
-  /** Selects every file shown now (after search and filters). */
   onSelectAll: () => void;
   onSelectNone: () => void;
   counts: Record<AttentionFilter, number>;
   selected: ReadonlySet<string>;
   onToggleSelect: (path: string) => void;
   onPlay: (file: ScanFile) => void;
-  /** Opens the Manage panel for this video's subtitle files. */
   onManage: (file: ScanFile) => void;
   viewMode: ViewMode;
   cardSize: number;
@@ -230,7 +226,6 @@ export function TitleFiles({
             >
               {open ? name(open) : ""}
             </h2>
-            {/* Below `sm`: the search takes a line, and the two filters share the next. */}
             <ToolbarSearch value={search} onChange={onSearch} className="max-sm:w-full" />
             {seasons.length > 1 && (
               <Select

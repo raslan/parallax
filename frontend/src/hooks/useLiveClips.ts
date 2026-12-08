@@ -11,7 +11,6 @@ const CHUNK = 500;
  */
 export function useLiveClips(ids: number[]): {
   clips: Record<number, LiveClip>;
-  /** Every chunk answered successfully; false while loading or after a failure. */
   ready: boolean;
   /** No chunk is still loading: each one either answered or failed. */
   settled: boolean;

@@ -21,7 +21,6 @@ const MAX_POLL_FAILURES = 6;
 
 /** What the user did on this page since: their choices, and rows searched again by hand. */
 interface Overlay {
-  /** A row searched again by hand (Find another), or a candidate picked in Compare. */
   found?: { candidates: Candidate[]; errors: { provider: string; message: string }[] };
   searching?: boolean;
   /** The search for this row failed outright (not "found nothing"). */

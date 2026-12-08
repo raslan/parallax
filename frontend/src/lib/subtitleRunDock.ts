@@ -86,7 +86,6 @@ export function runItems(rows: MatchRowState[]): RunItem[] {
   );
 }
 
-/** What a run job stores in its settings: its items, its choices and the results so far. */
 export interface ParsedRun {
   path: string | null;
   items: RunItem[];

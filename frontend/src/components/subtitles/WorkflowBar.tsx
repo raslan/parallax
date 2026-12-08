@@ -22,7 +22,6 @@ export function WorkflowBar({
   onBack,
 }: {
   stage: WorkflowStage;
-  /** Returns from the matches to the titles; omitted where that makes no sense. */
   onTitles?: () => void;
   onBack: () => void;
 }) {

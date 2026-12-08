@@ -29,7 +29,6 @@ export function MoveToFolderDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** What is being moved, e.g. "12 files (4.8 MB)". */
   summary: string;
   /** The folder the files are in; it can't be the destination. */
   currentPath: string;

@@ -133,7 +133,6 @@ function ToolsBody({
   );
 }
 
-/** The find-and-replace and add-text tools of one field, in a popover. */
 export function TagFieldTools({
   field,
   label,

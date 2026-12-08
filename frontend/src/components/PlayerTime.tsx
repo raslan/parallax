@@ -1,4 +1,3 @@
-// Reports the player's current time. Render it inside the player skin, like PlayerSeek.
 import { useEffect } from "react";
 import { usePlayer } from "@videojs/react";
 

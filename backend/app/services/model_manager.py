@@ -55,11 +55,6 @@ class _DownloadCancelled(BaseException):
     pass
 
 
-# ---------------------------------------------------------------------------
-# NudeNet
-# ---------------------------------------------------------------------------
-
-
 def download_nudenet(model_id: str, job_id: int) -> None:
     import requests
 

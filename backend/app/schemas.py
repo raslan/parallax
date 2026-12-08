@@ -13,7 +13,7 @@ class DuplicateCriteriaRequest(BaseModel):
     use_resolution: bool = False
     use_content_date: bool = False
     content_date_tolerance: float = 86400.0
-    date_basis: Literal["content", "modified"] = "content"  # which date the date match compares
+    date_basis: Literal["content", "modified"] = "content"
     use_orientation: bool = False
     use_bitrate: bool = False
     bitrate_tolerance_pct: float = 10.0
@@ -201,9 +201,6 @@ class StatsRead(BaseModel):
 
 class DeleteDuplicatesRequest(BaseModel):
     file_ids: list[int]
-
-
-# ── Image library schemas ────────────────────────────────────────────────────
 
 
 class ImageLibraryCreate(BaseModel):
@@ -401,9 +398,6 @@ class AudioFileRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
-# ── Organize schemas ────────────────────────────────────────────────────────────
-
-
 class OrganizeRoot(BaseModel):
     root: str | None = None
 
@@ -549,7 +543,6 @@ class OrganizeTagsBody(BaseModel):
 
 
 class OrganizeTagInfo(BaseModel):
-    # Canonical fields (title, description, artist, ...); only those the file has.
     fields: dict[str, str]
     # Every tag as stored, keyed by its own name.
     raw: dict[str, str]
@@ -582,7 +575,6 @@ class OrganizeTagPlan(BaseModel):
     reason: str | None
     # Canonical fields (and ``raw:<name>`` tags the file already has) that can be edited.
     fields: list[str]
-    # Free space a rewrite needs next to the file (0 in place).
     bytes_needed: int
     # A caution to show beside how it is written, e.g. that some tags may not survive.
     note: str | None

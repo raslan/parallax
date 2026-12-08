@@ -44,7 +44,7 @@ _TOOL_TIMEOUT_S = 60
 
 
 class WriteError(Exception):
-    """A write that did not happen (or was undone). The message is meant for the user."""
+    pass
 
 
 def _run_tool(cmd: list[str], *, ok_codes: tuple[int, ...] = (0,)) -> bytes:
@@ -188,7 +188,6 @@ def _check_tags_xml(xml: str, changes: dict[str, str | None]) -> None:
 
 
 def _write_global_tags(path: str, xml: str | None) -> None:
-    """Replace the file's global tags with ``xml`` (None or no tags removes them)."""
     has_tags = xml is not None and "<Simple>" in xml
     if not has_tags:
         _run_tool(["mkvpropedit", path, "--tags", "global:"], ok_codes=(0, 1))
@@ -385,8 +384,6 @@ _MUTAGEN_EDITORS = {"id3": _edit_id3, "vorbis": _edit_vorbis, "mp4": _edit_mp4}
 
 
 def edit_with_mutagen(path: str, changes: dict[str, str | None]) -> None:
-    """Edit ``path`` in place with mutagen, changing only the frames/atoms/comments named.
-    ``apply_one`` calls this on a hidden temp copy, never on the user's file."""
     family = family_of(path)
     editor = _MUTAGEN_EDITORS.get(family or "")
     if editor is None:
@@ -493,9 +490,6 @@ def _image_args(changes: dict[str, str | None]) -> list[str]:
 
 
 def edit_with_ffmpeg(src: str, dest: str, changes: dict[str, str | None]) -> None:
-    """Write ``dest`` as a stream copy of ``src`` with ``changes`` applied (an empty value
-    removes a tag). Only for the few containers nothing else writes; it keeps just what
-    ffmpeg models, which ``apply_one`` re-reads and checks. ``dest`` is a hidden temp."""
     ext = os.path.splitext(src)[1].lower()
     fields = FFMPEG_FIELDS.get(ext)
     if fields is None:

@@ -27,13 +27,9 @@ export function EntryTile({
   /** The library the file is in (its thumbnail is read from there). */
   rootId: number;
   onOpen: (entry: ObsEntry) => void;
-  /** Ring the tile for a moment: it is the file a link just took the visitor to. */
   highlighted?: boolean;
-  /** Position in the list: drives the short, capped enter stagger. */
   enterIndex?: number;
-  /** Adds the favorite star. */
   onToggleFavorite?: (entry: ObsEntry) => void;
-  /** Adds a label with the folder this entry lives in, which opens that folder. */
   folder?: { label: string; onOpen: () => void };
 }) {
   const src = entry.missing ? null : thumbnailUrl(entry.relPath, 480, rootId);

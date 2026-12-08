@@ -31,7 +31,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "../..");
 const { chromium } = createRequire(join(REPO, "package.json"))("playwright");
 
-// ---------------------------------------------------------------- args
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => {
   const i = argv.indexOf(name);

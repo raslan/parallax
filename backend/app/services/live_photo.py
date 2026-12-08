@@ -93,7 +93,7 @@ def find_clips(image_paths: Sequence[str]) -> dict[str, ClipInfo]:
     candidates: dict[str, tuple[str, list[str]]] = {}
     for folder, photos in folders.items():
         clips: dict[str, str] = {}
-        ambiguous: set[str] = set()  # stems with two clips (names differing only by case)
+        ambiguous: set[str] = set()
         siblings: dict[str, list[str]] = {}
         try:
             with os.scandir(folder or ".") as entries:

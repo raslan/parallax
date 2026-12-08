@@ -2,7 +2,6 @@ import { ChevronRight, Folder } from "lucide-react";
 import { countParts } from "@/lib/observatoryCounts";
 import type { ObsFolder } from "@/types/observatory";
 
-/** A subfolder in the Audio list: its name and what is directly inside. */
 export function AudioFolderRow({
   folder,
   onOpen,
@@ -10,7 +9,6 @@ export function AudioFolderRow({
 }: {
   folder: ObsFolder;
   onOpen: (relPath: string) => void;
-  /** Replaces the counts, e.g. "3 favorites". */
   detail?: string;
 }) {
   const parts = countParts(folder.counts, { media: false, audio: "file" });

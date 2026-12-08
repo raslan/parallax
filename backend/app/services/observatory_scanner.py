@@ -46,7 +46,7 @@ class EntryRecord:
     rel_path: str
     folder: str
     name: str
-    kind: str  # "video" | "image" | "audio"
+    kind: str
     size: int
     mtime: float
     width: int | None = None
@@ -69,7 +69,7 @@ class ScanResult:
     updated: int = 0
     removed: int = 0
     favorites_removed: int = 0  # stars of files that no longer exist
-    names_removed: int = 0  # folder names and covers of folders that no longer exist
+    names_removed: int = 0
     status: Literal["ok", "unavailable"] = "ok"
     # Files left out: a name that cannot be a key (backslash, control character) or a second
     # file whose NFC key an earlier file already took.
@@ -106,7 +106,7 @@ def _walk(root: str, should_cancel: Callable[[], bool]) -> _Walk:
     if not root or not os.path.isdir(root):
         walk.root_ok = False
         return walk
-    stack = [""]  # raw (on-disk) relative folder paths
+    stack = [""]
     taken: set[str] = set()
     while stack:
         if should_cancel():
@@ -225,7 +225,6 @@ def _record(item: _Item) -> EntryRecord:
 
 
 def iter_entries(root: str) -> Iterator[EntryRecord]:
-    """Every visible media file under `root` as a probed record (no database involved)."""
     for item in _walk(root, lambda: False).items:
         yield _record(item)
 

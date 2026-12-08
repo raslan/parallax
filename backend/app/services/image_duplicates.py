@@ -3,11 +3,6 @@ def hamming_distance(a: int, b: int) -> int:
 
 
 def cluster_by_phash(images: list[dict], threshold: int = 10) -> list[list[int]]:
-    """
-    Group image dicts (must have 'id' and 'phash' keys) into duplicate clusters.
-    Only images with a non-None phash are considered.
-    Returns list of clusters; singletons (no duplicates) are excluded.
-    """
     valid = [img for img in images if img["phash"] is not None]
     n = len(valid)
     parent = list(range(n))

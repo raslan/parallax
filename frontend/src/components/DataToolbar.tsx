@@ -1,7 +1,6 @@
 import { LayoutGrid, List, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Filename search box used in the file-page toolbars. */
 export function ToolbarSearch({
   value,
   onChange,
@@ -11,7 +10,6 @@ export function ToolbarSearch({
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
-  /** Sizes the box in its toolbar. */
   className?: string;
 }) {
   return (
@@ -31,7 +29,6 @@ export function ToolbarSearch({
 
 export type ViewMode = "grid" | "list";
 
-/** Grid/list switch, identical across every file page. */
 export function ViewToggle({
   value,
   onChange,

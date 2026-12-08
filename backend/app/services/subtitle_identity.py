@@ -24,7 +24,6 @@ MAX_TMDB_LOOKUPS = 25
 
 
 def parse_pasted(text: str) -> dict:
-    """An IMDB id, an IMDB / yts-subs link, or a subf2m page link."""
     s = (text or "").strip()
     if _IMDB_ID_RE.match(s):
         return {"imdb_id": s}
@@ -74,7 +73,6 @@ def _guess(name: str) -> dict:
 
 
 def _identify_file(root: str, path: str, folder_cache: dict[str, dict]) -> dict:
-    """Title/year/type of one video: its own name, else the nearest folder that reads as a title."""
     info = _guess(os.path.basename(path))
     if not info["title"]:
         root_real = os.path.normpath(root)

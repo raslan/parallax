@@ -58,7 +58,6 @@ def _vint(f, keep_marker: bool) -> tuple[int, bool]:
 
 
 def _header(f, offset: int) -> tuple[int, int, int | None]:
-    """(element id, data start, data size or None if unknown) of the element at `offset`."""
     f.seek(offset)
     eid, _ = _vint(f, True)
     size, unknown = _vint(f, False)
@@ -224,7 +223,6 @@ def _probe_duration(path: str) -> float:
 def extract_keyframes(
     path: str, on_progress: Callable[[float], None] | None = None
 ) -> tuple[float, list[float]] | None:
-    """(duration, keyframe times) in seconds, or None when none could be found."""
     try:
         found = _matroska(path)
     except (OSError, EOFError, ValueError, struct.error) as exc:

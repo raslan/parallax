@@ -27,7 +27,6 @@ export function sortTitleFiles(files: ScanFile[], key: TitleFileSort, dir: SortD
   return dir === "desc" ? out.reverse() : out;
 }
 
-/** The key of the fallback group; no server key looks like it (they start with the type). */
 const OTHER_FILES_KEY = "other-files";
 
 /** One title of the folder (a show or a film) with its scanned videos, in the group's order. */

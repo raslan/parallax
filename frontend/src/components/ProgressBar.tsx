@@ -13,9 +13,7 @@ export function ProgressBar({
 }: {
   value: number | null;
   label?: string;
-  /** Applied to the track — override the height (`h-1`) or add width/margin. */
   className?: string;
-  /** Applied to the fill — override the colour (`bg-white/70`). */
   barClassName?: string;
 }) {
   const pct = value == null ? null : Math.min(100, Math.max(0, value));

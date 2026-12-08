@@ -18,7 +18,6 @@ export function LabeledSlider({
   className,
 }: {
   label: string;
-  /** Spoken value, e.g. "250 percent"; the plain number when omitted. */
   valueText?: string;
   value: number;
   min: number;

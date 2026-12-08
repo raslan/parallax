@@ -5,7 +5,6 @@ export type ConfirmOptions = {
   description: ReactNode;
   confirmText?: string;
   cancelText?: string;
-  /** Style the confirm button as destructive (red). */
   destructive?: boolean;
   /**
    * A second step for irreversible actions: renders a checkbox with this label

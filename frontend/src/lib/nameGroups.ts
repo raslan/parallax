@@ -15,7 +15,6 @@ interface Options {
 
 /** Longest suggestion, in code points. */
 const MAX_LENGTH = 40;
-/** Words per phrase (a glued compound such as "1080p" counts as one word). */
 const MAX_WORDS = 5;
 const MAX_ATOMS = 10;
 /** Longest substring mined inside a run of a script written without spaces. */
@@ -378,7 +377,6 @@ interface LevelCount {
   count: number;
   last: number;
   dominated: boolean;
-  /** Ascending indices of the names containing the key. */
   files: number[];
 }
 

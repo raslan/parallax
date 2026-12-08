@@ -35,7 +35,7 @@ const SORTS: { mode: SortMode; label: string }[] = [
 interface MergeSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  files: VideoFile[]; // already in merge order
+  files: VideoFile[];
   preflight: SplicePreflight | undefined;
   preflightLoading: boolean;
   codecs: CompressCodec[];

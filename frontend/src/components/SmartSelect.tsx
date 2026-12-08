@@ -8,11 +8,9 @@ export interface SmartSelectOption {
   /** Tooltip / longer explanation of what the shortcut picks. */
   hint?: string;
   count: number;
-  /** Combined current size of the files it picks. */
   bytes: number;
   /** Combined estimated size after the operation, when the page can estimate one. */
   estBytes?: number;
-  /** True while the page's selection is exactly this set. */
   active: boolean;
   onSelect: () => void;
 }

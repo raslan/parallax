@@ -19,7 +19,7 @@ SOURCE_LANG = "en"
 
 
 class TranslateError(Exception):
-    """An expected, user-facing failure for one file (message is shown on the job)."""
+    pass
 
 
 def list_sources(video_path: str) -> list[dict]:
@@ -142,7 +142,6 @@ def _failure_summary(failed: int, total: int, results: list[dict]) -> str:
 
 
 def _gpu_devices(db) -> list:
-    """The cards this job may use (none unless the NVIDIA package is installed and switched on)."""
     from app.services import gpu_accel
 
     enabled, count = gpu_accel.read_settings(db)

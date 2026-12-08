@@ -44,23 +44,15 @@ from app.services.download_common import (
 )
 from app.services.hls_unmask import UnmaskServer
 
-# ---------------------------------------------------------------------------
-# Module-level state
-# ---------------------------------------------------------------------------
-
 logger = logging.getLogger(__name__)
 
 _STALL_TIMEOUT = 300  # seconds of zero stdout output before a subprocess is considered hung
 _pg = ProcessGroup()
 
-_ResizableSemaphore = ResizableSemaphore  # moved to download_common
+_ResizableSemaphore = ResizableSemaphore
 
 _download_semaphore: _ResizableSemaphore | None = None
 _semaphore_limit: int = 0
-
-# ---------------------------------------------------------------------------
-# yt-dlp management
-# ---------------------------------------------------------------------------
 
 
 def _ytdlp_bin() -> str | None:
@@ -91,11 +83,6 @@ def install_ytdlp(channel: str = "stable") -> None:
     """
     url = _YTDLP_URLS.get(channel, _YTDLP_URLS["stable"])
     install_binary(url, _YTDLP_BIN)
-
-
-# ---------------------------------------------------------------------------
-# Command builder
-# ---------------------------------------------------------------------------
 
 
 def referer_value(referer: str | None, url: str) -> str | None:
@@ -170,17 +157,14 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
         if sort := _format_sort(quality):
             cmd += ["-S", sort]
 
-    # Trim / sections
     if trim_start or trim_end:
         start = trim_start or "0"
         end = trim_end or "inf"
         cmd += ["--download-sections", f"*{start}-{end}"]
 
-    # Subtitles
     if download_subs:
         cmd += ["--write-subs", "--write-auto-subs", "--sub-langs", sub_langs]
 
-    # Cookies
     if cookies_file and os.path.isfile(cookies_file):
         cmd += ["--cookies", cookies_file]
 
@@ -319,11 +303,6 @@ def fetch_playlist_info(url: str) -> dict | None:
     }
 
 
-# ---------------------------------------------------------------------------
-# Semaphore helper
-# ---------------------------------------------------------------------------
-
-
 def get_semaphore(max_concurrent: int) -> _ResizableSemaphore:
     """Return the module-level download semaphore, creating it on first call.
 
@@ -357,7 +336,6 @@ _FFMPEG_TIME_RE = re.compile(r"\btime=(\d+:\d+:\d+\.\d+)")
 
 
 def _parse_progress(line: str) -> tuple[float, str, str] | None:
-    """Return (pct, speed, eta) if line is a yt-dlp progress line, else None."""
     m = _PROGRESS_RE.search(line)
     if m:
         return float(m.group(1)), m.group(2), m.group(3)
@@ -558,8 +536,6 @@ def retry_options(options_json: str | None) -> str | None:
 
 
 def _cleanup_part_files(output_dir: str, title: str | None = None) -> None:
-    """Delete yt-dlp temp files (.part, .ytdl, .part-FragN) belonging to this download.
-    Pass `output_stem(download)` so a ` (N)` download leaves its same-titled siblings alone."""
     import unicodedata
 
     if not output_dir or not os.path.isdir(output_dir):
@@ -595,8 +571,6 @@ def _cleanup_part_files(output_dir: str, title: str | None = None) -> None:
 
 @dataclass
 class PreparedStream:
-    """What yt-dlp is pointed at for one download."""
-
     url: str
     server: UnmaskServer | None = None  # running loopback server; the caller stops it
 

@@ -93,13 +93,10 @@ export function FolderCard({
   layout: "grid" | "list";
   /** Position in the list; drives the staggered enter delay (capped). */
   index: number;
-  /** Plays the delete exit animation. */
   leaving?: boolean;
-  /** Where the card links to (the page builds it from the folder's path). */
   to: To;
   onDelete?: (folder: FolderNodeInfo) => void;
   onRename?: (folder: FolderNodeInfo) => void;
-  /** Show "Redacted folder" instead of the real name. */
   redact?: boolean;
 }) {
   const exit = leaving

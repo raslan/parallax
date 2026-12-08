@@ -25,7 +25,7 @@ _REGISTRY = Path(__file__).resolve().parents[1] / "assets" / "translate" / "pack
 
 
 class PackError(Exception):
-    """A pack download failed verification or could not be fetched (message is user-facing)."""
+    pass
 
 
 class PackCancelled(Exception):
@@ -48,16 +48,14 @@ def _load_speech() -> list[dict]:
 
 
 def list_packs() -> list[dict]:
-    """The translation language packs."""
     return list(_load())
 
 
-SPEECH_MODEL_KEY = "speech_model"  # the `settings` row holding the model Generate uses
+SPEECH_MODEL_KEY = "speech_model"
 DEFAULT_SPEECH_MODEL = "whisper-small"
 
 
 def list_speech_models() -> list[dict]:
-    """The speech-to-text models (Whisper), downloaded and verified exactly like a pack."""
     return list(_load_speech())
 
 

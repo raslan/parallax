@@ -106,8 +106,6 @@ class Unmasker:
         return "\n".join(out) + "\n"
 
     def serve(self, path: str) -> tuple[bytes, str] | None:
-        """(body, content type) for a local path, or None when the path is unknown.
-        Raises ``FetchError`` when the site cannot be reached."""
         with self._lock:
             route = self._routes.get(path)
         if route is None:
@@ -150,7 +148,7 @@ class Unmasker:
                 new = True
             else:
                 new = False
-        if new:  # outside the lock: a finished future runs its callback at once
+        if new:
             future.add_done_callback(lambda _f, p=path: self._forget(p))
         return future.result()
 

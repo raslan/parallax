@@ -16,7 +16,6 @@ export function SavedHero({
   rangeLabel,
 }: {
   summary: StatsSummary;
-  /** Savings in the equally long window before this one; null when unknown. */
   previousSaved: number | null;
   rangeLabel: string;
 }) {

@@ -104,14 +104,12 @@ _WEIGHTS = {1: (100,), 2: (50, 50), 3: (40, 30, 30)}
 
 
 class _Run:
-    """The job's in-memory state: its stored request, every row's result, and what to write."""
-
     def __init__(self, job_id: int, stored: dict) -> None:
         self.job_id = job_id
         self.results: dict[str, dict] = stored.pop("results", {})
         self.stored = stored
         self.providers: list[str] = stored.get("providers", [])
-        self.engine = "alass"  # the sync engine for a save with sync after, set when it starts
+        self.engine = "alass"
         self.titles = {t["key"]: t for t in stored.get("titles", [])}
         self.phases: list[str] = ["search"]
         self.phase_index = 0
@@ -278,7 +276,6 @@ def _probe_duration(path: str, name: str) -> float | None:
 
 
 def _check_row(run: _Run, row: dict, durations: dict[str, tuple[str, object]]) -> bool:
-    """Check the top candidate's length. True if the job was cancelled while waiting to retry."""
     name = _name(row)
     path = row["video_path"]
     folder = os.path.dirname(path)

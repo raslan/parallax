@@ -38,7 +38,6 @@ export function CompressProgress({
   onCancel: () => void;
   /** Wording override for non-compress jobs (Splice) — defaults to compression copy. */
   labels?: typeof COMPRESS_LABELS;
-  /** Offer **Retry with CPU** for this job when `canRetry`. */
   jobId?: number | null;
   canRetry?: boolean;
   onRetried?: (newJobId: number) => void;

@@ -20,17 +20,12 @@ export const AudioRow = memo(function AudioRow({
   folder,
   highlighted = false,
 }: {
-  /** Star or un-star this recording. */
   onToggleFavorite: () => void;
-  /** Adds a label with the folder this recording lives in, which opens that folder. */
   folder?: { label: string; onOpen: () => void };
-  /** Ring the row for a moment: a link just took the visitor to this file. */
   highlighted?: boolean;
   entry: ObsEntry;
-  /** This is the file the player has loaded. */
   current: boolean;
   playing: boolean;
-  /** Play this row, or pause it when it is the one playing. */
   onPlay: (entry: ObsEntry) => void;
 }) {
   const active = current && !entry.missing;

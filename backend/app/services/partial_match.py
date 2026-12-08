@@ -200,12 +200,12 @@ def _keep_long_runs(mask: np.ndarray, min_frames: int) -> np.ndarray:
 
 @dataclass
 class PartialMatch:
-    coverage_short: float  # share of the shorter track that is found in the longer
-    coverage_long: float  # share of the longer track that is found in the shorter
-    segments: int  # separate chunks of the longer track that the shorter one uses
-    longest_s: float  # longest such chunk, seconds
+    coverage_short: float
+    coverage_long: float
+    segments: int
+    longest_s: float
     matched_s: float  # total matched audio, seconds
-    offsets_s: list[float]  # verified offsets (long position - short position)
+    offsets_s: list[float]
 
 
 def match_pair(
@@ -243,7 +243,7 @@ def match_pair(
         if kept.any():
             mask_l[i0 - d : i1 - d] |= kept
             used.append(-d / FRAMES_PER_SECOND)
-    runs = _runs(mask_l)  # chunks of the long file the short one is made of
+    runs = _runs(mask_l)
     return PartialMatch(
         coverage_short=float(mask_s.mean()),
         coverage_long=float(mask_l.mean()),

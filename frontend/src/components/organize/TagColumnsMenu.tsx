@@ -5,7 +5,6 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TAG_COLUMN_IDS, TAG_LABELS, type TagColumnId } from "@/lib/organizeTags";
 
-/** "Columns" menu of the list view: which tags show as columns after the file name. */
 export function TagColumnsMenu({
   selected,
   onChange,

@@ -34,8 +34,8 @@ NVIDIA_DIR = os.path.join(DATA_DIR, "nvidia")
 PACKAGES = ("nvidia-cublas-cu12==12.9.1.4", "nvidia-cudnn-cu12==9.10.2.21")
 EXPECTED_BYTES = 2_100_000_000  # for the progress estimate only
 
-SETTING_ENABLED = "gpu_accel_enabled"  # "true" (default) / "false"
-SETTING_COUNT = "gpu_accel_count"  # how many cards to use; 0 or missing = all of them
+SETTING_ENABLED = "gpu_accel_enabled"
+SETTING_COUNT = "gpu_accel_count"
 
 
 class NvidiaInstallError(Exception):
@@ -137,9 +137,6 @@ def is_device_init_error(text: str) -> bool:
     return bool(text) and not is_oom(text) and bool(_INIT_RE.search(text))
 
 
-# ---- install / update / remove --------------------------------------------------------------
-
-
 def remove() -> bool:
     if not os.path.isdir(NVIDIA_DIR):
         return False
@@ -214,8 +211,6 @@ def install(
         if os.path.exists(log_path):
             os.remove(log_path)
 
-
-# ---- the Check button -----------------------------------------------------------------------
 
 _CHECK_SCRIPT = (
     "import json, ctranslate2 as c;"

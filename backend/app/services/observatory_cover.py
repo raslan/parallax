@@ -68,8 +68,6 @@ def entry_color(db: Session, root_id: int, rel: str) -> str | None:
 
 @dataclass(frozen=True)
 class Auto:
-    """A folder's automatic cover entry, and its cached colour when one is valid."""
-
     rel: str
     sig: str
     cached: bool = False

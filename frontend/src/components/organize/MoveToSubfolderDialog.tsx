@@ -23,7 +23,6 @@ export function MoveToSubfolderDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** What is being moved, e.g. "12 files (4.8 MB)". */
   summary: string;
   onSubmit: (name: string) => Promise<void>;
 }) {

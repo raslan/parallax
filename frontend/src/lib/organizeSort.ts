@@ -10,7 +10,6 @@ type TagSortKey =
 export type FileSortKey =
   "name" | "size" | "added" | "kind" | "duration" | "resolution" | "codec" | "bitrate" | TagSortKey;
 
-/** Options of the sort pickers in `BrowseControls`. */
 export const FOLDER_SORT_OPTIONS: { value: FolderSortKey; label: string }[] = [
   { value: "files", label: "Files" },
   { value: "size", label: "Size" },

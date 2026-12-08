@@ -38,9 +38,6 @@ def transcribe(
     device: str = "cpu",
     device_index: int = 0,
 ) -> dict:
-    """Transcribe 16 kHz mono float32 audio saved raw at `audio_path`.
-
-    Returns {"segments": [(start, end, text), ...], "language": str, "cancelled": bool}."""
     import numpy as np
 
     model = _load(model_dir, device, device_index)

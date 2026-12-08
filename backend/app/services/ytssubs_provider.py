@@ -123,7 +123,6 @@ class YtsSubsProvider:
         return results
 
     def search(self, q: SearchQuery) -> list[dict]:
-        """Subtitle candidates for a film, by IMDB id (empty when the identity has none)."""
         imdb_id = q.identity.imdb_id
         if not imdb_id:
             return []
@@ -174,8 +173,6 @@ class YtsSubsProvider:
         return results
 
     def fetch(self, subtitle_id: str) -> bytes:
-        """The raw download: the subtitle detail page, its base64 link, then the file, streamed
-        and capped. Raises ProviderError when there is no download or the body is no subtitle."""
         no_download = ProviderError("The source has no download for that choice.")
         text = self._get_text(own_url(subtitle_id, _BASE_URL))
         if not text:

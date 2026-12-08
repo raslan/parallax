@@ -104,8 +104,6 @@ def _cues_for(
     season: int | None,
     episode: int | None,
 ) -> list[Cue]:
-    """A candidate's cues: its download (from the cache when it was fetched lately), the one
-    file of an archive, decoded and parsed. ProviderError says why when any step fails."""
     try:
         source = get_provider(provider)
     except ValueError as exc:
@@ -173,8 +171,6 @@ def create_existing_preview(
     subtitle_path: str,
     video_duration: float | None = None,
 ) -> dict:
-    """Describe a subtitle the video already has (any of its own files, a `.original` backup
-    included) and write it as temporary WebVTT. Nothing is written beside the video."""
     (entry,) = _owned(video_path, [subtitle_path])
     return _preview_entry(entry, video_duration)
 
@@ -265,8 +261,6 @@ def _tokens(name: str) -> dict[str, str | None]:
 
 
 def release_tokens(release: str, video_name: str) -> dict:
-    """Compare resolution, source and release group between a candidate's release name and the
-    video's file name. `match` is None when either side lacks the token."""
     a, b = _tokens(release), _tokens(video_name)
     out = {}
     for key in ("resolution", "source", "group"):
@@ -279,7 +273,6 @@ def release_tokens(release: str, video_name: str) -> dict:
 
 
 def _display(release: str, key: str) -> str | None:
-    """The token as written in the release name (original case)."""
     stem = _stem(release)
     if key == "resolution":
         m = _RESOLUTION.search(stem)

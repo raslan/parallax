@@ -73,7 +73,6 @@ export const audioFields: FieldDef<ObsEntry>[] = [
   durationField((e) => e.duration),
 ];
 
-/** The quick search box: a part of the file name, any case, accents composed or not. */
 export function nameMatches(name: string, query: string): boolean {
   const q = query.normalize("NFC").trim().toLowerCase();
   return q === "" || name.normalize("NFC").toLowerCase().includes(q);

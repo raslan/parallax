@@ -5,7 +5,6 @@ import { SortSelect } from "@/components/SortSelect";
 import { TagColumnsMenu } from "@/components/organize/TagColumnsMenu";
 import type { TagColumnId } from "@/lib/organizeTags";
 
-/** One sort (key picker + direction arrow) as the page's `useSort` exposes it. */
 export interface SortControl<K extends string> {
   label: string;
   options: readonly { value: K; label: string }[];

@@ -20,7 +20,6 @@ export function useFeedStep({
 }: {
   enabled: boolean;
   index: number;
-  /** The open file's identity (its path): the panel slides when this changes. */
   file: string;
   count: number;
   panel: RefObject<HTMLElement | null>;

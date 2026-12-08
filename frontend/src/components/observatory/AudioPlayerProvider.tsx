@@ -12,7 +12,6 @@ export function AudioPlayerProvider({
   engine,
 }: {
   children: ReactNode;
-  /** A ready engine (tests); by default one is built against the Observatory file route. */
   engine?: AudioEngine;
 }) {
   const { player, progress } = useAudioPlayerState(engine);

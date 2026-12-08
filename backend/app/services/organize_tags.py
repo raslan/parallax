@@ -74,11 +74,6 @@ def _cap(value: str, full: bool) -> tuple[str, bool]:
 def fields_from_tags(
     tags: dict[str, str], full: bool = False
 ) -> tuple[dict[str, str], dict[str, str], bool]:
-    """``(fields, raw, truncated)`` from a container's tag dict (ffprobe's ``format.tags``).
-
-    Blank values read as absent; a tag stored under two spellings (``DESCRIPTION`` and
-    ``description``) is one tag, the first spelling winning.
-    """
     truncated = False
     raw: dict[str, str] = {}
     by_lower: dict[str, str] = {}
@@ -244,8 +239,6 @@ def _eligible(path: str) -> str | None:
 
 
 def read_tags(path: str, full: bool = False) -> dict | None:
-    """The tags of one file, or None for a non-media file, a hidden file, a symlink, a
-    file that vanished or one the tool could not read."""
     return get_tags([path], full)[path]
 
 

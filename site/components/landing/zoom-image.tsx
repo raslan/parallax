@@ -6,14 +6,11 @@ import { themedId } from "@/lib/theme-assets";
 import { useTheme } from "@/lib/use-theme";
 
 type Props = {
-  /** Base path under /media without extension, e.g. "landing/hero/files-grid". */
   id: string;
   alt: string;
   width: number;
   height: number;
-  /** Smaller copies, in CSS pixels, as produced by the capture tool's `variants`. */
   variants: number[];
-  /** `sizes` for the inline image. */
   sizes: string;
   /** A phone-sized capture of the same screen, used under 768px wide. */
   mobile?: { id: string; width: number; height: number };

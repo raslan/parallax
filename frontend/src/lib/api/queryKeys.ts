@@ -31,7 +31,6 @@ export const qk = {
   imageLibraries: () => ["image-libraries"] as const,
   imageLibraryLeftovers: (id: number) => ["image-libraries", id, "leftovers"] as const,
 
-  // ── audio ──
   audioLibraries: () => ["audio-libraries"] as const,
   audioLibraryLeftovers: (id: number) => ["audio-libraries", id, "leftovers"] as const,
   audioFiles: (libraryId: number) => ["audio-files", libraryId] as const,
@@ -141,7 +140,6 @@ export const qk = {
   translateSources: (path: string) => ["subtitles", "translate-sources", path] as const,
   subtitleGroups: (path: string) => ["subtitles", "groups", path] as const,
   subtitleFiles: (videoPath: string) => ["subtitles", "files", videoPath] as const,
-  /** The whole candidate list of one search row, for Compare. */
   subtitleRowSearch: (
     video: string,
     language: string,
@@ -150,7 +148,6 @@ export const qk = {
     season: number | null | undefined,
     episode: number | null | undefined,
   ) => ["subtitles", "row-search", video, language, providers, identity, season, episode] as const,
-  /** The subtitle files of several videos by language and kind (Remove subtitles). */
   subtitleRemoveCounts: (videoPaths: string[]) =>
     ["subtitles", "remove-counts", videoPaths] as const,
   subtitleActive: () => ["subtitles", "active"] as const,
@@ -163,7 +160,6 @@ export const qk = {
     season?: number | null,
     episode?: number | null,
   ) => ["subtitles", "preview", video, provider, subtitleId, language, season, episode] as const,
-  /** The temporary preview of a subtitle file the video already has. */
   subtitleExistingPreview: (video: string, subtitle: string) =>
     ["subtitles", "existing-preview", video, subtitle] as const,
   /** The temporary preview of a subtitle found beside no video, in one folder. */
@@ -172,7 +168,6 @@ export const qk = {
   subtitleReleaseTokens: (release: string, videoName: string) =>
     ["subtitles", "release-tokens", release, videoName] as const,
   subtitleUnmatched: (path: string) => ["subtitles", "unmatched", path] as const,
-  /** Film cards from the YTS title search for one query. */
   subtitleYts: (query: string) => ["subtitles", "yts", query] as const,
 
   identifyFiles: (libraryId: number) => ["identify", "files", libraryId] as const,

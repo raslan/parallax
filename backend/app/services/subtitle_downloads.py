@@ -81,7 +81,6 @@ def sweep(max_age: float = MAX_AGE_SECONDS) -> int:
 
 
 def fetch_cached(provider_obj, provider: str, subtitle_id: str) -> bytes:
-    """The raw download for a candidate: from the cache, else fetched and kept."""
     raw = get(provider, subtitle_id)
     if raw is None:
         raw = provider_obj.fetch(subtitle_id)

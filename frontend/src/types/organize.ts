@@ -86,7 +86,6 @@ export interface TagPlan {
 
 export interface TagPlansResult {
   plans: Record<string, TagPlan>;
-  /** Free bytes on the folder of each file. */
   free_bytes: Record<string, number>;
 }
 
@@ -114,9 +113,7 @@ export interface OrganizeDeleteResult {
 }
 
 export interface OrganizeMoveResult {
-  /** The subfolder the files went into. */
   folder: string;
-  /** Original paths of the files that moved. */
   moved: string[];
   failed: { path: string; error: string }[];
 }

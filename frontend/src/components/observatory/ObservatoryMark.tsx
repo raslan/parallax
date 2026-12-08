@@ -1,6 +1,5 @@
 import { MarkOrbit } from "./MarkOrbit";
 
-/** The O lettermark with its own star in orbit; a decorative brand mark, so hidden from assistive tech. */
 export function ObservatoryMark({
   size,
   animate = false,

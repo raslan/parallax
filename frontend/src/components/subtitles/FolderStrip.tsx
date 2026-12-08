@@ -17,7 +17,6 @@ const SOURCES: { id: SubtitleProvider; label: string }[] = [
   { id: "yts", label: "YTS" },
 ];
 
-/** One labelled line of the strip; what wraps stays in the controls' column. */
 function Row({
   label,
   labelClassName,
@@ -25,7 +24,6 @@ function Row({
   children,
 }: {
   label: string;
-  /** The height of the row's first line of controls, so the label sits level with it. */
   labelClassName: string;
   className: string;
   children: React.ReactNode;
@@ -85,7 +83,6 @@ export function FolderStrip({
   onSourcesChange: (next: SubtitleProvider[]) => void;
   /** Why YTS cannot be used for this folder, else null. */
   ytsReason: string | null;
-  /** Folders with subtitle work running or waiting (from any device), offered as shortcuts. */
   runningFolders?: string[];
 }) {
   const [draft, setDraft] = useState(folder ?? "");

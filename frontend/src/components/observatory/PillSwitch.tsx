@@ -3,10 +3,6 @@ import type { LucideIcon } from "lucide-react";
 import { OB_INSET_SEGMENT, OB_SEGMENT } from "@/lib/observatoryControls";
 import { cn } from "@/lib/utils";
 
-/**
- * A pill-shaped single choice (radio group): Browse / Favorites, All / Photos / Videos.
- * One tab stop (the checked option); arrow keys, Home and End move and select.
- */
 export function PillSwitch<T extends string>({
   label,
   value,
@@ -18,7 +14,6 @@ export function PillSwitch<T extends string>({
   value: T;
   onChange: (v: T) => void;
   options: { id: T; label: string; icon?: LucideIcon }[];
-  /** The choice sits as its own pill inside the group's border, for a page's main switch. */
   inset?: boolean;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);

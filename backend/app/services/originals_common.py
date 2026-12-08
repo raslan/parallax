@@ -22,8 +22,8 @@ from app.services import stats
 
 @dataclass(frozen=True)
 class OriginalsKind:
-    library_model: type  # Library | AudioLibrary
-    file_model: type  # File | AudioFile
+    library_model: type
+    file_model: type
     rescan_fn: Callable  # scanner.rescan_file | audio_scanner.rescan_audio_file
     route_prefix: str  # "/originals" | "/audio-originals"
     reset_at_field: str = "transcoded_at"  # File.transcoded_at | AudioFile.compressed_at
@@ -59,8 +59,6 @@ def move_to_originals(path: str, filename: str, file_id: int) -> str:
 
 
 def back_up(sessions: Callable, file_model: type, path: str) -> str:
-    """`move_to_originals` for a job that only has the path: the collision suffix is the id of the
-    file's row (0 when it has none). `sessions` is the caller's `SessionLocal`."""
     db = sessions()
     try:
         row_id = db.query(file_model.id).filter(file_model.path == path).scalar() or 0
@@ -337,7 +335,7 @@ def restore_batch(kind: OriginalsKind, db, paths: list[str]) -> dict:
 
     def age(path: str) -> tuple[int, int, str]:
         try:
-            moved = os.stat(path).st_ctime_ns  # set when it was renamed into `_originals/`
+            moved = os.stat(path).st_ctime_ns
         except OSError:
             moved = 0
         name = os.path.basename(path)

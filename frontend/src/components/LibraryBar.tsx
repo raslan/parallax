@@ -16,7 +16,6 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
-/** Searchable library picker (popover + command list). */
 function LibraryCombobox({
   libraries,
   libraryId,
@@ -110,7 +109,6 @@ export function LibraryBar({
   );
 }
 
-/** A labelled on/off switch with a short hint, for the `right` slot of `LibraryBar`. */
 export function KeepOriginalsToggle({
   checked,
   onChange,

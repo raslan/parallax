@@ -26,8 +26,6 @@ import {
 } from "@/components/ui/select";
 import { PageTitle } from "@/components/PageTitle";
 
-// ─── List row ────────────────────────────────────────────────────────────────
-
 function AudioFileColumns({ file }: { file: AudioFile }) {
   return (
     <>
@@ -124,13 +122,10 @@ function sortAudioFiles(files: AudioFile[], key: SortKey, dir: SortDir): AudioFi
   return applySortDir(sorted, dir);
 }
 
-// ─── Page ────────────────────────────────────────────────────────────────────
-
 export function AudioFiles() {
   const qc = useQueryClient();
   const [libraryId, setLibraryId] = useState<number | null>(null);
   const { sortKey, setSortKey, sortDir, setSortDir } = useSort<SortKey>("filename");
-  // On a phone the two labelled dates take a third line, so a row is taller.
   const isDesktop = useIsDesktop();
   const [playing, setPlaying] = useState<AudioFile | null>(null);
 

@@ -6,14 +6,7 @@ const MAX_NAMES = 8;
  * The bodies of Organize's delete confirmations, passed as `description` to the shared
  * `useConfirm()` (`hooks/useOrganizeDelete`). Presentational only.
  */
-export function FilesDeleteCopy({
-  names,
-  bytes,
-}: {
-  /** File names in the order they are shown. */
-  names: string[];
-  bytes: number;
-}) {
+export function FilesDeleteCopy({ names, bytes }: { names: string[]; bytes: number }) {
   const count = names.length;
   return (
     <div className="space-y-3">

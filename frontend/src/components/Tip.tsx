@@ -14,7 +14,6 @@ export function Tip({
 }: {
   label: ReactNode;
   side?: ComponentProps<typeof TooltipContent>["side"];
-  /** For the bubble, e.g. a width cap on a sentence. */
   className?: string;
   children: ReactNode;
 }) {

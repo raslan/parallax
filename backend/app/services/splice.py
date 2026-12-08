@@ -1,11 +1,3 @@
-"""Splice (merge) — concatenate several videos into one new file.
-
-Pure helpers first (probe parsing, compatibility verdict, concat list,
-chapters, ffmpeg arg builders), then `perform_merge` (ffmpeg → verify → move
-sources to `_originals/` → rename into place; no DB) and `run_splice_job`
-(the Job wrapper + watcher rescan).
-"""
-
 import json
 import logging
 import os

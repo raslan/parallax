@@ -10,17 +10,13 @@ const NOTICE_KEY = "obsRootNotice";
 const NO_ROOTS: ObsRoot[] = [];
 
 export interface CurrentRoot {
-  /** The library every Observatory request and link names; null until the list is known, and with none. */
   rootId: number | null;
   root: ObsRoot | null;
   roots: ObsRoot[];
   isLoading: boolean;
-  /** The libraries could not be read. */
   error: Error | null;
   refetch: () => void;
-  /** Set when the library the URL or this device asked for is gone and the first one is shown. */
   notice: string | null;
-  /** Make this the current library: remember it and open the same page type in it. */
   select: (id: number) => void;
 }
 

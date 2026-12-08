@@ -57,8 +57,6 @@ _LOCK_STRIPES = [threading.Lock() for _ in range(64)]
 
 
 class LRUCache:
-    """Tiny thread-safe LRU (extract only if a second consumer appears)."""
-
     def __init__(self, capacity: int) -> None:
         self._cap = capacity
         self._data: OrderedDict = OrderedDict()
@@ -380,7 +378,6 @@ def _open_folder(root: str, folder: str) -> str:
 def _move_all(
     root: str, folder: str, dest: str, paths: list[str]
 ) -> tuple[list[str], list[dict], Counts]:
-    """Move each path into ``dest``; returns (moved, failed, counts of what moved)."""
     moved: list[str] = []
     failed: list[dict] = []
     counts = organize_scan.Counts()

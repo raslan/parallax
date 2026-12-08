@@ -36,7 +36,6 @@ export function VideoPlayerModal({
   streamUrl: string;
   subtitleTracksUrl?: string;
   isAudio?: boolean;
-  /** Start/check the playback prep for a path; defaults to the library stream API. */
   prepareFn?: (path: string) => Promise<StreamPrepareStatus>;
   /** Poll the prep started by `prepareFn`; pass both or neither. */
   statusFn?: (path: string) => Promise<StreamPrepareStatus>;

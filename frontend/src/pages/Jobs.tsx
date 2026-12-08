@@ -51,7 +51,6 @@ const BARE_FILE_TYPES = new Set([
   "observatory_scan",
 ]);
 
-// Verb shown before `current_file`; anything unlisted reads "Processing".
 const FILE_VERB: Record<string, string> = {
   duplicates: "Scanning",
   phash_scan: "Scanning",

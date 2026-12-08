@@ -23,7 +23,6 @@ const GIF_FILE    = path.join(OUTPUT_DIR, "demo-library-scan.gif");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Smoothly drag a range input from its current value to targetValue over durationMs
 async function scrubSlider(page, selector, targetValue, durationMs = 1200) {
   const slider = page.locator(selector);
   const box = await slider.boundingBox();
@@ -98,7 +97,6 @@ async function scrubSlider(page, selector, targetValue, durationMs = 1200) {
   }
   await sleep(2500);
 
-  // ── 3. Files page ─────────────────────────────────────────────────────────────
   console.log("3. Files page — showing indexed files...");
   await page.goto(`${BASE_URL}/files`);
   await page.waitForSelector("text=Files", { timeout: 5_000 });
@@ -197,7 +195,6 @@ async function scrubSlider(page, selector, targetValue, durationMs = 1200) {
   await scrubSlider(page, "[data-testid='crf-slider']", 28, 800);
   await sleep(1500);
 
-  // ── Done ─────────────────────────────────────────────────────────────────────
   await ctx.close();
   await browser.close();
 

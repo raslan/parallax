@@ -22,7 +22,6 @@ export function FileToolbar({
 }: {
   count: number;
   noun: "file" | "image";
-  /** Say on desktop that dragging selects. */
   dragHint?: boolean;
   onAll: () => void;
   onNone: () => void;

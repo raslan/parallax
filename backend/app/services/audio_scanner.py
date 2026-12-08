@@ -1,10 +1,3 @@
-"""Audio library scanner: walk, ffprobe, upsert `AudioFile` rows.
-
-Structurally this is the video scanner (`services/scanner.py`) minus frame
-extraction and thumbnails. The ffprobe-field-mapping logic lives in
-`probe_audio_metadata`, shared by `rescan_audio_file` and `scan_audio_library`.
-"""
-
 import concurrent.futures as _cf
 import contextlib
 import json
@@ -398,7 +391,6 @@ def scan_audio_library(library_id: int, job_id: int) -> None:
             log(db, job_id, "Audio scan cancelled")
             return
 
-        # Remove rows for files no longer on disk.
         for path, row in list(existing.items()):
             if not os.path.exists(path):
                 db.delete(row)

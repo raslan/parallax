@@ -26,8 +26,6 @@ from app.services.common import now
 
 
 class ObsMeta(ObsBase):
-    """Generic key/value settings (nothing per root: roots live in `obs_root`)."""
-
     __tablename__ = "obs_meta"
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -51,14 +49,12 @@ class ObsRoot(ObsBase):
     last_scan_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     # Set when the library is removed but its favorites and names are kept; such a root is hidden
     # everywhere and its folder may be added again (which revives this row).
-    removed_at: Mapped[str | None] = mapped_column(String(32), nullable=True)  # ISO time
+    removed_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # Where the Audio page starts for this library (a folder path); null until chosen.
     audio_start: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ObsEntry(ObsBase):
-    """Derived: one file under a root. Rebuildable, never referenced by user data."""
-
     __tablename__ = "obs_entry"
     __table_args__ = (
         Index("ix_obs_entry_folder", "root_id", "folder"),

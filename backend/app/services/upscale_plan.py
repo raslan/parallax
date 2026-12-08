@@ -87,7 +87,6 @@ def output_path(
 
 
 def free_path(stem: str, ext: str, exists: Callable[[str], bool] = os.path.exists) -> str:
-    """The first of `<stem><ext>`, `<stem>_1<ext>`, `<stem>_2<ext>`, … that does not exist."""
     candidate = f"{stem}{ext}"
     n = 0
     while exists(candidate):

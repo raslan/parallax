@@ -20,8 +20,6 @@ _NXNN_RE = re.compile(r"(?<![0-9a-z])(?P<s>\d{1,2})x(?P<e>\d{2,3})(?![0-9])", re
 
 
 def parse_release_episodes(name: str) -> tuple[int, list[int]] | None:
-    """(season, [episodes]) for the first season-and-episode marker in `name`, else None.
-    `S01E01-E03` is episodes 1 to 3, `S01E01E02` is 1 and 2."""
     m = _SXXEYY_RE.search(name)
     if m:
         season, first = int(m.group("s")), int(m.group("e"))
@@ -40,13 +38,11 @@ def parse_release_episodes(name: str) -> tuple[int, list[int]] | None:
 
 
 def parse_release_marker(name: str) -> tuple[int, int] | None:
-    """(season, first episode) of the marker in a release name, else None."""
     found = parse_release_episodes(name)
     return (found[0], found[1][0]) if found else None
 
 
 def parse_member_marker(name: str) -> tuple[int, int] | None:
-    """The same parser, applied to an archive member's file name."""
     return parse_release_marker(name)
 
 

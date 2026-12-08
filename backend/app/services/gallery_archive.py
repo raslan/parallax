@@ -21,7 +21,6 @@ def _is_sqlite(path: str) -> bool:
 
 
 def archive_info(path: str) -> dict:
-    """`{path, exists, size, entries}`; `entries` is None when the file can't be counted."""
     try:
         size = os.path.getsize(path)
     except OSError:
@@ -55,11 +54,6 @@ _GDL_YT_PREFIX = "ytdlYoutube "
 
 
 def seed_ytdlp_archive(gdl_path: str, ytdlp_path: str) -> int:
-    """Append every YouTube id in gallery-dl's archive that yt-dlp's archive lacks.
-
-    Idempotent and cheap (run before each ytdl attempt). Returns the number of lines added;
-    0 when gallery-dl has no archive or it can't be read.
-    """
     if not _is_sqlite(gdl_path):
         return 0
     try:

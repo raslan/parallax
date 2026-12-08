@@ -65,7 +65,6 @@ def _orientation(width: int | None, height: int | None) -> str | None:
 
 
 def scope_extraction_candidates(files: list[dict], criteria: dict) -> set[int]:
-    """The ids that survive `scope_extraction_groups`."""
     return {f["id"] for group in scope_extraction_groups(files, criteria) for f in group}
 
 

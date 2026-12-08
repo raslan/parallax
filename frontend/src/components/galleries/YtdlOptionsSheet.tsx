@@ -83,7 +83,6 @@ export function YtdlOptionsSheet({
         </SheetHeader>
 
         <div className="space-y-4">
-          {/* Mode */}
           <div className="space-y-1.5">
             <Label>Mode</Label>
             <div className="grid grid-cols-2 gap-1.5">
@@ -131,7 +130,6 @@ export function YtdlOptionsSheet({
             </div>
           )}
 
-          {/* Codec / audio format */}
           <div className="space-y-1.5">
             <Label>{o.ytAudioOnly ? "Format" : "Codec"}</Label>
             <div className="flex gap-1 flex-wrap">

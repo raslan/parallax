@@ -60,7 +60,6 @@ def _migrate_legacy() -> None:
 
 
 def list_lists() -> list[dict]:
-    """`[{name, count}]` sorted by name, count = number of URLs in the list."""
     _migrate_legacy()
     try:
         files = [f for f in os.listdir(LISTS_DIR) if f.endswith(".txt")]

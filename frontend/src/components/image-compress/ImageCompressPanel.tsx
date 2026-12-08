@@ -21,11 +21,6 @@ import {
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 
-/**
- * Library bar with the Keep originals switch, the trigger bar ("JPEG · quality 80 · max 1080p")
- * and the non-modal "Compression settings" Sheet with its estimate cards. Props-in /
- * callbacks-out like `CompressEstimatePanel`: the page owns the state and the estimate query.
- */
 export function ImageCompressPanel({
   libraries,
   libraryId,
@@ -68,7 +63,6 @@ export function ImageCompressPanel({
   onMaxResolutionChange: (id: string) => void;
   strip: boolean;
   onStripChange: (v: boolean) => void;
-  /** The library's images have loaded (the estimate cards need them). */
   loaded: boolean;
   fileCount: number;
   libraryBytes: number;
@@ -78,10 +72,8 @@ export function ImageCompressPanel({
   library: CompressTotals;
   /** Samples the last estimate used; null until one has arrived. */
   sampleCount: number | null;
-  /** The last estimate stopped sampling at its time limit. */
   budgetExhausted?: boolean;
   estimating: boolean;
-  /** The shown estimate is for an earlier selection or settings; its sample text is held back. */
   stale: boolean;
 }) {
   const [open, setOpen] = useState(false);

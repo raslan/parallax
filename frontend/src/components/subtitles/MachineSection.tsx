@@ -57,15 +57,11 @@ export function MachineSection({
   onGenerate,
 }: {
   files: ScanFile[];
-  /** Language packs, or null while they are not known. */
   packs: SubtitlePack[] | null;
-  /** Speech models, or null while they are not known. */
   models: SubtitlePack[] | null;
   blocked: { translate: string | null; generate: string | null };
   keepExisting: boolean;
-  /** Shows the section's own Keep existing tickbox (when no dock holds one). */
   onKeepExistingChange?: (v: boolean) => void;
-  /** The English files of the one video in scope, for "Choose a file…" (null: not known). */
   sources: TranslateSource[] | null;
   translating: boolean;
   generating: boolean;

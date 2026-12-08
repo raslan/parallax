@@ -260,7 +260,6 @@ def list_ytdl_impersonate_targets() -> list[str]:
 
 
 def archive_path(opts: GalleryOptions) -> str:
-    """The `--download-archive` file these options resolve to (custom path, else the default)."""
     return opts.archivePath.strip() or DEFAULT_ARCHIVE
 
 
@@ -297,13 +296,6 @@ def ytdlp_sleep_requests(sleep_request: str) -> str | None:
 
 
 def ytdlp_args(opts: GalleryOptions, url: str, playlist_end: int | None = None) -> list[str]:
-    """yt-dlp CLI args for the ytdl backend — Downloads-page parity (quality/codec/audio-only,
-    fragments, subtitles, impersonation, referer, throttle, extra args).
-
-    Passed as `extractor.ytdl.cmdline-args`. gallery-dl then builds yt-dlp's options from this
-    argv *instead of* its own defaults, so retries and the socket timeout are restated here;
-    `raw-options` (ignoreerrors, js_runtimes) is still merged over the result.
-    """
     args = [
         "--retries",
         str(opts.retries),

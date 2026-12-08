@@ -152,7 +152,7 @@ def _to_image_read(f: ImageFile, detections: list[ImageDetectionRead]) -> ImageR
 def list_images(
     library_id: int | None = Query(None),
     status: str | None = Query(None),
-    has_detections: str | None = Query(None),  # "any", "exposed", "none"
+    has_detections: str | None = Query(None),
     sort_by: str = Query("filename"),
     sort_dir: str = Query("asc"),
     db: Session = Depends(get_db),

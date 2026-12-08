@@ -64,7 +64,6 @@ def _encode(
     max_resolution: int | None,
     strip_metadata: bool,
 ) -> tuple[int, int]:
-    """Encode into `dest` (a path or a file object); returns the result's (w, h)."""
     loaded = load_image(src_path)
     target = _target(fmt, loaded)
     try:
@@ -99,11 +98,6 @@ def encode_image(
     max_resolution: int | None,
     strip_metadata: bool,
 ) -> tuple[int, int]:
-    """Write the compressed image to `tmp` and return its (w, h).
-
-    Raises `UnsupportedImage` when the file can't be read or `fmt` is unknown, and `EncodeError`
-    when writing fails; any partial file at `tmp` is removed first (best effort).
-    """
     return _encode(src_path, tmp, fmt, quality, max_resolution, strip_metadata)
 
 

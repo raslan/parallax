@@ -17,7 +17,6 @@ const hash = (s: string) => {
   return h;
 };
 
-/** A deterministic tinted block (from tokens only) standing in for a thumbnail. */
 export function tintFor(key: string): string {
   const h = hash(key);
   const cat = (h % 3) + 1;

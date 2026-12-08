@@ -322,12 +322,11 @@ async def lifespan(app: FastAPI):
     prune_cache_from_db()  # fingerprints of deleted or changed files
     from app.services.subtitle_downloads import sweep as sweep_downloads
 
-    sweep_downloads()  # nor do the cached raw downloads
+    sweep_downloads()
     from app.services import playback_copy
 
-    playback_copy.clear()  # nor copies made for the player
+    playback_copy.clear()
     detect_encoder()
-    # Load saved concurrency setting before starting the worker
     from app.database import SessionLocal
     from app.models.settings import get_setting
     from app.queue import init_queue
@@ -400,7 +399,6 @@ _API_DESCRIPTION = (
     "through these routes, all under `/api`."
 )
 
-# One line per tag; shown in the public API reference and in /docs.
 _OPENAPI_TAGS = [
     {"name": "health", "description": "Liveness check."},
     {

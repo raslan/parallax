@@ -17,13 +17,11 @@ export function FavoriteFolderTile({
   onOpen,
 }: {
   label: string;
-  /** The library the folder is in (its thumbnails are read from there). */
   rootId: number;
   /** The folder's cover colour (`#rrggbb`), null when unknown: the glow keeps the accent. */
   color?: string | null;
   /** The folder's cover: a fallback thumbnail, and the tint source. */
   image?: string | null;
-  /** All of the folder's favorites; the first four fill the collage. */
   entries: ObsEntry[];
   /** Position in the grid: drives the short, capped enter stagger. */
   index?: number;

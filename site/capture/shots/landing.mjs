@@ -98,7 +98,6 @@ export default [
     tailMs: 1200,
   },
   {
-    // Beat: Identify. Search the show, the files drop into their episodes, preview the new names.
     id: "landing/beats/identify",
     themes: true,
     kind: "clip",

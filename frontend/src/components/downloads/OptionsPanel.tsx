@@ -120,7 +120,6 @@ export function OptionsPanel({
         </div>
       )}
 
-      {/* Codec */}
       <div className="space-y-1.5">
         <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
           {opts.audioOnly ? "Format" : "Codec"}
@@ -268,7 +267,6 @@ export function OptionsPanel({
         </label>
       </div>
 
-      {/* Tags and chapter markers written into the file — on unless unticked */}
       <div className="space-y-1.5">
         <label className="flex items-start gap-2 cursor-pointer">
           <Checkbox

@@ -24,7 +24,6 @@ def release_sessions() -> None:
 
 
 def _submit(fn, *args):
-    """Submit fn(*args) to the worker, recreating it if it crashed."""
     return _pool.submit(fn, *args)
 
 

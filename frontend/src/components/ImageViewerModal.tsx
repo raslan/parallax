@@ -13,7 +13,6 @@ export function ImageViewerModal({
 }: {
   img: Pick<ImageFile, "id" | "path" | "filename" | "width" | "height" | "size">;
   src?: string;
-  /** More about the picture, under its size and path. */
   detail?: React.ReactNode;
   onClose: () => void;
 }) {

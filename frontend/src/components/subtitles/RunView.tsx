@@ -41,7 +41,6 @@ export function RunView({
   onRetry,
   onCompare,
 }: {
-  /** The item whose "Pick another" search is running: its button waits. */
   comparing: RunItem | null;
   /** A retry is being submitted: Retry waits so a double click cannot queue two jobs. */
   retrying: boolean;

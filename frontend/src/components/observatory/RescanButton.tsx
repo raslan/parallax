@@ -13,9 +13,7 @@ export function RescanButton({
   onRescan,
 }: {
   scanning: boolean;
-  /** 0-100, or null when the scan runs without a number. */
   progress: number | null;
-  /** The request to start a scan is in flight. */
   pending: boolean;
   onRescan: () => void;
 }) {

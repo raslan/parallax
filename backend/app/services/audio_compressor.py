@@ -317,7 +317,7 @@ def _compress_one(
         for note in audio_cover.copy_pictures(src, tmp):
             if note_cb:
                 note_cb(note)
-        file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
+        file_props.copy_props(src, tmp)
         move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
         if taken := replace_source(tmp, src, final, move_aside):
             return False, taken
@@ -499,7 +499,6 @@ def run_audio_compress_job(
 
                 flush_to_db()
 
-        # Drain any remaining log messages.
         while not log_q.empty():
             try:
                 level, msg = log_q.get_nowait()

@@ -6,10 +6,6 @@ import { ObButton } from "./ObButton";
 
 const MAX = 120;
 
-/**
- * Names a folder for display only. Blank clears it; the folder's path and files are never
- * touched. Saves the trimmed name, or null to go back to the folder's own name.
- */
 export function AliasEditor({
   open,
   onOpenChange,

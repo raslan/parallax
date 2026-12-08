@@ -35,8 +35,6 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { PageTitle } from "@/components/PageTitle";
 
-// ── Main page ─────────────────────────────────────────────────────────────────
-
 /** Map a persisted (possibly legacy "off"/"auto"/"origin") referer mode to the current enum. */
 function loadRefererMode(): "none" | "site" | "url" | "custom" {
   switch (sessionStorage.getItem("dl_referer_mode")) {
@@ -307,7 +305,6 @@ export function Downloads() {
       <TwoColumnShell id="downloads-split">
         {/* Left: header + URL input + queue */}
         <div className="space-y-6 min-w-0">
-          {/* Header */}
           <div>
             <PageTitle>Downloads</PageTitle>
             <p className="text-sm text-muted-foreground mt-1">
@@ -577,7 +574,6 @@ export function Downloads() {
         </Card>
       </TwoColumnShell>
 
-      {/* Cookies modal */}
       <CookiesModal
         open={showCookiesModal}
         value={activeCookies}

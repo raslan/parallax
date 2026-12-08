@@ -10,7 +10,6 @@ import { SeasonPackTag } from "@/components/subtitles/SeasonPackTag";
 import { TapHint } from "@/components/TapHint";
 import type { MatchRowState } from "@/types/subtitle";
 
-/** The S01E03 label of a row, else the file name. */
 function episodeLabel(r: Pick<MatchRowState, "season" | "episode" | "filename">): string {
   if (r.season != null && r.episode != null)
     return `S${String(r.season).padStart(2, "0")}E${String(r.episode).padStart(2, "0")}`;
@@ -198,7 +197,6 @@ export function MatchRow({
   onFindAnother,
   onCompare,
 }: {
-  /** The row's cells in `wanted` order (a missing language has none). */
   cells: (MatchRowState | undefined)[];
   wanted: string[];
   keepExisting: boolean;

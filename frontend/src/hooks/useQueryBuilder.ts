@@ -38,9 +38,9 @@ export type FieldDef<T> = {
   getRowId?: (row: T) => number;
   showThreshold?: boolean; // for "text" valueType — always show a % threshold input, not only for fuzzy_contains
   group?: string; // optional sub-heading within a category in the add-filter menu (e.g. "Exposed" within "label")
-  presets?: { label: string; value: unknown }[]; // quick-set chips shown above the value editor (e.g. resolution tiers)
-  unitLabel?: string; // short unit hint shown beside a "number" valueType input (e.g. "seconds", "fps", "px")
-  options?: { label: string; value: unknown }[]; // fixed choices for a "select" valueType field (e.g. orientation)
+  presets?: { label: string; value: unknown }[];
+  unitLabel?: string;
+  options?: { label: string; value: unknown }[];
 };
 
 function hasValue(value: unknown): boolean {

@@ -1,5 +1,3 @@
-"""Manage the subtitle files beside a video: list, rename, make main, delete, tidy up."""
-
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request

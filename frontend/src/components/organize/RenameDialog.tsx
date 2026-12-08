@@ -51,9 +51,7 @@ export function RenameDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   noun: "file" | "folder";
-  /** What is being renamed (old names). */
   items: readonly RenameItem[];
-  /** Every name already in the open folder (files and folders). */
   taken: ReadonlySet<string>;
   onSubmit: (items: RenameItem[]) => Promise<void>;
 }) {

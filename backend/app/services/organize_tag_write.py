@@ -106,8 +106,6 @@ def _check_fields(path: str, plan: WritePlan, changes: dict[str, str | None]) ->
 
 
 def _read_for_verify(path: str, family: str) -> dict | None:
-    """The file's tags, full and uncapped. Unlike ``read_tags`` it also reads the hidden
-    temp copy a rewrite is checked on."""
     if family == "image":
         return organize_tags._read_images([path], True)[path]
     return organize_tags._read_media(path, True)
@@ -160,9 +158,6 @@ def _verify(
     changes: dict[str, str | None],
     family: str,
 ) -> str | None:
-    """A message when the written file is not what was asked for, else None: same streams,
-    same duration (a few hundredths of a second of drift is normal), every staged field
-    reading back as requested and no other field changed."""
     if after is None:
         return "The file could not be read after writing."
     if len(after["streams"]) != len(before["streams"]):

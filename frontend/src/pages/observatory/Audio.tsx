@@ -136,7 +136,6 @@ function AudioList({
   onOpenFolder: (relPath: string) => void;
   /** Set in the flat favorites list: each row names its folder from here. */
   folders?: Map<string, ObsFolder>;
-  /** relPath of the recording a link asked to show: scrolled to and ringed. */
   focusId: string | null;
 }) {
   const rows = useMemo<ListRow[]>(

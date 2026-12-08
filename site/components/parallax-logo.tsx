@@ -1,4 +1,3 @@
-/** The Parallax mark, same drawing as the app's header, coloured by the active theme's accent. */
 export function ParallaxLogo({ className }: { className?: string }) {
   const accent = "var(--color-fd-primary)";
   return (

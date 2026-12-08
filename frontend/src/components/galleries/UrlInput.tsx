@@ -33,7 +33,6 @@ export function UrlInput({
   lists: UrlListInfo[] | undefined;
   listName: string;
   onListChange: (name: string) => void;
-  /** saved text of the selected list, for the read-only preview */
   listPreview: string;
   onEditList: () => void;
   onNewList: () => void;

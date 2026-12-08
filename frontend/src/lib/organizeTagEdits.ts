@@ -12,7 +12,6 @@ import type { OrganizeTagInfo, TagApplyItem, TagPlan, TagWriteHow } from "@/type
 
 const RAW_PREFIX = "raw:";
 
-/** Path → field → the value to write (`null` clears). Fields are canonical names or `raw:<name>`. */
 export type Staged = Record<string, Record<string, string | null>>;
 
 export type FieldOp =
@@ -123,7 +122,6 @@ export function chunkApplyItems(
 /** A batch read cuts a long value to 500 characters and appends this. */
 const CAP_LENGTH = 501;
 
-/** One field's value as the file has it now; `undefined` when absent. */
 export function currentValue(
   info: OrganizeTagInfo | null | undefined,
   field: string,
@@ -147,7 +145,6 @@ const same = (a: string | null | undefined, b: string | null | undefined) =>
 const isCut = (value: string | undefined, info: OrganizeTagInfo | null) =>
   !!info?.truncated && value !== undefined && value.length === CAP_LENGTH && value.endsWith("…");
 
-/** Whether this file's plan lets `field` be written (an unknown plan lets everything through). */
 export function planOffers(plan: TagPlan | undefined, field: string): boolean {
   if (!plan) return true;
   if (!plan.writable) return false;
@@ -236,7 +233,6 @@ export function unstageField(staged: Staged, paths: string[], field: string): St
   return out;
 }
 
-/** What a field reads as with this file's staged edit applied (a staged clear reads as empty). */
 export function effectiveValue(
   info: OrganizeTagInfo | null | undefined,
   stagedForFile: Record<string, string | null> | undefined,

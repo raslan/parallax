@@ -43,13 +43,13 @@ class DownloadRequest(BaseModel):
     extra_args: str = ""
     impersonate: str | None = None
     concurrent_fragments: int = 4  # parallel fragment downloads per file (1-64)
-    referer: str = ""  # Referer header; "auto"/"origin" sentinels, else literal
+    referer: str = ""
     throttled_rate: str = ""  # re-extract if speed drops below this (e.g. "100K")
-    cookies: str = ""  # Netscape cookie text, ephemeral
-    group_by_uploader: bool = False  # nest each file in an %(uploader)s/ subfolder
+    cookies: str = ""
+    group_by_uploader: bool = False
     embed_metadata: bool = True  # write title, uploader, date and description into the file
-    embed_chapters: bool = True  # write chapter markers into the file
-    unmask_segments: bool = False  # strip junk bytes some sites put in front of each segment
+    embed_chapters: bool = True
+    unmask_segments: bool = False
 
 
 def _serialize(d: Download) -> dict:

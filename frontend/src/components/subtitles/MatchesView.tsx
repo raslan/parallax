@@ -170,9 +170,7 @@ export function MatchesView({
   wanted: string[];
   progress: { done: number; total: number };
   checks: { done: number; total: number };
-  /** The search job is still working (waiting or running). */
   running: boolean;
-  /** The job's status, null until it has been read. */
   jobStatus: string | null;
   jobError: string | null;
   cancelling: boolean;

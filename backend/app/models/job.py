@@ -65,7 +65,6 @@ _NOT_VIDEO_JOB_TYPES = (
 
 
 def video_library_job_filter():
-    """SQL clause selecting the job types a video library owns."""
     return Job.type.notin_(_NOT_VIDEO_JOB_TYPES)
 
 

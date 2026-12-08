@@ -14,7 +14,6 @@ import type { ImageFile } from "@/types/image";
  * Uses only data already on the file rows — nothing extra is probed.
  */
 
-/** Positive when the first file is better, negative when the second is, 0 for a tie. */
 type Verdict = -1 | 0 | 1;
 type Tier<T> = (a: T, b: T) => Verdict;
 
@@ -114,8 +113,6 @@ const videoTiers: Tier<VideoFile>[] = [
 export function pickVideoKeep(files: VideoFile[]): number {
   return pick(files, videoTiers);
 }
-
-// ── audio ──
 
 const LOSSLESS_AUDIO = new Set(["flac", "alac", "ape", "wavpack", "tta", "wmalossless"]);
 

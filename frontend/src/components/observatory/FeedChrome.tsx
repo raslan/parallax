@@ -22,9 +22,7 @@ export function FeedChrome({
 }: {
   entry: ObsEntry;
   titleId: string;
-  /** The folder line: its name, and what tapping it does. Null shows none. */
   folder: { label: string; onOpen: () => void } | null;
-  /** The Live Photo control, when the open photo has a clip. */
   live: ReactNode;
   onToggleFavorite?: (entry: ObsEntry) => void;
   onFeedChange?: (on: boolean) => void;

@@ -132,16 +132,13 @@ export function SearchModal({
   onClose,
 }: {
   query: string;
-  /** The library being searched: its files, links and previews. */
   rootId: number;
   onQueryChange: (q: string) => void;
-  /** Typing has not settled or the request is in flight. */
   pending: boolean;
   error: unknown;
   onRetry: () => void;
   /** Null until a settled, non-empty query has answered. */
   result: ObsSearchResult | null;
-  /** The audio file the player has loaded, and whether it is playing. */
   playingPath: string | null;
   playing: boolean;
   onPlayAudio: (entry: ObsEntry, queue: ObsEntry[]) => void;

@@ -42,7 +42,6 @@ def sha256_of(path: Path) -> str:
 
 
 def parse_manifest(path: Path) -> dict[str, str]:
-    """`sha256sum` format: '<hash>  <name>' per line."""
     out: dict[str, str] = {}
     for line in path.read_text().splitlines():
         parts = line.split()

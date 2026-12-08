@@ -210,9 +210,6 @@ for (const page of new Set(Object.values(ROUTE_DOCS))) {
   if (!pagesWithShots.has(page)) warn(`docs page ${page} has no screenshot or clip`);
 }
 
-// ---------------------------------------------------------------------------------------------
-// 3. Backend routers <-> API reference
-
 const spec = JSON.parse(read(path.join(site, "openapi/parallax.json")));
 const METHODS = ["get", "post", "put", "patch", "delete"];
 const operations = Object.entries(spec.paths).flatMap(([p, item]) =>
@@ -320,8 +317,6 @@ if (!quick) {
     }
   }
 }
-
-// ---------------------------------------------------------------------------------------------
 
 for (const w of warnings) console.warn(`warn: ${w}`);
 if (errors.length) {

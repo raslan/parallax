@@ -140,13 +140,6 @@ def get_or_create_image_thumbnail(image_id: int, src_path: str) -> str | None:
 
 
 def _warm_image_thumbnails(library_id: int) -> None:
-    """Background job: generate thumbnails for every image in this library that
-    is still missing one, after a scan — the image twin of scanner._warm_thumbnails.
-
-    Tracked as its own Job (JobType.THUMBNAIL_WARM) so it shows on the Jobs page
-    with real progress and can be cancelled. No Job row at all when nothing is
-    missing.
-    """
     db = SessionLocal()
     job_id: int | None = None
     try:
@@ -359,7 +352,6 @@ def scan_image_library(
                 clear_cancel(job_id)
                 return
 
-            # Accumulate up to batch_size images
             batch: list[tuple[str, dict | None, np.ndarray | None]] = []
             while len(batch) < batch_size:
                 item = _next_item()

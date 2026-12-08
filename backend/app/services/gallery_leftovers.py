@@ -106,12 +106,11 @@ def _files_under(base_dir: str) -> tuple[dict[str, set[str]], list[str]]:
 
 @dataclass
 class _Target:
-    format_ids: set[str] = field(default_factory=set)  # reported by yt-dlp
-    files: set[str] = field(default_factory=set)  # names gallery-dl downloads itself
+    format_ids: set[str] = field(default_factory=set)
+    files: set[str] = field(default_factory=set)
 
 
 def _targets(report: str, base_dir: str) -> dict[tuple[str, str], _Target]:
-    """(directory, name without extension) -> what was reported, for targets in *base_dir*."""
     base = os.path.abspath(base_dir)
     targets: dict[tuple[str, str], _Target] = {}
     try:

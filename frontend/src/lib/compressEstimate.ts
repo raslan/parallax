@@ -93,12 +93,9 @@ export type EstimateInput = {
   fps: number | null;
   duration: number | null;
   targetCodec: string;
-  /** The quality setting as the page shows it (the NVENC-equivalent number). */
   crf: number;
   speed: string;
-  /** Short-side cap in pixels, or null for the original size. */
   maxShortSide: number | null;
-  /** Bytes the audio takes now and after the audio pick (`estimateAudioBytes`). */
   audioBefore: number;
   audioAfter: number;
 };
@@ -146,7 +143,6 @@ function curveAt(curve: [number, number][], setting: number): number {
   return Math.exp(Math.log(y0) + slope * (setting - x0));
 }
 
-/** The video part's size ratio, or null when the model cannot be used. */
 function videoRatio(
   codec: string | null,
   density: number | null,

@@ -63,15 +63,6 @@ function unique(names: string[]): string[] {
   });
 }
 
-/**
- * Non-modal right panel with the embedded tags of the selected files, where they are
- * edited. One file shows everything (the title and description in full, every tag as
- * stored, the streams); several show each field's shared value or Mixed. Typing in a
- * field, Clear and the text tools only *stage* an edit: it is written from the review
- * step, which replaces the fields in this panel. Stays open while the page is used;
- * closes on Escape or its own close button. Redacting hides every tag value and the file
- * name and turns editing off.
- */
 export function TagPanel({
   open,
   onOpenChange,

@@ -49,7 +49,6 @@ LARGE_PAIR_COUNT = 50_000
 
 
 def describe_plan(files: int, groups: int, pairs: int) -> tuple[str, str]:
-    """The job-log line (and its level) for how much a shared-audio run has to do."""
     message = f"Shared audio: {files} files in {groups} group(s), {pairs:,} pairs to compare."
     if pairs <= LARGE_PAIR_COUNT:
         return message, "info"
@@ -61,9 +60,6 @@ def describe_plan(files: int, groups: int, pairs: int) -> tuple[str, str]:
 
 
 def measured_settings(criteria: dict) -> str:
-    """The two server-side dials a run measures with, as the job's `settings` JSON, so the
-    Duplicates pages can tell, even after a reload, whether the sliders still match what is
-    stored on the files."""
     return json.dumps(
         {
             "audio_similarity": criteria.get("audio_similarity", 0.75),
@@ -148,12 +144,6 @@ _TMP_MIN_AGE_S = 3600
 
 
 def prune_cache(live_ids: dict[str, set[int]], *, cache_dir: str | None = None) -> int:
-    """Delete fingerprint cache files nothing can use any more; returns how many went.
-
-    Removed: entries whose file id is no longer in the library (`live_ids` maps a kind,
-    "video" or "audio", to its ids), older versions of a file that changed (only the newest
-    mtime per kind and id survives), and temp files left by an interrupted write. Never raises.
-    """
     folder = cache_dir or CACHE_DIR
     try:
         names = os.listdir(folder)
@@ -285,7 +275,7 @@ def compute_shared_audio(
             if fp is not None and len(fp) > 0:
                 prints[fid] = fp
         for ida in list(prints):
-            pa = prints.pop(ida)  # file `ida` is never the second of a pair after its own row
+            pa = prints.pop(ida)
             for idb, pb in prints.items():
                 done_pairs += 1
                 if done_pairs % 50 == 0:

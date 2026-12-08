@@ -7,10 +7,8 @@ export type ObsSort =
   "name" | "extension" | "size" | "duration" | "bitrate" | "date" | "added" | "modified";
 export type ObsSortDir = "asc" | "desc";
 
-/** The Library page's All / Photos / Videos switch. */
 export type LibraryKind = "all" | "image" | "video";
 export type LibraryBrowse = "browse" | "favorites";
-/** Favorites grouped under their folders, or one flat list. */
 export type FavoritesLayout = "folders" | "all";
 
 /**
@@ -18,7 +16,6 @@ export type FavoritesLayout = "folders" | "all";
  * out the pair of a control it does not have.
  */
 export type ObsViewOptions = {
-  /** The quick file-name filter. */
   search: string;
   onSearch: (v: string) => void;
   kind?: LibraryKind;
@@ -49,7 +46,6 @@ export type ObsEntry = {
   size: number;
   /** Seconds since the epoch. */
   mtime: number;
-  /** The size as displayed (the scanner swaps it for EXIF orientations 5-8). Null for audio. */
   width: number | null;
   height: number | null;
   /** Seconds. Null for images. */
@@ -101,7 +97,6 @@ export type ObsFolder = {
   coverPicked: boolean;
   /** The dominant colour of `cover` as `#rrggbb`, null when unknown or unreadable. */
   color: string | null;
-  /** Direct children only. */
   counts: { video: number; image: number; audio: number; folders: number };
   /** Files at any depth inside, by kind (Live Photo clips not counted). */
   inside: { video: number; image: number; audio: number };

@@ -9,7 +9,6 @@ from app.services.subtitle_adopt import build_subs_index
 
 
 def safe_name(s: str) -> str:
-    """Strip chars invalid in filenames on Windows/Linux/macOS."""
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", s)
     return cleaned.strip(". ")
 
@@ -41,7 +40,6 @@ def tv_season_folder_name(season: int) -> str:
 
 
 def list_video_files(folder_path: str) -> list[str]:
-    """Return sorted list of absolute paths to video files inside folder_path (recursive)."""
     results = []
     try:
         for dirpath, _dirs, filenames in os.walk(folder_path):
@@ -54,12 +52,6 @@ def list_video_files(folder_path: str) -> list[str]:
 
 
 def guess_media(folder_path: str, files: list[str]) -> dict:
-    """Best-effort guess of title/year/type for a folder, to prefill the TMDB
-    search box before the user corrects it. Guesses off the folder name first
-    (usually the cleanest signal — release-group junk lives in filenames, not
-    folder names). If the folder name yields a title but not a TV show indicator,
-    checks the first file's type to see if it's an episode. Falls back to the
-    first video file if the folder name is too generic (e.g. "Season 1", "New folder")."""
     from guessit import guessit as _guessit
 
     folder_name = os.path.basename(os.path.normpath(folder_path))

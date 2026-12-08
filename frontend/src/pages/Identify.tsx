@@ -57,7 +57,6 @@ export function Identify() {
   const [fileGuesses, setFileGuesses] = useState<FileGuess[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({});
 
-  // Custom-show mode
   const [showName, setShowName] = useState("");
   const [season, setSeason] = useState(1);
   const [order, setOrder] = useState<string[]>([]);
@@ -222,7 +221,6 @@ export function Identify() {
     return [{ seasonNumber: season, folderName: null as string | null, paths: currentOrder }];
   }
 
-  /** The source folder names currently shown as seasons, in display order. */
   function currentSeasonFolderKeys(): (string | null)[] {
     return currentSeasonGroups(order).map((g) => g.folderName);
   }
