@@ -1,7 +1,6 @@
 import * as React from "react";
 import type { Library } from "@/types/library";
 
-/** Anything a library picker needs — video, image and audio libraries all fit. */
 type LibraryOption = Pick<Library, "id" | "name" | "path">;
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

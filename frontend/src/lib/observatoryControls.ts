@@ -8,7 +8,6 @@ export const OB_HEIGHT = "h-9 pointer-coarse:h-11";
 
 export const OB_CONTROL = `${OB_HEIGHT} px-3`;
 
-/** A control that is only an icon: square. */
 export const OB_ICON_CONTROL = `${OB_HEIGHT} w-9 shrink-0 px-0 pointer-coarse:w-11`;
 
 /**

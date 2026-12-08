@@ -44,7 +44,6 @@ import { useOrganizeTagPanel } from "@/hooks/useOrganizeTagPanel";
 import { useTagColumns } from "@/hooks/useTagColumns";
 import { useTagPanelOpen } from "@/hooks/useTagPanelOpen";
 
-/** Tools → Organize: walk a folder by hand. State and flows live in the hooks above. */
 export function Organize() {
   const {
     rootQ,
@@ -81,7 +80,6 @@ export function Organize() {
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [cardSize, setCardSize] = useGridSize(240);
   const [scroller, pageRef] = useScrollParent();
-  // Demo mode: every folder/file name reads "Redacted …" and thumbnails stay hidden.
   const [redact, setRedact] = useState(false);
   const folderSort = useSort<FolderSortKey>("files", folderSortDefaultDir);
   const fileSort = useSort<FileSortKey>("name", fileSortDefaultDir);
@@ -94,7 +92,6 @@ export function Organize() {
     wanted: viewMode === "list" && tagColumns.length > 0,
   });
   const { tags, done: tagsDone } = filters.tagsProgress;
-  // The panel follows the selection: it shows while the switch is on and files are selected.
   const { clauses, visiblePaths } = filters;
   const {
     selected,
@@ -112,7 +109,6 @@ export function Organize() {
     visiblePaths,
     filtered: clauses.length > 0,
   });
-  // Opening another folder or changing a filter shows a different result set.
   useScrollTopOnChange(scroller, `${currentPath}|${clauseSignature(clauses)}`);
   const panel = useOrganizeTagPanel({
     folderPath: currentPath ?? "",

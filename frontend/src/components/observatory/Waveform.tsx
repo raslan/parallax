@@ -4,13 +4,11 @@ import type { Sink } from "@/lib/audio/engine";
 import { SEEK_TAIL } from "@/lib/audio/engine";
 import { cn } from "@/lib/utils";
 
-/** Seconds moved by the arrow keys on the focused waveform. */
 const KEY_SEEK_S = 5;
 /** Seconds from an edge that count as being at it. The end allows the engine's seek tail, since
  * a seek to the end parks there and the next press must read as "already at the end". */
 const EDGE_S = 0.5;
 const END_EDGE_S = Math.max(EDGE_S, SEEK_TAIL);
-/** Height of a placeholder bar, as a share of the track. */
 const FLAT = 0.06;
 /**
  * Horizontal space per bar. The bar count follows the width (not a fixed count), so a wide
@@ -44,7 +42,6 @@ function toBars(peaks: number[] | null, count: number): number[] | null {
   });
 }
 
-/** The SVG path of the bars, centred, one vertical stroke each. */
 function barsToPath(bars: number[]): string {
   return bars.map((h, i) => `M${i + 0.5} ${50 - h * 50}V${50 + h * 50}`).join("");
 }

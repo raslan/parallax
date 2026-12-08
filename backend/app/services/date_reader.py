@@ -44,7 +44,7 @@ _DATE_TIME = re.compile(
     r"^(\d{4})[-:/](\d{2})[-:/](\d{2})[T ](\d{2})(?::(\d{2})(?::(\d{2})(?:[.,]\d+)?)?)?"
     r"\s*(Z|[+-]\d{2}(?::?\d{2})?)?$"
 )
-_RFC_1123 = re.compile(r"^[A-Za-z]{3}, \d{1,2} [A-Za-z]{3} \d{4} ")  # the PNG standard's form
+_RFC_1123 = re.compile(r"^[A-Za-z]{3}, \d{1,2} [A-Za-z]{3} \d{4} ")
 
 
 def _offset(raw: str | None) -> timezone:

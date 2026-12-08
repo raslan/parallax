@@ -1,11 +1,9 @@
-/** How Parallax relates to a credited thing. */
 export type CreditHow =
   "shipped" | "installed" | "downloaded" | "adapted" | "service" | "media" | "site" | "inspiration";
 
 interface CreditGroup {
   id: string;
   title: string;
-  /** A sentence shown under the heading. */
   note?: string;
 }
 

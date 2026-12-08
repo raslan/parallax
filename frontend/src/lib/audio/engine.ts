@@ -114,7 +114,6 @@ export class AudioEngine {
     return this.audio.paused;
   }
 
-  /** Replace the queue and start at `index`. */
   setQueue(paths: string[], index: number, autoplay: boolean): void {
     this.queue = [...paths];
     if (this.queue.length === 0) {
@@ -164,7 +163,6 @@ export class AudioEngine {
     this.goTo(first ? this.queue.length - 1 : this.index - 1, !this.audio.paused);
   }
 
-  /** Load (and optionally autoplay) one file, outside any queue position. */
   load(path: string, autoplay: boolean): void {
     // A different file never inherits a loud boost.
     if (path !== this.currentPath && this.boost > BOOST_MIN) this.setBoost(BOOST_MIN);
@@ -231,7 +229,6 @@ export class AudioEngine {
     savePrefs(this.prefs);
   }
 
-  /** 0..100 */
   setVolume(volume: number): void {
     if (!Number.isFinite(volume)) return;
     const v = Math.min(100, Math.max(0, Math.round(volume)));
@@ -309,9 +306,7 @@ export class AudioEngine {
     this.audio.removeAttribute("src");
     this.audio.load();
     setAudioSessionType("auto");
-    void this.boostGraph?.ctx.close().catch(() => {
-      // already closed
-    });
+    void this.boostGraph?.ctx.close().catch(() => {});
     this.boostGraph = null;
     this.sinks.clear();
     this.listeners.clear();

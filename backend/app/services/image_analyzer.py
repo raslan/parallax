@@ -15,7 +15,7 @@ from app.services import image_formats  # noqa: F401  (registers HEIC/HEIF with 
 from app.services.image_exif import read_exif
 from app.services.worker_common import WorkerPool
 
-_pool = WorkerPool(idle_timeout=120)  # seconds
+_pool = WorkerPool(idle_timeout=120)
 
 
 def release_sessions() -> None:

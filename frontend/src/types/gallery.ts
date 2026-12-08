@@ -34,7 +34,6 @@ export interface GalleryEnqueuePayload {
   cookies: string;
 }
 
-/** The four content-type flags of `GalleryOptions`, as one unit. */
 export interface GalleryContentTypes {
   typeVideo: boolean;
   typeAudio: boolean;

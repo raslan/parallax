@@ -93,7 +93,7 @@ def _cut_connection(live: dict[str, object]) -> None:
     raw = getattr(live.get("resp"), "raw", None)
     for find in (
         lambda: raw._fp.fp.raw._sock,  # urllib3 2.x: the socket sits under the file object
-        lambda: raw._connection.sock,  # older layouts
+        lambda: raw._connection.sock,
     ):
         try:
             find().shutdown(socket.SHUT_RDWR)

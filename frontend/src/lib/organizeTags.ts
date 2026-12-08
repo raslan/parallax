@@ -79,7 +79,6 @@ export type MixedValue =
   | { kind: "same"; value: string }
   | { kind: "mixed"; distinct: number; empties: number };
 
-/** How one field reads across files: nothing anywhere, one shared value, or mixed. */
 export function mixedValue(values: (string | undefined)[]): MixedValue {
   const present = values.filter((v): v is string => v !== undefined);
   const empties = values.length - present.length;

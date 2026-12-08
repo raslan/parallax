@@ -58,8 +58,6 @@
   transform: translateY(0.75rem);
 }
 
-/* ---- the sky ------------------------------------------------------------------------------ */
-
 .lp-sky {
   position: fixed;
   inset: 0;
@@ -128,8 +126,6 @@
     transform: scale(1.1);
   }
 }
-
-/* ---- layout ------------------------------------------------------------------------------- */
 
 .lp-section {
   padding: 4.5rem var(--lp-gutter);
@@ -220,7 +216,6 @@
   transform: translateY(0) scale(0.98);
 }
 
-/* Text links: Playfair italic with an underline that draws in from the left. */
 .lp-link {
   display: inline-flex;
   align-items: center;
@@ -367,8 +362,6 @@
   line-height: 1;
 }
 
-/* ---- feature beats ------------------------------------------------------------------------ */
-
 .lp-beat {
   display: grid;
   gap: 1.75rem;
@@ -439,8 +432,6 @@
   transition-delay: 0.12s;
 }
 
-/* ---- the pause switch --------------------------------------------------------------------- */
-
 .lp-motion-toggle {
   position: fixed;
   right: 0.75rem;
@@ -473,8 +464,6 @@
 .lp[data-motion="off"] .lp-sky {
   opacity: 0.5;
 }
-
-/* ---- wider screens ------------------------------------------------------------------------ */
 
 @media (min-width: 768px) {
   .lp {
@@ -546,7 +535,6 @@
     position: sticky;
     top: 22vh;
   }
-  /* Every other beat puts the words on the right. */
   .lp-beat--flip {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
   }
@@ -554,8 +542,6 @@
     order: 2;
   }
 }
-
-/* ---- and a good deal more -------------------------------------------------------------- */
 
 .lp-more-section h2 {
   font-size: clamp(2.1rem, 6.5vw, 3.75rem);
@@ -572,8 +558,6 @@
 .lp-more-section .lp-actions {
   margin-top: 2.5rem;
 }
-
-/* ---- the colour strip -------------------------------------------------------------------- */
 
 .lp-pick {
   max-width: 76rem;
@@ -668,8 +652,6 @@
 .lp-theme input:checked ~ .lp-theme-name {
   color: var(--lp-fg);
 }
-
-/* ---- closing line and footer -------------------------------------------------------------- */
 
 .lp-footer {
   max-width: 76rem;

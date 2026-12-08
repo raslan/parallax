@@ -32,7 +32,6 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-/** `/settings#account`, linked from the header's user menu. */
 const ACCOUNT_HASH = "#account";
 
 /**

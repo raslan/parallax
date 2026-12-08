@@ -10,7 +10,6 @@ import type { ObsEntry } from "@/types/observatory";
 /** How many choices mount at once; a folder can hold thousands. */
 const PAGE = 200;
 
-/** Pick a folder's cover from its own photos and videos, or "Auto" for the automatic one. */
 export function CoverPicker({
   open,
   onOpenChange,

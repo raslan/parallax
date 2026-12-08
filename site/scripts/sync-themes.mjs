@@ -115,7 +115,6 @@ for (const { id } of THEMES) {
 }
 writeFileSync(path.resolve(here, "../app/themes.generated.css"), css);
 
-// Colours for the picker's swatches (page background, card and accent of each theme).
 const withSwatches = THEMES.map((t) => {
   const v = readVars(t.id);
   return {

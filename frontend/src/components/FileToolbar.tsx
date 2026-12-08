@@ -27,7 +27,6 @@ export function FileToolbar({
   onNone: () => void;
   search: string;
   onSearchChange: (v: string) => void;
-  /** The grid or list switch, for a page that has both. */
   view?: {
     mode: ViewMode;
     onModeChange: (mode: ViewMode) => void;

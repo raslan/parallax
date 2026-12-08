@@ -82,7 +82,6 @@ def track_url(served: files.Served, track: Track) -> str:
 
 
 def vtt_of(served: files.Served, sub: str) -> str | None:
-    """The WebVTT text of one of the video's tracks, or None when `sub` is not one of them."""
     for t in tracks_of(served):
         if t.sub == sub:
             return subtitle_to_vtt(t.real)

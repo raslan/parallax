@@ -3,7 +3,6 @@
 const LINK =
   "text-xs text-muted-foreground/60 hover:text-foreground transition-colors underline underline-offset-2 pointer-coarse:-mx-1.5 pointer-coarse:h-11 pointer-coarse:px-1.5";
 
-/** The toolbar's "All" and "None" selection links. */
 export function SelectAllNone({ onAll, onNone }: { onAll: () => void; onNone: () => void }) {
   return (
     <>

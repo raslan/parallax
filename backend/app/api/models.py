@@ -19,7 +19,7 @@ _NUDENET_DEFAULT = "320n"
 
 class ModelInfo(BaseModel):
     id: str
-    type: str  # "nudenet"
+    type: str
     name: str
     description: str
     size_mb: int

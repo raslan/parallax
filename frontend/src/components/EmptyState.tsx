@@ -50,7 +50,6 @@ const LIBRARY_ROUTE = {
   audio: "/audio-libraries",
 } as const;
 
-/** "No libraries yet" with a button straight to the matching Libraries page. */
 export function NoLibrariesState({ kind }: { kind: keyof typeof LIBRARY_ROUTE }) {
   return (
     <EmptyState

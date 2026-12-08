@@ -67,8 +67,6 @@ def gpu_failed_paths(settings: str | dict | None) -> list[str]:
     return [p for p in paths if isinstance(p, str) and p]
 
 
-# --- retrying ---------------------------------------------------------------
-
 RETRYABLE_TYPES: tuple[str, ...] = (
     JobType.COMPRESS,
     JobType.TOOLBOX_FIX,

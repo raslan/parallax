@@ -28,8 +28,8 @@ class Download(Base):
     speed: Mapped[str] = mapped_column(String(64), nullable=True)  # e.g. "5.00MiB/s"
     eta: Mapped[str] = mapped_column(String(32), nullable=True)  # e.g. "00:10"
     error: Mapped[str] = mapped_column(Text, nullable=True)
-    output_path: Mapped[str] = mapped_column(Text, nullable=True)  # final file path on disk
-    output_dir: Mapped[str] = mapped_column(Text, nullable=False)  # target directory
+    output_path: Mapped[str] = mapped_column(Text, nullable=True)
+    output_dir: Mapped[str] = mapped_column(Text, nullable=False)
     source_url: Mapped[str] = mapped_column(Text, nullable=True)
     playlist_id: Mapped[str] = mapped_column(String(256), nullable=True)
     playlist_title: Mapped[str] = mapped_column(Text, nullable=True)

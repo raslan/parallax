@@ -39,7 +39,7 @@ export function layoutRows(
 
   const rows: JustifiedRow[] = [];
   let start = 0;
-  let natural = 0; // sum of item widths at the target height
+  let natural = 0;
 
   const closeRow = (end: number) => {
     const slice = items.slice(start, end);

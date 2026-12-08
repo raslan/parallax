@@ -73,7 +73,6 @@ export function AudioToolbox() {
   const queryClient = useQueryClient();
   const [libraryId, setLibraryId] = useState<number | null>(null);
 
-  // Fixes: which chips are active + their shared values
   const [activeFixes, setActiveFixes] = useState<Set<AudioFixKey>>(() => new Set());
   const [fixValues, setFixValues] = useState<AudioFixValues>(AUDIO_FIX_DEFAULTS);
   const [keepOriginal, setKeepOriginal] = useState(true);
@@ -107,7 +106,6 @@ export function AudioToolbox() {
     queryFn: () => audioLibrariesApi.listLibraries(),
   });
 
-  // Default to the first library once they load.
   useEffect(() => {
     if (libraryId == null && libraries.length > 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -263,7 +261,6 @@ export function AudioToolbox() {
         </div>
       </div>
 
-      {/* Job progress */}
       {(isRunning || isDone) && jobId != null && (
         <CompressProgress
           isRunning={isRunning}

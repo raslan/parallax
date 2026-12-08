@@ -221,7 +221,7 @@ def scan_image_library(
 
     db = SessionLocal()
     job = None
-    stop = threading.Event()  # tells the producer thread to quit, however we exit
+    stop = threading.Event()
     scan_guard = contextlib.ExitStack()
     try:
         library = db.get(ImageLibrary, library_id)
@@ -379,7 +379,6 @@ def scan_image_library(
                 for r in db.query(ImageFile).filter(ImageFile.path.in_([b[0] for b in batch]))
             }
 
-            # Build ImageFile records; separate good from failed loads
             img_objs: list[ImageFile] = []
             fresh: list[ImageFile] = []
             good_arrays: list[np.ndarray] = []
@@ -430,7 +429,7 @@ def scan_image_library(
                 if arr is not None:
                     good_arrays.append(arr)
 
-            db.flush()  # assign IDs
+            db.flush()
 
             # Row ids get reused after deletes; a thumbnail left behind by a
             # previous owner of this id must not be served for the new image.
@@ -448,7 +447,6 @@ def scan_image_library(
             if img_ids:
                 db.query(ImageFile).filter(ImageFile.id.in_(img_ids)).all()
 
-            # NudeNet
             if run_nudenet and good_arrays:
                 try:
                     batch_dets = run_nudenet_batch_arrays(good_arrays, model_id=nudenet_model_id)

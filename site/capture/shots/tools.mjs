@@ -1,4 +1,3 @@
-// Tools: Identify.
 const pickFolder = async (page, ...path) => {
   await page
     .getByRole("button", { name: /browse/i })

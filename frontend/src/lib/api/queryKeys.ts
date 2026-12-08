@@ -16,7 +16,6 @@ export const qk = {
   // ── auth (who is signed in; drives AuthGate) ──
   auth: () => ["auth"] as const,
 
-  // ── stats (durable, file-agnostic usage metrics) ──
   stats: () => ["stats"] as const,
   statsSummary: (days: number) => ["stats", "summary", days] as const,
   statsTimeseries: (bucket: string, days: number) => ["stats", "timeseries", bucket, days] as const,
@@ -134,7 +133,6 @@ export const qk = {
   splicePreflight: (ids: number[], referenceId: number | null, name: string, codec: string) =>
     ["splice", "preflight", ids.join(","), referenceId, name, codec] as const,
 
-  /** A folder's videos with the subtitle files each has on disk. */
   subtitleScan: (path: string) => ["subtitles", "scan", path] as const,
   subtitleTracks: (path: string) => ["subtitles", "tracks", path] as const,
   translateSources: (path: string) => ["subtitles", "translate-sources", path] as const,
@@ -151,7 +149,6 @@ export const qk = {
   subtitleRemoveCounts: (videoPaths: string[]) =>
     ["subtitles", "remove-counts", videoPaths] as const,
   subtitleActive: () => ["subtitles", "active"] as const,
-  /** A candidate's temporary preview, for one video. */
   subtitlePreview: (
     video: string,
     provider: string,
@@ -175,7 +172,6 @@ export const qk = {
   identifySeason: (tmdbId: number, season: number) =>
     ["identify", "episodes", tmdbId, season] as const,
 
-  // ── observatory ──
   observatory: {
     all: () => ["observatory"] as const,
     roots: () => ["observatory", "roots"] as const,

@@ -51,8 +51,8 @@ _SORT_COLUMNS = {
     "size": ImageFile.size,
     # The content date; a photo with no embedded date is placed by its mtime, as in Observatory.
     "date": func.coalesce(ImageFile.exif_date, ImageFile.file_mtime),
-    "created_at": ImageFile.created_at,  # when the scanner first saw the file
-    "file_mtime": ImageFile.file_mtime,  # the file's own modified time
+    "created_at": ImageFile.created_at,
+    "file_mtime": ImageFile.file_mtime,
     "width": ImageFile.width,
     "height": ImageFile.height,
 }

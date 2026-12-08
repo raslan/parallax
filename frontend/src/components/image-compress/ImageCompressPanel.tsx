@@ -70,7 +70,6 @@ export function ImageCompressPanel({
   selectedBytes: number;
   selection: CompressTotals;
   library: CompressTotals;
-  /** Samples the last estimate used; null until one has arrived. */
   sampleCount: number | null;
   budgetExhausted?: boolean;
   estimating: boolean;

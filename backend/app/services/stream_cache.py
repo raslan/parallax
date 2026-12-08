@@ -28,7 +28,6 @@ CACHE_DIR = os.path.join(DATA_DIR, "stream-cache")
 _IDLE_TTL_SECONDS = 3600
 # A run nobody has requested a segment from in this long (modal closed) is killed.
 _STALL_SECONDS = 300
-# How long a segment request waits for ffmpeg to produce it.
 _SEGMENT_TIMEOUT_SECONDS = 30
 # Chain straight into the next chunk while the player is this close to it.
 _LOOKAHEAD_SEGMENTS = hls_plan.CHUNK_SEGMENTS * 2
@@ -301,9 +300,6 @@ def _finish_run(sid: str, run: dict) -> None:
             return
         if _state["run"] is run:
             _start_run_locked(nxt // hls_plan.CHUNK_SEGMENTS)
-
-
-# ── session lifecycle ─────────────────────────────────────────────────────────
 
 
 def _sweep_locked() -> None:

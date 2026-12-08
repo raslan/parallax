@@ -69,8 +69,6 @@ function splitByTolerance<T extends { id: number }>(
   return next;
 }
 
-// ── audio-specific ──
-
 /**
  * Client-side duplicate-matching engine for the Audio Duplicates page. Runs entirely in the
  * browser, no server round-trip. Four stackable criteria in a cheapest-first funnel — exact

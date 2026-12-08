@@ -94,7 +94,6 @@ class YtsSubsProvider:
             raise request_failure(exc, f"YTS Subs request failed: {exc}") from exc
 
     def search_titles(self, query: str) -> list[dict]:
-        """Film cards from the site's own title search."""
         text = self._get_text(f"{_BASE_URL}/search/{urllib.parse.quote(query)}")
         if not text:
             return []

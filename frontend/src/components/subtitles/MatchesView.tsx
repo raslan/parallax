@@ -35,7 +35,6 @@ import type { LeftReason, MatchRowState, RunItem } from "@/types/subtitle";
 
 const NONE: ReadonlySet<string> = new Set();
 
-/** What a title (or the whole view) has: ready to download, to check, nothing found. */
 function counts(rows: MatchRowState[]) {
   let ready = 0;
   let flagged = 0;
@@ -61,7 +60,6 @@ function countLine(c: ReturnType<typeof counts>): string {
   return parts.join(" · ");
 }
 
-/** The rail's word for a title. */
 function railStatus(c: ReturnType<typeof counts>): { text: string; tone: string } {
   if (c.checking) return { text: "searching", tone: "bg-primary/60" };
   if (c.failed) return { text: `${c.failed} failed`, tone: "bg-amber-500" };
@@ -78,7 +76,6 @@ interface Season {
   rows: MatchRowState[];
 }
 
-/** A title's rows as seasons of videos, each video with a cell per wanted language. */
 function seasonsOf(rows: MatchRowState[], wanted: string[]): Season[] {
   const byVideo = new Map<string, Map<string, MatchRowState>>();
   for (const r of rows) {
@@ -116,7 +113,6 @@ function summariseLeft(rows: MatchRowState[]) {
   return { byReason, failed, left, total: left + failed };
 }
 
-/** A season with nothing to decide: every cell has a real subtitle or found nothing. */
 const quiet = (s: Season) => s.rows.every((r) => r.status === "has_real" || r.status === "none");
 
 function seasonSummary(s: Season, lang: string): string {
@@ -187,9 +183,7 @@ export function MatchesView({
   onFindAnother: (key: string) => void;
   /** Titles the user has not confirmed the identity of ("Pick which one"): a suggestion, never a block. */
   unconfirmed?: ReadonlySet<string>;
-  /** Back to the Titles step to pick which show or film a title is. */
   onPickTitle?: () => void;
-  /** Opens the Compare sheet for a row (Task 14). */
   onCompare: (row: MatchRowState) => void;
   settingsEngine: string;
   downloading: boolean;

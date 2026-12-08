@@ -10,7 +10,6 @@ const GithubIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-/** Bottom of the docs sidebar: the theme picker and a full-width GitHub button. */
 export function SidebarFooter() {
   return (
     <div className="flex flex-col gap-2">

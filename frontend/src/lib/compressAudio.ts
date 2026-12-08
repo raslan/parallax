@@ -9,7 +9,6 @@ const LOSSLESS = new Set(["flac", "alac", "truehd", "mlp", "wavpack", "tta"]);
 
 export type AudioPick = { mode: string; quality: string; stereo: boolean };
 
-/** What the page sends: the user's pick, or the defaults before the options load. */
 export const DEFAULT_AUDIO_PICK: AudioPick = { mode: "auto", quality: "medium", stereo: false };
 
 /** AAC bitrate for a track: the quality's stereo rate, doubled for surround. */

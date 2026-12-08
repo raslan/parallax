@@ -99,7 +99,6 @@ def remove_pack(pack: dict) -> bool:
 
 
 def http_fetch(url: str) -> Iterator[bytes]:
-    """Stream a file from its uploader."""
     import requests
 
     try:
@@ -155,7 +154,6 @@ def install_pack(
 
 
 def run_pack_install_job(job_id: int, lang: str) -> None:
-    """Queue job body: install one language pack, with progress and cancel on the Jobs page."""
     from app.database import SessionLocal
     from app.models.job import Job, JobStatus
     from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel

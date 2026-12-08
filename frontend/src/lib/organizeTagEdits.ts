@@ -85,7 +85,6 @@ const GPS_RAW = /^(GPS:|XMP-exif:GPS)/;
 const GPS_PRESENT = "Has a location";
 /** The server refuses a longer value (one argument of a tool's command line). */
 const MAX_VALUE_CHARS = 30_000;
-/** Files per apply request, and the rewrite bytes after which a request is closed. */
 const APPLY_CHUNK_FILES = 10;
 const APPLY_CHUNK_BYTES = 1024 ** 3;
 

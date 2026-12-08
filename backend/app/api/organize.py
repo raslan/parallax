@@ -244,7 +244,7 @@ def _servable(db: Session, path: str) -> str:
 @router.get("/thumbnail")
 def read_thumbnail(path: str, db: Session = Depends(get_db)):
     real = _servable(db, path)  # session closed: none held during generation
-    thumb = organize_files.thumbnail_for(real)  # one cache key per file
+    thumb = organize_files.thumbnail_for(real)
     if thumb is None or not os.path.exists(real):
         raise HTTPException(404, "No thumbnail")
     # Read it now rather than FileResponse(thumb): eviction may delete the cache

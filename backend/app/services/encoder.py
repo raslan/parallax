@@ -13,12 +13,10 @@ PRESETS: dict[str, int] = {
 # to avoid size blowup. H.264 and older always target H.264.
 _EFFICIENT_CODECS = {"hevc", "av1", "vp9"}
 
-# Priority order for each codec family. First match wins.
 _H264_PRIORITY = ["h264_nvenc", "h264_qsv", "h264_amf", "h264_vaapi", "libx264"]
 _HEVC_PRIORITY = ["hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_vaapi", "libx265"]
 _AV1_PRIORITY = ["av1_nvenc", "av1_qsv", "av1_amf", "libsvtav1", "libaom-av1"]
 
-# Map encoder name → family string
 _FAMILY_MAP: dict[str, str] = {
     "h264_nvenc": "nvenc",
     "hevc_nvenc": "nvenc",
@@ -198,7 +196,6 @@ def _get_encoders() -> dict[str, str]:
 
 
 def get_encoder_family() -> str:
-    """Return the GPU/encoder family in use: nvenc | qsv | amf | vaapi | software."""
     enc = _get_encoders()
     for name in enc.values():
         family = _FAMILY_MAP.get(name)
@@ -216,7 +213,6 @@ def get_concurrent_limit_hint() -> int | None:
 
 
 def detect_encoder() -> str:
-    """Return the best available H.264 encoder."""
     return _get_encoders()["h264"]
 
 
@@ -229,12 +225,10 @@ def codec_for_source(source_codec: str | None) -> str:
 
 
 def encoder_for_codec(source_codec: str | None) -> str:
-    """Pick output encoder based on source codec efficiency tier."""
     return _get_encoders()[codec_for_source(source_codec)]
 
 
 def family_for_codec_target() -> dict[str, str]:
-    """The encoder family each output codec resolves to right now."""
     return {codec: family_for_encoder(name) for codec, name in _get_encoders().items()}
 
 

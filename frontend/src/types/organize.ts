@@ -57,7 +57,6 @@ export interface FileDetails {
 export interface OrganizeTagInfo {
   /** Canonical fields (title, description, artist, ...); only those the file has. */
   fields: Record<string, string>;
-  /** Every tag as stored, keyed by its own name. */
   raw: Record<string, string>;
   /** One line per stream, e.g. "audio mp3 2ch 44100 Hz". */
   streams: string[];
@@ -78,9 +77,7 @@ export interface TagPlan {
   fields: string[];
   /** Free space a rewrite needs next to the file (0 in place). */
   bytes_needed: number;
-  /** A caution to show beside how it is written. */
   note: string | null;
-  /** Any other tag name can be added. */
   can_add_raw: boolean;
 }
 

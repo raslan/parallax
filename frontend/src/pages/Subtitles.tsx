@@ -98,7 +98,6 @@ export function Subtitles() {
     packsInstalled: packsQ.isSuccess ? packsQ.data.filter((p) => p.installed).length : null,
   });
 
-  // Find subtitles (Titles → Matches → Run) and Generated and translated, over the Home view.
   const w = useSubtitleWorkflow({
     folder,
     titles,

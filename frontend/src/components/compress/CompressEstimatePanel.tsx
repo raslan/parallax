@@ -20,8 +20,6 @@ import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { estimateLabel } from "@/lib/compressEstimate";
 
-// ── CRF quality tiers ─────────────────────────────────────────────────────────
-
 type QualityTier = { label: string; color: string };
 
 const CRF_TIERS: Record<string, Array<{ max: number } & QualityTier>> = {
@@ -138,7 +136,6 @@ export function CompressEstimatePanel({
   totalSourceSize: number;
   totalEstSize: number;
   totalSavingsPct: number;
-  /** How many of the files behind the library / selection figure use a rough estimate. */
   libraryRoughFiles: number;
   totalRoughFiles: number;
 }) {
@@ -284,7 +281,6 @@ export function CompressEstimatePanel({
                   </div>
                 )}
 
-                {/* CRF */}
                 <div className="space-y-2 px-4 py-4">
                   <div>
                     <p className="text-xs font-medium text-foreground">Quality (CRF)</p>
@@ -313,7 +309,6 @@ export function CompressEstimatePanel({
                   </div>
                 </div>
 
-                {/* Max resolution */}
                 <div className="space-y-2 px-4 py-4">
                   <div>
                     <p className="text-xs font-medium text-foreground">Max resolution</p>
@@ -380,7 +375,6 @@ export function CompressEstimatePanel({
                 </div>
               </div>
 
-              {/* Live estimate */}
               {files && (
                 <div className="grid grid-cols-2 gap-3">
                   {estimateCards.map(({ label, value, sub, accent, warn }) => (

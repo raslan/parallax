@@ -2,11 +2,6 @@ import { StatPanel } from "@/components/StatPanel";
 import { languageName } from "@/lib/subtitle-langs";
 import type { LanguageCoverage } from "@/types/subtitle";
 
-/**
- * The folder at a glance: titles, videos, how many videos have a real subtitle in each
- * wanted language, and how many generated or translated subtitles there are (counted
- * apart, never as real). Props-in.
- */
 export function SummaryStrip({
   titles,
   files,

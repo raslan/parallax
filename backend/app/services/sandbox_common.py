@@ -29,7 +29,7 @@ class OutsideRoot(SandboxError):
 
 
 class PathNotFound(SandboxError):
-    """The path does not exist."""
+    pass
 
 
 class FolderNotEmpty(SandboxError):

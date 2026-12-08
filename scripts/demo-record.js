@@ -64,7 +64,6 @@ async function scrubSlider(page, selector, targetValue, durationMs = 1200) {
 
   const page = await ctx.newPage();
 
-  // ── 1. Libraries page ────────────────────────────────────────────────────────
   console.log("1. Libraries page — creating library...");
   await page.goto(`${BASE_URL}/libraries`);
   await page.waitForSelector("text=Add Library", { timeout: 10_000 });
@@ -83,7 +82,6 @@ async function scrubSlider(page, selector, targetValue, durationMs = 1200) {
   await page.locator("button:has-text('Add Library')").last().click();
   await sleep(1000);
 
-  // ── 2. Jobs page ─────────────────────────────────────────────────────────────
   console.log("2. Jobs page — showing scan in progress...");
   await page.goto(`${BASE_URL}/jobs`);
   await page.waitForSelector("text=Jobs", { timeout: 5_000 });
@@ -122,34 +120,28 @@ async function scrubSlider(page, selector, targetValue, durationMs = 1200) {
     await sleep(2000);
   }
 
-  // ── 4. Cleanup page ───────────────────────────────────────────────────────────
   console.log("4. Cleanup page — filtering files...");
   await page.goto(`${BASE_URL}/cleanup`);
   await page.waitForSelector("[data-testid='filter-duration']", { timeout: 10_000 });
   await sleep(800);
 
-  // Enable Duration filter
   console.log("   Enabling Duration filter...");
   await page.locator("[data-testid='filter-duration']").click();
   await sleep(600);
 
-  // Find Files
   console.log("   Clicking Find Files (duration)...");
   await page.click("button:has-text('Find Files')");
   try {
-    // Results render "X files match" or "No files match"
     await page.waitForSelector("text=/files match|No files match/", { timeout: 8_000 });
   } catch {
     await sleep(3000);
   }
   await sleep(1500);
 
-  // Enable Frame Rate filter too
   console.log("   Enabling Frame Rate filter...");
   await page.locator("[data-testid='filter-frame-rate']").click();
   await sleep(600);
 
-  // Find Files again
   console.log("   Clicking Find Files (duration + frame rate)...");
   await page.click("button:has-text('Find Files')");
   try {
@@ -159,7 +151,6 @@ async function scrubSlider(page, selector, targetValue, durationMs = 1200) {
   }
   await sleep(1500);
 
-  // Switch to grid view
   console.log("   Switching to grid view...");
   try {
     await page.waitForSelector("[data-testid='view-grid']", { timeout: 5_000 });
@@ -169,7 +160,6 @@ async function scrubSlider(page, selector, targetValue, durationMs = 1200) {
     console.warn("   View toggle not visible — no results returned.");
   }
 
-  // ── 5. Compress page ──────────────────────────────────────────────────────────
   console.log("5. Compress page — showing CRF slider...");
   await page.goto(`${BASE_URL}/compress`);
   await page.waitForSelector("[data-testid='crf-slider']", { timeout: 10_000 });

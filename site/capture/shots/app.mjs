@@ -1,4 +1,3 @@
-// App-wide pages: Home, command palette, player, filters, themes, settings.
 export default [
   {
     id: "app/home/dashboard",

@@ -17,7 +17,6 @@ const DOT = {
   cancelled: "idle",
 } as const;
 
-/** What is running now, what just finished, and which libraries are loaded. */
 export function RightNow({
   active,
   recent,

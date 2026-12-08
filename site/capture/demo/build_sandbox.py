@@ -75,7 +75,7 @@ def main() -> None:
         put(MP4, f"Inbox/Backyard Astronomy S01E{n:02d}.mp4")
     for n in range(1, 9):
         put(JPGS[n % len(JPGS)], f"Inbox/Holiday 2023 - {n:02d}.jpg")
-    for n in range(1001, 1007):  # camera-style names: the rename demo
+    for n in range(1001, 1007):
         put(JPGS[n % len(JPGS)], f"Inbox/IMG_{n}.jpg")
     for n in range(1, 6):
         audio_cut("memo", MP3S["Anguish"], 20 * n, f"Inbox/Voice Memo {n:03d}.mp3")
@@ -95,12 +95,11 @@ def main() -> None:
         put(JPGS[n % len(JPGS)], f"Sorted/Photos/2023/Holiday 2023 - {n:02d}.jpg")
     (ROOT / "Sorted/Photos/2024").mkdir(parents=True, exist_ok=True)  # empty
 
-    # Samples and extras.
     for n in range(1, 4):
         put(MP4, f"Samples/Sample {n} - Backyard Astronomy.mp4")
     for n in range(1, 4):
         put(MP4, f"Extras/Behind the Scenes/Making of {n}.mp4")
-    (ROOT / "Extras/Trailers").mkdir(parents=True, exist_ok=True)  # empty
+    (ROOT / "Extras/Trailers").mkdir(parents=True, exist_ok=True)
 
     # Old backups: deep and mostly empty.
     for p in ("Old Backups/2019", "Old Backups/2020/Phone", "Old Backups/2020/Camera"):

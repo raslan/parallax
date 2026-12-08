@@ -39,7 +39,7 @@ from app.services.thumbnail_common import (
 # The base cache folders; each library's files live in a folder named by its id under them
 # (`observatory_cache.thumb_dir` / `audio_dir`).
 THUMB_DIR = os.path.join(DATA_DIR, "observatory-thumbnails")
-AUDIO_DIR = os.path.join(DATA_DIR, "observatory-audio")  # MP3 copies of audio browsers cannot play
+AUDIO_DIR = os.path.join(DATA_DIR, "observatory-audio")
 AUDIO_MAX_BYTES = 2 * 1024**3
 # Only our own cache entries: sha1.webp, sha1.<tid>.tmp.webp, sha1.<tid>.frame.jpg, sha1.mp3, and
 # their .failed markers. A thumbnail pattern and an audio pattern, never one sweeping both.

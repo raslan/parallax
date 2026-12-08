@@ -26,7 +26,6 @@ export default [
     waitFor: [/13\s*files match/i],
     crop: { rect: { x: 240, y: 240, width: 1184, height: 630 } },
     steps: async (page, { sleep, focus }) => {
-      // Where the camera looks (page px): the filter bar, its left half, the right half with the joiner, the list.
       const BAR_LEFT = { x: 256, y: 255, width: 560, height: 129 };
       const BAR_RIGHT = { x: 470, y: 255, width: 620, height: 129 };
       const LIST = { x: 256, y: 410, width: 940, height: 330 };
@@ -37,7 +36,7 @@ export default [
       await sleep(500);
       await addFilter.click();
       await sleep(600);
-      await page.getByRole("option", { name: "Duration" }).click(); // "is under 30 seconds"
+      await page.getByRole("option", { name: "Duration" }).click();
       await sleep(1100);
 
       await focus(BAR_RIGHT);
@@ -193,7 +192,7 @@ export default [
       await sleep(700);
       await focus(BAR, { pad: { x: 0, y: 40 } });
       await sleep(900);
-      await xs().nth(0).click(); // drop Exact size
+      await xs().nth(0).click();
       await sleep(1100);
       await xs().nth(0).click(); // drop Duration: a second group of look-alikes appears
       await sleep(900);

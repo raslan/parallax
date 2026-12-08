@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qk } from "@/lib/api";
 
-/** gallery-dl install/version state for the Galleries page + the Update action. */
 export function useGalleryDlStatus() {
   const qc = useQueryClient();
   const { data } = useQuery({

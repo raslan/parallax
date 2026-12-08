@@ -1,4 +1,3 @@
-// Getting started: first scan, jobs, hardware.
 const openAddDialog = async (page) => {
   await page
     .getByRole("button", { name: /^add library$/i })

@@ -16,7 +16,6 @@ const sameRoot = (key: readonly unknown[], rootId: number) =>
 const flag = (list: ObsEntry[], { relPath, on }: Vars) =>
   list.map((e) => (e.relPath === relPath ? { ...e, favorite: on } : e));
 
-/** What a cached observatory query looks like once the flag is flipped (or dropped from favorites). */
 function patch(kind: unknown, data: unknown, vars: Vars, known: ObsEntry | undefined): unknown {
   if (kind === "folder") {
     const v = data as ObsFolderView;

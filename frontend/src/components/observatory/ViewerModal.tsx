@@ -33,7 +33,6 @@ const OWN_TOUCH = "[role='slider'], input, [data-ob-player]";
 // On a touch screen the video fills the width, so a swipe across it must navigate: only the
 // player's own control surfaces (`[data-interactive]` is its control bar) keep their drags.
 const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interactive]";
-/** Seconds from an edge that count as being at it. */
 const EDGE_S = 0.5;
 /** Seconds an arrow seeks in the viewer (audio's waveform uses the same step). */
 const KEY_SEEK_S = 5;

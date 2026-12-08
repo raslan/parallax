@@ -68,13 +68,13 @@ class ScanResult:
     added: int = 0
     updated: int = 0
     removed: int = 0
-    favorites_removed: int = 0  # stars of files that no longer exist
+    favorites_removed: int = 0
     names_removed: int = 0
     status: Literal["ok", "unavailable"] = "ok"
     # Files left out: a name that cannot be a key (backslash, control character) or a second
     # file whose NFC key an earlier file already took.
     skipped: int = 0
-    total: int = 0  # files seen on disk
+    total: int = 0
     cancelled: bool = False
 
 
@@ -91,7 +91,7 @@ class _Item:
 @dataclass
 class _Walk:
     items: list[_Item] = field(default_factory=list)
-    unreadable: list[str] = field(default_factory=list)  # folders we could not list
+    unreadable: list[str] = field(default_factory=list)
     # Folders holding an entry we could list but not inspect (permissions, a flaky mount): the
     # files directly in them are kept, never taken for deleted.
     unsure: set[str] = field(default_factory=set)
@@ -420,7 +420,7 @@ def _drop_names_of_gone_folders(db, root_id: int, result: ScanResult, should_can
     for model in (ObsFolderAlias, ObsFolderCover):
         named = db.scalars(select(model.folder).where(model.root_id == root_id)).all()
         stale = [f for f in named if f and f not in live]
-        db.commit()  # end the read
+        db.commit()
         for start in range(0, len(stale), 500):
             if should_cancel() or not is_live(db, root_id):
                 result.cancelled = True

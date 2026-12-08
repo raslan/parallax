@@ -53,7 +53,6 @@ const die = (msg) => {
   process.exit(1);
 };
 
-// ---------------------------------------------------------------- shots
 async function loadShots() {
   const dir = join(HERE, "shots");
   const shots = [];
@@ -169,7 +168,6 @@ async function cropRect(page, crop, vp = VIEWPORT) {
   return { x, y, width, height };
 }
 
-// ---------------------------------------------------------------- encoders
 function ffmpeg(args) {
   const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", ...args], {
     encoding: "utf8",
@@ -218,7 +216,6 @@ function encodeClip(src, out, rect, startSec, budgetBytes) {
   );
 }
 
-// ---------------------------------------------------------------- demo account (auth shots)
 const DEMO_ACCOUNT = { username: "demo", password: "parallax-demo-pass" };
 let demoCookie = null;
 
@@ -251,7 +248,6 @@ async function prepareAuthShot(shot) {
   if (!demoCookie) die("the demo did not return a session cookie");
 }
 
-// ---------------------------------------------------------------- shot runners
 async function runStill(browser, shot, tmp) {
   // `shot.viewport` captures the app at another window size (e.g. a phone, to show its own mobile layout).
   const vp = shot.viewport ?? VIEWPORT;
@@ -511,7 +507,6 @@ async function runHiresClip(browser, shot, tmp) {
   };
 }
 
-// ---------------------------------------------------------------- main
 const shots = await loadShots();
 if (argv.includes("--list")) {
   for (const s of shots) console.log(`${s.kind.padEnd(5)} ${s.id}  (${s._file})`);

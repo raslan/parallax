@@ -1,7 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-/** The LIVE badge shown on an image that is a Live Photo with a paired clip. */
 export function LiveBadge({ className }: { className?: string }) {
   return (
     <Badge

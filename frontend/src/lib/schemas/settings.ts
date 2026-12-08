@@ -50,7 +50,6 @@ export const downloadsSettingsSchema = z.object({
 });
 export type DownloadsSettingsForm = z.infer<typeof downloadsSettingsSchema>;
 
-/** Seed helpers — map a fetched `Settings` onto each tab's form shape. */
 export const seedTranscoding = (s: Settings): TranscodingForm => ({
   maxConcurrent: s.max_concurrent_transcodes,
   maxConcurrentAudio: s.max_concurrent_audio_transcodes,

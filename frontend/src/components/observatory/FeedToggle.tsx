@@ -1,7 +1,6 @@
 import { GalleryVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Switches the open file between the regular viewer and Feed. Pressed while Feed is on. */
 export function FeedToggle({
   on,
   onToggle,

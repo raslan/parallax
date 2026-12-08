@@ -20,7 +20,7 @@ _SOUND = re.compile(r"[(\[][^()\[\]a-z]*[)\]]")
 # "FURY:", "- NICK:" at the start of a cue: a speaker label, again capitals only.
 _SPEAKER = re.compile(r"^(?:[-–]\s*)?[A-Z][A-Z0-9 .'#\-]{0,30}\s*:\s*")
 
-_MUSIC = "♪♫♬#*"  # ♪ ♫ ♬ and the "#" / "*" some subtitles use for song lines
+_MUSIC = "♪♫♬#*"
 _MUSIC_EDGE = re.compile(rf"^([\s{re.escape(_MUSIC)}]*)(.*?)([\s{re.escape(_MUSIC)}]*)$", re.S)
 
 
@@ -48,7 +48,6 @@ def prepare(raw: str, drop_hi: bool = False) -> Prepared:
 
 
 def restore(prepared: Prepared, translated: str, rtl: bool) -> str:
-    """The text to write back for one cue."""
     # The model writes U+2047 for a character it cannot produce (the "×" in "4 × 400"). Never
     # leave that marker in a subtitle.
     words = " ".join(translated.replace(UNKNOWN_MARK, " ").split())

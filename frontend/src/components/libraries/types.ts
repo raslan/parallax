@@ -34,7 +34,6 @@ export interface AddDialogProps {
  * skeleton; the two `pages/*.tsx` files each pass one of these.
  */
 export interface LibraryKind<T extends LibraryBase> {
-  // page copy
   title: string;
   subtitle: (libs: T[]) => string;
   emptyIcon: LucideIcon;
@@ -53,7 +52,7 @@ export interface LibraryKind<T extends LibraryBase> {
   recordNoun: string;
   leftoverDir: string;
   leftoverFoundNoun: string;
-  leftoverReviewRoute: string; // "/originals" | "/image-quarantined"
+  leftoverReviewRoute: string;
   leftoverButtons: {
     reviewFirst: string;
     keepOnDisk: string;

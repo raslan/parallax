@@ -49,7 +49,6 @@ def get_imdb_id(tmdb_id: int, media_type: Literal["movie", "tv"], api_key: str) 
 
 
 def get_all_episodes(tmdb_id: int, api_key: str) -> list[dict]:
-    """Fetch every episode across all seasons in parallel."""
     r = requests.get(
         f"{TMDB_BASE}/tv/{tmdb_id}",
         params={"api_key": api_key, "language": "en-US"},

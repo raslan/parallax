@@ -51,7 +51,6 @@ function loadRefererMode(): "none" | "site" | "url" | "custom" {
   }
 }
 
-/** Split a persisted yt-dlp rate string (e.g. "100K", "1.5M") into value + unit. */
 function loadThrottledRate(): { value: string; unit: "K" | "M" | "G" } {
   const m = (sessionStorage.getItem("dl_throttled_rate") ?? "").match(/^(\d*\.?\d*)\s*([KMG])?/i);
   const unit = m?.[2]?.toUpperCase();
@@ -103,7 +102,6 @@ export function Downloads() {
       unmaskSegments: false,
     },
   });
-  // Persist cookies to sessionStorage
   useEffect(() => {
     if (activeCookies) sessionStorage.setItem("dl_cookies", activeCookies);
     else sessionStorage.removeItem("dl_cookies");
@@ -128,7 +126,6 @@ export function Downloads() {
     });
   }, [optsForm]);
 
-  // Load default output dir from settings (one-time seed of the form field)
   const { data: settings } = useQuery({
     queryKey: qk.settings(),
     queryFn: () => api.getSettings(),
@@ -142,7 +139,6 @@ export function Downloads() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
 
-  // SSE connection for live updates
   useEventSource<DownloadItem[]>(api.downloadsSseUrl(), setDownloads);
 
   const urlCount = urlInput.split("\n").filter((l) => l.trim()).length;
@@ -284,7 +280,6 @@ export function Downloads() {
 
   return (
     <div className="p-4 md:p-8">
-      {/* Player modal */}
       {playingItem && playingItem.output_path && (
         <VideoPlayerModal
           file={{
@@ -303,7 +298,6 @@ export function Downloads() {
       {/* Two-column layout: left = header + URL input + queue, right = options
           (options card sits in its own grid column so it top-aligns with the title) */}
       <TwoColumnShell id="downloads-split">
-        {/* Left: header + URL input + queue */}
         <div className="space-y-6 min-w-0">
           <div>
             <PageTitle>Downloads</PageTitle>
@@ -328,12 +322,10 @@ export function Downloads() {
             </p>
           </div>
 
-          {/* yt-dlp not installed banner */}
           {ytdlp.missing && !ytdlpBannerDismissed && (
             <YtdlpBanner onDismiss={() => setYtdlpBannerDismissed(true)} />
           )}
 
-          {/* URL input + queue */}
           <div className="space-y-4">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
@@ -380,7 +372,6 @@ export function Downloads() {
               {submitError && <span className="text-xs text-red-400 ml-auto">{submitError}</span>}
             </div>
 
-            {/* Queue */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-3">
@@ -492,7 +483,7 @@ export function Downloads() {
                   <div>
                     {(() => {
                       const groups = new Map<string, DownloadItem[]>();
-                      const order: (string | number)[] = []; // playlist_id strings, or item.id numbers for ungrouped
+                      const order: (string | number)[] = [];
 
                       for (const item of filteredDownloads) {
                         if (item.playlist_id) {
@@ -543,7 +534,6 @@ export function Downloads() {
           </div>
         </div>
 
-        {/* Right: Options (always expanded) */}
         <Card className="overflow-hidden border-border/50 sticky top-6">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
             <div className="flex items-center gap-2 text-sm font-medium">

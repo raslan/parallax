@@ -38,8 +38,6 @@ import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { PageTitle } from "@/components/PageTitle";
 
-// ── Estimation ────────────────────────────────────────────────────────────────
-
 // Resolution-name convention: the number names the SHORT side in landscape
 // orientation (1080p = height 1080, the short side; 4K = height 2160, the
 // short side) — applied to whichever side is actually shorter so portrait
@@ -49,7 +47,6 @@ function exceedsMaxResolution(f: VideoFile, maxShortSide: number | null): boolea
   return Math.min(f.file_width, f.file_height) > maxShortSide;
 }
 
-/** Everything the estimate depends on: the video settings plus what is picked for audio. */
 type EncodeSettings = {
   codec: string;
   crf: number;
@@ -86,7 +83,6 @@ function estimate(f: VideoFile, enc: EncodeSettings): { bytes: number; rough: bo
   );
 }
 
-/** The estimated bytes of a set of files, and how many of them are rough guesses. */
 function sumEstimates(files: VideoFile[], enc: EncodeSettings): { bytes: number; rough: number } {
   let bytes = 0;
   let rough = 0;
@@ -113,7 +109,6 @@ const TONE_CLASS = {
   same: "text-muted-foreground",
   none: "text-muted-foreground/50",
 } as const;
-// The selection bar's badge: the same wording and tone as a row, on a tinted background.
 const BADGE_TONE = {
   grow: "text-red-400 bg-red-400/10",
   shrink: "text-green-400 bg-green-400/10",
@@ -122,8 +117,6 @@ const BADGE_TONE = {
 } as const;
 const ROUGH_HINT =
   "Rough estimate: Parallax has no measured model for this file or encoder, so it uses a flat guess per codec.";
-
-// ── Sort ──────────────────────────────────────────────────────────────────────
 
 type SortKey = "filename" | "codec" | "duration" | "size" | "savings";
 
@@ -222,7 +215,6 @@ export function Compress() {
   // The speed presets only change an NVENC or software encode; QSV and VAAPI have none.
   const showSpeed = !["qsv", "vaapi"].includes(families?.[codec] ?? "");
 
-  // Default to the first library once they load.
   useEffect(() => {
     if (libraryId == null && libraries.length > 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -335,7 +327,6 @@ export function Compress() {
     [filteredFiles, selected],
   );
 
-  // Selection stats
   const totalSourceSize = selectedFiles.reduce((s, f) => s + f.size, 0);
   const { bytes: totalEstSize, rough: totalRoughFiles } = sumEstimates(selectedFiles, enc);
   const totalSavingsPct =
@@ -482,7 +473,6 @@ export function Compress() {
         totalRoughFiles={totalRoughFiles}
       />
 
-      {/* Job progress */}
       {(isRunning || isDone) && jobId != null && (
         <CompressProgress
           isRunning={isRunning}
@@ -499,7 +489,6 @@ export function Compress() {
         />
       )}
 
-      {/* Loading / error */}
       {loadingFiles && (
         <div className="flex items-center gap-3 text-muted-foreground/60 text-sm">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading library files…
@@ -507,7 +496,6 @@ export function Compress() {
       )}
       {filesError && <QueryError error={filesError} onRetry={() => void refetchFiles()} />}
 
-      {/* File list */}
       {filteredFiles && !loadingFiles && (
         <div className="flex-1 min-h-0 flex flex-col gap-3">
           <SmartSelect options={smartOptions} />
@@ -572,7 +560,6 @@ export function Compress() {
             </div>
           ) : (
             <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              {/* Headers */}
               <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
                 <ColHeader
                   label="Filename"
@@ -649,7 +636,6 @@ export function Compress() {
                           <>
                             <span
                               className={cn(
-                                // Under the name no header says which size is which.
                                 "text-xs shrink-0 w-16 text-right font-mono stacked:before:content-['→_']",
                                 label.tone === "grow" ? "text-red-400" : "text-muted-foreground",
                               )}

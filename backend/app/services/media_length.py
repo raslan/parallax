@@ -47,7 +47,7 @@ def packet_length(
     try:
         with watch:
             for line in proc.stdout:
-                if line.startswith("#tb "):  # "#tb 0: 1/44100"
+                if line.startswith("#tb "):
                     stream, _, ratio = line[4:].partition(":")
                     top, _, bottom = ratio.strip().partition("/")
                     time_bases[stream] = int(top) / int(bottom)

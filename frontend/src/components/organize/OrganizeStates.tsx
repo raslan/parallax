@@ -3,7 +3,6 @@ import { CornerLeftUp, FolderOpen, FolderTree, FolderX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 
-/** No root folder chosen yet. */
 export function NoRootState({ onChoose }: { onChoose: () => void }) {
   return (
     <EmptyState

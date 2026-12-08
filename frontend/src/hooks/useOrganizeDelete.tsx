@@ -22,7 +22,6 @@ export interface OrganizeDeleteHandlers {
   onFilesResult: (result: OrganizeDeleteResult) => void;
   /** A file delete failed for a reason other than the root vanishing (e.g. network). */
   onFilesError: (error: unknown) => void;
-  /** An emptied folder the user chose to delete is gone. */
   onEmptyFolderDeleted: (path: string) => void;
   onFolderDeleted: (path: string) => void;
   /** A folder delete failed part-way; the backend may have removed some of it. */

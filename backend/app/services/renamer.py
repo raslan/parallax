@@ -147,7 +147,7 @@ def compute_ops(
         if abs_folder != os.path.abspath(new_folder):
             folder_ops.append({"old_path": folder_path, "new_path": new_folder})
 
-    else:  # tv
+    else:
         for m in mappings:
             fp = m.get("file_path", "")
             ep_num = m.get("episode_number")

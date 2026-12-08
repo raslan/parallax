@@ -41,7 +41,7 @@ function chipSummary(key: AudioFixKey, v: AudioFixValues): string | null {
     case "channel":
       return CHANNEL_OPTIONS.find((o) => o.value === v.channelOp)?.label ?? v.channelOp;
     default:
-      return null; // normalize — no params
+      return null;
   }
 }
 

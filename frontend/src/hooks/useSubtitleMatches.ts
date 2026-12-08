@@ -19,7 +19,6 @@ const POLL_MS = 2000;
 /** Failed reads of the job in a row after which the view stops asking. */
 const MAX_POLL_FAILURES = 6;
 
-/** What the user did on this page since: their choices, and rows searched again by hand. */
 interface Overlay {
   found?: { candidates: Candidate[]; errors: { provider: string; message: string }[] };
   searching?: boolean;
@@ -264,7 +263,6 @@ export function useSubtitleMatches({
     jobStatus,
     jobError: job?.error ?? null,
     currentFile: job?.current_file ?? null,
-    /** Pending or running: the search is still working. */
     running: jobStatus !== null && !TERMINAL.has(jobStatus),
     settings,
     wanted: settings?.languages ?? [],

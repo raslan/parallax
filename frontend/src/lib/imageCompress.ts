@@ -3,7 +3,6 @@ import type { ImageCompressEstimateResponse, ImageCompressFormat } from "@/types
 // The first four helpers mirror backend/app/services/image_compress_plan.py and must stay equal
 // to it (lib/imageCompress.test.ts carries the backend's cases).
 
-/** Labels of the Format control and of the "not {format}" quick selection. */
 export const FORMAT_LABEL: Record<ImageCompressFormat, string> = {
   same: "Same format",
   jpeg: "JPEG",
@@ -56,7 +55,6 @@ export function liveKeepClipAllowed(
   return !strip && JPEG_EXTENSIONS.has(outputExtension(extension, format));
 }
 
-/** How many of these images get a different extension (so a new file name) with this format. */
 export function countConverted(
   files: { extension: string }[],
   format: ImageCompressFormat,

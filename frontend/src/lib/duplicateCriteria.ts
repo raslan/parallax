@@ -84,7 +84,6 @@ export function criteriaReachFurther(
   );
 }
 
-/** The same for the audio page's four criteria. */
 export function audioCriteriaReachFurther(
   criteria: AudioDuplicateCriteria,
   last: AudioDuplicateCriteria,

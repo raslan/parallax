@@ -104,7 +104,6 @@ export function Cleanup() {
     queryFn: () => api.getLibraries(),
   });
 
-  // Default to the first library once they load.
   useEffect(() => {
     if (selectedId == null && libraries.length > 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect

@@ -56,7 +56,6 @@ export function ViewerTitleBar({
   );
 }
 
-/** The regular viewer's foot: the position and the filmstrip. */
 export function ViewerFooter({
   entries,
   index,

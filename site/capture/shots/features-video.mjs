@@ -1,4 +1,3 @@
-// Videos: Libraries and Files pages.
 export default [
   {
     id: "features/libraries/overview",

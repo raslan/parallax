@@ -1,6 +1,5 @@
 import { MOTION_EASE, prefersReducedMotion } from "@/lib/flip";
 
-/** How long the next file takes to slide in, in ms. */
 export const SLIDE_MS = 220;
 
 /**

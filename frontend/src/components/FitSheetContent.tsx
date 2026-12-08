@@ -3,7 +3,6 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-/** The screen edges each side of sheet touches. */
 const SAFE_EDGES = {
   left: "pt-safe-4 pb-safe-4 pl-safe-4",
   right: "pt-safe-4 pr-safe-4 pb-safe-4",

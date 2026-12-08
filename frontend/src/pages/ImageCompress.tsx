@@ -75,7 +75,6 @@ function groupRatio(estimate: ImageCompressEstimateResponse | undefined, extensi
   return g?.estimated && g.size_in > 0 ? g.size_out / g.size_in : null;
 }
 
-/** "-45%" / "+12%" for one image, or null while there is no estimate for its group. */
 function badgeFor(ratio: number | null): { text: string; tone: "good" | "grow" | "flat" } | null {
   if (ratio === null) return null;
   const pct = Math.round((1 - ratio) * 100);
@@ -279,7 +278,6 @@ export function ImageCompress() {
   const targetLabel = format === "same" ? "JPEG" : FORMAT_LABEL[format];
   const toJpeg = format === "same" || format === "jpeg";
 
-  // ── Smart select ──────────────────────────────────────────────────────────────
   const smartOptions: SmartSelectOption[] = useMemo(() => {
     const all = sorted ?? [];
     const set = (id: string, label: string, hint: string, pick: (f: ImageFile) => boolean) => {
@@ -326,7 +324,6 @@ export function ImageCompress() {
     ];
   }, [sorted, estimate, selected, setSelected, format, maxShortSide, resolutions, maxResolution]);
 
-  // ── Live Photos ───────────────────────────────────────────────────────────────
   const selectedIds = useMemo(() => selectedFiles.map((f) => f.id), [selectedFiles]);
   // `ready`: every lookup answered. `settled`: none is still pending, though one may have failed.
   const { clips, ready: liveReady, settled: liveSettled } = useLiveClips(selectedIds);
@@ -718,8 +715,6 @@ export function ImageCompress() {
               )}
               {(estimating || pending) && (
                 <span className="flex items-center gap-2 text-sm">
-                  {/* A phone gives the figures a line of their own: until they arrive, say
-                      what the line is for. */}
                   {!isDesktop && !haveSelEstimate && <SelectionResultLead />}
                   <Loader2
                     data-testid="estimate-spinner"

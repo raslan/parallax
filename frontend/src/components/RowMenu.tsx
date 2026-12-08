@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
-/** One entry in a file row/card menu. `separatorBefore` groups destructive actions apart. */
 export interface RowAction {
   label: string;
   icon: LucideIcon;

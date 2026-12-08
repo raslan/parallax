@@ -118,7 +118,6 @@ def delete_image_library(
     for job in active_jobs:
         request_cancel(job.id)
 
-    # Detach this library's job history from it
     db.query(Job).filter(
         Job.library_id == library_id, Job.type.in_(IMAGE_LIBRARY_JOB_TYPES)
     ).update({Job.library_id: None}, synchronize_session=False)

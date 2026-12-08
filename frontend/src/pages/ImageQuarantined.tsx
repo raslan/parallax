@@ -26,8 +26,6 @@ import { cn } from "@/lib/utils";
 const REPLACE_NOTE =
   "If there is a processed copy of it in the library (from Compress or Upscale), it will be replaced.";
 
-// ── Per-library group ─────────────────────────────────────────────────────────
-
 function LibraryGroup({
   libraryName,
   entries,
@@ -294,8 +292,6 @@ function LibraryGroup({
   );
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────────
-
 export function ImageQuarantined() {
   const queryClient = useQueryClient();
   const {
@@ -340,7 +336,6 @@ export function ImageQuarantined() {
 
   return (
     <div className="p-4 md:p-8 space-y-6">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <PageTitle>Quarantine</PageTitle>
@@ -367,7 +362,6 @@ export function ImageQuarantined() {
         />
       )}
 
-      {/* Content */}
       {loading && !hasEntries ? (
         <GridSkeleton />
       ) : listError && !quarantined ? (

@@ -31,7 +31,7 @@ class SubtitleFileError(Exception):
 
 
 class SubtitleNotFound(SubtitleFileError):
-    """The video or subtitle file does not exist."""
+    pass
 
 
 def _real(path: str) -> str:

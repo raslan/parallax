@@ -80,7 +80,6 @@ def _read_chunk(paths: list[str]) -> dict[str, str]:
 
 
 def find_clips(image_paths: Sequence[str]) -> dict[str, ClipInfo]:
-    """The paired clip of each photo that has one, keyed by the photo's path."""
     # Imported here: image_scanner pulls in PIL, numpy and imagehash, which this module's
     # importers (and the no-candidates path) do not need.
     from app.services.image_scanner import SUPPORTED_EXTENSIONS
@@ -89,7 +88,6 @@ def find_clips(image_paths: Sequence[str]) -> dict[str, ClipInfo]:
     for path in image_paths:
         folders.setdefault(os.path.dirname(path), []).append(path)
 
-    # photo -> (clip path, same-stem sibling photos)
     candidates: dict[str, tuple[str, list[str]]] = {}
     for folder, photos in folders.items():
         clips: dict[str, str] = {}

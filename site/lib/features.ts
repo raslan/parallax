@@ -293,7 +293,6 @@ const landingPhrases: [string, string][] = [
   ...LANDING_EXTRAS.map((e): [string, string] => [e.phrase, e.href]),
 ];
 
-/** The phrases for the landing page's "Parallax will ..." sentence, each with the page it links to. */
 export const LANDING_MORE: [string, string][] = LANDING_ORDER.map((href) => {
   const hit = landingPhrases.find(([, h]) => h === href);
   if (!hit) throw new Error(`LANDING_ORDER lists ${href}, which has no landing phrase`);

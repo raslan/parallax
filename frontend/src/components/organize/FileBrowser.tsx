@@ -107,7 +107,6 @@ const COLUMNS: {
   },
 ];
 
-/** Width and visibility of a tag column; shared by its cells and its header. */
 // They share the row's spare width with the file name (flex-1, no fixed width), so a few
 // tag columns can never squeeze the name down to nothing; long values just truncate.
 // A stacked row gives the tags one shared line of their own, under the other details.
@@ -426,7 +425,6 @@ export function FileBrowser({
 
   const selectable = onToggleSelect !== undefined;
   const listHeader = onSort && sortKey && sortDir && (
-    // The name, then COLUMNS, as FileListRow lays them out.
     <FileListHeader
       selectable={selectable}
       className="border-b border-border/30 bg-muted/20 py-1.5 pr-4 stacked:pr-10"

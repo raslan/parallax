@@ -49,9 +49,6 @@ interface Parsed extends Rgb {
   clipped: boolean;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Parsing
-
 const NUM = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 const NAMED: Record<string, [number, number, number, number]> = {
   white: [1, 1, 1, 1],
@@ -195,14 +192,10 @@ export function parseColor(value: string, name = "colour"): Parsed {
     const ch = (t: string) => component(t, 255, name, value) / 255;
     return finish(ch(t0), ch(t1), ch(t2), alpha);
   }
-  // hsl(), hsla() or a bare triplet.
   const pct = (t: string) => component(t, 100, name, value) / 100;
   const [r, g, b] = hslToRgb(hue(t0, name, value), pct(t1), pct(t2));
   return finish(r, g, b, alpha);
 }
-
-// ---------------------------------------------------------------------------------------------
-// Conversion and maths
 
 function toHsl({ r, g, b }: Rgb): { h: number; s: number; l: number } {
   const max = Math.max(r, g, b);
@@ -252,10 +245,6 @@ export function contrastRatio(a: Rgb | string, b: Rgb | string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// ---------------------------------------------------------------------------------------------
-// Extraction from pasted text
-
-// Strip block comments.
 function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
 }
@@ -339,13 +328,9 @@ export function extractDarkVars(text: string): Record<string, string> {
   return t.startsWith("{") && /^\{\s*"/.test(t) ? extractFromJson(t) : extractFromCss(t);
 }
 
-// ---------------------------------------------------------------------------------------------
-// Building the theme
-
 export interface BuiltTheme {
   /** Bare HSL triplets for every REQUIRED_VARS entry. */
   vars: Record<string, string>;
-  /** Variables read from the source. */
   converted: string[];
   /** Variables missing from the source and derived (rule in the string). */
   derived: { name: string; rule: string }[];
@@ -455,9 +440,6 @@ export function buildTheme(source: Record<string, string>): BuiltTheme {
   return { vars, converted, derived, warnings, onAccent };
 }
 
-// ---------------------------------------------------------------------------------------------
-// Rendering
-
 export interface RenderInput {
   id: string;
   label: string;
@@ -499,7 +481,6 @@ export function renderThemeCss({ id, label, source, vars, onAccent }: RenderInpu
   return lines.join("\n");
 }
 
-/** Convenience: pasted text -> built theme. */
 export function importTheme(text: string): BuiltTheme {
   return buildTheme(extractDarkVars(text));
 }

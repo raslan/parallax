@@ -16,7 +16,6 @@ function episodeLabel(r: Pick<MatchRowState, "season" | "episode" | "filename">)
   return r.filename;
 }
 
-/** What the length check said about a row's top candidate, as a short line. */
 function LengthLine({ row, checksSkipped }: { row: MatchRowState; checksSkipped: boolean }) {
   const l = row.lengthResult;
   if (!l)
@@ -43,7 +42,6 @@ function LengthLine({ row, checksSkipped }: { row: MatchRowState; checksSkipped:
   return <span className="text-muted-foreground">length unknown</span>;
 }
 
-/** One cell: a video in one wanted language. */
 function MatchCell({
   row,
   keepExisting,
@@ -181,13 +179,6 @@ function MatchCell({
   );
 }
 
-/**
- * One video of the matches: its episode label, then a cell per wanted language with the chosen
- * candidate (source, release, length check, a tickbox to download it, Compare), "Has a
- * real subtitle" with Find another, or "None found" with each source's reason. When Keep
- * existing is off and a generated or translated file of that language exists, the cell
- * says the download replaces it. Props-in/callbacks-out.
- */
 export function MatchRow({
   cells,
   wanted,

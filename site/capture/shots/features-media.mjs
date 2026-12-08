@@ -1,4 +1,3 @@
-// Features pages: the image and audio versions of shared pages.
 export default [
   {
     id: "features/files/images",

@@ -66,7 +66,6 @@ export function OptionsPanel({
 
   return (
     <div className="space-y-4">
-      {/* Mode */}
       <div className="space-y-1.5">
         <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
           Mode
@@ -148,7 +147,6 @@ export function OptionsPanel({
         </div>
       </div>
 
-      {/* Parallel fragments */}
       <div className="space-y-1.5">
         <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
           Parallel fragments
@@ -168,7 +166,6 @@ export function OptionsPanel({
         </div>
       </div>
 
-      {/* Trim */}
       <div className="space-y-1.5">
         <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
           Trim
@@ -195,7 +192,6 @@ export function OptionsPanel({
         </div>
       </div>
 
-      {/* Output directory */}
       <div className="space-y-1.5">
         <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
           Output directory
@@ -231,7 +227,6 @@ export function OptionsPanel({
         )}
       </div>
 
-      {/* Subtitles */}
       <div className="space-y-1.5">
         <label className="flex items-center gap-2 cursor-pointer">
           <Checkbox
@@ -253,7 +248,6 @@ export function OptionsPanel({
         )}
       </div>
 
-      {/* Group by uploader — nest each file under an uploader/ subfolder */}
       <div className="space-y-1.5">
         <label className="flex items-center gap-2 cursor-pointer">
           <Checkbox
@@ -303,7 +297,6 @@ export function OptionsPanel({
         </label>
       </div>
 
-      {/* Stream whose pieces are dressed up as images — off unless the user turns it on */}
       <div className="space-y-1.5">
         <label className="flex items-start gap-2 cursor-pointer">
           <Checkbox
@@ -325,7 +318,6 @@ export function OptionsPanel({
       </div>
 
       <OptionSection title="Advanced">
-        {/* Impersonate */}
         {impersonateTargets.length > 0 && (
           <div className="space-y-1.5">
             <label className="flex items-center gap-2 cursor-pointer">
@@ -357,7 +349,6 @@ export function OptionsPanel({
           </div>
         )}
 
-        {/* Anti-throttle */}
         <div className="space-y-1.5">
           <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
             Anti-throttle
@@ -427,7 +418,6 @@ export function OptionsPanel({
           </p>
         </div>
 
-        {/* Extra args */}
         <div className="space-y-1.5">
           <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/40">
             Extra yt-dlp args

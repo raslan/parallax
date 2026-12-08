@@ -113,7 +113,6 @@ function FileCard({
             </div>
           )}
         </div>
-        {/* Which copy goes is decided by these, and a phone has no tooltip: shown whole there. */}
         <TapHint content={file.filename}>
           <p className="text-xs font-medium wrap-anywhere md:truncate" title={file.filename}>
             {file.filename}

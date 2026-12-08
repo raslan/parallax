@@ -29,7 +29,6 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 const parentOf = (relPath: string) => relPath.slice(0, Math.max(0, relPath.lastIndexOf("/")));
 
-/** The folder an item sits in, as links to each level. */
 function PathLinks({
   relPath,
   rootId,

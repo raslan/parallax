@@ -79,7 +79,6 @@ export function LoopVideo({ alt, width, height, takes }: Props) {
   const takeFor = (t: string) => takes[t] ?? takes[DEFAULT_THEME]!;
 
   const videos = [useRef<HTMLVideoElement>(null), useRef<HTMLVideoElement>(null)];
-  // Which theme's take each of the two videos holds, and which of them is showing.
   const [held, setHeld] = useState<[string, string]>([DEFAULT_THEME, DEFAULT_THEME]);
   const [front, setFront] = useState<0 | 1>(0);
   const [near, setNear] = useState(false);

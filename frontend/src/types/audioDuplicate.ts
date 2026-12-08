@@ -4,7 +4,6 @@ export interface AudioDuplicateCriteria {
   duration_tolerance: number;
   use_content_date: boolean;
   content_date_tolerance: number;
-  /** Which date the date match compares: the content date or the file's own date modified. */
   date_basis: "content" | "modified";
   use_audio: boolean;
   /** Shared audio, "Min shared": share (0-1) of the shorter file that must be found in the other. */

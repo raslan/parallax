@@ -2,7 +2,6 @@ import { Copy, Play } from "lucide-react";
 import { toast } from "sonner";
 import type { RowAction } from "@/components/RowMenu";
 
-/** Play + Copy path (when a path is known), then any page-specific actions. */
 export function buildRowActions({
   onPlay,
   path,

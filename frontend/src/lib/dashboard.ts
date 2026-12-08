@@ -110,13 +110,11 @@ export function heatmapCells(
   }));
 }
 
-/** "1.24 TB" → { value: "1.24", unit: "TB" } for display at two sizes. */
 export function splitSize(bytes: number): { value: string; unit: string } {
   const [value = "0", unit = "B"] = formatSize(Math.max(0, bytes)).split(" ");
   return { value, unit };
 }
 
-/** "3 h 20 min", "45 min", "under a minute". */
 export function formatDurationWords(seconds: number): string {
   if (seconds < 60) return "under a minute";
   const totalMin = Math.round(seconds / 60);

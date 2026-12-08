@@ -15,9 +15,8 @@ from app.services.image_compress_plan import format_group
 
 logger = logging.getLogger(__name__)
 
-# --- Bounds (builder's numbers) ---
 PER_GROUP = 4  # samples per format group
-TOTAL = 16  # samples overall
+TOTAL = 16
 TIME_BUDGET_S = 8.0  # stop sampling after this many seconds
 MAX_SAMPLE_PIXELS = 40_000_000  # larger images are not sampled
 MIN_USABLE = 3  # a group with at least this many files needs this many usable samples
@@ -66,7 +65,7 @@ def estimate(
 
     order = sorted(by_group, key=lambda g: sum(r[2] for r in by_group[g]), reverse=True)
     tried: set[int] = set()
-    tried_in = dict.fromkeys(by_group, 0)  # rows tried per group, so none exceeds PER_GROUP
+    tried_in = dict.fromkeys(by_group, 0)
     # Two passes, so a slow group cannot starve the others: every group gets MIN_USABLE samples
     # first, then the groups are filled up to PER_GROUP.
     for per_group in (MIN_USABLE, PER_GROUP):

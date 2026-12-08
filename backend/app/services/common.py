@@ -1,5 +1,3 @@
-"""Shared state and utilities for background job workers."""
-
 import contextlib
 import os
 import shutil

@@ -146,7 +146,6 @@ export function GalleryRow({
     </div>
   );
 
-  // ---- Terminal row: compact history ---------------------------------------
   if (!isActive) {
     return (
       // The row answers to its own width: the queue is also narrow in a narrow desktop window.
@@ -199,13 +198,11 @@ export function GalleryRow({
     );
   }
 
-  // ---- Active row: room + live motion ------------------------------------
   const recent = row.recent_files.slice(-3);
 
   return (
     <div className="@container border-l-2 border-primary/50 border-b border-border/40 last:border-b-0 px-4 py-4 hover:bg-muted/20 transition-colors group">
       <div className="flex flex-wrap items-start gap-4 @lg:flex-nowrap">
-        {/* Left: badge + url + filename stream */}
         <div className="flex-1 min-w-0 space-y-2 @max-lg:basis-full">
           <div className="flex items-center gap-2">
             <DownloadStatusBadge status={row.status} />
@@ -232,7 +229,6 @@ export function GalleryRow({
           </div>
         </div>
 
-        {/* Right: 3-up stat strip + hover actions */}
         <div className="flex items-start gap-4 shrink-0 @max-lg:basis-full">
           <div className="flex flex-col items-center min-w-14">
             <span

@@ -106,7 +106,6 @@ def _mark_job_crashed(job_id: int | None, exc: BaseException) -> None:
 
 
 def cancel_pending(job_id: int) -> bool:
-    """Remove a queued-but-not-started job. Returns True if it was pending."""
     if job_id in _pending:
         _pending.discard(job_id)
         return True

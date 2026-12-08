@@ -42,9 +42,6 @@ function walk(dir, filter = () => true) {
   return out;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Config
-
 /** App route -> the docs page that covers it, relative to content/docs, no extension. Twin pages (the image and
  *  audio versions of a video page) share the video page. This is the app's own map (`frontend/src/lib/docsRoutes.json`),
  *  which the app reads to show its "Documentation" link, so the two cannot disagree. Routes outside the nav (Home, Jobs,
@@ -85,9 +82,6 @@ const SOURCE_EXEMPT = ["app/robots.ts"];
 const STRICT = /yt-dlp|yt_dlp|youtube-dl|gallery-dl|gallery_dl/i;
 const LANDING_EXTRA = /nudenet|downloads|galleries/i;
 
-// ---------------------------------------------------------------------------------------------
-// 1. Nav routes <-> docs pages
-
 const navSource = read(path.join(repo, "frontend/src/components/layout/nav-config.ts"));
 const navRoutes = [...new Set([...navSource.matchAll(/\bto:\s*"(\/[^"]*)"/g)].map((m) => m[1]))];
 const docsDir = path.join(site, "content/docs");
@@ -105,9 +99,6 @@ for (const [route, page] of Object.entries(ROUTE_DOCS)) {
   if (!existsSync(path.join(docsDir, `${page}.mdx`)))
     fail(`${route}: docs page content/docs/${page}.mdx does not exist`);
 }
-
-// ---------------------------------------------------------------------------------------------
-// 2. Docs pages <-> shots
 
 const manifest = JSON.parse(read(path.join(site, "lib/media-manifest.json")));
 // Plain <Shot> ids and <ThemedShot> ids are tracked apart: only a ThemedShot renders the other
@@ -246,10 +237,6 @@ for (const t of spec.tags ?? []) {
   if (!t.description) warn(`API tag "${t.name}" has no description`);
 }
 
-// ---------------------------------------------------------------------------------------------
-// 4. Forbidden terms
-
-// 4a. robots.txt must disallow every page that names the tools.
 function robotsDisallows() {
   const built = path.join(site, "out/robots.txt");
   if (!quick && existsSync(built)) {
@@ -284,7 +271,6 @@ for (const file of sourceDirs.flatMap((d) =>
 // The shot manifest is published data (alt text, routes).
 if (STRICT.test(JSON.stringify(manifest))) fail("lib/media-manifest.json names a forbidden term");
 
-// 4c. The landing route must not mention the extra terms.
 const landingSource = path.join(site, "app/(home)/page.tsx");
 if (existsSync(landingSource) && LANDING_EXTRA.test(read(landingSource))) {
   fail(

@@ -46,7 +46,7 @@ class Unmasker:
     def __init__(self, url: str, headers: dict[str, str], fetch: Fetch = fetch_bytes) -> None:
         self.headers = headers
         self._fetch = fetch
-        self._routes: dict[str, tuple[str, str]] = {}  # path -> (kind, upstream url)
+        self._routes: dict[str, tuple[str, str]] = {}
         self._lock = threading.Lock()
         self._cache: OrderedDict[str, bytes] = OrderedDict()
         self._routes[ROOT_PATH] = ("playlist", url)
@@ -58,7 +58,6 @@ class Unmasker:
         self._pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="hls-fetch")
 
     def stop(self) -> None:
-        """End every fetch in progress and refuse new ones."""
         self._stop.set()
         self._pool.shutdown(wait=False, cancel_futures=True)
 
@@ -84,7 +83,7 @@ class Unmasker:
             if line.startswith("#EXT-X-STREAM-INF"):
                 next_is = "playlist"
             if line.startswith("#"):
-                # key, init segment, and audio/subtitle rendition URIs
+
                 def swap(m: re.Match[str], line: str = line) -> str:
                     if urlsplit(m.group(1)).scheme not in ("", "http", "https"):
                         return m.group(0)  # data:, skd:// ...: the downloader's business
@@ -201,7 +200,7 @@ def _handler_for(unmasker: Unmasker) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(body)
 
-        def log_message(self, *_: object) -> None:  # keep the server log quiet
+        def log_message(self, *_: object) -> None:
             pass
 
     return Handler

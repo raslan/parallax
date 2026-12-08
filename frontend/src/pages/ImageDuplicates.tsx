@@ -56,7 +56,6 @@ function ImageCard({
         imgClassName="object-cover"
       />
 
-      {/* Checkbox top-left */}
       <div
         onClick={(e) => {
           e.stopPropagation();
@@ -72,7 +71,6 @@ function ImageCard({
         {isChecked && <Check className="h-3 w-3 text-white" />}
       </div>
 
-      {/* Suggested keep badge top-right */}
       {isSuggested && (
         <div className="absolute top-1.5 right-1.5 bg-primary/90 text-primary-foreground text-3xs font-semibold px-1.5 py-0.5 rounded z-10">
           KEEP
@@ -177,7 +175,6 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
     [clusters, allImages],
   );
 
-  // Suggested keep per cluster (null for an empty one).
   const keepIds = useMemo(
     () => rawClusterImages.map((imgs) => (imgs.length ? pickImageKeep(imgs) : null)),
     [rawClusterImages],
@@ -286,7 +283,6 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
         )}
       </div>
 
-      {/* Criteria card */}
       <Card>
         <CardContent className="px-4 py-4">
           <div className="flex flex-wrap items-center gap-4">

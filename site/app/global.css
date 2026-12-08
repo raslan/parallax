@@ -7,7 +7,6 @@
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  /* Parallax radius is 0.4rem (tight). */
   --radius-sm: 0.25rem;
   --radius-md: 0.3rem;
   --radius-lg: 0.4rem;

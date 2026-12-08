@@ -14,7 +14,6 @@ export interface GridGeometry {
   rowGap: number;
 }
 
-/** Normalised rect spanning two points, in any drag direction. */
 export function rectBetween(ax: number, ay: number, bx: number, by: number): Rect {
   return {
     left: Math.min(ax, bx),

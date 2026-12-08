@@ -46,7 +46,6 @@ export function isClean(row: MatchRowState, checksSkipped = false): boolean {
   );
 }
 
-/** Why automatic save left a row for the user, in plain words. */
 export const LEFT_REASON_TEXT: Record<LeftReason, string> = {
   identity_unconfirmed: "Title not confirmed",
   episode_unknown: "Season or episode not read from the name",
@@ -67,7 +66,6 @@ export function identityCertain(choice: TitleChoice): boolean {
   return choice.group.layout_clean || choice.confirmed === true;
 }
 
-/** The approved rows as run items, in row order. */
 export function runItems(rows: MatchRowState[]): RunItem[] {
   return rows.flatMap((r) =>
     r.candidate && (r.verdict === "use" || r.verdict === "use_and_sync")

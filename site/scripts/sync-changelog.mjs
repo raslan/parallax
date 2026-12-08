@@ -14,11 +14,11 @@ const HIDDEN = /yt-?dlp|youtube-?dl|gallery-?dl|galler|ytdl/i;
 
 const mdx = (s) =>
   s
-    .replace(/\s*\(\[[0-9a-f]{7,}\]\([^)]*\)\)\s*$/, "") // trailing commit link
+    .replace(/\s*\(\[[0-9a-f]{7,}\]\([^)]*\)\)\s*$/, "")
     .replace(/\\/g, "\\\\")
     .replace(/[{}]/g, (c) => `\\${c}`)
     .replace(/</g, "&lt;")
-    .replace(/\*\*([^*]+):\*\*\s*/, "$1: ") // "**scope:** text" -> "scope: text"
+    .replace(/\*\*([^*]+):\*\*\s*/, "$1: ")
     .replace(/\bPrune\b/g, "Organize") // the page was renamed
     .replace(/\bprune\b/g, "organize");
 

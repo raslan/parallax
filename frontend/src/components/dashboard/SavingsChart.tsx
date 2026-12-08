@@ -15,7 +15,6 @@ function formatBucket(iso: string): string {
   });
 }
 
-/** Cumulative space saved across the window, with a hover read-out per bucket. */
 export function SavingsChart({ points }: { points: readonly StatsPoint[] }) {
   const gradId = useId();
   const [hover, setHover] = useState<number | null>(null);

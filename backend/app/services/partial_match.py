@@ -14,14 +14,12 @@ FRAMES_PER_SECOND = 1 / 0.1238  # chromaprint item duration
 
 _POP8 = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint8)
 
-# Candidate generation
 MAX_BUCKET = 8  # ignore keys that occur more often than this (silence, loops)
 SMOOTH = 3  # votes within +-3 frames count as one offset (small drift)
 MIN_VOTES = 10
 MAX_OFFSETS = 12
 SUPPRESS = 24  # frames around a chosen offset that can't be chosen again
 
-# Verification
 WINDOW = 40  # frames (~5 s)
 MAX_BER = 0.35  # fraction of differing bits allowed in a passing window
 MIN_CHANGE = 0.5  # a window must change frame-to-frame (rejects silence)
@@ -204,7 +202,7 @@ class PartialMatch:
     coverage_long: float
     segments: int
     longest_s: float
-    matched_s: float  # total matched audio, seconds
+    matched_s: float
     offsets_s: list[float]
 
 

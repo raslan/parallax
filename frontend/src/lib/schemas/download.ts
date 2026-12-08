@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-/** yt-dlp download options form (the Downloads page right-hand panel). */
 export const downloadOptionsSchema = z.object({
   audioOnly: z.boolean(),
   quality: z.string(),
@@ -28,7 +27,7 @@ export const downloadOptionsSchema = z.object({
     .default(""),
   throttledRateUnit: z.enum(["K", "M", "G"]).default("M"),
   groupByUploader: z.boolean().default(false),
-  embedMetadata: z.boolean().default(true), // write title, uploader, date and description into the file
+  embedMetadata: z.boolean().default(true),
   embedChapters: z.boolean().default(true),
   unmaskSegments: z.boolean().default(false),
 });

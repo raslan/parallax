@@ -42,7 +42,6 @@ export function useSubtitleActivity() {
     queryFn: () => api.getJobs(),
   });
 
-  // The set of active jobs and their states, as one comparable string.
   const signature = (jobs ?? [])
     .filter((j) => ACTIVE.has(j.status))
     .map((j) => `${j.id}:${j.status}`)

@@ -31,7 +31,6 @@ export function dateCutoffSeconds(v: DateValue, nowSeconds = Date.now() / 1000):
   return nowSeconds - v.n * (UNIT_SECONDS[v.unit] ?? 86400);
 }
 
-/** Short text for the filter chip: "30 days" or "2024-05-01". */
 export function formatDateValue(v: DateValue): string {
   return isAbsoluteDate(v) ? v.date : `${v.n} ${v.unit}`;
 }

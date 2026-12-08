@@ -56,7 +56,7 @@ def render_jpeg(path: str, quality: int = 90) -> bytes:
             icc = img.info.get("icc_profile")
             if icc is not None and icc[16:20] != b"RGB ":
                 icc = None  # a Gray profile on an RGB JPEG would be wrong
-            rgb = img if img.mode == "RGB" else img.convert("RGB")  # no copy when already RGB
+            rgb = img if img.mode == "RGB" else img.convert("RGB")
             out = io.BytesIO()
             rgb.save(out, "JPEG", quality=quality, icc_profile=icc)
         return out.getvalue()

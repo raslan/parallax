@@ -43,7 +43,7 @@ class _Pending:
     deleted: set[str] = field(default_factory=set)
 
 
-_pending: dict[_Key, _Pending] = {}  # (kind, library_id) -> pending state
+_pending: dict[_Key, _Pending] = {}
 
 # Belt-and-braces sweep so drift can't accumulate when fs events are missed
 # entirely (inotify queue overflow, a filesystem that doesn't report to

@@ -110,9 +110,6 @@ def verify_password(password: str, stored: str) -> bool:
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
-# ── throttle ─────────────────────────────────────────────────────────────────
-
-
 class LoginThrottle:
     """Process-wide (not per-IP: behind a proxy every request shares one address).
     After 10 consecutive failures the next attempt is refused for 1 s, doubling per further
@@ -228,7 +225,6 @@ def create_session(db: Session) -> str:
 
 
 def login(db: Session, username: str, password: str) -> str:
-    """Check the credentials and open a session; returns the raw cookie token."""
     # One password check at a time: otherwise a burst of parallel requests all pass the
     # throttle before any of them fails (many guesses per lockout window), and each scrypt
     # call holds ~32 MiB.

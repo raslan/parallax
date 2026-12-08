@@ -145,7 +145,6 @@ def _targets(report: str, base_dir: str) -> dict[tuple[str, str], _Target]:
 
 
 def _leftovers(names: list[str], stem: str, format_ids: set[str]) -> list[str]:
-    """The names among *names* that are unfinished files of the video called *stem*."""
     tails = {}
     for name in names:
         normal = unicodedata.normalize("NFC", name)

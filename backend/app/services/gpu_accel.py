@@ -51,7 +51,6 @@ def installed() -> bool:
 
 
 def lib_dirs() -> list[str]:
-    """Every `nvidia/*/lib` folder of the installed package."""
     return sorted(glob.glob(os.path.join(NVIDIA_DIR, "nvidia", "*", "lib")))
 
 
@@ -67,7 +66,6 @@ def installed_bytes() -> int:
 
 
 def installed_versions() -> dict[str, str]:
-    """{'nvidia-cublas-cu12': '12.9.1.4', ...} from the install's own metadata."""
     out: dict[str, str] = {}
     for dist in metadata.distributions(path=[NVIDIA_DIR]):
         name = dist.metadata["Name"]

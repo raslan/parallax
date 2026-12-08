@@ -14,7 +14,6 @@ _BROWSER_SUB_EXTS = [".srt", ".vtt", ".ass", ".ssa", ".sub"]
 
 
 def _parse_lang(code: str) -> tuple[str, str]:
-    """Return (iso_code, display_name) from a language code string."""
     if not code:
         return "und", "Subtitles"
     try:
@@ -92,7 +91,6 @@ def find_all_subtitle_tracks(
                 if m in seen:
                     continue
                 seen.add(m)
-                # Extract the part between basename and extension (e.g. "en" from "movie.en.srt")
                 tag = subtitle_names.parse_tag(m[len(base) + 1 : -len(ext)])
                 if tag.original:  # a sync backup, never a track
                     continue
@@ -121,8 +119,6 @@ def find_all_subtitle_tracks(
 
 
 def subtitle_to_vtt(sub_path: str) -> str:
-    """Read a subtitle file and return its content as WebVTT."""
-
     from app.services.srt_io import decode_srt
 
     with open(sub_path, "rb") as f:

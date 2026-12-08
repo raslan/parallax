@@ -14,7 +14,6 @@ import { ObservatoryBottomBar } from "./ObservatoryBottomBar";
 import { ObservatoryHeader } from "./ObservatoryHeader";
 import { SearchModalContainer } from "./SearchModalContainer";
 
-/** Observatory's own shell: a fixed header, the page, a slot for the dock, and a bottom bar below `md`. */
 export function ObservatoryLayout({ engine }: { engine?: AudioEngine }) {
   return (
     <CurrentRootProvider>

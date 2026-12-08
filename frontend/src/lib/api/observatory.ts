@@ -72,7 +72,6 @@ export const observatoryApi = {
   patchRoot: (id: number, body: { audioStart: string | null }) =>
     req<ObsRoot>(`/observatory/roots/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   clearCache: () => req<{ removed: number }>("/observatory/cache/clear", { method: "POST" }),
-  // Every method below takes the library's id (`rootId`), which becomes `?root=` or `root` in the body.
   scan: (rootId: number) =>
     req<ObsScanStarted>(route("scan", { root: rootId }), { method: "POST" }),
   /** Re-read dates and other details for every file in place; favorites and names stay. */
@@ -113,7 +112,6 @@ export const observatoryApi = {
     }),
   subtitleTracks: (relPath: string, rootId: number) =>
     req<ObsSubtitleTracks>(route("subtitle-tracks", { path: relPath, root: rootId })),
-  /** Start the playback prep for a video. Stable, module-level. */
   streamPrepare: (relPath: string, rootId: number) =>
     req<StreamPrepareStatus>("/observatory/stream/prepare", {
       method: "POST",

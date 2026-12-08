@@ -99,7 +99,6 @@ def run_with_deadline(
     return box["value"]
 
 
-# The share of the progress bar each phase takes, by which phases are on.
 _WEIGHTS = {1: (100,), 2: (50, 50), 3: (40, 30, 30)}
 
 
@@ -120,7 +119,7 @@ class _Run:
         self.logged_sources: set[tuple[str, str]] = set()
         self.failure_logs = 0
         self.more_failures = 0
-        self.folder_timeouts: dict[str, int] = {}  # folder -> probes in a row that timed out
+        self.folder_timeouts: dict[str, int] = {}
 
     def settings_json(self) -> str:
         return json.dumps({**self.stored, "results": self.results})

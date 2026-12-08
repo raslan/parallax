@@ -80,7 +80,7 @@ def _build_toolbox_cmd(
     trim_end: float,
     audio_channel: str
     | None,  # "left" | "right" | None — already resolved, "auto" is resolved upstream
-    rotate_deg: int | None,  # 90 | 180 | 270 | None
+    rotate_deg: int | None,
     normalize: bool,
     faststart: bool,
     sync_offset_ms: float | None,
@@ -92,9 +92,9 @@ def _build_toolbox_cmd(
     gpu: GPUDevice | None = None,
     encoder: str | None = None,
     copy_seek_to: float | None = None,  # copy-mode `-ss` when it must differ from trim_start
-    odd_size: bool = False,  # a side of the source picture is odd
-    ten_bit: bool = False,  # the source picture is deeper than 8 bits
-    plan: StreamPlan | None = None,  # Compress's stream plan; None when the streams are unknown
+    odd_size: bool = False,
+    ten_bit: bool = False,
+    plan: StreamPlan | None = None,
 ) -> list[str]:
     needs_video_reencode = rotate_deg is not None or force_video_reencode
     needs_audio_reencode = audio_channel is not None or normalize or rebase_pts
@@ -356,7 +356,6 @@ def _seek_past_keyframe(path: str, keyframe: float) -> float:
 
 
 def detect_louder_channel(path: str) -> str:
-    """Detect louder audio channel ('left' or 'right') by RMS level."""
     proc = subprocess.run(
         ["ffmpeg", "-i", path, "-t", "120", "-filter:a", "astats", "-f", "null", "-"],
         capture_output=True,
@@ -508,7 +507,7 @@ def _toolbox_fix_one(
             return False, "Source has no right channel — file is mono", None, False
 
     source_codec = None
-    odd_size: str | None = None  # "WxH" when a side is odd
+    odd_size: str | None = None
     ten_bit = False
     if settings.get("rotate_deg") is not None or force_video_reencode:
         try:

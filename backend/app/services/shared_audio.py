@@ -41,7 +41,7 @@ CACHE_DIR = os.path.join(DATA_DIR, "audio-fingerprints")
 # A pair sharing less than this is not recorded (it is noise, and keeps the column small).
 MIN_SHARED = 0.10
 
-Group = list[tuple[int, str]]  # [(file_id, path), ...]
+Group = list[tuple[int, str]]
 
 # Comparing every pair in a group is quadratic in its size: at ~20 ms for a pair of two-hour
 # films, this many pairs is already well over a quarter of an hour.

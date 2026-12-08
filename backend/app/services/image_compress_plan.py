@@ -58,7 +58,6 @@ def capped_size(w: int, h: int, cap: int | None) -> tuple[int, int]:
 
 
 def format_group(path: str) -> str:
-    """Estimate group of an input: lowercase extension, jpg/jpeg and heic/heif merged."""
     ext = _ext(path).lstrip(".")
     if ext == "jpeg":
         return "jpg"

@@ -16,7 +16,6 @@ import type { ObsBreadcrumb, ObsFolder } from "@/types/observatory";
 import { FolderCrumbs } from "./FolderCrumbs";
 import { Thumb } from "./Thumb";
 
-/** The open folder: cover with a scrim, crumbs, title, counts and the way to its recordings. */
 export function FolderHero({
   folder,
   rootId,

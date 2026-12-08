@@ -160,7 +160,6 @@ MP4_EXTRA: dict[str, str] = {
 }
 MP4_FREEFORM_MEAN = "com.apple.iTunes"
 
-# Lower-case name a reader may show -> canonical field it belongs to.
 CANONICAL_ALIASES: dict[str, str] = {
     **{
         alias: field for field, aliases in organize_tags._MEDIA_ALIASES.items() for alias in aliases
@@ -224,7 +223,6 @@ def _exiftool_writable() -> frozenset[str]:
 
 
 def family_of(path: str) -> Family | None:
-    """The writer family for a path's extension, or None when nothing can write it."""
     ext = os.path.splitext(path)[1].lower()
     if kind_of(os.path.basename(path)) != "image":
         return _FAMILY_BY_EXT.get(ext)

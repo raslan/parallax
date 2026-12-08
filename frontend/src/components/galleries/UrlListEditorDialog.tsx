@@ -13,10 +13,6 @@ function countUrls(text: string): number {
   }).length;
 }
 
-/**
- * Large editor for one file-mode URL list: name + a roomy monospace textarea.
- * Props-in/callbacks-out — the page owns the draft, dirty tracking and the save/delete calls.
- */
 export function UrlListEditorDialog({
   open,
   isNew,

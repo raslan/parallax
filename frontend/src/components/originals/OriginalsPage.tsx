@@ -57,8 +57,6 @@ export interface OriginalsKind {
   deleteLibraryOriginals: (libraryId: number) => Promise<unknown>;
 }
 
-// ── Savings badge ─────────────────────────────────────────────────────────────
-
 function SavingsBadge({ bytes }: { bytes: number | null }) {
   if (bytes === null) return null;
   if (bytes > 0) {
@@ -83,8 +81,6 @@ function SavingsBadge({ bytes }: { bytes: number | null }) {
   }
   return null;
 }
-
-// ── Per-library group ─────────────────────────────────────────────────────────
 
 function LibraryGroup({
   kind,
@@ -334,7 +330,6 @@ function LibraryGroup({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 @xl:contents">
-                          {/* Size comparison */}
                           <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 tabular-nums">
                             <span className="font-mono">{formatSize(entry.original_size)}</span>
                             {entry.current_size !== null && (
@@ -349,7 +344,6 @@ function LibraryGroup({
                         </div>
                       </div>
 
-                      {/* Actions */}
                       <div className="flex items-center gap-1 shrink-0">
                         <Tip label="Restore original">
                           <Button
@@ -396,8 +390,6 @@ function LibraryGroup({
   );
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────────
-
 export function OriginalsPage({ kind }: { kind: OriginalsKind }) {
   const {
     data: summary = null,
@@ -414,7 +406,6 @@ export function OriginalsPage({ kind }: { kind: OriginalsKind }) {
     refetch();
   };
 
-  // Group entries by library
   const byLibrary = summary
     ? Object.values(
         summary.entries.reduce<
@@ -446,7 +437,6 @@ export function OriginalsPage({ kind }: { kind: OriginalsKind }) {
         </IconButton>
       </div>
 
-      {/* Summary stats */}
       {summary && hasEntries && (
         <StatPanel
           stats={[
@@ -461,7 +451,6 @@ export function OriginalsPage({ kind }: { kind: OriginalsKind }) {
         />
       )}
 
-      {/* Content */}
       {loading && !summary ? (
         <ListSkeleton rows={5} />
       ) : error && !summary ? (

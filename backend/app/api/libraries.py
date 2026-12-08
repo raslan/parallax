@@ -231,12 +231,10 @@ def delete_library(library_id: int, delete_leftovers: bool = False, db: Session 
     )
     for job in active_jobs:
         request_cancel(job.id)
-    # Detach this library's job history from it
     db.query(Job).filter(Job.library_id == library_id, video_library_job_filter()).update(
         {Job.library_id: None}, synchronize_session=False
     )
     files = db.query(File).filter(File.library_id == library_id).all()
-    # Clean up disk artefacts and file records
     for f in files:
         try:
             os.remove(thumbnail_path(f.id))
@@ -244,7 +242,6 @@ def delete_library(library_id: int, delete_leftovers: bool = False, db: Session 
             pass
         clear_thumbnail_failed_marker(f.id)
         db.delete(f)
-    # Delete scheduled jobs for this library
     db.query(Schedule).filter(Schedule.library_id == library_id).delete(synchronize_session=False)
     lib_path = lib.path
     db.delete(lib)
@@ -322,7 +319,7 @@ def browse_library(
     direct_files: list[File] = []
 
     for f in all_files:
-        rel = f.path[len(prefix) :]  # relative to current dir, no leading slash
+        rel = f.path[len(prefix) :]
         slash = rel.find("/")
         if slash == -1:
             direct_files.append(f)

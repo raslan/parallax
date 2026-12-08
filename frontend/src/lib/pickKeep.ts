@@ -63,8 +63,6 @@ function sizeTier<T extends { size: number }>(): Tier<T> {
   return (a, b) => sign(a.size - b.size);
 }
 
-// ── video ──
-
 // How much picture quality a codec delivers per bit, relative to H.264.
 const VIDEO_CODEC_EFFICIENCY: Record<string, number> = {
   av1: 1.9,
@@ -157,8 +155,6 @@ export function pickAudioKeep(files: AudioFile[]): number {
   return pick(files, audioTiers);
 }
 
-// ── images ──
-
 const LOSSLESS_IMAGE = new Set(["png", "bmp", "tif", "tiff"]);
 
 // Bytes-per-pixel go further in the newer formats.
@@ -200,7 +196,6 @@ export function pickImageKeep(files: ImageFile[]): number {
   return pick(files, imageTiers);
 }
 
-/** `files` with the suggested keeper first; the others keep their order. */
 export function keeperFirst<T extends { id: number }>(files: T[], keepId: number): T[] {
   const keeper = files.find((f) => f.id === keepId);
   return keeper ? [keeper, ...files.filter((f) => f !== keeper)] : files;

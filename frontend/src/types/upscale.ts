@@ -6,11 +6,9 @@ export type UpscaleResizeMode = "size" | "prescale";
 export interface UpscaleTier {
   id: UpscaleTierId;
   label: string;
-  /** The model's native factor. */
   scale: number;
   speed: "fast" | "slow";
   hint: string;
-  /** Output factors this tier can produce. */
   scales: UpscaleScale[];
 }
 

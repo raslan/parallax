@@ -104,7 +104,6 @@ export function Galleries() {
     },
   });
 
-  // ── Download archive: entry count + reset ──────────────────────────────────
   const { data: archive } = useQuery({
     queryKey: qk.galleryArchive(),
     queryFn: () => api.getGalleryArchive(),
@@ -145,7 +144,6 @@ export function Galleries() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, isSeeded]);
 
-  // ── File-mode URL lists ───────────────────────────────────────────────────
   const inputMode = useWatch({ control: form.control, name: "inputMode" });
   const urlList = useWatch({ control: form.control, name: "urlList" });
   // The form starts from the full defaults, so every field is present at runtime.

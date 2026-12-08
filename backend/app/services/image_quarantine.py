@@ -150,7 +150,6 @@ class ResultChanged(RestoreConflict):
 
 
 def file_sha256(path: str) -> str:
-    """Streaming sha256 of a file (hex)."""
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):

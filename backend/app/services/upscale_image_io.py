@@ -31,7 +31,7 @@ class LoadedImage:
     exif: bytes | None
     icc: bytes | None
     fmt: str  # "JPEG" | "PNG" | "WEBP" (what is written; JPEG for HEIC/HEIF/AVIF inputs)
-    converted: bool = False  # True when the source format is not the written one
+    converted: bool = False
 
 
 def load_image(path: str) -> LoadedImage:

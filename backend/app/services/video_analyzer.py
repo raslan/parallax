@@ -64,7 +64,6 @@ def _calc_scaled_size(w: int, h: int, max_size: int) -> tuple[int, int]:
 
 
 def _hwaccel_args() -> list[str]:
-    """Return ffmpeg hwaccel input flags for the detected GPU, or [] for CPU."""
     try:
         from app.services.encoder import get_encoder_family
 

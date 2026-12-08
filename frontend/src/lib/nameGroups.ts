@@ -1,6 +1,5 @@
 export type NameGroup = { text: string; count: number; children: NameGroup[] };
 
-/** Messages for `nameGroups.worker.ts`; the worker just calls `detectNameGroups`. */
 export type NameGroupsRequest = { requestId: number; names: string[] };
 export type NameGroupsResponse = { requestId: number; groups: NameGroup[] };
 
@@ -13,7 +12,6 @@ interface Options {
   maxGroups?: number;
 }
 
-/** Longest suggestion, in code points. */
 const MAX_LENGTH = 40;
 const MAX_WORDS = 5;
 const MAX_ATOMS = 10;
@@ -43,7 +41,6 @@ const SOFT_SEP_RE = /^[\s_.,+&~-]{1,3}$/u;
 /** Never a suggestion on their own, nor at either end of a phrase. */
 const STOPWORDS = new Set(
   [
-    // English articles, prepositions, conjunctions, pronouns, auxiliaries.
     "the and for nor but yet with from into onto upon over under about above after",
     "before than then that this these those there here what when where which while",
     "who whom whose why how are was were been being has have had does did can could",

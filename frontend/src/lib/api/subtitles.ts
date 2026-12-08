@@ -69,12 +69,9 @@ export const subtitlesApi = {
       body: JSON.stringify({ file_paths, model, ...opts }),
     }),
 
-  // ---- the redesigned page ----
-
   groups: (path: string) =>
     req<TitleGroup[]>("/subtitles/groups", { method: "POST", body: JSON.stringify({ path }) }),
 
-  /** Every subtitle file of one video, from disk. */
   files: (video_path: string) =>
     req<SubtitleFileInfo[]>("/subtitles/files", {
       method: "POST",
@@ -97,7 +94,6 @@ export const subtitlesApi = {
       body: JSON.stringify({ text }),
     }),
 
-  /** Read-only search of the chosen sources for one video. */
   search: (body: {
     video_path: string;
     identity: Identity;
@@ -156,7 +152,6 @@ export const subtitlesApi = {
       body: JSON.stringify({ release, video_name }),
     }),
 
-  /** Queue the approved items as one job. */
   run: (body: {
     path: string;
     items: RunItem[];

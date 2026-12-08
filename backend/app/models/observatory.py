@@ -45,7 +45,7 @@ class ObsRoot(ObsBase):
     path: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
-    last_scan_at: Mapped[str | None] = mapped_column(String(32), nullable=True)  # ISO time
+    last_scan_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
     last_scan_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     # Set when the library is removed but its favorites and names are kept; such a root is hidden
     # everywhere and its folder may be added again (which revives this row).
@@ -70,7 +70,7 @@ class ObsEntry(ObsBase):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     # `name_key(name)`: what search matches against.
     name_key: Mapped[str] = mapped_column(Text, nullable=False)
-    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # image|video|audio
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
     size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     mtime: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     width: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -116,8 +116,6 @@ class ObsFolderAlias(ObsBase):
 
 
 class ObsFolderCover(ObsBase):
-    """Yours: the chosen cover file (by relative path) and the folder's colour."""
-
     __tablename__ = "obs_folder_cover"
 
     root_id: Mapped[int] = mapped_column(Integer, primary_key=True)

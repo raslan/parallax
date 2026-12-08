@@ -43,7 +43,6 @@ export function DownloadCard({
   return (
     // The row answers to its own width: the queue is also narrow in a narrow desktop window.
     <div className="@container flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 border-b border-border/40 last:border-0 hover:bg-muted/20 transition-colors group">
-      {/* Thumbnail */}
       <div className="w-24 h-[54px] shrink-0 rounded overflow-hidden bg-muted flex items-center justify-center relative">
         {item.thumbnail_url && !imgError ? (
           <img
@@ -68,7 +67,6 @@ export function DownloadCard({
         )}
       </div>
 
-      {/* Info */}
       <div className="flex-1 min-w-0 space-y-1 min-h-0">
         <TapHint content={item.title ?? item.url}>
           <p
@@ -93,7 +91,6 @@ export function DownloadCard({
           )}
         </div>
 
-        {/* Progress bar */}
         {isActive && (
           <div className="space-y-0.5">
             <ProgressBar
@@ -120,7 +117,6 @@ export function DownloadCard({
           </div>
         )}
 
-        {/* Error */}
         {item.error && (
           <button onClick={() => setErrorExpanded((v) => !v)} className="text-left w-full">
             {errorExpanded ? (
@@ -133,7 +129,6 @@ export function DownloadCard({
           </button>
         )}
 
-        {/* Output path */}
         {isCompleted && item.output_path && (
           <TapHint content={item.output_path}>
             <p

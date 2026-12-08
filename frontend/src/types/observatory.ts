@@ -26,15 +26,12 @@ export type ObsViewOptions = {
   sortDir: ObsSortDir;
   /** Choose a sort key; it starts in its own direction. */
   onSort: (v: ObsSort) => void;
-  /** Flip the direction of the current sort. */
   onSortDir: () => void;
   /** False hides the sort: it orders files only (folders are always A to Z). */
   showSort: boolean;
   favoritesLayout?: FavoritesLayout;
   onFavoritesLayout?: (v: FavoritesLayout) => void;
-  /** The fields the filters offer. */
   registry: FieldDef<ObsEntry>[];
-  /** The filter conditions and how to change them. */
   builder: ReturnType<typeof useQueryBuilder<ObsEntry>>;
 };
 
@@ -149,10 +146,8 @@ export type ObsRemovedRoot = {
 
 type ObsScanStatus = "ok" | "unavailable" | "root_changed";
 
-/** `POST /scan`: the queued scan job. */
 export type ObsScanStarted = { jobId: number };
 
-/** What `PUT /favorites` answers. */
 export type ObsFavoriteResult = { relPath: string; favorite: boolean };
 
 export type ObsThumbSize = 240 | 480 | 960;

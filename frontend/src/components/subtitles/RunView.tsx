@@ -53,7 +53,6 @@ export function RunView({
   cancelling: boolean;
   onCancel: () => void;
   onRetry: (item: RunItem) => void;
-  /** Opens the Compare sheet for an item (Task 14). */
   onCompare: (item: RunItem) => void;
 }) {
   const active = ACTIVE.has(status);

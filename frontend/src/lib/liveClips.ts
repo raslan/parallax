@@ -8,7 +8,6 @@ export function liveClipNote(count: number): string {
     : `${count} of these are Live Photos; their clips go with them.`;
 }
 
-/** Like `liveClipNote`, for flows that delete the clips instead of moving them. */
 export function liveClipDeletedNote(count: number): string {
   if (count <= 0) return "";
   return count === 1
@@ -25,7 +24,6 @@ export function liveClipAsk(
   return ready ? liveClipNote(countGoingClips(ids, clips)) : "";
 }
 
-/** Confirmation sentence: counted when the lookup is ready, a blanket warning when it is not. */
 export function liveClipConfirmNote(count: number, ready: boolean): string {
   return ready ? liveClipNote(count) : "Any Live Photo clips beside these go with them.";
 }

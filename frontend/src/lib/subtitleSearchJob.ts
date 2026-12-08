@@ -51,7 +51,6 @@ export function lastSearchFor(jobs: Job[], folder: string | null): Job | null {
   return best;
 }
 
-/** One line on how a finished search went, from the server's own words. */
 export function searchSummary(job: Job): string {
   if (job.status === "failed") return job.error ? `failed: ${job.error}` : "failed";
   return job.current_file ?? "";
@@ -112,7 +111,6 @@ export function buildSearchRequest({
 const flagged = (l: LengthResult | undefined) =>
   !!l && "length" in l && (l.length === "short" || l.length === "long");
 
-/** The status the Matches view shows for a row's state, candidates and length. */
 export function statusFor(
   state: SearchRowResult["state"] | "has_real",
   candidates: unknown[],
@@ -131,7 +129,6 @@ export function statusFor(
   return machineKind ? "replaces_machine" : "ready";
 }
 
-/** The server's length result as the page's. */
 function lengthResultOf(l: SearchRowResult["length"]): LengthResult | undefined {
   if (!l) return undefined;
   if ("error" in l) return { error: l.error };

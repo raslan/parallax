@@ -2,7 +2,6 @@ import { FitDialogContent } from "@/components/FitDialogContent";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DirPicker } from "@/components/DirPicker";
 
-/** Modal wrapper around `DirPicker` for choosing the folder Organize works in. */
 export function OrganizeFolderPicker({
   open,
   onOpenChange,

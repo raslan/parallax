@@ -17,7 +17,6 @@ export function pageMetadata(opts: {
   /** Shown in the tab and as the preview title. `absolute` skips the " | Parallax" suffix. */
   title: string | { absolute: string };
   description: string;
-  /** Path of the page, e.g. "/docs/features/compress". */
   path: string;
 }): Metadata {
   const shown = typeof opts.title === "string" ? opts.title : opts.title.absolute;

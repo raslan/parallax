@@ -3,7 +3,6 @@ import type { ObsRemovedRoot } from "@/types/observatory";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Removed libraries and what was kept for each; Restore brings one back, Delete for good forgets it. */
 export function RemovedLibraries({
   removed,
   busy,

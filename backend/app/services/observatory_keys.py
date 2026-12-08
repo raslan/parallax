@@ -1,5 +1,3 @@
-"""The one name key Observatory matches on, and the one "is this inside that folder" test."""
-
 import unicodedata
 
 from sqlalchemy import and_, or_, true

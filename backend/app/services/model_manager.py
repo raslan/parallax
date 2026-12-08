@@ -46,11 +46,6 @@ def is_nudenet_downloaded(model_id: str) -> bool:
     return os.path.exists(nudenet_path(model_id))
 
 
-# ---------------------------------------------------------------------------
-# Streaming download helpers
-# ---------------------------------------------------------------------------
-
-
 class _DownloadCancelled(BaseException):
     pass
 

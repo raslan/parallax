@@ -35,9 +35,7 @@ export interface AudioPlayer {
   /** Percent, 100 (off) to 500. Resets when another file starts. */
   boost: number;
   repeat: RepeatMode;
-  /** 0..100 */
   volume: number;
-  /** True once the current file failed to load. */
   failed: boolean;
   playQueue: (entries: ObsEntry[], index: number, rootId: number) => void;
   toggle: () => void;

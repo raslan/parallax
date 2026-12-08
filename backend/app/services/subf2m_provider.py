@@ -136,7 +136,6 @@ _LANGUAGE_MAP = {
     "turkish": "tr",
 }
 
-# lang alpha2 → subf2m path segment
 _LANG_TO_PATH: dict[str, str] = {}
 for _path, _alpha2 in _LANGUAGE_MAP.items():
     _LANG_TO_PATH.setdefault(_alpha2, _path)
@@ -179,7 +178,6 @@ def _season_slug_paths(title: str, season: int) -> list[str]:
 
 
 def _season_queries(title: str, season: int, year: int | None) -> list[str]:
-    """The title searches to try, most specific first."""
     base = title.strip().lower()
     queries = []
     if 1 <= season <= len(_SEASONS):
@@ -198,7 +196,6 @@ def _season_hits(
     year: int | None,
     return_len: int,
 ) -> list[str]:
-    """The result links of `candidates` that are a page for this season, best match first."""
     results = []
     for result in candidates:
         text = result.text.strip().lower()
@@ -304,10 +301,6 @@ class Subf2mProvider:
         finally:
             lock.release()
 
-    # ------------------------------------------------------------------
-    # Search helpers
-    # ------------------------------------------------------------------
-
     def _gen_results(self, query: str):
         encoded = urllib.parse.quote(query)
         url = f"{_BASE_URL}/subtitles/searchbytitle?query={encoded}&l="
@@ -376,10 +369,6 @@ class Subf2mProvider:
                 return hrefs
         return _season_slug_paths(title, season)
 
-    # ------------------------------------------------------------------
-    # Subtitle listing helpers
-    # ------------------------------------------------------------------
-
     def _get_subtitle_page_soup(self, path: str, lang_alpha2: str) -> BeautifulSoup:
         lang_path = _LANG_TO_PATH.get(lang_alpha2, "english")
         text = self._get_page(f"{_BASE_URL}{path}/{lang_path}")
@@ -427,7 +416,6 @@ class Subf2mProvider:
         return subs
 
     def search(self, q: SearchQuery) -> list[dict]:
-        """Return list of subtitle candidate dicts."""
         is_episode = q.identity.type == "tv"
         title, year = q.identity.title, q.identity.year
         season = q.season if q.season is not None else 1
@@ -599,7 +587,6 @@ def extract_from_archive(
         except zipfile.BadZipFile:
             pass
 
-    # Try rar
     if data[:4] in (b"Rar!", b"\x52\x61\x72\x21"):
         try:
             with rarfile.RarFile(io.BytesIO(data)) as rf:
@@ -611,17 +598,11 @@ def extract_from_archive(
         except Exception:
             pass
 
-    # Maybe raw subtitle
     if data[:6] in (b"WEBVTT", b"1\r\n", b"1\n") or b"-->" in data[:1024]:
         return data
 
     logger.warning("subf2m: unrecognised archive format (first bytes: %s)", data[:4])
     return None
-
-
-# ------------------------------------------------------------------
-# Guessit helpers
-# ------------------------------------------------------------------
 
 
 @functools.lru_cache(maxsize=2048)
@@ -644,11 +625,6 @@ def _episode_from_release(release: str) -> dict | None:
         return None
     season, episodes = found
     return {"season": [season], "episode": episodes}
-
-
-# ------------------------------------------------------------------
-# Item parsing
-# ------------------------------------------------------------------
 
 
 def _subtitle_from_item(item, lang_alpha2: str, episode_number: int | None = None) -> dict | None:

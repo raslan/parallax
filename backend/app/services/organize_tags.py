@@ -104,7 +104,6 @@ def _image_text(value: object) -> str:
 def fields_from_exiftool(
     entry: dict, full: bool = False
 ) -> tuple[dict[str, str], dict[str, str], bool]:
-    """``(fields, raw, truncated)`` from one ``exiftool -j -G1`` entry."""
     truncated = False
     raw: dict[str, str] = {}
     for key, value in entry.items():

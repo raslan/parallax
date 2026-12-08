@@ -69,8 +69,6 @@ function AudioFileListHeader() {
   );
 }
 
-// ─── Sorting ─────────────────────────────────────────────────────────────────
-
 type SortKey =
   "filename" | "size" | "duration" | "bitrate" | "file_date" | "created_at" | "file_mtime";
 

@@ -9,7 +9,6 @@ const BASE: Record<ObservatorySection, string> = {
   settings: SETTINGS_PATH,
 };
 
-/** `?a=1&b=x`, or "" when nothing is set. */
 function search(params: [string, string | null][]): string {
   const set = params.filter((p): p is [string, string] => p[1] !== null);
   return set.length === 0

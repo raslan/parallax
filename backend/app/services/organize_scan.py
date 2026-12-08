@@ -187,7 +187,6 @@ def _ancestors(path: str) -> list[FolderNode] | None:
 
 
 def file_counts(name: str, size: int) -> Counts:
-    """Counts for a single file, as the scan would have recorded it."""
     c = Counts(files=1, bytes=size)
     setattr(c, _KIND_FIELD[kind_of(name)], 1)
     return c

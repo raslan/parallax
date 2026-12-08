@@ -33,7 +33,7 @@ class CompressStartRequest(BaseModel):
     # What happens to each audio track: "auto" (copy what browsers play, convert the rest to
     # AAC), "copy" (never touch audio) or "reencode" (convert every track to AAC).
     audio_mode: str = "auto"
-    audio_quality: str = "medium"  # a key of AUDIO_QUALITY_KBPS
+    audio_quality: str = "medium"
     audio_stereo: bool = False  # also fold surround tracks to two channels (converted tracks)
 
 

@@ -45,7 +45,6 @@ const phashPct = (threshold: number) => Math.round((1 - threshold / 64) * 100);
 const phashThreshold = (pct: number) => Math.round((1 - pct / 100) * 64);
 
 type CritDef = {
-  /** the `use_*` boolean flag on DuplicateCriteria */
   flag: keyof DuplicateCriteria;
   label: string;
   chipLabel?: (c: DuplicateCriteria) => string;

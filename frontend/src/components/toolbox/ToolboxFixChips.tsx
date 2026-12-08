@@ -35,7 +35,7 @@ function chipSummary(key: FixKey, v: FixValues): string | null {
     case "sync":
       return `${v.syncOffsetMs}ms`;
     default:
-      return null; // normalize, faststart — no params
+      return null;
   }
 }
 

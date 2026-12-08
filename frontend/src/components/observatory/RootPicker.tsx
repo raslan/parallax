@@ -24,7 +24,6 @@ export function RootPicker({
   title?: string;
   onSubmit: (path: string) => void;
   pending: boolean;
-  /** The last failed submit, if any. */
   error: unknown;
 }) {
   return (

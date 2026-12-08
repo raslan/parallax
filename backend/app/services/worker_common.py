@@ -61,7 +61,6 @@ class WorkerPool:
             self._timer.start()
 
     def release(self) -> None:
-        """Terminate the worker process, freeing everything it held."""
         with self._lock:
             if self._timer is not None:
                 self._timer.cancel()

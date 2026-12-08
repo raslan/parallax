@@ -30,7 +30,7 @@ class DuplicateCriteriaRequest(BaseModel):
     # what the server measures, so they are part of the Extract request).
     # Below ~65% unrelated music starts to count as "the same audio" (measured on real files).
     audio_similarity: float = Field(default=0.75, ge=0.65, le=0.95)
-    audio_min_stretch: float = Field(default=10.0, ge=0.0, le=3600.0)  # seconds
+    audio_min_stretch: float = Field(default=10.0, ge=0.0, le=3600.0)
 
 
 class AudioDuplicateCriteriaRequest(BaseModel):
@@ -41,12 +41,12 @@ class AudioDuplicateCriteriaRequest(BaseModel):
     duration_tolerance: float = 2.0
     use_content_date: bool = False
     content_date_tolerance: float = 60.0
-    date_basis: Literal["content", "modified"] = "content"  # which date the date match compares
+    date_basis: Literal["content", "modified"] = "content"
     use_audio: bool = True
     audio_threshold: float = 0.85
     # Below ~65% unrelated music starts to count as "the same audio" (measured on real files).
     audio_similarity: float = Field(default=0.75, ge=0.65, le=0.95)
-    audio_min_stretch: float = Field(default=10.0, ge=0.0, le=3600.0)  # seconds
+    audio_min_stretch: float = Field(default=10.0, ge=0.0, le=3600.0)
 
 
 class LibraryCreate(BaseModel):
@@ -300,7 +300,7 @@ class GalleryOptions(BaseModel):
     filenameTemplate: str = ""
     extraArgs: str = ""
     inputMode: Literal["paste", "file"] = "paste"
-    urlList: str = Field(default="default", max_length=64)  # selected list in file mode
+    urlList: str = Field(default="default", max_length=64)
     # yt-dlp (ytdl backend) options — same vocabulary as the Downloads page.
     ytAudioOnly: bool = False
     ytQuality: Literal["best", "2160", "1440", "1080", "720", "480", "360"] = "best"
@@ -346,9 +346,6 @@ class UrlFileBody(BaseModel):
 
 class UrlListRename(BaseModel):
     name: str
-
-
-# ── Audio library schemas ────────────────────────────────────────────────────
 
 
 class AudioLibraryCreate(BaseModel):
@@ -474,7 +471,7 @@ class OrganizeMoveBody(BaseModel):
 
 
 class OrganizeMoveResult(BaseModel):
-    folder: str  # the subfolder's path
+    folder: str
     moved: list[str]  # original paths of the files that moved
     failed: list[OrganizeDeleteFailure]
 
@@ -511,7 +508,7 @@ class OrganizeRenameFolderBody(BaseModel):
 
 
 class OrganizeRenameFolderResult(BaseModel):
-    path: str  # the folder's new path
+    path: str
 
 
 class OrganizeDeleteFolderBody(BaseModel):
@@ -544,7 +541,6 @@ class OrganizeTagsBody(BaseModel):
 
 class OrganizeTagInfo(BaseModel):
     fields: dict[str, str]
-    # Every tag as stored, keyed by its own name.
     raw: dict[str, str]
     streams: list[str]
     truncated: bool
@@ -571,20 +567,17 @@ class OrganizeTagPlan(BaseModel):
     # Whether the file's tags can be written, and how: in place, or by rewriting a copy.
     writable: bool
     how: Literal["in_place", "rewrite"] | None
-    # Why not, when it cannot be written.
     reason: str | None
     # Canonical fields (and ``raw:<name>`` tags the file already has) that can be edited.
     fields: list[str]
     bytes_needed: int
     # A caution to show beside how it is written, e.g. that some tags may not survive.
     note: str | None
-    # Whether any other tag name can be added to this file.
     can_add_raw: bool
 
 
 class OrganizeTagsPlanResult(BaseModel):
     plans: dict[str, OrganizeTagPlan]
-    # Free bytes on the folder of each file that exists.
     free_bytes: dict[str, int]
 
 
@@ -654,9 +647,6 @@ class UpscaleTierRead(BaseModel):
 class UpscaleTiersResponse(BaseModel):
     tiers: list[UpscaleTierRead]
     gpu_available: bool
-
-
-# --- Image compress --------------------------------------------------------
 
 
 class ImageCompressEstimateRequest(BaseModel):

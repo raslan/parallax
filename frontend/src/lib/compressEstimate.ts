@@ -192,7 +192,6 @@ export function estimateVideoSize(
 const ABOUT_SAME_LOW = 0.85;
 const ABOUT_SAME_HIGH = 1.15;
 
-/** How the page words an estimate: "About the same" inside the band, otherwise the change. */
 export function estimateLabel(
   bytes: number,
   size: number,

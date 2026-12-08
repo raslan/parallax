@@ -148,7 +148,6 @@ export function YtdlOptionsSheet({
             </div>
           </div>
 
-          {/* Parallel fragments */}
           <div className="space-y-1.5">
             <Label>Parallel fragments</Label>
             <div className="flex items-center gap-2">
@@ -166,7 +165,6 @@ export function YtdlOptionsSheet({
             </div>
           </div>
 
-          {/* Subtitles */}
           <div className="space-y-1.5">
             <label className="flex items-center gap-2 cursor-pointer">
               <Checkbox
@@ -226,7 +224,6 @@ export function YtdlOptionsSheet({
           )}
 
           <OptionSection title="Advanced">
-            {/* Referer */}
             <div className="space-y-1.5">
               <Label>Referer</Label>
               <div className="grid grid-cols-4 gap-1">
@@ -251,7 +248,6 @@ export function YtdlOptionsSheet({
               )}
             </div>
 
-            {/* Throttle recovery */}
             <div className="space-y-1.5">
               <Label>Re-extract if slower than</Label>
               <div className="flex gap-2">
@@ -282,7 +278,6 @@ export function YtdlOptionsSheet({
               </div>
             </div>
 
-            {/* Extra args */}
             <div className="pt-2 border-t border-border/30 space-y-1.5">
               <Label>Extra yt-dlp args</Label>
               <textarea

@@ -8,7 +8,6 @@ import type { ObsEntry } from "@/types/observatory";
 /** Thumbs rendered either side of the current one; a 7,000-entry folder never mounts 7,000. */
 const REACH = 12;
 
-/** A windowed strip of thumbnails around the current entry. */
 export function Filmstrip({
   entries,
   index,

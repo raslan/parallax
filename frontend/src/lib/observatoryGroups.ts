@@ -5,7 +5,6 @@ export const parentOf = (relPath: string) =>
 
 export type EntryGroup = { relPath: string; entries: ObsEntry[] };
 
-/** Entries grouped under their folder, folders in path order. */
 export function groupByFolder(entries: ObsEntry[]): EntryGroup[] {
   const groups = new Map<string, ObsEntry[]>();
   for (const e of entries) {

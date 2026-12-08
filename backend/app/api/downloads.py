@@ -47,7 +47,7 @@ class DownloadRequest(BaseModel):
     throttled_rate: str = ""  # re-extract if speed drops below this (e.g. "100K")
     cookies: str = ""
     group_by_uploader: bool = False
-    embed_metadata: bool = True  # write title, uploader, date and description into the file
+    embed_metadata: bool = True
     embed_chapters: bool = True
     unmask_segments: bool = False
 
@@ -428,7 +428,6 @@ def cancel_download_route(
     # clean them up, so "remove from list" should mean no trace on disk.
     _cleanup_part_files(download.output_dir, output_stem(download))
 
-    # Optionally delete the file on disk
     if delete_file and download.output_path and os.path.isfile(download.output_path):
         try:
             os.remove(download.output_path)

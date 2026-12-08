@@ -31,7 +31,7 @@ export const galleryOptionsSchema = z.object({
   filenameTemplate: z.string().default(""),
   extraArgs: z.string().default(""),
   inputMode: z.enum(["paste", "file"]).default("paste"),
-  urlList: z.string().max(64).default("default"), // selected URL list in file mode
+  urlList: z.string().max(64).default("default"),
   // yt-dlp (ytdl backend) — same vocabulary as the Downloads options form.
   ytAudioOnly: z.boolean().default(false),
   ytQuality: z.enum(["best", "2160", "1440", "1080", "720", "480", "360"]).default("best"),

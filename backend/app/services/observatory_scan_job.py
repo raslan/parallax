@@ -74,7 +74,7 @@ def create_scan_job(db, root_id: int, refresh: bool = False) -> int:
 async def queue_scan(job_id: int, root_id: int, path: str, refresh: bool = False) -> None:
     from app.queue import enqueue
 
-    extra = (True,) if refresh else ()  # a plain scan keeps its original three arguments
+    extra = (True,) if refresh else ()
     await enqueue(job_id, run_scan_job, job_id, root_id, path, *extra)
 
 

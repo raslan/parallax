@@ -89,7 +89,6 @@ export function GalleryOptionsPanel({
   listTypes,
 }: {
   form: UseFormReturn<GalleryOptions>;
-  /** undefined while loading */
   archive: ArchiveInfo | undefined;
   onResetArchive: () => void;
   /** File mode with a real selected list: the list's base-directory override. null = paste mode. */
@@ -192,7 +191,6 @@ export function GalleryOptionsPanel({
         )}
       </div>
 
-      {/* Parallel URLs */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <Label>Parallel URLs</Label>
@@ -208,7 +206,6 @@ export function GalleryOptionsPanel({
         />
       </div>
 
-      {/* Content type */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label>Content type</Label>
@@ -263,7 +260,6 @@ export function GalleryOptionsPanel({
         )}
       </div>
 
-      {/* Max size (+ min) */}
       <div className="space-y-1.5">
         <Label>Max file size</Label>
         <div className="flex gap-2">
@@ -332,7 +328,6 @@ export function GalleryOptionsPanel({
         )}
       </div>
 
-      {/* Retries + HTTP timeout */}
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-0.5">
           <Label>Retries</Label>
@@ -356,7 +351,6 @@ export function GalleryOptionsPanel({
         </div>
       </div>
 
-      {/* Stop after N existing */}
       <div className="space-y-0.5">
         <Label>Stop after N existing files</Label>
         <input
@@ -371,7 +365,6 @@ export function GalleryOptionsPanel({
         />
       </div>
 
-      {/* Archive */}
       <div className="space-y-1.5">
         <label className="flex items-center gap-2 cursor-pointer pointer-coarse:min-h-11">
           <Checkbox checked={o.useArchive} onCheckedChange={(c) => set("useArchive", c === true)} />
@@ -408,7 +401,6 @@ export function GalleryOptionsPanel({
       </div>
 
       <OptionSection title="Advanced">
-        {/* Range */}
         <div className="space-y-0.5">
           <Label>Range</Label>
           <input
@@ -419,7 +411,6 @@ export function GalleryOptionsPanel({
           />
         </div>
 
-        {/* Impersonation */}
         <div className="space-y-1.5">
           <Label>Browser impersonation</Label>
           <Select
@@ -445,7 +436,6 @@ export function GalleryOptionsPanel({
           />
         </div>
 
-        {/* Rate limit + sleep */}
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-0.5">
             <Label>Rate limit</Label>
@@ -467,7 +457,6 @@ export function GalleryOptionsPanel({
           </div>
         </div>
 
-        {/* Advanced */}
         <div className="pt-2 border-t border-border/30 space-y-1.5">
           <Label>Advanced — filename template</Label>
           <input
@@ -478,7 +467,6 @@ export function GalleryOptionsPanel({
           />
         </div>
 
-        {/* Extra args */}
         <div className="space-y-1.5">
           <Label>Extra gallery-dl args</Label>
           <textarea

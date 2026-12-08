@@ -111,7 +111,6 @@ def mkv_snapshot(path: str) -> MkvSnapshot:
 def _split_mkv_changes(
     changes: dict[str, str | None],
 ) -> tuple[dict[str, str | None], bool, str | None]:
-    """``(tag changes by Matroska name, title given, new title)``."""
     tags: dict[str, str | None] = {}
     has_title, title = False, None
     for key, value in changes.items():
@@ -207,7 +206,6 @@ def _write_title(path: str, title: str | None) -> None:
 
 
 def restore_mkv(path: str, snapshot: MkvSnapshot) -> None:
-    """Put a Matroska file's global tags and segment title back as the snapshot has them."""
     before = os.stat(path)
     _write_global_tags(path, snapshot.global_xml)
     _write_title(path, snapshot.title)
@@ -267,7 +265,6 @@ def _unsupported(key: str) -> WriteError:
 
 
 def _id3_target(key: str) -> tuple[str, str | None]:
-    """``(frame id, TXXX description)`` for a change key."""
     if key.startswith(RAW_PREFIX):
         name = key[len(RAW_PREFIX) :]
         extra = ID3_EXTRA.get(name.casefold())
@@ -350,7 +347,6 @@ def _mp4_track(value: str) -> list[tuple[int, int]]:
 
 
 def _mp4_atom(key: str) -> tuple[str, bool]:
-    """``(atom, is_freeform)`` for a change key."""
     if key.startswith(RAW_PREFIX):
         name = key[len(RAW_PREFIX) :]
         extra = MP4_EXTRA.get(name.casefold())
@@ -399,8 +395,6 @@ def edit_with_mutagen(path: str, changes: dict[str, str | None]) -> None:
             "The tags could not be written: the file's tag data could not be saved."
         ) from e
 
-
-# --- Images: exiftool, EXIF + XMP + IPTC written together --------------------------------
 
 # The tags each canonical field is written to are exactly the ones the reader reads, so a
 # write is always visible to it (and a clear can't be hidden behind a stale copy).

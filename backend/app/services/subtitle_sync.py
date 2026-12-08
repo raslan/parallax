@@ -244,9 +244,6 @@ def run_sync_job(job_id: int, targets: list[tuple[str, str]], engine: str) -> No
         db.close()
 
 
-# ---------------------------------------------------------------- many videos, one job
-
-
 def _update_job(job_id: int, **fields) -> None:
     """One short-lived session per write: none is held across a sync."""
     from app.database import SessionLocal

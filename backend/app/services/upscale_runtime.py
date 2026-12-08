@@ -19,7 +19,7 @@ from app.services.worker_common import WorkerPool
 
 logger = logging.getLogger(__name__)
 
-PROBE_TIMEOUT = 10  # seconds
+PROBE_TIMEOUT = 10
 
 # Prints every Vulkan device ncnn can see as JSON.
 # type(): 0 discrete, 1 integrated, 2 virtual, 3 cpu.

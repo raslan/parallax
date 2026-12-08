@@ -86,7 +86,6 @@ export function useSelection<T = number>() {
   return { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps };
 }
 
-/** Keeps the selection's range-select order in step with what the page shows. */
 export function useSelectionOrder<T>(setOrder: (ids: readonly T[]) => void, ids: readonly T[]) {
   useEffect(() => {
     setOrder(ids);

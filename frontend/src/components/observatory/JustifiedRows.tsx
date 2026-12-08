@@ -8,7 +8,6 @@ interface JustifiedRowsProps<T extends JustifiedInput> {
   items: T[];
   /** `index` is the item's position in `items`, for a capped enter stagger. */
   renderItem: (item: T, size: { width: number; height: number }, index: number) => React.ReactNode;
-  /** Target row height in px. */
   rowHeight: number;
   gap: number;
   /** Floor for a row's height; wins on narrow widths. */

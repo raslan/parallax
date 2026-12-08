@@ -37,7 +37,6 @@ function CleanupColumns({ file }: { file: AudioFile }) {
       <span className="text-xs text-muted-foreground font-mono w-16 text-right shrink-0">
         {formatDuration(file.duration)}
       </span>
-      {/* Stacked, no header stands over a date to say which one it is. */}
       <span className="text-xs text-muted-foreground font-mono w-24 text-right shrink-0 stacked:before:content-['content:_']">
         {formatUnixDate(file.file_date)}
       </span>
@@ -84,7 +83,6 @@ export function AudioCleanup() {
     queryFn: () => audioLibrariesApi.listLibraries(),
   });
 
-  // Default to the first library once they load.
   useEffect(() => {
     if (selectedId == null && libraries.length > 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect

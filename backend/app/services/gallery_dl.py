@@ -465,7 +465,7 @@ def _redacted_argv(cmd: list[str]) -> list[str]:
     return out
 
 
-_STALL_TIMEOUT = 1200  # 20 min of zero output on either pipe
+_STALL_TIMEOUT = 1200
 _RECENT_CAP = 15
 _LOG_CAP = 200
 _FLUSH_INTERVAL = 1.0

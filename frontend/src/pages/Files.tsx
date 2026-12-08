@@ -33,8 +33,6 @@ import { PageTitle } from "@/components/PageTitle";
 import { FlowGrid } from "@/components/FlowGrid";
 import { useBreakpointColumns } from "@/hooks/useBreakpointColumns";
 
-// ─── Thumbnail card ───────────────────────────────────────────────────────────
-
 function ThumbnailCard({ file, onPlay }: { file: VideoFile; onPlay: () => void }) {
   const actions = buildRowActions({ onPlay, path: file.path });
   return (
@@ -69,8 +67,6 @@ function ThumbnailCard({ file, onPlay }: { file: VideoFile; onPlay: () => void }
     </RowContextMenu>
   );
 }
-
-// ─── List row ────────────────────────────────────────────────────────────────
 
 /**
  * Secondary columns drop away on a narrow desktop window so the name stays readable. A stacked
@@ -181,8 +177,6 @@ function VideoListHeader() {
   );
 }
 
-// ─── Directory card ───────────────────────────────────────────────────────────
-
 function DirCard({ name, onClick }: { name: string; onClick: () => void }) {
   return (
     <button
@@ -195,8 +189,6 @@ function DirCard({ name, onClick }: { name: string; onClick: () => void }) {
     </button>
   );
 }
-
-// ─── Breadcrumb ───────────────────────────────────────────────────────────────
 
 function Breadcrumb({
   library,
@@ -359,8 +351,6 @@ function LibraryBrowser({
     </div>
   );
 }
-
-// ─── Flat all-libraries view ──────────────────────────────────────────────────
 
 function FlatView({
   sortBy,

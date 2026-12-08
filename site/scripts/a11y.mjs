@@ -56,7 +56,7 @@ const themes = THEMES.filter((t) => !ONLY_THEME || t === ONLY_THEME);
 const pages = PAGES.filter((p) => !ONLY_PAGE || p === ONLY_PAGE);
 
 const browser = await chromium.launch();
-const found = new Map(); // rule + selector -> { impact, help, where: Set }
+const found = new Map();
 let runs = 0;
 
 for (const theme of themes) {

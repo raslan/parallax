@@ -24,10 +24,10 @@ from app.services import stats
 class OriginalsKind:
     library_model: type
     file_model: type
-    rescan_fn: Callable  # scanner.rescan_file | audio_scanner.rescan_audio_file
-    route_prefix: str  # "/originals" | "/audio-originals"
-    reset_at_field: str = "transcoded_at"  # File.transcoded_at | AudioFile.compressed_at
-    media: str = "video"  # stats media bucket: video | audio
+    rescan_fn: Callable
+    route_prefix: str
+    reset_at_field: str = "transcoded_at"
+    media: str = "video"
     # The kind's media extensions (with dot). The same-stem fallback below only considers files
     # of this kind, so a `movie.srt` / `movie.nfo` next to a vanished video is not "the current
     # file". None = any extension.
@@ -247,7 +247,6 @@ def delete_original(db, path: str) -> None:
     if not os.path.isfile(path):
         raise HTTPException(404, "File not found")
     os.remove(path)
-    # Clean up empty _originals dir
     originals_dir = os.path.dirname(path)
     try:
         if not os.listdir(originals_dir):
@@ -303,7 +302,6 @@ def restore_one(kind: OriginalsKind, db, path: str) -> str:
             shutil.move(kept, current)
         raise
 
-    # Clean up empty _originals dir
     try:
         if not os.listdir(originals_dir):
             os.rmdir(originals_dir)

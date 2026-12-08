@@ -8,7 +8,6 @@ import { fieldLabel, standardFieldFor } from "@/lib/organizeTagEdits";
 
 const MAX_NAME = 100;
 
-/** An error for a custom tag name that would not be accepted, else null. */
 function nameProblem(name: string): string | null {
   if (name === "") return "Enter a tag name.";
   if (name.length > MAX_NAME) return `Use at most ${MAX_NAME} characters.`;

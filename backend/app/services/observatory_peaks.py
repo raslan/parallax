@@ -20,8 +20,8 @@ from collections.abc import Callable, Iterable
 
 import numpy as np
 
-SAMPLE_RATE = 1000  # mono samples per second decoded
-CHUNK = 65536  # bytes read per step (16k float samples)
+SAMPLE_RATE = 1000
+CHUNK = 65536
 DEFAULT_TIMEOUT = 3600.0
 
 

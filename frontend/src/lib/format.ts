@@ -18,7 +18,6 @@ export function formatDuration(seconds: number | null): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** How long something took, with its units: "4m 12s". */
 export function formatElapsed(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
   const h = Math.floor(total / 3600);
@@ -35,7 +34,6 @@ export function formatBitrate(bps: number | null): string {
   return `${bps} bps`;
 }
 
-/** "14 files (8.2 GB)" — a count with its noun pluralised, plus the total size when known. */
 export function describeSelection(count: number, noun: string, bytes?: number): string {
   const text = `${count} ${noun}${count === 1 ? "" : "s"}`;
   return bytes != null && bytes > 0 ? `${text} (${formatSize(bytes)})` : text;

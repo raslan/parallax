@@ -13,7 +13,6 @@ export function SortDirIcon({ dir, className }: { dir: SortDir; className?: stri
   return <Icon key={dir} className={className} aria-hidden />;
 }
 
-/** The order in plain words, for a tooltip or an accessible name. */
 function sortDirLabel(dir: SortDir): string {
   return dir === "asc" ? "Ascending: A to Z, smallest first" : "Descending: Z to A, largest first";
 }

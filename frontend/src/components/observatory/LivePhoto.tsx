@@ -25,7 +25,6 @@ export function LiveBadge({ className }: { className?: string }) {
   );
 }
 
-/** The viewer's Live control: a toggle for the keyboard and for a click or tap. */
 export function LiveToggle({ playing, onToggle }: { playing: boolean; onToggle: () => void }) {
   return (
     <button

@@ -41,7 +41,7 @@ class PeaksState:
 
     data: bytes | None = None
     failed: bool = False
-    queue: tuple[int, int, str] | None = None  # (job_id, root_id, folder)
+    queue: tuple[int, int, str] | None = None
 
 
 def _active(db, root_id: int, folder: str) -> bool:

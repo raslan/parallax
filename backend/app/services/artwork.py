@@ -93,7 +93,6 @@ def extract_frame(video_path: str) -> Image.Image | None:
 
 
 def _cover(img: Image.Image, w: int, h: int) -> Image.Image:
-    """Scale to cover w×h, then centre-crop."""
     scale = max(w / img.width, h / img.height)
     resized = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
     left = (resized.width - w) // 2
@@ -167,7 +166,7 @@ def build_poster(frame: Image.Image, title: str) -> bytes:
     glow = glow.filter(ImageFilter.GaussianBlur(18))
 
     canvas = Image.alpha_composite(canvas, glow)
-    canvas = Image.alpha_composite(canvas, glow)  # denser halo
+    canvas = Image.alpha_composite(canvas, glow)
     canvas = Image.alpha_composite(canvas, text)
     return _jpeg(canvas.convert("RGB"))
 
@@ -184,8 +183,6 @@ def _jpeg(img: Image.Image) -> bytes:
 
 
 def artwork_paths(show_folder: str, season: int) -> list[tuple[str, str]]:
-    """(path, kind) for every artwork file, kind ∈ {"poster", "backdrop"}.
-    Listed without rendering, for the preview."""
     season_dir = os.path.join(show_folder, f"Season {season:02d}")
     return [
         (os.path.join(show_folder, "poster.jpg"), "poster"),

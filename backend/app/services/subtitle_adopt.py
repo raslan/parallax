@@ -19,7 +19,6 @@ from app.services.subtitle_files import _language_of
 from app.services.subtitle_names import parse_tag, subtitle_path
 from app.services.subtitle_service import SUBTITLE_EXTENSIONS
 
-# The folder names a release uses for its subtitles (compared case-insensitively).
 _SUBS_FOLDER_NAMES = {"subs", "subtitles", "sub"}
 
 # Extension kept even though it is not a playable subtitle: it indexes a `.sub` pair,
@@ -31,7 +30,6 @@ _ADOPTABLE_EXTS = SUBTITLE_EXTENSIONS | {_IDX_EXT}
 # "2_English", "3-French", "04.Subtitle", "12 Subs" — a leading episode number.
 _LEADING_EPISODE = re.compile(r"^\s*(\d{1,4})\s*[_\-. ]")
 
-# Words a releaser uses to label a second subtitle of the same language.
 _MARKER_WORDS = ("sdh", "cc", "forced", "commentary")
 
 _UNKNOWN_LANG = "und"
@@ -58,7 +56,6 @@ def _marker_of(name: str) -> str | None:
 
 
 def _under(path: str, folder: str) -> bool:
-    """True if `path` sits inside `folder` (or is in it)."""
     folder = folder.rstrip("/")
     return path == folder or path.startswith(folder + "/")
 
@@ -120,8 +117,6 @@ def _parse_name(sub_path: str, video_path: str) -> tuple[str, bool, str | None]:
 
 
 class SubsIndex:
-    """The subtitles found in `Subs`-style folders, already matched to a video."""
-
     def __init__(self, matches: list[tuple[str, dict]], unplaced: list[str]) -> None:
         self._matches = matches
         self._unplaced = unplaced

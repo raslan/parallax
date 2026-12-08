@@ -111,7 +111,6 @@ def _sweep_orphaned_thumbnails():
 
     removed = 0
     for name in os.listdir(THUMBNAILS_DIR):
-        # `<id>.jpg` thumbnails and `<id>.jpg.failed` generation-failure markers.
         stem, ext = os.path.splitext(name[: -len(".failed")] if name.endswith(".failed") else name)
         if ext != ".jpg" or stem in live_ids:
             continue
@@ -220,7 +219,6 @@ def _sweep_observatory_cache():
 
 
 def _migrate_video_columns():
-    """Add clip_embedding to files table if missing."""
     import sqlalchemy as sa
 
     from app.database import engine
@@ -338,7 +336,6 @@ async def lifespan(app: FastAPI):
         _db.close()
     init_queue(n)
     await start_worker()
-    # Start filesystem watcher for auto-rescan on file changes
     from app.services import fs_watcher
 
     fs_watcher.init()

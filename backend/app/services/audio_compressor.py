@@ -114,7 +114,6 @@ def _encoders_output() -> str:
 
 
 def _has_encoder(name: str) -> bool:
-    """True when the local ffmpeg build lists an encoder called `name`."""
     if name not in _has_encoder_cache:
         _has_encoder_cache[name] = name in _encoders_output()
     return _has_encoder_cache[name]

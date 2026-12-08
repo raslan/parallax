@@ -109,7 +109,6 @@ function RemoveBody({
   const languages = Object.keys(counts).sort((a, b) =>
     languageName(a).localeCompare(languageName(b)),
   );
-  // The chosen cells in table order, and how many files they cover.
   const chosen = languages.flatMap((language) =>
     KINDS.filter(
       ({ kind }) => ticked.has(keyOf(language, kind)) && (counts[language]?.[kind] ?? 0) > 0,

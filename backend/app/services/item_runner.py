@@ -57,7 +57,6 @@ def run_items(
     poll: float = 0.5,
     generic_error: str = "Something went wrong.",
 ) -> list[Outcome]:
-    """Run `work(idx, item, ctx)` for every item; returns one `Outcome` per item, in order."""
     events: queue.SimpleQueue = queue.SimpleQueue()
     pool = GpuPool(devices, capacity=1) if devices else None
     outcomes = [Outcome("skipped") for _ in items]

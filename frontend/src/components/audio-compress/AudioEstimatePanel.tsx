@@ -141,7 +141,6 @@ export function AudioEstimatePanel({
                 <RadioToggle value={codec} onChange={onCodecChange} options={codecs} />
               </div>
 
-              {/* Bitrate */}
               <div className="space-y-2 px-4 py-4">
                 <div>
                   <p className="text-xs font-medium text-foreground">Bitrate</p>
@@ -177,7 +176,6 @@ export function AudioEstimatePanel({
               </div>
             </div>
 
-            {/* Live estimate */}
             <div className="grid grid-cols-2 gap-3">
               {estimateCards.map(({ label, value, sub, accent }) => (
                 <div

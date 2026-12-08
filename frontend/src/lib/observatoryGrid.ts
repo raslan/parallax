@@ -22,7 +22,6 @@ export const GRID_SIZES: Record<
 /** The gap between folder cards, in px. */
 export const FOLDER_GAP = 16;
 
-/** How many folder cards a grid `width` px wide holds in a row at a tile size. */
 export function folderColumnCount(size: GridSize, width: number): number {
   const { cardWidth, twoAcross } = GRID_SIZES[size];
   const narrowest = Math.min(cardWidth, twoAcross ? (width - FOLDER_GAP) / 2 : width);

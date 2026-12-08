@@ -92,8 +92,6 @@ export function useSubtitleWorkflow({
     void qc.invalidateQueries({ queryKey: qk.jobs() });
   };
 
-  // ---- Titles and Matches ----
-
   const choices = wf && (wf.stage === "titles" || wf.stage === "matches") ? wf.choices : null;
   const scope = wf && (wf.stage === "titles" || wf.stage === "matches") ? wf.scope : "missing";
   // Kept while on the Titles step too: a search started before going back is still this page's.
@@ -107,7 +105,6 @@ export function useSubtitleWorkflow({
       ? wf.wanted
       : wanted;
 
-  /** Starts Find subtitles on these videos, grouped by their titles. */
   const startFind = (files: ScanFile[]) => {
     const paths = new Set(files.map((f) => f.path));
     const picked = titles.flatMap((t): Choice[] => {
@@ -142,7 +139,6 @@ export function useSubtitleWorkflow({
     setWf((w) => (w && w.stage === "titles" ? { ...w, choices: w.choices.map(fn) } : w));
   const setIdentity = (key: string, identity: Identity) =>
     editChoices((c) => (c.key === key ? { ...c, identity, confirmed: true } : c));
-  /** Titles the file names could not settle ("Pick which one") that the user has not picked yet. */
   const unconfirmed = useMemo(
     () =>
       new Set(
@@ -265,8 +261,6 @@ export function useSubtitleWorkflow({
       wf.jobId !== null && matches.jobId === wf.jobId && matches.running ? wf.jobId : null;
     startSearch.mutate({ body, cancel: own });
   };
-
-  // ---- Run ----
 
   const run = useMutation({
     mutationFn: (body: {
@@ -401,7 +395,6 @@ export function useSubtitleWorkflow({
       loaded: parsed !== null,
     },
     entries,
-    // generated and translated
     openMachine,
     machineFiles,
     machineKeep: wf?.stage === "machine" ? wf.keepExisting : false,

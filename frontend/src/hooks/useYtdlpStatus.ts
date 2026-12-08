@@ -2,10 +2,6 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, qk } from "@/lib/api";
 
-/**
- * yt-dlp install/version state for the Downloads page: the info + impersonate-
- * targets queries plus the "Update" action. `update()` re-fetches both queries.
- */
 export function useYtdlpStatus() {
   const queryClient = useQueryClient();
   const [updating, setUpdating] = useState(false);

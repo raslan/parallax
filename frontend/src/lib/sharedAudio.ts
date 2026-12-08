@@ -10,7 +10,6 @@ export const SIMILARITY_MAX_PCT = 95;
 /** The largest "Shared for at least" the server accepts, in seconds. */
 export const MAX_STRETCH_SECONDS = 3600;
 
-/** A "Sounds alike" percentage held inside the range the server accepts. */
 export function clampSimilarityPct(pct: number): number {
   return Math.min(SIMILARITY_MAX_PCT, Math.max(SIMILARITY_MIN_PCT, pct));
 }
@@ -26,7 +25,6 @@ export function parseStretchSeconds(text: string): number | null {
   return Math.min(MAX_STRETCH_SECONDS, Math.max(0, n));
 }
 
-/** The ids in `json` whose share is at or above `minShare`. */
 function sharedAudioWith(json: string | null, minShare: number): number[] {
   if (!json) return [];
   try {

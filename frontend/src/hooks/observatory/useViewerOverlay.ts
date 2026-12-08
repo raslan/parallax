@@ -28,7 +28,6 @@ export function useViewerOverlay() {
     shown,
     hidden: touch && !shown && !pressing,
     show,
-    /** Whether the press now on screen is on an arrow. */
     setPressing,
     tapControls: touch ? { startHidden: !shown, request, onVisibleChange: setShown } : undefined,
   };

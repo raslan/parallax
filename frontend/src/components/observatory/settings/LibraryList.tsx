@@ -10,7 +10,6 @@ function scanText(r: ObsRoot) {
   return "not scanned yet";
 }
 
-/** The live libraries as a list: path, file count, last scan, and what can be done to each. */
 export function LibraryList({
   roots,
   currentId,

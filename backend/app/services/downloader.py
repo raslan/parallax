@@ -61,7 +61,6 @@ def _ytdlp_bin() -> str | None:
 
 
 def get_ytdlp_info() -> dict:
-    """Return {"installed": bool, "version": str | None, "path": str | None}."""
     path = _ytdlp_bin()
     if path is None:
         return {"installed": False, "version": None, "path": None}
@@ -123,7 +122,6 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
 
     cmd: list[str] = [_ytdlp_bin() or "yt-dlp"]
 
-    # Always-on flags
     cmd += ["--progress", "--newline", "--concurrent-fragments", str(frags)]
     # Embed upload date / title / description as container tags so downstream tools
     # (e.g. Identify's custom-show mode) can sort by real upload date, and chapters so
@@ -145,7 +143,6 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     uploader_dir = "%(uploader,channel,Unknown)s/" if options.get("group_by_uploader") else ""
     cmd += ["-o", f"{output_dir}/{uploader_dir}%(title)s{title_suffix}.%(ext)s"]
 
-    # Format / quality selection
     if audio_only:
         # codec field reused as audio container when audio_only=True
         audio_fmt = codec if codec in _AUDIO_CONTAINERS else "mp3"
@@ -168,7 +165,6 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     if cookies_file and os.path.isfile(cookies_file):
         cmd += ["--cookies", cookies_file]
 
-    # Impersonation
     if impersonate:
         cmd += ["--impersonate", impersonate]
 
@@ -178,7 +174,6 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     if throttled_rate:
         cmd += ["--throttled-rate", throttled_rate]
 
-    # Extra user-supplied arguments
     if extra_args_str.strip():
         try:
             cmd += shlex.split(extra_args_str)
@@ -210,7 +205,6 @@ def list_impersonate_targets() -> list[str]:
 
 
 def _safe_dirname(name: str) -> str:
-    """Sanitize a string for use as a filesystem directory name."""
     import unicodedata
 
     name = unicodedata.normalize("NFC", name)
@@ -323,10 +317,6 @@ def set_max_concurrent(max_concurrent: int) -> None:
     get_semaphore(max_concurrent)
 
 
-# ---------------------------------------------------------------------------
-# Progress parsing helpers
-# ---------------------------------------------------------------------------
-
 _PROGRESS_RE = re.compile(r"\[download\]\s+([\d.]+)%.*?at\s+(\S+)\s+ETA\s+(\S+)")
 _DESTINATION_RE = re.compile(
     r"\[(?:download|ExtractAudio|ffmpeg|Merger|MoveFiles)\] Destination: (.+)$"
@@ -391,7 +381,6 @@ def _hhmmss_to_seconds(ts: str) -> float:
 
 
 def _parse_output_path(line: str) -> str | None:
-    """Return output file path from destination/merger lines, else None."""
     m = _DESTINATION_RE.search(line)
     if m:
         return m.group(1).strip()
@@ -399,11 +388,6 @@ def _parse_output_path(line: str) -> str | None:
     if m:
         return m.group(1).strip()
     return None
-
-
-# ---------------------------------------------------------------------------
-# Collision-free output title
-# ---------------------------------------------------------------------------
 
 
 def sanitize_collision_name(s: str) -> str:
@@ -502,11 +486,6 @@ def _reserve_collision_suffix(output_dir: str, title: str | None) -> tuple[str, 
     return suffix, release
 
 
-# ---------------------------------------------------------------------------
-# Part-file cleanup
-# ---------------------------------------------------------------------------
-
-
 USED_SUFFIX_KEY = "_used_title_suffix"
 _FRAG_PART = re.compile(r"\.part-Frag\d+$")
 
@@ -564,11 +543,6 @@ def _cleanup_part_files(output_dir: str, title: str | None = None) -> None:
         pass
 
 
-# ---------------------------------------------------------------------------
-# Blocking download worker (runs in thread)
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class PreparedStream:
     url: str
@@ -618,12 +592,10 @@ def _run_download_sync(download_id: int) -> None:
         if download is None:
             return
 
-        # Mark running
         download.status = DownloadStatus.RUNNING
         download.started_at = now()
         db.commit()
 
-        # Build command — write cookies to temp file if provided
         options = json.loads(download.options or "{}")
 
         raw_cookies: str = options.pop("cookies", "") or ""
@@ -704,7 +676,7 @@ def _run_download_sync(download_id: int) -> None:
             return
 
         _MAX_ATTEMPTS = 3
-        _RETRY_DELAYS = [5, 15, 30]  # seconds between attempts
+        _RETRY_DELAYS = [5, 15, 30]
 
         ytdlp_version = get_ytdlp_info().get("version") or "unknown"
         last_error: str = ""
@@ -728,7 +700,6 @@ def _run_download_sync(download_id: int) -> None:
                 download.eta = None
                 db.commit()
 
-            # Start subprocess
             try:
                 proc = subprocess.Popen(
                     cmd,
@@ -774,7 +745,7 @@ def _run_download_sync(download_id: int) -> None:
 
                     line = proc.stdout.readline()
                     if line == "":
-                        break  # EOF — process closed stdout
+                        break
                     last_output_time = time.time()
                     line = line.rstrip("\n")
                     output_lines.append(line)
@@ -833,7 +804,6 @@ def _run_download_sync(download_id: int) -> None:
             if _is_permanent_failure(output_lines[-20:]):
                 break
 
-        # Determine final status
         if succeeded:
             download.status = DownloadStatus.COMPLETED
             download.progress = 100.0
@@ -878,21 +848,11 @@ def _run_download_sync(download_id: int) -> None:
                 pass
 
 
-# ---------------------------------------------------------------------------
-# Async entry point
-# ---------------------------------------------------------------------------
-
-
 async def run_download(download_id: int, max_concurrent: int = 2) -> None:
     """Main download coroutine. Acquire semaphore then run blocking worker in thread."""
     sem = get_semaphore(max_concurrent)
     async with sem:
         await asyncio.to_thread(_run_download_sync, download_id)
-
-
-# ---------------------------------------------------------------------------
-# Cancellation
-# ---------------------------------------------------------------------------
 
 
 def cancel_download(download_id: int) -> bool:

@@ -75,7 +75,6 @@ export default function App() {
                 <Route path="/setup" element={<Navigate to="/" replace />} />
                 <Route element={<Layout />}>
                   <Route path="/" element={<Home />} />
-                  {/* Video routes */}
                   <Route path="/libraries" element={<Libraries />} />
                   <Route path="/files" element={<Files />} />
                   <Route path="/originals" element={<Originals />} />
@@ -89,7 +88,6 @@ export default function App() {
                   <Route path="/compress" element={<Compress />} />
                   <Route path="/toolbox" element={<Toolbox />} />
                   <Route path="/splice" element={<Splice />} />
-                  {/* Image routes */}
                   <Route path="/image-libraries" element={<ImageLibraries />} />
                   <Route path="/images" element={<Images />} />
                   <Route path="/image-duplicates" element={<ImageDuplicates />} />
@@ -97,7 +95,6 @@ export default function App() {
                   <Route path="/image-upscale" element={<ImageUpscale />} />
                   <Route path="/content-review" element={<ContentReview />} />
                   <Route path="/image-quarantined" element={<ImageQuarantined />} />
-                  {/* Audio routes */}
                   <Route path="/audio-libraries" element={<AudioLibraries />} />
                   <Route path="/audio-files" element={<AudioFiles />} />
                   <Route path="/audio-duplicates" element={<AudioDuplicates />} />
@@ -105,7 +102,6 @@ export default function App() {
                   <Route path="/audio-cleanup" element={<AudioCleanup />} />
                   <Route path="/audio-toolbox" element={<AudioToolbox />} />
                   <Route path="/audio-originals" element={<AudioOriginals />} />
-                  {/* Shared */}
                   <Route path="/jobs" element={<Jobs />} />
                   <Route path="/settings" element={<Settings />} />
                 </Route>

@@ -351,7 +351,6 @@ function ValueEditor<T>({
   if (field.valueType === "boolean") {
     return null;
   }
-  // "text"
   const v = (value as { text: string; threshold?: number }) ?? { text: "" };
   return (
     <div className="flex flex-col gap-2.5">

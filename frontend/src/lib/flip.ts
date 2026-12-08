@@ -7,7 +7,6 @@ type FlipOptions = {
 /** The curve the viewer's open, close and step motion all ease with. */
 export const MOTION_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
 
-/** Whether the user asked the OS for less motion. */
 export function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&

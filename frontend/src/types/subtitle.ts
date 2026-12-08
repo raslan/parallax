@@ -62,7 +62,6 @@ export interface TitleGroup {
   needs_choice: boolean;
 }
 
-/** A film card from the YTS title search. */
 export interface YtsTitle {
   title: string;
   year: number | null;
@@ -151,12 +150,10 @@ export type MatchVerdict = "use" | "use_and_sync" | "skip";
 export type LengthResult =
   { length: LengthVerdict; last: number; videoDuration: number | null } | { error: string };
 
-/** One cell of the matches: a video and one wanted language. */
 export interface MatchRowState {
   key: string;
   video: string;
   filename: string;
-  /** The title group's key. */
   title: string;
   season: number | null;
   episode: number | null;
@@ -170,7 +167,6 @@ export interface MatchRowState {
   machineKind: "generated" | "translated" | null;
   /** The video already has a real subtitle in this language (a download would replace it with Keep existing off). */
   hasReal: boolean;
-  /** Sources that failed or do not apply, for this row. */
   errors: { provider: string; message: string }[];
   /** Automatic save only: what it did with this row, and why it left it. */
   outcome?: SaveOutcome | null;
@@ -205,7 +201,6 @@ export interface SaveOptions {
   engine: "alass" | "ffsubsync" | null;
 }
 
-/** What a search job keeps in `job.settings`: the request and every row's result. */
 export interface SearchSettings {
   path: string;
   providers: SubtitleProvider[];
@@ -217,7 +212,6 @@ export interface SearchSettings {
   results: Record<string, SearchRowResult>;
 }
 
-/** The body of `POST /subtitles/searches`. */
 export interface SearchRequest {
   path: string;
   providers: SubtitleProvider[];

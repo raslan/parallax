@@ -28,7 +28,6 @@ export function ObservatoryControls({
   browse: LibraryBrowse;
   onBrowse: (v: LibraryBrowse) => void;
   feed: boolean;
-  /** Starts Feed over the page's files. */
   onFeed?: () => void;
 }) {
   // The favorites layout is only a choice while the favorites are showing.

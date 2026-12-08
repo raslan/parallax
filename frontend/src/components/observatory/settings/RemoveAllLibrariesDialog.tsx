@@ -1,6 +1,5 @@
 import { RemoveAsk, type KeptCounts } from "./RemoveAsk";
 
-/** Ask before removing every library, the same two ways as removing one. */
 export function RemoveAllLibrariesDialog({
   count,
   counts,

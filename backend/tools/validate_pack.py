@@ -132,7 +132,6 @@ def main() -> int:
     hyp = translate(src_texts)
     probes = translate(fx.get("unicode_probes", []))
 
-    # unknown markers, on the clean sentences and on the accented probes after folding
     bad = [h for h in hyp if UNK_MARK in h]
     r.check("unknown", not bad, f"{len(bad)} of {len(hyp)} translations carry U+2047")
     if probes:

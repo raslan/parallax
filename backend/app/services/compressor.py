@@ -54,7 +54,6 @@ _ATTACHED_PIC_EXTS = {".mp4", ".m4v"}
 _ATTACHMENT_EXTS = {".mkv"}
 COVER_EXTS = _ATTACHED_PIC_EXTS | _ATTACHMENT_EXTS
 
-# codec_name -> (file extension, MIME type) of a cover picture.
 _PICTURE_TYPES = {
     "mjpeg": (".jpg", "image/jpeg"),
     "png": (".png", "image/png"),
@@ -272,8 +271,8 @@ class StreamPlan(NamedTuple):
     map_args: list[str]
     stream_args: list[str]  # per-stream args: mov_text, attached_pic, `-attach` for a cover
     video_ordinals: list[int]  # which output video streams are the picture, to be re-encoded
-    notes: list[str]  # what was converted or left out, for the job log
-    info: list[str] = []  # what happens to each audio track, for the job log
+    notes: list[str]
+    info: list[str] = []
     # AAC kbps for every audio track, only when the streams could not be read (a per-track plan
     # is impossible then); None means copy.
     audio_kbps: int | None = None
@@ -504,7 +503,6 @@ def _resolve_encoder(codec: str) -> str:
 def _encoder_args(
     encoder: str, codec: str, crf: int, speed: str, gpu: GPUDevice | None
 ) -> list[str]:
-    """Per-encoder quality/speed args for `-c:v` — shared by Compress and Splice."""
     if encoder in ("h264_nvenc", "hevc_nvenc"):
         nvenc_preset = {"slow": "p7", "medium": "p5", "fast": "p3"}.get(speed, "p5")
         args = ["-c:v", encoder, "-rc:v", "vbr", "-cq:v", str(crf), "-preset", nvenc_preset]

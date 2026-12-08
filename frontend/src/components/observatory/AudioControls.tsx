@@ -6,7 +6,6 @@ import { LabeledSlider } from "./LabeledSlider";
 
 const REPEAT_LABEL = { off: "off", queue: "list", one: "one" } as const;
 
-/** The speed button: cycles the speeds and shows the current one. */
 export function SpeedButton({ view }: { view: PlayerView }) {
   return (
     <button
@@ -20,7 +19,6 @@ export function SpeedButton({ view }: { view: PlayerView }) {
   );
 }
 
-/** The repeat button: off, the whole list, or this file. */
 export function RepeatButton({ view }: { view: PlayerView }) {
   const Icon = view.repeat === "one" ? Repeat1 : Repeat;
   return (
@@ -36,7 +34,6 @@ export function RepeatButton({ view }: { view: PlayerView }) {
   );
 }
 
-/** Volume, 0 to 100. Nothing where the platform ignores it. */
 export function VolumeSlider({ view, className }: { view: PlayerView; className?: string }) {
   if (!view.volumeSettable) return null;
   const Icon = view.volume === 0 ? VolumeX : Volume2;

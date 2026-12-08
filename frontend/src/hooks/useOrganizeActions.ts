@@ -58,8 +58,6 @@ export function useOrganizeActions(a: {
     a.markGone();
   };
 
-  // Delete flows (shared confirm, chunked calls, empty-folder prompts) live in the
-  // hook; this reacts to what happened.
   const del = useOrganizeDelete({
     redact,
     onFilesResult: (result: OrganizeDeleteResult) => {

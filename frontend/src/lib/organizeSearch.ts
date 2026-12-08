@@ -16,7 +16,6 @@ type OrganizeRow = OrganizeFile & {
   tags?: OrganizeTagInfo | null;
 };
 
-/** The tags a filter can test, in the order the fields are listed. */
 const TAG_FILTERS = [
   ["title", "Title"],
   ["description", "Description"],

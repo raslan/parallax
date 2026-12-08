@@ -112,7 +112,6 @@ export function MergeTab() {
     queryFn: () => api.getLibraries(),
   });
 
-  // Default to the first library once they load.
   useEffect(() => {
     if (libraryId == null && libraries.length > 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -138,7 +137,6 @@ export function MergeTab() {
   const codecInfo = codecs.find((c) => c.id === codec);
   const crf = crfOverride ?? codecInfo?.default_crf ?? 23;
 
-  // Clear the merge when switching libraries.
   const handleLibraryChange = (id: number) => {
     setLibraryId(id);
     setSelected(new Set());

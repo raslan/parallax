@@ -83,7 +83,6 @@ export function SetupBar({
     // `grid-cols-1`: the one implicit column of a phone would grow to a long folder path.
     <div className="@container">
       <div className="grid grid-cols-1 gap-3 md:@xl:grid-cols-3">
-        {/* Source */}
         <Segment>
           <SegmentLabel>Source folder</SegmentLabel>
           <div className="flex items-center gap-2">
@@ -121,7 +120,6 @@ export function SetupBar({
           </p>
         </Segment>
 
-        {/* Move to */}
         <Segment>
           <SegmentLabel>Move to</SegmentLabel>
           <div className="flex items-center gap-2">
@@ -164,7 +162,6 @@ export function SetupBar({
           </p>
         </Segment>
 
-        {/* Show / Movie / Custom */}
         <Segment>
           <div className="flex items-center justify-between gap-2">
             <SegmentLabel>

@@ -36,7 +36,6 @@ const openTitlesStep = async (page) => {
   await page.getByText("Check lengths").first().waitFor({ timeout: 15000 });
 };
 
-/** Waits for a finished search of the open folder and opens its matches from Last search. */
 const openLastSearch = async (page) => {
   await page
     .getByRole("region", { name: "Last search" })

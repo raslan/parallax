@@ -66,9 +66,6 @@ class RootChangeNeedsConfirm(CatalogueError):
     code = "needs_confirm"
 
 
-# --- helpers ------------------------------------------------------------------------------
-
-
 def _natural_key(name: str) -> list:
     """Case-insensitive with digit runs compared as numbers: img2 before img10."""
     parts = re.split(r"(\d+)", name.casefold())
@@ -213,9 +210,6 @@ def _display(folder: dict) -> str:
     return folder["alias"] or folder["name"]
 
 
-# --- folder view --------------------------------------------------------------------------
-
-
 def _favorite_join():
     return and_(ObsFavorite.root_id == ObsEntry.root_id, ObsFavorite.rel_path == ObsEntry.rel_path)
 
@@ -277,7 +271,7 @@ def _sort_value(e: ObsEntry, sort: str) -> float | str | None:
         return e.added_at if e.added_at is not None else e.mtime
     if sort == "modified":
         return e.mtime
-    return e.taken_at if e.taken_at is not None else e.mtime  # "date"
+    return e.taken_at if e.taken_at is not None else e.mtime
 
 
 def _sorted_entries(rows: list, sort: str, descending: bool | None) -> list:
@@ -451,9 +445,6 @@ def search(db: Session, root_id: int, q: str) -> dict:
     autos = cover_svc.auto_covers(db, root_id, shown)
     result["folders"] = [_folder(tree, aliases, covers, autos, p) for p in shown]
     return result
-
-
-# --- favorites ----------------------------------------------------------------------------
 
 
 def _visible_favorites(db: Session, root_id: int, kind: str | None) -> list:

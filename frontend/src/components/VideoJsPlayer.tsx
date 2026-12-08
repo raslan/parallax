@@ -40,7 +40,6 @@ export default function VideoJsPlayer({
   extraTracks?: SubtitleTrack[];
   /** Seek to `time` whenever `nonce` changes. */
   seekRequest?: SeekRequest;
-  /** Called with the current playback time (seconds) as it changes. */
   onTime?: (seconds: number) => void;
   /** For a small panel: the video is capped at a third of the screen instead of nearly all of it. */
   compact?: boolean;

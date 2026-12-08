@@ -81,8 +81,6 @@ export function MachineSection({
   const choosing = mode === "choose" && single;
   const eligible = choosing ? files : files.filter(hasEnglish);
   const pickedModel = model ?? activeModel ?? null;
-  // The videos that will actually be translated: with a chosen source file, only once one is
-  // picked (it applies to a single video).
   const chosen = choosing ? (source === null ? [] : files) : eligible;
   const translateBlocked =
     blocked.translate ??

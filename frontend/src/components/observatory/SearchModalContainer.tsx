@@ -9,7 +9,6 @@ import { SearchModal } from "./SearchModal";
 
 const DEBOUNCE_MS = 250;
 
-/** Wires the search modal to the query, the shared audio player and the router, for one library. */
 export function SearchModalContainer({ rootId, onClose }: { rootId: number; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const typed = query.trim();

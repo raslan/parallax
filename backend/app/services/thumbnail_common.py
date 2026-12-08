@@ -80,8 +80,6 @@ def get_or_create(
         return None
 
 
-# ── cache trimming ───────────────────────────────────────────────────────────
-
 MAX_AGE = 30 * 86400  # unused (mtime untouched) this long -> evicted
 MAX_BYTES = 500 * 1024 * 1024
 EVICT_INTERVAL = 6 * 3600  # lazy sweep at most this often

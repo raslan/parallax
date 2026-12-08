@@ -5,7 +5,6 @@ import { formatSize } from "@/lib/format";
 export interface SmartSelectOption {
   id: string;
   label: string;
-  /** Tooltip / longer explanation of what the shortcut picks. */
   hint?: string;
   count: number;
   bytes: number;

@@ -7,7 +7,6 @@ import { DELETE_CHUNK } from "@/lib/organizeDelete";
 const ACTION = "max-md:px-2";
 const ICON = "mr-2 h-3.5 w-3.5 max-md:mr-0";
 
-/** The action dock shown while files are selected: move, rename and delete. */
 export function OrganizeSelectionDock({
   count,
   bytes,
@@ -21,7 +20,6 @@ export function OrganizeSelectionDock({
   onDelete,
   editedCount = 0,
 }: {
-  /** How many of the selected files have a staged tag edit. */
   editedCount?: number;
   count: number;
   bytes: number;

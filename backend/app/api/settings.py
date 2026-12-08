@@ -57,7 +57,6 @@ _THEME_ID_RE = re.compile(r"[a-z0-9-]{1,32}")
 
 
 def safe_theme_id(value: object) -> str:
-    """`value` if it is a safe theme slug, else the default theme."""
     if isinstance(value, str) and _THEME_ID_RE.fullmatch(value):
         return value
     return _THEME_DEFAULT
@@ -253,7 +252,6 @@ def purge_library_data(db: Session = Depends(get_db)):
     fs_watcher.shutdown()
     fs_watcher.init()
 
-    # Video: delete thumbnails, files, schedules, libraries
     all_files = db.query(File).all()
     for f in all_files:
         thumb = os.path.join(DATA_DIR, "thumbnails", f"{f.id}.jpg")
@@ -265,7 +263,6 @@ def purge_library_data(db: Session = Depends(get_db)):
     db.query(File).delete(synchronize_session=False)
     db.query(Schedule).delete(synchronize_session=False)
 
-    # Image: delete ImageDetection, thumbnails, image files, image libraries
     all_images = db.query(ImageFile).all()
     image_ids = [img.id for img in all_images]
     if image_ids:
@@ -285,7 +282,6 @@ def purge_library_data(db: Session = Depends(get_db)):
     db.query(AudioFile).delete(synchronize_session=False)
     db.query(AudioLibrary).delete(synchronize_session=False)
 
-    # Delete all downloads
     from app.models.download import Download
 
     db.query(Download).delete()

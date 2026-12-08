@@ -238,7 +238,7 @@ def delete_files(root: str, paths: list[str]) -> dict:
     deleted: list[str] = []
     failed: list[dict] = []
     per_folder: dict[str, Counts] = {}
-    removed: dict[str, list[int]] = {}  # media kind -> [files, bytes], successes only
+    removed: dict[str, list[int]] = {}
     for path in dict.fromkeys(paths):
         try:
             folder, counts = _delete_one(root, path)
@@ -573,8 +573,6 @@ def thumbnail_for(path: str) -> str | None:
     except OSError:  # e.g. the .failed marker could not be written: just no thumbnail
         return None
 
-
-# ── thumbnail cache eviction ─────────────────────────────────────────────────
 
 # Only our own cache entries: sha1.jpg, sha1.jpg.failed, sha1.<tid>.tmp.jpg
 _THUMB_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.jpg(\.failed)?")

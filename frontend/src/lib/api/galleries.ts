@@ -28,7 +28,6 @@ export const galleriesApi = {
   getGalleryUrlLists: () => req<{ lists: UrlListInfo[] }>("/galleries/urllists"),
   getGalleryUrlList: (name: string) =>
     req<{ name: string; text: string }>(`/galleries/urllists/${encodeURIComponent(name)}`),
-  /** Create or overwrite a list. */
   putGalleryUrlList: (name: string, text: string) =>
     req<{ ok: true }>(`/galleries/urllists/${encodeURIComponent(name)}`, {
       method: "PUT",

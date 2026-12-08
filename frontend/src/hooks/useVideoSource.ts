@@ -40,7 +40,6 @@ export function useVideoSource({
       }
     };
 
-    // Initialize prep state at effect start
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStatus("checking");
     setProgress(0);

@@ -27,7 +27,7 @@ class NvidiaPackage(BaseModel):
     installing_job_id: int | None
     enabled: bool
     gpu_count: int  # the "GPUs to use" slider; 0 = all detected
-    nvidia_gpus: int  # how many NVIDIA cards were detected
+    nvidia_gpus: int
     gpus_in_use: int  # how many cards jobs will use right now (0 = processor)
 
 

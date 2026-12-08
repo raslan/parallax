@@ -19,7 +19,7 @@ class StatEvent(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     ts: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)
-    kind: Mapped[str] = mapped_column(String(32), nullable=False)  # JobType value
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
     media: Mapped[str] = mapped_column(String(16), nullable=False)  # video | image | audio | other
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     duration_s: Mapped[float] = mapped_column(Float, default=0.0)

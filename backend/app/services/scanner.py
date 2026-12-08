@@ -653,7 +653,6 @@ def scan_library(library_id: int):
 
         clear_cancel(job.id)
 
-        # Remove DB records for files no longer on disk
         for path, file_obj in existing.items():
             if not os.path.exists(path):
                 try:

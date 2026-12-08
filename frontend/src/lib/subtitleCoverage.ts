@@ -92,7 +92,6 @@ export function lengthKey(file: ScanFile) {
 const GENERATE_BLOCKED = "Install or choose a speech model in Settings → Subtitles";
 const TRANSLATE_BLOCKED = "Install a language pack in Settings → Subtitles";
 
-/** Where a disabled action sends the user (Settings → Subtitles). */
 export const SETTINGS_LINK = "/settings?tab=subtitles";
 
 /**

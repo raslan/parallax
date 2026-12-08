@@ -41,7 +41,6 @@ export function LivePhotoPrompt({
   keepClipDisabledReason,
   fellBack,
 }: {
-  /** How many selected images are Live Photos. */
   count: number;
   value: ImageCompressLivePhotos;
   onChange: (v: ImageCompressLivePhotos) => void;

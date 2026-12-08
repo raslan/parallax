@@ -62,7 +62,6 @@ const NO_FOLDERS: ObsFolder[] = [];
 
 type ListRow = { id: string; folder: ObsFolder } | { id: string; entry: ObsEntry };
 
-/** One recording row; `list` is the queue a click plays from. */
 function PlayableRow({
   entry,
   rootId,

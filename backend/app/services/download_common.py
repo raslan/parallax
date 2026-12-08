@@ -58,7 +58,6 @@ class ResizableSemaphore:
 
 
 def install_binary(url: str, dest: str) -> None:
-    """Download a standalone binary to *dest*, atomically. Blocking."""
     tmp = dest + ".tmp"
     try:
         urllib.request.urlretrieve(url, tmp)  # noqa: S310 - trusted GitHub release URL
@@ -238,16 +237,16 @@ def format_selector(quality: str, codec: str) -> tuple[str, str]:
     Resolution is *not* part of the selector — pair it with `format_sort(quality)` (`-S`).
     `quality` is accepted so callers keep one call shape.
     """
-    del quality  # applied via -S, see format_sort
+    del quality
     vc = CODEC_VCODEC.get(codec, "")
     container = CODEC_CONTAINER.get(codec, "mkv")
 
     # Fallback chain priority: preferred codec → any codec → combined stream.
     # Codec degrades gracefully; the resolution cap lives in the sort order, not here.
     any_codec = "bestvideo+bestaudio"
-    combined = "best"  # last resort: pre-muxed stream
+    combined = "best"
 
-    if not vc:  # auto
+    if not vc:
         fmt = f"{any_codec}/{combined}"
     elif codec == "hevc":
         # HEVC streams tagged as hev1/hevc or hvc1 — try both naming conventions
