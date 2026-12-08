@@ -26,7 +26,9 @@ ffmpeg listing a hardware encoder only means it was built in, so each one has to
 
 With NVENC, decoding happens on the card too (CUDA). When a maximum resolution is set, the frames are brought back into normal memory for the scaling step. With QSV and VA-API, Compress decodes and scales on the processor and sends the frames to the card for encoding.
 
-A video deeper than 8 bits that is compressed to HEVC with QSV or VA-API stays 10-bit, with its colour tags and HDR information. An H.264 result from QSV or VA-API is 8-bit.
+A video deeper than 8 bits that is compressed to HEVC with QSV or VA-API stays 10-bit, with its colour tags and HDR information. An H.264 result from any graphics card is 8-bit, because their H.264 encoders have no 10-bit mode, and the job log says so.
+
+Some encoders cannot write an odd width or height (the software H.264 and HEVC encoders, and HEVC on graphics cards). For those the picture is cropped by a pixel, never resampled. With NVENC, an odd-sized source is also decoded on the processor, since the card's decoder rounds the size up.
 
 ## Quality numbers
 
@@ -53,7 +55,9 @@ The speed setting maps to the encoder's presets (NVENC `p7`, `p5` and `p3` for s
 
 ## Streams, chapters and tags
 
-Compress changes only what you picked. The command maps every video, audio and subtitle stream and every attachment by its index, copies chapters and tags (`-map_metadata 0 -map_chapters 0`), copies everything (`-c copy`), and re-encodes only the real picture. The encoder, scale filter and HEVC tag are set per video stream, because a cover image rides along as a second video stream and must be copied. A Matroska cover (`cover.jpg`) is listed by ffprobe as an ordinary video stream with no cover flag, so the scan recognises it by its `MIMETYPE` tag instead. Languages, titles and the default and forced flags travel with each stream.
+Compress changes only what you picked. The command maps every video, audio and subtitle stream and every attachment by its index, copies chapters and tags (`-map_metadata 0 -map_chapters 0`), copies everything (`-c copy`), and re-encodes only the real picture. The encoder, scale filter and HEVC tag are set per video stream, so a cover image is never re-encoded. Into MKV the cover is added back as an attachment, because ffmpeg would otherwise write it as a one-frame video track that a later trim can empty. A Matroska cover (`cover.jpg`) is listed by ffprobe as an ordinary video stream with no cover flag, so it is recognised by its `MIMETYPE` tag instead. Only MP4, M4V and MKV can hold a cover; elsewhere it is left out. Languages, titles and the default and forced flags travel with each stream.
+
+Camera data tracks are copied only where ffmpeg can write them back whole: GoPro telemetry into MP4 and MOV, and timecode into MOV (MP4 writes its own from the picture's timecode tag). Any other data track is left out.
 
 The plan comes from a probe of the file at job time, not from the scan, so a file changed since it was scanned is still handled correctly.
 

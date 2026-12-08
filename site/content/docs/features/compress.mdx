@@ -51,6 +51,11 @@ Choosing **Re-encode** is you saying you want the audio changed. Otherwise Paral
 
 Everything you did not choose to change is kept: all the other audio tracks, subtitles, chapters, fonts, cover art and the file's tags. If the new file type cannot hold something (an MP4 has no place for fonts, for example), the job log says what was left out.
 
+Two kinds of video may need a small change, and the job log tells you when it happens:
+
+- A video with an odd width or height may lose one row or column of pixels, because some formats cannot store odd sizes.
+- A 10-bit video compressed to **H.264** on a graphics card comes out as 8-bit. Choose **HEVC** to keep 10-bit.
+
 </Tab>
 <Tab value="Audio">
 
@@ -60,7 +65,9 @@ Everything you did not choose to change is kept: all the other audio tracks, sub
 
 **Bitrate** is how much data each second of sound uses. Higher sounds better and makes a bigger file. The slider has a label next to the number that tells you what to expect, from low-quality voice settings up to "transparent", where you should not be able to hear a difference from the original, and on to archival quality.
 
-A file that is already at or below the bitrate you pick is skipped, so a file is never re-encoded to a higher bitrate than it already had. Tags such as artist and album are kept.
+A file that is already at or below the bitrate you pick is skipped, so a file is never re-encoded to a higher bitrate than it already had.
+
+Tags such as artist and album are kept, and so is cover art. An M4A file can only hold JPEG, PNG or BMP covers, so any other kind is left out and the job log says so.
 
 </Tab>
 </Tabs>
