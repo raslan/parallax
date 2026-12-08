@@ -29,10 +29,18 @@ from app.services.compressor import (
     _NEEDS_REMUX,
     _cleanup,
     _encoder_args,
+    _is_ten_bit,
     _read_and_remove,
     _rescan_after_job,
+    even_crop_filter,
+    odd_size_note,
 )
-from app.services.encoder import codec_for_source, encoder_for_codec, family_for_encoder
+from app.services.encoder import (
+    codec_for_source,
+    encoder_for_codec,
+    family_for_encoder,
+    hw_upload_filter,
+)
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
 from app.services.originals_common import back_up
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed, software_encoder
@@ -75,6 +83,8 @@ def _build_toolbox_cmd(
     gpu: GPUDevice | None = None,
     encoder: str | None = None,  # resolved by the caller; falls back to the source's tier
     copy_seek_to: float | None = None,  # copy-mode `-ss` when it must differ from trim_start
+    odd_size: bool = False,  # a side of the source picture is odd
+    ten_bit: bool = False,  # the source picture is deeper than 8 bits
 ) -> list[str]:
     needs_video_reencode = rotate_deg is not None or force_video_reencode
     needs_audio_reencode = audio_channel is not None or normalize or rebase_pts
@@ -82,17 +92,22 @@ def _build_toolbox_cmd(
 
     reencode_encoder: str | None = None
     hwaccel_args: list[str] = []
+    crop: str | None = None
+    cpu_filter = False
     if needs_video_reencode:
         reencode_encoder = encoder or encoder_for_codec(source_codec)
+        crop = even_crop_filter(reencode_encoder) if odd_size else None
+        cpu_filter = rotate_deg is not None or crop is not None
         nvenc = reencode_encoder in ("h264_nvenc", "hevc_nvenc")
         vaapi = reencode_encoder in ("h264_vaapi", "hevc_vaapi")
-        if nvenc:
+        # An odd source skips NVDEC, which hands out the size rounded up to even.
+        if nvenc and not odd_size:
             # Rotate's transpose is a CPU filter: leaving decoded frames in GPU memory
             # (-hwaccel_output_format cuda) makes ffmpeg fail with "Impossible to convert
             # between the formats" and then "Could not open encoder". Decode still runs
             # on the GPU; ffmpeg downloads frames for the filter and NVENC re-uploads.
             hwaccel_args = ["-hwaccel", "cuda"]
-            if rotate_deg is None:
+            if not cpu_filter:
                 hwaccel_args += ["-hwaccel_output_format", "cuda"]
             if gpu:
                 hwaccel_args += ["-hwaccel_device", gpu.index]
@@ -102,7 +117,7 @@ def _build_toolbox_cmd(
             # that some iGPUs lack (Intel Gen9.5 iHD: "requested VAProfile is not
             # supported") — so decode on the GPU, filter on the CPU, hwupload back.
             hwaccel_args = ["-hwaccel", "vaapi", "-hwaccel_device", gpu.index]
-            if rotate_deg is None:
+            if not cpu_filter:
                 hwaccel_args += ["-hwaccel_output_format", "vaapi"]
 
     aimed = copy_seek_to is not None and not needs_video_reencode
@@ -139,14 +154,17 @@ def _build_toolbox_cmd(
         vf_filters.append("transpose=2")
     elif rotate_deg == 180:
         vf_filters.append("transpose=1,transpose=1")
+    if crop:  # after the transpose, so it reads the rotated sides
+        vf_filters.append(crop)
     if rebase_pts:
         # Matroska/webm muxing preserves the source's absolute timestamps after a
         # reencoded `-ss` trim (unlike mp4, which rezeros automatically) — the
         # container's declared duration ends up wrong (full original length, not
         # the trimmed length) unless pts is explicitly rebased to start at 0.
         vf_filters.append("setpts=PTS-STARTPTS")
-    if rotate_deg is not None and reencode_encoder in ("h264_vaapi", "hevc_vaapi") and gpu:
-        vf_filters.append("format=nv12,hwupload")
+    if cpu_filter and reencode_encoder in ("h264_vaapi", "hevc_vaapi") and gpu:
+        # Hardware H.264 has no 10-bit profile.
+        vf_filters.append(hw_upload_filter("vaapi", ten_bit and reencode_encoder == "hevc_vaapi"))
     if vf_filters:
         cmd += ["-vf", ",".join(vf_filters)]
 
@@ -462,6 +480,8 @@ def _toolbox_fix_one(
             return False, "Source has no right channel — file is mono", None, False
 
     source_codec = None
+    odd_size: str | None = None  # "WxH" when a side is odd
+    ten_bit = False
     if settings.get("rotate_deg") is not None or force_video_reencode:
         try:
             codec_probe = subprocess.run(
@@ -472,7 +492,7 @@ def _toolbox_fix_one(
                     "-select_streams",
                     "v:0",
                     "-show_entries",
-                    "stream=codec_name",
+                    "stream=codec_name,width,height,pix_fmt",
                     "-of",
                     "csv=p=0",
                     src,
@@ -482,7 +502,12 @@ def _toolbox_fix_one(
                 timeout=30,
             )
             if codec_probe.stdout.strip():
-                source_codec = codec_probe.stdout.strip().split("\n")[0]
+                fields = codec_probe.stdout.strip().split("\n")[0].split(",")
+                source_codec = fields[0]
+                width, height = int(fields[1]), int(fields[2])
+                ten_bit = _is_ten_bit(fields[3])
+                if width % 2 or height % 2:
+                    odd_size = f"{width}x{height}"
         except Exception:
             pass
 
@@ -497,6 +522,8 @@ def _toolbox_fix_one(
             else encoder_for_codec(source_codec)
         )
         hw = family_for_encoder(reencode_encoder) != "software"
+        if note_cb and odd_size and even_crop_filter(reencode_encoder):
+            note_cb(odd_size_note(odd_size))
         if gpu_pools:
             pool = gpu_pools.get(family_for_encoder(reencode_encoder))
             if pool:
@@ -527,6 +554,8 @@ def _toolbox_fix_one(
         gpu=gpu,
         encoder=reencode_encoder,
         copy_seek_to=copy_seek_to,
+        odd_size=odd_size is not None,
+        ten_bit=ten_bit,
     )
 
     proc = None
@@ -589,6 +618,8 @@ def _toolbox_fix_one(
                     gpu=retry_gpu,
                     encoder=reencode_encoder,
                     copy_seek_to=copy_seek_to,
+                    odd_size=odd_size is not None,
+                    ten_bit=ten_bit,
                 )
                 retry_err_fd, retry_err_path = tempfile.mkstemp(suffix=".log", prefix="toolbox_")
                 try:

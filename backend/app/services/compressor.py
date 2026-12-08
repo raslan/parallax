@@ -128,6 +128,33 @@ def _has_ten_bit_video(streams: list[dict] | None) -> bool:
     )
 
 
+def _odd_picture(streams: list[dict] | None) -> str | None:
+    """`WxH` of the picture (not a cover) when a side of it is odd, else None."""
+    for s in streams or []:
+        if s.get("codec_type") == "video" and not s.get("cover"):
+            width, height = s.get("width"), s.get("height")
+            if width and height and (width % 2 or height % 2):
+                return f"{width}x{height}"
+    return None
+
+
+def even_crop_filter(encoder: str) -> str | None:
+    """The filter that lets `encoder` write an odd-sized picture, by dropping the last pixel column
+    or row (no resampling); None for an encoder that needs none."""
+    if encoder in ("libx264", "libx265", "hevc_nvenc"):
+        # With `exact` off, crop rounds down only as far as the source's chroma subsampling needs:
+        # a 4:4:4 picture keeps every pixel.
+        return "crop=iw:ih:0:0"
+    if encoder in ("hevc_vaapi", "hevc_qsv"):
+        # These upload 4:2:0 whatever the source is, and would pad an odd side by one pixel.
+        return "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0"
+    return None
+
+
+def odd_size_note(size: str) -> str:
+    return f"{size} picture: an odd side the encoder cannot write loses its last row or column"
+
+
 def _probe_streams(path: str) -> list[dict] | None:
     """Every stream of `path` as `{index, codec_type, codec_name, cover}`, or None when ffprobe
     fails (the caller then plans without per-stream knowledge). `cover` marks a picture that
@@ -140,6 +167,7 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "error",
                 "-show_entries",
                 "stream=index,codec_type,codec_name,codec_tag_string,channels,bit_rate,pix_fmt"
+                ",width,height"
                 ":stream_tags=mimetype,title,BPS:stream_disposition=attached_pic",
                 "-of",
                 "json",
@@ -162,6 +190,8 @@ def _probe_streams(path: str) -> list[dict] | None:
                 and s.get("codec_tag_string") == "text",
                 "channels": s.get("channels"),
                 "ten_bit": _is_ten_bit(s.get("pix_fmt")),
+                "width": _int_or_none(s.get("width")),
+                "height": _int_or_none(s.get("height")),
                 # MKV muxers often leave the stream's own bit_rate out and write a BPS tag.
                 "bit_rate": _int_or_none(s.get("bit_rate"))
                 or _int_or_none(
@@ -418,10 +448,16 @@ def _build_compress_cmd(
     video_ordinals: list[int] | None = None,
     encoder: str | None = None,
     ten_bit: bool = False,
+    odd_size: bool = False,
 ) -> list[str]:
     """`ten_bit`: the source picture is deeper than 8 bits. QSV and VAAPI then upload p010 frames
-    for a HEVC target, so the output keeps its depth, colour tags and HDR data."""
+    for a HEVC target, so the output keeps its depth, colour tags and HDR data.
+
+    `odd_size`: a side of the source picture is odd. A scale in `vf` already ends on even sides,
+    and NVENC jobs then decode on the CPU."""
     encoder = encoder or _resolve_encoder(codec)
+    if odd_size and not vf:
+        vf = even_crop_filter(encoder)
 
     nvenc = encoder in ("h264_nvenc", "hevc_nvenc")
     vaapi = encoder in ("h264_vaapi", "hevc_vaapi")
@@ -431,11 +467,13 @@ def _build_compress_cmd(
     # Without -hwaccel, decode stays on CPU even though the encoder is GPU —
     # visible in nvidia-smi as one active ffmpeg process while decode (esp.
     # AV1 source) bottlenecks the whole pipeline on CPU threads.
-    # When a scale filter is active, frames must land in system memory for
-    # libavfilter's (CPU) scale to read them, so -hwaccel_output_format is
+    # When a scale or crop filter is active, frames must land in system memory for
+    # libavfilter's (CPU) filter to read them, so -hwaccel_output_format is
     # skipped — decode is still hardware-accelerated, just not zero-copy into
     # the encoder. Without it, decoded frames come out in system memory already.
-    if nvenc:
+    # NVDEC hands out an odd size rounded up to even (the extra row or column is not picture)
+    # before any filter could see it, so an odd source is decoded on the CPU.
+    if nvenc and not odd_size:
         hwaccel_args = ["-hwaccel", "cuda"]
         if not vf:
             hwaccel_args += ["-hwaccel_output_format", "cuda"]
@@ -613,6 +651,9 @@ def _compress_one(
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="compress_")
     enc = encoder or _resolve_encoder(codec)
     hw = family_for_encoder(enc) != "software"
+    odd = _odd_picture(streams)
+    if note_cb and odd and not vf and even_crop_filter(enc):
+        note_cb("warning", odd_size_note(odd))
     try:
         proc = subprocess.Popen(
             _build_compress_cmd(
@@ -629,6 +670,7 @@ def _compress_one(
                 video_ordinals=plan.video_ordinals,
                 encoder=enc,
                 ten_bit=_has_ten_bit_video(streams),
+                odd_size=odd is not None,
             ),
             stdout=subprocess.PIPE,
             stderr=err_fd,
