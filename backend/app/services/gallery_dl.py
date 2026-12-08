@@ -22,7 +22,6 @@ import sys
 import threading
 import time
 from collections import deque
-from contextlib import nullcontext
 from urllib.parse import urlsplit
 
 from sqlalchemy.orm.exc import StaleDataError
@@ -43,7 +42,7 @@ from app.services.download_common import (
     parse_impersonate_targets,
 )
 from app.services.gallery_archive import seed_ytdlp_archive, ytdlp_archive_path
-from app.services.gallery_leftovers import leftover_sweep, report_options
+from app.services.gallery_leftovers import leftover_sweep, report_args, report_options
 from app.services.gallery_options import load_options
 
 logger = logging.getLogger(__name__)
@@ -375,10 +374,12 @@ def build_gallerydl_cmd(
     """argv for one gallery-dl run. *backend* is "native" (the URL as given), "ytdl" or
     "generic" (the URL behind gallery-dl's `ytdl:` / `generic:` prefix). *folder* names the
     ytdl output directory; without it each video is foldered under its own uploader.
-    *report_to* is the file the ytdl backend lists its targets in (see `leftover_sweep`)."""
+    *report_to* is the file the run lists what it writes in (see `leftover_sweep`).
+
+    Never `--no-part`: a killed download would stay truncated under its final name, and later
+    runs would skip it as already there."""
     cmd: list[str] = [
         *_gallery_dl_argv_prefix(),
-        "--no-part",
         "--no-colors",
         "--retries",
         str(opts.retries),
@@ -409,6 +410,8 @@ def build_gallerydl_cmd(
         yt_args = ytdlp_args(opts, url, playlist_end)
         cmd += ["-o", f"extractor.ytdl.cmdline-args={json.dumps(yt_args)}"]
         cmd += ["-o", f"extractor.ytdl.directory={json.dumps(directory)}"]
+    elif report_to:
+        cmd += report_args(report_to)
 
     if opts.maxSizeValue is not None:
         cmd += ["--filesize-max", f"{_num(opts.maxSizeValue)}{opts.maxSizeUnit}"]
@@ -732,6 +735,16 @@ def _run_gallery_sync(row_id: int, cookies: str) -> None:
     returncode: int | None = None
     stalled = False
 
+    def sweep_wanted() -> bool:
+        # A ytdl run is swept however it ends, since a dead video in a channel leaves files
+        # too. Otherwise only a stopped run is: a mere failure keeps `.part` files to resume.
+        return (
+            backend == "ytdl"
+            or stalled
+            or _pg.is_cancel_requested(row_id)
+            or _pg.is_cancelled(row_id)
+        )
+
     try:
         rungs = _ladder(url, opts)
         bare = _split_prefix(url)[1]
@@ -751,8 +764,7 @@ def _run_gallery_sync(row_id: int, cookies: str) -> None:
                     opts.stopAfterExisting,
                     ytdlp_archive_path(archive_path(opts)),
                 )
-            sweep = leftover_sweep(opts.baseDir) if backend == "ytdl" else nullcontext()
-            with sweep as report_to:
+            with leftover_sweep(opts.baseDir, sweep_wanted) as report_to:
                 cmd = build_gallerydl_cmd(
                     target,
                     opts,
@@ -780,8 +792,9 @@ def _run_gallery_sync(row_id: int, cookies: str) -> None:
                 return
             cancelled = _pg.is_cancel_requested(row_id) or _pg.is_cancelled(row_id)
             # 64 = "Unsupported URL" — no extractor claimed it. Anything else means an
-            # extractor did claim it, so trying another backend would be wrong.
-            if returncode & 64 and not cancelled and i + 1 < len(rungs):
+            # extractor did claim it, so trying another backend would be wrong. A negative
+            # code is a kill (stall timeout), and happens to have that bit set.
+            if returncode > 0 and returncode & 64 and not cancelled and i + 1 < len(rungs):
                 state.hop(f"[parallax] unsupported as-is — trying {rungs[i + 1]}")
                 continue
             break
@@ -830,10 +843,10 @@ def _run_gallery_sync(row_id: int, cookies: str) -> None:
 
 
 def cancel_gallery(row_id: int) -> bool:
-    """SIGINT, so gallery-dl discards its own in-flight file, then SIGKILL.
+    """SIGINT (Ctrl-C parity), then SIGKILL.
 
-    Nothing is removed on its behalf: gallery-dl prints a file only once it is finished,
-    so the file a killed process was writing is not known here.
+    The unfinished file stays under its `.part` name; the worker removes it once the process
+    is gone (`leftover_sweep`), from what the run reported, never from its output.
     """
     return _pg.cancel(row_id, sig=signal.SIGINT, escalate_after=3.0)
 
