@@ -1,6 +1,8 @@
 import json
 import os
 import sys
+import threading
+import time
 
 import pytest
 from pydantic import ValidationError
@@ -219,13 +221,15 @@ def _drive_worker(tmp_path, monkeypatch, *, exit_code):
     return row_id
 
 
-def _seed_gallery_row(url: str = "https://example.com/g/1") -> int:
+def _seed_gallery_row(
+    url: str = "https://example.com/g/1", output_dir: str = "/tmp/px-gallery-test"
+) -> int:
     init_db()
     with SessionLocal() as s:
         row = GalleryDownload(
             url=url,
             status=GalleryDownloadStatus.PENDING,
-            output_dir="/tmp/px-gallery-test",
+            output_dir=output_dir,
         )
         s.add(row)
         s.commit()
@@ -261,6 +265,50 @@ def test_run_gallery_sync_nonzero_exit_fails_with_stderr_tail(tmp_path, monkeypa
         assert "boom" in (row.log_tail or "")
         s.delete(row)
         s.commit()
+
+
+def test_force_cancel_removes_nothing(tmp_path, monkeypatch):
+    # gallery-dl only prints a file once it is finished, so nothing the worker has heard of
+    # is the in-flight file; a cancel that needs SIGKILL must leave the library alone.
+    base = tmp_path / "lib"
+    older, done, inflight = base / "a" / "1.jpg", base / "b" / "1.jpg", base / "b" / "2.jpg"
+    for path in (older, done):
+        path.parent.mkdir(parents=True)
+        path.write_text("complete")
+    fake = tmp_path / "gallery-dl"
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import signal, time\n"
+        "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+        f"open({str(inflight)!r}, 'w').write('half')\n"
+        f"print({str(done)!r}, flush=True)\n"
+        "time.sleep(60)\n"
+    )
+    fake.chmod(0o755)
+    monkeypatch.setattr(gallery_dl, "_gallery_dl_argv_prefix", lambda: [str(fake)])
+    row_id = _seed_gallery_row(output_dir=str(base))
+    worker = threading.Thread(target=_run_gallery_sync, args=(row_id, ""))
+    worker.start()
+    deadline = time.time() + 20
+    last_filename = None
+    while last_filename is None and time.time() < deadline:
+        time.sleep(0.05)
+        with SessionLocal() as s:
+            last_filename = s.get(GalleryDownload, row_id).last_filename
+    assert last_filename == "1.jpg"
+
+    before = set(threading.enumerate())
+    gallery_dl.cancel_gallery(row_id)
+    for thread in set(threading.enumerate()) - before:  # the SIGKILL escalation
+        thread.join(timeout=30)
+    worker.join(timeout=30)
+
+    with SessionLocal() as s:
+        row = s.get(GalleryDownload, row_id)
+        assert row.status == GalleryDownloadStatus.CANCELLED
+        s.delete(row)
+        s.commit()
+    assert [p.exists() for p in (older, done, inflight)] == [True, True, True]
 
 
 # ── ytdl / generic backends ──────────────────────────────────────────────────
