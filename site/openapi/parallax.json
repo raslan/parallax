@@ -1273,29 +1273,6 @@
             }
           },
           {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1,
-              "title": "Page"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 10000,
-              "minimum": 1,
-              "default": 50,
-              "title": "Page Size"
-            }
-          },
-          {
             "name": "sort_by",
             "in": "query",
             "required": false,
@@ -1322,7 +1299,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FilesResponse"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FileRead"
+                  },
+                  "title": "Response List Files Api Files Get"
                 }
               }
             }
@@ -5227,29 +5208,6 @@
             }
           },
           {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1,
-              "title": "Page"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 10000,
-              "minimum": 1,
-              "default": 50,
-              "title": "Page Size"
-            }
-          },
-          {
             "name": "sort_by",
             "in": "query",
             "required": false,
@@ -5276,7 +5234,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImagesResponse"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImageRead"
+                  },
+                  "title": "Response List Images Api Images Get"
                 }
               }
             }
@@ -5299,48 +5261,17 @@
         "tags": ["images"],
         "summary": "List Quarantined",
         "operationId": "list_quarantined_api_images_quarantined_get",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1,
-              "title": "Page"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100000,
-              "minimum": 1,
-              "default": 50,
-              "title": "Page Size"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImagesResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "items": {
+                    "$ref": "#/components/schemas/ImageRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Quarantined Api Images Quarantined Get"
                 }
               }
             }
@@ -5404,29 +5335,6 @@
               ],
               "title": "Library Id"
             }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1,
-              "title": "Page"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100000,
-              "minimum": 1,
-              "default": 50,
-              "title": "Page Size"
-            }
           }
         ],
         "responses": {
@@ -5435,7 +5343,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImagesResponse"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImageRead"
+                  },
+                  "title": "Response Filter By Detections Api Images Detections Get"
                 }
               }
             }
@@ -7733,6 +7645,63 @@
             "schema": {
               "type": "integer",
               "title": "Library Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audio-compress/above-target": {
+      "get": {
+        "tags": ["audio-compress"],
+        "summary": "Above Target",
+        "description": "The files a compress job at this codec and bitrate (kbps) would re-encode.",
+        "operationId": "above_target_api_audio_compress_above_target_get",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Library Id"
+            }
+          },
+          {
+            "name": "codec",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Codec"
+            }
+          },
+          {
+            "name": "bitrate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Bitrate"
             }
           }
         ],
@@ -11082,32 +11051,6 @@
         "required": ["id", "library_id", "path", "filename", "size", "status", "created_at"],
         "title": "FileRead"
       },
-      "FilesResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/FileRead"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page"
-          },
-          "page_size": {
-            "type": "integer",
-            "title": "Page Size"
-          }
-        },
-        "type": "object",
-        "required": ["items", "total", "page", "page_size"],
-        "title": "FilesResponse"
-      },
       "GPUInfo": {
         "properties": {
           "vendor": {
@@ -12032,32 +11975,6 @@
         },
         "type": "object",
         "title": "ImageScanRequest"
-      },
-      "ImagesResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ImageRead"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page"
-          },
-          "page_size": {
-            "type": "integer",
-            "title": "Page Size"
-          }
-        },
-        "type": "object",
-        "required": ["items", "total", "page", "page_size"],
-        "title": "ImagesResponse"
       },
       "JobRead": {
         "properties": {
