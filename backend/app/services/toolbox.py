@@ -3,6 +3,7 @@ import json
 import os
 import queue as _queue
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -26,14 +27,21 @@ from app.services.common import (
     temp_sibling_path,
 )
 from app.services.compressor import (
+    _MP4_FAMILY,
     _NEEDS_REMUX,
+    AudioOptions,
+    StreamPlan,
     _cleanup,
     _encoder_args,
     _is_ten_bit,
+    _plan_streams,
+    _probe_streams,
     _read_and_remove,
     _rescan_after_job,
     even_crop_filter,
+    extract_covers,
     odd_size_note,
+    per_stream_encoder_args,
 )
 from app.services.encoder import (
     codec_for_source,
@@ -85,6 +93,7 @@ def _build_toolbox_cmd(
     copy_seek_to: float | None = None,  # copy-mode `-ss` when it must differ from trim_start
     odd_size: bool = False,  # a side of the source picture is odd
     ten_bit: bool = False,  # the source picture is deeper than 8 bits
+    plan: StreamPlan | None = None,  # Compress's stream plan; None when the streams are unknown
 ) -> list[str]:
     needs_video_reencode = rotate_deg is not None or force_video_reencode
     needs_audio_reencode = audio_channel is not None or normalize or rebase_pts
@@ -128,9 +137,15 @@ def _build_toolbox_cmd(
 
     if has_dual_input:
         cmd += [*ss_args, "-itsoffset", str(sync_offset_ms / 1000), "-i", input_path]
-        cmd += ["-map", "0:v:0", "-map", "1:a?", "-map", "0:s?", "-map_chapters", "0"]
-    else:
-        cmd += ["-map", "0:v:0", "-map", "0:a?", "-map", "0:s?", "-map_chapters", "0"]
+    audio_input = 1 if has_dual_input else 0  # the plan was built with the same number
+    cmd += plan.map_args if plan else ["-map", "0:v:0", "-map", f"{audio_input}:a?"]
+    # In Matroska the plan maps subtitles itself, ahead of the attachments: ffmpeg fails with
+    # "Received a packet for an attachment stream" when one comes before a subtitle track.
+    if not plan or os.path.splitext(output_path)[1].lower() in _MP4_FAMILY:
+        cmd += ["-map", "0:s?"]
+    cmd += ["-map_chapters", "0"]
+    # A cover mapped beside the picture must stay out of the filters, encoder and tag.
+    pictures = [f"v:{k}" for k in plan.video_ordinals] if plan and plan.has_cover else ["v"]
 
     # Only a trim from the end limits the length: with none, ffmpeg copies to the real end.
     if trim_end > 0:
@@ -166,16 +181,20 @@ def _build_toolbox_cmd(
         # Hardware H.264 has no 10-bit profile.
         vf_filters.append(hw_upload_filter("vaapi", ten_bit and reencode_encoder == "hevc_vaapi"))
     if vf_filters:
-        cmd += ["-vf", ",".join(vf_filters)]
+        for spec in pictures:
+            cmd += ["-vf" if spec == "v" else f"-filter:{spec}", ",".join(vf_filters)]
 
     out_ext = os.path.splitext(output_path)[1].lower()
 
+    cmd += ["-c", "copy"]  # for attachment streams; every later option overrides it
     if needs_video_reencode:
         # Near-lossless (18), the encoder's own constant-quality arguments: NVENC, QSV and VAAPI
         # have no -crf, and ffmpeg ignores it silently, leaving a low default bitrate.
-        cmd += _encoder_args(reencode_encoder, codec_for_source(source_codec), 18, "medium", gpu)
-        if reencode_encoder in _HEVC_ENCODERS and out_ext in {".mp4", ".m4v", ".mov"}:
-            cmd += ["-tag:v", "hvc1"]
+        codec = codec_for_source(source_codec)
+        enc_args = _encoder_args(reencode_encoder, codec, 18, "medium", gpu)
+        cmd += per_stream_encoder_args(enc_args, pictures)
+        if reencode_encoder in _HEVC_ENCODERS and out_ext in _MP4_FAMILY:
+            cmd += [a for spec in pictures for a in (f"-tag:{spec}", "hvc1")]
     else:
         cmd += ["-c:v", "copy"]
 
@@ -193,8 +212,10 @@ def _build_toolbox_cmd(
 
     cmd += ["-c:a", "aac", "-b:a", "192k"] if needs_audio_reencode else ["-c:a", "copy"]
     cmd += ["-c:s", "copy"]
+    if plan:
+        cmd += plan.stream_args  # after the defaults above: the last matching option wins
 
-    if faststart and out_ext in {".mp4", ".m4v", ".mov"}:
+    if faststart and out_ext in _MP4_FAMILY:
         cmd += ["-movflags", "+faststart"]
 
     cmd += ["-progress", "pipe:1", "-nostats", output_path]
@@ -352,7 +373,7 @@ def _toolbox_fix_one(
     settings: dict,
     job_id: int,
     progress_cb: Callable[[float], None] | None = None,
-    note_cb: Callable[[str], None] | None = None,
+    note_cb: Callable[..., None] | None = None,  # (message, level="info")
     keep_original: bool = True,
     gpu_pools: dict[str, GpuPool] | None = None,
     force_cpu: bool = False,
@@ -511,6 +532,26 @@ def _toolbox_fix_one(
         except Exception:
             pass
 
+    # Compress's stream plan, every audio track "kept" (the audio fixes set their own codec).
+    # Data tracks stay out: ffmpeg cannot write some of them back (a timecode track in .mp4), which
+    # fails the job. MP4 subtitles are copied as they are by `_build_toolbox_cmd`, not planned.
+    skipped = {"data", "subtitle"} if out_ext in _MP4_FAMILY else {"data"}
+    streams = _probe_streams(src)
+    cover_dir = tempfile.mkdtemp(prefix="covers_")  # removed after the encode
+    unread = extract_covers(src, streams, cover_dir) if out_ext == ".mkv" else []
+    plan = None
+    if streams is not None:
+        plan = _plan_streams(
+            out_ext,
+            [s for s in streams if s["codec_type"] not in skipped],
+            AudioOptions(mode="copy"),
+            audio_input=1 if settings.get("sync_offset_ms") is not None else 0,
+        )
+    if note_cb:
+        lost = ["cover art and attachments left out: the file's streams could not be read"]
+        for note in unread + (plan.notes if plan else lost):
+            note_cb(note, "warning")
+
     gpu = None
     pool = None
     reencode_encoder = None
@@ -556,6 +597,7 @@ def _toolbox_fix_one(
         copy_seek_to=copy_seek_to,
         odd_size=odd_size is not None,
         ten_bit=ten_bit,
+        plan=plan,
     )
 
     proc = None
@@ -620,6 +662,7 @@ def _toolbox_fix_one(
                     copy_seek_to=copy_seek_to,
                     odd_size=odd_size is not None,
                     ten_bit=ten_bit,
+                    plan=plan,
                 )
                 retry_err_fd, retry_err_path = tempfile.mkstemp(suffix=".log", prefix="toolbox_")
                 try:
@@ -711,6 +754,8 @@ def _toolbox_fix_one(
         # here, so they are never marked.
         message = str(e)
         return (False, gpu_failure_message(message) if hw else message, None, hw)
+    finally:
+        shutil.rmtree(cover_dir, ignore_errors=True)
 
 
 def run_toolbox_job(
@@ -774,7 +819,7 @@ def run_toolbox_job(
                 settings,
                 job_id,
                 progress_cb=make_progress_cb(path),
-                note_cb=lambda msg: log_q.put(("info", msg)),
+                note_cb=lambda msg, level="info": log_q.put((level, msg)),
                 keep_original=keep_original,
                 gpu_pools=gpu_pools,
                 force_cpu=bool(settings.get("force_cpu")),

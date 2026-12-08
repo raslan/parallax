@@ -583,7 +583,7 @@ def test_toolbox_fix_one_force_reencode_when_keyframe_far(monkeypatch, tmp_path)
         str(src),
         {"trim_start": 3.0},
         job_id=1,
-        note_cb=notes.append,
+        note_cb=lambda msg, level="info": notes.append(msg),
     )
     assert ok is True
     assert final_path == str(src)
@@ -605,7 +605,8 @@ def test_toolbox_fix_one_keeps_copy_when_keyframe_near(monkeypatch, tmp_path):
         str(src),
         {"trim_start": 3.0},
         job_id=1,
-        note_cb=notes.append,
+        # Only the info notes: the fake file's streams cannot be read, which is a warning.
+        note_cb=lambda msg, level="info": level == "info" and notes.append(msg),
     )
     assert ok is True
     assert final_path == str(src)
