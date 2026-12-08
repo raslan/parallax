@@ -568,6 +568,9 @@ def _build_compress_cmd(
     vaapi = encoder in ("h264_vaapi", "hevc_vaapi")
     qsv = encoder in ("h264_qsv", "hevc_qsv")
     is_hevc = codec == "hevc"
+    if ten_bit and encoder == "h264_nvenc":
+        # NVENC has no 10-bit H.264 and fails on such frames (QSV and VAAPI upload 8-bit below).
+        vf = f"{vf},format=yuv420p" if vf else "format=yuv420p"
 
     # Without -hwaccel, decode stays on CPU even though the encoder is GPU —
     # visible in nvidia-smi as one active ffmpeg process while decode (esp.
@@ -757,6 +760,8 @@ def _compress_one(
     odd = _odd_picture(streams)
     if note_cb and odd and not vf and even_crop_filter(enc):
         note_cb("warning", odd_size_note(odd))
+    if note_cb and hw and enc.startswith("h264") and _has_ten_bit_video(streams):
+        note_cb("warning", "10-bit picture: GPU H.264 writes 8-bit (HEVC keeps 10-bit)")
     try:
         proc = subprocess.Popen(
             _build_compress_cmd(

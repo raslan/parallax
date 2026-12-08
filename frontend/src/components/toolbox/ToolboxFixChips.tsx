@@ -61,7 +61,8 @@ function FixEditor({
     return (
       <div className="space-y-3">
         <p className="text-2xs text-muted-foreground/60">
-          Cut seconds off the start and/or end. Stream-copied — instant.
+          Cut seconds off the start and/or end. Stream-copied — instant. A cut far from a keyframe
+          re-encodes, and 10-bit video then becomes HEVC.
         </p>
         <div className="flex items-center gap-4">
           <label className="flex items-center gap-2 text-sm">
@@ -114,7 +115,8 @@ function FixEditor({
     return (
       <div className="space-y-3">
         <p className="text-2xs text-muted-foreground/60">
-          Actually rotates pixels — forces a re-encode (near-lossless CRF 18).
+          Actually rotates pixels — forces a re-encode (near-lossless CRF 18). 10-bit video becomes
+          HEVC.
         </p>
         <div className="flex gap-2">
           <button

@@ -1177,3 +1177,34 @@ def test_toolbox_reads_the_depth_from_the_source(monkeypatch, tmp_path, pix_fmt,
     assert _FakePopen.last_cmd[_FakePopen.last_cmd.index("-vf") + 1].endswith(
         f"format={upload},hwupload"
     )
+
+
+def test_a_ten_bit_h264_video_is_re_encoded_as_hevc(tmp_path):
+    # No GPU can write 10-bit H.264, so the re-encode goes to HEVC to keep the depth.
+    src = str(tmp_path / "deep.mkv")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=1"]
+        + ["-pix_fmt", "yuv420p10le", "-c:v", "libx264", src],
+        check=True,
+    )
+    notes: list[str] = []
+
+    ok, err, final, _gpu = _toolbox_fix_one(
+        src,
+        {"rotate_deg": 90},
+        1,
+        keep_original=False,
+        force_cpu=True,
+        note_cb=lambda msg, level="info": notes.append(msg),
+    )
+
+    assert ok, err
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,pix_fmt"]
+        + ["-of", "csv=p=0", final],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert probe.stdout.strip() == "hevc,yuv420p10le"
+    assert any("HEVC" in n for n in notes)
