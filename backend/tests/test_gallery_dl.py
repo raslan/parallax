@@ -443,8 +443,8 @@ def test_ladder():
 def _fake_ladder_binary(tmp_path, *, native, ytdl=(0, [], []), generic=(0, [], [])):
     """Fake gallery-dl that behaves per backend prefix and logs every invocation.
 
-    Each behaviour is ``(exit_code, stdout_lines, stderr_lines)``. Returns
-    ``(binary, call_log_path)``.
+    Each behaviour is ``(exit_code, stdout_lines, stderr_lines)``; a negative exit code
+    means killed by that signal. Returns ``(binary, call_log_path)``.
     """
     log = tmp_path / "calls.log"
 
@@ -452,7 +452,7 @@ def _fake_ladder_binary(tmp_path, *, native, ytdl=(0, [], []), generic=(0, [], [
         code, out, err = spec
         body = [f"echo {json.dumps(line)}" for line in out]
         body += [f"echo {json.dumps(line)} >&2" for line in err]
-        body.append(f"exit {code}")
+        body.append(f"exit {code}" if code >= 0 else f"kill -{-code} $$")
         return f"  *{name}*) " + "; ".join(body) + " ;;"
 
     lines = [
@@ -534,6 +534,13 @@ def test_ladder_exhausted_fails_with_exit_64(tmp_path, monkeypatch):
 def test_ladder_does_not_fall_through_on_real_errors(tmp_path, monkeypatch):
     # exit 4 = the extractor recognised the URL and failed — retrying elsewhere is wrong
     calls, row = _drive_ladder(tmp_path, monkeypatch, native=(4, [], ["[x][error] denied"]))
+    assert len(calls) == 1
+    assert row["status"] == GalleryDownloadStatus.FAILED
+
+
+def test_ladder_does_not_fall_through_when_the_run_was_killed(tmp_path, monkeypatch):
+    # a stalled run is SIGKILLed: its return code is -9, which has the "unsupported" bit set
+    calls, row = _drive_ladder(tmp_path, monkeypatch, native=(-9, [], []))
     assert len(calls) == 1
     assert row["status"] == GalleryDownloadStatus.FAILED
 

@@ -780,8 +780,9 @@ def _run_gallery_sync(row_id: int, cookies: str) -> None:
                 return
             cancelled = _pg.is_cancel_requested(row_id) or _pg.is_cancelled(row_id)
             # 64 = "Unsupported URL" — no extractor claimed it. Anything else means an
-            # extractor did claim it, so trying another backend would be wrong.
-            if returncode & 64 and not cancelled and i + 1 < len(rungs):
+            # extractor did claim it, so trying another backend would be wrong. A negative
+            # code is a kill (stall timeout), and happens to have that bit set.
+            if returncode > 0 and returncode & 64 and not cancelled and i + 1 < len(rungs):
                 state.hop(f"[parallax] unsupported as-is — trying {rungs[i + 1]}")
                 continue
             break
