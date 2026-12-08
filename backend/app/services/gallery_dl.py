@@ -22,6 +22,7 @@ import sys
 import threading
 import time
 from collections import deque
+from contextlib import nullcontext
 from urllib.parse import urlsplit
 
 from sqlalchemy.orm.exc import StaleDataError
@@ -42,6 +43,7 @@ from app.services.download_common import (
     parse_impersonate_targets,
 )
 from app.services.gallery_archive import seed_ytdlp_archive, ytdlp_archive_path
+from app.services.gallery_leftovers import leftover_sweep, report_options
 from app.services.gallery_options import load_options
 
 logger = logging.getLogger(__name__)
@@ -368,10 +370,12 @@ def build_gallerydl_cmd(
     backend: str = "native",
     folder: str | None = None,
     playlist_end: int | None = None,
+    report_to: str | None = None,
 ) -> list[str]:
     """argv for one gallery-dl run. *backend* is "native" (the URL as given), "ytdl" or
     "generic" (the URL behind gallery-dl's `ytdl:` / `generic:` prefix). *folder* names the
-    ytdl output directory; without it each video is foldered under its own uploader."""
+    ytdl output directory; without it each video is foldered under its own uploader.
+    *report_to* is the file the ytdl backend lists its targets in (see `leftover_sweep`)."""
     cmd: list[str] = [
         *_gallery_dl_argv_prefix(),
         "--no-part",
@@ -397,6 +401,8 @@ def build_gallerydl_cmd(
         # (exit 64) so the ladder moves on to gallery-dl's generic instead of yt-dlp guessing.
         # ignoreerrors: one private/removed video must not abort a whole channel or playlist.
         raw = {"ignoreerrors": True, "js_runtimes": {"deno": {"path": DENO_BIN}}}
+        if report_to:
+            raw |= report_options(report_to)
         directory = ["{extractor}", folder or "{channel|uploader}"]
         cmd += ["-o", "extractor.ytdl.generic=false"]
         cmd += ["-o", f"extractor.ytdl.raw-options={json.dumps(raw)}"]
@@ -745,17 +751,25 @@ def _run_gallery_sync(row_id: int, cookies: str) -> None:
                     opts.stopAfterExisting,
                     ytdlp_archive_path(archive_path(opts)),
                 )
-            cmd = build_gallerydl_cmd(
-                target, opts, cookies_tmp, backend=backend, folder=folder, playlist_end=playlist_end
-            )
-            logger.info(
-                "gallery-dl row %s: backend=%s baseDir=%s argv=%s",
-                row_id,
-                backend,
-                opts.baseDir,
-                _redacted_argv(cmd),
-            )
-            returncode, stalled = _run_attempt(row_id, cmd, state)
+            sweep = leftover_sweep(opts.baseDir) if backend == "ytdl" else nullcontext()
+            with sweep as report_to:
+                cmd = build_gallerydl_cmd(
+                    target,
+                    opts,
+                    cookies_tmp,
+                    backend=backend,
+                    folder=folder,
+                    playlist_end=playlist_end,
+                    report_to=report_to,
+                )
+                logger.info(
+                    "gallery-dl row %s: backend=%s baseDir=%s argv=%s",
+                    row_id,
+                    backend,
+                    opts.baseDir,
+                    _redacted_argv(cmd),
+                )
+                returncode, stalled = _run_attempt(row_id, cmd, state)
             if returncode is None:
                 _set_status(
                     row_id,
