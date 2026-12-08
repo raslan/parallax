@@ -28,7 +28,14 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.compressor import _encoder_args, _resolve_encoder
+from app.services.compressor import (
+    COVER_EXTS,
+    _encoder_args,
+    _probe_streams,
+    _resolve_encoder,
+    cover_attach_args,
+    extract_covers,
+)
 from app.services.encoder import family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool
 from app.services.originals_common import move_to_originals
@@ -257,14 +264,37 @@ def _no_inherited_metadata() -> list[str]:
     return ["-map_metadata:g", "-1"]
 
 
-def build_copy_cmd(list_path: str, output_path: str, chapters_path: str | None) -> list[str]:
+def _cover_args(covers: list[dict], output_path: str, first_input: int) -> tuple[list, list]:
+    """`(inputs, output args)` that put extracted covers (`extract_covers`) on the merged video.
+    MP4 takes each as one more input, mapped as an attached picture after the real one; Matroska
+    takes it as an attachment."""
+    if not covers:
+        return [], []
+    if output_path.lower().endswith(".mkv"):
+        return [], cover_attach_args(covers)
+    inputs: list[str] = []
+    args: list[str] = []
+    for k, cover in enumerate(covers):
+        inputs += ["-i", cover["cover_file"]]
+        args += ["-map", f"{first_input + k}:v:0", f"-c:v:{k + 1}", "copy"]
+        args += [f"-disposition:v:{k + 1}", "attached_pic"]
+    return inputs, args
+
+
+def build_copy_cmd(
+    list_path: str,
+    output_path: str,
+    chapters_path: str | None,
+    covers: list[dict] | None = None,
+) -> list[str]:
     cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path]
     if chapters_path:
         cmd += ["-i", chapters_path]
-    cmd += ["-map", "0:v:0", "-map", "0:a:0?"]
+    cover_inputs, cover_args = _cover_args(covers or [], output_path, 2 if chapters_path else 1)
+    cmd += [*cover_inputs, "-map", "0:v:0", "-map", "0:a:0?"]
     cmd += _no_inherited_metadata()
     cmd += ["-map_chapters", "1" if chapters_path else "-1"]
-    cmd += ["-c", "copy", "-progress", "pipe:1", "-nostats", output_path]
+    cmd += ["-c", "copy", *cover_args, "-progress", "pipe:1", "-nostats", output_path]
     return cmd
 
 
@@ -287,6 +317,7 @@ def build_reencode_cmd(
     chapters_path: str | None,
     gpu: GPUDevice | None,
     encoder: str | None = None,
+    covers: list[dict] | None = None,
 ) -> list[str]:
     w, h = _even(ref.width, 1280), _even(ref.height, 720)
     if ref.rotation in (90, 270):  # the filters auto-rotate, so the target is the displayed size
@@ -335,17 +366,19 @@ def build_reencode_cmd(
         cmd += ["-i", f.path]
     if chapters_path:
         cmd += ["-i", chapters_path]
-    cmd += ["-filter_complex", ";".join(chains), "-map", "[v]"]
+    cover_inputs, cover_args = _cover_args(covers or [], output_path, n + bool(chapters_path))
+    cmd += [*cover_inputs, "-filter_complex", ";".join(chains), "-map", "[v]"]
     if any_audio:
         cmd += ["-map", "[a]"]
     cmd += _no_inherited_metadata()
     cmd += ["-map_chapters", str(n) if chapters_path else "-1"]
     cmd += _encoder_args(enc, codec, crf, speed, gpu)
     if codec == "hevc" and output_path.lower().endswith((".mp4", ".m4v", ".mov")):
-        cmd += ["-tag:v", "hvc1"]
+        cmd += ["-tag:v:0" if cover_inputs else "-tag:v", "hvc1"]
     if any_audio:
         cmd += ["-c:a", "aac", "-b:a", "192k"]
-    cmd += ["-progress", "pipe:1", "-nostats", output_path]
+    # After the encoder's `-c:v`, so a cover's own `-c:v:K copy` wins.
+    cmd += [*cover_args, "-progress", "pipe:1", "-nostats", output_path]
     return cmd
 
 
@@ -404,7 +437,7 @@ def perform_merge(
     settings: dict,
     progress_cb: Callable[[float], None],
     is_cancelled: Callable[[], bool],
-    note_cb: Callable[[str], None] = lambda _m: None,
+    note_cb: Callable[..., None] = lambda *_: None,  # (message, level="info")
 ) -> str:
     facts = [probe_facts(p) for p in paths]
     total = sum(f.duration for f in facts)
@@ -418,6 +451,7 @@ def perform_merge(
     tmp = temp_sibling_path(paths[0], ext, "compressing")
     used_hw_encoder = False
     aux: list[str] = []
+    cover_dir: str | None = None
     gpu = pool = None
     with _RESERVED_LOCK:
         if final in _RESERVED:
@@ -434,12 +468,23 @@ def perform_merge(
                         [(os.path.splitext(os.path.basename(f.path))[0], f.duration) for f in facts]
                     )
                 )
+        # The merged video keeps the cover of the first file in the merge order.
+        streams = _probe_streams(paths[0])
+        covers = [s for s in streams or [] if s["codec_type"] == "video" and s["cover"]]
+        if covers and ext not in COVER_EXTS:
+            note_cb(f"cover art left out: {ext} cannot hold it", "warning")
+            covers = []
+        elif covers:
+            cover_dir = tempfile.mkdtemp(prefix="covers_")
+            for note in extract_covers(paths[0], covers, cover_dir):
+                note_cb(note, "warning")
+            covers = [s for s in covers if s.get("cover_file")]
         if settings["verdict"] == "copy":
             list_path = tmp + ".list.txt"
             aux.append(list_path)
             with open(list_path, "w", encoding="utf-8") as fh:
                 fh.write(build_concat_list(paths))
-            cmd = build_copy_cmd(list_path, tmp, chapters_path)
+            cmd = build_copy_cmd(list_path, tmp, chapters_path, covers)
         else:
             ref = facts[settings.get("reference_index", 0)]
             encoder = (
@@ -470,6 +515,7 @@ def perform_merge(
                 chapters_path,
                 gpu,
                 encoder,
+                covers,
             )
         try:
             _run_ffmpeg(cmd, total, progress_cb, is_cancelled)
@@ -522,6 +568,8 @@ def perform_merge(
         _remove(tmp)
         for a in aux:
             _remove(a)
+        if cover_dir:
+            shutil.rmtree(cover_dir, ignore_errors=True)
 
 
 def run_splice_job(job_id: int, ids: list[int], paths: list[str], settings: dict) -> None:
@@ -548,7 +596,7 @@ def run_splice_job(job_id: int, ids: list[int], paths: list[str], settings: dict
                 settings,
                 progress,
                 lambda: should_cancel(job_id),
-                lambda m: log(db, job_id, m),
+                lambda m, level="info": log(db, job_id, m, level),
             )
         except SpliceCancelled:
             job.status = JobStatus.CANCELLED

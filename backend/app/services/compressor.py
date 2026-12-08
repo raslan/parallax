@@ -3,6 +3,7 @@ import json
 import os
 import queue as _queue
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -45,6 +46,19 @@ _NEEDS_REMUX = {".webm", ".flv", ".avi", ".wmv"}
 # streams, and only text subtitles (stored as mov_text).
 _MP4_FAMILY = {".mp4", ".m4v", ".mov"}
 _MP4_TEXT_SUBS = {"subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "text"}
+# Where a cover picture can go. ffmpeg's MOV muxer takes an attached picture and writes nothing.
+_ATTACHED_PIC_EXTS = {".mp4", ".m4v"}
+_ATTACHMENT_EXTS = {".mkv"}
+COVER_EXTS = _ATTACHED_PIC_EXTS | _ATTACHMENT_EXTS
+
+# codec_name -> (file extension, MIME type) of a cover picture.
+_PICTURE_TYPES = {
+    "mjpeg": (".jpg", "image/jpeg"),
+    "png": (".png", "image/png"),
+    "bmp": (".bmp", "image/bmp"),
+    "gif": (".gif", "image/gif"),
+    "webp": (".webp", "image/webp"),
+}
 
 
 AUDIO_MODES = ("auto", "copy", "reencode")
@@ -168,7 +182,7 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "-show_entries",
                 "stream=index,codec_type,codec_name,codec_tag_string,channels,bit_rate,pix_fmt"
                 ",width,height"
-                ":stream_tags=mimetype,title,BPS:stream_disposition=attached_pic",
+                ":stream_tags=mimetype,filename,title,BPS:stream_disposition=attached_pic",
                 "-of",
                 "json",
                 path,
@@ -186,6 +200,7 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "codec_name": s.get("codec_name"),
                 "cover": is_cover_art(s),
                 "titled": any(str(k).lower() == "title" for k in (s.get("tags") or {})),
+                "tags": {str(k).lower(): v for k, v in (s.get("tags") or {}).items()},
                 "chapter_track": s.get("codec_type") == "data"
                 and s.get("codec_tag_string") == "text",
                 "channels": s.get("channels"),
@@ -204,15 +219,63 @@ def _probe_streams(path: str) -> list[dict] | None:
         return None
 
 
+def extract_covers(path: str, streams: list[dict] | None, folder: str) -> list[str]:
+    """Writes each cover picture of `path` into `folder`, byte for byte, and records the file as
+    the stream's `cover_file`. Returns a warning for each one that could not be read.
+
+    Needed for Matroska: ffmpeg writes a mapped cover as an ordinary one-frame video track, which
+    the next cut empties. Only `-attach` with the picture's own file keeps it an attachment.
+    """
+    notes: list[str] = []
+    for s in streams or []:
+        if s["codec_type"] != "video" or not s["cover"]:
+            continue
+        ext = _PICTURE_TYPES.get(s["codec_name"], ("", ""))[0]
+        out = os.path.join(folder, f"cover{s['index']}{ext}")
+        try:
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", path]
+                + ["-map", f"0:{s['index']}", "-c", "copy", "-frames:v", "1"]
+                + ["-f", "image2", "-update", "1", out],
+                capture_output=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass  # reported below, as a missing file
+        if os.path.isfile(out) and os.path.getsize(out):
+            s["cover_file"] = out
+        else:
+            notes.append(f"cover picture stream {s['index']} could not be read")
+    return notes
+
+
+def cover_attach_args(covers: list[dict], first: int = 0) -> list[str]:
+    """ffmpeg args that attach extracted covers to a Matroska output. `first` is how many
+    attachments are mapped ahead of them."""
+    args: list[str] = []
+    for n, s in enumerate(covers):
+        ext, mimetype = _PICTURE_TYPES.get(s["codec_name"], ("", "application/octet-stream"))
+        tags = s.get("tags") or {}
+        spec = f"-metadata:s:t:{first + n}"
+        args += ["-attach", s["cover_file"]]
+        args += [spec, f"mimetype={tags.get('mimetype') or mimetype}"]
+        args += [spec, f"filename={tags.get('filename') or f'cover{ext}'}"]
+        if tags.get("title"):
+            args += [spec, f"title={tags['title']}"]
+    return args
+
+
 class StreamPlan(NamedTuple):
     map_args: list[str]
-    stream_args: list[str]  # per-stream args: mov_text for subtitles, attached_pic for a cover
+    stream_args: list[str]  # per-stream args: mov_text, attached_pic, `-attach` for a cover
     video_ordinals: list[int]  # which output video streams are the picture, to be re-encoded
     notes: list[str]  # what was converted or left out, for the job log
     info: list[str] = []  # what happens to each audio track, for the job log
     # AAC kbps for every audio track, only when the streams could not be read (a per-track plan
     # is impossible then); None means copy.
     audio_kbps: int | None = None
+    # A mapped video stream may be a cover, so video options must name `video_ordinals`.
+    has_cover: bool = False
 
 
 def _plan_streams(
@@ -220,14 +283,17 @@ def _plan_streams(
     streams: list[dict] | None,
     audio: AudioOptions | None = None,
     force_audio: bool = False,
+    audio_input: int = 0,
 ) -> StreamPlan:
-    """Which streams the output keeps and which of them get encoded.
+    """Which streams the output keeps and which of them get encoded (Compress and Toolbox).
 
-    Compress changes only what was picked, so every video, audio and subtitle stream and every
+    Only what was picked changes, so every video, audio and subtitle stream and every
     attachment is mapped, with chapters, metadata and dispositions riding along (`-map_metadata`,
-    `-map_chapters` in the command). Only the real picture is encoded: a cover picture is mapped
-    too but copied, and `video_ordinals` says which output video streams are the real ones.
-    Streams the target container cannot hold are not mapped, and each is named in `notes`.
+    `-map_chapters` in the command). Only the real picture is encoded: a cover picture is never
+    encoded, and `video_ordinals` says which output video streams are the real ones. A Matroska
+    output takes a cover with `cover_file` (`extract_covers`) as an attachment, not a mapped
+    stream. Streams the target container cannot hold are left out, and each is named in `notes`.
+    `audio_input` is the ffmpeg input the audio tracks come from.
     """
     mp4 = out_ext in _MP4_FAMILY
     audio = audio or AudioOptions()
@@ -241,7 +307,7 @@ def _plan_streams(
             if force_audio or audio.mode == "reencode"
             else None
         )
-        return StreamPlan(maps, [], [0], notes if mp4 else [], [], kbps)
+        return StreamPlan(maps, [], [0], notes if mp4 else [], [], kbps, has_cover=True)
 
     maps: list[str] = []
     notes: list[str] = []
@@ -252,13 +318,25 @@ def _plan_streams(
     videos = 0
     titled = 0
     mov_text = False
+    has_cover = False
+    attached: list[dict] = []  # covers a Matroska output takes with `-attach`
+    attachments = 0
     for s in streams:
         kind, idx, codec = s["codec_type"], s["index"], s["codec_name"]
         keep = True
         if kind == "video" and s["cover"]:
-            if mp4:
+            if out_ext in _ATTACHED_PIC_EXTS:
                 # MP4 holds a cover only as an attached picture; a Matroska cover.jpg is not one.
                 stream_args += [f"-disposition:v:{videos}", "attached_pic"]
+                has_cover = True
+            elif out_ext not in _ATTACHMENT_EXTS:
+                keep = False
+                notes.append(f"cover picture stream {idx} left out: {out_ext} cannot hold it")
+            elif s.get("cover_file"):
+                keep = False
+                attached.append(s)
+            else:
+                has_cover = True
         elif kind == "video":
             ordinals.append(videos)
         elif kind == "audio":
@@ -286,7 +364,7 @@ def _plan_streams(
                     f"subtitle stream {idx} ({codec}) left out: {out_ext} cannot hold it"
                     " (use .mkv to keep it)"
                 )
-        elif kind == "attachment" and mp4:
+        elif kind == "attachment" and out_ext not in _ATTACHMENT_EXTS:
             keep = False
             notes.append(f"attachment stream {idx} left out: {out_ext} cannot hold it")
         elif kind == "data" and s.get("chapter_track"):
@@ -299,15 +377,17 @@ def _plan_streams(
             keep = False
             notes.append(f"{kind} stream {idx} left out: {out_ext} cannot hold it")
         if keep:
-            maps += ["-map", f"0:{idx}"]
+            maps += ["-map", f"{audio_input if kind == 'audio' else 0}:{idx}"]
             videos += kind == "video"
+            attachments += kind == "attachment"
             titled += mp4 and kind in ("audio", "subtitle") and s.get("titled", False)
     if titled:
         # MP4 keeps a stream's language but has no field for its title ("English", "Commentary").
         notes.append(f"{titled} track title(s) cannot be kept in {out_ext} (languages are kept)")
     if mov_text:
         stream_args += ["-c:s", "mov_text"]
-    return StreamPlan(maps, stream_args, ordinals or [0], notes, info)
+    stream_args += cover_attach_args(attached, first=attachments)
+    return StreamPlan(maps, stream_args, ordinals or [0], notes, info, has_cover=has_cover)
 
 
 # Long-standing resolution-name convention: the number names the SHORT side in
@@ -434,6 +514,18 @@ def _encoder_args(
     return ["-c:v", encoder, "-crf", str(crf), "-preset", speed]
 
 
+def per_stream_encoder_args(enc_args: list[str], specs: list[str]) -> list[str]:
+    """`_encoder_args` with its `-c:v` set once per stream specifier (`v` or `v:K`), so a cover
+    picture mapped beside the real one is left to be copied."""
+    at = enc_args.index("-c:v")
+    encoder = enc_args[at + 1]
+    return [
+        *enc_args[:at],
+        *(a for spec in specs for a in (f"-c:{spec}", encoder)),
+        *enc_args[at + 2 :],
+    ]
+
+
 def _build_compress_cmd(
     input_path: str,
     output_path: str,
@@ -494,13 +586,9 @@ def _build_compress_cmd(
     # stream (`:K`), so a cover picture mapped beside it is copied through untouched. Splice
     # shares `_encoder_args` and keeps its plain `-c:v`.
     ordinals = video_ordinals or [0]
-    enc_args = _encoder_args(encoder, codec, crf, speed, gpu)
-    at = enc_args.index("-c:v")
-    video_args = [
-        *enc_args[:at],
-        *(a for k in ordinals for a in (f"-c:v:{k}", encoder)),
-        *enc_args[at + 2 :],
-    ]
+    video_args = per_stream_encoder_args(
+        _encoder_args(encoder, codec, crf, speed, gpu), [f"v:{k}" for k in ordinals]
+    )
 
     # MP4/M4V/MOV containers require the hvc1 tag to signal HEVC; without it
     # the muxer rejects the stream ("codec not currently supported in container").
@@ -590,11 +678,13 @@ def _compress_one(
 
     # A changed container converts every audio track (as before), whatever the user picked.
     streams = _probe_streams(src)
+    cover_dir = tempfile.mkdtemp(prefix="covers_")  # removed after the encode
+    unread = extract_covers(src, streams, cover_dir) if out_ext in _ATTACHMENT_EXTS else []
     plan = _plan_streams(out_ext, streams, audio, force_audio=changing_container)
     if note_cb:
         for line in plan.info:
             note_cb("info", line)
-        for note in plan.notes:
+        for note in unread + plan.notes:
             note_cb("warning", note)
 
     duration = 0.0
@@ -736,6 +826,8 @@ def _compress_one(
         # must carry the marker so the banner can offer the CPU retry.
         message = str(e)
         return (False, gpu_failure_message(message) if hw else message, None, hw)
+    finally:
+        shutil.rmtree(cover_dir, ignore_errors=True)
 
 
 def _cleanup(path: str) -> None:
