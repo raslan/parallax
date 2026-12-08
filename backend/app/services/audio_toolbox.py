@@ -11,6 +11,7 @@ import contextlib
 import json
 import logging
 import os
+import queue as _queue
 import re
 import subprocess
 import tempfile
@@ -22,13 +23,14 @@ from app.database import SessionLocal
 from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus
 from app.models.settings import get_setting
-from app.services import audio_scanner, file_props, media_length
+from app.services import audio_cover, audio_scanner, file_props, media_length
 from app.services.audio_compressor import _has_encoder
 from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
     kill_on_cancel,
+    log,
     now,
     replace_source,
     should_cancel,
@@ -221,8 +223,10 @@ def _toolbox_fix_one(
     keep_original: bool,
     job_id: int,
     progress_cb: Callable[[float], None] | None = None,
+    note_cb: Callable[[str], None] | None = None,
 ) -> tuple[bool, str | None]:
-    """Apply the toolbox ops to one audio file in place. Returns (ok, error)."""
+    """Apply the toolbox ops to one audio file in place. Returns (ok, error). `note_cb` gets a
+    line for anything the new file could not take over."""
     if should_cancel(job_id):
         return False, "Cancelled"
     if not os.path.isfile(src):
@@ -315,6 +319,9 @@ def _toolbox_fix_one(
                 _safe_remove(tmp)
                 return False, problem
 
+        for note in audio_cover.copy_pictures(src, tmp):
+            if note_cb:
+                note_cb(note)
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
         # Its own name, so there is no other file to find in the way.
@@ -379,6 +386,8 @@ def run_audio_toolbox_job(
         results: list[dict] = []
         fracs: dict[str, float] = {}
         fracs_lock = threading.Lock()
+        # Filled by the worker threads, written to the job log by the runner's own session.
+        notes: _queue.SimpleQueue[str] = _queue.SimpleQueue()
 
         arm_cancel(job_id)
 
@@ -391,13 +400,20 @@ def run_audio_toolbox_job(
 
         def do_one(path: str) -> dict:
             ok, err = _toolbox_fix_one(
-                path, settings, keep_original, job_id, progress_cb=make_progress_cb(path)
+                path,
+                settings,
+                keep_original,
+                job_id,
+                progress_cb=make_progress_cb(path),
+                note_cb=lambda note: notes.put(f"{os.path.basename(path)}: {note}"),
             )
             with fracs_lock:
                 fracs.pop(path, None)
             return {"path": path, "ok": ok, "error": err}
 
         def flush_to_db() -> None:
+            while not notes.empty():
+                log(db, job_id, notes.get(), "warning")
             with fracs_lock:
                 in_flight = sum(fracs.values())
                 active_names = [os.path.basename(p) for p in fracs]

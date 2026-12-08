@@ -25,7 +25,7 @@ from functools import partial
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus
-from app.services import audio_scanner, file_props
+from app.services import audio_cover, audio_scanner, file_props
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -178,7 +178,8 @@ def audio_savings_pct(source_bytes: int, est_bytes: int) -> float:
 
 
 def _build_audio_cmd(inp: str, out: str, encoder: str, bitrate_kbps: int) -> list[str]:
-    """ffmpeg argv for a metadata-preserving, video-stripping audio re-encode."""
+    """ffmpeg argv for a metadata-preserving, audio-only re-encode (`audio_cover` carries the
+    cover art over afterwards)."""
     return [
         "ffmpeg",
         "-y",
@@ -252,8 +253,10 @@ def _compress_one(
     duration: float = 0.0,
     progress_cb: Callable[[float], None] | None = None,
     keep_original: bool = True,
+    note_cb: Callable[[str], None] | None = None,
 ) -> tuple[bool, str | None]:
-    """Re-encode one audio file in place. Returns (success, error_msg).
+    """Re-encode one audio file in place. Returns (success, error_msg). `note_cb` gets a line
+    for anything the new file could not take over.
 
     On success the source is either moved into a sibling `_originals/` dir
     (`keep_original`) or deleted, the temp file is renamed to `base + ext`, and
@@ -314,6 +317,9 @@ def _compress_one(
 
         _cleanup(err_path)
 
+        for note in audio_cover.copy_pictures(src, tmp):
+            if note_cb:
+                note_cb(note)
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
         if taken := replace_source(tmp, src, final, move_aside):
@@ -422,6 +428,7 @@ def run_audio_compress_job(
                 duration=meta.get("duration") or 0.0,
                 progress_cb=make_progress_cb(path),
                 keep_original=keep_original,
+                note_cb=lambda note: log_q.put(("warning", f"{fname}: {note}")),
             )
             with fracs_lock:
                 fracs.pop(path, None)
