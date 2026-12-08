@@ -239,8 +239,9 @@ export function AudioToolbox() {
       <div>
         <PageTitle>Toolbox</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
-          Trim, fix channels, and normalize loudness — stack as many as you need, one job, one pass.
-          Originals saved to <code className="font-mono text-xs">_originals/</code> when enabled.
+          Trim, fix channels, normalize loudness and repackage Opus to M4A — stack as many as you
+          need, one job, one pass. Originals saved to{" "}
+          <code className="font-mono text-xs">_originals/</code> when enabled.
         </p>
       </div>
 
