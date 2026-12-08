@@ -116,27 +116,6 @@ def referer_value(referer: str | None, url: str) -> str | None:
 
 
 def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
-    """Build yt-dlp command list from options dict.
-
-    options keys (all optional):
-      audio_only: bool
-      quality: "best"|"2160"|"1440"|"1080"|"720"|"480"|"360"
-      codec: "auto"|"h264"|"hevc"|"av1"|"vp9" (video) or audio container for audio_only
-      trim_start: "00:01:30"
-      trim_end: "00:05:00"
-      download_subs: bool
-      sub_langs: "en,fr"
-      extra_args: str
-      impersonate: str
-      concurrent_fragments: int — parallel fragment downloads per file (1-64, default 4)
-      group_by_uploader: bool — nest each file in an %(uploader)s/ subfolder
-      embed_metadata / embed_chapters: bool — write the tags / chapter markers into the
-                     file (both default True, also when the key is missing)
-      referer: str — Referer header; "auto" = this download's own URL, "origin" = its
-                     scheme://host/, anything else = sent literally
-      throttled_rate: str — re-extract a fresh connection if speed drops below this (e.g. "100K")
-      cookies_file: str — path to temp cookies file (caller manages lifecycle)
-    """
     audio_only: bool = bool(options.get("audio_only", False))
     quality: str = options.get("quality", "best") or "best"
     codec: str = options.get("codec", "auto") or "auto"

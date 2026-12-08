@@ -14,6 +14,23 @@ instruction than a rule here, the CLAUDE.md wins for that detail.
 
 ---
 
+# Comments
+
+Default to none. A comment is one more thing to keep true.
+
+- **Feature behaviour, design decisions and how parts fit together go in the
+  area doc**, not in the code.
+- **Comment only what would trip up someone editing that line:** a workaround,
+  a non-obvious invariant, an ordering or race constraint.
+- **Say why, in 3 lines or fewer.** Anything longer belongs in the area doc.
+- **Never restate the code or a name, narrate a change, or add a docstring just
+  because a function exists.**
+- Tool directives (`noqa`, `eslint-disable`, `ts-expect-error`) are not covered.
+- **When delegating code to a subagent, put these rules in its prompt**, because
+  it may not read this file.
+
+---
+
 # The frontend and the backend are two halves, not twins
 
 They ship in one container but do not share code, and nothing may rely on the

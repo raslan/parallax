@@ -51,22 +51,6 @@ def is_protected_path(path: str) -> bool:
 
 
 def _from_foreign_site(conn: HTTPConnection) -> bool:
-    """True when a state-changing request looks like it came from another web page.
-
-    Two signals, neither of which looks at the Host header (a stock nginx `proxy_pass` rewrites
-    it, which is why an Origin-vs-Host comparison locked people out):
-
-    1. `Sec-Fetch-Site`, set by the browser: `same-origin` for our own pages, `none` for the
-       address bar, `same-site`/`cross-site` otherwise. But browsers only send it to HTTPS and
-       localhost, so on a plain `http://<lan address>` install it never arrives.
-    2. An `Origin` header on a request that is not JSON. Our frontend always sends
-       `application/json`, and a page on another origin (even another port of the same host,
-       which the cookie's SameSite=Lax counts as the same site) cannot send JSON without a CORS
-       preflight, which fails because Parallax allows no cross-origin requests. A plain form or
-       a no-cors fetch can only send simple content types, so it is refused here.
-
-    Curl and scripts send no Origin and no label, so they pass. Defence in depth on top of
-    SameSite=Lax."""
     if conn.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
         return True
     if "origin" in conn.headers:

@@ -1,21 +1,3 @@
-"""Folder covers and their dominant colour.
-
-`dominant_color` reads a thumbnail with Pillow only and answers a `#rrggbb` that tints the folder's
-card and hero glow. The rule: shrink the image (about 64 px), reduce it to 8 colours by median
-cut, then take the most populated colour that is vivid (saturation at least 0.35, brightness
-between 0.15 and 0.95) provided it covers at least 12% of the pixels; otherwise the most populated
-colour of all, so a near-greyscale picture gives its average grey. An image that cannot be read
-(corrupt, empty, truncated, a decompression bomb) gives None; nothing here raises.
-
-A folder's cover is the one the user picked, else the newest photo or video anywhere inside it by
-capture time (else modified time; never a missing file or a paired Live Photo clip). The glow
-colour is always taken from the picture the card shows. The user's pick stores its colour in
-`obs_folder_cover`; the automatic cover's colour is derived data in
-`obs_folder_color`, rebuildable, recomputed when the cover entry's size or mtime changes, and
-filled by the scan (`fill_colors`, bounded) or lazily for the one folder a request opens. No
-database session is held while an image is decoded.
-"""
-
 import colorsys
 from dataclasses import dataclass
 

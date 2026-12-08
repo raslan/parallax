@@ -1,28 +1,3 @@
-/**
- * Suggests words and phrases shared by many file names ("name groups") so a
- * pile of similarly named files can be selected with one `name contains` filter.
- *
- * Pure and framework-free: takes plain strings, returns a tree of groups.
- *
- * Algorithm:
- *  - Names are NFC-normalised, extension stripped, and split into atoms: runs of
- *    letters (apostrophes inside a word kept), runs of digits, and runs of a
- *    script written without spaces (Hangul, Han, kana, Thai, ...). Letter/digit
- *    and camelCase steps are atom boundaries too ("x264" = "x" + "264").
- *  - Candidates are 1-5 word phrases of whole atoms (glued atoms are one word),
- *    sliced verbatim from the name, joined only over soft separators (space _ . -).
- *    Edges must be real words: >= 3 letters, a glued compound ("x264", "S01"),
- *    or a digit run; never letters wedged between digits (hex). Stopwords are
- *    never chips and sit at an edge only of a 3+ word title ("The Truth About").
- *    Lone digit runs only count as 4-digit years. Inside spaceless runs,
- *    substrings of >= 2 code points are mined level-wise (Apriori pruning).
- *  - Candidates are counted per distinct name, case-insensitively (the most
- *    common casing is shown), then the best are re-counted exactly the way the
- *    `name contains` filter matches, over the full lower-cased names.
- *  - Candidates in >= 90% of a non-tiny folder are dropped; equal file sets
- *    collapse to the longest text; strict subsets nest under the tightest parent.
- */
-
 export type NameGroup = { text: string; count: number; children: NameGroup[] };
 
 /** Messages for `nameGroups.worker.ts`; the worker just calls `detectNameGroups`. */

@@ -1,22 +1,3 @@
-"""Run a job's files one per GPU card, or one after another on the processor (RAS-127).
-
-Copies Compress's scheduling shape: a thread pool sized to the cards, `GpuPool.acquire_any()` /
-`release()` to give each file a card (capacity 1 per card, so a card never holds two files and
-one file is never split across cards), and a dispatch loop that polls the cancel flag. A file
-that has not started when a cancel lands is dropped (`skipped`); running files stop themselves
-(`work` checks the cancel flag and raises `ItemCancelled`).
-
-GPU failure handling, as decided for RAS-127:
-  * a CUDA / device-init error (`gpu_accel.is_device_init_error`) is logged, that card is
-    `mark_degraded` for the rest of the job, and the file is retried **once** on another live
-    card; if no live card remains, or the retry fails too, that file runs on the **CPU**;
-  * any other failure, out-of-memory included, runs that one file on the CPU and does **not**
-    degrade the card (an OOM is usually load, not a broken card);
-  * the card is always released in a `finally`.
-Worker threads never touch the database: they send progress and log lines to the dispatching
-thread through a queue, which calls the callbacks.
-"""
-
 import logging
 import queue
 from collections.abc import Callable

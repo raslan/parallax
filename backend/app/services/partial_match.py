@@ -1,23 +1,3 @@
-"""The shared-audio matcher: does one file's audio appear inside another's?
-
-It finds files that share *some* audio (a clip cut from a longer video, a theatrical cut
-inside an extended one) when size, duration and the picture all differ. Pure numpy and
-ffmpeg: no DB, no app imports. `shared_audio.py` runs it over a library for the
-Duplicates pages.
-
-Method (Shazam-style offset voting, then verification):
-  1. Fingerprint the whole track (~8 frames/s, one int32 each).
-  2. Candidate offsets: frames whose 16-bit halves collide vote for the time
-     offset ``d = i_a - j_b``. Real shared audio piles votes on a few offsets;
-     chance collisions spread out.
-  3. Verify each candidate offset in 5 s windows by bit error rate (unrelated
-     audio is ~0.4-0.5, the same audio re-encoded is far lower). Windows that
-     pass mark frames as covered on both sides; offsets are unioned, so a file
-     spliced from several pieces still scores as the sum of its pieces.
-  4. Report the share of each track that is covered, plus how many separate
-     chunks of the longer track were used and the longest one.
-"""
-
 from __future__ import annotations
 
 import logging
