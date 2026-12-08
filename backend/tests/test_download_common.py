@@ -70,19 +70,8 @@ def test_process_group_cancel_sends_signal_then_escalates():
     )
     assert proc.stdout.readline() == "ready\n"
     pg.register(1, proc)
-    escalated = []
-    assert (
-        pg.cancel(
-            1,
-            sig=signal.SIGINT,
-            escalate_after=0.5,
-            on_escalated=escalated.append,
-        )
-        is True
-    )
-    proc.wait(timeout=5)
-    assert proc.returncode is not None
-    assert escalated == [1]
+    assert pg.cancel(1, sig=signal.SIGINT, escalate_after=0.5) is True
+    assert proc.wait(timeout=5) == -signal.SIGKILL
     pg.unregister(1)
     assert pg.is_cancelled(1) is True
     pg.discard(1)

@@ -830,47 +830,12 @@ def _run_gallery_sync(row_id: int, cookies: str) -> None:
 
 
 def cancel_gallery(row_id: int) -> bool:
-    _pg.request_cancel(row_id)
-    last_filename: str | None = None
-    output_dir: str | None = None
-    try:
-        with SessionLocal() as s:
-            row = s.get(GalleryDownload, row_id)
-            if row is not None:
-                last_filename = row.last_filename
-                output_dir = row.output_dir
-    except Exception:
-        last_filename = output_dir = None
-    return _pg.cancel(
-        row_id,
-        sig=signal.SIGINT,
-        escalate_after=3.0,
-        on_escalated=lambda _key: _rm_partial_file(last_filename, output_dir),
-    )
+    """SIGINT, so gallery-dl discards its own in-flight file, then SIGKILL.
 
-
-def _rm_partial_file(last_filename: str | None, output_dir: str | None) -> None:
-    """After a hard SIGKILL, gallery-dl couldn't discard its in-flight file.
-
-    Downloaded files arrive on stdout as bare path lines and skips as `# `-prefixed
-    lines (gallery-dl's native PipeOutput) — there is no `error:` stdout event — so
-    `last_filename` is the basename of the most recent downloaded-file line. We only
-    know that basename, so walk the base dir for a match and remove it. Best effort —
-    the row may already be gone by the time the escalation thread runs, so the two
-    values are captured at cancel time and passed in rather than re-read here.
+    Nothing is removed on its behalf: gallery-dl prints a file only once it is finished,
+    so the file a killed process was writing is not known here.
     """
-    try:
-        if not last_filename or not output_dir:
-            return
-        for dirpath, _dirs, names in os.walk(output_dir):
-            if last_filename in names:
-                try:
-                    os.remove(os.path.join(dirpath, last_filename))
-                except OSError:
-                    pass
-                return
-    except Exception:
-        pass
+    return _pg.cancel(row_id, sig=signal.SIGINT, escalate_after=3.0)
 
 
 def get_gallerydl_info() -> dict:

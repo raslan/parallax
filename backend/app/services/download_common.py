@@ -5,7 +5,6 @@ genuinely portable, stable-surface mechanism — parametrize what differs.
 """
 
 import asyncio
-import logging
 import os
 import shutil
 import signal
@@ -14,9 +13,7 @@ import tempfile
 import threading
 import urllib.request
 import zipfile
-from collections.abc import Callable, Sequence
-
-logger = logging.getLogger(__name__)
+from collections.abc import Sequence
 
 
 class ResizableSemaphore:
@@ -185,7 +182,6 @@ class ProcessGroup:
         *,
         sig: int = signal.SIGKILL,
         escalate_after: float | None = None,
-        on_escalated: Callable[[int], None] | None = None,
     ) -> bool:
         self._cancel_requested.add(key)
         with self._lock:
@@ -197,28 +193,16 @@ class ProcessGroup:
         if escalate_after is not None:
             threading.Thread(
                 target=self._escalate,
-                args=(key, proc, escalate_after, on_escalated),
+                args=(proc, escalate_after),
                 daemon=True,
             ).start()
         return True
 
-    def _escalate(
-        self,
-        key: int,
-        proc: subprocess.Popen,
-        delay: float,
-        on_escalated: Callable[[int], None] | None,
-    ) -> None:
+    def _escalate(self, proc: subprocess.Popen, delay: float) -> None:
         try:
             proc.wait(timeout=delay)
-            return  # died on its own from the first signal
         except subprocess.TimeoutExpired:
             _kill_group(proc, signal.SIGKILL)
-        if on_escalated is not None:
-            try:
-                on_escalated(key)
-            except Exception:
-                logger.exception("on_escalated callback failed for key %s", key)
 
 
 # yt-dlp quality/codec -> `-f` selector. Shared by Downloads and Galleries' ytdl backend.
