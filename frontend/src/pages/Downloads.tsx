@@ -14,6 +14,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { api, qk } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import { useEventSource } from "@/hooks/useEventSource";
 import { useYtdlpStatus } from "@/hooks/useYtdlpStatus";
 import type { DownloadItem, DownloadRequest } from "@/types/download";
@@ -189,7 +190,7 @@ export function Downloads() {
         await api.enqueueDownloads(body);
         setUrlInput("");
       } catch (e: unknown) {
-        setSubmitError(e instanceof Error ? e.message : String(e));
+        setSubmitError(getErrorMessage(e));
       } finally {
         setSubmitting(false);
       }

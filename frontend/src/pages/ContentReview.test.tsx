@@ -83,6 +83,25 @@ describe("ContentReview quarantine", () => {
   });
 });
 
+describe("ContentReview errors", () => {
+  const failure = () => new Error('500: {"detail":"Disk fault"}');
+
+  it("shows only the server's message when the images cannot load", async () => {
+    vi.mocked(imageApi.listImages).mockRejectedValueOnce(failure());
+    renderPage();
+    expect(await screen.findByText("Disk fault")).toBeTruthy();
+  });
+
+  it("shows only the server's message when quarantine fails", async () => {
+    vi.mocked(imageApi.quarantineBulk).mockRejectedValueOnce(failure());
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quarantine 2" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quarantine" }));
+    expect(await screen.findByText("Disk fault")).toBeTruthy();
+  });
+});
+
 describe("ContentReview selection", () => {
   it("selects all and none with the toolbar's links, quarantine shown only with a selection", async () => {
     renderPage();

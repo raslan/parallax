@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DirPicker } from "@/components/DirPicker";
+import { getErrorMessage } from "@/lib/api/client";
 import { zodResolver } from "@/lib/zodResolver";
 import { addLibrarySchema, type AddLibraryForm } from "@/lib/schemas/library";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -75,7 +76,7 @@ export function AddLibraryDialog<E>({
       onOpenChange(false);
       onCreated();
     } catch (err: unknown) {
-      setSubmitError(err instanceof Error ? err.message : "Failed to create library");
+      setSubmitError(getErrorMessage(err, "Failed to create library"));
     }
   });
 

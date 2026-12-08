@@ -5,6 +5,7 @@ import { TapHint } from "@/components/TapHint";
 import { Input } from "@/components/ui/input";
 import { FlowGrid } from "@/components/FlowGrid";
 import { api } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 
 interface DirPickerProps {
   onSelect: (path: string) => void;
@@ -31,8 +32,7 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
       setParent(res.parent);
       setManualPath("");
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : "Cannot open directory";
-      setError(message);
+      setError(getErrorMessage(e, "Cannot open directory"));
     } finally {
       setLoading(false);
     }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Images as ImagesIcon, Loader2, SearchX, TrendingDown, Zap } from "lucide-react";
 import { api, compressApi, imageApi, imageCompressApi, qk } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { useLiveClips } from "@/hooks/useLiveClips";
@@ -491,7 +492,7 @@ export function ImageCompress() {
           jobProgress={jobProgress}
           jobCurrentFile={jobCurrentFile}
           jobError={jobError}
-          startError={start.error instanceof Error ? start.error.message : null}
+          startError={start.error ? getErrorMessage(start.error) : null}
           onCancel={handleCancel}
           labels={COMPRESS_LABELS}
         />

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Cpu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 
 /**
  * The **Retry with CPU** action shown beside a job that failed on the GPU encoder. It re-runs
@@ -29,7 +30,7 @@ export function RetryCpuButton({
       const { job_id } = await api.retryCpu(jobId);
       onRetried(job_id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(getErrorMessage(e));
     } finally {
       setBusy(false);
     }

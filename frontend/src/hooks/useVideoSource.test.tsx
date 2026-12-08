@@ -52,7 +52,7 @@ describe("useVideoSource", () => {
         await vi.advanceTimersByTimeAsync(1500 * 5 + 100);
       });
       expect(result.current.status).toBe("error");
-      expect(result.current.error).toBe("502: bad gateway");
+      expect(result.current.error).toBe("Could not check the stream");
       const calls = statusFn.mock.calls.length;
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1500 * 5);

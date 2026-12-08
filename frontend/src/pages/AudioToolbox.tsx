@@ -6,6 +6,7 @@ import { QueryError } from "@/components/QueryError";
 import { FileToolbar } from "@/components/FileToolbar";
 import { api, audioFilesApi, audioLibrariesApi, audioToolboxApi, qk } from "@/lib/api";
 import type { AudioToolboxStartBody } from "@/lib/api/audioToolbox";
+import { getErrorMessage } from "@/lib/api/client";
 import type { AudioFile } from "@/types/audio";
 import { FileListHeader, FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
@@ -207,7 +208,7 @@ export function AudioToolbox() {
       const { job_id } = await audioToolboxApi.start(body);
       startJobPoll(job_id);
     } catch (e: unknown) {
-      setStartError(e instanceof Error ? e.message : String(e));
+      setStartError(getErrorMessage(e));
     } finally {
       setStarting(false);
     }

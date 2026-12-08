@@ -16,6 +16,7 @@ import {
 } from "@/components/identify/CustomEpisodeList";
 import { PreviewSheet } from "@/components/identify/PreviewSheet";
 import { api } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import type {
   SearchResult,
   Episode,
@@ -116,7 +117,7 @@ export function Identify() {
         if (hasTmdbKey) setSearchOpen(true);
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to load files");
+      setError(getErrorMessage(e, "Failed to load files"));
     } finally {
       setLoadingFiles(false);
     }
@@ -163,7 +164,7 @@ export function Identify() {
       const slotKeys = new Set(eps.map((e) => slotKey(e.season_number, e.episode_number)));
       setAssignments(buildInitialAssignments(files, fileGuesses, slotKeys));
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to load episodes");
+      setError(getErrorMessage(e, "Failed to load episodes"));
       setSelected(null);
     } finally {
       setLoadingEpisodes(false);
@@ -272,7 +273,7 @@ export function Identify() {
         dates = await api.identifyFileDates(folderPath.trim());
         setFileDates(dates);
       } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : "Failed to read upload dates");
+        setError(getErrorMessage(e, "Failed to read upload dates"));
         return;
       } finally {
         setLoadingDates(false);
@@ -347,7 +348,7 @@ export function Identify() {
       setArtwork(res.artwork);
       setUnplacedSubtitles(res.unplaced_subtitles);
     } catch (e: unknown) {
-      setPreviewError(e instanceof Error ? e.message : "Preview failed");
+      setPreviewError(getErrorMessage(e, "Preview failed"));
     } finally {
       setLoadingPreview(false);
     }
@@ -365,7 +366,7 @@ export function Identify() {
       });
       setApplyResult({ successes: res.successes, failures: res.failures });
     } catch (e: unknown) {
-      setPreviewError(e instanceof Error ? e.message : "Apply failed");
+      setPreviewError(getErrorMessage(e, "Apply failed"));
     } finally {
       setLoadingApply(false);
     }

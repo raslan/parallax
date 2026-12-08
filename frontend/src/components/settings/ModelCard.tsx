@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, Download, Loader2, Trash2 } from "lucide-react";
 import { modelsApi } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import type { ActiveModelDownload, ModelInfo } from "@/types/model";
 import { toast } from "sonner"; // sonner toast fn works independently of Toaster wrapper
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export function ModelCard({
       const res = await modelsApi.downloadNudenet(model.id);
       startPoll(res.job_id);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(getErrorMessage(e));
       setBusy(false);
     }
   };
@@ -69,7 +70,7 @@ export function ModelCard({
       await modelsApi.deleteNudenet(model.id);
       onAction();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(getErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -85,7 +86,7 @@ export function ModelCard({
         duration: 4000,
       });
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(getErrorMessage(e));
     } finally {
       setBusy(false);
     }

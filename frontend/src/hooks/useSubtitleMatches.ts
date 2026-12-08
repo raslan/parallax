@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, qk, subtitlesApi } from "@/lib/api";
-import { errorDetail, getErrorMessage } from "@/lib/api/client";
+import { getErrorMessage } from "@/lib/api/client";
 import { matchRowsFromResults, parseSearchSettings, statusFor } from "@/lib/subtitleSearchJob";
 import { isClean } from "@/lib/subtitleRunDock";
 import type {
@@ -179,7 +179,7 @@ export function useSubtitleMatches({
         .then(
           (res) => patch(key, { searching: false, found: res }),
           (e: unknown) => {
-            const message = errorDetail(e, getErrorMessage(e, "Search failed"));
+            const message = getErrorMessage(e, "Search failed");
             patch(key, {
               searching: false,
               failed: true,
