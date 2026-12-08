@@ -451,10 +451,24 @@ def test_plan_encodes_the_picture_even_when_a_cover_is_listed_first():
 
 
 def test_plan_for_matroska_names_the_data_streams_it_cannot_keep():
-    plan = c_plan(".mkv", _streams((0, "video", "h264"), (1, "data", "bin_data")))
+    streams = _streams((0, "video", "h264"), (1, "data", "bin_data"))
+    streams[1]["tag"] = "gpmd"
+
+    plan = c_plan(".mkv", streams)
 
     assert plan.map_args == ["-map", "0:0"]
-    assert plan.notes == ["data stream 1 left out: .mkv cannot hold it"]
+    assert plan.notes == ["data stream 1 (gpmd) left out: it cannot be written to .mkv"]
+
+
+def test_plan_for_mp4_names_a_timecode_track_the_muxer_has_nothing_to_rewrite_from():
+    streams = _streams((0, "video", "h264"), (1, "data", None))
+    streams[1]["tag"] = "tmcd"
+
+    assert c_plan(".mp4", streams).notes == [
+        "data stream 1 (tmcd) left out: it cannot be written to .mp4"
+    ]
+    streams[0]["tags"] = {"timecode": "01:00:00:00"}
+    assert c_plan(".mp4", streams).notes == []
 
 
 def test_plan_for_mp4_converts_text_subs_and_names_what_it_drops():
@@ -482,6 +496,7 @@ def test_plan_for_mp4_converts_text_subs_and_names_what_it_drops():
 
 def test_plan_for_mp4_keeps_telemetry_but_not_the_chapter_track_the_muxer_rewrites():
     streams = _streams((0, "video", "h264"), (1, "data", "bin_data"), (2, "data", "bin_data"))
+    streams[1]["tag"] = "gpmd"
     streams[2]["chapter_track"] = True
 
     plan = c_plan(".mp4", streams)
@@ -489,7 +504,9 @@ def test_plan_for_mp4_keeps_telemetry_but_not_the_chapter_track_the_muxer_rewrit
     assert plan.map_args == ["-map", "0:0", "-map", "0:1"]
     assert plan.notes == []
     # Matroska cannot hold the telemetry track, and says so; the chapter track is never copied
-    assert c_plan(".mkv", streams).notes == ["data stream 1 left out: .mkv cannot hold it"]
+    assert c_plan(".mkv", streams).notes == [
+        "data stream 1 (gpmd) left out: it cannot be written to .mkv"
+    ]
 
 
 def test_plan_for_mp4_says_once_that_track_titles_cannot_be_kept_and_mkv_does_not():
