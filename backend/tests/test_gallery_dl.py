@@ -100,7 +100,8 @@ def test_build_cmd_core_and_conditionals():
     cmd = build_gallerydl_cmd("https://x.com/g/1", opts, "/tmp/c.txt")
 
     assert cmd[:3] == [sys.executable, "-m", "gallery_dl"]
-    assert "--no-part" in cmd
+    # a killed download must not be left under its final name
+    assert "--no-part" not in cmd
     assert "--no-colors" in cmd
     assert "--print" not in cmd
     assert "output.mode=null" not in cmd
