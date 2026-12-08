@@ -7,7 +7,6 @@ import type { SplicePreflight } from "@/types/splice";
 
 vi.mock("@/components/VideoThumbnail", () => ({ VideoThumbnail: () => <div /> }));
 
-// Radix Slider measures itself with ResizeObserver, which jsdom lacks.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -149,9 +148,7 @@ describe("MergeSheet", () => {
   });
 });
 
-// The same at every size: the 480px side panel has no room for a row of five either.
 describe("MergeSheet order", () => {
-  // Radix Select scrolls its open list to the pick, which jsdom lacks.
   Element.prototype.scrollIntoView = () => {};
   const openSort = () =>
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort order" }), { key: "ArrowDown" });

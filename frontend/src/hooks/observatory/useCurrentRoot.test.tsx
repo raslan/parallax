@@ -82,7 +82,6 @@ describe("useCurrentRoot", () => {
     await waitFor(() => expect(result.current.loc.search).toBe("?path=Travel&root=1"));
     expect(result.current.loc.key).not.toBe("default");
     act(() => result.current.nav(-1));
-    // Nothing earlier in history: still on the rewritten URL.
     expect(result.current.loc.search).toBe("?path=Travel&root=1");
   });
 

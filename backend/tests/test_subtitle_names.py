@@ -72,7 +72,6 @@ def test_variant_path_keep_dedupes(tmp_path):
 def test_variant_path_probes_the_final_extension(tmp_path):
     video = str(tmp_path / "Movie.mkv")
     (tmp_path / "Movie.en.subf2m.ass").write_text("x")
-    # a free `.srt` name must not hide a taken `.ass` one
     assert sn.variant_path(video, "en", "subf2m", keep=True, ext=".ass").endswith(
         "Movie.en.subf2m-2.ass"
     )

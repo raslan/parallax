@@ -4,7 +4,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { PageGrid } from "./PageGrid";
 
 let desktop = false;
-/** Where the list starts, relative to the top of the page's scroller (negative = scrolled past). */
 let listTop = 300;
 const scrollBy = vi.fn();
 
@@ -23,7 +22,7 @@ beforeAll(() => {
   for (const prop of ["clientHeight", "offsetHeight"]) {
     Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 600 });
   }
-  HTMLElement.prototype.scrollTo = () => {}; // missing in jsdom
+  HTMLElement.prototype.scrollTo = () => {};
 });
 beforeEach(() => {
   desktop = false;
@@ -66,7 +65,6 @@ const page = (resetKey: string) => (
   </div>
 );
 
-/** The boxes inside the page that scroll on their own. */
 const ownScrollers = () =>
   [...screen.getByTestId("page").querySelectorAll<HTMLElement>("div")].filter(
     (el) => el.style.overflow === "auto",

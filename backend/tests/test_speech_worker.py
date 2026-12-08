@@ -1,10 +1,3 @@
-"""The real worker plumbing for speech-to-text, with a stand-in for faster-whisper.
-
-A real spawned worker, real ffmpeg and the real cancel and progress files are used; only the
-model is replaced by a stub package that yields a segment every 0.2 s, so no model download is
-needed. (The real model is checked on the demo stack.)
-"""
-
 import os
 import subprocess
 import time
@@ -42,8 +35,8 @@ def stub_whisper(tmp_path, monkeypatch):
     d = tmp_path / "stub"
     d.mkdir()
     (d / "faster_whisper.py").write_text(STUB)
-    monkeypatch.syspath_prepend(str(d))  # spawned workers inherit sys.path
-    speech.release_sessions()  # a fresh worker, so it sees the stub on sys.path
+    monkeypatch.syspath_prepend(str(d))
+    speech.release_sessions()
     yield
     speech.release_sessions()
 
@@ -97,7 +90,7 @@ def test_the_worker_transcribes_and_reports_progress(tmp_path, stub_whisper):
         on_progress=seen.append,
     )
     assert lang == "en" and len(segments) == 50 and segments[0] == (0.0, 0.9, "line 0")
-    assert seen and max(seen) > 50  # progress was read from the worker's progress file
+    assert seen and max(seen) > 50
     assert [p for p in os.listdir(tmp_path) if "state" in p] == []
 
 
@@ -113,18 +106,16 @@ def test_cancel_stops_the_worker_between_segments_and_cleans_up(tmp_path, stub_w
             "en",
             lambda: time.monotonic() - started > 1.5,
         )
-    assert time.monotonic() - started < 6  # the full run would take about 10 s
+    assert time.monotonic() - started < 6
     assert [p for p in os.listdir(tmp_path) if "state" in p] == []
 
 
 def test_a_worker_that_will_not_stop_is_terminated(tmp_path, monkeypatch):
     d = tmp_path / "stub"
     d.mkdir()
-    (d / "faster_whisper.py").write_text(
-        STUB.replace("time.sleep(0.2)", "time.sleep(60)")  # one segment takes a minute
-    )
+    (d / "faster_whisper.py").write_text(STUB.replace("time.sleep(0.2)", "time.sleep(60)"))
     monkeypatch.syspath_prepend(str(d))
-    speech.release_sessions()  # a fresh worker, so it sees the stub on sys.path
+    speech.release_sessions()
     audio = tmp_path / "audio.f32"
     audio.write_bytes(b"\0" * 4 * speech.SAMPLE_RATE * 5)
     from app.services import worker_common

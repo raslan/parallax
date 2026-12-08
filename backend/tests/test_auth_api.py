@@ -2,7 +2,6 @@ import pytest
 
 from app.services import auth as svc
 
-# The account the `client` fixture (conftest.py) creates and signs in.
 TEST_USERNAME = "tester"
 TEST_PASSWORD = "test-password-123"
 PASSPHRASE = "correct horse battery staple"
@@ -151,7 +150,7 @@ def test_password_change_keeps_this_session_and_drops_others(client):
 def test_csrf_a_foreign_site_is_refused(client, site):
     r = client.post("/api/auth/logout-all", headers={"Sec-Fetch-Site": site})
     assert r.status_code == 403
-    assert client.get("/api/libraries").status_code == 200  # not signed out
+    assert client.get("/api/libraries").status_code == 200
 
 
 @pytest.mark.parametrize("site", ["same-origin", "none"])
@@ -169,9 +168,6 @@ def test_csrf_scripts_without_the_header_pass(client):
 
 
 def test_csrf_does_not_depend_on_host_or_origin_so_default_nginx_works(client):
-    # A proxy that rewrites Host to the upstream name and sends no X-Forwarded-Host: the
-    # browser's Origin then never matches Host, which must not matter.
-    # What our own frontend sends: an Origin, and always a JSON content type.
     r = client.post(
         "/api/auth/logout-all",
         headers={
@@ -189,15 +185,12 @@ def test_csrf_does_not_depend_on_host_or_origin_so_default_nginx_works(client):
     ["text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", None],
 )
 def test_csrf_a_page_on_another_port_cannot_post_over_plain_http(client, content_type):
-    # Over http://<lan address> browsers send no Sec-Fetch-* headers, and another app on the
-    # same host counts as "same site" for the cookie. A form or no-cors fetch can send an
-    # Origin with a simple content type and no preflight, so anything but JSON is refused.
     headers = {"Origin": "http://192.168.1.10:8080"}
     if content_type:
         headers["Content-Type"] = content_type
     r = client.post("/api/auth/logout-all", headers=headers)
     assert r.status_code == 403
-    assert client.get("/api/libraries").status_code == 200  # not signed out
+    assert client.get("/api/libraries").status_code == 200
 
 
 def test_csrf_json_from_our_own_page_passes_over_plain_http(client):
@@ -229,9 +222,6 @@ def test_csrf_does_not_block_reads(client):
     assert r.status_code == 200
 
 
-# ── the sign-out routes must not hand the browser a fresh cookie ───────────────────────────
-
-
 @pytest.mark.parametrize("route", ["/api/auth/logout", "/api/auth/logout-all"])
 def test_signing_out_after_an_idle_hour_still_clears_the_cookie(client, engine, route):
     from datetime import timedelta
@@ -249,9 +239,6 @@ def test_signing_out_after_an_idle_hour_still_clears_the_cookie(client, engine, 
     cookies = [h.lower() for h in r.headers.get_list("set-cookie") if "parallax_session" in h]
     assert len(cookies) == 1
     assert "max-age=0" in cookies[0]
-
-
-# ── lengths ────────────────────────────────────────────────────────────────────────────────
 
 
 def test_account_change_rejects_an_absurdly_long_current_password(client):

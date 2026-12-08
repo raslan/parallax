@@ -48,8 +48,6 @@ def test_patch_settings_rejects_above_new_ceiling(client):
 
 
 def test_max_concurrent_jobs_is_independent_of_video_transcodes(client, monkeypatch):
-    # max_concurrent_transcodes now means "per GPU" for Compress/Toolbox file
-    # scheduling — it must not drive the app-wide job dispatcher anymore.
     import app.api.settings as settings_api
 
     calls = []
@@ -66,8 +64,6 @@ def test_max_concurrent_jobs_is_independent_of_video_transcodes(client, monkeypa
 
 
 def test_max_concurrent_audio_transcodes_is_independent(client):
-    # Audio Compress/Toolbox always run on CPU — this setting must be
-    # separate from the GPU-oriented video transcode concurrency.
     r = client.patch("/api/settings", json={"max_concurrent_audio_transcodes": 5})
     assert r.status_code == 200
     assert r.json()["max_concurrent_audio_transcodes"] == 5

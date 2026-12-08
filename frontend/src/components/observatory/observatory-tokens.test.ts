@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(resolve(__dirname, "../../index.css"), "utf8");
 
-/** The text of the first `{ ... }` block that follows `selector`. */
 function block(selector: string): string {
   const start = css.indexOf(selector);
   expect(start, `${selector} exists`).toBeGreaterThan(-1);

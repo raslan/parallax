@@ -15,7 +15,6 @@ def test_list_tiers_order_and_speed():
 
 def test_tiers_describe_their_character():
     by_id = {t.id: t for t in um.list_tiers()}
-    # The picker's tooltip is the only place a user learns the difference between the two models.
     assert "default" in by_id["fast"].hint.lower()
     assert "crisper" in by_id["sharp"].hint.lower()
     assert "detail" in by_id["natural"].hint.lower()
@@ -33,7 +32,6 @@ def test_allowed_scales_of_a_2x_model_stop_at_2():
 
 
 def test_blob_names_come_from_the_registry():
-    # The hub-converted files use data/output; NERVE's own ncnn export uses pnnx's in0/out0.
     by_id = {t.id: t for t in um.list_tiers()}
     assert (by_id["fast"].input_blob, by_id["fast"].output_blob) == ("data", "output")
     assert (by_id["natural"].input_blob, by_id["natural"].output_blob) == ("data", "output")

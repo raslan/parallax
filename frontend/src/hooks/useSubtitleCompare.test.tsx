@@ -214,7 +214,6 @@ describe("useSubtitleCompare", () => {
     });
     const { result } = setup();
     act(() => result.current.openRow({ ...row, language: "en", season: 1, episode: 1 }));
-    // Nothing waits: the sheet opens at once on the stored candidates.
     expect(result.current.sheet?.candidates.map((c) => c.subtitle_id)).toEqual(["a", "b"]);
     await waitFor(() =>
       expect(result.current.sheet?.candidates.map((c) => c.subtitle_id)).toEqual([

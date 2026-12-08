@@ -6,10 +6,6 @@ import { readFileSync } from "node:fs";
 
 const indexCss = readFileSync(new URL("../index.css", import.meta.url), "utf8");
 
-// WCAG contrast guard over every theme stylesheet. New themes must pass every rule; the themes
-// that predate the guard are listed in LEGACY_EXCEPTIONS (their pixels are deliberately
-// unchanged), which documents the debt without hiding it.
-
 const sources = Object.fromEntries(
   Object.entries(
     import.meta.glob<string>("./*.css", { query: "?raw", import: "default", eager: true }),
@@ -24,18 +20,13 @@ const UI_TEXT = 3.5;
 interface Rule {
   name: string;
   min: number;
-  /** [foreground, background] colour expressions. */
   pair: (t: ThemeVars) => [string, string];
 }
 
 interface ThemeVars {
-  /** Value of `--<name>` as an `hsl(...)` colour. */
   hsl: (name: string) => string;
-  /** Effective `--px-accent`: the theme's override, else the `hsl(var(--primary))` base.css derives. */
   accent: string;
-  /** Effective `--px-on-accent`: the theme's override, else the global one. */
   onAccent: string;
-  /** Effective `--destructive` / `--destructive-foreground`: the theme's override, else the global `:root` one. */
   destructive: string;
   destructiveFg: string;
 }
@@ -113,7 +104,6 @@ const RULES: Rule[] = [
   { name: "border/background", min: BORDER, pair: (t) => [t.hsl("border"), t.hsl("background")] },
   { name: "ring/background", min: RING, pair: (t) => [t.hsl("ring"), t.hsl("background")] },
   { name: "px-on-accent/px-accent", min: TEXT, pair: (t) => [t.onAccent, t.accent] },
-  // Destructive is used for error text, badges and borders (large-ish UI): 3.5, not full text.
   {
     name: "destructive/background",
     min: UI_TEXT,
@@ -131,13 +121,10 @@ const RULES: Rule[] = [
 interface LegacyException {
   theme: string;
   rule: string;
-  /** Measured ratio (2 dp). The test fails if the pair gets worse than this. */
   ratio: number;
   note: string;
 }
 
-// Debt from before the guard existed. Each entry must stay failing (else delete it) and must not
-// get worse. Do not restyle a theme just to clear one; delete the entry when its pair is fixed.
 const LEGACY_EXCEPTIONS: LegacyException[] = [
   {
     theme: "violet",

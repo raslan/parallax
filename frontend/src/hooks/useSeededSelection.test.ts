@@ -62,7 +62,7 @@ describe("useSeededSelection", () => {
     let seed = s(1, 3);
     let visible = s(1, 2, 3);
     const { result, rerender } = renderHook(() => useSeededSelection(seed, visible));
-    act(() => result.current.toggle(3)); // keep copy 3
+    act(() => result.current.toggle(3));
     seed = s(1, 3, 4);
     visible = s(1, 2, 3, 4);
     rerender();
@@ -75,25 +75,24 @@ describe("useSeededSelection", () => {
     const { result, rerender } = renderHook(() => useSeededSelection(seed, visible));
     act(() => result.current.toggle(3));
     seed = s(1);
-    visible = s(1, 2); // 3 dropped out (e.g. a chip was added)
+    visible = s(1, 2);
     rerender();
     expect(result.current.selected).toEqual(s(1));
     seed = s(1, 3);
-    visible = s(1, 2, 3); // chip removed again
+    visible = s(1, 2, 3);
     rerender();
     expect(result.current.selected).toEqual(s(1));
   });
 
   it("remembers an untick when the keeper flips and flips back", () => {
-    // Group {1,2,3}: keeper 2, so 1 and 3 are ticked. Unticking 3 keeps it.
     let seed = s(1, 3);
     const visible = s(1, 2, 3);
     const { result, rerender } = renderHook(() => useSeededSelection(seed, visible));
     act(() => result.current.toggle(3));
-    seed = s(1, 2); // keeper flips to 3: the seed no longer ticks it
+    seed = s(1, 2);
     rerender();
     expect(result.current.selected).toEqual(s(1, 2));
-    seed = s(1, 3); // flips back
+    seed = s(1, 3);
     rerender();
     expect(result.current.selected).toEqual(s(1));
   });

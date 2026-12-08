@@ -43,7 +43,6 @@ describe("useWorkerRequest", () => {
     act(() => w.reply(1, 4));
     expect(result.current).toEqual({ response: { requestId: 1, doubled: 4 }, pending: false });
     rerender();
-    // Same request identity: no new worker, no new post.
     expect(FakeWorker.instances).toHaveLength(1);
     expect(w.posted).toHaveLength(1);
   });
@@ -57,7 +56,7 @@ describe("useWorkerRequest", () => {
     rerender({ r: { n: 5 } });
     rerender({ r: { n: 6 } });
     expect(w.posted.map((p) => p.requestId)).toEqual([1, 2, 3]);
-    act(() => w.reply(2, 10)); // stale
+    act(() => w.reply(2, 10));
     expect(result.current).toEqual({ response: { requestId: 1, doubled: 2 }, pending: true });
     act(() => w.reply(3, 12));
     expect(result.current).toEqual({ response: { requestId: 3, doubled: 12 }, pending: false });
@@ -71,7 +70,6 @@ describe("useWorkerRequest", () => {
       seen.push(r.pending);
       return r;
     });
-    // First render as asked; the post on mount then flips it to pending.
     expect(seen[0]).toBe(false);
     expect(seen.at(-1)).toBe(true);
     const seenDefault: boolean[] = [];

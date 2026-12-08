@@ -8,7 +8,6 @@ SRT = "1\n00:00:01,000 --> 00:00:02,000\nHi.\n\n"
 
 @pytest.fixture(autouse=True)
 def _clean_jobs(engine):
-    """`client` writes to the shared test DB, so jobs made here must not leak into other tests."""
     from sqlalchemy.orm import sessionmaker
 
     def wipe():
@@ -99,7 +98,6 @@ def test_translate_validates_files_and_queues(client, packs_dir, tmp_path, enque
     )
     missing = {**body, "file_paths": [str(tmp_path / "nope.mkv")]}
     assert client.post("/api/subtitles/translate", json=missing).status_code == 400
-    # no English subtitle yet
     assert client.post("/api/subtitles/translate", json=body).status_code == 422
     (tmp_path / "M.en.srt").write_text(SRT)
     r = client.post("/api/subtitles/translate", json=body)
@@ -128,7 +126,6 @@ def test_translate_allowed_when_real_target_exists(
     r = client.post("/api/subtitles/translate", json={"file_paths": [str(v)], "language": "ar"})
     assert r.status_code == 200
     assert enqueued[-1][2][1][0]["lang"] == "ar"
-    # the output can only be a machine-made name, never the real file
     from app.services import subtitle_names
 
     out = subtitle_names.variant_path(str(v), "ar", subtitle_names.TRANSLATED, keep=False)
@@ -206,14 +203,14 @@ def test_generate_needs_the_model_and_an_audio_file(
     assert (
         client.post("/api/subtitles/generate", json={**body, "file_paths": []}).status_code == 422
     )
-    (tmp_path / "M.en.generated.srt").write_text(SRT)  # a machine-made one does not block a new run
+    (tmp_path / "M.en.generated.srt").write_text(SRT)
     r = client.post("/api/subtitles/generate", json=body)
     assert r.status_code == 200
     assert enqueued[-1][1] == "run_generate_job"
     assert enqueued[-1][2][1] == [
         {"video_path": str(v), "model": "whisper-small", "keep_existing": False}
     ]
-    assert len(enqueued[-1][2]) == 2  # no hidden translation step
+    assert len(enqueued[-1][2]) == 2
 
 
 def test_translate_refuses_a_speech_model_as_a_language(client, packs_dir, tmp_path, monkeypatch):
@@ -228,7 +225,6 @@ def test_translate_refuses_a_speech_model_as_a_language(client, packs_dir, tmp_p
 def test_a_language_pack_can_go_while_a_generate_job_runs(
     client, packs_dir, monkeypatch, _clean_jobs
 ):
-    # generating only transcribes now, so it never uses a language pack
     monkeypatch.setattr(tp, "remove_pack", lambda pack: True)
     db = _clean_jobs()
     db.add(Job(type=JobType.SUBTITLE_GENERATE, status=JobStatus.RUNNING))
@@ -255,7 +251,7 @@ def test_translate_sources_lists_every_english_srt_real_first(
     assert [r["filename"] for r in rows] == [
         "M.en.srt",
         "M.en.generated.srt",
-    ]  # French is not offered
+    ]
     assert [r["machine_made"] for r in rows] == [False, True]
     assert (
         client.get("/api/subtitles/translate-sources", params={"path": "/nope"}).status_code == 404
@@ -298,9 +294,8 @@ def test_the_speech_model_is_a_global_setting_chosen_like_nudenet(
     client, packs_dir, monkeypatch, enqueued, tmp_path
 ):
     rows = _speech_ids(client)
-    assert rows["whisper-small"]["active"] is True  # the default
+    assert rows["whisper-small"]["active"] is True
     assert rows["whisper-medium"]["active"] is False
-    # a model that is not installed cannot be chosen; an unknown one is refused
     r = client.patch("/api/settings", json={"speech_model": "whisper-medium"})
     assert r.status_code == 422 and "not installed" in r.json()["detail"]
     assert client.patch("/api/settings", json={"speech_model": "nope"}).status_code == 400
@@ -310,17 +305,15 @@ def test_the_speech_model_is_a_global_setting_chosen_like_nudenet(
     assert r.status_code == 200 and r.json()["speech_model"] == "whisper-medium"
     rows = _speech_ids(client)
     assert rows["whisper-medium"]["active"] and not rows["whisper-small"]["active"]
-    # Generate uses the chosen model when the request names none
     v = tmp_path / "M.mkv"
     v.write_bytes(b"v")
     assert client.post("/api/subtitles/generate", json={"file_paths": [str(v)]}).status_code == 200
     assert enqueued[-1][2][1] == [
         {"video_path": str(v), "model": "whisper-medium", "keep_existing": False}
     ]
-    # a model named in the request still wins, for API callers
     client.post("/api/subtitles/generate", json={"file_paths": [str(v)], "model": "small"})
     assert enqueued[-1][2][1][0]["model"] == "whisper-small"
-    client.patch("/api/settings", json={"speech_model": "whisper-small"})  # leave the default
+    client.patch("/api/settings", json={"speech_model": "whisper-small"})
 
 
 def test_generate_says_when_the_chosen_model_is_not_installed(client, packs_dir, tmp_path):

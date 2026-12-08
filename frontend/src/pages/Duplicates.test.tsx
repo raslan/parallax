@@ -31,7 +31,6 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: vi.fn() }));
-// No Web Worker in jsdom, and nothing to measure for a virtualised list.
 vi.mock("@/hooks/useClusterDuplicates", () => ({
   useClusterDuplicates: (rows: VideoFile[]) => ({
     groups: rows.length ? [{ files: rows, keep_id: 1 }] : [],
@@ -50,7 +49,6 @@ import { Duplicates } from "./Duplicates";
 afterEach(cleanup);
 
 describe("Duplicates copy card", () => {
-  // A long press raises no context menu on an iPhone, so the card needs a button for its actions.
   it("offers each copy's actions on a button", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(

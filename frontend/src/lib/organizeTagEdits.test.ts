@@ -98,7 +98,7 @@ describe("stageOp", () => {
       op: "replace",
       rule: { find: "One", replace: "x", regex: false },
     }).staged;
-    expect(noop["/a"]).toEqual({ title: null }); // nothing left to replace in
+    expect(noop["/a"]).toEqual({ title: null });
   });
 
   it("an operation that brings a staged value back to the file's own drops the entry", () => {
@@ -144,7 +144,6 @@ describe("stageOp", () => {
       expect(out.staged["/c"]).toBeUndefined();
       expect(out.staged["/d"]).toBeDefined();
     }
-    // set and clear never read the old value, so a truncated one is fine
     expect(stageOp({}, [cut], "description", { op: "set", value: "new" }).skipped).toEqual([]);
     expect(stageOp({}, [cut], "description", { op: "clear" }).staged).toEqual({
       "/c": { description: null },

@@ -1,5 +1,3 @@
-"""GET /images/{id}/full: HEIC/HEIF come back as JPEG, AVIF and the rest as the file (RAS-161)."""
-
 import io
 
 import pytest

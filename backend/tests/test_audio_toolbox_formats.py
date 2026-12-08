@@ -1,6 +1,3 @@
-"""A channel or normalize fix changes only what was picked: the file keeps its codec, sample
-format, bit depth and sample rate. Real ffmpeg over generated noise, checked with ffprobe."""
-
 import json
 import subprocess
 from array import array
@@ -15,7 +12,6 @@ from tests.audio_samples import ffmpeg, needs_ffmpeg
 
 pytestmark = needs_ffmpeg
 
-# name -> (extension, sample rate, encoder arguments)
 SOURCES = {
     **{
         f"wav-{codec}": (".wav", 96000, ["-c:a", codec])
@@ -55,7 +51,6 @@ def db(fs_db, monkeypatch):
 
 
 def _catalogue(db, path: str) -> None:
-    """A row as a scan would leave it: the toolbox takes the bitrate from it."""
     probed = audio_scanner.probe_audio_metadata(path)
     with db() as session:
         lib = AudioLibrary(name=path, path=path.rsplit("/", 1)[0])
@@ -79,8 +74,6 @@ def _make(tmp_path, name: str) -> str:
     path = str(tmp_path / f"take{ext}")
     noise = [f"anoisesrc=d=4:r={rate}:a={level}:s={seed}" for level, seed in ((0.3, 1), (0.1, 2))]
     inputs = [arg for source in noise for arg in ("-f", "lavfi", "-i", source)]
-    # Quiet with one loud peak, so loudnorm cannot just turn it up and takes its dynamic mode,
-    # the one that resamples.
     shape = "amerge,volume=0.1,aeval='val(ch)+0.9*lt(abs(t-1),0.002)':c=same"
     ffmpeg(*inputs, "-filter_complex", shape, *codec, path)
     return path
@@ -129,7 +122,6 @@ def test_every_channel_op_keeps_24_bit(db, tmp_path, name, op):
     _fix(path, {"channel_op": op, "normalize": False})
 
     _assert_kept(path, before, 1 if op == "mono" else 2)
-    # More than 16 bits really are in the samples, not only in the header.
     assert any(sample & 0xFFFF for sample in _samples(path))
 
 
@@ -174,7 +166,6 @@ def _unchanged_after_refusal(path: str, fix: dict) -> str:
     ],
 )
 def test_audio_that_cannot_be_written_back_is_left_alone(tmp_path, monkeypatch, stream, named):
-    # ffmpeg cannot make these either, so the probe is faked over a real file.
     path = _make(tmp_path, "wmav2")
     probed = {"streams": [{"sample_rate": "44100", **stream}]}
     monkeypatch.setattr(audio_scanner, "probe_audio", lambda p: probed)

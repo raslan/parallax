@@ -97,7 +97,7 @@ def test_retry_creates_a_cpu_job_over_only_the_failed_files(client, seeded, monk
     db.close()
     assert s["force_cpu"] is True and s["retry_of"] == jid
     assert s["gpu_failed"] == [str(tmp / "b.mkv")]
-    assert queued["args"][1] == [str(tmp / "b.mkv")]  # only the failed file is re-run
+    assert queued["args"][1] == [str(tmp / "b.mkv")]
 
 
 def test_a_second_retry_of_the_same_job_is_a_409(client, seeded, monkeypatch):
@@ -157,7 +157,7 @@ def test_a_splice_job_retries_from_its_source_ids(client, seeded, monkeypatch):
     )
     r = client.post(f"/api/jobs/{jid}/retry-cpu")
     assert r.status_code == 200
-    assert queued["args"][1] == ids  # the ordered source ids, untouched
+    assert queued["args"][1] == ids
     db = Session()
     new = db.get(Job, r.json()["job_id"])
     s = json.loads(new.settings)
@@ -179,7 +179,6 @@ def test_corrupt_compress_settings_are_a_409_not_a_crash(client, seeded, monkeyp
         settings={"audio_mode": None, "gpu_failed": [str(tmp / "a.mkv")]},
     )
     assert client.post(f"/api/jobs/{jid}/retry-cpu").status_code == 409
-    # and no orphan job was left behind
     db = Session()
     assert db.query(Job).filter(Job.settings.like('%"retry_of"%')).count() == 0
     db.close()
@@ -216,7 +215,6 @@ def test_a_numeric_string_retry_of_still_blocks_a_second_retry(client, seeded, m
     original = _job(Session, settings={"gpu_failed": [str(tmp / "a.mkv")]})
     r = client.post(f"/api/jobs/{original}/retry-cpu")
     new_id = r.json()["job_id"]
-    # a settings blob that stored the id as a JSON string must still count as a duplicate
     db = Session()
     new = db.get(Job, new_id)
     s = json.loads(new.settings)

@@ -1,7 +1,3 @@
-"""Cover art and attachments survive Toolbox, Compress and Splice, run with real ffmpeg on
-generated media. "Survive" means the same bytes, stored the same way (an attached picture or a
-Matroska attachment, not an ordinary video track a later cut would empty)."""
-
 import json
 import subprocess
 
@@ -40,7 +36,6 @@ def _is_picture(stream):
 
 
 def _covers(path, tmp_path):
-    """Each cover as `(attached_pic, width, height, bytes)`."""
     found = []
     for s in _probe(path)["streams"]:
         if _is_picture(s):
@@ -73,10 +68,8 @@ def _jpeg(tmp_path, name, color):
 
 
 def _video(path, cover=None, seconds=10):
-    """320x240, a keyframe every 2 s, one audio track and one subtitle; with `cover`, a cover
-    picture, and in Matroska a font attachment too."""
     srt = path.parent / "s.srt"
-    at = 6 if seconds > 7 else 0  # inside what the trims keep, and inside a short clip
+    at = 6 if seconds > 7 else 0
     srt.write_text(f"1\n00:00:0{at},000 --> 00:00:0{at + 1},000\nhi\n")
     mkv = path.suffix == ".mkv"
     plain = path.with_name(f"plain-{path.name}")
@@ -150,7 +143,7 @@ def test_toolbox_keeps_cover_and_attachments(tmp_path, ext, fix):
 
     final, _notes = _fix(src, **settings)
 
-    assert _covers(final, tmp_path) == before  # not rotated, cropped or re-encoded
+    assert _covers(final, tmp_path) == before
     assert _fonts(final) == (["f.ttf"] if ext == "mkv" else [])
     out = _probe(final)
     assert [s["codec_type"] for s in out["streams"]].count("audio") == 1
@@ -174,10 +167,9 @@ def test_toolbox_cover_survives_one_fix_after_another(tmp_path):
 
 
 def test_toolbox_leaves_the_cover_out_of_mov_and_says_so(tmp_path):
-    # ffmpeg's MOV muxer takes an attached picture and writes nothing.
     mp4 = _video(tmp_path / "in.mp4", cover=_jpeg(tmp_path, "c.jpg", "red"))
     src = tmp_path / "in.mov"
-    mp4.rename(src)  # an MP4 named .mov still reads its cover
+    mp4.rename(src)
 
     final, notes = _fix(src, rotate_deg=90)
 
@@ -186,7 +178,6 @@ def test_toolbox_leaves_the_cover_out_of_mov_and_says_so(tmp_path):
 
 
 def test_toolbox_still_fixes_an_mp4_with_a_timecode_track(tmp_path):
-    # ffmpeg cannot copy a timecode data track into .mp4: mapping it would fail the whole fix.
     plain = _video(tmp_path / "plain.mp4")
     src = tmp_path / "in.mp4"
     _ffmpeg("-i", plain, "-map", "0", "-c", "copy", "-timecode", "00:00:00:00", src)
@@ -269,7 +260,6 @@ def test_hevc_tag_goes_on_the_picture_not_the_cover(tmp_path):
     assert _covers(merged, tmp_path) == before
     assert _picture(merged)["codec_tag_string"] == "hvc1"
 
-    # Then a Toolbox re-encode of that HEVC file.
     final, _notes = _fix(merged, rotate_deg=90)
 
     assert _covers(final, tmp_path) == before

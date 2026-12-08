@@ -7,7 +7,6 @@ import { CompressEstimatePanel } from "./CompressEstimatePanel";
 
 afterEach(cleanup);
 
-// Radix sliders measure themselves with ResizeObserver, which jsdom lacks.
 vi.stubGlobal(
   "ResizeObserver",
   class {

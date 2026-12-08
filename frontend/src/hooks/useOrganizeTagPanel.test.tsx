@@ -23,7 +23,6 @@ const file = (name: string): OrganizeFile => ({
   size: 1,
   mtime: 0,
 });
-// What a batch read carries: the fields only, no raw tags or streams.
 const capped = (title: string): OrganizeTagInfo => ({
   fields: { title },
   raw: {},
@@ -31,7 +30,6 @@ const capped = (title: string): OrganizeTagInfo => ({
   truncated: false,
 });
 
-/** One client per test: a client built inside the wrapper would be new on every render. */
 function wrapperFor() {
   const client = new QueryClient();
   return ({ children }: { children: ReactNode }) => (
@@ -39,7 +37,6 @@ function wrapperFor() {
   );
 }
 
-// Braces matter: a returned mock would be run by vitest as a teardown hook.
 beforeEach(() => {
   getOrganizeTags.mockReset();
 });
@@ -70,7 +67,6 @@ describe("useOrganizeTagPanel", () => {
 
   it("several files use the list's tags and read only the rest", async () => {
     const two = [file("a.mp3"), file("b.mp3")];
-    // Stable identities, like the page's memoised selection and tags.
     const listTags = { "/r/a.mp3": capped("listed") };
     getOrganizeTags.mockImplementation(async (paths: string[]) => ({
       tags: Object.fromEntries(paths.map((p) => [p, capped("read")])),
@@ -88,12 +84,10 @@ describe("useOrganizeTagPanel", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.infos["/r/a.mp3"]?.fields.title).toBe("listed");
     expect(result.current.infos["/r/b.mp3"]?.fields.title).toBe("read");
-    // The list already had a.mp3, so only b.mp3 was read.
     expect(getOrganizeTags.mock.calls.flatMap(([p]) => p)).toEqual(["/r/b.mp3"]);
   });
 
   it("forget re-reads a single file's full tags and a selected file the list did not have", async () => {
-    // After a write the cached full read is stale even if the file's size did not change.
     const only = [file("a.mp3")];
     let title = "T1";
     getOrganizeTags.mockImplementation(async () => ({

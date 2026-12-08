@@ -18,7 +18,6 @@ describe("zodResolver", () => {
   it("maps one zod issue per field to { type, message }", async () => {
     const r = await zodResolver(schema)({ path: "", count: 99 }, undefined, ctx);
     expect(r.values).toEqual({});
-    // first issue for `path` wins (min before startsWith)
     expect(r.errors.path).toMatchObject({ message: "required" });
     expect(r.errors.count).toMatchObject({ message: expect.stringContaining("32") });
   });

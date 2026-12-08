@@ -67,10 +67,8 @@ const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLElem
 const checked = (name: string) => box(name).getAttribute("aria-checked") === "true";
 
 describe("MatchesView", () => {
-  // Below `sm` the column header is gone, so a cell has to say which language it is.
   it("names the language in every cell for the stacked phone rows", () => {
     renderMatches([row(1), row(2)], { wanted: ["en", "ar"] });
-    // The column header, then one label per cell of the two videos.
     expect(screen.getAllByText("Arabic")).toHaveLength(3);
   });
 
@@ -97,10 +95,8 @@ describe("MatchesView", () => {
       unconfirmed: new Set(["tv:other"]),
       onPickTitle,
     });
-    // Only the confirmed title's row counts.
     fireEvent.click(screen.getByRole("button", { name: /Approve all clean rows \(1\)/ }));
     expect(p.onApproveAllClean).toHaveBeenCalledWith(new Set(["tv:other"]));
-    // The rail marks the title; opening it shows the note with a way back to Titles.
     expect(screen.getByText("identity not confirmed")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Other/ }));
     expect(screen.getByText(/Identity not confirmed/)).toBeTruthy();
@@ -288,7 +284,7 @@ describe("MatchesView", () => {
 
   it("shows no progress and no Cancel once the search has ended", () => {
     renderMatches([row(1)], {
-      progress: { done: 1, total: 3 }, // an ended search that never got to two rows
+      progress: { done: 1, total: 3 },
       checks: { done: 0, total: 5 },
     });
     expect(screen.queryByText("Searching the sources")).toBeNull();
@@ -423,7 +419,6 @@ describe("MatchesView after an automatic save", () => {
   });
 
   it("approving rows after Review goes through the normal download", () => {
-    // The page keeps the ticks: here the user has already ticked the left row.
     const p = renderMatches([savedRow(1), { ...leftRow(2, "length_short"), verdict: "use" }]);
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     expect(screen.getByRole("checkbox", { name: /Download S01E02 English/ })).toBeTruthy();

@@ -58,7 +58,6 @@ describe("Waveform", () => {
     expect(container.querySelector('[data-flat="true"]')).not.toBeNull();
     rerender(<Waveform peaks={[]} position={0} duration={60} onSeek={vi.fn()} />);
     expect(container.querySelector('[data-flat="true"]')).not.toBeNull();
-    // a failed computation answers a flat payload
     rerender(
       <Waveform
         peaks={new Array<number>(1024).fill(0)}
@@ -90,7 +89,6 @@ describe("Waveform", () => {
     it("an arrow past the end reports the boundary instead of seeking past it", () => {
       const onSeek = vi.fn();
       const onBoundary = vi.fn();
-      // 3 s before the end: past it after a 5 s step, but not yet parked at the engine's tail.
       render(
         <Waveform
           peaks={peaks}
@@ -125,7 +123,6 @@ describe("Waveform", () => {
     it("after the first press parks at the engine's tail, the next arrow is already at the end", () => {
       const onSeek = vi.fn();
       const onBoundary = vi.fn();
-      // `engine.seek` keeps SEEK_TAIL (1 s) short of the end, so a parked playhead sits there.
       render(
         <Waveform
           peaks={peaks}

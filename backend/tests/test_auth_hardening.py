@@ -1,6 +1,3 @@
-"""Fixes from the whole-branch review: sliding cookie, no blocking DB on the event loop,
-serialised logins, throttled account changes, clean stream shutdown, bounded password."""
-
 import asyncio
 import threading
 from datetime import timedelta
@@ -13,8 +10,6 @@ from app import auth
 from app.models.auth import AuthSession, User
 from app.services import auth as svc
 from app.services.common import now
-
-# ── 1. the browser cookie slides along with the server-side expiry ─────────────────────────
 
 
 def test_cookie_is_reissued_when_the_session_is_extended(client, engine):
@@ -43,9 +38,6 @@ def test_reissued_cookie_is_secure_behind_https_proxy(client, engine):
     s.close()
     r = client.get("/api/libraries", headers={"X-Forwarded-Proto": "https"})
     assert "secure" in r.headers["set-cookie"].lower()
-
-
-# ── 2. the session lookup never runs on the event loop ─────────────────────────────────────
 
 
 def test_session_lookup_runs_off_the_event_loop(monkeypatch):
@@ -79,11 +71,8 @@ def test_session_lookup_runs_off_the_event_loop(monkeypatch):
         "query_string": b"",
     }
     asyncio.run(auth.AuthMiddleware(app)(scope, receive, send))
-    assert len(seen) == 2  # on arrival, and once more mid-stream
+    assert len(seen) == 2
     assert all(t != loop_thread for t in seen)
-
-
-# ── 3 + 4. logins and account changes are serialised and share the throttle ───────────────
 
 
 @pytest.fixture
@@ -133,7 +122,7 @@ def test_account_changes_are_throttled_too(account):
         with pytest.raises(svc.WrongPassword):
             svc.update_account(db, sid, "not the passphrase", "bob", None)
     with pytest.raises(svc.Throttled):
-        svc.update_account(db, sid, "the right passphrase", "bob", None)  # even the right one
+        svc.update_account(db, sid, "the right passphrase", "bob", None)
     db.close()
 
 
@@ -146,9 +135,6 @@ def test_a_right_current_password_resets_the_throttle(account):
     svc.update_account(db, sid, "the right passphrase", "bob", None)
     assert svc.THROTTLE.failures == 0
     db.close()
-
-
-# ── 6. a revoked real streaming response ends without an error ─────────────────────────────
 
 
 def test_revoked_streaming_response_ends_quietly(monkeypatch):
@@ -174,7 +160,7 @@ def test_revoked_streaming_response_ends_quietly(monkeypatch):
         sent.append(m)
 
     async def receive():
-        await asyncio.sleep(3600)  # a client that stays connected
+        await asyncio.sleep(3600)
 
     monkeypatch.setattr(auth, "_resolve", fake_resolve)
     monkeypatch.setattr(auth, "_now", lambda: now_value[0])
@@ -185,12 +171,9 @@ def test_revoked_streaming_response_ends_quietly(monkeypatch):
         "headers": [(b"cookie", b"parallax_session=abc")],
         "query_string": b"",
     }
-    asyncio.run(auth.AuthMiddleware(app)(scope, receive, send))  # must not raise
+    asyncio.run(auth.AuthMiddleware(app)(scope, receive, send))
     bodies = [m for m in sent if m["type"] == "http.response.body" and m.get("body")]
     assert len(bodies) < 5
-
-
-# ── 10. a login password has an upper bound ───────────────────────────────────────────────
 
 
 def test_login_rejects_an_absurdly_long_password(anon_client):

@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { SharedAudioEditor, type SharedAudioSettings } from "./SharedAudioEditor";
 
-// Radix's slider measures itself with ResizeObserver, which jsdom does not have.
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
     observe() {}
@@ -21,7 +20,6 @@ const START: SharedAudioSettings = {
   audio_min_stretch: 10,
 };
 
-/** The editor with real state behind it, the way a page holds the criteria. */
 function Harness({ onChange }: { onChange: (patch: Partial<SharedAudioSettings>) => void }) {
   const [settings, setSettings] = useState(START);
   return (
@@ -66,7 +64,7 @@ describe("SharedAudioEditor", () => {
 
     fireEvent.change(seconds(), { target: { value: "4000" } });
     expect(onChange).toHaveBeenLastCalledWith({ audio_min_stretch: 3600 });
-    expect(seconds().value).toBe("4000"); // shown as typed until the field loses focus
+    expect(seconds().value).toBe("4000");
     fireEvent.blur(seconds());
     expect(seconds().value).toBe("3600");
   });

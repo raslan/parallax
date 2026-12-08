@@ -15,7 +15,6 @@ afterEach(() => {
   root.remove();
 });
 
-/** A <video> whose `paused` the test controls (jsdom has no playback). */
 function addVideo(paused: boolean) {
   const v = document.createElement("video");
   let isPaused = paused;

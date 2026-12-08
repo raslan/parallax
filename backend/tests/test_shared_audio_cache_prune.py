@@ -77,10 +77,10 @@ def test_the_database_wrapper_keeps_live_ids_and_never_raises(tmp_path, monkeypa
     from app.models.file import File
     from app.models.library import Library
 
-    cache = tmp_path / "cache"  # beside `fs_db`'s own files
+    cache = tmp_path / "cache"
     cache.mkdir()
     monkeypatch.setattr(shared_audio, "CACHE_DIR", str(cache))
-    with fs_db() as db:  # a private database: the ids below must be the only ones
+    with fs_db() as db:
         lib = Library(name="L", path=str(tmp_path))
         db.add(lib)
         db.commit()

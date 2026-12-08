@@ -1,6 +1,3 @@
-"""run_compress_job under a GPU encode failure: a mostly-successful job keeps COMPLETED and
-lists only the failed files; a job where everything failed is FAILED."""
-
 from sqlalchemy.orm import sessionmaker
 
 from app.models.file import File
@@ -31,8 +28,6 @@ def _seed(engine, tmp_path, n):
 
 
 def _run(engine, tmp_path, monkeypatch, paths, outcomes):
-    """`outcomes` maps a path to `(ok, err, gpu_failed)` — the runner works the files from
-    several threads, so an ordered iterator is not stable."""
     import app.services.compressor as c
 
     job_id, seeded_paths = paths

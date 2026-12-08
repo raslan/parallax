@@ -28,7 +28,6 @@ describe("SectionSheet", () => {
     expect(screen.getByRole("link", { name: /Content Review/ })).toBeDefined();
     expect(screen.getByRole("link", { name: /^Jobs$/ })).toBeDefined();
     expect(screen.getByRole("link", { name: /^Settings$/ })).toBeDefined();
-    // not the *other* section's pages
     expect(screen.queryByRole("link", { name: /^Files$/ })).toBeNull();
   });
 

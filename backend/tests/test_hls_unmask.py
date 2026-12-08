@@ -1,6 +1,3 @@
-"""hls_unmask: playlist rewriting, segment cleaning, and a real loopback round trip.
-The upstream site is a dict; nothing here touches the network."""
-
 import contextlib
 import threading
 
@@ -12,7 +9,7 @@ from app.services.hls_unmask import ROOT_PATH, Unmasker, UnmaskServer
 
 PACKET = bytes([0x47]) + bytes(187)
 CLEAN = PACKET * 20
-HEADER = b"\x89PNG\r\n\x1a\n" + bytes(62)  # 70 junk bytes
+HEADER = b"\x89PNG\r\n\x1a\n" + bytes(62)
 
 MEDIA = (
     "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXT-X-PLAYLIST-TYPE:VOD\n"
@@ -22,8 +19,6 @@ MEDIA = (
 
 
 class Upstream:
-    """A fake site: url -> bytes, recording every request's headers."""
-
     def __init__(self, files: dict[str, bytes]):
         self.files = files
         self.requests: list[tuple[str, dict[str, str]]] = []
@@ -37,7 +32,6 @@ class Upstream:
 
 @contextlib.contextmanager
 def running(url, upstream):
-    """A started loopback server for a test, stopped afterwards."""
     server = UnmaskServer(url, {}, upstream)
     local = server.start()
     try:
@@ -115,18 +109,17 @@ def test_master_playlist_variants_audio_and_keys_are_routed_through():
         }
     )
     top = unmasker.serve(ROOT_PATH)[0].decode()
-    assert 'URI="/pla' in top  # the audio rendition goes through the server
+    assert 'URI="/pla' in top
     variant_path = next(ln for ln in top.splitlines() if ln.startswith("/pla"))
     audio_path = top.split('URI="')[1].split('"')[0]
     rewritten = unmasker.serve(variant_path)[0].decode()
-    # fMP4 stays fMP4: segments end in .m4s, key and init are passed through
     assert ".m4s" in rewritten and ".ts" not in rewritten
     key_path = rewritten.split('URI="')[1].split('"')[0]
     init_path = rewritten.split('URI="')[2].split('"')[0]
     assert unmasker.serve(key_path)[0] == b"KEYBYTES"
     assert unmasker.serve(init_path)[0] == b"INIT"
     assert b"#EXTINF" in unmasker.serve(audio_path)[0]
-    assert up.requests  # everything above went through the fake upstream
+    assert up.requests
 
 
 def test_unknown_paths_are_not_served():
@@ -172,7 +165,6 @@ def test_server_round_trip_on_loopback():
         seg = requests.get(local.rsplit("/", 1)[0] + seg_line, timeout=5)
         assert seg.content == CLEAN
         assert seg.headers["Content-Type"] == "video/mp2t"
-        # an upstream failure is a 502, an unknown path a 404
         bad = requests.get(local.rsplit("/", 1)[0] + "/seg00002.ts", timeout=5)
         assert bad.status_code == 502
         assert requests.get(local.rsplit("/", 1)[0] + "/nope", timeout=5).status_code == 404
@@ -186,7 +178,7 @@ def test_server_stops_and_frees_its_port():
     server.stop()
     with pytest.raises(requests.ConnectionError):
         requests.get(local, timeout=2)
-    server.stop()  # stopping twice is harmless
+    server.stop()
 
 
 SEGMENT_URL = "https://cdn.example/a/one.image?sig=1"
@@ -218,7 +210,7 @@ def test_simultaneous_requests_for_one_slow_segment_share_one_upstream_fetch():
     first = threading.Thread(target=ask)
     first.start()
     assert started.wait(5)
-    second = threading.Thread(target=ask)  # the downloader timed out and asked again
+    second = threading.Thread(target=ask)
     second.start()
     release.set()
     first.join(5)
@@ -243,7 +235,7 @@ def test_a_failed_segment_fetch_is_not_remembered():
     path = seg_paths(unmasker.serve(ROOT_PATH)[0])[0]
     with pytest.raises(FetchError):
         unmasker.serve(path)
-    assert unmasker.serve(path)[0] == CLEAN  # the downloader's retry fetches again
+    assert unmasker.serve(path)[0] == CLEAN
     unmasker.stop()
 
 
@@ -275,7 +267,7 @@ def test_stopping_the_unmasker_ends_a_segment_fetch_in_progress():
     thread.join(5)
     assert not thread.is_alive()
     assert isinstance(outcome[0], FetchError)
-    with pytest.raises(FetchError, match="stopped"):  # and it takes no new work
+    with pytest.raises(FetchError, match="stopped"):
         unmasker.serve(path)
 
 
@@ -350,5 +342,5 @@ def test_an_iframe_playlist_is_routed_as_a_playlist_not_a_raw_file():
     body = unmasker.serve(ROOT_PATH)[0].decode()
     uri = body.split('URI="')[1].split('"')[0]
     assert uri.endswith(".m3u8")
-    rewritten = unmasker.serve(uri)[0].decode()  # served as a rewritten playlist
+    rewritten = unmasker.serve(uri)[0].decode()
     assert "image" not in rewritten

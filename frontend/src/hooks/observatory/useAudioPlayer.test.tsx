@@ -81,7 +81,7 @@ describe("useAudioPlayer", () => {
     act(() => {
       result.current.next();
     });
-    expect(prepare).not.toHaveBeenCalled(); // nothing follows the last one
+    expect(prepare).not.toHaveBeenCalled();
     prepare.mockRestore();
   });
 

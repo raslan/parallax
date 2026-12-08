@@ -11,7 +11,6 @@ function flat(groups: NameGroup[]): NameGroup[] {
 const textsOf = (names: string[], opts?: Parameters<typeof detectNameGroups>[1]) =>
   flat(detectNameGroups(names, opts)).map((g) => g.text);
 
-/** Small deterministic PRNG (mulberry32) so generated corpora are reproducible. */
 function prng(seed: number): () => number {
   let s = seed;
   return () => {
@@ -32,8 +31,6 @@ const pick = <T>(rnd: () => number, list: readonly T[]): T =>
   list[Math.floor(rnd() * list.length)]!;
 const pad = (n: number, w: number) => String(n).padStart(w, "0");
 
-// --- Realistic corpora -------------------------------------------------------
-
 const GROUPS = ["SubsPlease", "Erai-raws", "HorribleSubs", "YTS", "RARBG"];
 const ARTISTS = ["aespa", "NewJeans", "IVE", "Taylor Swift", "Daft Punk", "Radiohead"];
 const TITLES = [
@@ -49,7 +46,6 @@ const TITLES = [
 const QUALITY = ["1080p", "720p", "2160p"];
 const CODEC = ["x264", "x265", "HEVC"];
 
-/** `[Group] Artist - Title (2023) [1080p].mkv`-style release names. */
 function releases(n: number, seed: number): string[] {
   const rnd = prng(seed);
   return many(n, (i) => {
@@ -61,7 +57,6 @@ function releases(n: number, seed: number): string[] {
   });
 }
 
-/** Camera names: `IMG_2021_0412_153012.jpg`, `PXL_20230801_...`, `DSC01234.JPG`. */
 function cameraRoll(n: number, seed: number): string[] {
   const rnd = prng(seed);
   return many(n, (i) => {
@@ -94,7 +89,6 @@ const WORDS = [
 ];
 const FILLER = ["the", "of", "and", "with", "at", "in", "my", "our", "a", "to"];
 
-/** Plain English sentence-ish names: `my beach trip with the family 0042.mp4`. */
 function sentences(n: number, seed: number): string[] {
   const rnd = prng(seed);
   return many(n, (i) => {
@@ -108,7 +102,6 @@ function sentences(n: number, seed: number): string[] {
 const KO = ["에스파", "카리나", "윈터", "닝닝", "지젤", "뉴진스", "하니", "민지"];
 const KO_KIND = ["직캠", "무대", "브이로그", "인터뷰", "영상"];
 
-/** Mixed Korean + English names, both spaced and glued Hangul. */
 function koreanMixed(n: number, seed: number): string[] {
   const rnd = prng(seed);
   return many(n, (i) => {
@@ -120,7 +113,6 @@ function koreanMixed(n: number, seed: number): string[] {
   });
 }
 
-/** `something_edited.jpg` / `x - Copy.png` suffix-shaped names. */
 function sharedSuffix(n: number, seed: number): string[] {
   const rnd = prng(seed);
   return many(n, () => {
@@ -144,7 +136,6 @@ function realisticMix(n: number, seed: number): string[] {
   ];
 }
 
-/** Every emitted text must really match exactly `count` names via `name contains`. */
 function expectHonestCounts(names: string[], groups: NameGroup[]) {
   const lowered = names.map((n) => n.normalize("NFC").toLowerCase());
   for (const g of flat(groups)) {
@@ -154,10 +145,6 @@ function expectHonestCounts(names: string[], groups: NameGroup[]) {
   }
 }
 
-/**
- * True when `text` occurs in some name on word boundaries: a non-letter (or the
- * edge of the name) on both sides, or a camelCase step (`Horrible|Subs`).
- */
 function wordAligned(names: string[], text: string): boolean {
   const q = text.toLowerCase();
   const isL = (c: string | undefined) => c !== undefined && /\p{L}/u.test(c);
@@ -202,9 +189,7 @@ describe("detectNameGroups", () => {
     const child = parent!.children.find((c) => c.text.includes("카리나"));
     expect(child).toBeDefined();
     expect(child!.count).toBe(61);
-    // child is not also a root
     expect(groups.some((g) => g.text.includes("카리나"))).toBe(false);
-    // no syllable fragments with the same file set as 에스파
     const texts = flat(groups).map((g) => g.text);
     expect(texts).not.toContain("에스");
     expect(texts).not.toContain("스파");
@@ -237,7 +222,6 @@ describe("detectNameGroups", () => {
   it("scales the default minCount with folder size", () => {
     const rnd = prng(11);
     const noise = many(20000, () => `${hex(rnd, 16)}.mp4`);
-    // 60 of 20,000 is below the 0.5% default; 150 is above it.
     for (let i = 0; i < 60; i++) noise[i] = `rarebird ${hex(rnd, 8)}.mp4`;
     for (let i = 60; i < 210; i++) noise[i] = `commonfowl ${hex(rnd, 8)}.mp4`;
     const texts = textsOf(noise);
@@ -248,7 +232,6 @@ describe("detectNameGroups", () => {
 
   it("minLength counts code points, not UTF-16 units", () => {
     const names = many(5, (i) => `x${i}𝒜𝒜.mp4`);
-    // "𝒜𝒜" is 2 letters / code points (4 UTF-16 units)
     expect(textsOf(names, { minLength: 2 })).toContain("𝒜𝒜");
     expect(textsOf(names, { minLength: 3 })).not.toContain("𝒜𝒜");
   });
@@ -316,7 +299,6 @@ describe("detectNameGroups", () => {
     const names = releases(300, 9);
     const texts = textsOf(names);
     expect(texts).toEqual(expect.arrayContaining(["1080p", "720p", "x264", "HEVC"]));
-    // pure-digit counters are never chips; years are
     expect(texts.some((t) => /^\d+$/.test(t) && !/^(19|20)\d\d$/.test(t))).toBe(false);
     expect(texts.some((t) => /^(19|20)\d\d$/.test(t))).toBe(true);
     expectHonestCounts(names, detectNameGroups(names));
@@ -356,7 +338,7 @@ describe("detectNameGroups", () => {
   });
 
   it("maxGroups keeps the highest-count groups, deterministically", () => {
-    const families = ["qqqq", "wwww", "zzzz", "xxxx"]; // disjoint alphabets
+    const families = ["qqqq", "wwww", "zzzz", "xxxx"];
     const counts = [20, 18, 16, 14];
     const names = families.flatMap((f, k) => many(counts[k]!, (i) => `${f}_${i}.mp4`));
     const a = detectNameGroups(names, { maxGroups: 3 });
@@ -427,7 +409,6 @@ describe("detectNameGroups", () => {
     const groups = detectNameGroups(names);
     const ms = performance.now() - t0;
     expect(groups.length).toBeGreaterThan(0);
-    // the guard leaves headroom for the parallel full-suite run
     expect(ms).toBeLessThan(4000);
   });
 

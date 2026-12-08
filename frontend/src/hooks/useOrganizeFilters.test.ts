@@ -28,7 +28,6 @@ const files = [file("a"), file("b"), file("c")];
 const details = { details: {}, loaded: 3, total: 3 };
 const byName = { sortKey: "name" as const, sortDir: "asc" as const };
 
-/** The tags the server "has": a and b are tagged, c has none. */
 function serveTags() {
   getOrganizeTags.mockImplementation(async (paths: string[]) => ({
     tags: Object.fromEntries(
@@ -79,7 +78,7 @@ describe("useOrganizeFilters with tags", () => {
   });
 
   it("counts the tags still loading while a tag clause waits on them", async () => {
-    getOrganizeTags.mockImplementation(() => new Promise(() => {})); // never answers
+    getOrganizeTags.mockImplementation(() => new Promise(() => {}));
     const { result } = renderHook(() =>
       useOrganizeFilters(files, details, byName, { folderPath: "/r", wanted: false }),
     );

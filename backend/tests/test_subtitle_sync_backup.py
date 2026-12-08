@@ -87,7 +87,7 @@ def test_restore_original_refuses_foreign_and_missing_backup(movie, tmp_path):
 
     video, sub = movie
     with pytest.raises(SubtitleFileError):
-        ss.restore_original(video, sub)  # no backup yet
+        ss.restore_original(video, sub)
     with pytest.raises(SubtitleFileError):
         ss.restore_original(video, "/etc/passwd")
     with pytest.raises(SubtitleFileError):
@@ -154,5 +154,5 @@ def test_restore_original_route(client, movie, monkeypatch):
 def test_settings_no_longer_has_auto_sync(client):
     assert "subtitle_auto_sync" not in client.get("/api/settings").json()
     r = client.patch("/api/settings", json={"subtitle_auto_sync": True})
-    assert r.status_code == 200  # unknown fields are ignored by the model
+    assert r.status_code == 200
     assert "subtitle_auto_sync" not in r.json()

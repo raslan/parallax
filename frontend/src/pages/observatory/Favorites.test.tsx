@@ -44,7 +44,6 @@ const JAPAN = "Travel/Japan 2023";
 const TORII = `${JAPAN}/torii gate.jpg`;
 const TOAST = "Family/missing-birthday-toast.mp4";
 
-// The fixtures live in memory for the whole file: put back what a test changed.
 afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
@@ -191,7 +190,6 @@ describe("folder alias and cover", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("heading", { name: "Spring in Kyoto" })).toBeTruthy();
-    // The path in the URL and on every entry is the real one.
     expect(screen.getByTestId("loc").textContent).toContain("path=Travel%2FJapan+2023");
     const view = await observatoryApi.folder(JAPAN, {}, 1);
     expect(view.folder.relPath).toBe(JAPAN);

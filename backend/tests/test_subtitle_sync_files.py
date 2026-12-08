@@ -1,5 +1,3 @@
-"""`POST /subtitles/sync-files`: many videos, one sync job."""
-
 import json
 import os
 
@@ -68,13 +66,13 @@ def test_sync_files_rejects_non_video(client, tmp_path, queued):
     r = client.post("/api/subtitles/sync-files", json={"video_paths": []})
     assert r.status_code == 422
     r = client.post("/api/subtitles/sync-files", json={"video_paths": [a] * 1} | {"path": a})
-    assert r.status_code == 400  # `path` must be a folder
+    assert r.status_code == 400
     many = [make(tmp_path, f"V{i}", subs=()) for i in range(501)]
     r = client.post("/api/subtitles/sync-files", json={"video_paths": many})
     assert r.status_code == 400
     bare = make(tmp_path, "Bare", subs=())
     r = client.post("/api/subtitles/sync-files", json={"video_paths": [bare]})
-    assert r.status_code == 422  # nothing to sync at all
+    assert r.status_code == 422
     assert queued == []
 
 
@@ -117,7 +115,7 @@ def test_sync_files_cancel_and_isolated_failure(tmp_path, fs_db, monkeypatch):
     assert current == "2 synced, 1 failed"
     results = settings["results"]
     assert [r["status"] for r in results] == ["synced", "failed", "synced"]
-    assert results[0]["synced"] == 2  # every subtitle of the video, machine-made too
+    assert results[0]["synced"] == 2
     assert results[1]["error"] == "alass could not read the audio"
     assert settings["path"] == str(tmp_path)
     assert all(e == "alass" for _, e in seen)
@@ -208,7 +206,7 @@ def test_cancel_kills_a_running_sync_engine_and_raises(tmp_path, monkeypatch):
 
     job_id = 987003
     out = tmp_path / "out.srt"
-    cmd = [sys.executable, "-c", "import time; time.sleep(60)"]  # silent, like a stuck engine
+    cmd = [sys.executable, "-c", "import time; time.sleep(60)"]
     threading.Timer(0.3, request_cancel, args=(job_id,)).start()
     started = time.monotonic()
     try:

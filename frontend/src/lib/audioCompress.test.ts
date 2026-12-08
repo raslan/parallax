@@ -10,7 +10,7 @@ describe("estimateAudioSize", () => {
     expect(estimateAudioSize(0, 128)).toBe(0);
   });
   it("is bitrate*duration plus a small overhead", () => {
-    const est = estimateAudioSize(600, 128); // 9_600_000 pre-overhead
+    const est = estimateAudioSize(600, 128);
     expect(est).toBeGreaterThanOrEqual(9_600_000);
     expect(est).toBeLessThanOrEqual(9_600_000 * 1.05);
   });

@@ -58,7 +58,7 @@ describe("VirtualizedGrid scrollToKey", () => {
     const { rerender } = render(grid(el, "k150"));
     expect(el.scrollTo).toHaveBeenCalled();
     const calls = vi.mocked(el.scrollTo).mock.calls.length;
-    rerender(grid(el, "k150", items.slice())); // new array, same key: leave the user's scroll alone
+    rerender(grid(el, "k150", items.slice()));
     expect(vi.mocked(el.scrollTo).mock.calls.length).toBe(calls);
     rerender(grid(el, "k20"));
     expect(vi.mocked(el.scrollTo).mock.calls.length).toBeGreaterThan(calls);
@@ -67,7 +67,7 @@ describe("VirtualizedGrid scrollToKey", () => {
   it("does not scroll without a key, or for a key that is not in the list", () => {
     const el = scroller();
     const { rerender } = render(grid(el, null));
-    const baseline = vi.mocked(el.scrollTo).mock.calls.length; // the virtualizer's own start
+    const baseline = vi.mocked(el.scrollTo).mock.calls.length;
     rerender(grid(el, "nope"));
     expect(vi.mocked(el.scrollTo).mock.calls.length).toBe(baseline);
   });

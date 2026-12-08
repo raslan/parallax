@@ -5,7 +5,6 @@ import { RenameDialog } from "@/components/organize/RenameDialog";
 
 afterEach(cleanup);
 
-// Radix's Checkbox measures itself; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}

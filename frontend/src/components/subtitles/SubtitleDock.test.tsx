@@ -29,7 +29,6 @@ const button = (name: RegExp) => screen.getByRole("button", { name }) as HTMLBut
 
 describe("SubtitleDock", () => {
   it("enables every action for a title that already has real subtitles", () => {
-    // What a file already has never enters the rules: only what is installed does.
     const h = renderDock(blockedReasons({ speechModelReady: true, packsInstalled: 2 }));
     for (const name of [/Find subtitles/, /Translate/, /Generate/, /Sync/]) {
       expect(button(name).disabled).toBe(false);
@@ -39,7 +38,6 @@ describe("SubtitleDock", () => {
     expect(screen.queryByText(GENERATE_REASON)).toBeNull();
   });
 
-  // A line of its own would make the dock taller for two words (jsdom is not a desktop).
   it("puts the video count after the actions on a phone", () => {
     renderDock(blockedReasons({ speechModelReady: true, packsInstalled: 2 }));
     expect(
@@ -49,7 +47,6 @@ describe("SubtitleDock", () => {
   });
 
   it("hides button labels below sm but keeps every action named", () => {
-    // Class-level check for the phone layout; not verified in a browser.
     renderDock(blockedReasons({ speechModelReady: true, packsInstalled: 2 }));
     for (const name of [/Find subtitles/, /Translate/, /Generate/, /Sync/]) {
       const label = button(name).querySelector("span");

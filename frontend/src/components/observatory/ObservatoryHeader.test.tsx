@@ -69,7 +69,7 @@ describe("ObservatoryHeader Rescan", () => {
   });
 
   it("is there on a library that was never scanned, and on the settings page", async () => {
-    oneLibrary(); // lastScanAt and lastScanStatus are null
+    oneLibrary();
     renderHeader("/observatory/settings");
     expect(await screen.findByRole("button", { name: "Rescan" })).toBeTruthy();
   });

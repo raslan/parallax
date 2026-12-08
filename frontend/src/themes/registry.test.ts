@@ -3,7 +3,6 @@ import { THEME_GROUPS, THEME_META, THEMES } from "./registry";
 
 import { REQUIRED_VARS, SAFE_THEME_ID as SAFE_ID } from "./importer";
 
-// Raw source of every stylesheet in this folder, keyed by "<name>.css".
 const sources = Object.fromEntries(
   Object.entries(
     import.meta.glob<string>("./*.css", { query: "?raw", import: "default", eager: true }),

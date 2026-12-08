@@ -79,11 +79,10 @@ def test_hidden_component_anywhere_is_400(root):
         os.path.join(root, ".git"),
         os.path.join(root, ".git", "objects"),
         os.path.join(root, ".git", "objects", "x.jpg"),
-        os.path.join(root, "gitlink", "objects"),  # reaches a hidden dir via a symlink
+        os.path.join(root, "gitlink", "objects"),
     ):
         with pytest.raises(InvalidPath):
             resolve_inside(root, p)
-    # `..` through a hidden name that normalises away is fine
     assert resolve_inside(root, os.path.join(root, ".git", "..", "sub")).endswith("/sub")
 
 

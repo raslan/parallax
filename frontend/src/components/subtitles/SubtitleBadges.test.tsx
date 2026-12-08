@@ -17,7 +17,6 @@ describe("SubtitleBadges", () => {
         <SubtitleBadges file={file} wanted={["en"]} length={length} />
       </TooltipProvider>,
     );
-    // One word so a 240 px card never clips it to "looks".
     expect(screen.getByLabelText("Looks short for this video").textContent).toBe("short");
   });
 });

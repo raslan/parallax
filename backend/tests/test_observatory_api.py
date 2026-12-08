@@ -1,6 +1,3 @@
-"""Observatory catalogue and user-data routes. A private observatory database and tmp media
-trees only; the scan queue is faked, so nothing here touches the real data directory."""
-
 import shutil
 import threading
 import time
@@ -31,7 +28,6 @@ NEVER = lambda: False  # noqa: E731
 
 @pytest.fixture
 def obs(client, obs_db, monkeypatch):
-    """The signed-in client wired to the private observatory db; scans are queued into a list."""
     Session = sessionmaker(bind=obs_db.get_bind())
 
     def override():
@@ -47,7 +43,7 @@ def obs(client, obs_db, monkeypatch):
     loop_threads = []
 
     async def fake_enqueue(job_id, fn, *args):
-        loop_threads.append(threading.get_ident())  # the enqueue runs on the event loop
+        loop_threads.append(threading.get_ident())
         queued.append((job_id, fn, args))
 
     client.loop_threads = loop_threads
@@ -87,7 +83,6 @@ def _finish_jobs(client):
 
 
 def _ensure_root(obs_db, path="/seed-root"):
-    """The first root (id 1 in a fresh database) when none exists yet."""
     if obs_db.query(ObsRoot).count() == 0:
         roots.add_root(obs_db, path)
 
@@ -117,9 +112,6 @@ def _seed(obs_db, *rows):
 
 def _names(entries):
     return [e["name"] for e in entries]
-
-
-# --- root ---------------------------------------------------------------------------------
 
 
 def test_root_starts_empty(obs):
@@ -174,7 +166,7 @@ def test_a_new_root_needs_confirm_when_user_data_exists(obs, tmp_path):
     assert r.json()["root"] == str(b.resolve()) and r.json()["jobId"]
     obs.db.expire_all()
     assert obs.db.query(ObsEntry).count() == 0
-    assert obs.db.query(ObsFavorite).count() == 1  # yours: kept
+    assert obs.db.query(ObsFavorite).count() == 1
     assert len(obs.queued) == 2
 
 
@@ -219,9 +211,6 @@ def test_root_reports_the_last_scan(obs, tmp_path):
     }
 
 
-# --- scan ---------------------------------------------------------------------------------
-
-
 def test_scan_without_a_root_is_a_400(obs):
     r = obs.post("/api/observatory/scan")
     assert r.status_code == 400 and r.json()["detail"] == "No folder chosen yet"
@@ -260,9 +249,6 @@ def test_scan_routes_keep_blocking_work_off_the_event_loop(obs, tmp_path, monkey
     assert not set(seen) & set(obs.loop_threads)
 
 
-# --- folder view --------------------------------------------------------------------------
-
-
 def _tree(obs):
     _seed(
         obs.db,
@@ -285,9 +271,9 @@ def test_root_view_lists_folders_and_entries(obs):
         "relPath": "",
         "name": "Library",
         "alias": None,
-        "cover": "trips/b.jpg",  # automatic: the newest photo or video anywhere inside the root
+        "cover": "trips/b.jpg",
         "coverPicked": False,
-        "color": None,  # nothing on disk here to take a colour from
+        "color": None,
         "counts": {"video": 0, "image": 1, "audio": 0, "folders": 2},
         "inside": {"video": 1, "image": 7, "audio": 1},
     }
@@ -327,16 +313,13 @@ def test_the_automatic_cover_is_the_newest_listed_photo_or_video_inside(obs):
         _row("g/sub/deep.jpg", mtime=500.0),
     )
     v = obs.get("/api/observatory/folder", params={"path": "f"}).json()
-    # Capture time (takenAt ?? mtime) beats a newer mtime; a missing file, a paired Live clip,
-    # an audio file and a nested file are never picked straight into the folder's own list.
     assert v["folder"]["cover"] == "f/taken.jpg" and v["folder"]["coverPicked"] is False
     assert v["subfolders"][0]["cover"] == "f/sub/deep.jpg"
-    # A folder whose own files are only subfolders still shows the newest file inside it.
     nested = obs.get("/api/observatory/folder", params={"path": "g"}).json()
     assert nested["folder"]["cover"] == "g/sub/deep.jpg"
     picked = obs.put("/api/observatory/covers", json={"folder": "f", "path": "f/old.jpg"}).json()
-    assert picked["cover"] == "f/old.jpg" and picked["coverPicked"] is True  # the pick wins
-    assert "latest" not in picked  # there is one `cover`, not a second guess for the card
+    assert picked["cover"] == "f/old.jpg" and picked["coverPicked"] is True
+    assert "latest" not in picked
 
 
 def test_there_is_no_cover_without_a_photo_or_video(obs):
@@ -366,7 +349,6 @@ def test_folder_sort_keys(obs):
     ]
     by_size = obs.get("/api/observatory/folder", params={**q, "sort": "size"}).json()
     assert _names(by_size["entries"]) == ["b.jpg", "c.mp3", "a.mp4", "gone.jpg"]
-    # date = takenAt ?? mtime, newest first: b.jpg (taken 500), a (400), c (200), gone (0)
     by_date = obs.get("/api/observatory/folder", params={**q, "sort": "date"}).json()
     assert _names(by_date["entries"]) == ["b.jpg", "a.mp4", "c.mp3", "gone.jpg"]
 
@@ -382,7 +364,7 @@ def _media_folder(obs):
         obs.db,
         _row("m/a.mp3", "audio", size=8000, mtime=1, duration=10.0, added_at=300.0),
         _row("m/b.flac", "audio", size=8000, mtime=2, duration=20.0, added_at=100.0),
-        _row("m/c.jpg", "image", size=1, mtime=150.0),  # never probed for length, no added time
+        _row("m/c.jpg", "image", size=1, mtime=150.0),
         _row("m/d.mp4", "video", size=40000, mtime=4, duration=10.0, added_at=200.0),
     )
 
@@ -390,12 +372,8 @@ def _media_folder(obs):
 def test_folder_sort_by_extension_duration_bitrate_and_added(obs):
     _media_folder(obs)
     assert _sorted_names(obs, sort="extension") == ["b.flac", "c.jpg", "a.mp3", "d.mp4"]
-    # Longest first by default; a tie falls back to the natural name; no length sorts last.
     assert _sorted_names(obs, sort="duration") == ["b.flac", "a.mp3", "d.mp4", "c.jpg"]
-    # Bitrate is size over length (bits per second): d 32000, a 6400, b 3200, none last.
     assert _sorted_names(obs, sort="bitrate") == ["d.mp4", "a.mp3", "b.flac", "c.jpg"]
-    # Added is when the scan first saw the file (newest first); an old row falls back to its
-    # modified time: c.jpg (150) sits between d (200) and b (100).
     assert _sorted_names(obs, sort="added") == ["a.mp3", "d.mp4", "c.jpg", "b.flac"]
 
 
@@ -410,7 +388,6 @@ def test_folder_sort_direction_flips_and_keeps_missing_values_last(obs):
         "c.jpg",
         "b.flac",
     ]
-    # A file with no length or bitrate stays last whichever way the sort runs.
     assert _sorted_names(obs, sort="duration", dir="asc") == ["a.mp3", "d.mp4", "b.flac", "c.jpg"]
     assert _sorted_names(obs, sort="bitrate", dir="asc") == ["b.flac", "a.mp3", "d.mp4", "c.jpg"]
 
@@ -431,7 +408,6 @@ def test_subfolders_are_always_a_to_z(obs):
 
     expected = ["a", "a2", "a10", "b", "C"]
     assert folders() == expected
-    # No sort key or direction reorders folders; those apply to files only.
     for sort in ("name", "extension", "size", "duration", "bitrate", "date", "added", "modified"):
         for d in ("asc", "desc"):
             assert folders(sort=sort, dir=d) == expected
@@ -448,7 +424,7 @@ def test_a_folder_reports_what_is_inside_at_any_depth(obs):
     v = obs.get("/api/observatory/folder", params={"path": "m"}).json()
     by = {f["name"]: f for f in v["subfolders"]}
     assert by["a"]["inside"] == {"video": 1, "image": 2, "audio": 0}
-    assert by["a"]["counts"]["image"] == 1  # direct children only
+    assert by["a"]["counts"]["image"] == 1
     assert by["b"]["inside"] == {"video": 0, "image": 0, "audio": 1}
     assert v["folder"]["inside"] == {"video": 1, "image": 2, "audio": 1}
 
@@ -465,7 +441,7 @@ def test_folder_kind_filter_and_missing_flag(obs):
     v = obs.get("/api/observatory/folder", params={"path": "trips", "kind": "image"}).json()
     assert _names(v["entries"]) == ["b.jpg", "gone.jpg"]
     assert [e["missing"] for e in v["entries"]] == [False, True]
-    assert v["folder"]["counts"]["video"] == 1  # counts ignore the filter
+    assert v["folder"]["counts"]["video"] == 1
 
 
 def test_names_sort_naturally(obs):
@@ -475,7 +451,6 @@ def test_names_sort_naturally(obs):
 
 
 def test_folder_sort_is_case_sensitive_free_of_prefix_mixups(obs):
-    # "Trips" and "trips" are different folders; a prefix lookup must not mix them.
     _seed(obs.db, "trips/a.jpg", "Trips/b.jpg", "trips2/c.jpg")
     v = obs.get("/api/observatory/folder", params={"path": "trips"}).json()
     assert v["subfolders"] == [] and _names(v["entries"]) == ["a.jpg"]
@@ -549,8 +524,6 @@ def test_a_big_folder_is_fast_and_ordered(obs):
     _seed(obs.db, *rows)
     obs.db.add_all([ObsFavorite(root_id=1, rel_path=f"big/img{i}.jpg") for i in range(0, 7000, 7)])
     obs.db.commit()
-    # CPU time of this process (the route runs on one of its threads): the work the request
-    # takes, not the wait for a core while other test workers hold them all.
     start = time.process_time()
     r = obs.get("/api/observatory/folder", params={"path": "big"})
     elapsed = time.process_time() - start
@@ -561,9 +534,6 @@ def test_a_big_folder_is_fast_and_ordered(obs):
     assert entries[7]["favorite"] is True and entries[8]["favorite"] is False
     by_size = obs.get("/api/observatory/folder", params={"path": "big", "sort": "size"}).json()
     assert by_size["entries"][0]["name"] == "img6999.jpg"
-
-
-# --- all files ----------------------------------------------------------------------------
 
 
 def test_all_lists_every_photo_and_video_of_the_library(obs):
@@ -578,7 +548,6 @@ def test_all_lists_every_photo_and_video_of_the_library(obs):
     r = obs.get("/api/observatory/all", params={"sort": "modified"})
     assert r.status_code == 200
     got = r.json()
-    # Audio and a paired Live Photo clip never appear; missing files do (dimmed by the UI).
     assert [e["relPath"] for e in got] == [
         "a/b/gone.jpg",
         "a/b/y.mp4",
@@ -609,7 +578,7 @@ def test_all_lists_every_photo_and_video_of_the_library(obs):
 
 
 def test_all_kind_filter_and_alias_folder_name(obs):
-    _tree(obs)  # the folder-view fixture: has a folder that can be given a display name
+    _tree(obs)
     aliased = obs.put(
         "/api/observatory/aliases", json={"folder": "trips", "name": "Journeys"}
     ).json()
@@ -618,7 +587,7 @@ def test_all_kind_filter_and_alias_folder_name(obs):
     assert {e["kind"] for e in only_videos} == {"video"}
     label = {e["relPath"]: e["folderName"] for e in obs.get("/api/observatory/all").json()}
     assert any(name == "Journeys" for rel, name in label.items() if rel.startswith("trips/"))
-    assert label.get("top.jpg") == "Library"  # a file at the top of the library
+    assert label.get("top.jpg") == "Library"
 
 
 def test_all_is_scoped_to_its_library(obs, tmp_path):
@@ -632,13 +601,12 @@ def test_all_is_scoped_to_its_library(obs, tmp_path):
     r1 = obs.get("/api/observatory/all", params={"root": 1}).json()
     r2 = obs.get("/api/observatory/all", params={"root": 2}).json()
     assert [e["relPath"] for e in r1] == ["x.jpg"]
-    assert [e["relPath"] for e in r2] == ["y.jpg"]  # never the other library's file
+    assert [e["relPath"] for e in r2] == ["y.jpg"]
     assert obs.get("/api/observatory/all", params={"root": 99999}).status_code == 404
 
 
 def test_all_keeps_the_top_folder_label_library(obs):
     _seed(obs.db, _row("top.jpg"))
-    # A root alias is stored, but the top folder always shows as "Library" (as `/folder` does).
     stored = obs.put("/api/observatory/aliases", json={"folder": "", "name": "Mine"})
     assert stored.status_code == 200
     entry = obs.get("/api/observatory/all").json()[0]
@@ -651,15 +619,12 @@ def test_all_with_no_library_is_an_empty_list(obs):
     assert obs.get("/api/observatory/all").json() == []
 
 
-# --- search -------------------------------------------------------------------------------
-
-
 def test_search_groups_and_ranks(obs):
     _seed(
         obs.db,
-        _row("a/xbeach.jpg"),  # substring
-        _row("a/the beach.jpg"),  # word start
-        _row("a/Beach day.jpg"),  # prefix (case-insensitive)
+        _row("a/xbeach.jpg"),
+        _row("a/the beach.jpg"),
+        _row("a/Beach day.jpg"),
         _row("b/beach.mp4", kind="video"),
         _row("b/beach.mp3", kind="audio"),
         _row("b/other.jpg"),
@@ -671,7 +636,6 @@ def test_search_groups_and_ranks(obs):
     assert set(r) == {"folders", "video", "image", "audio"}
     assert _names(r["image"]) == ["Beach day.jpg", "the beach.jpg", "xbeach.jpg"]
     assert _names(r["video"]) == ["beach.mp4"] and _names(r["audio"]) == ["beach.mp3"]
-    # folders match by name or alias: prefix (beachfront) before word start (Sandy beach)
     assert [f["relPath"] for f in r["folders"]] == ["beachfront", "b"]
     assert r["folders"][1]["alias"] == "Sandy beach"
 
@@ -721,7 +685,7 @@ def test_search_ignores_case_and_accents(obs):
     assert found("ПРИВЕТ")[0] == ["Привет мир.jpg"] and found("привет")[0] == ["Привет мир.jpg"]
     assert found("москва")[1] == ["Москва"] and found("МОСКВА")[1] == ["Москва"]
     assert found("uni")[1] == ["Ünï"]
-    assert found("evasion")[1] == ["b"]  # by alias
+    assert found("evasion")[1] == ["b"]
 
 
 def test_search_ranks_on_the_folded_key(obs):
@@ -764,9 +728,6 @@ def test_search_carries_favorite_and_missing(obs):
     obs.db.commit()
     e = obs.get("/api/observatory/search", params={"q": "gone"}).json()["image"][0]
     assert e["missing"] is True and e["favorite"] is True
-
-
-# --- favorites ----------------------------------------------------------------------------
 
 
 def test_favorite_round_trip(obs):
@@ -826,7 +787,7 @@ def test_favorite_folders_come_in_one_request(obs):
     by = {f["relPath"]: f for f in r.json()}
     assert set(by) == {"", "trips", "vanished/dir"}
     assert by["trips"]["alias"] == "Holidays" and by["trips"]["counts"]["image"] == 2
-    assert by["trips"]["cover"] == "trips/b.jpg"  # its newest file, for the card thumbnail
+    assert by["trips"]["cover"] == "trips/b.jpg"
     assert by["vanished/dir"]["name"] == "dir" and by["vanished/dir"]["counts"]["image"] == 0
 
 
@@ -848,14 +809,14 @@ def test_favorite_folders_use_a_constant_number_of_queries(obs):
     finally:
         event.remove(engine, "before_cursor_execute", tick)
     assert len(r.json()) == 50
-    assert len(count) <= 8  # constant: the auto covers and their colours are two more queries
+    assert len(count) <= 8
 
 
 def test_stars_names_and_covers_of_a_gone_folder_go_on_a_rescan(obs, tmp_path):
     root = tmp_path / "media"
     (root / "sub").mkdir(parents=True)
     Image.new("RGB", (8, 8)).save(root / "sub" / "p.jpg")
-    Image.new("RGB", (8, 8)).save(root / "keep.jpg")  # an empty scan would count as unavailable
+    Image.new("RGB", (8, 8)).save(root / "keep.jpg")
     rid = roots.add_root(obs.db, str(root)).id
     sc.scan_root(rid, obs.db, NEVER)
     obs.put("/api/observatory/favorites", json={"path": "sub/p.jpg", "on": True})
@@ -864,15 +825,12 @@ def test_stars_names_and_covers_of_a_gone_folder_go_on_a_rescan(obs, tmp_path):
 
     sc.scan_root(rid, obs.db, NEVER)
     shutil.rmtree(root / "sub")
-    sc.scan_root(rid, obs.db, NEVER)  # the folder is gone; its star, name and cover go too
+    sc.scan_root(rid, obs.db, NEVER)
 
     assert obs.get("/api/observatory/favorites").json() == []
     assert obs.get("/api/observatory/folder", params={"path": "sub"}).status_code == 404
     assert obs.db.query(ObsFolderAlias).count() == 0
     assert obs.db.query(ObsFolderCover).count() == 0
-
-
-# --- aliases ------------------------------------------------------------------------------
 
 
 def test_alias_set_and_clear(obs):
@@ -903,9 +861,6 @@ def test_alias_validation(obs):
     )
 
 
-# --- covers -------------------------------------------------------------------------------
-
-
 def test_cover_set_and_clear(obs):
     _tree(obs)
     r = obs.put("/api/observatory/covers", json={"folder": "trips", "path": "trips/paris/p1.jpg"})
@@ -914,19 +869,19 @@ def test_cover_set_and_clear(obs):
     video = obs.put("/api/observatory/covers", json={"folder": "trips", "path": "trips/a.mp4"})
     assert video.json()["cover"] == "trips/a.mp4"
     cleared = obs.put("/api/observatory/covers", json={"folder": "trips", "path": None})
-    assert cleared.json()["cover"] == "trips/b.jpg"  # back to automatic: the first photo
+    assert cleared.json()["cover"] == "trips/b.jpg"
     assert obs.db.query(ObsFolderCover).count() == 0
 
 
 @pytest.mark.parametrize(
     ("folder", "path", "status"),
     [
-        ("trips", "trips/c.mp3", 400),  # audio cannot be a cover
-        ("trips", "trips/gone.jpg", 400),  # missing
-        ("trips", "top.jpg", 400),  # outside the folder
-        ("trips", "tripsy/x.jpg", 400),  # sibling prefix
-        ("trips", "trips/nope.jpg", 404),  # not in the catalogue
-        ("nope", "top.jpg", 404),  # unknown folder
+        ("trips", "trips/c.mp3", 400),
+        ("trips", "trips/gone.jpg", 400),
+        ("trips", "top.jpg", 400),
+        ("trips", "tripsy/x.jpg", 400),
+        ("trips", "trips/nope.jpg", 404),
+        ("nope", "top.jpg", 404),
         ("trips", "../x", 400),
     ],
 )
@@ -946,12 +901,8 @@ def test_clearing_a_cover_keeps_the_alias(obs):
     assert r.json()["alias"] == "Holidays"
 
 
-# --- several roots ------------------------------------------------------------------------
-
-
 @pytest.fixture
 def two(obs, tmp_path):
-    """Two real folders added as roots 1 and 2, with the same relative path in both."""
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir()
     b.mkdir()
@@ -1017,7 +968,6 @@ def test_adding_a_root_scans_it_and_reports_the_job(obs, tmp_path):
         2,
         str(b.resolve()),
     )
-    # the singular /root still describes the first folder only
     assert obs.get("/api/observatory/root").json()["root"] == str(a.resolve())
     assert obs.get("/api/observatory/root").json()["scanActive"] is False
 
@@ -1090,13 +1040,12 @@ def test_two_roots_keep_their_catalogues_favorites_names_and_covers_apart(two):
     assert [e["relPath"] for e in fav] == ["2023/Japan/x.jpg"]
     assert two.get("/api/observatory/favorites", params={"root": 2}).json() == []
     assert two.get("/api/observatory/favorites/folders", params={"root": 2}).json() == []
-    assert len(two.get("/api/observatory/favorites/folders").json()) == 1  # default root = 1
+    assert len(two.get("/api/observatory/favorites/folders").json()) == 1
     hit = two.get("/api/observatory/search", params={"q": "only", "root": 2}).json()
     assert hit["image"] == []
     assert _names(two.get("/api/observatory/search", params={"q": "only"}).json()["image"]) == [
         "only_a.jpg"
     ]
-    # Starring in root 2 does not need or touch root 1's star.
     two.put("/api/observatory/favorites", json={**star, "root": 2})
     two.put("/api/observatory/favorites", json={**star, "on": False, "root": 1})
     assert two.get("/api/observatory/favorites", params={"root": 1}).json() == []
@@ -1128,7 +1077,7 @@ def test_scan_guard_is_per_root(two, tmp_path):
     assert two.post("/api/observatory/scan", params={"root": 1}).status_code == 200
     again = two.post("/api/observatory/scan", params={"root": 1})
     assert again.status_code == 409 and again.json()["code"] == "scan_active"
-    default = two.post("/api/observatory/scan")  # no root = the first, which is scanning
+    default = two.post("/api/observatory/scan")
     assert default.status_code == 409
     other = two.post("/api/observatory/scan", params={"root": 2})
     assert other.status_code == 200
@@ -1157,9 +1106,9 @@ def test_put_root_replaces_only_the_first_root(two, tmp_path):
     r = two.put("/api/observatory/root", json={"path": str(c), "confirm": True})
     assert r.status_code == 200 and r.json()["jobId"]
     two.db.expire_all()
-    assert {e.root_id for e in two.db.query(ObsEntry)} == {2}  # root 1's index was reset
-    assert two.db.query(ObsEntry).count() == 1  # root 2's own row is intact
-    assert two.db.query(ObsFavorite).count() == 2  # yours: all kept
+    assert {e.root_id for e in two.db.query(ObsEntry)} == {2}
+    assert two.db.query(ObsEntry).count() == 1
+    assert two.db.query(ObsFavorite).count() == 2
     assert two.get("/api/observatory/root").json()["root"] == str(c.resolve())
     assert two.get("/api/observatory/roots").json()[1]["path"] == str(two.paths[1].resolve())
 
@@ -1178,7 +1127,7 @@ def test_writes_with_no_root_are_refused_and_store_nothing(obs):
 def test_an_overlap_is_answered_before_a_confirmation(two):
     a, b = two.paths
     two.put("/api/observatory/favorites", json={"path": "only_a.jpg", "on": True, "root": 1})
-    r = two.put("/api/observatory/root", json={"path": str(b / "..")})  # no confirm, overlaps b
+    r = two.put("/api/observatory/root", json={"path": str(b / "..")})
     assert r.status_code == 409 and r.json()["code"] == "root_overlaps"
 
 
@@ -1186,11 +1135,8 @@ def test_put_root_confirm_looks_only_at_the_first_roots_user_data(two, tmp_path)
     c = tmp_path / "c"
     c.mkdir()
     two.put("/api/observatory/favorites", json={"path": "2023/Japan/x.jpg", "on": True, "root": 2})
-    r = two.put("/api/observatory/root", json={"path": str(c)})  # root 1 has none of yours
+    r = two.put("/api/observatory/root", json={"path": str(c)})
     assert r.status_code == 200
-
-
-# --- init -------------------------------------------------------------------------------
 
 
 def test_every_route_needs_signing_in(anon_client):
@@ -1213,12 +1159,8 @@ def test_every_route_needs_signing_in(anon_client):
         assert anon_client.request(method, path).status_code == 401
 
 
-# --- library lifecycle -------------------------------------------------------------------
-
-
 @pytest.fixture
 def libs(obs, tmp_path, monkeypatch):
-    """Two libraries added through the API (scans queued, not run) plus a cache probe."""
     from app.services import observatory_files as of
 
     monkeypatch.setattr(of, "THUMB_DIR", str(tmp_path / "thumbs"))
@@ -1379,16 +1321,13 @@ def _running_scan(root_id):
 
 def test_a_library_still_winding_down_cannot_be_revived(libs):
     libs.delete("/api/observatory/roots/1?keep=true")
-    _running_scan(1)  # the old scan has not stopped yet
+    _running_scan(1)
     r = libs.post("/api/observatory/roots/1/restore")
     assert r.status_code == 409 and "still being removed" in r.json()["detail"]
     r = libs.post("/api/observatory/roots", json={"path": str(libs.folders[0])})
     assert r.status_code == 409 and r.json()["code"] == "library_removing"
     assert [x["id"] for x in libs.get("/api/observatory/roots").json()] == [2]
     assert len(libs.get("/api/observatory/roots?removed=true").json()) == 1
-
-
-# --- audio start, file count, clear caches -----------------------------------------------
 
 
 def test_roots_count_listed_files_per_library_in_one_query(two):
@@ -1412,8 +1351,7 @@ def test_roots_count_listed_files_per_library_in_one_query(two):
         roots_ = two.get("/api/observatory/roots").json()
     finally:
         event.remove(engine, "before_cursor_execute", tick)
-    assert [r["fileCount"] for r in roots_] == [2, 3]  # no missing file, no Live clip
-    # One grouped count each for files, favorites and names, however many libraries there are.
+    assert [r["fileCount"] for r in roots_] == [2, 3]
     assert sum("count(" in s.lower() for s in statements) == 3
 
 
@@ -1443,7 +1381,6 @@ def test_roots_report_the_favorites_and_names_a_removal_could_keep(two):
         event.remove(engine, "before_cursor_execute", tick)
     assert [(r["favorites"], r["names"]) for r in roots_] == [(2, 0), (1, 2)]
     assert sum("count(" in s.lower() for s in statements) == 3
-    # The same meaning as the removed list's counts.
     two.delete("/api/observatory/roots/2?keep=true")
     kept = two.get("/api/observatory/roots?removed=true").json()
     assert [(k["favorites"], k["names"]) for k in kept] == [(1, 2)]
@@ -1471,7 +1408,6 @@ def test_audio_start_refuses_an_unknown_folder(two):
     assert r.status_code == 400
     assert r.json()["detail"] == "That folder is not in this library"
     assert two.patch("/api/observatory/roots/1", json={"audioStart": "a/../b"}).status_code == 400
-    # a folder of the other library does not count
     two.db.execute(insert(ObsEntry), [_row("only_b/x.jpg", root_id=2)])
     two.db.commit()
     assert two.patch("/api/observatory/roots/1", json={"audioStart": "only_b"}).status_code == 400
@@ -1495,7 +1431,6 @@ def test_clear_caches_removes_every_librarys_files(libs):
 
 def test_folder_sort_by_modified_uses_the_files_own_mtime(obs):
     _media_folder(obs)
-    # mtime: c 150, d 4, b 2, a 1 (newest first), whatever the scan stamped or the file says.
     assert _sorted_names(obs, sort="modified") == ["c.jpg", "d.mp4", "b.flac", "a.mp3"]
     assert _sorted_names(obs, sort="modified", dir="asc") == ["a.mp3", "b.flac", "d.mp4", "c.jpg"]
 
@@ -1506,9 +1441,6 @@ def test_entries_report_when_the_scan_first_saw_them(obs):
     by_name = {e["name"]: e for e in entries}
     assert by_name["a.jpg"]["addedAt"] == 123.0
     assert by_name["b.jpg"]["addedAt"] is None
-
-
-# --- refresh data -------------------------------------------------------------------------
 
 
 def test_refresh_without_a_root_is_a_400(obs):
@@ -1522,9 +1454,9 @@ def test_refresh_queues_a_refresh_job_and_shares_the_scan_guard(obs, tmp_path):
     assert r.status_code == 200 and isinstance(r.json()["jobId"], int)
     assert len(obs.queued) == 1
     job_id, fn, args = obs.queued[0]
-    assert fn is scan_job.run_scan_job and args[-1] is True  # refresh=True travels to the job
+    assert fn is scan_job.run_scan_job and args[-1] is True
     assert obs.post("/api/observatory/refresh").status_code == 409
-    again = obs.post("/api/observatory/scan")  # a scan and a refresh never overlap
+    again = obs.post("/api/observatory/scan")
     assert again.status_code == 409 and again.json()["code"] == "scan_active"
     assert len(obs.queued) == 1
 

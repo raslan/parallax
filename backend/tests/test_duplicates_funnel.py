@@ -37,7 +37,6 @@ def test_zero_criteria_includes_everything():
 
 
 def test_zero_criteria_single_file_still_included():
-    # No filter narrows anything, so even a lone file is "in the one group."
     files = [_file(1)]
     result = scope_extraction_candidates(files, BASE_CRITERIA)
     assert result == {1}
@@ -61,8 +60,8 @@ def test_size_and_duration_combined():
     files = [
         _file(1, size=100, duration=60.0),
         _file(2, size=100, duration=60.5),
-        _file(3, size=100, duration=200.0),  # right size, wrong duration
-        _file(4, size=999, duration=60.0),  # right duration, wrong size
+        _file(3, size=100, duration=200.0),
+        _file(4, size=999, duration=60.0),
     ]
     criteria = {**BASE_CRITERIA, "use_size": True, "use_duration": True, "duration_tolerance": 1.0}
     result = scope_extraction_candidates(files, criteria)
@@ -82,9 +81,9 @@ def test_resolution_exact_match_only():
 
 def test_orientation_groups_by_category_not_exact_dims():
     files = [
-        _file(1, file_width=1920, file_height=1080),  # landscape
-        _file(2, file_width=1280, file_height=720),  # landscape, different res
-        _file(3, file_width=1080, file_height=1920),  # portrait
+        _file(1, file_width=1920, file_height=1080),
+        _file(2, file_width=1280, file_height=720),
+        _file(3, file_width=1080, file_height=1920),
     ]
     criteria = {**BASE_CRITERIA, "use_orientation": True}
     result = scope_extraction_candidates(files, criteria)
@@ -94,8 +93,8 @@ def test_orientation_groups_by_category_not_exact_dims():
 def test_bitrate_tolerance_percent():
     files = [
         _file(1, video_bitrate=5000),
-        _file(2, video_bitrate=5200),  # within 10%
-        _file(3, video_bitrate=8000),  # outside 10%
+        _file(2, video_bitrate=5200),
+        _file(3, video_bitrate=8000),
     ]
     criteria = {**BASE_CRITERIA, "use_bitrate": True, "bitrate_tolerance_pct": 10.0}
     result = scope_extraction_candidates(files, criteria)
@@ -105,7 +104,7 @@ def test_bitrate_tolerance_percent():
 def test_content_date_tolerance():
     files = [
         _file(1, file_date=1000.0),
-        _file(2, file_date=1030.0),  # 30s apart
+        _file(2, file_date=1030.0),
         _file(3, file_date=100000.0),
     ]
     criteria = {**BASE_CRITERIA, "use_content_date": True, "content_date_tolerance": 60.0}
@@ -134,11 +133,11 @@ def test_files_missing_required_field_are_excluded_from_that_stage():
 def test_the_date_match_can_compare_the_modified_date_instead_of_the_content_date():
     files = [
         _file(1, file_date=1000.0, file_mtime=500000.0),
-        _file(2, file_date=900000.0, file_mtime=500030.0),  # modified 30s after file 1
-        _file(3, file_date=1030.0, file_mtime=900000.0),  # content date 30s after file 1
+        _file(2, file_date=900000.0, file_mtime=500030.0),
+        _file(3, file_date=1030.0, file_mtime=900000.0),
     ]
     criteria = {**BASE_CRITERIA, "use_content_date": True, "content_date_tolerance": 60.0}
-    assert scope_extraction_candidates(files, criteria) == {1, 3}  # no basis: content date
+    assert scope_extraction_candidates(files, criteria) == {1, 3}
     assert scope_extraction_candidates(files, {**criteria, "date_basis": "content"}) == {1, 3}
     assert scope_extraction_candidates(files, {**criteria, "date_basis": "modified"}) == {1, 2}
 

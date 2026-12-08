@@ -1,5 +1,3 @@
-"""The shared replace-original swap: real files in `tmp_path` and a private DB."""
-
 import os
 import shutil
 import types
@@ -55,7 +53,6 @@ def same(p):
 
 
 def _fail_the_swap(monkeypatch, tmp: str) -> None:
-    """The rename of the new file into its place fails."""
     real_replace = os.replace
 
     def failing(a, b):
@@ -64,9 +61,6 @@ def _fail_the_swap(monkeypatch, tmp: str) -> None:
         return real_replace(a, b)
 
     monkeypatch.setattr(image_replace.os, "replace", failing)
-
-
-# --------------------------------------------------------------------------- same path
 
 
 def test_same_path_with_keep_originals_quarantines_the_original(env):
@@ -96,9 +90,6 @@ def test_same_path_swap_failure_restores_the_original_and_commits_nothing(env, m
     assert open(path, "rb").read() == b"original"
     assert env.row(fid)[0] == path and env.row(fid)[1] != ImageStatus.QUARANTINED
     assert not common.apply_lock.locked()
-
-
-# --------------------------------------------------------------------------- different name
 
 
 def test_different_name_swap_failure_takes_the_new_file_back_out(env, monkeypatch):
@@ -157,7 +148,7 @@ def test_a_second_swap_overwrites_the_link(env, fs_db):
     fid, path = env.add("a.jpg")
     replace_original(fid, path, env.tmp_file(b"one"), same, True)
     first = _link(fs_db, fid)
-    with fs_db() as db:  # the row is restored, then processed again
+    with fs_db() as db:
         r = db.get(ImageFile, fid)
         r.path, r.status = path, ImageStatus.SCANNED
         db.commit()
@@ -169,7 +160,7 @@ def test_a_second_swap_overwrites_the_link(env, fs_db):
 def test_without_keep_originals_nothing_is_recorded(env, fs_db):
     fid, path = env.add("a.jpg")
     replace_original(fid, path, env.tmp_file(), same, False)
-    assert _link(fs_db, fid) is None  # the row is forgotten
+    assert _link(fs_db, fid) is None
 
 
 def test_a_failed_swap_records_nothing(env, fs_db, monkeypatch):
@@ -191,9 +182,6 @@ def test_the_name_is_chosen_under_the_apply_lock(env):
 
     replace_original(fid, path, env.tmp_file(), choose, False)
     assert held == [True]
-
-
-# --------------------------------------------------------------------------- Live Photo clip
 
 
 def _clip(env, name="a.mov", shared=False):
@@ -242,7 +230,7 @@ def test_a_failed_clip_delete_is_logged_not_raised(env, monkeypatch, caplog):
 def test_clip_is_deleted_when_the_row_is_gone_and_originals_are_not_kept(env):
     fid, path = env.add("a.jpg")
     clip = _clip(env)
-    with image_replace.SessionLocal() as db:  # the photo already left the library
+    with image_replace.SessionLocal() as db:
         db.delete(db.get(ImageFile, fid))
         db.commit()
     assert env.row(fid) is None

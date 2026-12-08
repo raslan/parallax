@@ -3,7 +3,6 @@ import cssFixture from "./__fixtures__/tweakcn-sample.css?raw";
 import jsonFixture from "./__fixtures__/registry-item-sample.json?raw";
 import { REQUIRED_VARS, SAFE_THEME_ID, importTheme, parseColor, renderThemeCss } from "./importer";
 
-/** Same integrity rules registry.test.ts applies to every shipped theme file. */
 function expectValidThemeFile(css: string, id: string): void {
   expect(id).toMatch(SAFE_THEME_ID);
   expect(css).toContain(`[data-theme="${id}"]`);
@@ -37,7 +36,6 @@ describe("tweakcn CSS fixture", () => {
   });
 
   it("uses the dark half, not the light one", () => {
-    // dark --background oklch(0.2223 0.006 271) is near-black; light is near-white.
     const [, , l] = value(css, "background")?.split(" ") ?? [];
     expect(Number.parseInt(l ?? "100")).toBeLessThan(15);
   });
@@ -45,10 +43,8 @@ describe("tweakcn CSS fixture", () => {
   it("spot-checks converted triplets", () => {
     expect(value(css, "foreground")).toBe("0 0% 94%");
     expect(value(css, "primary")).toBe(value(css, "ring"));
-    // oklch(1 0 0 / 15%) over the background, flattened to a solid grey-ish colour.
     expect(value(css, "input")).toMatch(/^\d+ \d+% (2\d|3\d)%$/);
     expect(value(css, "sidebar-border")).toMatch(/^\d+ \d+% (2\d)%$/);
-    // each emitted triplet parses back to a solid colour
     for (const v of REQUIRED_VARS) expect(parseColor(value(css, v) ?? "", v).a).toBe(1);
   });
 

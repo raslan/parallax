@@ -30,8 +30,6 @@ from app.services.gallery_dl import (
 
 
 def test_nightly_spec_is_git_free():
-    # git binary is absent from all three base images — nightly must fetch a plain
-    # HTTPS tarball, never a git+ VCS URL.
     assert GALLERY_DL_NIGHTLY_SPEC.startswith("gallery-dl @ https://")
     assert "git+" not in GALLERY_DL_NIGHTLY_SPEC
 
@@ -64,7 +62,7 @@ def test_gallery_options_parses_partial_blob():
     assert o.baseDir == "/media/g"
     assert o.retries == 5
     assert o.typeImage is True
-    assert o.typeVideo is True  # untouched default
+    assert o.typeVideo is True
     assert json.loads(o.model_dump_json())["maxParallel"] == 2
 
 
@@ -100,7 +98,6 @@ def test_build_cmd_core_and_conditionals():
     cmd = build_gallerydl_cmd("https://x.com/g/1", opts, "/tmp/c.txt")
 
     assert cmd[:3] == [sys.executable, "-m", "gallery_dl"]
-    # a killed download must not be left under its final name
     assert "--no-part" not in cmd
     assert "--no-colors" in cmd
     assert "--print" not in cmd
@@ -121,20 +118,17 @@ def test_build_cmd_core_and_conditionals():
     assert cmd[cmd.index("--cookies") + 1] == "/tmp/c.txt"
     assert "--verbose" in cmd
     assert cmd[-1] == "https://x.com/g/1"
-    assert "\x00" not in "".join(cmd)  # NUL in any argv element crashes subprocess.Popen
+    assert "\x00" not in "".join(cmd)
 
 
 def test_build_cmd_restricts_characters_other_tools_refuse_on_every_backend():
-    # indexers / Windows shares reject names with these; titles are full of `|` `?` `:` `"`
     reserved = '\\|"?*%<>{}:~$'
     for backend in ("native", "ytdl", "generic"):
         cmd = build_gallerydl_cmd("https://x.com/g/1", _opts(), None, backend=backend)
         raw = next(a for a in cmd if a.startswith("path-restrict="))
         restrict = json.loads(raw.split("=", 1)[1])
         assert all(c in restrict for c in reserved) and restrict["/"] == "_"
-        # swapped for something safe (fullwidth look-alikes), never another bad char
         assert not any(c in reserved for v in restrict.values() for c in v)
-    # an extra arg still wins: it comes later on the command line
     cmd = build_gallerydl_cmd("u", _opts(extraArgs="-o path-restrict=unix"), None)
     assert cmd.index("path-restrict=unix") > cmd.index(
         next(a for a in cmd if "path-restrict={" in a)
@@ -171,9 +165,7 @@ def test_redacted_argv_masks_cookies_value():
         "***",
         "url",
     ]
-    # no --cookies → unchanged
     assert _redacted_argv(["gallery-dl", "-d", "/x", "url"]) == ["gallery-dl", "-d", "/x", "url"]
-    # --cookies as the last arg (defensive)
     assert _redacted_argv(["gallery-dl", "--cookies"]) == ["gallery-dl", "--cookies"]
 
 
@@ -186,13 +178,6 @@ def test_classify_line():
 
 
 def _fake_gallerydl(tmp_path, *, exit_code):
-    """Write an executable stand-in for the gallery-dl binary.
-
-    Emits gallery-dl's native PipeOutput format on stdout (a bare path is a
-    download, a ``# ``-prefixed path is a skip) plus one ``[error]`` line on
-    stderr, so the worker's real parsing path is exercised. ``exit_code`` is the
-    process status.
-    """
     lines = [
         "#!/bin/sh",
         'echo "/out/a.jpg"',
@@ -208,13 +193,6 @@ def _fake_gallerydl(tmp_path, *, exit_code):
 
 
 def _drive_worker(tmp_path, monkeypatch, *, exit_code):
-    """Point ``_run_gallery_sync`` at the fake binary and run it once.
-
-    The REAL ``build_gallerydl_cmd`` runs here — only ``_gallery_dl_argv_prefix``
-    (argv[0]) is faked. This exercises the actual builder output through a real
-    ``subprocess.Popen``, covering the stdout-PipeOutput -> counter ->
-    terminal-status contract of the worker plus the stderr ``[error]`` count.
-    """
     fake = _fake_gallerydl(tmp_path, exit_code=exit_code)
     monkeypatch.setattr(gallery_dl, "_gallery_dl_argv_prefix", lambda: [fake])
     row_id = _seed_gallery_row()
@@ -269,8 +247,6 @@ def test_run_gallery_sync_nonzero_exit_fails_with_stderr_tail(tmp_path, monkeypa
 
 
 def test_force_cancel_removes_nothing(tmp_path, monkeypatch):
-    # gallery-dl only prints a file once it is finished, so nothing the worker has heard of
-    # is the in-flight file; a cancel that needs SIGKILL must leave the library alone.
     base = tmp_path / "lib"
     older, done, inflight = base / "a" / "1.jpg", base / "b" / "1.jpg", base / "b" / "2.jpg"
     for path in (older, done):
@@ -300,7 +276,7 @@ def test_force_cancel_removes_nothing(tmp_path, monkeypatch):
 
     before = set(threading.enumerate())
     gallery_dl.cancel_gallery(row_id)
-    for thread in set(threading.enumerate()) - before:  # the SIGKILL escalation
+    for thread in set(threading.enumerate()) - before:
         thread.join(timeout=30)
     worker.join(timeout=30)
 
@@ -312,12 +288,7 @@ def test_force_cancel_removes_nothing(tmp_path, monkeypatch):
     assert [p.exists() for p in (older, done, inflight)] == [True, True, True]
 
 
-# ── ytdl / generic backends ──────────────────────────────────────────────────
-
-
 def test_ytdlp_nightly_spec_allows_prereleases_for_ytdlp_only():
-    # a `.dev0` bound lets pip pick yt-dlp nightlies without a global --pre
-    # (which would also open up pre-release *dependencies*)
     assert YTDLP_NIGHTLY_SPEC.startswith("yt-dlp[default,curl-cffi]>=")
     assert YTDLP_NIGHTLY_SPEC.endswith(".dev0")
 
@@ -327,7 +298,7 @@ def test_install_gallerydl_installs_gallerydl_and_ytdlp_together(tmp_path, monke
 
     def fake_run(cmd, **kw):
         seen["cmd"] = cmd
-        os.makedirs(cmd[cmd.index("--target") + 1])  # pip would create the staging dir
+        os.makedirs(cmd[cmd.index("--target") + 1])
 
     monkeypatch.setattr(gallery_dl, "GALLERY_DL_DIR", str(tmp_path))
     monkeypatch.setattr(gallery_dl, "GALLERY_DL_PKG_DIR", str(tmp_path / "site"))
@@ -349,9 +320,9 @@ def test_deno_url_by_arch():
 
 def test_safe_folder_name():
     assert safe_folder_name("Tommy Moran") == "Tommy Moran"
-    assert safe_folder_name("AC/DC live") == "AC_DC live"  # never a subfolder
+    assert safe_folder_name("AC/DC live") == "AC_DC live"
     assert safe_folder_name("a\\b") == "a_b"
-    assert safe_folder_name("{title} {x}") == "title x"  # braces would be read as fields
+    assert safe_folder_name("{title} {x}") == "title x"
     assert safe_folder_name("a\x00b\nc") == "abc"
     assert safe_folder_name("  spaced  ") == "spaced"
     assert safe_folder_name("x" * 300) == "x" * 120
@@ -368,16 +339,13 @@ def test_folder_name_from_info():
     chan |= {"title": "Tommy Moran", "channel": "Tommy Moran"}
     assert folder_name_from_info(chan) == "Tommy Moran"
 
-    # a channel *tab* is titled "<name> - Shorts"; the folder must stay the channel name
     tab = {"_type": "playlist", "id": "UC1", "channel_id": "UC1"}
     tab |= {"title": "Tommy Moran - Shorts", "channel": "Tommy Moran"}
     assert folder_name_from_info(tab) == "Tommy Moran"
 
-    # a single video is foldered under its uploader, not its own title
     video = {"_type": "video", "id": "v1", "title": "Heron", "uploader": "Tommy Moran"}
     assert folder_name_from_info(video) == "Tommy Moran"
 
-    # non-YouTube playlist without a channel: title
     assert folder_name_from_info({"_type": "playlist", "id": "9", "title": "Album"}) == "Album"
 
     assert folder_name_from_info({}) is None
@@ -389,7 +357,6 @@ def test_build_cmd_ytdl_backend():
         "https://youtube.com/@x", _opts(), None, backend="ytdl", folder="Chan"
     )
     assert cmd[-1] == "ytdl:https://youtube.com/@x"
-    # the ytdl extractor sets `extension` to None, so an extension filter drops every item
     assert "--filter" not in cmd
     assert "extractor.ytdl.generic=false" in cmd
     directory = next(a for a in cmd if a.startswith("extractor.ytdl.directory="))
@@ -398,7 +365,6 @@ def test_build_cmd_ytdl_backend():
     raw = json.loads(raw.split("=", 1)[1])
     assert raw["ignoreerrors"] is True
     assert raw["js_runtimes"] == {"deno": {"path": gallery_dl.DENO_BIN}}
-    # the shared options still apply
     assert "--download-archive" in cmd
     assert cmd[cmd.index("-d") + 1] == "/media/g"
 
@@ -426,27 +392,16 @@ def test_build_cmd_native_backend_unchanged():
 def test_ladder():
     assert _ladder("https://x.com/g", _opts()) == ["native", "ytdl", "generic"]
     assert _ladder("HTTPS://x.com/g", _opts()) == ["native", "ytdl", "generic"]
-    # YouTube has no native extractor — skip straight to ytdl (look-alike hosts don't count)
     assert _ladder("https://www.youtube.com/@x/videos", _opts()) == ["ytdl", "generic"]
     assert _ladder("https://youtu.be/abc", _opts()) == ["ytdl", "generic"]
     assert _ladder("https://notyoutube.com/g", _opts()) == ["native", "ytdl", "generic"]
-    # a hand-typed backend prefix runs that backend only
     assert _ladder("ytdl:https://x.com/g", _opts()) == ["ytdl"]
     assert _ladder("generic:https://x.com/g", _opts()) == ["generic"]
-    # anything else is the user's own routing / file mode — run as given
     assert _ladder("recursive:https://x.com/g", _opts()) == ["native"]
     assert _ladder("https://x.com/g", _opts(inputMode="file")) == ["native"]
 
 
-# ── the ladder through the real worker ───────────────────────────────────────
-
-
 def _fake_ladder_binary(tmp_path, *, native, ytdl=(0, [], []), generic=(0, [], [])):
-    """Fake gallery-dl that behaves per backend prefix and logs every invocation.
-
-    Each behaviour is ``(exit_code, stdout_lines, stderr_lines)``; a negative exit code
-    means killed by that signal. Returns ``(binary, call_log_path)``.
-    """
     log = tmp_path / "calls.log"
 
     def branch(name, spec):
@@ -533,14 +488,12 @@ def test_ladder_exhausted_fails_with_exit_64(tmp_path, monkeypatch):
 
 
 def test_ladder_does_not_fall_through_on_real_errors(tmp_path, monkeypatch):
-    # exit 4 = the extractor recognised the URL and failed — retrying elsewhere is wrong
     calls, row = _drive_ladder(tmp_path, monkeypatch, native=(4, [], ["[x][error] denied"]))
     assert len(calls) == 1
     assert row["status"] == GalleryDownloadStatus.FAILED
 
 
 def test_ladder_does_not_fall_through_when_the_run_was_killed(tmp_path, monkeypatch):
-    # a stalled run is SIGKILLed: its return code is -9, which has the "unsupported" bit set
     calls, row = _drive_ladder(tmp_path, monkeypatch, native=(-9, [], []))
     assert len(calls) == 1
     assert row["status"] == GalleryDownloadStatus.FAILED
@@ -555,8 +508,8 @@ def test_hand_typed_ytdl_prefix_runs_the_ytdl_backend_once(tmp_path, monkeypatch
         ytdl=(0, ["/out/youtube/Chan/a.mkv"], []),
     )
     assert len(calls) == 1
-    assert calls[0].endswith(" ytdl:https://example.com/v")  # prefix not doubled
-    assert "--filter" not in calls[0]  # would silently drop every ytdl item
+    assert calls[0].endswith(" ytdl:https://example.com/v")
+    assert "--filter" not in calls[0]
     assert "extractor.ytdl.directory=" in calls[0]
     assert row["status"] == GalleryDownloadStatus.COMPLETED
 
@@ -571,7 +524,6 @@ def test_other_prefixes_run_once_as_given(tmp_path, monkeypatch):
 
 
 def test_ytdl_run_with_only_errors_is_failed_not_completed(tmp_path, monkeypatch):
-    # ignoreerrors makes yt-dlp exit 0 even when every entry failed
     err = ["[ytdl][error] ERROR: [youtube] abc: Sign in to confirm you're not a bot"]
     calls, row = _drive_ladder(tmp_path, monkeypatch, native=UNSUPPORTED, ytdl=(0, [], err))
     assert len(calls) == 2
@@ -581,7 +533,6 @@ def test_ytdl_run_with_only_errors_is_failed_not_completed(tmp_path, monkeypatch
 
 
 def test_ytdl_run_with_skips_only_is_completed(tmp_path, monkeypatch):
-    # the maintain-a-channel case: everything already archived, terminate after 1 skip
     calls, row = _drive_ladder(
         tmp_path,
         monkeypatch,
@@ -593,8 +544,6 @@ def test_ytdl_run_with_skips_only_is_completed(tmp_path, monkeypatch):
 
 
 def test_subprocess_env_pins_caches_into_the_data_volume(monkeypatch):
-    # the container user has no home dir, so yt-dlp / gallery-dl would fall back to an
-    # unwritable `/.cache` — yt-dlp then re-solves the JS challenge for every video
     want = os.path.join(gallery_dl.GALLERY_DL_DIR, "cache")
     monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     assert gallery_dl._gallery_dl_env()["XDG_CACHE_HOME"] == want
@@ -615,7 +564,6 @@ def test_ytdlp_args_defaults_match_downloads_selector():
     assert args[args.index("--merge-output-format") + 1] == "mkv"
     assert args[args.index("--concurrent-fragments") + 1] == "4"
     assert "--embed-metadata" in args and "--embed-chapters" in args
-    # gallery-dl drops its own retry/timeout defaults when cmdline-args is set
     assert "--retries" in args and "--socket-timeout" in args
     for absent in ("-x", "--write-subs", "--impersonate", "--referer", "--throttled-rate"):
         assert absent not in args
@@ -623,16 +571,14 @@ def test_ytdlp_args_defaults_match_downloads_selector():
 
 def test_ytdlp_args_quality_codec_and_audio_only():
     args = ytdlp_args(_opts(ytQuality="1080", ytCodec="hevc"), "u")
-    # cap is a short-side sort (`res`), never a height filter — vertical videos would break
     assert "height" not in args[args.index("-f") + 1]
     assert args[args.index("-S") + 1] == "res:1080"
     assert args[args.index("--merge-output-format") + 1] == "mp4"
-    assert "-S" not in ytdlp_args(_opts(), "u")  # "best" = no cap
+    assert "-S" not in ytdlp_args(_opts(), "u")
     assert "-S" not in ytdlp_args(_opts(ytAudioOnly=True, ytQuality="720"), "u")
     audio = ytdlp_args(_opts(ytAudioOnly=True, ytCodec="opus"), "u")
     assert audio[audio.index("--audio-format") + 1] == "opus"
     assert "-f" not in audio
-    # a video codec left over from video mode falls back to mp3
     assert ytdlp_args(_opts(ytAudioOnly=True, ytCodec="av1"), "u").count("mp3") == 1
 
 
@@ -670,7 +616,7 @@ def test_ytdlp_args_use_their_own_archive_only_when_the_archive_is_on():
 def test_ytdlp_sleep_requests_translates_gallery_dl_format():
     assert ytdlp_sleep_requests("2.5") == "2.5"
     assert ytdlp_sleep_requests("3") == "3"
-    assert ytdlp_sleep_requests("0.5-1.5") == "1.5"  # yt-dlp has no range: use the upper bound
+    assert ytdlp_sleep_requests("0.5-1.5") == "1.5"
     for bad in ("", "  ", "abc", "0", "1-x"):
         assert ytdlp_sleep_requests(bad) is None
     args = ytdlp_args(_opts(sleepRequest="2.5"), "u")
@@ -707,18 +653,15 @@ def _stop_position(monkeypatch, tmp_path, listing, archived, stop_after):
 
 
 def test_ytdl_stop_position_is_the_nth_consecutive_archived_entry(monkeypatch, tmp_path):
-    # two new videos, then the archive begins: stop 2 archived in a row -> position 4
     assert _stop_position(monkeypatch, tmp_path, ["n1", "n2", "a", "b", "c"], "abc", 2) == 4
     assert _stop_position(monkeypatch, tmp_path, ["n1", "n2", "a", "b", "c"], "abc", 1) == 3
 
 
 def test_ytdl_stop_position_a_new_entry_resets_the_streak(monkeypatch, tmp_path):
-    # a(arch) n(new) b(arch) c(arch): the streak of 2 only completes at position 4
     assert _stop_position(monkeypatch, tmp_path, ["a", "n", "b", "c"], "abc", 2) == 4
 
 
 def test_ytdl_stop_position_ids_are_case_sensitive_and_extractor_key_is_not(monkeypatch, tmp_path):
-    # real YouTube ids mix case; only the "Youtube" key is lowercased in the archive
     assert _stop_position(monkeypatch, tmp_path, ["_d0vSZxixBE", "x"], ["_d0vSZxixBE"], 1) == 1
     assert _stop_position(monkeypatch, tmp_path, ["_d0vSZxixBE"], ["_d0vszxixbe"], 1) is None
 

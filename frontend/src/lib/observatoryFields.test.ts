@@ -47,10 +47,8 @@ describe("observatoryFields", () => {
     const now = Date.now() / 1000;
     const recent = { n: 7, unit: "days" };
     const old = now - 86400 * 30;
-    // A file with no content date or scan time is judged by its modified time.
     expect(F.takenAt!.test!(row({ takenAt: null, mtime: now - 86400 }), "gt", recent)).toBe(true);
     expect(F.addedAt!.test!(row({ addedAt: null, mtime: now - 86400 }), "gt", recent)).toBe(true);
-    // Each date answers for itself: an old content date, freshly added.
     const shot = row({ takenAt: old, addedAt: now - 3600, mtime: now - 86400 * 2 });
     expect(F.takenAt!.test!(shot, "gt", recent)).toBe(false);
     expect(F.addedAt!.test!(shot, "gt", recent)).toBe(true);
@@ -63,7 +61,6 @@ describe("observatoryFields", () => {
   });
 
   it("reads the stored size as the displayed one, never swapping it again", () => {
-    // The scanner stores a phone photo shot upright (EXIF 6) as 3000 x 4000, already portrait.
     const upright = row({ orientation: 6, width: 3000, height: 4000 });
     expect(F.orientation!.test!(upright, "eq", "portrait")).toBe(true);
     expect(F.orientation!.test!(upright, "eq", "landscape")).toBe(false);

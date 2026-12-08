@@ -1,12 +1,3 @@
-"""Scan/watcher stability: a scan must never wedge silently in RUNNING.
-
-Root cause this covers: the filesystem watcher's whole-library reconcile
-(every 90 s and on every fire) inserted rows for paths a long-running scan had
-not reached yet; the scan's own INSERT then hit `UNIQUE(path)`, its `except`
-handler committed on a poisoned session (raising again), and the queue
-swallowed that — leaving the job RUNNING forever with a leaked producer thread.
-"""
-
 import os
 import threading
 
@@ -29,7 +20,6 @@ from app.services import common, fs_watcher
 
 @pytest.fixture
 def sessions(tmp_path, monkeypatch):
-    """A private sqlite DB with every module's `SessionLocal` pointed at it."""
     engine = create_engine(
         f"sqlite:///{tmp_path / 'scan.db'}", connect_args={"check_same_thread": False}
     )
@@ -93,9 +83,6 @@ def warm_calls(monkeypatch):
     return calls
 
 
-# --- scan registry ----------------------------------------------------------
-
-
 def test_scan_active_marks_and_clears():
     assert not common.scan_active("image", 7)
     with common.library_scan_active("image", 7):
@@ -110,9 +97,6 @@ def test_scan_active_survives_overlapping_scans_of_one_library():
             pass
         assert common.scan_active("audio", 3)
     assert not common.scan_active("audio", 3)
-
-
-# --- watcher yields to a running scan ---------------------------------------
 
 
 def test_watcher_skips_library_while_scan_active(sessions, tmp_path):
@@ -160,9 +144,6 @@ def test_fire_requeues_when_scan_active(monkeypatch):
         p.timer.cancel()
 
 
-# --- image scan survives rows inserted behind its back ------------------------
-
-
 def test_image_scan_tolerates_rows_inserted_mid_scan(sessions, tmp_path, no_nudenet, warm_calls):
     from app.services.image_scanner import scan_image_library
 
@@ -174,9 +155,6 @@ def test_image_scan_tolerates_rows_inserted_mid_scan(sessions, tmp_path, no_nude
     set_setting(db, "scan_batch_size", "1")
     db.close()
 
-    # Simulate the watcher: after the first inference call, rows for every
-    # remaining path appear (metadata only, no phash) — exactly what the
-    # production reconcile did.
     from app.services import image_analyzer
 
     real = image_analyzer.run_nudenet_batch_arrays
@@ -212,7 +190,6 @@ def test_image_scan_tolerates_rows_inserted_mid_scan(sessions, tmp_path, no_nude
     assert job.status == JobStatus.COMPLETED, job.error
     rows = db.query(ImageFile).all()
     assert len(rows) == 5
-    # The scan filled in the rows the "watcher" pre-created instead of colliding.
     assert all(r.phash is not None and r.content_scanned_at is not None for r in rows)
     db.close()
 
@@ -266,9 +243,6 @@ def test_image_scan_skips_pixel_decode_when_nothing_needs_it(
     assert no_nudenet == []
 
 
-# --- failure paths end FAILED, never stuck RUNNING ------------------------------
-
-
 def _producer_threads():
     return [t for t in threading.enumerate() if t.name == "image-scan-producer" and t.is_alive()]
 
@@ -310,8 +284,6 @@ def test_image_scan_failure_marks_job_failed_and_stops_producer(
 def test_image_scan_poisoned_session_still_ends_failed(
     sessions, tmp_path, no_nudenet, warm_calls, monkeypatch
 ):
-    """Duplicate path in one batch -> flush IntegrityError -> the handler's own
-    commit used to raise PendingRollbackError and leave the job RUNNING."""
     from app.services import image_scanner
 
     root = tmp_path / "imgs"
@@ -325,8 +297,6 @@ def test_image_scan_poisoned_session_still_ends_failed(
 
 
 def test_audio_scan_row_created_behind_its_back_still_ends_failed(sessions, tmp_path, monkeypatch):
-    """A row for the same path lands while the scan holds it pending -> its commit
-    hits UNIQUE(path). Used to leave the job RUNNING forever."""
     from app.services import audio_scanner
 
     f = tmp_path / "a.mp3"
@@ -380,18 +350,14 @@ def test_video_scan_poisoned_session_still_ends_failed(sessions, tmp_path, monke
     db.close()
 
 
-# --- fail_job ---------------------------------------------------------------------
-
-
 def test_fail_job_recovers_a_poisoned_session_and_truncates(sessions):
-    """The shared handler helper: rollback first, then record the failure."""
     db = sessions()
     job = Job(type=JobType.COMPRESS, status=JobStatus.RUNNING, current_file="x.mkv")
     db.add_all([Job(type="x", status=JobStatus.RUNNING), job])
     db.add(ImageLibrary(name="dup", path="/dup"))
     db.commit()
     jid = job.id
-    db.add(ImageLibrary(name="dup2", path="/dup"))  # UNIQUE(path) -> flush fails
+    db.add(ImageLibrary(name="dup2", path="/dup"))
     try:
         db.flush()
     except Exception as exc:
@@ -404,10 +370,7 @@ def test_fail_job_recovers_a_poisoned_session_and_truncates(sessions):
     assert got.status == JobStatus.FAILED and len(got.error) == 512
     assert got.current_file is None and got.finished_at is not None
     db.close()
-    common.fail_job(db, None, RuntimeError("no job"))  # tolerated
-
-
-# --- queue safety net -------------------------------------------------------------
+    common.fail_job(db, None, RuntimeError("no job"))
 
 
 def test_queue_marks_crashed_job_failed(sessions):
@@ -432,9 +395,6 @@ def test_queue_marks_crashed_job_failed(sessions):
     db.close()
 
 
-# --- lazy image thumbnails ----------------------------------------------------------
-
-
 def test_get_or_create_image_thumbnail(sessions, tmp_path):
     from app.services.image_scanner import get_or_create_image_thumbnail
 
@@ -442,7 +402,6 @@ def test_get_or_create_image_thumbnail(sessions, tmp_path):
     out = get_or_create_image_thumbnail(42, p)
     assert out == str(tmp_path / "thumbs" / "42.jpg") and os.path.exists(out)
     assert not [n for n in os.listdir(tmp_path / "thumbs") if n.endswith(".tmp")]
-    # second call is a hit, and a missing/corrupt source is None, not an error
     assert get_or_create_image_thumbnail(42, p) == out
     bad = tmp_path / "bad.png"
     bad.write_bytes(b"not an image")

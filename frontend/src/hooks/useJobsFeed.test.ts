@@ -32,7 +32,6 @@ describe("computeAggregateProgress", () => {
   });
 
   it("file-weights progress across running jobs", () => {
-    // 0/3000 + 5/5  ->  5 / 3005  ->  0 (rounded)
     const p = computeAggregateProgress([
       job({ id: 1, status: "running", total_files: 3000, processed_files: 0 }),
       job({ id: 2, status: "running", total_files: 5, processed_files: 5 }),

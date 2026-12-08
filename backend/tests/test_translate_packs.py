@@ -51,13 +51,13 @@ def test_install_writes_verified_files_and_marks_installed(root):
     assert tp.is_installed(pack)
     assert (root / "xx" / "model.bin").read_bytes() == b"0123456789"
     assert seen and seen[-1] == 100.0 and seen == sorted(seen)
-    assert not [p for p in root.iterdir() if p.name.startswith(".")]  # no staging dir left
+    assert not [p for p in root.iterdir() if p.name.startswith(".")]
 
 
 def test_hash_mismatch_fails_loudly_and_leaves_nothing(root):
     files = {"model.bin": b"0123456789"}
     pack = _pack(files)
-    bad = {"model.bin": b"0123456780"}  # same size, one byte changed
+    bad = {"model.bin": b"0123456780"}
     with pytest.raises(tp.PackError, match="model.bin"):
         tp.install_pack(pack, _fetcher(bad), progress=lambda _p: None, is_cancelled=lambda: False)
     assert not tp.is_installed(pack)
@@ -84,7 +84,7 @@ def test_reinstall_replaces_a_damaged_pack(root):
     pack = _pack(files)
     tp.install_pack(pack, _fetcher(files), progress=lambda _p: None, is_cancelled=lambda: False)
     (root / "xx" / "model.bin").write_bytes(b"short")
-    assert not tp.is_installed(pack)  # size no longer matches
+    assert not tp.is_installed(pack)
     tp.install_pack(pack, _fetcher(files), progress=lambda _p: None, is_cancelled=lambda: False)
     assert tp.is_installed(pack)
 
@@ -116,7 +116,6 @@ def test_every_registered_pack_is_pinned_and_was_validated():
         lang = pack["lang"]
         assert lang not in seen
         seen.add(lang)
-        # a pack only enters the registry after tools/validate_pack.py passed it (needs a fixture)
         assert (fixtures / f"{lang}.json").exists(), lang
         fx = json.loads((fixtures / f"{lang}.json").read_text(encoding="utf-8"))
         assert fx.get("target_token") == pack.get("target_token"), lang

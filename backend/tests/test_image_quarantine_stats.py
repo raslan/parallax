@@ -64,7 +64,6 @@ def test_clip_bytes_are_credited_with_the_photo_and_refunded_exactly(
         live_photo, "find_clip", lambda p: live_photo.ClipInfo(str(quarantined_clip), 90, False)
     )
     assert client.post(f"/api/images/{a}/restore").status_code == 200
-    # File count stays one per photo; bytes are photo + clip, and the refund mirrors the credit.
     assert calls == [("removal", "image", 1, 100), ("restore", "image", 100, None)]
 
 

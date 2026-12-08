@@ -1,5 +1,3 @@
-"""The shared get-or-create thumbnail mechanism (video library, image library, Organize)."""
-
 import os
 import re
 import threading
@@ -49,7 +47,7 @@ def test_failure_writes_marker_and_is_not_retried(tmp_path):
 
     kw = {"semaphore": _sem(), "failed_path": str(failed), "on_hit": hits.append}
     assert tc.get_or_create(str(out), gen, **kw) is None
-    assert failed.exists()  # parent dir created for the marker
+    assert failed.exists()
     assert tc.get_or_create(str(out), gen, **kw) is None
     assert calls == [1] and hits == [str(failed)]
 
@@ -86,13 +84,12 @@ def test_lock_factory_is_not_called_on_a_hit(tmp_path):
 
 
 def test_rechecks_after_acquiring_the_lock(tmp_path):
-    """A concurrent request that finished while we waited on the lock is reused."""
     out = tmp_path / "t.jpg"
     lock = threading.Lock()
 
     class Racing:
         def __enter__(self):
-            out.write_bytes(b"jpg")  # "another thread" finished first
+            out.write_bytes(b"jpg")
             return lock.__enter__()
 
         def __exit__(self, *a):
@@ -115,9 +112,6 @@ def test_generator_exception_propagates(tmp_path):
         assert str(e) == "boom"
     else:
         raise AssertionError("expected OSError")
-
-
-# ── library callers: behaviour pinned across the refactor ───────────────────
 
 
 def test_video_library_thumbnail_success_failure_marker(tmp_path, monkeypatch):
@@ -146,7 +140,6 @@ def test_video_library_thumbnail_success_failure_marker(tmp_path, monkeypatch):
 
 
 def test_video_library_thumbnail_pre_deletes_a_stale_file(tmp_path, monkeypatch):
-    """generate_thumbnail removes a reused id's old jpg before ffmpeg runs."""
     thumbs = tmp_path / "thumbs"
     thumbs.mkdir()
     monkeypatch.setattr(scanner, "THUMBNAILS_DIR", str(thumbs))
@@ -155,7 +148,7 @@ def test_video_library_thumbnail_pre_deletes_a_stale_file(tmp_path, monkeypatch)
         scanner, "grab_frame", lambda s, o, d=None: seen.append(os.path.exists(o)) or False
     )
     (thumbs / "9.jpg").write_bytes(b"old")
-    assert scanner.get_or_create_thumbnail(9, "/m/x.mkv") == str(thumbs / "9.jpg")  # a hit
+    assert scanner.get_or_create_thumbnail(9, "/m/x.mkv") == str(thumbs / "9.jpg")
     (thumbs / "9.jpg").write_bytes(b"old")
     assert scanner.generate_thumbnail("/m/x.mkv", 9) is False
     assert seen == [False] and not (thumbs / "9.jpg").exists()
@@ -176,7 +169,7 @@ def test_image_library_thumbnail_failure_leaves_no_marker_and_retries(tmp_path, 
     for _ in range(2):
         assert image_scanner.get_or_create_image_thumbnail(5, "/m/x.png") is None
     assert len(calls) == 2 and calls[0].endswith(".tmp")
-    assert list((tmp_path / "thumbs").iterdir()) == []  # no marker, temp removed
+    assert list((tmp_path / "thumbs").iterdir()) == []
 
 
 def test_semaphores_are_public_and_shared_by_the_scanners():
@@ -185,8 +178,6 @@ def test_semaphores_are_public_and_shared_by_the_scanners():
     assert image_scanner.IMAGE_THUMB_SEMAPHORE is tc.IMAGE_THUMB_SEMAPHORE
     assert tc.VIDEO_THUMB_SEMAPHORE is not tc.IMAGE_THUMB_SEMAPHORE
 
-
-# ── cache trimming ───────────────────────────────────────────────────────────
 
 _DAY = 86400
 _NOW = 1_800_000_000.0
@@ -242,7 +233,7 @@ def test_a_cache_hit_refreshes_an_old_mtime_once_a_day(tmp_path):
     os.utime(p, (old, old))
     tc.touch_if_stale(str(p))
     assert os.path.getmtime(p) > time.time() - 60
-    tc.touch_if_stale(str(tmp_path / "gone.dat"))  # a missing file is ignored
+    tc.touch_if_stale(str(tmp_path / "gone.dat"))
 
 
 def test_sweep_starts_at_most_once_per_interval(monkeypatch, tmp_path):
@@ -261,7 +252,7 @@ def test_sweep_starts_at_most_once_per_interval(monkeypatch, tmp_path):
     assert tc.start_sweep_if_due(state, str(tmp_path), _NAME, now=_NOW + 60) is False
     assert tc.start_sweep_if_due(state, str(tmp_path), _NAME, now=_NOW + tc.EVICT_INTERVAL + 1)
     assert len(started) == 2
-    other = tc.SweepState()  # each cache has its own clock
+    other = tc.SweepState()
     assert tc.start_sweep_if_due(other, str(tmp_path), _NAME, now=_NOW + 60) is True
 
 

@@ -56,7 +56,6 @@ function setup(over: Partial<OrganizeDeleteHandlers> = {}) {
   return { handlers, hook };
 }
 
-/** Starts a delete without awaiting it (the confirm dialog is waiting for a click). */
 function start(fn: () => Promise<void>) {
   let done!: Promise<void>;
   act(() => {
@@ -139,7 +138,6 @@ describe("useOrganizeDelete: files", () => {
   });
 
   it("deletes a big selection in chunks of 500, counting progress, with one merged result", async () => {
-    // Hold the second chunk so the "N / M" progress can be read mid-run.
     let second!: () => void;
     vi.mocked(api.organizeDelete)
       .mockImplementationOnce(async (paths) => ({ deleted: paths, failed: [], empty_folders: [] }))

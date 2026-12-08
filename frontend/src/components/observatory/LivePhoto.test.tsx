@@ -80,7 +80,6 @@ describe("Live Photos", () => {
     open(live);
     const img = screen.getByRole("img", { name: "a.jpg" });
     const box = img.parentElement as HTMLElement;
-    // A content-sized box would make the picture's max-height resolve to none and overflow.
     expect(box.className).toContain("h-full");
     expect(box.className).toContain("pointer-events-none");
     expect(img.className).toContain("pointer-events-auto");
@@ -191,7 +190,6 @@ describe("Live Photos", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Play Live Photo" })).toBeTruthy(),
     );
-    // Finding the clip refreshes the listings; that must not refetch this lookup in a loop.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200);
     });

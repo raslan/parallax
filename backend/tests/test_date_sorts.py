@@ -1,6 +1,3 @@
-"""The files and images lists sort by each of the three dates: content date, when the scanner
-first saw the file (`created_at`) and the file's own mtime. Rows are generated here."""
-
 from datetime import datetime
 
 from app.models.file import File
@@ -57,7 +54,6 @@ def test_files_sort_by_each_date(lib_env):
             sort_dir=direction,
         )
 
-    # A file with no value for a date sorts last either way.
     assert by("file_date", "asc") == ["b.mp4", "c.mp4", "a.mp4", "d.mp4"]
     assert by("file_date", "desc") == ["a.mp4", "c.mp4", "b.mp4", "d.mp4"]
     assert by("file_mtime", "asc") == ["a.mp4", "c.mp4", "b.mp4", "d.mp4"]
@@ -75,8 +71,8 @@ def test_images_sort_by_each_date(lib_env):
         for name, content, modified, seen in [
             ("a.jpg", 300.0, 100.0, datetime(2026, 1, 3)),
             ("b.jpg", 100.0, 300.0, datetime(2026, 1, 1)),
-            ("c.jpg", None, 150.0, datetime(2026, 1, 2)),  # no embedded date: its mtime
-            ("d.jpg", None, None, datetime(2026, 1, 4)),  # no date at all
+            ("c.jpg", None, 150.0, datetime(2026, 1, 2)),
+            ("d.jpg", None, None, datetime(2026, 1, 4)),
         ]:
             s.add(
                 ImageFile(
@@ -100,7 +96,6 @@ def test_images_sort_by_each_date(lib_env):
             lib_env.client, "/api/images", library_id=lib_id, sort_by=key, sort_dir=direction
         )
 
-    # A photo with no embedded date is placed by its mtime; one with neither goes last.
     assert by("date") == ["b.jpg", "c.jpg", "a.jpg", "d.jpg"]
     assert by("file_mtime") == ["a.jpg", "c.jpg", "b.jpg", "d.jpg"]
     assert by("created_at") == ["b.jpg", "c.jpg", "a.jpg", "d.jpg"]

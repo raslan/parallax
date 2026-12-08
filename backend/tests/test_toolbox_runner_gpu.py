@@ -1,7 +1,3 @@
-"""Covers GPU distribution in `run_toolbox_job` — the runner's own device
-acquire/release/retry wiring, as opposed to the pure `_build_toolbox_cmd`
-argv shape covered in test_toolbox.py."""
-
 from sqlalchemy.orm import sessionmaker
 
 from app.models.file import File
@@ -67,8 +63,6 @@ def _seed_multi(engine, tmp_path, n_files):
 
 
 def test_run_toolbox_job_scales_total_workers_by_gpu_count(engine, tmp_path, monkeypatch):
-    # max_concurrent_transcodes now means "per GPU" — with capacity 2 and 2
-    # GPUs, up to 4 files must run truly simultaneously.
     import threading
 
     import app.services.gpu_pool as gp
@@ -101,7 +95,7 @@ def test_run_toolbox_job_scales_total_workers_by_gpu_count(engine, tmp_path, mon
         gpu_pools=None,
         force_cpu=False,
     ):
-        barrier.wait()  # only returns once all 4 workers are running at once
+        barrier.wait()
         return True, None, file_path, False
 
     monkeypatch.setattr(tb, "_toolbox_fix_one", fake_fix_one)
@@ -176,7 +170,7 @@ def test_a_gpu_failure_is_recorded_for_only_that_file(engine, tmp_path, monkeypa
 
     def fake_fix_one(file_path, settings, job_id, **kw):
         call["n"] += 1
-        if call["n"] == 2:  # the second file hits a hardware failure
+        if call["n"] == 2:
             return False, "GPU encode failed: boom", None, True
         return True, None, file_path, False
 
@@ -187,7 +181,7 @@ def test_a_gpu_failure_is_recorded_for_only_that_file(engine, tmp_path, monkeypa
     job = db.get(Job, job_id)
     from app.services.retry_cpu import gpu_failed_paths
 
-    assert job.status == JobStatus.COMPLETED  # one success, one failure
+    assert job.status == JobStatus.COMPLETED
     assert gpu_failed_paths(job.settings) == [paths[1]]
     db.close()
 

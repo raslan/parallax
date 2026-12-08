@@ -1,7 +1,3 @@
-"""Observatory waveform peaks: the folding math, the ffmpeg decode (real ffmpeg on a generated
-WAV), the folder batch job, and the route's 202 / 200 / flat-line / 404 behaviour. Private
-databases only."""
-
 import json
 import math
 import os
@@ -44,9 +40,6 @@ def _f32(values):
     return struct.pack(f"<{len(values)}f", *values)
 
 
-# --- folding math (no ffmpeg) -----------------------------------------------------------------
-
-
 def test_fold_is_exactly_buckets_long_and_normalised():
     data = _f32([0.003, -0.012, 0.0015, 0.006] * 5000)
     out = op.fold_f32([data], 1024)
@@ -70,7 +63,7 @@ def test_fold_empty_input_is_a_decode_error():
 def test_fold_is_independent_of_chunking():
     data = _f32([((i * 37) % 2000 - 1000) / 2000 for i in range(70001)])
     whole = op.fold_f32([data], 1024)
-    odd = [data[i : i + 4097] for i in range(0, len(data), 4097)]  # splits floats mid-way
+    odd = [data[i : i + 4097] for i in range(0, len(data), 4097)]
     assert op.fold_f32(odd, 1024) == whole
 
 
@@ -79,15 +72,15 @@ def test_fold_finds_a_spike_in_the_right_place():
     values[150000] = 1.0
     out = op.fold_f32([_f32(values)], 1024)
     where = out.index(255)
-    assert abs(where - 150000 / 200000 * 1024) <= 4  # slots are stretched, so give it a little room
+    assert abs(where - 150000 / 200000 * 1024) <= 4
     assert out[10] < 10
 
 
 def test_folding_a_fifty_megabyte_stream_stays_small():
-    block = _f32([((i * 7919) % 20000 - 10000) / 10000 for i in range(65536)])  # 256 KiB
+    block = _f32([((i * 7919) % 20000 - 10000) / 10000 for i in range(65536)])
 
     def stream():
-        for _ in range(200):  # ~50 MB, never held at once
+        for _ in range(200):
             yield block
 
     tracemalloc.start()
@@ -97,14 +90,14 @@ def test_folding_a_fifty_megabyte_stream_stays_small():
     finally:
         tracemalloc.stop()
     assert len(out) == 1024
-    assert peak < 6 * 1024 * 1024  # O(chunk + buckets), nowhere near the 50 MB input
+    assert peak < 6 * 1024 * 1024
 
 
 def test_folding_a_sixty_minute_stream_with_a_known_duration_stays_small():
     block = _f32([((i * 7919) % 20000 - 10000) / 10000 for i in range(65536)])
 
     def stream():
-        for _ in range(60):  # ~3.9M samples, about 65 minutes at 1 kHz
+        for _ in range(60):
             yield block
 
     tracemalloc.start()
@@ -114,7 +107,7 @@ def test_folding_a_sixty_minute_stream_with_a_known_duration_stays_small():
     finally:
         tracemalloc.stop()
     assert len(out) == 1024
-    assert peak < 4 * 1024 * 1024  # streaming: buckets plus one chunk, never the whole stream
+    assert peak < 4 * 1024 * 1024
 
 
 def test_fold_honours_cancel_between_chunks():
@@ -130,15 +123,12 @@ def test_fold_honours_cancel_between_chunks():
     assert len(seen) < 10
 
 
-# --- real decode: 1 kHz float32 ---------------------------------------------------------------
-
-
 def test_sine_wav_gives_1024_sane_buckets(tmp_path):
     p = tmp_path / "s.wav"
     _wav(p, seconds=10.0)
     out = op.compute_peaks(str(p))
     assert len(out) == 1024 and max(out) == 255
-    assert min(out) > 180  # a steady tone: every bucket carries a comparable peak
+    assert min(out) > 180
 
 
 def test_decode_with_a_known_duration_uses_the_streaming_fold(tmp_path):
@@ -170,7 +160,7 @@ def test_silent_wav_is_all_zero(tmp_path):
 
 def test_tiny_wav_still_returns_1024_bytes(tmp_path):
     p = tmp_path / "t.wav"
-    _wav(p, seconds=0.05)  # ffmpeg's 1 kHz resampler emits nothing below ~40 ms
+    _wav(p, seconds=0.05)
     assert len(op.compute_peaks(str(p))) == 1024
 
 
@@ -186,9 +176,6 @@ def test_cancel_stops_the_decode(tmp_path):
     _wav(p, seconds=5.0)
     with pytest.raises(op.PeaksCancelled):
         op.compute_peaks(str(p), should_cancel=lambda: True)
-
-
-# --- the folder batch job and the route --------------------------------------------------------
 
 
 @pytest.fixture
@@ -260,7 +247,6 @@ def _entry(c, rid, rel, kind="audio", missing=False, duration=None):
 
 
 def _run_queued(c):
-    """Run every queued job body synchronously, as a worker would."""
     while c.queued:
         _, fn, args = c.queued.pop(0)
         fn(*args)
@@ -363,7 +349,6 @@ def test_a_decode_failure_marks_only_that_file_and_continues(pk):
     assert good is not None and good.failed is False and len(good.buckets) == 1024
     assert _jobs(pk)[0].status == JobStatus.COMPLETED
 
-    # A failed marker is not retried until the file changes.
     r = _get(pk, "bad.mp3")
     assert r.status_code == 200 and r.headers["x-peaks-failed"] == "1"
     assert r.content == bytes(1024)
@@ -380,10 +365,9 @@ def test_a_vanished_file_is_404_and_leaves_no_marker(pk):
     _entry(pk, rid, "a.wav")
     assert _get(pk, "a.wav").status_code == 202
     os.remove(d / "a.wav")
-    _run_queued(pk)  # the file went away before the job ran
+    _run_queued(pk)
     assert pk.db.get(ObsPeaks, (rid, "a.wav")) is None
     assert _get(pk, "a.wav").status_code == 404
-    # A folder whose only stale file vanished just has nothing to draw.
     assert _jobs(pk)[0].status == JobStatus.COMPLETED
 
 
@@ -413,7 +397,7 @@ def test_a_changed_file_recomputes(pk):
     _run_queued(pk)
     assert _get(pk, "a.wav").content == bytes(1024)
 
-    _wav(d / "a.wav", amp=0.8, seconds=2.5)  # new size and mtime
+    _wav(d / "a.wav", amp=0.8, seconds=2.5)
     r = _get(pk, "a.wav")
     assert r.status_code == 202 and len(pk.queued) == 1
     _run_queued(pk)
@@ -466,7 +450,7 @@ def test_two_roots_keep_separate_folder_jobs(pk):
     _entry(pk, r1, "sub/a.wav")
     _entry(pk, r2, "sub/a.wav")
     assert _get(pk, "sub/a.wav", r1).status_code == 202
-    assert _get(pk, "sub/a.wav", r2).status_code == 202  # not blocked by root one's active job
+    assert _get(pk, "sub/a.wav", r2).status_code == 202
     jobs = _jobs(pk)
     assert {json.loads(j.settings)["root_id"] for j in jobs} == {r1, r2}
     assert all(json.loads(j.settings)["folder"] == "sub" for j in jobs)
@@ -498,7 +482,7 @@ def test_cancelling_mid_batch_keeps_the_finished_files(pk, monkeypatch):
     assert pk.db.get(ObsPeaks, (rid, "b.wav")) is not None
     assert pk.db.get(ObsPeaks, (rid, "c.wav")) is None
     assert _jobs(pk)[0].status == JobStatus.CANCELLED
-    assert _get(pk, "c.wav").status_code == 202  # a later ask starts a fresh batch
+    assert _get(pk, "c.wav").status_code == 202
 
 
 def test_job_settings_carry_root_and_folder(pk):

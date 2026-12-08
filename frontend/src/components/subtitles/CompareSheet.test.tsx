@@ -14,8 +14,6 @@ const { api, apiProxy, touched } = vi.hoisted(() => {
     tracks: vi.fn(),
     streamUrl: vi.fn((p: string) => `/api/subtitles/stream?path=${p}`),
   };
-  // Every member of `subtitlesApi` the sheet reaches for is recorded; any name outside the
-  // read-only allowlist (a write, say) fails the "writes nothing" test.
   const touched = new Set<string>();
   const apiProxy = new Proxy(api as Record<string, unknown>, {
     get(target, key) {
@@ -147,7 +145,6 @@ describe("CompareSheet", () => {
     await screen.findByText("Hello there");
     fireEvent.click(screen.getAllByRole("radio")[3]!);
     await screen.findByText("Hello there");
-    // the Arabic row of the same video: fewer candidates than the picked index
     rerender(sheet("row:ar", [cand("9")]));
     await screen.findByText("Hello there");
     expect(screen.getByRole("group", { name: "Verdict" })).toBeTruthy();
@@ -190,7 +187,6 @@ describe("CompareSheet", () => {
     await screen.findByText("Hello there");
     expect(api.unmatchedPreview).toHaveBeenCalledWith("/m", "/m/Subs/2_English.srt", video.path);
     expect(api.existingPreview).not.toHaveBeenCalled();
-    // Sync is physically impossible for it (no video owns it) and says why.
     const sync = screen.getByRole("button", { name: "Sync" }) as HTMLButtonElement;
     expect(sync.disabled).toBe(true);
     expect(sync.title).toMatch(/named for the video/);
@@ -219,7 +215,6 @@ describe("CompareSheet", () => {
     await waitFor(() => expect(player.props?.extraTracks).toBeTruthy());
     const tracks = player.props?.extraTracks as { url: string }[];
     expect(tracks[0]?.url).toBe("/api/subtitles/preview/pv-1.vtt");
-    // Only reads may be reached for: preview, its vtt url, release tokens and the stream.
     const READ_ONLY = [
       "preview",
       "existingPreview",
@@ -340,7 +335,6 @@ describe("CompareSheet", () => {
   });
 
   it("never lets a long candidate list squeeze the line list to nothing", async () => {
-    // Class-level check: the sheet is a flex column that scrolls, so the list must not shrink.
     renderSheet();
     await screen.findByText("Hello there");
     expect(screen.getByRole("list").className).toContain("shrink-0");

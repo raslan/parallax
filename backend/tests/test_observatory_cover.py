@@ -1,6 +1,3 @@
-"""Observatory folder covers and the dominant colour. Real tiny images in tmp folders, a private
-observatory database and thumbnail cache; ffmpeg is faked."""
-
 import colorsys
 import io
 import re
@@ -30,9 +27,6 @@ def _save(path, color, size=(40, 30), fmt="PNG"):
     Image.new("RGB", size, color).save(path, fmt)
 
 
-# --- dominant_color -----------------------------------------------------------------------
-
-
 def test_a_solid_red_image_gives_red(tmp_path):
     _save(tmp_path / "r.png", (230, 20, 20))
     r, g, b = _rgb(cover.dominant_color(str(tmp_path / "r.png")))
@@ -55,19 +49,19 @@ def _two(path, big, small, small_share):
 
 
 def test_a_vivid_cluster_with_a_real_share_beats_a_bigger_grey(tmp_path):
-    _two(tmp_path / "a.png", (110, 110, 110), (20, 60, 220), 0.3)  # 30% blue, 70% grey
+    _two(tmp_path / "a.png", (110, 110, 110), (20, 60, 220), 0.3)
     r, g, b = _rgb(cover.dominant_color(str(tmp_path / "a.png")))
     assert b > 180 and r < 80
 
 
 def test_a_vivid_sliver_below_the_share_loses_to_the_grey(tmp_path):
-    _two(tmp_path / "b.png", (110, 110, 110), (20, 60, 220), 0.05)  # 5% blue
+    _two(tmp_path / "b.png", (110, 110, 110), (20, 60, 220), 0.05)
     r, g, b = _rgb(cover.dominant_color(str(tmp_path / "b.png")))
     assert abs(r - g) < 20 and abs(g - b) < 20
 
 
 def test_the_most_populated_vivid_cluster_wins(tmp_path):
-    _two(tmp_path / "c.png", (30, 200, 40), (220, 30, 30), 0.3)  # 70% green, 30% red
+    _two(tmp_path / "c.png", (30, 200, 40), (220, 30, 30), 0.3)
     r, g, b = _rgb(cover.dominant_color(str(tmp_path / "c.png")))
     assert g > 150 and r < 80
 
@@ -83,7 +77,7 @@ def test_the_colour_is_a_valid_hex_even_for_a_bright_pastel(tmp_path):
     got = cover.dominant_color(str(tmp_path / "p.png"))
     assert HEX.match(got)
     h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in _rgb(got)))
-    assert h < 0.1 or h > 0.9  # still reddish
+    assert h < 0.1 or h > 0.9
 
 
 def test_unreadable_images_give_none(tmp_path):
@@ -101,9 +95,6 @@ def test_a_decompression_bomb_gives_none(tmp_path, monkeypatch):
     _save(tmp_path / "big.png", (10, 200, 10), size=(200, 200))
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
     assert cover.dominant_color(str(tmp_path / "big.png")) is None
-
-
-# --- the routes ---------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -144,7 +135,6 @@ def _row(rel, kind="image", root_id=1, mtime=1.0, size=10, **kw):
 
 @pytest.fixture
 def media(obs, tmp_path):
-    """root/ with trip/{a.png red, b.png green, c.mp4}, vids/v.mp4, bad/x.jpg (corrupt)."""
     root = tmp_path / "root"
     for d in ("trip", "vids", "bad"):
         (root / d).mkdir(parents=True)
@@ -215,17 +205,14 @@ def test_a_vanished_cover_file_still_saves_with_no_colour(obs, media):
     assert r.status_code == 200 and r.json()["color"] is None
 
 
-# --- the automatic cover and its colour ---------------------------------------------------
-
-
 def test_the_auto_cover_is_the_newest_photo_or_video_inside(obs, media):
     obs.db.query(ObsEntry).filter_by(rel_path="trip/c.mp4").update({"mtime": 5.0})
     obs.db.commit()
     v = _view(obs, "")
     by = {f["relPath"]: f for f in v["subfolders"]}
-    assert by["trip"]["cover"] == "trip/c.mp4"  # the newest file, whatever its kind
+    assert by["trip"]["cover"] == "trip/c.mp4"
     assert by["vids"]["cover"] == "vids/v.mp4"
-    assert v["folder"]["cover"] == "trip/c.mp4"  # a folder with no files of its own, too
+    assert v["folder"]["cover"] == "trip/c.mp4"
 
 
 def test_equally_new_files_fall_back_to_the_first_by_path(obs, media):
@@ -240,13 +227,11 @@ def test_capture_time_beats_a_newer_modified_time(obs, media):
 
 
 def test_the_glow_colour_comes_from_the_picture_the_card_shows(obs, media):
-    # The newest file is the green b.png, though a.png sorts first by name: the colour is green.
     obs.db.query(ObsEntry).filter_by(rel_path="trip/b.png").update({"mtime": 50.0})
     obs.db.commit()
     f = _view(obs, "trip")["folder"]
     assert f["cover"] == "trip/b.png" and _rgb(f["color"])[1] > 150
     assert obs.db.get(ObsFolderColor, (1, "trip")).cover_rel_path == "trip/b.png"
-    # A file deep inside a subfolder is what the parent shows, so the parent's colour is its.
     root = _view(obs, "")["folder"]
     assert root["cover"] == "trip/b.png" and _rgb(root["color"])[1] > 150
 
@@ -262,13 +247,13 @@ def test_a_user_cover_beats_the_auto_cover_and_its_colour_wins(obs, media):
     _put(obs, "trip", "trip/b.png")
     f = _view(obs, "trip")["folder"]
     assert f["cover"] == "trip/b.png" and _rgb(f["color"])[1] > 150
-    assert not obs.calls[1:]  # only the choice itself decoded; the view did not
+    assert not obs.calls[1:]
     assert obs.db.query(ObsFolderColor).count() == 0
 
 
 def test_the_auto_colour_is_filled_once_and_then_cached(obs, media):
     first = _view(obs, "trip")["folder"]
-    assert _rgb(first["color"])[0] > 200  # a.png is red
+    assert _rgb(first["color"])[0] > 200
     assert len(obs.calls) == 1
     again = _view(obs, "trip")["folder"]
     assert again["color"] == first["color"] and len(obs.calls) == 1
@@ -298,7 +283,7 @@ def test_a_listing_decodes_at_most_one_folder(obs, media, monkeypatch):
     tried = []
     real = cover.entry_color
     monkeypatch.setattr(cover, "entry_color", lambda *a: tried.append(a) or real(*a))
-    v = _view(obs, "")  # three subfolders, none cached: only the opened folder is decoded
+    v = _view(obs, "")
     assert len(tried) == 1
     assert {f["relPath"] for f in v["subfolders"]} == {"trip", "vids", "bad"}
 
@@ -309,7 +294,7 @@ def test_a_corrupt_auto_cover_is_cached_as_no_colour(obs, media, monkeypatch):
     monkeypatch.setattr(cover, "entry_color", lambda *a: tried.append(a) or real(*a))
     assert _view(obs, "bad")["folder"]["color"] is None
     assert _view(obs, "bad")["folder"]["color"] is None
-    assert len(tried) == 1  # not tried again until the file changes
+    assert len(tried) == 1
     assert obs.db.get(ObsFolderColor, (1, "bad")).color is None
 
 
@@ -325,14 +310,11 @@ def test_colours_are_cached_per_root(obs, media, tmp_path):
     assert _rgb(one["color"])[0] > 200 and _rgb(two["color"])[2] > 180
 
 
-# --- the scan fill ------------------------------------------------------------------------
-
-
 def test_the_scan_fills_new_folders_within_its_budget(obs, media):
     done = cover.fill_colors(obs.db, 1, lambda: False, budget=2)
     assert done == 2 and obs.db.query(ObsFolderColor).count() == 2
-    assert cover.fill_colors(obs.db, 1, lambda: False, budget=10) == 2  # only the rest
-    assert cover.fill_colors(obs.db, 1, lambda: False, budget=10) == 0  # all cached
+    assert cover.fill_colors(obs.db, 1, lambda: False, budget=10) == 2
+    assert cover.fill_colors(obs.db, 1, lambda: False, budget=10) == 0
 
 
 def test_the_scan_fill_honours_cancel(obs, media):
@@ -377,7 +359,7 @@ def test_cover_picked_says_whether_the_user_chose_it(obs, media):
 def test_clearing_a_cover_returns_the_automatic_colour_at_once(obs, media):
     _put(obs, "trip", "trip/b.png")
     cleared = _put(obs, "trip", None).json()
-    assert _rgb(cleared["color"])[0] > 200  # a.png is red
+    assert _rgb(cleared["color"])[0] > 200
 
 
 def test_no_pixel_cap_means_no_limit(tmp_path, monkeypatch):

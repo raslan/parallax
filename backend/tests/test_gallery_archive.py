@@ -46,7 +46,7 @@ def test_reset_removes_archive_and_sidecars(tmp_path):
         (tmp_path / f"a.sqlite3{suffix}").write_bytes(b"x")
     assert reset_archive(p) is True
     assert os.listdir(tmp_path) == []
-    assert reset_archive(p) is False  # nothing left to delete
+    assert reset_archive(p) is False
 
 
 def test_reset_refuses_a_file_that_is_not_sqlite(tmp_path):
@@ -124,7 +124,7 @@ def test_seed_copies_youtube_ids_in_ytdlp_format_and_is_idempotent(tmp_path):
     assert seed_ytdlp_archive(gdl, yt) == 2
     with open(yt) as f:
         assert sorted(f.read().split("\n")[:-1]) == ["youtube -2SpHODQBpo", "youtube abc"]
-    assert seed_ytdlp_archive(gdl, yt) == 0  # nothing new, nothing re-appended
+    assert seed_ytdlp_archive(gdl, yt) == 0
 
 
 def test_seed_without_a_gallery_dl_archive_is_a_noop(tmp_path):

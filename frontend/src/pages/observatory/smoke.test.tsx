@@ -39,7 +39,6 @@ beforeAll(() => {
       disconnect() {}
     },
   );
-  // jsdom has no layout: give every element a 1000 x 600 box.
   for (const prop of ["clientWidth", "offsetWidth"]) {
     Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 1000 });
   }

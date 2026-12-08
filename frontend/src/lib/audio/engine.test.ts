@@ -35,7 +35,7 @@ describe("AudioEngine", () => {
     expect(fake.currentTime).toBe(0);
     fake.currentTime = 98;
     engine.skip(5);
-    expect(fake.currentTime).toBe(99); // duration minus the 1 s tail: a skip never lands on the end
+    expect(fake.currentTime).toBe(99);
     fake.currentTime = 10;
     engine.skip(5);
     expect(fake.currentTime).toBe(15);

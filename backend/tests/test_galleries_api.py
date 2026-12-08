@@ -7,10 +7,6 @@ from app.models.settings import Setting
 
 @pytest.fixture(autouse=True)
 def _clean_gallery_state(engine):
-    """Route tests read through the ``client`` fixture's ``get_db`` override
-    (bound to the test engine), and nothing rolls the test engine back between
-    tests. Wipe gallery rows + the persisted options blob so each test starts
-    from a known-empty state regardless of ordering."""
     with Session(engine) as s:
         s.query(GalleryDownload).delete()
         s.query(Setting).filter(
@@ -24,8 +20,6 @@ def test_orphan_sweep_marks_running_and_pending_as_failed(engine):
     from app.database import SessionLocal, init_db
     from app.main import _reap_orphaned_galleries
 
-    # Ensure the real SessionLocal engine (transcoder.db under DATA_DIR) has the
-    # gallery_downloads table — _reap_orphaned_galleries opens its own session.
     init_db()
 
     ids = []
@@ -80,7 +74,7 @@ def test_enqueue_creates_rows(client, monkeypatch):
     async def _noop(*a, **k):
         return None
 
-    monkeypatch.setattr(mod, "run_gallery", _noop)  # don't spawn real work
+    monkeypatch.setattr(mod, "run_gallery", _noop)
     client.put(
         "/api/galleries/options",
         json={**client.get("/api/galleries/options").json(), "baseDir": "/tmp/g"},
@@ -167,7 +161,6 @@ def test_urllists_crud_and_rename(client, monkeypatch, tmp_path):
     r = client.post("/api/galleries/urllists/b/rename", json={"name": "renamed"})
     assert r.json() == {"name": "renamed"}
     assert client.get("/api/galleries/urllists/b").status_code == 404
-    # renaming onto an existing list never overwrites it
     assert (
         client.post("/api/galleries/urllists/renamed/rename", json={"name": "A list"}).status_code
         == 409
@@ -184,7 +177,7 @@ def test_urllists_reject_names_that_are_not_plain_filenames(client, monkeypatch,
     monkeypatch.setattr(lists, "LISTS_DIR", str(tmp_path / "lists"))
     monkeypatch.setattr(lists, "LEGACY_FILE", str(tmp_path / "none.txt"))
     r = client.put(f"/api/galleries/urllists/{bad}", json={"text": "x"})
-    assert r.status_code in (400, 404, 405)  # "a/b" never reaches the route
+    assert r.status_code in (400, 404, 405)
     assert not (tmp_path / "x").exists()
     assert list((tmp_path / "lists").glob("*")) == [] if (tmp_path / "lists").exists() else True
 
@@ -198,8 +191,7 @@ def test_legacy_urls_txt_seeds_the_default_list_once(tmp_path, monkeypatch):
     monkeypatch.setattr(lists, "LEGACY_FILE", str(legacy))
 
     assert lists.list_lists() == [{"name": "default", "count": 2}]
-    assert legacy.exists()  # copied, not moved: legacy `-i urls.txt` history rows still use it
-    # a later edit to the new list isn't clobbered by a re-migration
+    assert legacy.exists()
     lists.write_list("default", "https://new\n")
     assert lists.list_lists() == [{"name": "default", "count": 1}]
 
@@ -212,7 +204,7 @@ def test_legacy_file_still_seeds_default_when_a_list_is_created_first(tmp_path, 
     monkeypatch.setattr(lists, "LISTS_DIR", str(tmp_path / "lists"))
     monkeypatch.setattr(lists, "LEGACY_FILE", str(legacy))
 
-    lists.write_list("fresh", "https://new\n")  # nothing has listed the lists yet
+    lists.write_list("fresh", "https://new\n")
     assert lists.list_lists() == [
         {"name": "default", "count": 1},
         {"name": "fresh", "count": 1},
@@ -231,7 +223,7 @@ def test_deleting_every_list_does_not_resurrect_the_legacy_file(tmp_path, monkey
     assert [x["name"] for x in lists.list_lists()] == ["default"]
     lists.delete_list("default")
     assert lists.list_lists() == []
-    assert legacy.read_text() == "https://old/1\n"  # untouched on disk
+    assert legacy.read_text() == "https://old/1\n"
 
 
 def test_gdl_update_failure_returns_502(client, monkeypatch):
@@ -271,7 +263,7 @@ def test_list_types_default_roundtrip_and_clear(client, monkeypatch, tmp_path):
 
     got = client.get(url).json()
     assert got["override"] is None
-    assert got["effective"]["typeVideo"] is True  # global default
+    assert got["effective"]["typeVideo"] is True
 
     body = {"typeVideo": False, "typeAudio": False, "typeImage": True, "typeAny": False}
     got = client.put(url, json=body).json()
@@ -322,7 +314,7 @@ def test_enqueue_file_mode_snapshots_list_types_override(client, engine, monkeyp
 
     pics = enqueue("pics")
     assert (pics.typeImage, pics.typeVideo) == (True, False)
-    plain = enqueue("plain")  # no override -> global (video only by default)
+    plain = enqueue("plain")
     assert (plain.typeImage, plain.typeVideo) == (False, True)
 
 
@@ -365,7 +357,7 @@ def test_list_types_follow_rename_and_die_with_delete(client, monkeypatch, tmp_p
     assert client.get("/api/galleries/urllists/b/types").json()["override"] == body
 
     client.delete("/api/galleries/urllists/b")
-    lists.write_list("b", "https://x.com/a\n")  # recreated under the old name
+    lists.write_list("b", "https://x.com/a\n")
     assert client.get("/api/galleries/urllists/b/types").json()["override"] is None
 
 
@@ -415,7 +407,7 @@ def test_list_dir_follows_rename_and_dies_with_delete(client, monkeypatch, tmp_p
     assert client.get("/api/galleries/urllists/b/dir").json()["override"] == "/media/a"
 
     client.delete("/api/galleries/urllists/b")
-    lists.write_list("b", "https://x.com/a\n")  # recreated under the old name
+    lists.write_list("b", "https://x.com/a\n")
     assert client.get("/api/galleries/urllists/b/dir").json()["override"] is None
 
 
@@ -449,7 +441,7 @@ def test_enqueue_file_mode_uses_the_lists_own_base_dir(client, engine, monkeypat
             "/api/galleries/options",
             json={
                 **client.get("/api/galleries/options").json(),
-                "baseDir": "",  # the list is the only source of a directory
+                "baseDir": "",
                 "inputMode": "file",
                 "urlList": name,
             },
@@ -465,7 +457,7 @@ def test_enqueue_file_mode_uses_the_lists_own_base_dir(client, engine, monkeypat
         snap = GalleryOptions.model_validate_json(row.options)
     assert snap.baseDir == "/media/art"
 
-    opts("plain")  # no override, no global directory
+    opts("plain")
     assert client.post("/api/galleries", json={"urls": []}).status_code == 400
 
 

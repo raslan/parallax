@@ -36,7 +36,7 @@ describe("AuthPage animation", () => {
     expect(screen.getByRole("button", { name: "Play animation" })).toBeTruthy();
     expect(localStorage.getItem("parallax-auth-sky-paused")).toBe("1");
     cleanup();
-    renderPage("login"); // a later visit starts paused
+    renderPage("login");
     expect(screen.getByRole("button", { name: "Play animation" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Play animation" }));
     expect(localStorage.getItem("parallax-auth-sky-paused")).toBe("0");

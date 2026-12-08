@@ -44,7 +44,7 @@ def test_two_files_run_at_once_on_two_cards_and_one_card_each():
 
     def work(i, item, ctx):
         used[i] = (ctx.device, ctx.device_index)
-        both_started.wait()  # only passes if both run side by side
+        both_started.wait()
         return {}
 
     out, _, _ = run([{}, {}], work, cards(2))
@@ -68,7 +68,7 @@ def test_slider_at_one_uses_only_that_card_and_never_two_files_at_once():
         return {}
 
     out, _, _ = run([{}] * 4, work, cards(1))
-    assert all(o.status == "done" for o in out)  # the card is released after every file
+    assert all(o.status == "done" for o in out)
     assert peak == 1 and devs == {0}
 
 
@@ -83,7 +83,6 @@ def test_init_error_retries_on_the_other_card_and_degrades_the_first():
 
     out, logs, _ = run([{}, {}], work, cards(2))
     assert all(o.status == "done" for o in out)
-    # card 0 failed once; it is out of rotation, so the next file goes straight to card 1
     on_zero = [a for a in attempts if a[2] == 0 and a[1] == "cuda"]
     assert len(on_zero) == 1
     assert any("retrying on GPU 1" in m for _, m in logs)
@@ -100,7 +99,7 @@ def test_out_of_memory_falls_back_to_cpu_and_does_not_degrade_the_card():
 
     out, logs, _ = run([{}, {}], work, cards(1))
     assert all(o.status == "done" for o in out)
-    assert attempts == [(0, "cuda"), (0, "cpu"), (1, "cuda")]  # the card is still used afterwards
+    assert attempts == [(0, "cuda"), (0, "cpu"), (1, "cuda")]
     assert any("out of memory" in m for _, m in logs)
 
 
@@ -161,7 +160,7 @@ def test_cancel_stops_running_work_and_drops_files_that_have_not_started():
 
     def work(i, item, ctx):
         started.append(i)
-        flag["cancel"] = True  # the user cancels while file 0 runs
+        flag["cancel"] = True
         while True:
             time.sleep(0.01)
             raise ir.ItemCancelled()
@@ -199,7 +198,7 @@ def test_a_crashed_cuda_worker_degrades_the_card_and_the_file_uses_another():
 
     out, _, _ = run([{}, {}], work, cards(2))
     assert all(o.status == "done" for o in out)
-    assert tried.count(("cuda", 0)) == 1  # the dead card is not tried again
+    assert tried.count(("cuda", 0)) == 1
 
 
 def test_a_failed_file_keeps_what_it_had_produced():

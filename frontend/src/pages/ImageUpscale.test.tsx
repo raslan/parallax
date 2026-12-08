@@ -122,7 +122,6 @@ describe("ImageUpscale", () => {
     const card = await screen.findByText("a.jpg");
     fireEvent.click(card);
     const btn = await screen.findByRole("button", { name: /Upscale 1/ });
-    // Output size of the largest selected image at the default Fast · 4×.
     expect(screen.getByText(/4000×3200/)).toBeDefined();
     fireEvent.click(btn);
     await waitFor(() =>
@@ -171,7 +170,6 @@ describe("ImageUpscale", () => {
     fireEvent.click(screen.getByRole("button", { name: /Upscale settings/ }));
     fireEvent.click(screen.getByRole("button", { name: /^Pre-scale/ }));
     fireEvent.click(screen.getByRole("button", { name: /^25%/ }));
-    // 1000×800 → 250×200 → ×4 (Fast's native scale) = 1000×800
     expect(screen.getAllByText(/1000×800|1000 × 800/).length).toBeGreaterThan(0);
     fireEvent.click(await screen.findByRole("button", { name: /Upscale 1/ }));
     await waitFor(() =>
@@ -193,7 +191,6 @@ describe("ImageUpscale", () => {
     fireEvent.click(screen.getByRole("button", { name: /Upscale settings/ }));
     fireEvent.click(screen.getByRole("button", { name: /^Pre-scale/ }));
     fireEvent.change(screen.getByLabelText(/Pre-scale percentage/), { target: { value: "60" } });
-    // 1000×800 → 600×480 → ×4 = 2400×1920
     expect(screen.getAllByText(/2400×1920|2400 × 1920/).length).toBeGreaterThan(0);
     fireEvent.click(await screen.findByRole("button", { name: /Upscale 1/ }));
     await waitFor(() =>

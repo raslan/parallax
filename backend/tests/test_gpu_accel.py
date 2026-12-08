@@ -32,7 +32,7 @@ def test_no_cards_unless_installed_and_switched_on(monkeypatch):
     assert ga.job_devices(True, 0) == []
     monkeypatch.setattr(ga, "installed", lambda: True)
     assert ga.job_devices(False, 0) == []
-    assert [d.index for d in ga.job_devices(True, 0)] == ["0", "1"]  # default: all cards
+    assert [d.index for d in ga.job_devices(True, 0)] == ["0", "1"]
 
 
 def test_the_slider_limits_jobs_to_the_first_cards(monkeypatch):
@@ -85,7 +85,7 @@ def test_a_failed_download_leaves_the_old_install_alone(tmp_path, monkeypatch):
         ga.install(
             lambda p: None, lambda: False, pip_cmd=[sys.executable, "-c", "raise SystemExit(3)"]
         )
-    assert ga.installed()  # the previous install still works
+    assert ga.installed()
     assert not os.path.exists(str(target) + ".installing")
 
 
@@ -157,4 +157,4 @@ def test_the_check_environment_has_no_empty_library_path_entry(monkeypatch, tmp_
     monkeypatch.setattr(ga.subprocess, "run", fake_run)
     monkeypatch.setattr(ga, "nvidia_devices", lambda: cards(1))
     assert ga.check()["ok"] is True
-    assert seen["path"] == str(lib)  # no trailing ":" (an empty entry means the current folder)
+    assert seen["path"] == str(lib)

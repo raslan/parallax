@@ -27,7 +27,6 @@ describe("DuplicateUrlDialog", () => {
     expect(h.onCancel).toHaveBeenCalledTimes(1);
   });
 
-  // The shared dialog: Escape leaves it, and leaving never downloads.
   it("cancels on Escape", () => {
     const h = renderDialog(["https://example.com/a"]);
     fireEvent.keyDown(document, { key: "Escape" });

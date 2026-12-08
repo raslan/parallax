@@ -114,15 +114,11 @@ def test_generate_thumbnail(db):
     assert thumb.width <= 400
 
 
-# --- every embedded creation date -------------------------------------------
-
-
 def _utc(*args) -> float:
     return datetime(*args, tzinfo=UTC).timestamp()
 
 
 def _exif(**ifds) -> Image.Exif:
-    """EXIF with `exif_ifd` tags (0x9003 ...) and `ifd0` tags (0x0132 ...) from dicts."""
     exif = Image.Exif()
     for tag, value in ifds.get("ifd0", {}).items():
         exif[tag] = value
@@ -212,7 +208,7 @@ def test_png_creation_time_text_is_read(tmp_path):
 
 def test_iptc_date_created_is_read(tmp_path):
     path = _jpeg(tmp_path)
-    record = b"\x1c\x02\x37\x00\x08" + b"20190304"  # record 2, dataset 55 (DateCreated)
+    record = b"\x1c\x02\x37\x00\x08" + b"20190304"
     irb = b"8BIM\x04\x04\x00\x00" + len(record).to_bytes(4, "big") + record
     segment = b"Photoshop 3.0\x00" + irb
     app13 = b"\xff\xed" + (len(segment) + 2).to_bytes(2, "big") + segment
@@ -225,7 +221,7 @@ def test_iptc_date_created_is_read(tmp_path):
 
 def test_a_malformed_iptc_block_never_stops_the_other_dates_being_read(tmp_path):
     path = _jpeg(tmp_path, exif=_exif(exif_ifd={0x9003: "2019:03:04 05:06:07"}))
-    record = b"\x1c\x02\x37\xff\xff" + b"20190304"  # a dataset whose length runs past the block
+    record = b"\x1c\x02\x37\xff\xff" + b"20190304"
     irb = b"8BIM\x04\x04\x00\x00" + len(record).to_bytes(4, "big") + record
     segment = b"Photoshop 3.0\x00" + irb
     app13 = b"\xff\xed" + (len(segment) + 2).to_bytes(2, "big") + segment

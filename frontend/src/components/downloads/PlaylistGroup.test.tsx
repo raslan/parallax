@@ -34,7 +34,6 @@ function renderGroup(desktop: boolean) {
 }
 
 describe("PlaylistGroup", () => {
-  // A scrolling box inside a scrolling page traps a finger.
   it("scrolls with the page on a phone", () => {
     const props = renderGroup(false);
     expect(props.scrollElement).toBe(document.querySelector("[data-testid=page]"));

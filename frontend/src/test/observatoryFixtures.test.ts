@@ -60,7 +60,6 @@ describe("observatoryApi (fixtures)", () => {
     const picked = (await observatoryApi.folder("Travel/Iceland", {}, 1)).folder;
     expect(picked).toMatchObject({ cover, coverPicked: true });
     await observatoryApi.setCover("Travel/Iceland", null, 1);
-    // Back to automatic: the newest photo or video inside, which is some other file.
     const auto = (await observatoryApi.folder("Travel/Iceland", {}, 1)).folder;
     expect(auto.coverPicked).toBe(false);
     expect(auto.cover).not.toBeNull();

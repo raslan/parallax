@@ -119,7 +119,6 @@ describe("ManagePanel", () => {
     expect((btn(document.body, /Generate/) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByText(GENERATE_REASON)).toBeNull();
     cleanup();
-    // Not known yet (loading or failed) is not "no model".
     renderPanel([file("Movie.en.srt", "real")], { speechModelReady: null });
     expect((btn(document.body, /Generate/) as HTMLButtonElement).disabled).toBe(false);
   });
@@ -186,7 +185,6 @@ describe("ManagePanel", () => {
     });
     fireEvent.click(btn(document.body, /sync backups/i)!);
     expect(onAct).toHaveBeenLastCalledWith({ type: "tidy", what: "originals", count: 1 });
-    // No extra version here: nothing to delete, and it says so.
     expect((btn(document.body, /extra versions/i) as HTMLButtonElement).disabled).toBe(true);
   });
 

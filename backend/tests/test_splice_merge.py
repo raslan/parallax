@@ -63,15 +63,12 @@ def test_copy_merge_joins_moves_sources_and_names_output(tmp_path):
     assert probe_facts(out).has_audio
     assert not (tmp_path / "a.mp4").exists() and not (tmp_path / "b.mp4").exists()
     assert sorted(os.listdir(tmp_path / "_originals")) == ["a.mp4", "b.mp4"]
-    assert [p for p in os.listdir(tmp_path) if p.startswith(".")] == []  # no temp left
+    assert [p for p in os.listdir(tmp_path) if p.startswith(".")] == []
 
 
 def test_reencode_merge_mixed_resolution_and_missing_audio(tmp_path, monkeypatch):
     import app.services.splice as sp
 
-    # This test is about scaling and silence, not hardware. `_resolve_encoder` takes the first
-    # encoder `ffmpeg -encoders` *lists* (an ffmpeg build with NVENC compiled in reports it with
-    # no GPU present), so left alone this fails on any machine or CI runner without one.
     monkeypatch.setattr(sp, "_resolve_encoder", sp.software_encoder)
     _clip(tmp_path / "a.mp4")
     _clip(tmp_path / "b.mp4", size="160x120", audio=False)
@@ -211,14 +208,14 @@ def test_any_hardware_encoder_failure_raises_marker_then_cpu_retry_succeeds(
 
     def fake(cmd, total, progress_cb, is_cancelled):
         if encoder in cmd:
-            raise RuntimeError("device init failed")  # stands in for a broken GPU
+            raise RuntimeError("device init failed")
         return real(cmd, total, progress_cb, is_cancelled)
 
     monkeypatch.setattr(sp, "_resolve_encoder", lambda codec: encoder)
     monkeypatch.setattr(sp, "_run_ffmpeg", fake)
     with pytest.raises(sp.GpuEncodeFailed, match="GPU encode failed"):
         _run(tmp_path, ["a.mp4", "b.mp4"], _reencode_settings())
-    assert sorted(os.listdir(tmp_path)) == ["a.mp4", "b.mp4"]  # untouched, no temp
+    assert sorted(os.listdir(tmp_path)) == ["a.mp4", "b.mp4"]
     out = _run(tmp_path, ["a.mp4", "b.mp4"], {**_reencode_settings(), "force_cpu": True})
     assert os.path.exists(out) and probe_facts(out).vcodec == "h264"
 
@@ -256,7 +253,7 @@ def test_concurrent_merge_to_the_same_output_name_is_refused(tmp_path):
     _clip(tmp_path / "a.mp4")
     _clip(tmp_path / "b.mp4")
     final = str(tmp_path / "joined.mp4")
-    sp._RESERVED.add(final)  # another running merge already owns this name
+    sp._RESERVED.add(final)
     try:
         with pytest.raises(RuntimeError, match="in use"):
             _run(tmp_path, ["a.mp4", "b.mp4"], _settings())
@@ -322,14 +319,14 @@ def test_failed_rollback_names_the_files_left_in_originals(tmp_path, monkeypatch
 
     def move(src, dst):
         if str(src).endswith("_originals/a.mp4"):
-            raise OSError("cannot restore")  # the rollback of the first move
+            raise OSError("cannot restore")
         return real_move(src, dst)
 
     monkeypatch.setattr(sp, "move_to_originals", flaky)
     monkeypatch.setattr(sp.shutil, "move", move)
     with pytest.raises(RuntimeError) as exc:
         _run(tmp_path, ["a.mp4", "b.mp4"], _settings())
-    assert "_originals/a.mp4" in str(exc.value)  # the user is told where a.mp4 is stuck
+    assert "_originals/a.mp4" in str(exc.value)
 
 
 def test_failed_final_move_leaves_no_partial_output_and_restores_sources(tmp_path, monkeypatch):

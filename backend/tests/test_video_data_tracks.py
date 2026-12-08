@@ -1,7 +1,3 @@
-"""Data tracks (camera timecode, telemetry, phone metadata) through Compress and Toolbox, run
-with real ffmpeg on generated media. "Kept" means the output track still says what it is: ffmpeg's
-MOV muxer takes a track it does not know and writes it without its description."""
-
 import json
 import subprocess
 
@@ -38,9 +34,6 @@ def _data_packets(path):
 
 
 def _camera_file(path, track, seconds=2):
-    """A clip with a keyframe every 2 s carrying one data track: `tmcd` (timecode), `gpmd` (GoPro
-    telemetry, one packet a second) or `mebx` (iPhone metadata). Written as MP4 or MOV and then
-    given `path`'s name."""
     tmp = path.parent
     plain = tmp / "plain.mp4"
     _ffmpeg(
@@ -59,7 +52,7 @@ def _camera_file(path, track, seconds=2):
             "-map", "0", "-map", "1", "-c", "copy", "-tag:d", "gpmd",
             "-bsf:d", "setts=pts=N/TB:dts=N/TB:duration=1/TB", built,
         )  # fmt: skip
-        if track == "mebx":  # ffmpeg writes no mebx track, so rename the telemetry one
+        if track == "mebx":
             built.write_bytes(built.read_bytes().replace(b"gpmd", b"mebx"))
     built.rename(path)
     assert _data_tags(path) == [track]
@@ -70,7 +63,7 @@ def _compress(path):
     notes = []
     ok, err, final, _gpu = compressor._compress_one(
         str(path),
-        "h264",  # an .m4v stays .m4v only for H.264
+        "h264",
         35,
         "ultrafast",
         job_id=99,
@@ -82,9 +75,8 @@ def _compress(path):
     return final, [msg for level, msg in notes if level == "warning"]
 
 
-# (container, track) -> whether the output still has it
 _HELD = {
-    (".mp4", "tmcd"): True,  # the muxer writes it again from the picture's timecode
+    (".mp4", "tmcd"): True,
     (".mp4", "gpmd"): True,
     (".mp4", "mebx"): False,
     (".m4v", "tmcd"): False,
@@ -140,7 +132,6 @@ def test_toolbox_keeps_the_data_tracks_the_container_holds_and_names_the_rest(tm
     assert len(named) == (0 if held else 1), warnings
 
 
-# fix -> seconds of telemetry the output still covers
 _FIXES = {
     "trim-copy": ({"trim_start": 4.0, "trim_end": 2.0}, 4),
     "trim-reencode": ({"trim_start": 5.0}, 5),

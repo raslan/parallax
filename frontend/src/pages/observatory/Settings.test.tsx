@@ -125,7 +125,6 @@ describe("Observatory settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove, keep favorites and names" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(2, true));
     await waitFor(() => expect(screen.queryByText("Remove “Podcasts”?")).toBeNull());
-    // It now shows under Removed libraries.
     expect(await screen.findByRole("button", { name: /Restore Podcasts/ })).toBeTruthy();
   });
 
@@ -221,7 +220,6 @@ describe("Observatory settings", () => {
     );
     const dialog = await screen.findByRole("dialog", { name: /Where audio starts in Podcasts/ });
     fireEvent.click(await within(dialog).findByRole("button", { name: "Episodes" }));
-    // The folder's own view loads before it can be chosen.
     await within(dialog).findByRole("navigation", { name: "Folder path" });
     await waitFor(() =>
       expect(

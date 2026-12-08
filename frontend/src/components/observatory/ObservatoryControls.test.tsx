@@ -37,7 +37,6 @@ afterEach(() => {
   media.desktop = false;
 });
 
-/** The controls over real state, as a page holds it. `bare` leaves out what Audio does not have. */
 function Page({
   bare = false,
   feed = true,
@@ -223,7 +222,6 @@ describe("naming a file on a phone", () => {
     const sheet = await open();
     fireEvent.focus(nameBox());
     fireEvent.blur(nameBox());
-    // Both are portals into the body at one z-index: whichever comes later paints on top.
     expect(dim()!.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -232,7 +230,6 @@ describe("naming a file on a phone", () => {
     nameBox().focus();
     fireEvent.change(nameBox(), { target: { value: "rain" } });
     const clear = screen.getByRole("button", { name: "Clear" });
-    // A cancelled mousedown leaves the focus, and so the keyboard and the sheet, where they are.
     expect(fireEvent.mouseDown(clear)).toBe(false);
     expect(fireEvent.mouseDown(screen.getByRole("button", { name: "Close" }))).toBe(false);
     expect(fireEvent.mouseDown(nameBox())).toBe(true);
@@ -275,7 +272,6 @@ describe("naming a file on a phone", () => {
 
 describe("the badge", () => {
   const button = () => screen.getByRole("button", { name: /^View & Filter/ });
-  // The badge is the button's one hidden span: its name is already in the accessible name.
   const badge = () => button().querySelector("span[aria-hidden]")?.textContent ?? null;
 
   it("is not there to begin with, nor for the tile size, layout and sort", async () => {

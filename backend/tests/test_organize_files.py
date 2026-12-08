@@ -28,7 +28,7 @@ def test_list_files_kinds_and_unicode(tmp_path):
     (tmp_path / "한글 영상.mp4").write_bytes(b"x" * 7)
     (tmp_path / "new\nline.mp3").write_bytes(b"x")
     (tmp_path / "notes.txt").write_bytes(b"x")
-    long_name = "ㄱ" * 80 + ".png"  # 240 bytes
+    long_name = "ㄱ" * 80 + ".png"
     (tmp_path / long_name).write_bytes(b"x")
     (tmp_path / ".hidden.jpg").write_bytes(b"x")
     (tmp_path / "sub").mkdir()
@@ -70,8 +70,6 @@ def removals(monkeypatch):
 
 
 def test_delete_files_records_one_removal_per_media_kind(tmp_path, removals):
-    """Dashboard parity with Cleanup/audio/image deletes: file-agnostic events
-    (media, file count, bytes) for the files actually deleted, nothing else."""
     root = str(tmp_path.resolve())
     for name, size in (("a.jpg", 3), ("b.png", 2), ("v.mp4", 5), ("n.txt", 1), ("s.mp3", 7)):
         (tmp_path / name).write_bytes(b"x" * size)
@@ -275,7 +273,7 @@ def test_delete_folder_only_if_empty(tmp_path):
         organize_files.delete_folder(str(root), str(root / "full"), only_if_empty=True)
     assert str(e.value) == "Folder is no longer empty"
     assert (root / "full" / ".keep").exists()
-    assert "full" in organize_scan.get_node(str(root)).children  # cache untouched
+    assert "full" in organize_scan.get_node(str(root)).children
 
 
 def test_delete_folder_rmtree_failure_is_delete_failed(tmp_path, monkeypatch):
@@ -304,8 +302,6 @@ def test_delete_folder_outside_root_and_nul(tmp_path):
     assert other.exists()
 
 
-# ── details (ffprobe + LRU) ──────────────────────────────────────────────────
-
 _VIDEO_PROBE = {
     "streams": [{"codec_name": "h264", "width": 1920, "height": 1080, "duration": "9.0"}],
     "format": {"duration": "10.5", "bit_rate": "2000000"},
@@ -328,7 +324,6 @@ def probes(monkeypatch):
         calls.append(path)
         return _AUDIO_PROBE
 
-    # The shared ffprobe runners: Organize details come from the scanners' mappers.
     monkeypatch.setattr(scanner, "probe_file", video)
     monkeypatch.setattr(audio_scanner, "probe_audio", audio)
     organize_files.clear_details_cache()
@@ -336,8 +331,6 @@ def probes(monkeypatch):
 
 
 def test_details_follow_the_scanner_mapping_rules(tmp_path, monkeypatch):
-    """Same field rules as the library rows: stream bit_rate before format bit_rate
-    (Cleanup's "bitrate" meaning), duration from the container."""
     v = {
         "streams": [{"codec_name": "hevc", "width": 640, "height": 360, "bit_rate": "800000"}],
         "format": {"duration": "12.0", "bit_rate": "1000000"},
@@ -366,7 +359,6 @@ def test_details_follow_the_scanner_mapping_rules(tmp_path, monkeypatch):
 
 
 def test_details_audio_uses_the_guarded_probe(tmp_path, monkeypatch):
-    """Audio goes through the scanner's dead-mount wall-clock guard."""
     seen: list[str] = []
     real = audio_scanner.probe_audio_metadata_guarded
     monkeypatch.setattr(
@@ -384,7 +376,7 @@ def test_details_file_vanishing_mid_probe_is_null(tmp_path, monkeypatch):
     f.write_bytes(b"x")
 
     def gone(p):
-        os.remove(p)  # the mapper's own getmtime then raises
+        os.remove(p)
         return _VIDEO_PROBE
 
     monkeypatch.setattr(scanner, "probe_file", gone)
@@ -393,7 +385,6 @@ def test_details_file_vanishing_mid_probe_is_null(tmp_path, monkeypatch):
 
 
 def test_details_malformed_probe_value_is_null(tmp_path, monkeypatch):
-    """A mapper choking on a malformed ffprobe value nulls that file, not the batch."""
     f = tmp_path / "v.mp4"
     f.write_bytes(b"x")
     ok = tmp_path / "w.mp4"
@@ -443,7 +434,7 @@ def test_details_audio_and_unicode(tmp_path, probes):
 
 
 def test_details_corrupt_image_and_other_are_null(tmp_path, probes):
-    (tmp_path / "a.jpg").write_bytes(b"x")  # not a real JPEG
+    (tmp_path / "a.jpg").write_bytes(b"x")
     (tmp_path / "n.txt").write_bytes(b"x")
     (tmp_path / ".h.mp4").write_bytes(b"x")
     (tmp_path / "ok.mp4").write_bytes(b"x")
@@ -460,7 +451,7 @@ def test_details_images_read_header_size_and_format(tmp_path, probes):
     Image.new("RGB", (40, 30), "red").save(tmp_path / "a.png")
     Image.new("RGB", (8, 6), "blue").save(tmp_path / "b.webp")
     exif = Image.Exif()
-    exif[0x0112] = 6  # rotate 90: displayed portrait
+    exif[0x0112] = 6
     Image.new("RGB", (40, 30), "green").save(tmp_path / "r.jpg", exif=exif)
     paths = {n: str(tmp_path / n) for n in ("a.png", "b.webp", "r.jpg")}
     out = organize_files.get_details(list(paths.values()))
@@ -474,7 +465,7 @@ def test_details_images_read_header_size_and_format(tmp_path, probes):
     assert out[paths["b.webp"]]["codec"] == "webp" and out[paths["b.webp"]]["width"] == 8
     assert (out[paths["r.jpg"]]["width"], out[paths["r.jpg"]]["height"]) == (30, 40)
     assert out[paths["r.jpg"]]["codec"] == "jpeg"
-    assert probes == []  # no ffprobe for images
+    assert probes == []
 
 
 def test_details_image_cached_and_corrupt_or_bomb_is_null(tmp_path, monkeypatch):
@@ -491,17 +482,15 @@ def test_details_image_cached_and_corrupt_or_bomb_is_null(tmp_path, monkeypatch)
     monkeypatch.setattr(organize_files.Image, "open", lambda f: opens.append(f) or real_open(f))
     assert organize_files.get_details([p])[p]["width"] == 40
     assert organize_files.get_details([p])[p]["width"] == 40
-    assert len(opens) == 1  # LRU hit, same (path, size, mtime_ns) key
+    assert len(opens) == 1
     assert organize_files.get_details([bad])[bad] is None
     organize_files.clear_details_cache()
     with warnings.catch_warnings():
-        # test-side only: organize_files sets no warning filter (catch_warnings is not
-        # thread-safe on the probe pool); a bomb *warning* is not an error there
         warnings.simplefilter("ignore", Image.DecompressionBombWarning)
-        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)  # 1200 px: warning only
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)
         assert organize_files.get_details([p])[p]["height"] == 30
         organize_files.clear_details_cache()
-        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)  # > 2x: DecompressionBombError
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
         assert organize_files.get_details([p])[p] is None
 
 
@@ -520,7 +509,7 @@ def test_lru_evicts_oldest():
     c = organize_files.LRUCache(2)
     c.put("a", 1)
     c.put("b", 2)
-    assert c.get("a") == 1  # refresh a; b is now oldest
+    assert c.get("a") == 1
     c.put("c", 3)
     assert c.get("b") is None
     assert c.get("a") == 1 and c.get("c") == 3
@@ -558,10 +547,8 @@ def test_thumbnail_cache_hit_refreshes_mtime(tmp_path, thumb_dir):
     old = time.time() - 10 * 86400
     os.utime(t, (old, old))
     assert organize_files.thumbnail_for(str(img)) == t
-    assert os.path.getmtime(t) > time.time() - 60  # used thumbnails survive age eviction
+    assert os.path.getmtime(t) > time.time() - 60
 
-
-# ── thumbnail cache eviction ─────────────────────────────────────────────────
 
 _DAY = 86400
 _NOW = 1_800_000_000.0
@@ -611,8 +598,8 @@ def test_evict_size_cap_drops_oldest_first(tmp_path):
 def test_evict_size_cap_spares_young_inflight_tmp(tmp_path):
     d = tmp_path / "thumbs"
     d.mkdir()
-    tmp = _thumb(d, "a", size=100, age_days=0.5 / 24, suffix=".123.tmp.jpg")  # 30 min, writing
-    old_tmp = _thumb(d, "b", size=100, age_days=2 / 24, suffix=".123.tmp.jpg")  # abandoned
+    tmp = _thumb(d, "a", size=100, age_days=0.5 / 24, suffix=".123.tmp.jpg")
+    old_tmp = _thumb(d, "b", size=100, age_days=2 / 24, suffix=".123.tmp.jpg")
     done = _thumb(d, "c", size=100, age_days=1 / 24)
     assert organize_files.evict_thumbnails(str(d), max_bytes=0, now=_NOW) == 2
     assert tmp.exists() and not old_tmp.exists() and not done.exists()
@@ -667,7 +654,7 @@ def test_thumbnail_video_uses_frame_grab_and_marks_failure(tmp_path, thumb_dir, 
 
     monkeypatch.setattr(organize_files, "grab_frame", fake)
     assert organize_files.thumbnail_for(str(v)) is None
-    assert organize_files.thumbnail_for(str(v)) is None  # .failed marker: no retry
+    assert organize_files.thumbnail_for(str(v)) is None
     assert len(calls) == 1
 
 
@@ -735,15 +722,15 @@ def test_move_to_subfolder_refusals_are_per_file_and_create_nothing(tmp_path):
         root,
         [
             os.path.join(root, "link.jpg"),
-            os.path.join(root, "other", "deep.jpg"),  # not a direct file of the folder
+            os.path.join(root, "other", "deep.jpg"),
             os.path.join(root, "gone.jpg"),
-            os.path.join(root, "other"),  # a folder
+            os.path.join(root, "other"),
         ],
         "New",
     )
     assert res["moved"] == []
     assert len(res["failed"]) == 4
-    assert not (tmp_path / "New").exists()  # nothing moved -> no folder created
+    assert not (tmp_path / "New").exists()
     assert (tmp_path / "real.jpg").exists() and (tmp_path / "other" / "deep.jpg").exists()
 
 
@@ -767,7 +754,7 @@ def test_clear_thumbnail_cache_wipes_only_cache_entries(tmp_path, thumb_dir):
     assert organize_files.clear_thumbnail_cache() == 2
     assert not os.path.exists(t) and not marker.exists()
     assert stray.exists() and img.exists()
-    assert organize_files.clear_thumbnail_cache() == 0  # nothing left; idempotent
+    assert organize_files.clear_thumbnail_cache() == 0
 
 
 def test_orphan_sweep_removes_stale_failed_markers(tmp_path, db, monkeypatch):
@@ -784,7 +771,7 @@ def test_orphan_sweep_removes_stale_failed_markers(tmp_path, db, monkeypatch):
     d = tmp_path / "thumbnails"
     d.mkdir()
     monkeypatch.setattr(config, "THUMBNAILS_DIR", str(d))
-    monkeypatch.setattr("app.database.SessionLocal", lambda: db)  # the sweep opens its own
+    monkeypatch.setattr("app.database.SessionLocal", lambda: db)
     for name in (
         f"{live.id}.jpg",
         f"{live.id}.jpg.failed",
@@ -825,7 +812,7 @@ def test_move_to_folder_moves_between_folders_and_updates_totals(tmp_path):
     assert (
         organize_scan.get_node(b).direct.images == 1 and organize_scan.get_node(b).total.bytes == 2
     )
-    assert organize_scan.get_node(root).total.files == 2  # common ancestor unchanged
+    assert organize_scan.get_node(root).total.files == 2
 
 
 def test_move_to_folder_into_a_descendant_and_collision(tmp_path):

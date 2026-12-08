@@ -1,9 +1,3 @@
-"""ffmpeg stream-copy rewrite for the few video/audio containers nothing else handles.
-
-Each container keeps a different subset of the tags (measured, see organize_tag_plan);
-fixtures are built per test and skip when ffmpeg cannot make that container.
-"""
-
 import os
 import shutil
 import subprocess
@@ -79,7 +73,7 @@ def test_ffmpeg_tier_writes_every_offered_field_and_keeps_streams(tmp_path, ext)
     got = _read(dest)["fields"]
     assert got == {f: VALUES[f] for f in offered}
     assert _md5(dest) == _md5(src)
-    assert os.path.exists(src)  # the source is only read
+    assert os.path.exists(src)
 
 
 @pytest.mark.parametrize("ext", [".avi", ".flv", ".wmv", ".wav", ".aiff"])

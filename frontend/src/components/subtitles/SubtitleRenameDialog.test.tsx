@@ -27,7 +27,6 @@ const type = (v: string) => fireEvent.change(input(), { target: { value: v } });
 
 describe("SubtitleRenameDialog", () => {
   it("sits in its own layer above a side sheet (a z-50 portal at the end of the page)", () => {
-    // Class-level check; the stacking itself was not verified in a browser.
     setup();
     const layer = input().closest("[data-rename-layer]") as HTMLElement;
     expect(layer.parentElement).toBe(document.body);

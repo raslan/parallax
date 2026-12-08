@@ -2,8 +2,6 @@ import pytest
 
 from app.services import audio_toolbox as tb
 
-# ---- _encoder_for_source -------------------------------------------------------
-
 
 @pytest.mark.parametrize(
     "codec, expect_encoder_options, expect_bitrate",
@@ -27,7 +25,6 @@ def test_encoder_for_source(codec, expect_encoder_options, expect_bitrate):
 
 
 def test_encoder_for_source_bitrate_fallbacks_when_unknown():
-    # lossy source, no measured bitrate -> per-codec fallback
     assert tb._encoder_for_source("aac", None)[1] == "192k"
     assert tb._encoder_for_source("opus", None)[1] == "128k"
     assert tb._encoder_for_source("vorbis", None)[1] == "160k"
@@ -42,8 +39,6 @@ def test_encoder_for_source_never_substitutes_another_codec(codec):
 def test_encoder_for_source_lossless_never_has_bitrate():
     assert tb._encoder_for_source("flac", 900_000)[1] is None
 
-
-# ---- _parse_loudnorm_json ----------------------------------------------------
 
 _FFMPEG_STDERR = """\
 ffmpeg version 6.0 Copyright (c) 2000-2023
@@ -72,9 +67,6 @@ def test_parse_loudnorm_json_extracts_measured_values():
 
 def test_parse_loudnorm_json_returns_none_without_block():
     assert tb._parse_loudnorm_json("no json here\njust progress\n") is None
-
-
-# ---- _build_audio_toolbox_cmd ----------------------------------------------
 
 
 def _cmd(**kw):
@@ -112,7 +104,7 @@ def test_trim_only_stream_copies_audio():
     assert "-c:a copy" in s
     assert "-af" not in s
     assert "-ss 5.0" in s
-    assert "-t 85.0" in s  # 100 - 5 - 10
+    assert "-t 85.0" in s
 
 
 def test_no_ops_still_stream_copies():
@@ -158,7 +150,7 @@ def test_normalize_without_measured_falls_back_to_dynamic_pass():
 def test_channel_ops(op, needle):
     s = _cmd(channel_op=op)
     assert needle in s
-    assert "-c:a copy" not in s  # channel change forces re-encode
+    assert "-c:a copy" not in s
 
 
 def test_every_command_preserves_metadata_and_chapters():

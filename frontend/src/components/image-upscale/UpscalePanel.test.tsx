@@ -23,7 +23,6 @@ const natural: UpscaleTier = {
   hint: "Clean and photographic",
   scales: [1, 2, 4],
 };
-// Both bundled models are 4×; a native-2× stand-in keeps the panel's per-scale behaviour covered.
 const fastTwoX: UpscaleTier = { ...fast, scale: 2, scales: [1, 2] };
 const tiers: UpscaleTier[] = [fast, natural];
 
@@ -136,7 +135,7 @@ describe("UpscalePanel", () => {
 
   it("waits for a valid percentage while typing, then clamps on blur", () => {
     const p = setup({ resizeMode: "prescale" });
-    fireEvent.change(percentInput(), { target: { value: "5" } }); // on the way to "50"
+    fireEvent.change(percentInput(), { target: { value: "5" } });
     expect(p.onPrescaleChange).not.toHaveBeenCalled();
     expect(percentInput().value).toBe("5");
     fireEvent.blur(percentInput());
@@ -145,7 +144,6 @@ describe("UpscalePanel", () => {
 
   it("shows how much bigger the copy is and its final size", () => {
     setup({ resizeMode: "prescale", prescale: 75, tier: "natural", scale: 4 });
-    // 1920×1080 → 1440×810 → ×4 (Natural's native scale)
     expect(screen.getByText(/5760 × 3240/)).toBeDefined();
     expect(screen.getByText(/3× the original/)).toBeDefined();
   });

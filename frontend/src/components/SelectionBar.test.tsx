@@ -65,12 +65,9 @@ describe("SelectionBar", () => {
     const { onClear, clear, status, run, estimate } = screen(false);
     expect(clear.textContent).toBe("");
     expect(clear.classList).toContain("border-input");
-    // The first row is the count with Clear to its right; the actions take their own.
     expect(follows(status, clear)).toBe(true);
     expect(follows(clear, run)).toBe(true);
     expect(clear.parentElement).toBe(status.parentElement);
-    // Below them the summary starts the row and the actions end it, each in a box of its own,
-    // so they keep to the count's left edge and Clear's right edge however they wrap.
     const summaryBox = estimate.parentElement;
     const actions = run.parentElement;
     expect(summaryBox).not.toBe(actions);

@@ -29,7 +29,7 @@ def _clip(path, size="320x240", rate=25, audio=True):
 @pytest.fixture
 def seeded(engine, tmp_path, monkeypatch):
     Session = sessionmaker(bind=engine)
-    monkeypatch.setattr("app.api.splice.SessionLocal", Session)  # routes open SessionLocal directly
+    monkeypatch.setattr("app.api.splice.SessionLocal", Session)
     db = Session()
     lib = Library(name="L", path=str(tmp_path))
     other = Library(name="O", path=str(tmp_path / "other"))
@@ -60,7 +60,7 @@ def seeded(engine, tmp_path, monkeypatch):
     db.commit()
     ids = {k: v.id for k, v in rows.items()} | {"foreign": foreign.id}
     yield ids, tmp_path
-    db.query(Job).delete()  # stubbed enqueue leaves PENDING jobs behind
+    db.query(Job).delete()
     db.query(File).delete()
     db.query(Library).delete()
     db.commit()
@@ -148,7 +148,7 @@ def test_merge_conflict_409_and_reencode_required(client, seeded, monkeypatch):
     r = client.post(
         "/api/splice/merge", json={"file_ids": mixed, "output_name": "new", "chapters": False}
     )
-    assert r.status_code == 422  # verdict reencode but no reencode settings
+    assert r.status_code == 422
 
 
 def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
@@ -160,7 +160,6 @@ def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
 
     monkeypatch.setattr("app.api.splice.enqueue", fake_enqueue)
     monkeypatch.setattr("app.queue.enqueue", fake_enqueue)
-    # a failed GPU job is retryable; settings gain force_cpu
     r = client.post(
         "/api/splice/merge",
         json={"file_ids": [ids["a.mp4"], ids["b.mp4"]], "output_name": "joined", "chapters": False},
@@ -168,7 +167,7 @@ def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
     job_id = r.json()["job_id"]
     import app.api.splice as api
 
-    db = api.SessionLocal()  # patched to the test engine by `seeded`
+    db = api.SessionLocal()
     job = db.get(api.Job, job_id)
     job.status = "failed"
     job.error = "GPU encode failed: boom"
@@ -177,7 +176,6 @@ def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
     r2 = client.post(f"/api/jobs/{job_id}/retry-cpu")
     assert r2.status_code == 200 and r2.json()["job_id"] != job_id
     assert queued["args"][-1]["force_cpu"] is True
-    # a non-GPU failure is not retryable
     db = api.SessionLocal()
     job = db.get(api.Job, job_id)
     job.error = "something else"

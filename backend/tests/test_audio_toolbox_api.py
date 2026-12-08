@@ -62,7 +62,7 @@ def test_start_rejects_bad_channel_op(client, seeded):
 
 
 def test_start_rejects_trim_longer_than_duration(client, seeded):
-    _lib, _f1, f2 = seeded  # f2 duration is 5.0 s
+    _lib, _f1, f2 = seeded
     r = client.post(
         "/api/audio-toolbox/start",
         json={"file_ids": [f2], "trim_start": 3.0, "trim_end": 3.0},

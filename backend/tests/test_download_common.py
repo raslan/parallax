@@ -17,8 +17,8 @@ from app.services.download_common import (
 def test_resizable_semaphore_grows_and_shrinks():
     async def run():
         sem = ResizableSemaphore(1)
-        await sem.__aenter__()  # take the only permit
-        sem.resize(3)  # +2 permits released immediately
+        await sem.__aenter__()
+        sem.resize(3)
         await asyncio.wait_for(sem.__aenter__(), timeout=0.1)
         await asyncio.wait_for(sem.__aenter__(), timeout=0.1)
         with pytest.raises(asyncio.TimeoutError):
@@ -26,7 +26,7 @@ def test_resizable_semaphore_grows_and_shrinks():
         await sem.__aexit__()
         await sem.__aexit__()
         await sem.__aexit__()
-        sem.resize(1)  # shrink; 2 permits become pending
+        sem.resize(1)
         await asyncio.wait_for(sem.__aenter__(), timeout=0.1)
         with pytest.raises(asyncio.TimeoutError):
             await asyncio.wait_for(sem.__aenter__(), timeout=0.1)
@@ -99,9 +99,6 @@ def test_build_ytdlp_cmd_group_by_uploader_toggles_dir_segment():
     grouped = build_ytdlp_cmd("http://x/v", "/out", {"group_by_uploader": True})
     assert _output_template(grouped) == "/out/%(uploader,channel,Unknown)s/%(title)s.%(ext)s"
 
-    # Collision avoidance appends only a ` (N)` counter — the title stays
-    # `%(title)s` so yt-dlp sanitises it (a raw `/` in a title must never reach
-    # `-o` as a literal or yt-dlp splits it into a folder).
     grouped_suffix = build_ytdlp_cmd(
         "http://x/v", "/out", {"group_by_uploader": True, "_output_title_suffix": " (2)"}
     )
@@ -114,7 +111,6 @@ def test_build_ytdlp_cmd_group_by_uploader_toggles_dir_segment():
 def test_build_ytdlp_cmd_never_puts_raw_title_in_output_template():
     from app.services.downloader import build_ytdlp_cmd
 
-    # No option carries the title into `-o`; the filename is always `%(title)s`.
     tmpl = _output_template(
         build_ytdlp_cmd("http://x/v", "/out", {"_output_title_override": "AC/DC – Live"})
     )
@@ -126,7 +122,6 @@ def test_collision_suffix_returns_counter_not_title(tmp_path):
     from app.services.downloader import _collision_suffix
 
     assert _collision_suffix(str(tmp_path), "Some Title") == ""
-    # yt-dlp writes `/` as U+29F8 — seed a matching on-disk name.
     (tmp_path / "AC⧸DC – Live.mp3").write_bytes(b"x")
     assert _collision_suffix(str(tmp_path), "AC/DC – Live") == " (1)"
     (tmp_path / "AC⧸DC – Live (1).m4a").write_bytes(b"x")
@@ -136,12 +131,11 @@ def test_collision_suffix_returns_counter_not_title(tmp_path):
 def test_concurrent_same_title_downloads_get_distinct_names(tmp_path):
     from app.services.downloader import _reserve_collision_suffix
 
-    # Nothing is on disk yet for either download (both just started).
     s1, rel1 = _reserve_collision_suffix(str(tmp_path), "index")
     s2, rel2 = _reserve_collision_suffix(str(tmp_path), "index")
     s3, rel3 = _reserve_collision_suffix(str(tmp_path), "index")
     assert (s1, s2, s3) == ("", " (1)", " (2)")
-    rel2()  # a finished download frees its name
+    rel2()
     s4, rel4 = _reserve_collision_suffix(str(tmp_path), "index")
     assert s4 == " (1)"
     for rel in (rel1, rel3, rel4):
@@ -180,7 +174,6 @@ def test_build_ytdlp_cmd_always_embeds_chapters():
 def test_build_ytdlp_cmd_no_limit_rate_support():
     from app.services.downloader import build_ytdlp_cmd
 
-    # limit-rate was removed from the UI/schema — a stale option must not resurrect it
     assert "--limit-rate" not in build_ytdlp_cmd("http://x/v", "/out", {"limit_rate": "2M"})
 
 
@@ -200,7 +193,7 @@ def test_install_zip_binary_extracts_member_and_marks_executable(tmp_path):
 
     assert dest.read_text().startswith("#!/bin/sh")
     assert os.access(dest, os.X_OK)
-    assert sorted(p.name for p in dest.parent.iterdir()) == ["tool"]  # no .tmp left behind
+    assert sorted(p.name for p in dest.parent.iterdir()) == ["tool"]
 
 
 def test_install_zip_binary_missing_member_leaves_nothing(tmp_path):
@@ -225,7 +218,6 @@ def test_format_sort_caps_the_short_side_and_selector_has_no_height_filter():
     assert format_sort("1080") == "res:1080"
     for codec in ("auto", "h264", "hevc", "av1", "vp9"):
         fmt, _ = format_selector("1080", codec)
-        # a [height<=N] filter would turn a 1080x1920 portrait video into ~480p
         assert "height" not in fmt
         assert fmt.endswith("/best")
 
@@ -252,7 +244,6 @@ Edge      -           curl_cffi (unavailable)
 Safari    -           curl_cffi
 """
     assert parse_impersonate_targets(out) == ["Chrome", "Safari"]
-    # legacy layout without the [info] banner / Client header
     legacy = "Available impersonate targets:\n----\n  chrome-131   curl_cffi\n"
     assert parse_impersonate_targets(legacy) == ["chrome-131"]
     assert parse_impersonate_targets("") == []

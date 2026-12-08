@@ -10,7 +10,6 @@ def _pid() -> int:
 
 
 def _crash_once(flag_path: str) -> int:
-    """Kills the worker the first time it runs, succeeds afterwards."""
     if not os.path.exists(flag_path):
         open(flag_path, "w").close()
         os._exit(1)

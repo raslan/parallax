@@ -48,7 +48,6 @@ const plan = (p: Partial<TagPlan> = {}): TagPlan => ({
   ...p,
 });
 
-/** What the "disk" holds: full tags per path, edited by the apply mock. */
 let disk: Record<string, OrganizeTagInfo | null>;
 
 function wrapperFor() {
@@ -279,7 +278,6 @@ describe("useOrganizeTagEdits: one folder, nothing kept", () => {
     });
     expect(getOrganizeTags).not.toHaveBeenCalled();
     expect(planOrganizeTags).toHaveBeenCalledWith(["/r/a.mp3"]);
-    // The review shows what the user saw when staging.
     expect(result.current.review.rows[0]!.changes).toEqual([
       { field: "title", before: "A", after: "New" },
     ]);
@@ -365,7 +363,7 @@ describe("useOrganizeTagEdits: review fixes", () => {
     expect(message).not.toMatch(/nothing was written/i);
     expect(message).toMatch(/can't tell whether/i);
     expect(onWritten).toHaveBeenCalledWith(["/r/a.mp3"]);
-    expect(result.current.stagedCount).toBe(1); // still staged: the review re-reads and flags it
+    expect(result.current.stagedCount).toBe(1);
   });
 
   it("closes a request once its rewrites add up to about a gibibyte", async () => {
@@ -420,7 +418,7 @@ describe("useOrganizeTagEdits: review and apply", () => {
     disk["/r/b.mp3"] = full({ title: "B" });
     const { result } = setup([file("a.mp3"), file("b.mp3")]);
     await act(async () => {
-      await result.current.stage("title", { op: "set", value: "A" }); // a is unchanged, b changes
+      await result.current.stage("title", { op: "set", value: "A" });
     });
     await act(async () => {
       await result.current.openReview();

@@ -62,14 +62,14 @@ describe("areaPaths", () => {
 });
 
 describe("heatmapCells", () => {
-  const end = new Date(2026, 5, 17); // Wednesday
+  const end = new Date(2026, 5, 17);
   it("ends on the end date and counts jobs per day", () => {
     const cells = heatmapCells([pt("2026-06-17", 3), pt("2026-06-16", 1)], 4, end);
     const last = cells[cells.length - 1]!;
     expect(last.date).toBe("2026-06-17");
     expect(last.jobs).toBe(3);
     expect(last.level).toBe(4);
-    expect(last.row).toBe(2); // Monday-first: Wed = 2
+    expect(last.row).toBe(2);
     expect(cells.find((c) => c.date === "2026-06-16")?.level).toBe(2);
   });
   it("lays out whole weeks in columns and stops at the end date", () => {

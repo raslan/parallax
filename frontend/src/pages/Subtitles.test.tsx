@@ -53,7 +53,6 @@ class ResizeObserverStub {
   disconnect() {}
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
-// jsdom has no element scrolling; opening a title scrolls the page to the top.
 Element.prototype.scrollTo = vi.fn() as unknown as Element["scrollTo"];
 
 import { ConfirmProvider } from "@/components/ConfirmProvider";
@@ -98,7 +97,6 @@ const group = (key: string, title: string, files: string[], extra: Partial<Title
   ...extra,
 });
 
-/** A search job (as `GET /jobs/{id}` returns it) whose rows are all found and length-checked. */
 function searchJob(id: number, status: string, rows: [string, string, string][]) {
   const results = Object.fromEntries(
     rows.map(([video, titleKey, language]) => [
@@ -219,7 +217,6 @@ describe("Subtitles Home", () => {
     ]);
     renderAt("?path=/m");
     expect(await screen.findByText("film.mkv")).toBeTruthy();
-    // Nothing to go back to: the lone title is the folder.
     expect(screen.queryByRole("button", { name: /All titles/ })).toBeNull();
   });
 
@@ -246,13 +243,10 @@ describe("Subtitles Home", () => {
     ]);
     const files = vi.spyOn(subtitlesApi, "files").mockImplementation(async (p) => [sub(p, "en")]);
     renderAt("?path=/m");
-    // Manage on a selects a and opens the panel.
     fireEvent.click(await screen.findByRole("button", { name: /Manage subtitles for a.mkv/ }));
     expect(await screen.findByText("Manage subtitles")).toBeTruthy();
     expect(files).toHaveBeenLastCalledWith("/m/Film/a.mkv");
-    // Selecting b as well leaves two selected: no single file to follow.
     fireEvent.click(screen.getByText("b.mkv"));
-    // Un-selecting a leaves b alone: the panel is now b's.
     fireEvent.click(screen.getByText("a.mkv"));
     await waitFor(() => expect(files).toHaveBeenLastCalledWith("/m/Film/b.mkv"));
     expect(screen.getByText("Manage subtitles")).toBeTruthy();
@@ -310,9 +304,6 @@ describe("Subtitles Home", () => {
     expect(screen.getByText("Titles")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Search subtitles for 2 titles" }));
 
-    // Matches (wanted en, ar; scope "missing"): Alpha already has English, so the server is asked
-    // for three rows (Alpha ar, Beta en, Beta ar); nothing is searched in this tab and nothing
-    // is written yet.
     fireEvent.click(await screen.findByRole("button", { name: /Approve all clean rows \(3\)/ }));
     expect(subtitlesApi.startSearch).toHaveBeenCalledTimes(1);
     expect(vi.mocked(subtitlesApi.startSearch).mock.calls[0]?.[0]).toMatchObject({
@@ -362,7 +353,6 @@ describe("Subtitles Home", () => {
     expect(await screen.findByText(/Last search/)).toBeTruthy();
     expect(screen.getByText(/2 of 2 found/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show the matches" }));
-    // The Matches view is rebuilt from the job: no new search, nothing searched in this tab.
     expect(await screen.findByRole("button", { name: /Approve all clean rows/ })).toBeTruthy();
     expect(subtitlesApi.startSearch).not.toHaveBeenCalled();
     expect(subtitlesApi.search).not.toHaveBeenCalled();
@@ -430,7 +420,6 @@ describe("Subtitles Home", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select Alpha" }));
     fireEvent.click(await screen.findByRole("button", { name: "Remove subtitles…" }));
     expect(await screen.findByRole("table")).toBeTruthy();
-    // Only the selected title's videos are counted.
     expect(subtitlesApi.removeCounts).toHaveBeenCalledWith(["/tv/A/e1.mkv"]);
     fireEvent.click(screen.getByRole("checkbox", { name: "Arabic real" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove 1 file" }));
@@ -441,7 +430,6 @@ describe("Subtitles Home", () => {
         [{ language: "ar", kind: "real" }],
       ),
     );
-    // The dialog closes and the folder is read again (the scan is invalidated).
     await waitFor(() => expect(screen.queryByRole("table")).toBeNull());
     await waitFor(() => expect(vi.mocked(subtitlesApi.scan).mock.calls.length).toBeGreaterThan(1));
   });

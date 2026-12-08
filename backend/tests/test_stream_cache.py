@@ -12,7 +12,6 @@ needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmp
 
 @pytest.fixture(autouse=True)
 def cache(tmp_path, monkeypatch):
-    """Point the single-slot cache at tmp_path and start from a blank state."""
     monkeypatch.setattr(sc, "CACHE_DIR", str(tmp_path))
     monkeypatch.setattr(sc, "_sweeper_thread", None)
     monkeypatch.setattr(
@@ -60,7 +59,7 @@ def test_video_codec_string_unknown():
 
 def test_start_sweeper_clears_leftover_unconditionally(cache):
     (cache / "abcd1234").mkdir()
-    (cache / "current.mp4").write_bytes(b"x")  # pre-HLS leftover
+    (cache / "current.mp4").write_bytes(b"x")
     try:
         sc.start_sweeper()
         assert list(cache.iterdir()) == []
@@ -108,13 +107,13 @@ def test_stopping_a_run_waits_for_ffmpeg_to_exit(cache):
     sc._state["run"] = {"proc": proc, "cancelled": False, "finished": False}
     with sc._lock:
         sc._stop_run_locked()
-    assert proc.poll() is not None  # gone before a replacement could be started
+    assert proc.poll() is not None
 
 
 def test_stopping_a_run_kills_one_that_ignores_sigterm(cache, monkeypatch):
     monkeypatch.setattr(sc, "_TERMINATE_GRACE_SECONDS", 0.2)
     proc = subprocess.Popen(["sh", "-c", "trap '' TERM; sleep 30"])
-    time.sleep(0.2)  # let the shell install its trap
+    time.sleep(0.2)
     sc._state["run"] = {"proc": proc, "cancelled": False, "finished": False}
     with sc._lock:
         sc._stop_run_locked()
@@ -127,15 +126,13 @@ def test_hls_resource_serves_only_the_live_ready_session(cache):
     )
     assert sc.hls_resource("abcd1234", "master.m3u8") == ("bytes", b"#EXTM3U\nm\n")
     assert sc.hls_resource("abcd1234", "index.m3u8") == ("bytes", b"#EXTM3U\np\n")
-    assert sc.hls_resource("ffffffff", "index.m3u8") is None  # not the live session
+    assert sc.hls_resource("ffffffff", "index.m3u8") is None
     assert sc.hls_resource("abcd1234", "../index.m3u8") is None
     assert sc.hls_resource("abcd1234", "x.txt") is None
-    assert sc.hls_resource("abcd1234", "init.mp4") is None  # not written yet
+    assert sc.hls_resource("abcd1234", "init.mp4") is None
     sc._state["status"] = "planning"
     assert sc.hls_resource("abcd1234", "index.m3u8") is None
 
-
-# ── HEVC labelled hev1 (Apple plays only hvc1) ───────────────────────────────
 
 _MP4 = "mov,mp4,m4a,3gp,3g2,mj2"
 
@@ -168,9 +165,6 @@ def test_a_converted_session_does_not_take_the_original_from_a_browser_that_play
     assert sc.needs_prepare("/film.mp4", False)["url"] == "/stream/hls/abcd1234/master.m3u8"
 
 
-# ── end to end against real ffmpeg ────────────────────────────────────────────
-
-
 def _make_ac3_movie(path, seconds=150, keyframes_at=None):
     force = keyframes_at or "4,9.5,17,18,31,40,52,60.5,71,83,90,101,118,125,139"
     subprocess.run(
@@ -195,7 +189,6 @@ def _wait_ready(src, timeout=60):
 
 
 def _first_video_pts(cache, sid, segment) -> float:
-    """Presentation time of the first video packet of a served segment (init + segment)."""
     init = sc.hls_resource(sid, "init.mp4")[1]
     seg = sc.hls_resource(sid, segment)[1]
     blob = cache / "probe.mp4"
@@ -223,15 +216,12 @@ def test_ac3_source_is_planned_and_converted_on_demand(cache, tmp_path_factory):
     master = sc.hls_resource(sid, "master.m3u8")[1].decode()
     assert 'CODECS="avc1.' in master and "mp4a.40.2" in master
 
-    # the full VOD playlist exists immediately and covers the whole file
     playlist = sc.hls_resource(sid, "index.m3u8")[1].decode()
     assert "#EXT-X-ENDLIST" in playlist and "#EXT-X-PLAYLIST-TYPE:VOD" in playlist
     plan = sc._state["plan"]
     assert len(plan) > hls_plan.CHUNK_SEGMENTS // 2
     assert sum(s.duration for s in plan) == pytest.approx(150.0, abs=0.2)
 
-    # segments in later chunks are produced on request (ffmpeg restarts there) and start
-    # exactly where the playlist says they do
     last = len(plan) - 1
     for index in (0, last // 2, last, 1):
         name = f"seg_{index:05d}.m4s"
@@ -258,8 +248,6 @@ def test_web_safe_audio_plays_direct(cache, tmp_path_factory):
 
 @needs_ffmpeg
 def test_transport_stream_named_mp4_is_converted_not_played_direct(cache, tmp_path_factory):
-    # A browser sniffs nothing: it gets "video/mp4" bytes that are really MPEG-TS and fails with
-    # DEMUXER_ERROR_COULD_NOT_OPEN, even though both codecs are web-safe.
     src = tmp_path_factory.mktemp("src") / "recorded.mp4"
     subprocess.run(
         [

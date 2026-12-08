@@ -1,5 +1,3 @@
-"""The default-deny invariant: nothing but the allowlist answers an anonymous request."""
-
 import re
 
 import pytest
@@ -11,8 +9,6 @@ _PARAM = re.compile(r"\{[^}]+\}")
 
 
 def _flatten(routes):
-    """Every concrete route. Newer FastAPI keeps an included router as one nested entry in
-    `app.routes` instead of copying its routes in, so unwrap those."""
     for r in routes:
         if hasattr(r, "effective_candidates"):
             yield from _flatten(r.effective_candidates())
@@ -29,7 +25,6 @@ def _protected_routes():
         methods = getattr(route, "methods", None)
         if path and methods and auth.is_protected_path(path):
             seen.update((m, path) for m in methods - {"HEAD", "OPTIONS"})
-    # Cross-check against the OpenAPI document, which is built independently of the above.
     for path, ops in app.openapi()["paths"].items():
         seen.update((m.upper(), path) for m in ops if auth.is_protected_path(path))
     return sorted(seen)
@@ -43,14 +38,10 @@ def test_the_walk_actually_finds_routes():
     assert len(list(_protected_routes())) > 100
 
 
-# The only routes allowed outside the protected prefixes: the SPA shell and its static assets,
-# which must stay public or the login page could not load.
 _PUBLIC_SHELL = {"/{full_path:path}", "/assets"}
 
 
 def test_no_route_hides_outside_the_protected_prefixes():
-    """A router added without the /api prefix (or a route next to the SPA one) would be served
-    to anyone and escape every other test here, so name every unprotected path."""
     outside = {
         route.path
         for route in _flatten(app.routes)
@@ -60,7 +51,6 @@ def test_no_route_hides_outside_the_protected_prefixes():
 
 
 def test_every_route_but_the_allowlist_is_401_anonymously(anon_client):
-    # One loop, not one test per route: each test would start the whole app.
     wrong = []
     for method, path in _protected_routes():
         status = anon_client.request(method, _concrete(path)).status_code
@@ -96,7 +86,6 @@ def test_the_allowlist_names_real_routes_only():
     ],
 )
 def test_sensitive_paths_are_401_anonymously(anon_client, path):
-    # Absolute URL, so a leading "//" is a path and not a host.
     r = anon_client.get("http://testserver" + path)
     assert r.status_code == 401
     assert r.json() == {"detail": "Not authenticated"}

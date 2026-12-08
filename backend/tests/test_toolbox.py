@@ -18,8 +18,6 @@ from app.services.toolbox import (
 
 @pytest.fixture(autouse=True)
 def _private_db(fs_db, monkeypatch):
-    """Keeping the original looks the file's row up; the app's own database has no tables unless
-    an earlier test file happened to start the app."""
     monkeypatch.setattr(tb, "SessionLocal", fs_db)
 
 
@@ -109,7 +107,7 @@ def test_build_cmd_force_video_reencode_without_rotate():
     )
     assert cmd[cmd.index("-c:v") + 1] != "copy"
     assert cmd[cmd.index("-ss") + 1] == "3.0"
-    assert "-t" not in cmd  # nothing trimmed from the end
+    assert "-t" not in cmd
 
 
 def test_build_cmd_force_video_reencode_uses_source_codec():
@@ -525,25 +523,17 @@ def test_nearest_keyframe_returns_none_on_garbage_output(monkeypatch):
 
 
 class _EmptyReadline:
-    """Stand-in for a Popen.stdout pipe: readline() immediately signals EOF."""
-
     def readline(self):
         return ""
 
 
 class _FakePopen:
-    """Stand-in for subprocess.Popen that records the ffmpeg argv and reports
-    instant success, so _toolbox_fix_one's decision logic can be exercised
-    without actually invoking ffmpeg."""
-
     last_cmd: list[str] | None = None
 
     def __init__(self, cmd, stdout=None, stderr=None, text=None):
         _FakePopen.last_cmd = cmd
         self.stdout = _EmptyReadline()
         self.returncode = 0
-        # Only real outputs are absolute paths; the encoder probe (`ffmpeg -encoders`) also lands
-        # here and its last argv element must not become a file in the working directory.
         if os.path.isabs(cmd[-1]):
             with open(cmd[-1], "wb") as f:
                 f.write(b"fake output")
@@ -568,8 +558,6 @@ def _patch_ffprobe_duration(monkeypatch, duration: float):
         return real_run(cmd, *a, **k)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    # The packet walk behind a trim: the source is `duration` long, the output lost the 3 s the
-    # trim tests ask for.
     monkeypatch.setattr(
         "app.services.media_length.packet_length",
         lambda path, **k: duration - 3 if ".compressing" in path else duration,
@@ -612,7 +600,6 @@ def test_toolbox_fix_one_keeps_copy_when_keyframe_near(monkeypatch, tmp_path):
         str(src),
         {"trim_start": 3.0},
         job_id=1,
-        # Only the info notes: the fake file's streams cannot be read, which is a warning.
         note_cb=lambda msg, level="info": level == "info" and notes.append(msg),
     )
     assert ok is True
@@ -635,7 +622,6 @@ def test_toolbox_fix_one_remuxes_webm_to_mkv_on_forced_reencode(monkeypatch, tmp
     assert ok is True
     expected_dst = str(tmp_path / "movie.mkv")
     assert final_path == expected_dst
-    # ffmpeg writes to a short `.compressing-<pid>-<tid>.mkv` sibling, then it moves to movie.mkv
     out = _FakePopen.last_cmd[-1]
     assert os.path.dirname(out) == str(tmp_path)
     assert re.fullmatch(r"\.compressing-\d+-\d+\.mkv", os.path.basename(out))
@@ -855,14 +841,11 @@ def _rotate_nvenc_cmd(monkeypatch, rotate_deg, trim_start=0, gpu=None):
 
 @pytest.mark.parametrize("rotate_deg", [90, 180, 270])
 def test_build_cmd_nvenc_rotate_keeps_frames_on_cpu_for_software_filter(monkeypatch, rotate_deg):
-    # transpose is a CPU filter — with -hwaccel_output_format cuda the decoded
-    # frames stay in GPU memory and ffmpeg fails with "Impossible to convert
-    # between the formats" → "Could not open encoder" (-22).
     cmd = _rotate_nvenc_cmd(monkeypatch, rotate_deg, gpu=_nvidia())
 
     assert "-vf" in cmd
     assert "-hwaccel_output_format" not in cmd
-    assert cmd[cmd.index("-hwaccel") + 1] == "cuda"  # decode still on GPU
+    assert cmd[cmd.index("-hwaccel") + 1] == "cuda"
 
 
 def test_build_cmd_nvenc_forced_reencode_without_filter_keeps_cuda_frames(monkeypatch):
@@ -889,14 +872,12 @@ def test_build_cmd_nvenc_forced_reencode_without_filter_keeps_cuda_frames(monkey
 
 
 def test_build_cmd_nvenc_uses_cq_not_crf(monkeypatch):
-    # NVENC has no -crf (ffmpeg silently ignores it → default ~2.5 Mbps, poor
-    # quality). It needs -rc vbr -cq, same as compressor._build_compress_cmd.
     cmd = _rotate_nvenc_cmd(monkeypatch, 90)
 
     assert "-crf" not in cmd
     assert cmd[cmd.index("-rc:v") + 1] == "vbr"
     assert cmd[cmd.index("-cq:v") + 1] == "18"
-    assert cmd[cmd.index("-preset") + 1] == "p5"  # legacy "medium" is not an NVENC preset
+    assert cmd[cmd.index("-preset") + 1] == "p5"
 
 
 def _vaapi(index="/dev/dri/renderD128"):
@@ -926,10 +907,6 @@ def _reencode_vaapi_cmd(monkeypatch, rotate_deg, trim_start=0, force=False):
 
 @pytest.mark.parametrize("rotate_deg", [90, 180, 270])
 def test_build_cmd_vaapi_rotate_uploads_after_cpu_filter(monkeypatch, rotate_deg):
-    # transpose is a CPU filter: with -hwaccel_output_format vaapi the decoded
-    # surfaces can't feed it ("Impossible to convert between the formats" → -22).
-    # transpose_vaapi isn't an option either — it needs driver VPP support, which
-    # e.g. Intel Gen9.5 iHD lacks ("requested VAProfile is not supported").
     cmd = _reencode_vaapi_cmd(monkeypatch, rotate_deg)
 
     assert "-hwaccel_output_format" not in cmd
@@ -941,8 +918,6 @@ def test_build_cmd_vaapi_rotate_uploads_after_cpu_filter(monkeypatch, rotate_deg
 
 
 def test_build_cmd_vaapi_forced_reencode_without_filter_keeps_vaapi_frames(monkeypatch):
-    # The decoder falls back to the CPU for what the GPU cannot decode (ffv1, mpeg4, 4:4:4), so
-    # the upload takes either kind of frame: surfaces pass through, the rest are uploaded.
     cmd = _reencode_vaapi_cmd(monkeypatch, None, trim_start=5.0, force=True)
 
     assert cmd[cmd.index("-hwaccel_output_format") + 1] == "vaapi"
@@ -976,8 +951,6 @@ def test_vaapi_trim_reencode_uploads_a_ten_bit_source_as_p010():
 
 
 def test_vaapi_decodes_av1_on_the_cpu():
-    # With -hwaccel ffmpeg picks its own av1 decoder, which has no software fallback: on a GPU
-    # without AV1 decoding it fails (or crashes).
     cmd = _trim_reencode_cmd("hevc_vaapi", "av1")
 
     assert "-hwaccel" not in cmd
@@ -1029,7 +1002,6 @@ def test_build_cmd_qsv_reencode_sets_a_constant_quality(monkeypatch):
         sync_offset_ms=None,
         source_codec="h264",
     )
-    # `-crf` does not exist on QSV encoders: without a quality it falls back to a low bitrate
     assert "-crf" not in cmd
     assert cmd[cmd.index("-global_quality") + 1] == "11"
 
@@ -1101,7 +1073,6 @@ def test_trim_reencode_of_an_odd_source_crops_in_system_memory(encoder, vf):
 
     assert cmd[cmd.index("-vf") + 1] == vf
     assert "-hwaccel_output_format" not in cmd
-    # NVDEC would round the odd size up before the crop could see it
     assert ("-hwaccel" in cmd) == (encoder == "hevc_vaapi")
 
 
@@ -1115,7 +1086,6 @@ def test_trim_reencode_of_an_odd_source_crops_in_system_memory(encoder, vf):
             "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,format=p010,hwupload",
         ),
         ("hevc_vaapi", 90, False, "transpose=1,format=p010,hwupload"),
-        # hardware H.264 has no 10-bit profile
         ("h264_vaapi", 90, False, "transpose=1,format=nv12,hwupload"),
     ],
 )
@@ -1180,7 +1150,6 @@ def test_toolbox_reads_the_depth_from_the_source(monkeypatch, tmp_path, pix_fmt,
 
 
 def test_a_ten_bit_h264_video_is_re_encoded_as_hevc(tmp_path):
-    # No GPU can write 10-bit H.264, so the re-encode goes to HEVC to keep the depth.
     src = str(tmp_path / "deep.mkv")
     subprocess.run(
         ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=1"]

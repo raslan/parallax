@@ -34,7 +34,6 @@ def test_raising_limit_lets_more_jobs_run_at_once(monkeypatch):
             await queue.enqueue(i, job)
         await asyncio.sleep(0.2)
         assert state["running"] == 1
-        # Change the setting from another thread, like the settings route does.
         await asyncio.to_thread(queue.update_max_concurrent, 3)
         await asyncio.sleep(0.3)
         peak_while_held = state["running"]
@@ -72,7 +71,6 @@ def test_lowering_limit_caps_new_starts(monkeypatch):
         await asyncio.to_thread(queue.update_max_concurrent, 1)
         await asyncio.sleep(0.1)
         late.set()
-        # Finish the three running jobs; only one of the waiting two may start.
         for i in range(3):
             gates[i].set()
             time.sleep(0.1)

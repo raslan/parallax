@@ -1,5 +1,3 @@
-"""GET /subtitles/active: running and waiting subtitle work, grouped by folder."""
-
 import json
 
 import pytest
@@ -12,7 +10,6 @@ from app.models.settings import set_setting
 @pytest.fixture
 def jobs(engine, monkeypatch):
     Session = sessionmaker(bind=engine)
-    # The route opens its own short-lived session; point it at the test database.
     monkeypatch.setattr("app.database.SessionLocal", Session)
 
     def add(type_, status, settings="__path__", path="/m/a", **kw):
@@ -78,7 +75,7 @@ def test_queue_position_counts_pending_ahead(client, jobs, engine):
     s.commit()
     s.close()
     jobs(JobType.SUBTITLE_SYNC, JobStatus.RUNNING)
-    other = jobs(JobType.COMPRESS, JobStatus.PENDING)  # a pending job of another type counts
+    other = jobs(JobType.COMPRESS, JobStatus.PENDING)
     p1 = jobs(JobType.SUBTITLE_DOWNLOAD, JobStatus.PENDING)
     p2 = jobs(JobType.SUBTITLE_TRANSLATE, JobStatus.PENDING)
     pos = {

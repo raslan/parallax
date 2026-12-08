@@ -8,7 +8,6 @@ import { Sidebar } from "./Sidebar";
 
 afterEach(cleanup);
 
-/** Render at `path`; by default both library types have one entry seeded. */
 const at = (path: string, { video = 1, image = 1 } = {}) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   qc.setQueryData(

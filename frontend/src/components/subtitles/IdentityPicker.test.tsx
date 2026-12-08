@@ -45,7 +45,6 @@ describe("IdentityPicker", () => {
     const tab = screen.getByRole("tab", { name: /YTS/ }) as HTMLButtonElement;
     expect(tab.disabled).toBe(true);
     expect(screen.getByText("Films only")).toBeTruthy();
-    // Without a TMDB key there is no TMDB tab, and manual search still works.
     expect(screen.queryByRole("tab", { name: /TMDB/ })).toBeNull();
   });
 

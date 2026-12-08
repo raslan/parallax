@@ -44,7 +44,6 @@ describe("parseStretchSeconds", () => {
 
 describe("splitBySharedAudio", () => {
   it("groups files joined by a link at or above the threshold, as chains", () => {
-    // 2 and 3 are both inside 1 but share nothing with each other.
     const group = [
       f(1, [
         [2, 1],

@@ -10,10 +10,8 @@ vi.mock("@/hooks/useMediaQuery", () => ({
   useMediaQuery: (q: string) => q === "(pointer: coarse)" && screenIs.touch,
 }));
 
-/** The tap controls the viewer last handed the player. */
 const handed = vi.hoisted(() => ({ tapControls: undefined as TapControls | undefined }));
 vi.mock("@/components/VideoJsPlayer", () => ({
-  // The real skin's own elements carry no `.video-js` class, so a control is just a nested node.
   default: ({ tapControls }: { tapControls?: TapControls }) => {
     handed.tapControls = tapControls;
     return (
@@ -26,8 +24,6 @@ vi.mock("@/components/VideoJsPlayer", () => ({
   },
 }));
 
-// These tests are about navigation and focus, not Live Photos (LivePhoto.test.tsx covers those);
-// `live.clip` lets one test give a photo a clip to see the Live control.
 const live = vi.hoisted(() => ({ clip: null as string | null }));
 vi.mock("@/hooks/observatory/useLiveClip", () => ({ useLiveClip: () => live.clip }));
 const slide = vi.hoisted(() => ({ slideIn: vi.fn(), SLIDE_MS: 220 }));
@@ -101,8 +97,6 @@ describe("ViewerModal", () => {
   it("keeps a photo inside the stage so it cannot cover the title bar", () => {
     render(<Harness start={2} />);
     const img = screen.getByRole("img", { name: "c.jpg" });
-    // The stage needs a definite height, or the photo's max-height resolves to none and a tall
-    // photo grows past it, drawing over the title bar (and the close button) above.
     const stage = img.parentElement!;
     expect(stage.className).toContain("h-full");
     expect(stage.className).toContain("w-full");
@@ -344,7 +338,6 @@ describe("ViewerModal", () => {
     const hidden = () => next().className.split(" ").includes("opacity-0");
     const at = (x: number, y: number) => ({ clientX: x, clientY: y });
 
-    /** A finger down and up in one place, then the click a browser sends after it. */
     const tap = (el: Element, heldMs = 50) => {
       const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
       fireEvent.touchStart(el, { touches: [at(100, 100)] });
@@ -418,7 +411,6 @@ describe("ViewerModal", () => {
       render(<Harness start={1} />);
       await screen.findByTestId("player");
       act(() => handed.tapControls!.onVisibleChange(true));
-      // A phone reports the "mouse" leaving the player between the finger lifting and the click.
       fireEvent.pointerDown(next());
       act(() => handed.tapControls!.onVisibleChange(false));
       expect(next().className).not.toContain("pointer-events-none");
@@ -493,7 +485,6 @@ describe("ViewerModal", () => {
 
     it("a click beside a portrait photo (the letterbox) closes it", async () => {
       render(<Harness start={2} />);
-      // The stage centres the photo; the space around it is backdrop, not media.
       const beside = screen.getByRole("img", { name: "c.jpg" }).parentElement!;
       fireEvent.mouseDown(beside, { clientX: 4, clientY: 4 });
       fireEvent.click(beside, { clientX: 4, clientY: 4 });
@@ -579,7 +570,6 @@ describe("ViewerModal", () => {
         />
       );
     }
-    /** The file the viewer shows now: the dialog is named after it. */
     const current = (name: string) => screen.getByRole("dialog", { name });
     const overlay = () => screen.getByRole("dialog").querySelector("[data-ob-feed-overlay]")!;
 

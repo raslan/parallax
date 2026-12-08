@@ -1,7 +1,3 @@
-/**
- * Phase 0 stand-in for the Observatory backend: a deterministic library tree (no
- * randomness) that `mockObservatoryApi` serves in tests. No production code imports this.
- */
 import type { ObsEntry, ObsKind } from "@/types/observatory";
 
 type FixtureFolderMeta = {
@@ -12,12 +8,10 @@ type FixtureFolderMeta = {
 
 export type ObservatoryFixtures = {
   entries: ObsEntry[];
-  /** Every folder's relPath ("" is the root) with its editable metadata. */
   folders: Map<string, FixtureFolderMeta>;
 };
 
 const MB = 1024 * 1024;
-/** 2024-01-01T00:00:00Z */
 const BASE = 1_704_067_200;
 const DAY = 86_400;
 const PEAK_BUCKETS = 1024;
@@ -115,7 +109,6 @@ function handCrafted(): ObsEntry[] {
   ];
 }
 
-/** 7,000 files in one folder: mostly photos, some clips, with varied shapes and a few rotated. */
 function phoneDump(): ObsEntry[] {
   const shapes: [number, number][] = [
     [4032, 3024],
@@ -149,7 +142,6 @@ function phoneDump(): ObsEntry[] {
   return out;
 }
 
-/** Deterministic pseudo-waveform: 1024 buckets of 0-255. */
 export function fixturePeaks(relPath: string): number[] {
   let seed = 0;
   for (let i = 0; i < relPath.length; i++) seed = (seed * 31 + relPath.charCodeAt(i)) >>> 0;
@@ -177,17 +169,12 @@ export function buildObservatoryFixtures(): ObservatoryFixtures {
   };
   for (const e of entries) addFolder(e.relPath.slice(0, Math.max(0, e.relPath.lastIndexOf("/"))));
   addFolder("Travel/Empty trip");
-  folders.get("Family")!.color = "#d9486a"; // the rest stay null: the accent fallback
+  folders.get("Family")!.color = "#d9486a";
   folders.get("Travel")!.color = "#3a7bd5";
   folders.get("Audio")!.alias = "Sounds";
   return { entries, folders };
 }
 
-/**
- * A second, much smaller library ("Podcasts", id 2). Its tree is different, so a request that
- * forgets its library id answers with the wrong files and a test notices. One path is in both
- * libraries on purpose: a flag or a "now playing" mark must not cross over on a shared path.
- */
 export function buildSecondLibraryFixtures(): ObservatoryFixtures {
   const entries = [
     audio("Episodes/Pilot.mp3", 1500, { favorite: true }),

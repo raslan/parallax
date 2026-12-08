@@ -21,8 +21,6 @@ vi.mock("@/hooks/useLiveClips", () => ({
   useLiveClips: vi.fn(() => ({ clips: {}, ready: true, settled: true })),
 }));
 vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: vi.fn() }));
-// Like the real grid, builds only the first screenful of cards (thousands of them cost jsdom
-// 10 s and more), and says how many items it was handed.
 vi.mock("@/components/VirtualizedGrid", () => ({
   VirtualizedGrid: <T,>({
     items,
@@ -88,7 +86,6 @@ class ResizeObserverStub {
   disconnect() {}
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
-// jsdom has no Element.scrollTo (VirtualizedGrid resets scroll on filter change).
 Element.prototype.scrollTo = () => {};
 
 afterEach(() => {

@@ -16,7 +16,6 @@ vi.mock("@/lib/api", async (importOriginal) => {
   return { ...actual, api: { ...actual.api, getJobs: () => getJobs(), cancelJob: vi.fn() } };
 });
 
-// EventSource + matchMedia are stubbed globally in src/test-setup.ts (Task 1).
 beforeEach(() => {
   navigate.mockReset();
   getJobs.mockReset();

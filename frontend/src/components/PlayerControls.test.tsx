@@ -2,7 +2,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, cleanup, act } from "@testing-library/react";
 
-// The slice of the Video.js store the bridge uses. A paused video refuses to hide its controls.
 const listeners = new Set<() => void>();
 const store = {
   target: {} as object | null,
@@ -69,7 +68,6 @@ describe("PlayerControls", () => {
     const onVisibleChange = vi.fn();
     const props = { startHidden: false, onVisibleChange };
     const { rerender } = render(<PlayerControls {...props} request={{ show: true, nonce: 1 }} />);
-    // The request that was already there when this player mounted belonged to an earlier one.
     expect(store.toggleControls).not.toHaveBeenCalled();
     store.paused = true;
     onVisibleChange.mockClear();

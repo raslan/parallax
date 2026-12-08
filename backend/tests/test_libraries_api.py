@@ -1,7 +1,3 @@
-"""Video library routes: create, delete (and everything the delete must clean up), leftovers, the
-two bulk removals (Cleanup / Duplicates), browse, and the job triggers. Real files in a temp dir,
-the real app through `TestClient`; the watcher, stats and job queue are recorded by `lib_env`."""
-
 import os
 
 import pytest
@@ -58,9 +54,6 @@ def _file_ids(env, lib_id):
         s.close()
 
 
-# --- create -----------------------------------------------------------------
-
-
 def test_create_registers_the_library_and_starts_watching_it(lib_env):
     root = lib_env.root / "movies"
     root.mkdir()
@@ -93,13 +86,10 @@ def test_create_rejects_the_same_folder_twice_even_spelled_differently(lib_env):
 
 
 def test_create_rejects_a_folder_inside_or_around_an_existing_library(lib_env):
-    """`files.path` is unique across all video libraries, so two libraries that both cover a
-    folder cannot both index it: the second scan fails on UNIQUE(path) and the watcher logs the
-    same error on every sweep, forever."""
     outer = lib_env.root / "media"
     inner = outer / "movies"
     inner.mkdir(parents=True)
-    other = lib_env.root / "media2"  # shares a name prefix but is a different folder
+    other = lib_env.root / "media2"
     other.mkdir()
     assert lib_env.client.post(API, json={"name": "outer", "path": str(outer)}).status_code == 201
 
@@ -107,7 +97,7 @@ def test_create_rejects_a_folder_inside_or_around_an_existing_library(lib_env):
     sibling = lib_env.client.post(API, json={"name": "other", "path": str(other)})
 
     assert inside.status_code == 400 and "overlaps" in inside.json()["detail"]
-    assert sibling.status_code == 201  # 'media2' is not inside 'media'
+    assert sibling.status_code == 201
 
     parent_of = lib_env.client.post(API, json={"name": "up", "path": str(lib_env.root)})
     assert parent_of.status_code == 400
@@ -116,7 +106,7 @@ def test_create_rejects_a_folder_inside_or_around_an_existing_library(lib_env):
 def test_split_creates_one_library_per_visible_subfolder(lib_env):
     for name in ("Action", "Drama", ".hidden"):
         (lib_env.root / "all" / name).mkdir(parents=True)
-    _write(lib_env.root / "all" / "loose-file.mp4")  # a file is not a subfolder
+    _write(lib_env.root / "all" / "loose-file.mp4")
 
     r = lib_env.client.post(
         API, json={"path": str(lib_env.root / "all"), "split_into_sublibraries": True}
@@ -149,9 +139,6 @@ def test_split_errors(lib_env):
     assert missing.status_code == 400
 
 
-# --- read / update ----------------------------------------------------------
-
-
 def test_list_get_and_update(lib_env):
     root = lib_env.root / "m"
     root.mkdir()
@@ -168,14 +155,11 @@ def test_list_get_and_update(lib_env):
     assert lib_env.client.patch(f"{API}/999", json={"name": "x"}).status_code == 404
 
 
-# --- leftovers --------------------------------------------------------------
-
-
 def test_leftovers_counts_backups_in_every_originals_folder(lib_env):
     root = lib_env.root / "m"
     _write(root / "_originals" / "a.mp4", 100)
     _write(root / "sub" / "_originals" / "b.mp4", 50)
-    _write(root / "keep.mp4", 999)  # live media is not a leftover
+    _write(root / "keep.mp4", 999)
     lib_id = _library(lib_env, root)
 
     body = lib_env.client.get(f"{API}/{lib_id}/leftovers").json()
@@ -190,9 +174,6 @@ def test_leftovers_when_there_are_none_and_for_an_unknown_library(lib_env):
 
     assert lib_env.client.get(f"{API}/{lib_id}/leftovers").json()["has_leftovers"] is False
     assert lib_env.client.get(f"{API}/999/leftovers").status_code == 404
-
-
-# --- delete -----------------------------------------------------------------
 
 
 def test_delete_removes_rows_thumbnails_markers_and_schedules_but_never_the_media(lib_env):
@@ -216,7 +197,7 @@ def test_delete_removes_rows_thumbnails_markers_and_schedules_but_never_the_medi
     s.close()
     assert not os.path.exists(lib_env.thumbs / f"{file_id}.jpg")
     assert not os.path.exists(lib_env.thumbs / f"{file_id}.jpg.failed")
-    assert os.path.exists(media)  # deleting a library never touches the user's files
+    assert os.path.exists(media)
 
 
 def test_delete_stops_the_watcher_before_anything_else(lib_env):
@@ -238,10 +219,10 @@ def test_delete_keeps_originals_unless_asked_and_then_removes_only_those(lib_env
     other_id = _library(lib_env, lib_env.root / "other", name="Other")
 
     lib_env.client.delete(f"{API}/{lib_id}")
-    assert os.path.exists(backup) and os.path.exists(nested)  # default: kept on disk
+    assert os.path.exists(backup) and os.path.exists(nested)
 
     lib_env.client.delete(f"{API}/{other_id}?delete_leftovers=true")
-    assert os.path.exists(backup)  # a different library's delete must not reach them
+    assert os.path.exists(backup)
 
     again = _library(lib_env, root, name="Movies again")
     lib_env.client.delete(f"{API}/{again}?delete_leftovers=true")
@@ -268,7 +249,7 @@ def test_delete_cancels_and_detaches_its_own_running_jobs(lib_env):
         assert common.should_cancel(running_id)
         assert not common.should_cancel(done_id)
         s = lib_env.Session()
-        assert s.get(Job, running_id).library_id is None  # history stays, detached
+        assert s.get(Job, running_id).library_id is None
         assert s.get(Job, done_id).library_id is None
         s.close()
     finally:
@@ -276,8 +257,6 @@ def test_delete_cancels_and_detaches_its_own_running_jobs(lib_env):
 
 
 def test_delete_leaves_another_kinds_jobs_with_the_same_library_id_alone(lib_env):
-    """Video, image and audio library ids all count from 1 and `Job` has no kind column. Deleting
-    video library 7 must not cancel the running scan of *image* library 7, nor detach its job."""
     s = lib_env.Session()
     s.add(Library(id=7, name="V", path=str(lib_env.root / "v")))
     s.add(ImageLibrary(id=7, name="I", path=str(lib_env.root / "i")))
@@ -302,13 +281,8 @@ def test_delete_unknown_library_404s(lib_env):
     assert lib_env.client.delete(f"{API}/999").status_code == 404
 
 
-# --- bulk removal: Cleanup and Duplicates -----------------------------------
-
-
 @pytest.fixture(params=["cleanup", "duplicates"])
 def removal(request, lib_env):
-    """Both routes do the same job: move the files into `_originals/` and forget the rows."""
-
     def call(lib_id, ids):
         return lib_env.client.request(
             "DELETE", f"{API}/{lib_id}/{request.param}", json={"file_ids": ids}
@@ -338,28 +312,26 @@ def test_removal_moves_files_to_originals_forgets_rows_and_credits_stats(lib_env
 
 
 def test_removal_never_overwrites_an_existing_backup(lib_env, removal):
-    """An earlier removal left `_originals/movie.mp4`; a new `movie.mp4` shows up and is removed
-    too. The old backup is the only copy of that older file."""
     root, lib_id, (movie,) = _library_with_files(lib_env, "movie.mp4")
-    _write(root / "_originals" / "movie.mp4", 3)  # the earlier backup, different content
+    _write(root / "_originals" / "movie.mp4", 3)
 
     assert removal(lib_id, [movie]).status_code == 204
 
     backups = sorted(os.listdir(root / "_originals"))
     assert len(backups) == 2
-    assert (root / "_originals" / "movie.mp4").stat().st_size == 3  # untouched
+    assert (root / "_originals" / "movie.mp4").stat().st_size == 3
     assert not (root / "movie.mp4").exists()
 
 
 def test_removal_survives_repeated_name_collisions(lib_env, removal):
     root, lib_id, (movie,) = _library_with_files(lib_env, "movie.mp4")
     _write(root / "_originals" / "movie.mp4", 1)
-    _write(root / "_originals" / f"movie_{movie}.mp4", 2)  # even the id-suffixed name is taken
+    _write(root / "_originals" / f"movie_{movie}.mp4", 2)
 
     assert removal(lib_id, [movie]).status_code == 204
 
     sizes = sorted(p.stat().st_size for p in (root / "_originals").iterdir())
-    assert sizes == [1, 2, 10]  # three distinct files, none lost
+    assert sizes == [1, 2, 10]
 
 
 def test_removal_ignores_unknown_ids_and_files_of_other_libraries(lib_env, removal):
@@ -386,9 +358,6 @@ def test_removing_a_file_that_is_already_gone_forgets_the_row_without_crediting(
 
 
 def test_one_file_that_cannot_be_moved_does_not_strand_the_others(lib_env, removal, monkeypatch):
-    """A read-only folder, a permissions error: the files that did move must be forgotten (their
-    rows would otherwise point at paths that no longer exist) and the failure must be reported,
-    not swallowed and not a crash half-way."""
     import shutil
 
     root, lib_id, (a, b, c) = _library_with_files(lib_env, "a.mp4", "b.mp4", "c.mp4")
@@ -404,7 +373,7 @@ def test_one_file_that_cannot_be_moved_does_not_strand_the_others(lib_env, remov
     r = removal(lib_id, [a, b, c])
 
     assert r.status_code == 500 and "b.mp4" in r.json()["detail"]
-    assert (root / "b.mp4").exists()  # still there, still indexed
+    assert (root / "b.mp4").exists()
     assert _file_ids(lib_env, lib_id) == [b]
     assert not (root / "a.mp4").exists() and not (root / "c.mp4").exists()
     assert lib_env.removals == [("video", 2, 20)]
@@ -412,9 +381,6 @@ def test_one_file_that_cannot_be_moved_does_not_strand_the_others(lib_env, remov
 
 def test_removal_404s_for_an_unknown_library(lib_env, removal):
     assert removal(999, [1]).status_code == 404
-
-
-# --- cleanup listing --------------------------------------------------------
 
 
 def test_cleanup_lists_only_files_still_on_disk_and_needs_an_indexed_library(lib_env):
@@ -427,9 +393,6 @@ def test_cleanup_lists_only_files_still_on_disk_and_needs_an_indexed_library(lib
     empty = _library(lib_env, lib_env.root / "empty", name="Empty")
     assert lib_env.client.get(f"{API}/{empty}/cleanup").status_code == 422
     assert lib_env.client.get(f"{API}/999/cleanup").status_code == 404
-
-
-# --- browse -----------------------------------------------------------------
 
 
 def _browse(env, lib_id, **params):
@@ -466,8 +429,6 @@ def test_browse_sorts_and_filters(lib_env):
 
 
 def test_browse_treats_underscore_and_percent_in_folder_names_literally(lib_env):
-    """The prefix match is SQL LIKE, where `_` and `%` are wildcards: browsing `Show_1` also
-    listed the files of a sibling folder `Show 1`."""
     root = lib_env.root / "m"
     lib_id = _library(lib_env, root)
     _file(lib_env, lib_id, _write(root / "Show_1" / "ep.mp4"))
@@ -477,9 +438,6 @@ def test_browse_treats_underscore_and_percent_in_folder_names_literally(lib_env)
 
     assert [f["filename"] for f in _browse(lib_env, lib_id, path="Show_1")["files"]] == ["ep.mp4"]
     assert [f["filename"] for f in _browse(lib_env, lib_id, path="100%")["files"]] == ["x.mp4"]
-
-
-# --- job triggers -----------------------------------------------------------
 
 
 def test_scan_queues_a_scan_and_refuses_a_second_one(lib_env):
@@ -510,7 +468,7 @@ def test_extraction_jobs_need_indexed_files_and_run_one_at_a_time(lib_env, route
     lib_id = _library(lib_env, root)
     url = f"{API}/{lib_id}/{route}"
 
-    assert lib_env.client.post(url).status_code == 422  # nothing indexed yet
+    assert lib_env.client.post(url).status_code == 422
     _file(lib_env, lib_id, _write(root / "a.mp4"))
 
     r = lib_env.client.post(url)
@@ -525,16 +483,11 @@ def test_extraction_jobs_need_indexed_files_and_run_one_at_a_time(lib_env, route
     assert lib_env.client.post(f"{API}/999/{route}").status_code == 404
 
 
-# --- stats ------------------------------------------------------------------
-
-
 def test_scanner_module_thumbnail_dir_is_isolated(lib_env):
-    """Guard for this file's own fixture: a test must never touch the real thumbnail cache."""
     assert scanner.thumbnail_path(1) == str(lib_env.thumbs / "1.jpg")
 
 
 def test_browse_sorts_by_each_of_the_three_dates(lib_env):
-    """The folder view has its own sort table; it must know the same date keys as the flat list."""
     from datetime import datetime
 
     root = lib_env.root / "m"

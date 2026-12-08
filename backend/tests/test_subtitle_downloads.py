@@ -1,5 +1,3 @@
-"""The download cache: raw candidate downloads, kept an hour so a season pack is fetched once."""
-
 import os
 import time
 
@@ -39,7 +37,7 @@ def test_a_failed_write_leaves_the_previous_file_and_no_temp(folder, monkeypatch
         raise OSError("disk full")
 
     monkeypatch.setattr(dl.os, "replace", broken)
-    dl.put("subf2m", "id", b"second")  # a cache that cannot write never fails the download
+    dl.put("subf2m", "id", b"second")
     monkeypatch.setattr(dl.os, "replace", real_replace)
     assert dl.get("subf2m", "id") == b"first"
     assert not [n for n in os.listdir(folder) if n.endswith(".tmp")]
@@ -52,7 +50,7 @@ def test_an_id_cannot_escape_the_folder(folder, tmp_path):
     inside = {os.path.realpath(os.path.join(folder, n)) for n in os.listdir(folder)}
     assert all(p.startswith(os.path.realpath(folder) + os.sep) for p in inside)
     assert not (tmp_path / "etc").exists()
-    dl.put("../evil", "id", b"y")  # nor can the source name
+    dl.put("../evil", "id", b"y")
     assert all(
         os.path.dirname(os.path.realpath(os.path.join(folder, n))) == os.path.realpath(folder)
         for n in os.listdir(folder)

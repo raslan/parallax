@@ -32,7 +32,6 @@ def test_they_can_be_dropped_on_request():
     assert tt.prepare("[DISTANT EXPLOSION] Run!", drop_hi=True).core == "Run!"
     assert tt.prepare("(MUSIC PLAYING)", drop_hi=True).core == ""
     assert tt.prepare("FURY: Get down!", drop_hi=True).core == "Get down!"
-    # ordinary words in brackets or before a colon are speech, not notes
     assert tt.prepare("He said (quietly) hi.", drop_hi=True).core == "He said (quietly) hi."
     assert tt.prepare("Note: this is fine.", drop_hi=True).core == "Note: this is fine."
 
@@ -55,8 +54,8 @@ def test_fold_unknown_replaces_look_alikes_and_drops_the_rest():
 
     assert tt.fold_unknown("Königstrasse", is_unknown) == "Konigstrasse"
     assert tt.fold_unknown("abc ☃", is_unknown) == "abc "
-    assert tt.fold_unknown("abc", is_unknown) == "abc"  # nothing unknown: untouched
-    assert tt.fold_unknown("^.^.abc", is_unknown) == "..abc"  # unknown ASCII has no look-alike
+    assert tt.fold_unknown("abc", is_unknown) == "abc"
+    assert tt.fold_unknown("^.^.abc", is_unknown) == "..abc"
 
 
 def test_an_unknown_token_marker_never_reaches_the_subtitle():

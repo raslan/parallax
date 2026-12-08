@@ -1,5 +1,3 @@
-"""hls_common: the real-TS-start finder and the bounded fetch."""
-
 import socket
 import threading
 import time
@@ -27,8 +25,6 @@ def test_ts_start_skips_a_fake_header():
 
 
 def test_ts_start_ignores_a_stray_sync_byte_inside_the_junk():
-    # 0x47 inside the prefix must not be mistaken for the start: it is not
-    # repeated every 188 bytes.
     junk = b"\x47abc" + bytes(40)
     assert ts_start(junk + ts()) == len(junk)
 
@@ -94,8 +90,6 @@ def test_fetch_total_timeout_does_not_cut_a_normal_response(monkeypatch):
 
 
 def _trickle_server():
-    """A loopback server that sends one byte every 0.2 s forever: every read
-    succeeds, so a per-read timeout never fires."""
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
     sock.listen(1)
@@ -130,8 +124,6 @@ def test_a_timed_out_fetch_does_not_leave_its_connection_open():
     sock, closed_by_client = _trickle_server()
     with pytest.raises(FetchError):
         fetch_bytes(f"http://127.0.0.1:{sock.getsockname()[1]}/", attempts=1, total_timeout=1.0)
-    # the server keeps sending a byte every 0.2 s; once our side is shut down its
-    # next send fails and its thread ends
     deadline = time.monotonic() + 3
     while time.monotonic() < deadline and not closed_by_client.is_set():
         time.sleep(0.05)
@@ -202,7 +194,7 @@ def test_stop_ends_a_fetch_that_is_still_reading():
     deadline = time.monotonic() + 3
     while time.monotonic() < deadline and not closed_by_client.is_set():
         time.sleep(0.05)
-    assert closed_by_client.is_set()  # the connection was cut, not left to finish
+    assert closed_by_client.is_set()
     sock.close()
 
 
@@ -216,7 +208,7 @@ def test_stop_ends_the_wait_between_attempts(monkeypatch):
     started = time.monotonic()
     with pytest.raises(FetchError, match="stopped"):
         fetch_bytes("https://h.example/x", attempts=5, stop=stop)
-    assert time.monotonic() - started < 0.9  # the first backoff alone is 1 s
+    assert time.monotonic() - started < 0.9
     assert len(calls) == 1
 
 

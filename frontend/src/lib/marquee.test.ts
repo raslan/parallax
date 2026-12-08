@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { itemsInRect, rectBetween, type GridGeometry } from "./marquee";
 
-// 3 columns of 100x50 cells, 10px gaps, 7 items -> rows of 3, 3, 1.
 const grid: GridGeometry = {
   count: 7,
   columns: 3,

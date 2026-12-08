@@ -1,6 +1,3 @@
-"""run_splice_job — the Job wrapper around perform_merge (status transitions, the GPU
-marker landing in job.error, the watcher refresh)."""
-
 import logging
 import subprocess
 
@@ -122,5 +119,5 @@ def test_a_failed_library_refresh_is_logged_not_swallowed(seeded, monkeypatch, c
     monkeypatch.setattr("app.services.fs_watcher._apply", boom)
     with caplog.at_level(logging.WARNING, logger="app.services.splice"):
         sp.run_splice_job(job_id, ids, paths, _settings())
-    assert _job(Session, job_id)[0] == JobStatus.COMPLETED  # the merge itself still succeeded
+    assert _job(Session, job_id)[0] == JobStatus.COMPLETED
     assert "watcher exploded" in caplog.text

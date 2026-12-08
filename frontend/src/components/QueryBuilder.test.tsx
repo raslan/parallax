@@ -6,7 +6,6 @@ import { useQueryBuilder, type FieldDef } from "@/hooks/useQueryBuilder";
 
 afterEach(cleanup);
 
-// cmdk and Radix measure themselves with ResizeObserver, which jsdom lacks.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -46,14 +45,12 @@ function Harness({ onOutside }: { onOutside: () => void }) {
   );
 }
 
-/** A real click: the press, then the click it ends in. */
 function tap(el: Element) {
   fireEvent.pointerDown(el);
   fireEvent.mouseDown(el);
   fireEvent.click(el);
 }
 
-/** Add a condition (it opens), and report whether its editor was still open at an outside click. */
 function setup() {
   const openAtClick: boolean[] = [];
   render(<Harness onOutside={() => openAtClick.push(screen.queryByRole("spinbutton") !== null)} />);

@@ -106,14 +106,12 @@ describe("useOrganizeTags", () => {
       initialProps: { f: files },
     });
     await waitFor(() => expect(result.current.done).toBe(true));
-    rerender({ f: mkFiles(5) }); // new array identity, same path + size + mtime
+    rerender({ f: mkFiles(5) });
     await new Promise((r) => setTimeout(r, 20));
     expect(getOrganizeTags).toHaveBeenCalledTimes(1);
   });
 
   it("forget drops only the named files and reads them again, even at the same size and mtime", async () => {
-    // An edit that restores the modification time and keeps the size would otherwise be
-    // invisible to the path + size + mtime cache.
     let title = "before";
     getOrganizeTags.mockImplementation(async (paths: string[]) => ({
       tags: Object.fromEntries(paths.map((p) => [p, info(`${title}:${p}`)])),

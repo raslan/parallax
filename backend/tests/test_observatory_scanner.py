@@ -1,6 +1,3 @@
-"""Observatory scanner: the catalogue stays true to the root, and an unreachable root never
-costs the catalogue a row. Tiny synthetic files in tmp dirs and a private obs database only."""
-
 import asyncio
 import json
 import os
@@ -41,7 +38,6 @@ def _jpeg(root, rel, size=(40, 20), orientation=None):
 
 
 def _rid(db, path):
-    """The id of the root at `path`, added on first use."""
     row = db.query(ObsRoot).filter_by(path=os.path.realpath(path)).first()
     return row.id if row is not None else roots.add_root(db, path).id
 
@@ -65,8 +61,6 @@ def test_a_file_is_stamped_when_first_seen_and_keeps_it_across_rescans(obs_db, t
     first = _rows(obs_db)["a.jpg"].added_at
     assert first is not None and before <= first <= time.time()
 
-    # The file changes on disk (re-probed and updated) and a second file appears: only the new
-    # one gets a new stamp.
     os.utime(os.path.join(root, "a.jpg"), (1, 1))
     _jpeg(root, "b.jpg")
     _scan(root, obs_db, NEVER)
@@ -95,7 +89,7 @@ def test_new_files_are_inserted_with_their_metadata(obs_db, tmp_path, probes, au
     assert rows["audio/talk.mp3"].kind == "audio" and rows["audio/talk.mp3"].duration == 61.0
     pic = rows["trips/pic.jpg"]
     assert (pic.kind, pic.width, pic.height) == ("image", 40, 20)
-    assert pic.taken_at is not None  # EXIF DateTimeOriginal
+    assert pic.taken_at is not None
 
 
 def test_root_level_file_has_the_root_folder_key(obs_db, tmp_path):
@@ -110,7 +104,7 @@ def test_changed_mtime_updates_and_unchanged_is_not_reprobed(obs_db, tmp_path, p
     probes[v] = video_probe(duration=5.0)
     _scan(root, obs_db, NEVER)
 
-    probes[v] = video_probe(duration=99.0)  # the file did not change, so this must not be read
+    probes[v] = video_probe(duration=99.0)
     res = _scan(root, obs_db, NEVER)
     assert (res.added, res.updated) == (0, 0)
     assert _rows(obs_db)["c.mp4"].duration == 5.0
@@ -134,7 +128,6 @@ def test_a_deleted_file_loses_its_row_and_a_returning_one_is_new(obs_db, tmp_pat
     assert set(_rows(obs_db)) == {"keep.mp4"}
     assert os.path.exists(keep)
 
-    # Scanning again does not count it twice.
     assert _scan(root, obs_db, NEVER).removed == 0
 
     _write(root, "gone.mp4")
@@ -160,7 +153,7 @@ def test_a_root_that_does_not_exist_is_unavailable_and_changes_nothing(obs_db, t
 def test_a_root_that_is_a_file_or_unknown_is_unavailable(obs_db, tmp_path):
     f = _write(str(tmp_path), "plain.txt")
     assert _scan(f, obs_db, NEVER).status == "unavailable"
-    assert sc.scan_root(9999, obs_db, NEVER).status == "unavailable"  # no such root
+    assert sc.scan_root(9999, obs_db, NEVER).status == "unavailable"
 
 
 def test_an_empty_root_with_a_populated_catalogue_is_unavailable(obs_db, tmp_path):
@@ -171,7 +164,7 @@ def test_an_empty_root_with_a_populated_catalogue_is_unavailable(obs_db, tmp_pat
     _scan(root, obs_db, NEVER)
     os.remove(os.path.join(root, "a.mp4"))
     os.remove(os.path.join(root, "b", "c.mp4"))
-    os.rmdir(os.path.join(root, "b"))  # the drive is "mounted" but shows nothing
+    os.rmdir(os.path.join(root, "b"))
 
     res = _scan(root, obs_db, NEVER)
 
@@ -225,7 +218,6 @@ def test_exif_rotated_images_swap_width_and_height(obs_db, tmp_path, orientation
 
 def test_non_ascii_and_long_names_round_trip(obs_db, tmp_path):
     root = str(tmp_path)
-    # 300+ characters in all, each path component within the filesystem's 255 byte limit.
     long_name = "d" * 100 + "/" + "L" * 196 + ".mp4"
     nfc = unicodedata.normalize("NFC", "café/日本語 🎬.mp4")
     _write(root, long_name)
@@ -283,7 +275,7 @@ def test_a_probe_failure_still_records_the_entry_and_the_scan_continues(
         assert r.size >= 0 and r.mtime > 0 and r.kind in ("image", "video")
     assert rows["zero.jpg"].size == 0
     assert (rows["ok.mp4"].width, rows["ok.mp4"].height) == (640, 360)
-    assert os.path.getsize(zero) == 0  # the media is never touched
+    assert os.path.getsize(zero) == 0
 
 
 def test_a_probe_failure_on_a_rescan_keeps_known_metadata(obs_db, tmp_path, probes):
@@ -291,7 +283,7 @@ def test_a_probe_failure_on_a_rescan_keeps_known_metadata(obs_db, tmp_path, prob
     v = _write(root, "c.mp4")
     probes[v] = video_probe(duration=5.0, width=100, height=50)
     _scan(root, obs_db, NEVER)
-    probes[v] = {}  # a transient ffprobe failure
+    probes[v] = {}
     os.utime(v, (2_000_000, 2_000_000))
     _scan(root, obs_db, NEVER)
     row = _rows(obs_db)["c.mp4"]
@@ -312,7 +304,7 @@ def test_a_rescan_drops_stars_of_files_that_are_gone_and_keeps_the_rest(obs_db, 
 
     assert res.favorites_removed == 1
     assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["kept/y.mp4"]
-    assert [a.name for a in obs_db.query(ObsFolderAlias)] == ["Mine"]  # names are not stars
+    assert [a.name for a in obs_db.query(ObsFolderAlias)] == ["Mine"]
 
 
 def test_stars_under_an_unreadable_folder_are_kept(obs_db, tmp_path):
@@ -338,7 +330,7 @@ def test_a_folder_that_lists_empty_loses_its_rows_and_stars(obs_db, tmp_path):
     _scan(root, obs_db, NEVER)
     ud.set_favorite(obs_db, _rid(obs_db, root), "nas/a.mp4", True)
     shutil.rmtree(os.path.join(root, "nas"))
-    os.makedirs(os.path.join(root, "nas"))  # the folder is there, everything in it is gone
+    os.makedirs(os.path.join(root, "nas"))
     res = _scan(root, obs_db, NEVER)
 
     assert res.removed == 2 and res.favorites_removed == 1
@@ -396,8 +388,8 @@ def test_a_kept_library_added_back_while_its_drive_is_empty_keeps_its_stars(obs_
     _scan(root, obs_db, NEVER)
     rid = _rid(obs_db, root)
     ud.set_favorite(obs_db, rid, "a/x.mp4", True)
-    roots.remove_root(obs_db, rid, keep=True)  # entries go, the star stays
-    os.remove(os.path.join(root, "a", "x.mp4"))  # the folder is back but holds nothing yet
+    roots.remove_root(obs_db, rid, keep=True)
+    os.remove(os.path.join(root, "a", "x.mp4"))
     assert roots.add_root(obs_db, root).id == rid
     res = sc.scan_root(rid, obs_db, NEVER)
     assert res.status == "unavailable"
@@ -409,7 +401,7 @@ def test_an_unavailable_root_drops_no_stars(obs_db, tmp_path):
     _write(root, "a/x.mp4")
     _scan(root, obs_db, NEVER)
     ud.set_favorite(obs_db, _rid(obs_db, root), "a/x.mp4", True)
-    os.remove(os.path.join(root, "a", "x.mp4"))  # an empty root is "unavailable", not "deleted"
+    os.remove(os.path.join(root, "a", "x.mp4"))
     res = _scan(root, obs_db, NEVER)
     assert res.status == "unavailable"
     assert obs_db.query(ObsFavorite).count() == 1
@@ -422,7 +414,7 @@ def test_a_file_that_cannot_be_inspected_is_kept_not_deleted(obs_db, tmp_path):
     _write(root, "other/b.mp4")
     _scan(root, obs_db, NEVER)
     ud.set_favorite(obs_db, _rid(obs_db, root), "dir/a.mp4", True)
-    os.chmod(os.path.join(root, "dir"), 0o444)  # names can be listed, files cannot be stat'ed
+    os.chmod(os.path.join(root, "dir"), 0o444)
     try:
         res = _scan(root, obs_db, NEVER)
     finally:
@@ -448,9 +440,8 @@ def test_a_big_tree_scans_in_batches_and_cancel_is_honoured_between_them(
 
     res = _scan(root, obs_db, NEVER)
     assert res.added == 7000 and obs_db.query(ObsEntry).count() == 7000
-    assert len(commits) >= 14  # one per batch
+    assert len(commits) >= 14
 
-    # Cancel after the second batch.
     obs_db.query(ObsEntry).delete()
     obs_db.commit()
 
@@ -484,9 +475,6 @@ def test_iter_entries_yields_records_without_a_database(tmp_path, probes):
     ]
 
 
-# --- meta and the job --------------------------------------------------------
-
-
 @pytest.fixture
 def job_env(fs_db, obs_db, monkeypatch):
     monkeypatch.setattr(scan_job, "SessionLocal", fs_db)
@@ -495,8 +483,6 @@ def job_env(fs_db, obs_db, monkeypatch):
 
 
 class _Keep:
-    """Hands the job the test's obs session and ignores its close()."""
-
     def __init__(self, s):
         self._s = s
 
@@ -544,7 +530,6 @@ def test_scan_job_completes_and_records_meta_only_on_ok(job_env, obs_db, tmp_pat
     stamp = row.last_scan_at
     assert stamp and row.last_scan_status == "ok" and row.path == os.path.realpath(root)
 
-    # The drive goes away: the job fails loudly, the catalogue and last scan stay.
     os.remove(os.path.join(root, "a.mp4"))
     os.rmdir(root)
     jid2 = _new_job(job_env, rid)
@@ -574,7 +559,7 @@ def test_scan_job_fills_folder_colours_and_survives_a_failure(
     monkeypatch.setattr(scan_job, "fill_colors", boom)
     jid = _new_job(job_env, rid)
     scan_job.run_scan_job(jid, rid, root)
-    assert _state(job_env, jid)[0] == JobStatus.COMPLETED  # a bonus step never fails the scan
+    assert _state(job_env, jid)[0] == JobStatus.COMPLETED
 
 
 def test_scan_job_cancelled_before_it_starts_the_work(job_env, obs_db, tmp_path):
@@ -612,7 +597,7 @@ def test_a_second_enqueue_while_one_is_active_is_refused(fs_db, monkeypatch, tmp
 
     monkeypatch.setattr(app.queue, "enqueue", fake_enqueue)
 
-    async def enqueue_scan(db, root_id, path):  # what the routes do: create the row, then queue it
+    async def enqueue_scan(db, root_id, path):
         job_id = scan_job.create_scan_job(db, root_id)
         await scan_job.queue_scan(job_id, root_id, path)
         return job_id
@@ -622,7 +607,6 @@ def test_a_second_enqueue_while_one_is_active_is_refused(fs_db, monkeypatch, tmp
     with pytest.raises(scan_job.ScanAlreadyActive):
         asyncio.run(enqueue_scan(s, 1, str(tmp_path)))
     assert len(queued) == 1 and queued[0][0] == first and queued[0][2] == (first, 1, str(tmp_path))
-    # Another root is not blocked by root 1's scan.
     second = asyncio.run(enqueue_scan(s, 2, str(tmp_path)))
     assert second != first and len(queued) == 2
     assert scan_job.active_root_ids(s) == {1, 2}
@@ -633,9 +617,6 @@ def test_a_second_enqueue_while_one_is_active_is_refused(fs_db, monkeypatch, tmp
     s.commit()
     assert asyncio.run(enqueue_scan(s, 1, str(tmp_path))) != first
     s.close()
-
-
-# --- on-disk spelling, a changed root, the catalogue reset -------------------
 
 
 def test_an_nfd_named_file_keeps_its_on_disk_path(obs_db, tmp_path):
@@ -653,7 +634,6 @@ def test_an_nfd_named_file_keeps_its_on_disk_path(obs_db, tmp_path):
     assert os.path.exists(os.path.join(root, rows[nfc].disk_rel))
     assert rows["plain.mp4"].disk_rel is None
 
-    # The on-disk spelling is refreshed even when the file itself did not change.
     obs_db.query(ObsEntry).update({ObsEntry.disk_rel: None})
     obs_db.commit()
     res = _scan(root, obs_db, NEVER)
@@ -670,7 +650,7 @@ def test_nfc_and_nfd_spellings_of_one_name_do_not_abort_the_scan(obs_db, tmp_pat
 
     assert res.status == "ok" and res.added == 2 and res.skipped == 1
     assert set(_rows(obs_db)) == {unicodedata.normalize("NFC", "é.mp4"), "other.mp4"}
-    assert _scan(root, obs_db, NEVER).skipped == 1  # and again, no crash
+    assert _scan(root, obs_db, NEVER).skipped == 1
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file permissions")
@@ -678,7 +658,7 @@ def test_an_unreadable_nfd_folder_does_not_flag_its_files_missing(obs_db, tmp_pa
     root = str(tmp_path)
     nfd = unicodedata.normalize("NFD", "é")
     _write(root, f"{nfd}/a.mp4")
-    _write(root, "visible.mp4")  # so the root is not "empty"
+    _write(root, "visible.mp4")
     _scan(root, obs_db, NEVER)
     os.chmod(os.path.join(root, nfd), 0)
     try:
@@ -698,7 +678,7 @@ def test_a_root_whose_path_moved_since_the_job_was_queued_is_refused(job_env, ob
     before = {k: (v.mtime, v.missing) for k, v in _rows(obs_db).items()}
 
     jid = _new_job(job_env, rid)
-    scan_job.run_scan_job(jid, rid, b)  # queued for b, but the root still points at a
+    scan_job.run_scan_job(jid, rid, b)
 
     status, error, _ = _state(job_env, jid)
     assert status == JobStatus.FAILED
@@ -711,7 +691,6 @@ def test_a_root_whose_path_moved_since_the_job_was_queued_is_refused(job_env, ob
     assert row.last_scan_status == "root_changed" and row.last_scan_at == stamp
     assert row.path == os.path.realpath(a)
     assert {k: (v.mtime, v.missing) for k, v in _rows(obs_db).items()} == before
-    # The same folder spelled another way is not a change.
     link = str(tmp_path / "alias")
     os.symlink(a, link)
     ok = _new_job(job_env, rid)
@@ -742,7 +721,7 @@ def test_reset_catalogue_clears_derived_data_only(obs_db, tmp_path):
     row = obs_db.get(ObsRoot, rid)
     assert obs_db.query(ObsEntry).count() == 0 and obs_db.query(ObsPeaks).count() == 0
     assert row.last_scan_at is None and row.last_scan_status is None
-    assert row.path == os.path.realpath(str(tmp_path))  # no new path: the folder is kept
+    assert row.path == os.path.realpath(str(tmp_path))
     assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["a.mp4"]
     assert [(a.folder, a.name) for a in obs_db.query(ObsFolderAlias)] == [("", "Home")]
 
@@ -761,16 +740,13 @@ def test_reset_with_a_new_path_lets_the_next_scan_proceed(obs_db, tmp_path):
     roots.reset_catalogue(obs_db, rid, new)
 
     assert obs_db.get(ObsRoot, rid).path == os.path.realpath(new)
-    assert obs_db.get(ObsRoot, rid).name == "new"  # the default label followed the folder
+    assert obs_db.get(ObsRoot, rid).name == "new"
     res = sc.scan_root(rid, obs_db, NEVER)
     assert (res.status, res.added, res.removed) == ("ok", 2, 0)
     assert not any(e.missing for e in obs_db.query(ObsEntry))
     assert [f.rel_path for f in obs_db.query(ObsFavorite)] == ["a.mp4"]
     assert [a.name for a in obs_db.query(ObsFolderAlias)] == ["Home"]
     assert obs_db.query(ObsFolderCover).one().cover_rel_path == "a.mp4"
-
-
-# --- several roots ----------------------------------------------------------
 
 
 def test_scanning_one_root_never_touches_another(obs_db, tmp_path):
@@ -799,7 +775,7 @@ def test_an_unavailable_root_does_not_disturb_the_other_roots(obs_db, tmp_path):
     _write(b, "b.mp4")
     _scan(a, obs_db, NEVER)
     _scan(b, obs_db, NEVER)
-    os.remove(os.path.join(a, "a.mp4"))  # a mounts empty; b is fine
+    os.remove(os.path.join(a, "a.mp4"))
     assert _scan(a, obs_db, NEVER).status == "unavailable"
     assert _scan(b, obs_db, NEVER).status == "ok"
     assert [e.missing for e in obs_db.query(ObsEntry)] == [False, False]
@@ -834,8 +810,6 @@ def test_reset_catalogue_of_one_root_leaves_the_other_and_all_user_data(obs_db, 
 
 
 def test_deleting_a_root_row_cascades_derived_rows_but_never_user_data(obs_db, tmp_path):
-    """Not a feature yet (removing a root will decide this explicitly); the schema must not eat
-    your data meanwhile."""
     a = str(tmp_path / "a")
     _write(a, "x.mp4")
     _scan(a, obs_db, NEVER)
@@ -916,9 +890,6 @@ def test_boot_fails_orphaned_observatory_scan_jobs(fs_db):
     ]
 
 
-# --- a library removed while its scan runs --------------------------------------------------
-
-
 def test_a_scan_that_outlives_its_removal_leaves_nothing_behind(
     job_env, obs_db, tmp_path, monkeypatch
 ):
@@ -935,8 +906,8 @@ def test_a_scan_that_outlives_its_removal_leaves_nothing_behind(
 
     def scan_then_get_removed(root_id, db, should_cancel, on_progress=None, refresh=False):
         result = real_scan(root_id, db, should_cancel, on_progress, refresh=refresh)
-        roots.remove_root(db, root_id, keep=True)  # the owner removes it mid-scan...
-        db.add(  # ...and the scan's last batch still lands
+        roots.remove_root(db, root_id, keep=True)
+        db.add(
             ObsEntry(
                 root_id=root_id,
                 rel_path="late.mp4",
@@ -972,7 +943,7 @@ def test_the_scan_stops_writing_once_its_library_is_flagged_removed(obs_db, tmp_
 
     def cancel():
         if obs_db.query(ObsEntry).filter_by(root_id=rid).count() >= sc.BATCH_SIZE:
-            roots.flag_removed(obs_db, rid)  # removed between the first and second batch
+            roots.flag_removed(obs_db, rid)
         return False
 
     res = sc.scan_root(rid, obs_db, cancel)
@@ -993,7 +964,7 @@ def test_a_renamed_folder_leaves_no_trace_not_even_its_stars(obs_db, tmp_path):
 
     assert (res.added, res.removed) == (2, 2)
     assert set(_rows(obs_db)) == {"New/a.jpg", "New/deep/b.jpg", "stay/c.jpg"}
-    assert obs_db.query(ObsFavorite).count() == 0  # the old name is not left in Favorites
+    assert obs_db.query(ObsFavorite).count() == 0
 
 
 def test_rows_flagged_missing_by_an_older_scan_are_cleared(obs_db, tmp_path):
@@ -1006,9 +977,6 @@ def test_rows_flagged_missing_by_an_older_scan_are_cleared(obs_db, tmp_path):
     _write(root, "b.jpg")
     assert _scan(root, obs_db, NEVER).removed == 1
     assert set(_rows(obs_db)) == {"b.jpg"}
-
-
-# --- the three dates --------------------------------------------------------
 
 
 def _utc(*args) -> float:
@@ -1052,14 +1020,11 @@ def test_a_rescan_stamps_rows_that_never_had_an_added_time(obs_db, tmp_path):
     obs_db.commit()
 
     before = time.time()
-    _scan(root, obs_db, NEVER)  # nothing changed on disk
+    _scan(root, obs_db, NEVER)
 
     rows = _rows(obs_db)
     assert rows["a.jpg"].added_at is not None and rows["a.jpg"].added_at >= before
     assert rows["b.jpg"].added_at == kept
-
-
-# --- refresh data -----------------------------------------------------------
 
 
 def _refresh(path, db, should_cancel=NEVER):
@@ -1073,9 +1038,9 @@ def test_refresh_rereads_files_that_did_not_change(obs_db, tmp_path, probes):
     _scan(root, obs_db, NEVER)
     assert _rows(obs_db)["clip.webm"].taken_at is None
 
-    probes[v] = video_probe(tags={"DATE": "20190304"})  # a better reader, an unchanged file
+    probes[v] = video_probe(tags={"DATE": "20190304"})
     _scan(root, obs_db, NEVER)
-    assert _rows(obs_db)["clip.webm"].taken_at is None  # a plain rescan skips it
+    assert _rows(obs_db)["clip.webm"].taken_at is None
 
     res = _refresh(root, obs_db)
     assert res.status == "ok" and res.updated == 1
@@ -1111,7 +1076,7 @@ def test_a_failed_reprobe_during_refresh_keeps_the_known_date(obs_db, tmp_path, 
     _scan(root, obs_db, NEVER)
     assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
 
-    probes[v] = {}  # ffprobe fails this time
+    probes[v] = {}
     _refresh(root, obs_db)
 
     assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
@@ -1157,7 +1122,7 @@ def test_refresh_clears_a_date_the_new_reader_no_longer_finds(obs_db, tmp_path, 
     _scan(root, obs_db, NEVER)
     assert _rows(obs_db)["clip.webm"].taken_at == _utc(2019, 3, 4, 12)
 
-    probes[v] = video_probe()  # a good probe that finds no date this time
+    probes[v] = video_probe()
     _refresh(root, obs_db)
 
     assert _rows(obs_db)["clip.webm"].taken_at is None
@@ -1170,7 +1135,7 @@ def test_a_changed_file_that_lost_its_date_tag_loses_its_content_date(obs_db, tm
     _scan(root, obs_db, NEVER)
 
     probes[v] = video_probe()
-    os.utime(v, (1_700_000_000, 1_700_000_000))  # the file changed on disk
+    os.utime(v, (1_700_000_000, 1_700_000_000))
     _scan(root, obs_db, NEVER)
 
     assert _rows(obs_db)["clip.webm"].taken_at is None
@@ -1183,7 +1148,7 @@ def test_files_found_by_the_scan_that_stamps_old_rows_sort_above_those_rows(obs_
     obs_db.query(ObsEntry).filter_by(rel_path="old.jpg").update({"added_at": None})
     obs_db.commit()
 
-    _jpeg(root, "new.jpg")  # obtained after the upgrade, found by the same scan
+    _jpeg(root, "new.jpg")
     _scan(root, obs_db, NEVER)
 
     rows = _rows(obs_db)

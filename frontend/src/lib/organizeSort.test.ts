@@ -217,8 +217,7 @@ describe("sortFiles by tag", () => {
   const tags: Record<string, OrganizeTagInfo | null> = {
     "/r/x": info("Track 10"),
     "/r/y": info("Track 2"),
-    "/r/z": info(), // loaded, no title
-    // /r/w: not loaded yet
+    "/r/z": info(),
   };
   const order = (fs: OrganizeFile[]) => fs.map((x) => x.name);
 

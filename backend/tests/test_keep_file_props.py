@@ -1,11 +1,3 @@
-"""Every flow that replaces a file with new content keeps the old file's dates and mode.
-
-A photo manager or media server sees a replaced file as new when its mtime jumps to "now", so
-each replace path copies the old file's properties onto the finished temp file first
-(`file_props.copy_props`). Real files and tiny ffmpeg fixtures; only the encoder is pinned so the
-test never depends on the host's GPU.
-"""
-
 import os
 import shutil
 import stat
@@ -27,7 +19,6 @@ needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg
 
 
 def _age(path):
-    """Give a file an old mtime and a distinctive mode, as a long-lived library file has."""
     os.chmod(path, OLD_MODE)
     os.utime(path, ns=(OLD_NS, OLD_NS))
     return str(path)
@@ -86,7 +77,6 @@ def test_audio_compress_keeps_the_original_dates_and_mode(fs_db, tmp_path):
 
 @needs_ffmpeg
 def test_audio_toolbox_keeps_the_original_dates_and_mode(fs_db, tmp_path):
-    # no database row, so the toolbox re-encodes as AAC: the source has to be an AAC container
     src = _age(_ffmpeg(tmp_path / "song.m4a", "sine=d=1", args=["-ac", "2", "-c:a", "aac"]))
     ok, error = at._toolbox_fix_one(src, {"channel_op": "mono"}, False, 1)
     assert ok, error

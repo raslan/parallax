@@ -1,5 +1,3 @@
-"""POST /subtitles/searches: start the search job for a folder."""
-
 import json
 from concurrent.futures import ThreadPoolExecutor
 
@@ -132,8 +130,6 @@ def test_a_trailing_slash_is_the_same_folder(client, queued, jobs, folder, video
 def test_a_search_that_is_being_cancelled_does_not_block_a_new_one(
     client, queued, jobs, folder, videos
 ):
-    # Cancelling a running search only asks it to stop at its next checkpoint, so its row stays
-    # RUNNING for a while; the user starting over from the Titles step must not get a 409.
     from app.services.common import clear_cancel, request_cancel
 
     first = client.post("/api/subtitles/searches", json=body(folder, videos)).json()["job_id"]
@@ -180,16 +176,16 @@ def test_two_simultaneous_requests_for_one_folder_make_one_job(
     "mutate",
     [
         lambda b: b.update(rows=[]),
-        lambda b: b.update(rows=b["rows"] * 2500 + b["rows"][:1]),  # 5001
+        lambda b: b.update(rows=b["rows"] * 2500 + b["rows"][:1]),
         lambda b: b["rows"][0].update(title_key="nope"),
-        lambda b: b["rows"][0].update(language="de"),  # not one of the languages
+        lambda b: b["rows"][0].update(language="de"),
         lambda b: b.update(providers=["nosuchsite"]),
         lambda b: b.update(providers=[]),
         lambda b: b.update(
             save={"keep_existing": False, "sync_after": False, "engine": None}, check_lengths=False
         ),
         lambda b: b.update(scope="everything"),
-        lambda b: b["rows"][1].update(key=b["rows"][0]["key"]),  # duplicate row key
+        lambda b: b["rows"][1].update(key=b["rows"][0]["key"]),
     ],
 )
 def test_validation_refuses_a_bad_request_and_creates_nothing(

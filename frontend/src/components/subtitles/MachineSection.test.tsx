@@ -101,7 +101,6 @@ describe("MachineSection", () => {
     renderSection([video("en")], blockedReasons({ speechModelReady: true, packsInstalled: 2 }));
     const targets = screen.getByRole("group", { name: "Translate into" });
     expect(targets.textContent).toContain("Arabic");
-    // English already has a real subtitle here; its pack is still offered.
     expect(targets.textContent).toContain("English");
     expect(targets.textContent).not.toContain("German");
   });
@@ -119,7 +118,6 @@ describe("MachineSection", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Arabic" }));
     fireEvent.click(screen.getByRole("button", { name: /Choose a file/ }));
-    // No source is chosen yet, so no video is chosen: the count says 0 and the button waits.
     expect(button(/^Translate 0 videos/).disabled).toBe(true);
     expect(screen.getByText("Choose a source file first")).toBeTruthy();
   });

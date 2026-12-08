@@ -56,7 +56,7 @@ def test_parse_probe_extracts_main_streams_and_fps_fraction():
     f = parse_probe("/x/y.mkv", data)
     assert (f.vcodec, f.width, f.height, f.pix_fmt) == ("hevc", 1280, 720, "yuv420p10le")
     assert f.fps == pytest.approx(29.97, abs=0.01)
-    assert (f.acodec, f.sample_rate, f.channels) == ("opus", 48000, 6)  # first audio only
+    assert (f.acodec, f.sample_rate, f.channels) == ("opus", 48000, 6)
     assert f.duration == 12.5 and f.has_audio
 
 
@@ -122,7 +122,7 @@ def test_chapters_have_cumulative_millisecond_ranges_and_escape_titles():
 
 def test_duration_ok_tolerance():
     assert duration_ok(100.0, 100.0)
-    assert duration_ok(101.5, 100.0)  # within 2 s / 1 %
+    assert duration_ok(101.5, 100.0)
     assert not duration_ok(90.0, 100.0)
     assert not duration_ok(0.0, 5.0)
 
@@ -132,7 +132,7 @@ def test_copy_cmd_without_chapters():
     assert cmd[:6] == ["ffmpeg", "-y", "-f", "concat", "-safe", "0"]
     assert cmd[cmd.index("-i") + 1] == "/t/list.txt"
     assert "-c" in cmd and cmd[cmd.index("-c") + 1] == "copy"
-    assert cmd[cmd.index("-map_chapters") + 1] == "-1"  # chapters off: carry none over
+    assert cmd[cmd.index("-map_chapters") + 1] == "-1"
     assert cmd[-1] == "/t/out.mp4"
 
 
@@ -169,7 +169,7 @@ def test_reencode_cmd_filtergraph_scales_pads_even_and_silences_missing_audio():
     assert graph.count("scale=1920:1080:force_original_aspect_ratio=decrease") == 3
     assert graph.count("pad=1920:1080:(ow-iw)/2:(oh-ih)/2") == 3
     assert "fps=24" in graph
-    assert "anullsrc" in graph and "atrim=duration=10" in graph  # only the silent one
+    assert "anullsrc" in graph and "atrim=duration=10" in graph
     assert "concat=n=3:v=1:a=1[v][a]" in graph
     assert cmd.count("-i") == 3
     assert cmd[cmd.index("-map") + 1] == "[v]"
@@ -243,7 +243,7 @@ def test_rotation_difference_forces_reencode():
 
 
 def test_reencode_swaps_target_size_for_a_rotated_reference():
-    ref = _facts(width=320, height=180, rotation=90)  # displays as 180x320 portrait
+    ref = _facts(width=320, height=180, rotation=90)
     cmd = build_reencode_cmd([ref, ref], ref, "/t/o.mkv", "h264", 23, "fast", None, None)
     assert "scale=180:320" in cmd[cmd.index("-filter_complex") + 1]
 
@@ -258,7 +258,7 @@ def test_vaapi_cmd_uploads_frames_to_the_device_after_the_software_graph():
     )
     assert cmd[cmd.index("-init_hw_device") + 1] == "vaapi=va:/dev/dri/renderD128"
     assert cmd[cmd.index("-filter_hw_device") + 1] == "va"
-    assert cmd.index("-init_hw_device") < cmd.index("-i")  # global option, before the inputs
+    assert cmd.index("-init_hw_device") < cmd.index("-i")
     graph = cmd[cmd.index("-filter_complex") + 1]
     assert graph.endswith("[vc]format=nv12,hwupload[v]")
     assert cmd[cmd.index("-c:v") + 1] == "h264_vaapi"

@@ -1,9 +1,3 @@
-"""Embedded cover art survives Audio Compress and Audio Toolbox, for every format they write.
-
-Real ffmpeg on generated media. The pictures are put into the sources with mutagen and read back
-out of the results with ffmpeg and ffprobe.
-"""
-
 import base64
 import json
 import subprocess
@@ -27,7 +21,6 @@ pytestmark = needs_ffmpeg
 
 SECONDS = 6
 
-# extension -> (encoder that writes it, the codec name ffprobe then reports)
 FORMATS = {
     ".mp3": (["-c:a", "libmp3lame"], "mp3"),
     ".m4a": (["-c:a", "aac"], "aac"),
@@ -75,7 +68,6 @@ def _flac_picture(data: bytes, kind: int) -> Picture:
 
 
 def _attach(path: str, *images: bytes) -> None:
-    """Embed `images` in `path` the way its format stores cover art: the first as the front."""
     kinds = [3, *[4] * (len(images) - 1)]
     pairs = list(zip(images, kinds, strict=True))
     if path.endswith((".mp3", ".aac", ".wav", ".aiff", ".aif")):
@@ -142,7 +134,6 @@ def _streams(path: str) -> list[dict]:
 
 
 def _covers(path: str) -> list[bytes]:
-    """The bytes of every attached picture ffmpeg finds in `path`, in order."""
     found = []
     for stream in _streams(path):
         if not stream.get("disposition", {}).get("attached_pic"):
@@ -173,7 +164,6 @@ def _compress(src: str, target: str) -> str:
 
 
 def _catalogue(db, *paths: str) -> list[int]:
-    """Rows as a scan would leave them: the toolbox picks its encoder from the codec."""
     with db() as session:
         lib = AudioLibrary(name=f"L{paths[0]}", path=paths[0].rsplit("/", 1)[0])
         session.add(lib)
@@ -273,7 +263,6 @@ def test_a_bmp_picture_goes_into_m4a_too(db, tmp_path):
 
 
 def _with_video_track(tmp_path, picture: bytes) -> str:
-    """An .m4a that also holds a real video track, beside its cover."""
     path = str(tmp_path / "clip.m4a")
     ffmpeg(
         "-f", "lavfi", "-i", f"testsrc=d={SECONDS}:s=64x64:r=10",
@@ -313,7 +302,6 @@ def _job(db, kind: str) -> int:
 
 
 def test_a_picture_the_new_format_cannot_hold_is_logged_not_an_error(db, tmp_path, pictures):
-    """M4A has no picture type for GIF."""
     src = str(tmp_path / "take.mp3")
     ffmpeg("-f", "lavfi", "-i", f"sine=d={SECONDS}", "-c:a", "libmp3lame", "-b:a", "320k", src)
     _attach(src, pictures["anim"], pictures["back"])

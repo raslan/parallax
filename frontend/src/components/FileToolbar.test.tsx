@@ -50,7 +50,6 @@ describe("FileToolbar", () => {
     expect(screen.getByRole("textbox", { name: "Search files…" })).toBeTruthy();
   });
 
-  // The two wrap to a line as one, so neither is ever left on its own.
   it("keeps the view switch and the card size together, the size only for a grid", () => {
     const { rerender } = render(<FileToolbar {...base} view={view("grid")} />);
     const toggle = screen.getByRole("button", { name: "Grid view" }).parentElement;

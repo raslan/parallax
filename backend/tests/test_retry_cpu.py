@@ -10,11 +10,10 @@ def test_software_encoder_names():
         "libx265",
         "libsvtav1",
     ]
-    assert rc.software_encoder("vp9") == "libx264"  # unknown target: never a hardware encoder
+    assert rc.software_encoder("vp9") == "libx264"
 
 
 def test_splice_still_exposes_the_moved_symbols():
-    # existing imports and tests resolve through splice
     assert sp.GPU_FAILED_PREFIX == rc.GPU_FAILED_PREFIX == "GPU encode failed"
     assert sp.software_encoder is rc.software_encoder
     assert issubclass(sp.GpuEncodeFailed, RuntimeError)
@@ -24,9 +23,7 @@ def test_mark_gpu_failed_round_trips_and_dedupes():
     out = rc.mark_gpu_failed({"codec": "hevc"}, ["/b.mkv", "/a.mkv", "/a.mkv"])
     assert out == {"codec": "hevc", "gpu_failed": ["/a.mkv", "/b.mkv"]}
     assert rc.gpu_failed_paths(json.dumps(out)) == ["/a.mkv", "/b.mkv"]
-    # empty list removes the key entirely
     assert rc.mark_gpu_failed(out, []) == {"codec": "hevc"}
-    # the input dict is never mutated
     original = {"codec": "hevc"}
     rc.mark_gpu_failed(original, ["/x.mkv"])
     assert original == {"codec": "hevc"}

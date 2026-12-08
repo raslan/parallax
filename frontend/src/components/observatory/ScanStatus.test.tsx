@@ -30,7 +30,6 @@ describe("ScanStatus", () => {
   });
 
   it("reads the server's timezone-less timestamp as UTC when it names the last update", () => {
-    // The backend sends no zone: it is UTC, however far the browser's own clock is from it.
     vi.useFakeTimers({ now: new Date("2026-11-26T12:21:00Z"), toFake: ["Date"] });
     show({ lastScanAt: "2026-11-26T10:21:00", lastScanStatus: "unavailable" });
     expect(screen.getByRole("alert").textContent).toMatch(/last updated 2 hours ago/);

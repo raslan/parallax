@@ -1,13 +1,3 @@
-/**
- * Test double for the Observatory backend: `mockObservatoryApi()` (call it once at the top of a
- * test file) makes every `observatoryApi` method answer from the in-memory fixtures. There are two
- * libraries (id 1 "Observatory", id 2 "Podcasts") with different trees, and every read and write
- * goes to the library whose id it names (an unknown id is a 404), so a call that forgets or mixes
- * up the id fails a test. Mutations change that state and reads reflect them, as the server would.
- * A test can still
- * `vi.spyOn(observatoryApi, "folder")` over it; the spies are reinstalled before each test, so a
- * `vi.restoreAllMocks()` in `afterEach` is safe.
- */
 import { beforeEach, vi } from "vitest";
 import { observatoryApi } from "@/lib/api/observatory";
 import type {
@@ -80,15 +70,12 @@ const initialRemoved = (): ObsRemovedRoot[] => [
 let roots = initialRoots();
 let removed = initialRemoved();
 
-/** The library a call names; the server answers 404 for one that is not live. */
 function dbOf(rootId: number): ObservatoryFixtures {
   const db = dbs.get(rootId);
   if (!db || !roots.some((r) => r.id === rootId)) throw notFound("library not found");
   return db;
 }
 
-/** The one Live Photo in the fixtures: its clip is not an entry, since the Library hides clips. */
-/** Subtitles found beside a video, by path. */
 const SUBTITLES: Record<string, ObsSubtitleTracks> = {
   "Travel/clip.mp4": [
     {
@@ -118,7 +105,7 @@ function folderOf(db: ObservatoryFixtures, relPath: string): ObsFolder {
   for (const p of db.folders.keys()) if (p !== "" && parentOf(p) === relPath) counts.folders++;
   const inside = { video: 0, image: 0, audio: 0 };
   for (const e of db.entries) {
-    const clip = Object.values(LIVE_PAIRS).includes(e.relPath); // a Live Photo's clip is not counted
+    const clip = Object.values(LIVE_PAIRS).includes(e.relPath);
     if (!clip && (relPath === "" || e.relPath.startsWith(`${relPath}/`))) inside[e.kind]++;
   }
   const coverPicked = meta.cover !== null;
@@ -136,7 +123,7 @@ function folderOf(db: ObservatoryFixtures, relPath: string): ObsFolder {
     relPath,
     name: relPath === "" ? "Library" : baseName(relPath),
     ...meta,
-    cover: meta.cover ?? newest?.relPath ?? null, // the pick, else the newest file inside
+    cover: meta.cover ?? newest?.relPath ?? null,
     coverPicked,
     counts,
     inside,
@@ -157,7 +144,6 @@ function breadcrumbsOf(db: ObservatoryFixtures, relPath: string): ObsBreadcrumb[
 const byName = (a: ObsEntry, b: ObsEntry) =>
   a.name.localeCompare(b.name, undefined, { numeric: true });
 
-/** What an entry sorts by, null when it has none (the real route keeps those last). */
 function sortValue(e: ObsEntry, sort: ObsSort): number | string | null {
   if (sort === "extension") return e.name.slice(e.name.lastIndexOf(".")).toLowerCase();
   if (sort === "size") return e.size;
@@ -208,7 +194,6 @@ export const fixtureObservatoryApi: typeof observatoryApi = {
       scanActive: true,
     };
     roots = [...roots, item];
-    // The new library lists something, so a page opened on it has a folder to show.
     if (!dbs.has(id)) dbs.set(id, buildSecondLibraryFixtures());
     return { ...item, jobId: 1 };
   },

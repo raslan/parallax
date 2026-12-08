@@ -17,8 +17,6 @@ def _clean_organize_root(engine):
 
 
 def test_routes_run_off_the_event_loop():
-    """Every Organize route is a plain ``def`` (FastAPI runs it in the threadpool), so a
-    stale mount stalling get_root / isdir / lstat can never freeze the event loop."""
     import inspect
 
     from app.api.organize import router
@@ -28,8 +26,6 @@ def test_routes_run_off_the_event_loop():
 
 
 def test_session_closed_before_any_filesystem_work(db, tmp_path, monkeypatch):
-    """get_root reads the setting, closes the session, and only then stats the root;
-    read_folder's sandbox and snapshot come after that too."""
     from types import SimpleNamespace
 
     from app.api import organize as api
@@ -53,7 +49,7 @@ def test_session_closed_before_any_filesystem_work(db, tmp_path, monkeypatch):
     monkeypatch.setattr(api.organize_scan, "snapshot", lambda p: order.append("snapshot"))
     with pytest.raises(HTTPException) as e:
         api.read_folder(str(tmp_path.resolve()), db)
-    assert e.value.status_code == 404  # nothing cached
+    assert e.value.status_code == 404
     assert order[0] == "close"
     assert {"isdir", "realpath", "sandbox", "snapshot"} <= set(order)
 
@@ -65,7 +61,6 @@ def test_thumbnail_vanished_before_serving_is_404(db, tmp_path, monkeypatch):
 
     (tmp_path / "a.png").write_bytes(b"x")
     set_setting(db, "organize_root", str(tmp_path.resolve()))
-    # e.g. evicted between generation and serving
     monkeypatch.setattr(organize_files, "thumbnail_for", lambda p: str(tmp_path / "gone.jpg"))
     with pytest.raises(HTTPException) as e:
         api.read_thumbnail(str(tmp_path / "a.png"), db)
@@ -210,7 +205,6 @@ def test_get_root_unset_returns_409(db):
 
 
 def test_one_handler_maps_every_sandbox_error():
-    """SandboxError subclasses map to status + {"detail": message} in one place."""
     import json
 
     from app.api.organize import sandbox_error_handler
@@ -275,8 +269,8 @@ def test_delete_endpoint(client, tmp_path, monkeypatch):
     body = r.json()
     assert body["deleted"] == [str(tmp_path / "a.jpg")]
     assert [f["path"] for f in body["failed"]] == [str(tmp_path / "gone.jpg")]
-    assert body["empty_folders"] == []  # the root is never offered for deletion
-    assert removals == [("image", 1, 1)]  # only the file really deleted is credited
+    assert body["empty_folders"] == []
+    assert removals == [("image", 1, 1)]
 
 
 def test_delete_endpoint_requires_root(client, tmp_path):
@@ -439,14 +433,14 @@ def test_scan_reuses_cache_unless_forced_or_root_changed(client, engine, tmp_pat
     def total(root):
         return client.get("/api/organize/folder", params={"path": str(root)}).json()["total"]
 
-    r = client.post("/api/organize/scan")  # done + same root: no rescan
+    r = client.post("/api/organize/scan")
     assert r.json()["status"] == "done"
     assert total(a)["files"] == 1
 
     assert _scan_via_api(client, force="true")["status"] == "done"
     assert total(a)["files"] == 2
 
-    with Session(engine) as s:  # root swapped behind the cache's back
+    with Session(engine) as s:
         set_setting(s, "organize_root", str(b))
     _scan_via_api(client)
     assert client.get("/api/organize/scan").json()["root"] == str(b)
@@ -566,7 +560,7 @@ def test_root_gone_or_swapped_is_409_everywhere(client, tmp_path):
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     (elsewhere / "x").mkdir()
-    d.symlink_to(elsewhere)  # saved root is now a symlink to another folder
+    d.symlink_to(elsewhere)
     for method, url, kw in routes:
         assert getattr(client, method)(url, **kw).status_code == 409, (url, "swapped")
     assert (elsewhere / "x").is_dir()

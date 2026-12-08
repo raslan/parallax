@@ -24,8 +24,6 @@ def test_guess_file_episodes_unparseable_filename_returns_none():
 def test_guess_file_episodes_multi_episode_release_takes_first():
     from app.services.renamer import guess_file_episodes
 
-    # guessit returns a list for "S01E01E02"-style multi-episode releases —
-    # this must not raise, and must resolve to a single int.
     files = ["/media/Show.Name.S01E01E02.720p.mp4"]
     result = guess_file_episodes(files)
 
@@ -216,5 +214,4 @@ def test_list_files_route_includes_file_guesses(tmp_path, client):
     episode_numbers = {g["episode"] for g in data["file_guesses"]}
     assert seasons == {2}
     assert episode_numbers == {1, 2}
-    # file_guesses is parallel to files, same order
     assert [g["file_path"] for g in data["file_guesses"]] == data["files"]

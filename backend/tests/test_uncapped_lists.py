@@ -1,7 +1,3 @@
-"""The video and image lists are never paged or capped: every page that shows "all items" reads
-them whole. A library above the old ceiling of 10,000 must come back complete, with each image's
-detections. Rows are generated here."""
-
 from sqlalchemy import event
 
 from app.models.file import File
@@ -30,7 +26,6 @@ def _images(lib_env, count, status=ImageStatus.SCANNED):
         ]
         s.add_all(rows)
         s.flush()
-        # The last one, which the old ceiling cut off, has two detections.
         s.add_all(
             ImageDetection(image_id=rows[-1].id, label=label, confidence=0.9)
             for label in ("FEET_EXPOSED", "BELLY_EXPOSED")
@@ -85,7 +80,6 @@ def test_every_image_is_listed_with_its_detections(lib_env, engine):
                 assert items[0]["detections"] == []
     finally:
         event.remove(engine, "before_cursor_execute", count)
-    # One read of the detections per request, not one per image.
     assert len(detection_reads) == 3
 
 

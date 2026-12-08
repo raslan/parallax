@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { estimateLabel, estimateVideoSize, type EstimateInput } from "./compressEstimate";
 
-// A 100 MB 1080p25 HEVC file at 2.5 Mbit/s: density 2.5e6 / (1920 · 1080 · 25) = 0.048225, so the
-// fitted ratio at the anchor setting (35) on NVENC is exp(-3.6743 - 0.8609 · ln 0.048225) = 0.34502.
-// Every expected number below was worked out by hand from that, not read back from the code.
 const NVENC_AT_ANCHOR = 34_501_686;
 
 const FILE: EstimateInput = {
@@ -42,7 +39,6 @@ describe("estimateVideoSize, density model", () => {
   });
 
   it("interpolates between measured points in ln(size)", () => {
-    // setting 25 sits 5/8 of the way from (20, 6.75) to (28, 2.32): 3.4627 relative to q35's 1.0
     expect(bytes({ crf: 25 }) / NVENC_AT_ANCHOR).toBeCloseTo(3.4627, 3);
   });
 
@@ -69,7 +65,6 @@ describe("estimateVideoSize, density model", () => {
   });
 
   it("scales with the downscale a short-side cap causes", () => {
-    // 1080 -> 540 is a quarter of the pixels
     expect(bytes({ maxShortSide: 540 })).toBeCloseTo(NVENC_AT_ANCHOR * 0.25, -1);
   });
 
@@ -79,7 +74,6 @@ describe("estimateVideoSize, density model", () => {
   });
 
   it("finds the video bitrate from the container when the file has none", () => {
-    // 100 MB over 320 s is 2.5 Mbit/s, the same density as the explicit bitrate
     expect(bytes({ videoBitrate: null, duration: 320 })).toBe(bytes({}));
   });
 });

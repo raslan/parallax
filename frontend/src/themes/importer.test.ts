@@ -24,8 +24,6 @@ describe("colour conversion", () => {
     expect(trip("oklch(0.5 0 0)")).toBe("0 0% 39%");
   });
 
-  // Reference: independent python implementation going OKLab -> LMS -> XYZ (D65) -> linear sRGB with
-  // the CSS Color 4 spec matrices (not the Ottosson direct LMS->RGB matrix the importer uses).
   it("matches an independent XYZ-route reference for saturated colours", () => {
     expect(bytes(parseColor("oklch(0.7 0.15 150)"))).toEqual([76, 184, 106]);
     expect(bytes(parseColor("oklch(0.5 0.2 260)"))).toEqual([5, 89, 210]);

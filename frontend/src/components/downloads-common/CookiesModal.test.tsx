@@ -20,7 +20,6 @@ describe("CookiesModal", () => {
     expect(h.onClose).toHaveBeenCalledTimes(1);
   });
 
-  // The shared dialog: it leaves on Escape and applies nothing.
   it("closes on Escape without applying", () => {
     const h = renderModal("old");
     fireEvent.keyDown(document, { key: "Escape" });

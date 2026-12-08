@@ -1,6 +1,3 @@
-"""The Observatory library lifecycle (soft remove, revive, delete the kept data) on a private
-observatory database."""
-
 import pytest
 from sqlalchemy import func, select
 
@@ -21,7 +18,6 @@ def _count(db, model, root_id):
 
 
 def _library(db, tmp_path, name="lib"):
-    """A root with one row of everything that belongs to it."""
     folder = tmp_path / name
     folder.mkdir()
     root = roots.add_root(db, str(folder))
@@ -53,7 +49,7 @@ def test_remove_keep_leaves_only_your_data(obs_db, tmp_path):
     row = obs_db.get(ObsRoot, rid)
     assert row.removed_at is not None
     assert row.audio_start is None and row.last_scan_at is None and row.last_scan_status is None
-    assert folder.is_dir()  # the media folder itself is never touched
+    assert folder.is_dir()
 
 
 def test_remove_without_keep_deletes_everything(obs_db, tmp_path):
@@ -107,7 +103,7 @@ def test_restore_revives_and_refuses_a_vanished_folder(obs_db, tmp_path):
 def test_restore_refuses_a_folder_that_now_overlaps(obs_db, tmp_path):
     rid, folder = _library(obs_db, tmp_path)
     roots.remove_root(obs_db, rid, keep=True)
-    roots.add_root(obs_db, str(tmp_path))  # holds the removed one
+    roots.add_root(obs_db, str(tmp_path))
     with pytest.raises(roots.RootOverlaps):
         roots.restore_root(obs_db, rid)
 

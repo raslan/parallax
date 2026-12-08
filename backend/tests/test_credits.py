@@ -1,5 +1,3 @@
-"""credits.json is the single source for Settings → Credits and the docs site's Acknowledgements."""
-
 import json
 import re
 from pathlib import Path
@@ -10,7 +8,6 @@ from app.api.credits import get_credits
 from app.services import credits as credits_service
 from app.services import upscale_models as um
 
-# The public site never names these tools; entries visible there must not mention them.
 FORBIDDEN_ON_SITE = re.compile(r"yt[-_]?dlp|ytdl|youtube[-_]?dl|gallery[-_]?dl", re.IGNORECASE)
 
 REQUIRED = ("id", "group", "name", "description", "author", "licence", "licence_url", "url", "how")
@@ -24,7 +21,6 @@ def data() -> dict:
 
 def test_every_entry_has_the_required_fields(data):
     for e in data["entries"]:
-        # "Inspired by" entries have no author or licence: no code was taken from them.
         required = REQUIRED_INSPIRATION if e.get("how") == "inspiration" else REQUIRED
         missing = [k for k in required if not e.get(k)]
         assert not missing, f"{e.get('id')}: missing {missing}"
@@ -64,8 +60,6 @@ def test_every_bundled_upscale_model_is_credited(data):
     assert "ncnn" in credited and credited["ncnn"].get("text")
 
 
-# The two download tools may be named on the Acknowledgements page, vaguely. Nothing else
-# on the site entries may mention them, and their supporting pieces stay app-only.
 NAMED_ON_SITE = {"ytdlp", "gallerydl"}
 
 

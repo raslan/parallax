@@ -16,7 +16,7 @@ describe("useEntrySort", () => {
   it("remembers the key and the direction it was left in", () => {
     const first = renderHook(() => useEntrySort());
     act(() => first.result.current.setSort("size"));
-    act(() => first.result.current.toggleDir()); // size starts desc; flipped = asc
+    act(() => first.result.current.toggleDir());
     expect(first.result.current.dir).toBe("asc");
     first.unmount();
     const again = renderHook(() => useEntrySort());
@@ -30,7 +30,7 @@ describe("useEntrySort", () => {
     });
     const { result } = renderHook(() => useEntrySort());
     act(() => result.current.setSort("name"));
-    expect(result.current.dir).toBe("asc"); // works for the session even if it cannot be stored
+    expect(result.current.dir).toBe("asc");
   });
 
   it("each key starts in its own direction", () => {

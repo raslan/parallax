@@ -41,7 +41,6 @@ describe("useLiveClips", () => {
     liveClips.mockRejectedValue(new Error("boom"));
     const { result, client } = setup([1]);
     await waitFor(() => expect(liveClips).toHaveBeenCalled());
-    // The rejection settles after the call; wait for the query to reach error.
     await waitFor(() => expect(client.getQueryCache().getAll()[0]?.state.status).toBe("error"));
     expect(result.current).toEqual({ clips: {}, ready: false, settled: true });
   });
@@ -108,7 +107,6 @@ describe("useLiveClips", () => {
     const ids = Array.from({ length: 1201 }, (_, i) => i + 1);
     const { result } = setup(ids);
     await waitFor(() => expect(Object.keys(result.current.clips)).toEqual(["600", "1200"]));
-    // Ranges 0-499 (1..499), 500-999 and 1000-1499 (1000..1201).
     expect(liveClips.mock.calls.map(([c]) => c.length)).toEqual([499, 500, 202]);
   });
 

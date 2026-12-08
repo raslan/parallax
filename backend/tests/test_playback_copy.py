@@ -1,8 +1,3 @@
-"""What a player is sent for a file whose own container misleads the browser: a stream copy kept
-in a small temporary store, never written beside the user's file.
-
-Real ffmpeg on generated media."""
-
 import json
 import os
 import subprocess
@@ -108,8 +103,8 @@ def test_opus_is_copied_into_m4a_with_its_audio_tags_and_chapters(library, store
     assert info["format"]["tags"]["artist"] == "Someone"
     assert [c["tags"]["title"] for c in info["chapters"]] == ["one", "two"]
     assert float(info["format"]["duration"]) == pytest.approx(5, abs=0.1)
-    assert _packets(copy.path) == _packets(src)  # lossless
-    assert _snapshot(library) == before  # only read
+    assert _packets(copy.path) == _packets(src)
+    assert _snapshot(library) == before
 
 
 @pytest.mark.parametrize("name", ["a.ogg", "a.oga"])
@@ -174,13 +169,13 @@ def test_only_the_last_few_files_played_are_kept(library, store, monkeypatch):
 
     def play(path, at):
         copy = playback_copy.playback_copy(path)
-        os.utime(copy.path, (at, at))  # file times are too coarse to order quick calls
+        os.utime(copy.path, (at, at))
         return copy
 
     first_a = play(a, 1000)
     bytes_a = open(first_a.path, "rb").read()
     first_b = play(b, 2000)
-    playback_copy.playback_copy(a)  # used again: now b is the least recently used
+    playback_copy.playback_copy(a)
     third = playback_copy.playback_copy(c)
     assert sorted(os.listdir(store)) == sorted(map(os.path.basename, [first_a.path, third.path]))
     assert not os.path.exists(first_b.path)
@@ -188,15 +183,13 @@ def test_only_the_last_few_files_played_are_kept(library, store, monkeypatch):
     play(b, 3000)
     play(c, 4000)
     assert not os.path.exists(first_a.path)
-    again = playback_copy.playback_copy(a)  # evicted: the same bytes, the same validators
+    again = playback_copy.playback_copy(a)
     assert open(again.path, "rb").read() == bytes_a
     assert (again.stat.st_mtime, again.stat.st_size) == (
         first_a.stat.st_mtime,
         first_a.stat.st_size,
     )
 
-
-# ── files that state no length ───────────────────────────────────────────────
 
 NO_LENGTH = {
     "a.mp3": (["-c:a", "libmp3lame", "-write_xing", "0", "-f", "mp3"], "audio/mpeg", "mp3"),
@@ -208,7 +201,7 @@ NO_LENGTH = {
 def test_a_file_with_no_stated_length_is_sent_in_a_form_that_states_it(library, build):
     name = "a.mp3" if build is headerless_mp3 else "a.aac"
     src = build(library / name)
-    assert abs(stated_length(src) - HEADERLESS_S) > 5  # the guess this is about
+    assert abs(stated_length(src) - HEADERLESS_S) > 5
     before = _snapshot(library)
     copy = playback_copy.playback_copy(src)
     assert copy is not None and copy.media_type == NO_LENGTH[name][1]
@@ -234,7 +227,7 @@ def test_the_copy_of_a_file_with_no_length_keeps_its_tags_and_chapters(library, 
     assert info["format"]["tags"]["title"] == "Talk"
     assert info["format"]["tags"]["artist"] == "Someone"
     assert [c["tags"]["title"] for c in info["chapters"]] == ["one", "two"]
-    if name == "a.mp3":  # AAC packets lose their ADTS headers in MP4, so only MP3 compares
+    if name == "a.mp3":
         assert _packets(copy.path) == _packets(src)
 
 
@@ -249,9 +242,6 @@ def test_a_file_with_no_length_is_served_by_a_route_as_its_copy(lib_env, library
         db.commit()
         file_id = row.id
     _check_served(lib_env.client, f"/api/audio-files/{file_id}/stream", src)
-
-
-# ── the routes ────────────────────────────────────────────────────────────────
 
 
 def _check_served(client, url, src):
@@ -354,5 +344,5 @@ def test_purge_all_leaves_nothing(lib_env, library):
 def test_the_store_is_wiped_on_boot(library, request):
     playback_copy.playback_copy(_opus(library / "a.opus"))
     assert os.listdir(playback_copy.PLAY_DIR)
-    request.getfixturevalue("client")  # starts the app
+    request.getfixturevalue("client")
     assert not os.path.exists(playback_copy.PLAY_DIR)

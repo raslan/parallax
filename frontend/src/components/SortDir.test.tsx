@@ -9,7 +9,6 @@ const arrow = (c: HTMLElement) => c.querySelector("svg")?.getAttribute("class") 
 
 describe("SortDir", () => {
   it("points down for ascending and up for descending, as Excel and Google Sheets do", () => {
-    // Reading down the list the values grow when ascending (A first, smallest first).
     const asc = render(<SortDirIcon dir="asc" />);
     expect(arrow(asc.container)).toContain("lucide-arrow-down");
     cleanup();

@@ -108,7 +108,6 @@ describe("groupBySeasonFolder", () => {
     );
     expect(groups.map((g) => g.folderName)).toEqual(["Playlist 2", "Playlist 10"]);
     expect(groups.map((g) => g.seasonNumber)).toEqual([1, 2]);
-    // within-folder order is preserved from the input order (caller sorts beforehand)
     expect(groups[0]!.paths).toEqual(["/root/Playlist 2/b.mp4", "/root/Playlist 2/a.mp4"]);
   });
 

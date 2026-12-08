@@ -36,8 +36,8 @@ def test_cancel_terminates_a_busy_worker_after_the_grace_period():
             pool.submit_cancellable(
                 _sleep, 60, is_cancelled=lambda: time.monotonic() - started > 0.3, grace=0.5
             )
-        assert time.monotonic() - started < 10  # did not wait for the 60 s sleep
-        assert pool.submit(_pid) != first  # a fresh worker was spawned on next use
+        assert time.monotonic() - started < 10
+        assert pool.submit(_pid) != first
     finally:
         pool.release()
 
@@ -95,7 +95,6 @@ def test_worker_death_is_retried_once_then_raised():
 
         with pytest.raises(BrokenExecutor):
             pool.submit_cancellable(_die, is_cancelled=lambda: False)
-        # the pool recovers for the next call
         assert pool.submit_cancellable(_sleep, 0, is_cancelled=lambda: False) == "done"
     finally:
         pool.release()
@@ -108,7 +107,7 @@ def test_a_future_cancelled_by_another_threads_release_counts_as_a_cancel():
         def submit(self, fn, *a):
             f = Future()
             f.cancel()
-            f.set_running_or_notify_cancel()  # what a real shutdown does for queued work
+            f.set_running_or_notify_cancel()
             return f
 
     pool = WorkerPool(idle_timeout=60)

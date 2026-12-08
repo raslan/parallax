@@ -1,11 +1,3 @@
-"""A stopped gallery run removes its own unfinished files, and nothing else.
-
-The real worker runs against real files. For yt-dlp's side gallery-dl is faked: the fake does
-what yt-dlp does with the `print_to_file` option it is given, reporting each video's target
-before writing anything for it. The tests at the end run the real gallery-dl against a local
-server.
-"""
-
 import importlib.util
 import json
 import os
@@ -50,7 +42,6 @@ sys.exit(plan["exit"])
 
 @pytest.fixture
 def lib(tmp_path, monkeypatch):
-    """A base directory holding one channel folder, and the faked outside world."""
     monkeypatch.setattr(gallery_dl, "ensure_deno", lambda: None)
     monkeypatch.setattr(gallery_dl, "probe_ytdl_folder", lambda url, cookies: "Chan")
     folder = tmp_path / "lib" / "youtube" / "Chan"
@@ -113,12 +104,12 @@ def _names(folder):
 
 
 LEFTOVERS = [
-    "Clip-a1.f303.webm",  # a finished piece that was never merged: no .part suffix
+    "Clip-a1.f303.webm",
     "Clip-a1.f251.webm.part",
     "Clip-a1.f251.webm.ytdl",
     "Clip-a1.f251.webm.part-Frag7",
     "Clip-a1.f251.webm.part-Frag8.part",
-    "Clip-a1.temp.webm",  # stopped in the middle of the merge
+    "Clip-a1.temp.webm",
 ]
 
 
@@ -147,12 +138,11 @@ def test_files_that_existed_before_the_run_survive(tmp_path, monkeypatch, lib):
 
 
 def test_files_the_run_cannot_claim_survive(tmp_path, monkeypatch, lib):
-    # All of these appear while the run is going, next to its own leftovers.
     strangers = [
-        "x.f1.mp4",  # somebody's own file that merely looks like a piece
-        "Clip-a1.f1.mp4",  # a format this run never asked for
+        "x.f1.mp4",
+        "Clip-a1.f1.mp4",
         "Clip-a1.en.vtt",
-        "Clip-a1 (1).f303.webm",  # same title, another download
+        "Clip-a1 (1).f303.webm",
         "Clip-a1 (1).webm.part",
         "Clip-b2.f303.webm",
         "Clip-b2.webm.part",
@@ -163,7 +153,6 @@ def test_files_the_run_cannot_claim_survive(tmp_path, monkeypatch, lib):
 
 
 def test_pieces_stay_when_the_video_was_merged(tmp_path, monkeypatch, lib):
-    # "keep video" leaves the pieces beside the finished file on purpose.
     writes = ["Clip-a1.f303.webm", "Clip-a1.f251.webm", "Clip-a1.mkv"]
 
     _run(tmp_path, monkeypatch, [_video(lib, "Clip-a1", writes)])
@@ -240,7 +229,6 @@ def test_symlinked_folder_keeps_what_was_there_before(tmp_path, monkeypatch, lib
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root can list any folder")
 def test_a_folder_that_could_not_be_listed_beforehand_is_left_alone(tmp_path, lib):
-    # Without the "before" listing, an older file cannot be told from a new one.
     deeper = lib / "deeper"
     deeper.mkdir()
     _put(deeper, "Clip-a1.webm.part")
@@ -264,7 +252,6 @@ def test_nothing_outside_the_base_directory_is_touched(tmp_path, monkeypatch, li
 
 
 def test_a_native_run_removes_what_its_yt_dlp_handoff_left_when_stalled(tmp_path, monkeypatch, lib):
-    # some of gallery-dl's own extractors hand a video to yt-dlp
     monkeypatch.setattr(gallery_dl, "_STALL_TIMEOUT", 1)
     videos = [_video(lib, "Clip-a1", LEFTOVERS)]
 
@@ -275,7 +262,6 @@ def test_a_native_run_removes_what_its_yt_dlp_handoff_left_when_stalled(tmp_path
 
 
 def test_a_native_run_that_only_fails_keeps_its_unfinished_files(tmp_path, monkeypatch, lib):
-    # not cancelled and not stalled: the next run can resume them
     _run(tmp_path, monkeypatch, [_video(lib, "Clip-a1", LEFTOVERS)], prefix="")
 
     assert _names(lib) == sorted(LEFTOVERS)
@@ -302,7 +288,6 @@ def test_what_a_finished_run_keeps_is_not_removed_by_a_run_still_going(tmp_path,
         with gallery_dl.leftover_sweep(base, wanted=lambda: False) as failed:
             _report(failed, str(lib / "a.jpg"))
             _put(lib, "a.jpg.part")
-        # only now does the other run reach the same file, and resume it
         _report(later, str(lib / "a.jpg"))
 
     assert _names(lib) == ["a.jpg.part"]
@@ -314,7 +299,6 @@ def test_only_the_ytdl_backend_reports_its_targets_through_the_extractor():
         "https://v/1", opts, None, backend="ytdl", report_to="/tmp/50%/log"
     )
     raw = next(a for a in cmd if a.startswith("extractor.ytdl.raw-options="))
-    # yt-dlp reads the report path as an output template, so `%` is doubled
     assert json.loads(raw.split("=", 1)[1])["print_to_file"] == {
         "before_dl": [["%(.{filename,format_id})j", "/tmp/50%%/log"]]
     }
@@ -322,15 +306,13 @@ def test_only_the_ytdl_backend_reports_its_targets_through_the_extractor():
     assert not any("print_to_file" in a for a in native)
 
 
-# -- the real gallery-dl against a local server -----------------------------------------
-
 _JPG = b"\xff\xd8\xff\xe0" + bytes(range(256)) * 1000
 _SENT = 100_000
 
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
-    mode = "ok"  # "hang" or "drop" after the first _SENT bytes
+    mode = "ok"
     on_request = staticmethod(lambda: None)
 
     def __init__(self):
@@ -366,7 +348,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def server():
-    if importlib.util.find_spec("gallery_dl") is None:  # never imported: GPL
+    if importlib.util.find_spec("gallery_dl") is None:
         pytest.skip("gallery-dl is not installed")
     srv = _Server()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -377,7 +359,6 @@ def server():
 
 
 def _tree(base):
-    """name -> size of every file under *base*."""
     return {n: os.path.getsize(os.path.join(d, n)) for d, _, names in os.walk(base) for n in names}
 
 
@@ -399,7 +380,6 @@ def _seed_real(tmp_path, server):
 
 
 def _download(tmp_path, monkeypatch, server, mode, stop=None):
-    """One run of the real worker; *stop* is "stall", "cancel", "kill" or None."""
     server.mode = mode
     monkeypatch.setattr(gallery_dl, "_STALL_TIMEOUT", 1 if stop == "stall" else 60)
     row_id = _seed_real(tmp_path, server)
@@ -412,7 +392,7 @@ def _download(tmp_path, monkeypatch, server, mode, stop=None):
         assert _tree(tmp_path / "lib"), "the download never started"
         if stop == "cancel":
             gallery_dl.cancel_gallery(row_id)
-        else:  # a cancel that had to be forced
+        else:
             gallery_dl._pg.cancel(row_id, sig=signal.SIGKILL)
     worker.join(timeout=60)
     return _finish(row_id)
@@ -438,12 +418,10 @@ def test_a_stopped_download_leaves_nothing_and_the_next_run_fetches_it(
 
 
 def test_an_older_partial_is_resumed_and_kept(tmp_path, monkeypatch, server):
-    # a run that merely fails keeps its .part
     assert _download(tmp_path, monkeypatch, server, "drop") == GalleryDownloadStatus.FAILED
     [(name, size)] = _tree(tmp_path / "lib").items()
     assert name.endswith(".jpg.part") and 0 < size <= _SENT
 
-    # a later run resumes it and stalls: the file was there before, so it stays
     assert _download(tmp_path, monkeypatch, server, "hang", "stall") == GalleryDownloadStatus.FAILED
     assert server.ranges[-1] == f"bytes={size}-"
     assert list(_tree(tmp_path / "lib")) == [name]
@@ -451,7 +429,6 @@ def test_an_older_partial_is_resumed_and_kept(tmp_path, monkeypatch, server):
 
 
 def test_a_partial_the_run_did_not_report_survives(tmp_path, monkeypatch, server):
-    # something else writes next to the download while it is going
     folder = tmp_path / "lib" / "directlink"
 
     def drop_strangers():

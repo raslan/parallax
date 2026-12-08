@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { Link, MemoryRouter } from "react-router";
 import { Settings } from "./Settings";
 
-// The tabs fetch their own data; this test is only about which one shows and what scrolls.
 vi.mock("@/components/settings/GeneralTab", () => ({
   GeneralTab: () => (
     <div id="account" tabIndex={-1}>
@@ -73,7 +72,6 @@ describe("Settings and the #account link", () => {
   });
 
   it("scrolls the tab strip so the open tab is in view", () => {
-    // jsdom lays nothing out: 120px tabs in a 300px strip.
     const size = (name: string, get: (el: HTMLElement) => number) =>
       Object.defineProperty(HTMLElement.prototype, name, {
         configurable: true,
@@ -86,7 +84,7 @@ describe("Settings and the #account link", () => {
     size("clientWidth", () => 300);
     const scrolled = vi.spyOn(Element.prototype, "scrollLeft", "set");
 
-    at("/settings?tab=credits"); // the eighth tab: starts at 840
+    at("/settings?tab=credits");
     expect(scrolled).toHaveBeenLastCalledWith(750);
     fireEvent.click(screen.getByRole("button", { name: "AI Models" }));
     expect(scrolled).toHaveBeenLastCalledWith(390);
@@ -124,9 +122,9 @@ describe("Settings and the #account link", () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "AI Models" })); // wander off to another tab
+    fireEvent.click(screen.getByRole("button", { name: "AI Models" }));
     expect(screen.getByText("ai models")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "Account settings" })); // same #account again
+    fireEvent.click(screen.getByRole("link", { name: "Account settings" }));
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
     expect(screen.getByText("general tab with the account card")).toBeTruthy();
   });
@@ -164,7 +162,6 @@ describe("Settings on a phone", () => {
   });
 });
 
-/** What the header menu's "Account settings" item is: a link to /settings#account. */
 function AccountLink() {
   return <Link to="/settings#account">Account settings</Link>;
 }

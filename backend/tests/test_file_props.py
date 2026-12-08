@@ -1,9 +1,3 @@
-"""copy_props: a replacement file takes over everything of the old one that can be set.
-
-Best effort by design: whatever the filesystem refuses (ownership, extended attributes on
-SMB/NFS/FAT) is skipped, and nothing here may ever raise.
-"""
-
 import os
 import stat
 
@@ -59,7 +53,7 @@ def test_one_refused_step_does_not_stop_the_others(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "chown", refuse)
     monkeypatch.setattr(os, "chmod", refuse)
     monkeypatch.setattr(os, "setxattr", refuse, raising=False)
-    file_props.copy_props(old, new)  # must not raise
+    file_props.copy_props(old, new)
     assert os.stat(new).st_mtime_ns == OLD_NS
 
 
@@ -67,4 +61,4 @@ def test_missing_source_or_target_is_ignored(tmp_path):
     old, new = _pair(tmp_path)
     file_props.copy_props(str(tmp_path / "gone"), new)
     file_props.copy_props(old, str(tmp_path / "also-gone"))
-    assert os.stat(new).st_mtime_ns != OLD_NS  # nothing was copied from a missing source
+    assert os.stat(new).st_mtime_ns != OLD_NS

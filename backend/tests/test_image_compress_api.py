@@ -14,8 +14,6 @@ from app.services.live_photo import ClipInfo
 
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch):
-    """Replaces the queue and the Live Photo lookup; records `enqueued` calls, `clips` is the
-    path -> ClipInfo table the fake lookup answers from."""
     rec = types.SimpleNamespace(enqueued=[], clips={})
 
     async def fake_enqueue(job_id, fn, *args):
@@ -60,7 +58,7 @@ def seeded(engine, tmp_path):
     s.quar, _ = add(lib, "q.jpg", ImageStatus.QUARANTINED)
     s.foreign, _ = add(other, "e.jpg")
     yield s
-    mine = [s.lib, s.other]  # only what this fixture and its requests created
+    mine = [s.lib, s.other]
     db.query(Job).filter(Job.library_id.in_(mine)).delete()
     db.query(ImageFile).filter(ImageFile.library_id.in_(mine)).delete()
     db.query(ImageLibrary).filter(ImageLibrary.id.in_(mine)).delete()
@@ -186,7 +184,7 @@ def test_keep_clip_with_png_on_live_photo_is_422(client, seeded, fakes):
 
 
 def test_keep_clip_with_a_png_source_and_same_format_is_422(client, seeded, fakes):
-    _live(fakes, seeded.b_path)  # b.png stays a PNG with "same": it cannot carry the identifier
+    _live(fakes, seeded.b_path)
     r = _post(client, [seeded.b], format="same")
     assert r.status_code == 422
     assert "Keeping the clip" in r.json()["detail"]

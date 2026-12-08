@@ -72,7 +72,6 @@ describe("clusterAudioDuplicates", () => {
 
   describe("shared audio", () => {
     const audio = { ...NONE, use_audio: true, audio_threshold: 0.8 };
-    // Track 1 is the long one; 2 and 3 are pieces of it that share nothing with each other.
     const tracks = () => [
       f({
         id: 1,
@@ -109,7 +108,6 @@ describe("clusterAudioDuplicates", () => {
   });
 
   it("lists the suggested keeper first, the others in their original order", () => {
-    // 3 has the highest bitrate, so it is the keeper; 1, 2 and 4 follow as they came in.
     const files = [
       f({ id: 1, size: 500, bitrate: 128000 }),
       f({ id: 2, size: 500, bitrate: 128000 }),

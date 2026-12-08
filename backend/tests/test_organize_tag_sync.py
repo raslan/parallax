@@ -1,6 +1,3 @@
-"""After Organize writes tags, a library that contains the file is told (the same nudge Splice
-and Upscale give the watcher) and a video's cached byte hash is cleared. It never raises."""
-
 import os
 
 from app.models.audio_library import AudioLibrary
@@ -91,7 +88,7 @@ def test_a_videos_cached_byte_hash_is_cleared(fs_db, tmp_path, monkeypatch):
     rows = {f.path: f for f in db.query(File).all()}
     db.close()
     assert rows[p].byte_hash is None
-    assert rows[p].phash == 5  # frames did not change, so the pHash stays
+    assert rows[p].phash == 5
     assert rows[other].byte_hash == "b" * 32
 
 
@@ -102,7 +99,7 @@ def test_a_failing_nudge_never_raises(fs_db, tmp_path, monkeypatch):
         raise RuntimeError("watcher exploded")
 
     monkeypatch.setattr(fs_watcher, "_apply", boom)
-    organize_tag_sync.refresh_libraries([str(tmp_path / "v" / "x.mkv")])  # no exception
+    organize_tag_sync.refresh_libraries([str(tmp_path / "v" / "x.mkv")])
 
 
 def test_a_failing_database_never_raises(tmp_path, monkeypatch):
@@ -112,7 +109,7 @@ def test_a_failing_database_never_raises(tmp_path, monkeypatch):
         raise RuntimeError("no database")
 
     monkeypatch.setattr(app.database, "SessionLocal", broken)
-    organize_tag_sync.refresh_libraries([str(tmp_path / "x.mkv")])  # no exception
+    organize_tag_sync.refresh_libraries([str(tmp_path / "x.mkv")])
     assert os.path.isdir(tmp_path)
 
 

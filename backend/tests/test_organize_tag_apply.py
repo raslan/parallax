@@ -1,8 +1,3 @@
-"""apply_one: the only function the route calls. Plan, write on a temp copy, verify, replace.
-
-Fixtures are built per test with ffmpeg and Pillow; a test skips when the tool is missing.
-"""
-
 import logging
 import os
 import shutil
@@ -75,7 +70,7 @@ def test_apply_rewrite_replaces_file_and_keeps_mtime_and_mode(tmp_path):
 def test_apply_verify_failure_leaves_original_untouched(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old")
     original = open(p, "rb").read()
-    monkeypatch.setattr(writers, "edit_with_mutagen", lambda path, changes: None)  # silently skips
+    monkeypatch.setattr(writers, "edit_with_mutagen", lambda path, changes: None)
     out = apply.apply_one(p, {"title": "New"})
     assert out.status == "failed" and "Title" in out.message
     assert open(p, "rb").read() == original
@@ -129,7 +124,7 @@ def test_apply_verify_checks_stream_count(tmp_path, monkeypatch):
 @needs_ffmpeg
 def test_apply_verify_duration_tolerance(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old")
-    seq = iter([10.0, 10.05])  # before, after: a few hundredths is fine
+    seq = iter([10.0, 10.05])
     monkeypatch.setattr(apply, "_duration", lambda path: next(seq))
     assert apply.apply_one(p, {"title": "A"}).status == "written"
     seq = iter([10.0, 15.0])
@@ -149,7 +144,6 @@ def test_apply_clear_verifies_field_gone(tmp_path):
 
 @needs_ffmpeg
 def test_apply_value_with_control_characters_is_refused(tmp_path):
-    """A NUL splits an ID3 text frame into several values and an XML tag can't hold it."""
     p = _audio(tmp_path / "a.mp3", "title=Old")
     original = open(p, "rb").read()
     for bad in ("a\x00b", "a\x07b", "a\x1bb"):
@@ -157,7 +151,7 @@ def test_apply_value_with_control_characters_is_refused(tmp_path):
         assert out.status == "failed" and "characters" in out.message
     ok = apply.apply_one(p, {"description": "line one\nline two\ttabbed"})
     assert ok.status == "written"
-    assert open(p, "rb").read() != original  # the allowed one did write
+    assert open(p, "rb").read() != original
 
 
 @needs_ffmpeg
@@ -210,7 +204,7 @@ def test_apply_logs_no_tag_text(tmp_path, caplog):
     secret = "SECRET-VALUE-123"
     with caplog.at_level(logging.DEBUG):
         apply.apply_one(p, {"title": secret})
-        apply.apply_one(p, {"synopsis": None, "copyright": secret})  # a failure path too
+        apply.apply_one(p, {"synopsis": None, "copyright": secret})
     assert secret not in caplog.text
 
 
@@ -232,7 +226,7 @@ def test_apply_in_place_failure_triggers_restore(tmp_path, monkeypatch):
     def lie_after_write(path, family):
         state["n"] += 1
         info = real_read(path, family)
-        if state["n"] > 1:  # the post-write read: pretend the title did not stick
+        if state["n"] > 1:
             info["fields"] = {**info["fields"], "title": "wrong"}
         return info
 
@@ -293,8 +287,6 @@ def test_apply_stale_temp_from_a_previous_run_does_not_break_it(tmp_path):
 
 @needs_ffmpeg
 def test_apply_sweeps_old_stale_temps_but_leaves_young_ones(tmp_path):
-    """A killed server leaves a full-size hidden temp; an hours-old one is removed, but a
-    young one may belong to another edit still running in the folder."""
     import time
 
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -314,8 +306,6 @@ def test_apply_sweeps_old_stale_temps_but_leaves_young_ones(tmp_path):
 
 @needs_ffmpeg
 def test_apply_fails_when_the_file_was_replaced_while_it_was_being_edited(tmp_path, monkeypatch):
-    """A Compress/Toolbox job swapping the file mid-edit must not be overwritten by an edited
-    copy of the old bytes."""
     p = _audio(tmp_path / "a.mp3", "title=Old")
     real = writers.edit_with_mutagen
 
@@ -323,7 +313,7 @@ def test_apply_fails_when_the_file_was_replaced_while_it_was_being_edited(tmp_pa
         real(path, changes)
         newer = tmp_path / "other.mp3"
         _audio(newer, "title=Replacement", args=["-b:a", "64k"])
-        os.replace(newer, p)  # another job's output lands on the original
+        os.replace(newer, p)
 
     monkeypatch.setattr(writers, "edit_with_mutagen", swap_then_edit)
     out = apply.apply_one(p, {"title": "New"})
@@ -445,7 +435,6 @@ def test_apply_same_file_twice_at_once_is_serialised(tmp_path):
 
 @needs_ffmpeg
 def test_apply_leaves_no_lock_behind_once_a_file_is_done(tmp_path):
-    """The per-path lock exists only while an edit of that path runs or waits."""
     p = _audio(tmp_path / "a.mp3", "title=T")
     assert apply.apply_one(p, {"artist": "A"}).status == "written"
     assert apply.apply_one(str(tmp_path / "gone.mp3"), {"artist": "A"}).status == "failed"
@@ -470,7 +459,7 @@ def test_apply_keeps_the_lock_while_another_request_waits_for_it(tmp_path, monke
     first.start()
     assert inside.wait(5)
     second.start()
-    time.sleep(0.2)  # the second request is now waiting on the first one's lock
+    time.sleep(0.2)
     assert len(apply._locks) == 1
     release.set()
     first.join()

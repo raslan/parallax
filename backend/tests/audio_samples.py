@@ -1,7 +1,3 @@
-"""Generated audio for the length and playback tests. A file without a length header is built from
-two segments of very different bitrate, so a length guessed from the bitrate is far from the
-truth, whichever segment comes first."""
-
 import shutil
 import subprocess
 
@@ -9,7 +5,6 @@ import pytest
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg missing")
 
-# Seconds of each segment; the whole file is their sum (plus a few packets of encoder padding).
 LOUD_S, QUIET_S = 6, 24
 HEADERLESS_S = LOUD_S + QUIET_S
 
@@ -34,13 +29,11 @@ def _two_bitrates(path, codec: list[str], loud_rate: str, quiet_rate: str) -> st
 
 
 def headerless_mp3(path) -> str:
-    """An MP3 with no Xing/Info header: ffprobe and browsers guess its length."""
     codec = ["-c:a", "libmp3lame", "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3"]
     return _two_bitrates(path, codec, "320k", "32k")
 
 
 def raw_aac(path) -> str:
-    """A raw ADTS AAC stream, which stores no length at all."""
     return _two_bitrates(path, ["-c:a", "aac", "-f", "adts"], "256k", "24k")
 
 
@@ -50,7 +43,6 @@ def tone(path, seconds: float = 5, *codec) -> str:
 
 
 def stated_length(path) -> float:
-    """The length the file's header states (or ffprobe's guess): what a player would show."""
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
         capture_output=True,

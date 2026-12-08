@@ -61,7 +61,6 @@ describe("estimateAudioBytes", () => {
       before: (768_000 * secs) / 8,
       after: (768_000 * secs) / 8,
     });
-    // auto: the AAC track is copied, the AC3 one becomes 384k
     expect(estimateAudioBytes(tracks, secs, pick("auto"), OPTS)).toEqual({
       before: (768_000 * secs) / 8,
       after: (128_000 * secs) / 8 + (384_000 * secs) / 8,

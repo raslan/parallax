@@ -1,5 +1,3 @@
-"""Observatory's per-library cache folders: layout, removal and the start-up sweep."""
-
 import os
 
 import pytest
@@ -52,7 +50,7 @@ def test_remove_library_cache_tolerates_a_file_vanishing_mid_delete(bases, monke
     def count_then_vanish(folder):
         n = real_count(folder)
         if os.path.exists(path):
-            os.remove(path)  # the file is gone before the delete reaches it
+            os.remove(path)
         return n
 
     monkeypatch.setattr(oc, "_count_files", count_then_vanish)

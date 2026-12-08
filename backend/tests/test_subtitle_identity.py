@@ -1,5 +1,3 @@
-"""Identity: pasted ids and links, title grouping of a folder, TMDB year, routes."""
-
 import pytest
 
 from app.services import subtitle_identity as si

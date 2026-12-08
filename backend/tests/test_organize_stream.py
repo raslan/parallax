@@ -1,5 +1,3 @@
-"""Sandboxed HLS prepare for Organize (route functions called directly: no slow client)."""
-
 import shutil
 
 import pytest
@@ -42,7 +40,6 @@ def tree(tmp_path, db):
 
 
 def _both(db, path):
-    """Status codes from (prepare, prepare-status) for one path."""
     codes = []
     for call in (
         lambda: api.organize_stream_prepare(OrganizeStreamBody(path=path), db),
@@ -53,7 +50,7 @@ def _both(db, path):
             codes.append(200)
         except HTTPException as e:
             codes.append(e.status_code)
-        except SandboxError as e:  # mapped by the app-wide handler in a real request
+        except SandboxError as e:
             codes.append(api.sandbox_error_handler(None, e).status_code)
     return tuple(codes)
 
@@ -67,16 +64,16 @@ def test_prepare_and_status_delegate_inside_root(db, tree, calls):
 
 def test_prepare_refuses_outside_symlink_hidden_and_non_video(db, tree, calls):
     cases = {
-        str(tree.parent / "out.mkv"): 403,  # outside the root
+        str(tree.parent / "out.mkv"): 403,
         str(tree / ".." / "out.mkv"): 403,
-        str(tree / "ln.mkv"): 404,  # final symlink: not a servable file
+        str(tree / "ln.mkv"): 404,
         str(tree / "ln.mkv") + "/": 404,
-        str(tree / ".h.mkv"): 400,  # hidden file
-        str(tree / ".hd" / "x.mkv"): 400,  # hidden folder
+        str(tree / ".h.mkv"): 400,
+        str(tree / ".hd" / "x.mkv"): 400,
         str(tree / "missing.mkv"): 404,
-        str(tree / "n.txt"): 415,  # only video goes through HLS
+        str(tree / "n.txt"): 415,
         str(tree / "a.mp3"): 415,
-        str(tree): 404,  # a folder
+        str(tree): 404,
         str(tree) + "/v\x00.mkv": 400,
     }
     for path, status in cases.items():

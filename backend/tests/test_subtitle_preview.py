@@ -131,7 +131,6 @@ def test_preview_download_failures_are_named(preview_dir, monkeypatch):
 
 
 def test_single_ass_release_is_not_readable(preview_dir, monkeypatch):
-    """Pins today's behaviour: a lone .ass release cannot be previewed (Linear RAS-154)."""
     ass = (
         b"[Script Info]\nTitle: x\n\n[Events]\n"
         b"Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hi\n"
@@ -169,7 +168,6 @@ def test_preview_post_route(client, tmp_path, preview_dir, monkeypatch):
         == 404
     )
     use(monkeypatch, None)
-    # another candidate: the first one's download is cached, a second call would reuse it
     assert (
         client.post("/api/subtitles/preview", json={**body, "subtitle_id": "other"}).status_code
         == 502
@@ -306,7 +304,7 @@ def test_check_length_matches_the_preview_and_writes_no_file(preview_dir, monkey
         "length": previewed["length"],
         "video_duration": 5100,
     }
-    assert sorted(os.listdir(preview_dir)) == before  # no new .vtt
+    assert sorted(os.listdir(preview_dir)) == before
 
 
 def test_check_length_never_probes_the_video_and_says_unknown_without_a_runtime(
@@ -332,7 +330,6 @@ def test_check_length_names_an_unreadable_subtitle(preview_dir, monkeypatch):
 
 
 def test_check_length_on_a_lone_ass_release_is_unreadable(preview_dir, monkeypatch):
-    """RAS-154: a single .ass release cannot be length-checked, so it is never a sure match."""
     ass = (
         b"[Script Info]\nTitle: x\n\n[Events]\n"
         b"Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hi\n"

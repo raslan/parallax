@@ -1,7 +1,3 @@
-"""The watcher's reconcile (`_apply_video_changes` / `_apply_audio_changes`): the code that keeps
-the DB in step with the disk. Real files in a temp dir, a real (private) SQLite DB; only the
-ffprobe subprocess is faked, so the scanners' own field mapping runs."""
-
 import os
 import shutil
 import threading
@@ -15,8 +11,6 @@ from app.models.file import File, FileStatus
 from app.models.library import Library
 from app.services import audio_scanner, common, fs_watcher, scanner
 from tests.media_fakes import audio_probe, video_probe
-
-# --- fixtures ---------------------------------------------------------------
 
 
 def _touch(path, data=b"x" * 10):
@@ -70,9 +64,6 @@ def _apply_audio(lib_id, changed=()):
     fs_watcher._apply_audio_changes(lib_id, frozenset(changed))
 
 
-# --- video: additions -------------------------------------------------------
-
-
 def test_new_file_from_an_event_is_inserted_with_probed_metadata(fs_db, probes, tmp_path):
     root = tmp_path / "lib"
     p = _touch(root / "a.mp4")
@@ -92,7 +83,6 @@ def test_new_file_from_an_event_is_inserted_with_probed_metadata(fs_db, probes, 
 
 
 def test_files_that_were_never_announced_are_found_by_the_disk_walk(fs_db, probes, tmp_path):
-    """Added while the app was down, or dropped from the event stream: no event path at all."""
     root = tmp_path / "lib"
     for rel in ("a.mp4", "sub/deep/b.mkv"):
         p = _touch(root / rel)
@@ -125,7 +115,7 @@ def test_walk_ignores_temp_files_originals_and_non_video(fs_db, probes, tmp_path
 
 def test_a_failed_probe_still_registers_the_file(fs_db, probes, tmp_path):
     root = tmp_path / "lib"
-    p = _touch(root / "broken.mp4", b"not a video")  # no entry in `probes` -> probe fails
+    p = _touch(root / "broken.mp4", b"not a video")
     lib_id = _video_library(fs_db, root)
 
     _apply_video(lib_id, {p})
@@ -145,9 +135,6 @@ def test_an_event_for_a_file_that_is_already_gone_is_skipped(fs_db, probes, tmp_
     assert _files(fs_db, lib_id) == {}
 
 
-# --- video: updates ---------------------------------------------------------
-
-
 def _ingest(fs_db, probes, root, name="a.mp4", **probe):
     p = _touch(root / name)
     probes[p] = video_probe(**probe)
@@ -157,8 +144,6 @@ def _ingest(fs_db, probes, root, name="a.mp4", **probe):
 
 
 def test_a_spurious_event_writes_nothing(fs_db, probes, tmp_path):
-    """Another process touching the file with no real change must not bump `updated_at` (it
-    would tell every page watching the library's SSE stream that something changed)."""
     lib_id, p = _ingest(fs_db, probes, tmp_path / "lib")
     before = _files(fs_db, lib_id)[p]
 
@@ -182,24 +167,21 @@ def test_changed_content_updates_the_row_and_drops_the_stale_thumbnail(fs_db, pr
     f = _files(fs_db, lib_id)[p]
     assert (f.duration, f.size, f.codec_name) == (99.0, 4242, "av1")
     assert f.scanned_at > row.scanned_at
-    assert not os.path.exists(thumb)  # regenerated lazily from the new bytes
+    assert not os.path.exists(thumb)
     assert not os.path.exists(scanner._thumbnail_failed_marker_path(row.id))
 
 
 def test_a_probe_failure_on_a_known_file_keeps_its_old_metadata(fs_db, probes, tmp_path):
     lib_id, p = _ingest(fs_db, probes, tmp_path / "lib", duration=10.0, codec="h264")
-    del probes[p]  # ffprobe now fails (a transient hiccup, a locked file...)
+    del probes[p]
     with open(p, "ab") as fh:
-        fh.write(b"more")  # the size really did change
+        fh.write(b"more")
 
     _apply_video(lib_id, {p})
 
     f = _files(fs_db, lib_id)[p]
-    assert (f.duration, f.codec_name) == (10.0, "h264")  # not nulled out
-    assert f.size == 14  # but the stat'd size is kept up to date
-
-
-# --- video: deletions -------------------------------------------------------
+    assert (f.duration, f.codec_name) == (10.0, "h264")
+    assert f.size == 14
 
 
 def test_missing_files_are_pruned_with_their_thumbnail_and_failed_marker(fs_db, probes, tmp_path):
@@ -214,7 +196,7 @@ def test_missing_files_are_pruned_with_their_thumbnail_and_failed_marker(fs_db, 
     open(scanner._thumbnail_failed_marker_path(rows[gone].id), "w").close()
 
     os.remove(gone)
-    _apply_video(lib_id)  # no event at all: the sweep alone must notice
+    _apply_video(lib_id)
 
     assert list(_files(fs_db, lib_id)) == [keep]
     assert not os.path.exists(scanner.thumbnail_path(rows[gone].id))
@@ -236,18 +218,11 @@ def test_rm_rf_of_a_subfolder_prunes_every_row_in_it(fs_db, probes, tmp_path):
     assert list(_files(fs_db, lib_id)) == [paths[0]]
 
 
-# --- video: robustness ------------------------------------------------------
-
-
 def test_unknown_library_is_a_noop(fs_db, probes):
-    _apply_video(12345, {"/nowhere/a.mp4"})  # must not raise
+    _apply_video(12345, {"/nowhere/a.mp4"})
 
 
 def test_a_library_whose_folder_vanished_keeps_its_rows(fs_db, probes, tmp_path):
-    """An unmounted drive / removed bind mount looks like 'every file was deleted'. Pruning on
-    that would wipe the library's rows (and every hash / pHash / shared-audio value extracted
-    for it); `reconcile_all` already refuses to touch a library whose folder is gone, a live
-    fire must agree."""
     root = tmp_path / "lib"
     paths = [_touch(root / f"{i}.mp4") for i in range(3)]
     for p in paths:
@@ -256,7 +231,7 @@ def test_a_library_whose_folder_vanished_keeps_its_rows(fs_db, probes, tmp_path)
     _apply_video(lib_id)
 
     shutil.rmtree(root)
-    fs_watcher._apply("video", lib_id, frozenset(paths))  # what a fire does after delete events
+    fs_watcher._apply("video", lib_id, frozenset(paths))
 
     assert set(_files(fs_db, lib_id)) == set(paths)
 
@@ -264,8 +239,6 @@ def test_a_library_whose_folder_vanished_keeps_its_rows(fs_db, probes, tmp_path)
 def test_one_file_that_fails_to_probe_does_not_abort_the_rest_of_the_batch(
     fs_db, probes, monkeypatch, tmp_path
 ):
-    """A file can vanish between the walk and its probe (`os.path.getmtime` then raises). That
-    must cost that file only, not every other path in the same debounced batch."""
     root = tmp_path / "lib"
     paths = [_touch(root / f"{i}.mp4") for i in range(4)]
     for p in paths:
@@ -276,7 +249,7 @@ def test_one_file_that_fails_to_probe_does_not_abort_the_rest_of_the_batch(
 
     def flaky(path):
         calls.append(path)
-        if len(calls) == 1:  # whichever path happens to be probed first
+        if len(calls) == 1:
             raise FileNotFoundError(path)
         return real(path)
 
@@ -291,8 +264,6 @@ def test_one_file_that_fails_to_probe_does_not_abort_the_rest_of_the_batch(
 def test_a_row_that_was_registered_but_never_probed_is_probed_by_the_next_sweep(
     fs_db, probes, monkeypatch, tmp_path
 ):
-    """The probe raised once (or the app stopped between the insert and the probe): the row
-    exists with no metadata, and no event will ever announce that file again."""
     root = tmp_path / "lib"
     p = _touch(root / "a.mp4")
     probes[p] = video_probe(duration=33.0)
@@ -308,9 +279,9 @@ def test_a_row_that_was_registered_but_never_probed_is_probed_by_the_next_sweep(
 
     monkeypatch.setattr(scanner, "probe_metadata", fail_once)
     _apply_video(lib_id, {p})
-    assert _files(fs_db, lib_id)[p].scanned_at is None  # registered, not probed
+    assert _files(fs_db, lib_id)[p].scanned_at is None
 
-    _apply_video(lib_id)  # a later sweep with no event for it
+    _apply_video(lib_id)
 
     f = _files(fs_db, lib_id)[p]
     assert f.duration == 33.0 and f.scanned_at is not None
@@ -318,17 +289,14 @@ def test_a_row_that_was_registered_but_never_probed_is_probed_by_the_next_sweep(
 
 def test_a_file_that_is_unreadable_to_ffprobe_is_not_retried_forever(fs_db, probes, tmp_path):
     root = tmp_path / "lib"
-    p = _touch(root / "corrupt.mp4")  # no probe entry: ffprobe fails
+    p = _touch(root / "corrupt.mp4")
     lib_id = _video_library(fs_db, root)
     _apply_video(lib_id, {p})
     first = _files(fs_db, lib_id)[p].scanned_at
 
     _apply_video(lib_id)
 
-    assert _files(fs_db, lib_id)[p].scanned_at == first  # not re-probed, no rewrite
-
-
-# --- audio ------------------------------------------------------------------
+    assert _files(fs_db, lib_id)[p].scanned_at == first
 
 
 def test_audio_new_files_are_found_and_probed(fs_db, audio_probes, tmp_path):
@@ -337,7 +305,7 @@ def test_audio_new_files_are_found_and_probed(fs_db, audio_probes, tmp_path):
     audio_probes[p] = audio_probe(duration=200.0, codec="mp3", sample_rate=48000, channels=1)
     lib_id = _audio_library(fs_db, root)
 
-    _apply_audio(lib_id)  # never announced: found by the walk
+    _apply_audio(lib_id)
 
     f = _audio_files(fs_db, lib_id)[p]
     assert (f.filename, f.extension, f.status) == ("song.mp3", ".mp3", FileStatus.DONE)
@@ -434,9 +402,6 @@ def test_audio_one_bad_file_does_not_abort_the_batch(fs_db, audio_probes, monkey
     assert sorted(f.duration for f in rows.values() if f.duration) == [77.0] * 3
 
 
-# --- apply / fire / reconcile plumbing --------------------------------------
-
-
 def test_apply_yields_to_a_running_scan_and_reports_it(fs_db, probes, tmp_path):
     root = tmp_path / "lib"
     p = _touch(root / "a.mp4")
@@ -477,8 +442,8 @@ def test_an_empty_or_unknown_batch_does_nothing(monkeypatch):
     monkeypatch.setattr(fs_watcher, "_pending", {("video", 1): fs_watcher._Pending()})
     monkeypatch.setattr(fs_watcher, "_apply", lambda *a: pytest.fail("must not apply"))
 
-    fs_watcher._fire(("video", 1))  # nothing recorded
-    fs_watcher._fire(("video", 2))  # no such key
+    fs_watcher._fire(("video", 1))
+    fs_watcher._fire(("video", 2))
 
 
 def test_reconcile_all_covers_every_kind_and_skips_libraries_with_no_folder(
@@ -491,7 +456,7 @@ def test_reconcile_all_covers_every_kind_and_skips_libraries_with_no_folder(
     audio_probes[ap] = audio_probe()
     vid = _video_library(fs_db, vroot)
     aid = _audio_library(fs_db, aroot)
-    dead = _video_library(fs_db, tmp_path / "not-mounted")  # folder does not exist
+    dead = _video_library(fs_db, tmp_path / "not-mounted")
     db = fs_db()
     db.add(File(library_id=dead, path=str(tmp_path / "not-mounted" / "x.mp4"), filename="x.mp4"))
     db.commit()
@@ -501,7 +466,7 @@ def test_reconcile_all_covers_every_kind_and_skips_libraries_with_no_folder(
 
     assert list(_files(fs_db, vid)) == [vp]
     assert list(_audio_files(fs_db, aid)) == [ap]
-    assert len(_files(fs_db, dead)) == 1  # untouched
+    assert len(_files(fs_db, dead)) == 1
 
 
 class _Obs:
@@ -556,9 +521,6 @@ def test_shutdown_cancels_pending_timers_and_stops_the_observer(monkeypatch):
         timer.cancel()
 
 
-# --- the whole live path ----------------------------------------------------
-
-
 def _wait_for(predicate, timeout=5.0):
     end = time.time() + timeout
     while time.time() < end:
@@ -587,20 +549,14 @@ def test_a_dispatched_event_ends_up_as_a_row_after_the_debounce(
             self.src_path = path
 
     Created.__name__ = "FileCreatedEvent"
-    handler.dispatch(Created(temp))  # ignored: an in-progress encode
+    handler.dispatch(Created(temp))
     handler.dispatch(Created(p))
 
     assert _wait_for(lambda: p in _files(fs_db, lib_id))
     assert temp not in _files(fs_db, lib_id)
 
 
-# --- the extension lists must not drift apart -------------------------------
-
-
 def test_watcher_extension_lists_match_what_the_scanners_index():
-    """The watcher decides which events matter; if its list is narrower than the scanner's, a
-    new file of the missing type waits for the 90 s sweep instead of the 3 s debounce, and if
-    it is wider the watcher indexes files a scan never would."""
     from app.services.image_scanner import SUPPORTED_EXTENSIONS
 
     assert fs_watcher._VIDEO_EXTS == scanner.VIDEO_EXTENSIONS
@@ -608,12 +564,8 @@ def test_watcher_extension_lists_match_what_the_scanners_index():
     assert audio_scanner.AUDIO_EXTENSIONS == fs_watcher._Handler(1, "audio").valid_exts
 
 
-# --- images -----------------------------------------------------------------
-
-
 @pytest.fixture
 def image_env(fs_db, monkeypatch, tmp_path):
-    """Image watcher plumbing: no thumbnail rendering, otherwise the real Pillow metadata."""
     from app.services import image_scanner
 
     monkeypatch.setattr(image_scanner, "generate_thumbnail", lambda *a, **k: None)

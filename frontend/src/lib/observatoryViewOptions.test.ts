@@ -10,7 +10,6 @@ const clause = (id: string): Clause => ({
   joinToNext: "AND",
 });
 
-/** Nothing chosen: no name, every kind, no filters. */
 function view(over: Partial<Parameters<typeof activeFilterCount>[0]> = {}) {
   return { search: "", kind: "all" as const, builder: { clauses: [] as Clause[] }, ...over };
 }

@@ -28,7 +28,6 @@ def _no_real_queue_or_probe(monkeypatch):
 def seeded(engine, tmp_path):
     Session = sessionmaker(bind=engine)
     db = Session()
-    # Earlier tests may leave active upscale jobs behind in the shared session DB.
     db.query(Job).filter(Job.type == JobType.IMAGE_UPSCALE).delete()
     lib = ImageLibrary(name="L", path=str(tmp_path / "lib1"))
     other = ImageLibrary(name="O", path=str(tmp_path / "lib2"))
@@ -64,7 +63,7 @@ def seeded(engine, tmp_path):
     s.a = add(lib, "a.jpg", 100, 100)
     s.b = add(lib, "b.png", 200, 100)
     s.gif = add(lib, "c.gif", 50, 50)
-    s.huge = add(lib, "huge.jpg", 4000, 3000)  # 12 MP: x4 = 192 MP
+    s.huge = add(lib, "huge.jpg", 4000, 3000)
     s.unscanned = add(lib, "d.png", None, None, real_size=(4000, 3000))
     s.foreign = add(other, "e.jpg", 10, 10)
     s.db = db
@@ -104,7 +103,6 @@ def test_start_creates_job(client, seeded):
 
 
 def test_start_rejects_a_scale_the_tier_cannot_produce(client, seeded, monkeypatch):
-    # Both bundled models are 4x, so stand in a native-2x tier to exercise the guard.
     two_x = UpscaleTier("fast", "Fast", "m", 2, "fast", "h", "p", "b", 1)
     monkeypatch.setattr(api, "get_tier", lambda tier_id: two_x)
     r = _post(client, file_ids=[seeded.a], scale=4)
@@ -143,7 +141,7 @@ def test_start_reports_skipped_gif_and_oversize(client, seeded):
     assert skipped[seeded.gif] == "format not supported"
     assert "150 MP" in skipped[seeded.huge]
     ((_, _, args),) = api._enqueued
-    assert args[1] == [seeded.a]  # only the runnable file is queued
+    assert args[1] == [seeded.a]
     seeded.db.expire_all()
     assert seeded.db.get(Job, r.json()["job_id"]).total_files == 1
 
@@ -198,7 +196,6 @@ def test_start_prescale_rejects_non_native_scale(client, seeded):
 
 @pytest.mark.parametrize("bad", [0, 5, 9, 101, 250, -50])
 def test_start_rejects_out_of_range_prescale(client, seeded, bad):
-    # below 10% there is nothing left to upscale; above 100% is an enlargement, not a pre-scale
     assert _post(client, file_ids=[seeded.a], prescale=bad).status_code == 422
 
 
@@ -209,6 +206,5 @@ def test_start_accepts_any_percentage_in_range(client, seeded, pct):
 
 
 def test_start_cap_uses_the_prescaled_size(client, seeded):
-    # 12 MP at 4x is over the cap; at 25% first it comes back at its own size, so it runs
     r = _post(client, file_ids=[seeded.huge], tier="natural", scale=4, prescale=25)
     assert r.status_code == 200 and r.json()["skipped"] == []

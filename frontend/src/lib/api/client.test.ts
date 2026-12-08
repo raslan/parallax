@@ -10,7 +10,6 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** What `req()` actually throws for a failed response. */
 async function thrownBy(status: number, body: string): Promise<unknown> {
   vi.stubGlobal(
     "fetch",

@@ -32,7 +32,6 @@ describe("entryAspect", () => {
 
   it("is the stored width over height: the scanner already applied the EXIF rotation", () => {
     expect(entryAspect(e({}))).toBeCloseTo(4 / 3);
-    // A phone photo shot upright (EXIF 6) arrives as 3000 x 4000 and must stay portrait.
     expect(entryAspect(e({ width: 3000, height: 4000, orientation: 6 }))).toBeCloseTo(3 / 4);
   });
 

@@ -27,9 +27,9 @@ def test_a_contained_clip_is_recorded_on_both_files_and_only_within_its_group(mo
     long_ = _frames(rng, 6000)
     prints = {
         1: Fingerprint(long_),
-        2: Fingerprint(long_[1000:1800].copy()),  # a piece of file 1
-        3: Fingerprint(_frames(rng, 5000)),  # unrelated
-        4: Fingerprint(long_),  # same audio as 1, but in another group
+        2: Fingerprint(long_[1000:1800].copy()),
+        3: Fingerprint(_frames(rng, 5000)),
+        4: Fingerprint(long_),
     }
     groups = [[(1, "a"), (2, "b"), (3, "c")], [(4, "d")]]
 
@@ -38,9 +38,9 @@ def test_a_contained_clip_is_recorded_on_both_files_and_only_within_its_group(mo
     assert out is not None
     assert [other for other, _ in out[1]] == [2]
     assert [other for other, _ in out[2]] == [1]
-    assert out[1][0][1] > 0.95 and out[2][0][1] == out[1][0][1]  # share of the shorter clip
+    assert out[1][0][1] > 0.95 and out[2][0][1] == out[1][0][1]
     assert out[3] == []
-    assert 4 not in out  # a group of one is never compared
+    assert 4 not in out
     assert progress[-1] == 1.0
 
 
@@ -73,7 +73,7 @@ def test_a_file_that_cannot_be_fingerprinted_is_skipped_and_not_retried(monkeypa
 
     assert [other for other, _ in out[1]] == [2]
     assert out[3] == []
-    assert calls[3] == 1  # tried once in the fingerprinting phase, never again in matching
+    assert calls[3] == 1
 
 
 def test_the_plan_is_reported_before_any_work(monkeypatch):
@@ -91,7 +91,6 @@ def test_the_plan_is_reported_before_any_work(monkeypatch):
         on_plan=lambda *plan: plans.append(plan),
     )
 
-    # The group of one is not compared, so it is not counted: 3 files, 1 group, 3 pairs.
     assert plans == [(3, 1, 3)]
 
 
@@ -109,7 +108,6 @@ def test_the_dials_a_run_measured_with_are_recorded_as_json():
     assert json.loads(
         shared_audio.measured_settings({"audio_similarity": 0.7, "audio_min_stretch": 12.0})
     ) == {"audio_similarity": 0.7, "audio_min_stretch": 12.0}
-    # A request that predates the dials gets the defaults.
     assert json.loads(shared_audio.measured_settings({})) == {
         "audio_similarity": 0.75,
         "audio_min_stretch": 10.0,
@@ -170,7 +168,7 @@ class TestCachedFingerprint:
         cache, media, _calls, _suffix = self._setup(monkeypatch, tmp_path)
 
         def broken_save(path, arr):
-            open(path, "wb").write(b"partial")  # what a full disk leaves behind
+            open(path, "wb").write(b"partial")
             raise OSError("no space left on device")
 
         monkeypatch.setattr(shared_audio.np, "save", broken_save)

@@ -15,7 +15,6 @@ def _event(db, **kw):
 def test_summary_counts_bytes_from_unfinished_jobs_but_not_their_files(db):
     _event(db, bytes_in=1000, bytes_out=400, files=2)
     _event(db, bytes_in=500, bytes_out=500)
-    # A cancelled/failed Compress still replaced the files it got through.
     _event(db, status="cancelled", bytes_in=300, bytes_out=100, files=7)
     s = stats_service.summary(db)
     assert s["jobs"] == 3
@@ -55,11 +54,9 @@ def test_timeseries_buckets_by_day_and_month(db):
 
 
 def test_timeseries_cuts_days_in_the_callers_timezone(db):
-    # 02:30 UTC is still the previous evening for someone five hours behind UTC.
     _event(db, ts=datetime(2026, 5, 3, 2, 30), bytes_in=10, bytes_out=0)
     assert [p["t"] for p in stats_service.timeseries(db, "day", None)] == ["2026-05-03"]
     assert [p["t"] for p in stats_service.timeseries(db, "day", None, 300)] == ["2026-05-02"]
-    # ...and the next day for someone ten hours ahead (JS offset is negative east of UTC).
     _event(db, ts=datetime(2026, 5, 3, 20, 0), bytes_in=10, bytes_out=0)
     east = stats_service.timeseries(db, "day", None, -600)
     assert [p["t"] for p in east] == ["2026-05-03", "2026-05-04"]
@@ -100,7 +97,6 @@ def test_stat_event_has_no_file_or_library_columns():
 
 def test_restore_cancels_the_matching_savings_without_counting_a_job(db, monkeypatch):
     _event(db, bytes_in=1000, bytes_out=400)
-    # record_restore opens its own session; point it at the test one.
     monkeypatch.setattr(stats_service, "SessionLocal", lambda: _Keep(db))
     stats_service.record_restore("video", 1000, 400)
     s = stats_service.summary(db)
@@ -119,8 +115,6 @@ def test_restore_without_a_current_file_records_nothing(db):
 
 
 class _Keep:
-    """Session proxy whose close/rollback leave the shared test session open."""
-
     def __init__(self, db):
         self._db = db
 
@@ -140,7 +134,7 @@ def test_removal_counts_as_savings_and_restore_without_current_file_undoes_it(db
     s = stats_service.summary(db)
     assert (s["bytes_saved"], s["files"], s["jobs_completed"]) == (900, 3, 1)
     assert stats_service.breakdown(db)[0]["key"] == "delete"
-    stats_service.record_removal("video", 0, 0)  # nothing removed, nothing recorded
+    stats_service.record_removal("video", 0, 0)
     assert stats_service.summary(db)["jobs"] == 1
     stats_service.record_restore("video", 300, None)
     assert stats_service.summary(db)["bytes_saved"] == 600
@@ -180,7 +174,6 @@ def test_image_compress_is_credited_but_image_upscale_is_not(fs_db, monkeypatch)
 
 
 def test_automatic_saves_count_as_subtitle_downloads(db, monkeypatch):
-    # The same saves made through a manual run are counted; a search that saved nothing is not.
     import json
 
     from app.models.job import Job, JobStatus, JobType

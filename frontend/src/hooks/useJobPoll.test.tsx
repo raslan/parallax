@@ -56,13 +56,11 @@ describe("useJobPoll", () => {
     result.current.start(1);
     await waitFor(() => expect(result.current.status).toBe("failed"));
 
-    // The retry button hands back the new job's id.
     result.current.start(2);
     await waitFor(() => expect(result.current.jobId).toBe(2));
     expect(result.current.status).toBe("running");
     expect(result.current.job?.id).toBe(2);
 
-    // The new job must actually be polled, not left on the stale terminal entry.
     await waitFor(() => expect(getJob).toHaveBeenCalledWith(2));
     const callsForTwo = getJob.mock.calls.filter(([id]) => id === 2).length;
     await waitFor(() =>
@@ -76,7 +74,6 @@ describe("useJobPoll with a pre-cached entry", () => {
 
   it("polls a retry whose id was already seen as terminal", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    // e.g. the Jobs page / a previous mount already read this job as finished
     qc.setQueryData(["job", 2], job(2, "completed"));
     getJob.mockImplementation((id: number) => Promise.resolve(job(id, "running")));
 

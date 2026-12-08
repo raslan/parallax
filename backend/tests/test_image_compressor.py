@@ -1,6 +1,3 @@
-"""Image Compress job runner: real files in `tmp_path`, a private DB; stats, watcher and the
-Live Photo pairing are faked."""
-
 import json
 import os
 import types
@@ -125,7 +122,6 @@ def test_png_to_png_without_keep_forgets_the_row(env):
 
 
 def test_heic_style_rename_never_touches_a_neighbour(env):
-    # a PNG converted to JPEG whose <stem>.jpg is taken lands on <stem>_1.jpg
     fid, p = env.add("a.png", fmt="PNG")
     other = env.dir / "a.jpg"
     other.write_bytes(b"neighbour")
@@ -146,7 +142,7 @@ def test_a_bigger_result_is_kept_and_bytes_are_credited_per_success(env):
     assert len(env.credits) == 1
     job_id, b_in, b_out, secs = env.credits[0]
     assert b_in == before and b_out == p.stat().st_size and secs == 0
-    assert b_out > b_in  # kept although it grew: there is no never-grow guard
+    assert b_out > b_in
 
 
 def test_one_bad_file_does_not_stop_the_rest_and_some_failing_completes(env):
@@ -155,7 +151,6 @@ def test_one_bad_file_does_not_stop_the_rest_and_some_failing_completes(env):
     job = env.run([bad, good])
     assert job.status == JobStatus.COMPLETED
     res = _results(job)
-    # a file Pillow cannot read is UnsupportedImage: a skip with the reason, not an error
     assert res[0]["skipped"] == "could not read image" and res[0]["error"] is None
     assert res[1]["output"] == str(gp)
     assert "not compressed" in (job.error or "")
@@ -235,9 +230,6 @@ def test_a_missing_row_between_good_files_keeps_progress_consistent(env):
     assert "1 file(s) not compressed" in (job.error or "")
 
 
-# --------------------------------------------------------------------------- Live Photos
-
-
 def test_keep_clip_leaves_the_clip_in_place(env):
     fid, p = env.add("a.jpg")
     c = env.clip(p)
@@ -295,7 +287,6 @@ def test_a_clip_that_left_is_credited_on_the_removal_side(env):
     env.run([fid], live="remove_motion", keep=True)
     _, b_in, b_out, _ = env.credits[0]
     assert b_in == before + 4 and b_out == p.stat().st_size
-    # restoring from Quarantined refunds the original plus its clip, so the clip nets to zero
     refund = before + 4
     assert b_in - refund == 0 and b_out == p.stat().st_size
 
@@ -309,7 +300,6 @@ def test_a_deleted_clip_is_credited_too(env):
 
 
 def test_a_clip_that_stayed_adds_nothing(env, monkeypatch):
-    # shared clip, kept clip and skipped Live Photo: the photo's bytes only
     fid, p = env.add("a.jpg")
     env.clip(p, shared=True)
     before = p.stat().st_size
@@ -319,7 +309,6 @@ def test_a_clip_that_stayed_adds_nothing(env, monkeypatch):
     before2 = p2.stat().st_size
     env.run([fid2], live="keep_clip")
     assert [c[1] for c in env.credits] == [before, before2]
-    # a clip that could not be deleted
     fid3, p3 = env.add("c.jpg")
     c3 = env.clip(p3)
     before3 = p3.stat().st_size
@@ -445,7 +434,7 @@ def test_the_name_taking_between_check_and_swap_refuses_the_swap(env, monkeypatc
     def racing(path, fmt, *a):
         out = real(path, fmt, *a)
         calls.append(out)
-        if len(calls) == 1:  # the cheap pre-check passed; now the name gets taken
+        if len(calls) == 1:
             (env.dir / "a.jpg").write_bytes(b"neighbour")
         return out
 

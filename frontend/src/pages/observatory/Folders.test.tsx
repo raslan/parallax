@@ -28,7 +28,6 @@ beforeAll(() => {
       disconnect() {}
     },
   );
-  // jsdom has no layout: give every element a 1000 x 600 box.
   for (const prop of ["clientWidth", "offsetWidth"]) {
     Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 1000 });
   }
@@ -92,7 +91,6 @@ describe("Folders page", () => {
     const scroller = card.closest<HTMLElement>('[style*="overflow-y"]');
     if (!scroller) throw new Error("no scroller");
     let top = 500;
-    // jsdom has no Element.scrollTo: a stand-in that records where the page was sent.
     scroller.scrollTo = ((o: ScrollToOptions) => {
       top = o.top ?? 0;
     }) as typeof scroller.scrollTo;
@@ -131,11 +129,8 @@ describe("Folders page", () => {
   it("lays subfolders out in a wrapping grid, never a horizontal scroller", async () => {
     renderAt("/observatory/folders?path=Travel");
     const card = await screen.findByRole("button", { name: /Iceland/ });
-    // The card's cell, then the virtualised row that lays the cells out.
     const row = card.parentElement!.parentElement!;
     expect(row.style.display).toBe("grid");
-    // Three small cards (the default size) fit the 1000px page, and a column may shrink below its
-    // content, so a card never makes a phone scroll sideways.
     expect(row.style.gridTemplateColumns).toBe("repeat(3, minmax(0, 1fr))");
   });
 
@@ -174,10 +169,10 @@ describe("Folders page", () => {
   it("the kind switch also leaves out folders with none of that kind inside", async () => {
     renderAt("/observatory/folders");
     await screen.findByRole("button", { name: /Travel/ });
-    expect(screen.getByRole("button", { name: /^Sounds/ })).toBeTruthy(); // only recordings inside
+    expect(screen.getByRole("button", { name: /^Sounds/ })).toBeTruthy();
     await chooseInViewOptions("Show", "Videos");
     expect(screen.queryByRole("button", { name: /^Sounds/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Travel/ })).toBeTruthy(); // videos two levels down
+    expect(screen.getByRole("button", { name: /Travel/ })).toBeTruthy();
     await chooseInViewOptions("Show", "All");
     expect(screen.getByRole("button", { name: /^Sounds/ })).toBeTruthy();
   });
@@ -247,13 +242,11 @@ describe("Folders page", () => {
     await openViewOptions();
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("option", { name: "Sort: Duration" }));
-    // Videos have a length and photos do not: the longest video leads and photos come last.
     await waitFor(() => expect(order().at(-1)).toMatch(/\.jpg$/));
     const longestFirst = order();
     expect(longestFirst[0]).toMatch(/\.(mp4|mov)$/);
     fireEvent.click(screen.getByRole("button", { name: "Descending: Z to A, largest first" }));
     await waitFor(() => expect(order()).not.toEqual(longestFirst));
-    // Whichever way it runs, photos with no length stay at the end.
     expect(order().at(-1)).toMatch(/\.jpg$/);
   });
 

@@ -1,5 +1,3 @@
-"""A show's searches share subf2m pages instead of fetching the same one per episode."""
-
 from app.services import subf2m_provider as sp
 
 
@@ -13,7 +11,7 @@ def test_same_page_is_fetched_once(monkeypatch):
 
     monkeypatch.setattr(sp.Subf2mProvider, "_get_text", fake_get_text)
     p = sp.Subf2mProvider()
-    for _ in range(5):  # five episodes of one season
+    for _ in range(5):
         p._get_page("https://subf2m.co/subtitles/show-first-season/english")
     p._get_page("https://subf2m.co/subtitles/show-first-season/arabic")
     assert fetched == [

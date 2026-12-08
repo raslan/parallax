@@ -51,7 +51,6 @@ afterEach(cleanup);
 
 describe("ImageDuplicates quarantine", () => {
   it("says a Live Photo's clip goes with it", async () => {
-    // Both copies have a clip, so the note holds whichever one is suggested to keep.
     const clip = { clip_name: "clip.mov", clip_size: 1, shared: false };
     vi.mocked(useLiveClips).mockReturnValue({
       clips: { 1: clip, 2: clip },

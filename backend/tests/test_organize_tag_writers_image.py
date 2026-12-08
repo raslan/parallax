@@ -1,8 +1,3 @@
-"""Image tag writing with exiftool (EXIF, XMP and IPTC together), measured against the spike.
-
-Fixtures are built per test with Pillow and exiftool; a test skips when exiftool is missing.
-"""
-
 import hashlib
 import json
 import os
@@ -185,11 +180,11 @@ def test_image_iptc_text_is_utf8(tmp_path):
 def test_image_value_over_an_iptc_limit_clears_the_iptc_copy_not_truncates(tmp_path):
     p = _image(tmp_path / "a.jpg")
     _seed(p, "-IPTC:ObjectName=stale")
-    long_title = "x" * 80  # IPTC:ObjectName holds 64 bytes
+    long_title = "x" * 80
     writers.write_image(p, {"title": long_title})
     d = _dump(p)
     assert d["XMP-dc:Title"] == long_title
-    assert "IPTC:ObjectName" not in d  # cleared, never a stale or cut copy
+    assert "IPTC:ObjectName" not in d
     assert _fields(p)["title"] == long_title
 
 

@@ -1,7 +1,3 @@
-"""The video scanner (the oldest code in the app): ffprobe field mapping, the disk walk, the scan
-job, rescans and the thumbnail plumbing. Real files in a temp dir and a real (private) SQLite DB;
-only the ffprobe / ffmpeg subprocesses are faked."""
-
 import json
 import os
 import shutil
@@ -16,8 +12,6 @@ from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
 from app.services import common, scanner
 from tests.media_fakes import audio_stream, subtitle_stream, video_probe
-
-# --- helpers ----------------------------------------------------------------
 
 
 def _touch(path, data=b"x" * 10):
@@ -72,9 +66,6 @@ def warm_calls(monkeypatch):
     return calls
 
 
-# --- probe_file -------------------------------------------------------------
-
-
 def _fake_run(monkeypatch, *, returncode=0, stdout="", raises=None):
     def run(*a, **k):
         if raises:
@@ -103,9 +94,6 @@ def test_probe_file_returns_empty_on_any_failure(monkeypatch, kwargs):
     _fake_run(monkeypatch, **kwargs)
 
     assert scanner.probe_file("/x.mp4") == {}
-
-
-# --- probe_metadata ---------------------------------------------------------
 
 
 def test_probe_metadata_maps_every_column(probes, tmp_path):
@@ -145,7 +133,6 @@ def test_probe_metadata_records_every_audio_and_subtitle_track(probes, tmp_path)
         (1, "ac3", 6, "jpn"),
         (2, "aac", 2, "eng"),
     ]
-    # MKV usually has no stream bit_rate: the BPS tag stands in, a real bit_rate wins.
     assert [t["bitrate"] for t in audio] == [640_000, 192_000]
     assert [t["default"] for t in audio] == [False, True]
     subs = json.loads(meta["subtitle_tracks"])
@@ -183,8 +170,6 @@ def test_probe_metadata_ignores_cover_art_as_the_video(probes, tmp_path):
 
 
 def test_a_matroska_cover_attachment_is_not_the_video_and_counts_as_an_attachment(probes, tmp_path):
-    # ffprobe lists an MKV `cover.jpg` as an mjpeg video stream with attached_pic 0, flagged only
-    # by its MIMETYPE tag (keys come back uppercase).
     p = _touch(tmp_path / "anime.mkv")
     cover = {
         "index": 5,
@@ -195,7 +180,6 @@ def test_a_matroska_cover_attachment_is_not_the_video_and_counts_as_an_attachmen
         "disposition": {"attached_pic": 0},
         "tags": {"FILENAME": "cover.jpg", "MIMETYPE": "image/jpeg"},
     }
-    # the cover is listed first so only the tag can tell it from the picture
     probes[p] = video_probe(codec="hevc", width=1920, height=1080)
     probes[p]["streams"].insert(0, cover)
 
@@ -206,11 +190,10 @@ def test_a_matroska_cover_attachment_is_not_the_video_and_counts_as_an_attachmen
 
 
 def test_a_failed_probe_reports_no_tracks_so_a_rescan_keeps_the_old_ones(probes, tmp_path):
-    p = _touch(tmp_path / "gone.mkv")  # no entry in `probes`: ffprobe fails
+    p = _touch(tmp_path / "gone.mkv")
 
     meta = scanner.probe_metadata(p)
 
-    # `probe_ok` False is what stops the callers writing these over a good row.
     assert meta["probe_ok"] is False
     assert meta["audio_tracks"] is None and meta["container"] is None
 
@@ -286,8 +269,6 @@ def test_a_failed_probe_still_reports_size_and_dates(probes, tmp_path):
 
 
 def test_a_file_that_vanished_before_its_probe_raises_oserror(probes, tmp_path):
-    """Deliberate: Organize reads this as 'no details for that file', and the scan and the
-    watcher isolate it per file (see their own tests)."""
     with pytest.raises(OSError):
         scanner.probe_metadata(str(tmp_path / "gone.mp4"))
 
@@ -312,9 +293,6 @@ def test_a_missing_or_unparsable_creation_time_falls_back_to_the_modified_time(
     meta = scanner.probe_metadata(p)
 
     assert meta["file_date"] == meta["file_mtime"]
-
-
-# --- _find_video_files ------------------------------------------------------
 
 
 def test_the_walk_finds_videos_recursively_in_any_case_and_sorted(tmp_path):
@@ -359,9 +337,6 @@ def test_the_walk_of_a_missing_folder_is_empty(tmp_path):
     assert scanner._find_video_files(str(tmp_path / "nope")) == []
 
 
-# --- scan_library -----------------------------------------------------------
-
-
 def test_a_scan_indexes_probes_and_completes(fs_db, probes, warm_calls, tmp_path):
     root = tmp_path / "lib"
     a = _touch(root / "a.mp4")
@@ -388,7 +363,7 @@ def test_a_scan_indexes_probes_and_completes(fs_db, probes, warm_calls, tmp_path
     assert db.get(Library, lib_id).last_scanned_at is not None
     db.close()
     assert [m for _, m in _job_logs(fs_db, job.id)][-1] == "Scan complete"
-    assert warm_calls == [(None, scanner._warm_thumbnails, lib_id)]  # thumbnails follow, queued
+    assert warm_calls == [(None, scanner._warm_thumbnails, lib_id)]
 
 
 def test_a_rescan_updates_rows_in_place_and_prunes_the_vanished(
@@ -410,7 +385,7 @@ def test_a_rescan_updates_rows_in_place_and_prunes_the_vanished(
 
     rows = _rows(fs_db, lib_id)
     assert list(rows) == [keep]
-    assert rows[keep].id == first[keep].id  # same row, not re-created
+    assert rows[keep].id == first[keep].id
     assert rows[keep].duration == 99.0
     assert not os.path.exists(scanner.thumbnail_path(first[gone].id))
     assert not os.path.exists(scanner._thumbnail_failed_marker_path(first[gone].id))
@@ -435,7 +410,7 @@ def test_a_scan_registers_itself_so_the_watcher_stands_down(
     scanner.scan_library(lib_id)
 
     assert seen == [True]
-    assert not common.scan_active("video", lib_id)  # released when the scan ends
+    assert not common.scan_active("video", lib_id)
 
 
 def test_one_file_that_fails_to_probe_is_logged_and_the_scan_goes_on(
@@ -469,7 +444,6 @@ def test_one_file_that_fails_to_probe_is_logged_and_the_scan_goes_on(
 def test_a_scan_of_a_library_whose_folder_is_gone_fails_and_keeps_every_row(
     fs_db, probes, warm_calls, tmp_path
 ):
-    """Scanning an unmounted drive must not look like 'every file was deleted'."""
     root = tmp_path / "lib"
     paths = [_touch(root / f"{i}.mp4") for i in range(3)]
     for p in paths:
@@ -485,7 +459,7 @@ def test_a_scan_of_a_library_whose_folder_is_gone_fails_and_keeps_every_row(
     job = _scan_job(fs_db)
     assert job.status == JobStatus.FAILED and "folder not found" in job.error.lower()
     assert set(_rows(fs_db, lib_id)) == set(paths)
-    assert warm_calls == [(None, scanner._warm_thumbnails, lib_id)]  # only the first scan's
+    assert warm_calls == [(None, scanner._warm_thumbnails, lib_id)]
 
 
 def test_a_scan_of_an_unknown_library_does_nothing(fs_db, warm_calls):
@@ -515,14 +489,11 @@ def test_cancelling_mid_scan_stops_it_and_keeps_what_was_indexed(
     job = _scan_job(fs_db)
     try:
         assert job.status == JobStatus.CANCELLED and job.finished_at is not None
-        assert len(_rows(fs_db, lib_id)) == 3  # registered before the probes ran
-        assert warm_calls == []  # no thumbnail follow-up for a cancelled scan
+        assert len(_rows(fs_db, lib_id)) == 3
+        assert warm_calls == []
         assert "Scan cancelled" in [m for _, m in _job_logs(fs_db, job.id)]
     finally:
         common.clear_cancel(job.id)
-
-
-# --- rescan_file ------------------------------------------------------------
 
 
 def _row(factory, lib_id, path, **cols):
@@ -558,10 +529,10 @@ def test_rescan_refreshes_metadata_but_not_the_added_dates(fs_db, probes, monkey
 
     db.refresh(row)
     assert (row.duration, row.size, row.codec_name) == (50.0, 500, "hevc")
-    assert (row.file_mtime, row.file_date) == (111.0, 222.0)  # "File added" must not jump
+    assert (row.file_mtime, row.file_date) == (111.0, 222.0)
     assert row.scanned_at is not None and row.status == FileStatus.DONE
     assert not os.path.exists(scanner._thumbnail_failed_marker_path(row.id))
-    assert thumbs == [(row.id, 50.0)]  # the probe's duration is reused for the seek point
+    assert thumbs == [(row.id, 50.0)]
     db.close()
 
 
@@ -578,9 +549,6 @@ def test_rescan_with_a_failed_probe_keeps_the_old_metadata(fs_db, probes, monkey
     assert (row.duration, row.codec_name) == (10.0, "h264")
     assert row.size == 7
     db.close()
-
-
-# --- thumbnails -------------------------------------------------------------
 
 
 def _fake_ffmpeg(monkeypatch, *, ok=True, calls=None):
@@ -625,7 +593,6 @@ def test_grab_frame_reports_failure(monkeypatch, tmp_path):
 def test_a_failed_regeneration_does_not_leave_the_previous_files_thumbnail_behind(
     fs_db, monkeypatch
 ):
-    """Row ids get reused after a delete: a stale jpg would be served under a new file's id."""
     stale = scanner.thumbnail_path(42)
     _touch(stale, b"old file's frame")
     _fake_ffmpeg(monkeypatch, ok=False)
@@ -633,9 +600,6 @@ def test_a_failed_regeneration_does_not_leave_the_previous_files_thumbnail_behin
     assert scanner.generate_thumbnail("/new.mp4", 42, duration=10.0) is False
 
     assert not os.path.exists(stale)
-
-
-# --- the post-scan thumbnail warm-up job ------------------------------------
 
 
 def _warm_job(factory):
@@ -669,7 +633,7 @@ def test_warm_up_generates_only_the_missing_thumbnails_as_a_tracked_job(
     root = tmp_path / "lib"
     lib_id = _library(fs_db, root)
     ids = _seed_rows(fs_db, lib_id, root, 4)
-    _touch(scanner.thumbnail_path(ids[0]))  # already has one
+    _touch(scanner.thumbnail_path(ids[0]))
     made = []
 
     def fake_get_or_create(file_id, path, duration=None):
@@ -718,15 +682,13 @@ def test_warm_up_survives_a_file_whose_thumbnail_cannot_be_made(fs_db, monkeypat
 
 
 def test_clearing_a_failed_marker_is_idempotent(fs_db):
-    scanner.clear_thumbnail_failed_marker(7)  # nothing there: must not raise
+    scanner.clear_thumbnail_failed_marker(7)
     open(scanner._thumbnail_failed_marker_path(7), "w").close()
 
     scanner.clear_thumbnail_failed_marker(7)
 
     assert not os.path.exists(scanner._thumbnail_failed_marker_path(7))
 
-
-# --- the real ffprobe (generated media), not a fake probe --------------------
 
 needs_ffmpeg = pytest.mark.skipif(
     shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None, reason="ffmpeg not installed"

@@ -6,7 +6,6 @@ import { useConfirm, type ConfirmOptions } from "@/hooks/useConfirm";
 
 afterEach(cleanup);
 
-/** Renders the provider and hands back a `confirm` that records each answer. */
 function setup() {
   let confirm!: ReturnType<typeof useConfirm>;
   function Grab() {

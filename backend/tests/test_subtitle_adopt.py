@@ -1,8 +1,3 @@
-"""Adopting subtitles out of `Subs/`-style folders: matching them to a video and
-naming them for it, so the Subtitles page can find them after Identify moves the
-videos into season folders."""
-
-
 def test_subs_folder_subtitle_matches_by_episode_number(tmp_path):
     from app.services.subtitle_adopt import build_subs_index
 
@@ -22,7 +17,6 @@ def test_subs_folder_subtitle_matches_by_episode_number(tmp_path):
 
 
 def test_ambiguous_episode_number_is_unplaced(tmp_path):
-    """A show-root Subs/ with '2_English.srt' and episodes 2 in two seasons must not guess."""
     from app.services.subtitle_adopt import build_subs_index
 
     (tmp_path / "Subs").mkdir()
@@ -113,15 +107,13 @@ def test_movie_subs_folder_adopts_every_subtitle(tmp_path):
 
 
 def test_an_existing_subtitle_at_the_target_is_never_overwritten(tmp_path):
-    """Re-running Identify over an organized show: the season folder already holds
-    `...en.srt`, and a new one in Subs/ must not clobber it."""
     from app.services.subtitle_adopt import build_subs_index
 
     season = tmp_path / "Season 01"
     season.mkdir()
     final_video = season / "Show - S01E01 - One.mkv"
     final_video.touch()
-    (season / "Show - S01E01 - One.en.srt").touch()  # already there
+    (season / "Show - S01E01 - One.en.srt").touch()
 
     subs = tmp_path / "Subs"
     subs.mkdir()
@@ -138,8 +130,6 @@ def test_an_existing_subtitle_at_the_target_is_never_overwritten(tmp_path):
 
 
 def test_a_hearing_impaired_suffix_keeps_its_language_and_marker(tmp_path):
-    """`<stem>.en.hi.srt` is the app's own HI format; re-running Identify must not
-    flatten it to `.und`."""
     from app.services.subtitle_adopt import build_subs_index
 
     (tmp_path / "ep1.en.hi.srt").touch()

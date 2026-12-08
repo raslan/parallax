@@ -1,7 +1,3 @@
-"""A job never overwrites an earlier backup: the oldest `_originals/` copy is the true original.
-
-Real ffmpeg on generated media; every module's session points at a private DB (`fs_db`)."""
-
 import pytest
 
 from app.models.audio_file import AudioFile  # noqa: F401 - its table, for `fs_db`

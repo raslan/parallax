@@ -8,7 +8,6 @@ import { Home } from "@/pages/Home";
 const device = vi.hoisted(() => ({ desktop: true }));
 vi.mock("@/hooks/useIsDesktop", () => ({ useIsDesktop: () => device.desktop }));
 
-// Never answered: the order of the panels does not wait for numbers.
 vi.mock("@/lib/api", async (original) => {
   const pending = () => new Promise<never>(() => {});
   return {

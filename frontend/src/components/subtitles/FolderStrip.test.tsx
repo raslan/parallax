@@ -28,7 +28,6 @@ describe("FolderStrip", () => {
     expect(screen.getByText("Turn on at least one source to search")).toBeTruthy();
     rerender(<FolderStrip {...props} wanted={["en"]} sources={["subf2m"]} />);
     expect(screen.queryByText("Turn on at least one source to search")).toBeNull();
-    // YTS left on but unavailable for TV counts as off
     rerender(<FolderStrip {...props} wanted={["en"]} sources={["yts"]} ytsReason="Films only" />);
     expect(screen.getByText("Turn on at least one source to search")).toBeTruthy();
   });

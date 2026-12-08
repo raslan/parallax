@@ -15,7 +15,6 @@ describe("blockedReasons", () => {
   });
 
   it("never blocks while the lists are loading or could not be read", () => {
-    // null = not known yet (loading) or the read failed: unknown is not "none installed".
     expect(blockedReasons({ speechModelReady: null, packsInstalled: null })).toEqual({
       translate: null,
       generate: null,
@@ -59,7 +58,6 @@ const file = (path: string, subtitles: SubtitleFileInfo[] = []): ScanFile => ({
   media_type: "episode",
 });
 
-/** 34 episodes: a real English subtitle on 28, a generated English one on 1, no Arabic. */
 function fixture(): ScanFile[] {
   return Array.from({ length: 34 }, (_, i) => {
     const p = `/tv/Show/e${i}.mkv`;

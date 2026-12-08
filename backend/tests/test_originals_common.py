@@ -1,7 +1,3 @@
-"""`_originals/` browse / restore / delete: these move and remove the user's actual files, so they
-run against real files in a temp dir and a real (private) SQLite DB. Only the re-probe after a
-restore (`rescan_fn`) and the stats write are stubbed."""
-
 import os
 from datetime import datetime
 
@@ -91,9 +87,6 @@ def db(fs_db):
     s.close()
 
 
-# --- scan_library_originals / build_summary ---------------------------------
-
-
 def test_entries_report_sizes_and_savings(db, video_kind, tmp_path):
     root = tmp_path / "lib"
     _write(root / "_originals" / "movie.mkv", 300)
@@ -113,7 +106,6 @@ def test_entries_report_sizes_and_savings(db, video_kind, tmp_path):
 
 
 def test_a_changed_extension_is_matched_by_stem(db, video_kind, tmp_path):
-    """webm in, mkv out: the current file is the same-stem file with another extension."""
     root = tmp_path / "lib"
     _write(root / "_originals" / "clip.webm", 500)
     _write(root / "clip.mkv", 200)
@@ -128,8 +120,6 @@ def test_a_changed_extension_is_matched_by_stem(db, video_kind, tmp_path):
 def test_a_subtitle_next_to_the_video_is_not_mistaken_for_the_current_file(
     db, video_kind, tmp_path
 ):
-    """The re-encoded file is gone but `movie.srt` is still there: that is not 'the current
-    file', and its few KB must not be reported as nearly the whole original saved."""
     root = tmp_path / "lib"
     _write(root / "_originals" / "movie.mkv", 5000)
     _write(root / "movie.srt", 40)
@@ -185,9 +175,6 @@ def test_summary_totals_skip_entries_without_a_current_file():
     }
 
 
-# --- delete_original --------------------------------------------------------
-
-
 def test_delete_original_removes_the_backup_and_the_emptied_folder(db, tmp_path):
     root = tmp_path / "lib"
     backup = _write(root / "_originals" / "a.mp4", 10)
@@ -225,7 +212,6 @@ def test_delete_original_404s_for_a_missing_backup(db, tmp_path):
 
 
 def test_delete_original_cannot_be_walked_out_of_the_originals_folder(db, tmp_path):
-    """`.../_originals/../movie.mp4` contains the text '/_originals/' but is the live file."""
     root = tmp_path / "lib"
     live = _write(root / "movie.mp4", 10)
     _write(root / "_originals" / "keep-this-dir-alive.mp4", 1)
@@ -235,9 +221,6 @@ def test_delete_original_cannot_be_walked_out_of_the_originals_folder(db, tmp_pa
 
     assert e.value.status_code == 400
     assert os.path.exists(live)
-
-
-# --- restore_one ------------------------------------------------------------
 
 
 def test_restore_replaces_the_current_file_and_resets_its_row(
@@ -252,8 +235,8 @@ def test_restore_replaces_the_current_file_and_resets_its_row(
     result = oc.restore_one(video_kind, db, backup)
 
     assert result == current
-    assert os.path.getsize(current) == 300  # the original is back
-    assert not os.path.exists(root / "_originals")  # emptied folder removed
+    assert os.path.getsize(current) == 300
+    assert not os.path.exists(root / "_originals")
     db.refresh(row)
     assert row.status == FileStatus.UNKNOWN and row.transcoded_at is None
     assert (row.path, row.filename, row.extension) == (current, "movie.mkv", "mkv")
@@ -290,27 +273,24 @@ def test_restore_of_a_file_the_library_never_indexed_still_works(
     result = oc.restore_one(video_kind, db, backup)
 
     assert os.path.getsize(result) == 77
-    assert rescans == []  # no row to re-probe
+    assert rescans == []
     assert restores == [("video", 77, None)]
 
 
 def test_restore_picks_the_right_row_when_another_name_differs_only_by_a_wildcard_character(
     db, video_kind, restores, tmp_path
 ):
-    """`my movie.mp4` and `my_movie.mkv` side by side (the kind of near-duplicate this app
-    exists to find). In a SQL LIKE, `_` matches any character, so the lookup for `my_movie.*`
-    can return `my movie.mp4` and the restore would then delete that unrelated file."""
     root = tmp_path / "lib"
     unrelated = _write(root / "my movie.mp4", 60)
     transcoded = _write(root / "my_movie.mkv", 40)
     backup = _write(root / "_originals" / "my_movie.webm", 90)
     lib = _video_library(db, root)
-    other_row = _video_row(db, lib, unrelated, size=60)  # inserted first: lower id
+    other_row = _video_row(db, lib, unrelated, size=60)
     row = _video_row(db, lib, transcoded, size=40)
 
     oc.restore_one(video_kind, db, backup)
 
-    assert os.path.exists(unrelated)  # untouched
+    assert os.path.exists(unrelated)
     assert not os.path.exists(transcoded)
     db.refresh(other_row)
     db.refresh(row)
@@ -370,9 +350,6 @@ def test_audio_restore_resets_compressed_at_and_keeps_the_dotted_extension(
     assert row.compressed_at is None and row.status == FileStatus.UNKNOWN
     assert (row.path, row.extension) == (str(root / "song.flac"), ".flac")
     assert restores == [("audio", 900, 100)]
-
-
-# --- delete_library_originals -----------------------------------------------
 
 
 def test_delete_library_originals_removes_every_backup_and_only_backups(db, video_kind, tmp_path):

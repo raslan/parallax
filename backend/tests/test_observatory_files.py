@@ -1,6 +1,3 @@
-"""Observatory file, thumbnail and stream serving. A private observatory database and tmp media
-trees only; ffmpeg and the HLS session are faked, the thumbnail cache is a tmp folder."""
-
 import io
 import os
 import unicodedata
@@ -69,7 +66,6 @@ def _row(rel, kind="image", root_id=1, missing=False, disk_rel=None, mtime=1.0):
 
 @pytest.fixture
 def tree(obs, tmp_path):
-    """root/ with real media, hostile entries, and an outside file; catalogued in obs_entry."""
     base = tmp_path / "media"
     root = base / "root"
     (root / "sub").mkdir(parents=True)
@@ -125,7 +121,6 @@ def streams(monkeypatch):
 
 
 def _hit(client, route, path, **params):
-    """One request per serving route, so every refusal is checked on all of them."""
     if route == "file":
         return client.get(f"{API}/file", params={"path": path, **params})
     if route == "thumbnail":
@@ -136,9 +131,6 @@ def _hit(client, route, path, **params):
 
 
 ROUTES = ["file", "thumbnail", "prepare", "status"]
-
-
-# --- path escapes -------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("route", ROUTES)
@@ -166,14 +158,9 @@ def test_a_path_outside_the_catalogue_is_a_404(obs, tree, streams, route, path):
 @pytest.mark.parametrize("route", ROUTES)
 @pytest.mark.parametrize("path", ["evil.jpg", "link.jpg", "inlink.jpg", ".hid/h.jpg"])
 def test_a_crafted_entry_is_refused_at_serve_time(obs, tree, streams, route, path):
-    """Sibling prefix, symlink out, symlink in and hidden folder: the catalogue says yes, the
-    serve-time sandbox says no."""
     r = _hit(obs, route, path)
     assert r.status_code in (400, 403)
     assert SECRET not in r.content and streams == []
-
-
-# --- not serveable ------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("route", ROUTES)
@@ -203,9 +190,6 @@ def test_a_flagged_file_is_not_served_even_if_still_on_disk(obs, tree):
 def test_stream_prepare_refuses_non_video(obs, tree, streams):
     assert obs.post(f"{API}/stream/prepare", json={"path": "a.jpg"}).status_code == 415
     assert obs.post(f"{API}/stream/prepare", json={"path": "a.mp3"}).status_code == 415
-
-
-# --- /file --------------------------------------------------------------------------------
 
 
 def test_file_headers_and_safe_type(obs, tree):
@@ -247,14 +231,10 @@ def test_two_roots_serve_their_own_file(obs, tree, tmp_path):
     obs.db.commit()
     first = obs.get(f"{API}/file", params={"path": "a.jpg"}).content
     second = obs.get(f"{API}/file", params={"path": "a.jpg", "root": 2}).content
-    assert Image.open(io.BytesIO(first)).size == (40, 20)  # default = first root
+    assert Image.open(io.BytesIO(first)).size == (40, 20)
     assert Image.open(io.BytesIO(second)).size == (10, 10)
     assert obs.get(f"{API}/file", params={"path": "a.jpg", "root": 99}).status_code == 404
-    # a path catalogued only in root 1 is not served through root 2
     assert obs.get(f"{API}/file", params={"path": "rot.jpg", "root": 2}).status_code == 404
-
-
-# --- /thumbnail ---------------------------------------------------------------------------
 
 
 def _webp(r):
@@ -288,7 +268,7 @@ def test_thumbnail_default_size_is_480(obs, tree):
 
 def test_thumbnail_honours_exif_orientation(obs, tree):
     img = _webp(obs.get(f"{API}/thumbnail", params={"path": "rot.jpg"}))
-    assert img.size == (20, 40)  # 40x20 stored, orientation 6 shows it upright
+    assert img.size == (20, 40)
 
 
 @pytest.mark.parametrize("size", [0, 100, 400, 5000, -1])
@@ -325,7 +305,7 @@ def test_same_path_in_two_roots_gets_two_cache_files(obs, tree, tmp_path):
     a = _webp(obs.get(f"{API}/thumbnail", params={"path": "a.jpg"}))
     b = _webp(obs.get(f"{API}/thumbnail", params={"path": "a.jpg", "root": 2}))
     assert a.size == (40, 20) and b.size == (10, 10)
-    for root_id in (1, 2):  # two libraries never share a cache folder
+    for root_id in (1, 2):
         folder = oc.thumb_dir(root_id)
         assert len([n for n in os.listdir(folder) if n.endswith(".webp")]) == 1
     assert not [n for n in os.listdir(of.THUMB_DIR) if n.endswith(".webp")]
@@ -336,9 +316,6 @@ def test_a_converted_mp3_lands_in_its_librarys_audio_folder(obs, tree, converter
     assert obs.get(f"{API}/file", params={"path": "old.wma"}).status_code == 200
     assert [n for n in os.listdir(oc.audio_dir(1)) if n.endswith(".mp3")]
     assert not [n for n in os.listdir(of.AUDIO_DIR) if n.endswith(".mp3")]
-
-
-# --- bad media ----------------------------------------------------------------------------
 
 
 def _markers():
@@ -413,9 +390,6 @@ def test_the_placeholder_is_deterministic(obs, tree):
     assert a == b
 
 
-# --- streams ------------------------------------------------------------------------------
-
-
 def test_stream_prepare_passes_the_real_path_through(obs, tree, streams):
     (tree / "v.mp4").write_bytes(b"x")
     r = obs.post(f"{API}/stream/prepare", json={"path": "v.mp4"})
@@ -437,15 +411,9 @@ def test_stream_prepare_takes_the_root(obs, tree, streams, tmp_path):
     assert streams == [("start", str((other / "v.mp4").resolve()))]
 
 
-# --- auth ---------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("route", ROUTES)
 def test_anonymous_is_refused(anon_client, route):
     assert _hit(anon_client, route, "a.jpg").status_code == 401
-
-
-# --- audio a browser cannot play -----------------------------------------------------------
 
 
 def _add_audio(obs, tree, name, data=b"wma-bytes"):
@@ -456,7 +424,6 @@ def _add_audio(obs, tree, name, data=b"wma-bytes"):
 
 @pytest.fixture
 def converter(monkeypatch):
-    """A fake ffmpeg: writes the 'mp3' and records each source it was asked to convert."""
     seen = []
 
     def fake(src, tmp):
@@ -486,7 +453,7 @@ def test_the_mp3_copy_is_made_once_and_serves_a_range(obs, tree, converter):
     obs.get(f"{API}/file", params={"path": "old.wma"})
     r = obs.get(f"{API}/file", params={"path": "old.wma"}, headers={"Range": "bytes=0-2"})
     assert r.status_code == 206 and r.content == b"ID3"
-    assert len(converter) == 1  # the player can seek because the copy is a real file
+    assert len(converter) == 1
 
 
 def test_a_changed_file_gets_a_new_mp3_copy(obs, tree, converter):
@@ -506,7 +473,7 @@ def test_audio_that_will_not_convert_is_a_422_and_is_not_retried(obs, tree, monk
     for _ in range(2):
         r = obs.get(f"{API}/file", params={"path": "broken.wma"})
         assert r.status_code == 422
-    assert len(calls) == 1  # a failed marker stops the retries
+    assert len(calls) == 1
 
 
 def test_audio_browsers_play_is_not_converted(obs, tree, converter):
@@ -522,7 +489,7 @@ def test_a_copy_swept_away_before_it_is_opened_is_made_again(obs, tree, monkeypa
 
     def sweeping(out, generate, **kw):
         path = real(out, generate, **kw)
-        if not made:  # the first answer's file vanishes, as a size sweep could cause
+        if not made:
             os.remove(path)
         made.append(path)
         return path
@@ -560,12 +527,9 @@ def test_every_scanned_media_extension_has_a_content_type():
     missing = {
         e
         for e in AUDIO_EXTENSIONS | VIDEO_EXTENSIONS | SUPPORTED_EXTENSIONS
-        if e not in of.MIME_TYPES and e not in {".heic", ".heif"}  # HEIC is sent as a JPEG copy
+        if e not in of.MIME_TYPES and e not in {".heic", ".heif"}
     }
     assert missing == set()
-
-
-# --- trimming the caches -------------------------------------------------------------------
 
 
 def test_the_thumbnail_pattern_matches_only_our_own_files():
@@ -623,8 +587,8 @@ def _subs(tree):
     (tree / "v.srt").write_text(SRT)
     (tree / "v.en.srt").write_text(SRT)
     (tree / "v.fr.hi.vtt").write_text("WEBVTT\n\n00:01.000 --> 00:02.000\nSalut\n")
-    (tree / "v.mp4.original.srt").write_text(SRT)  # a sync backup, never a track
-    (tree / "vv.srt").write_text(SRT)  # another video's name
+    (tree / "v.mp4.original.srt").write_text(SRT)
+    (tree / "vv.srt").write_text(SRT)
     (tree / "sub" / "v.de.srt").write_text(SRT)
 
 
@@ -680,8 +644,8 @@ def test_subtitles_are_only_for_listed_videos(obs, tree):
 
 def test_hidden_folders_and_unplayable_formats_are_not_offered(obs, tree):
     (tree / ".trash").mkdir()
-    (tree / ".trash" / "v.en.srt").write_text(SRT)  # Observatory never looks in hidden folders
-    (tree / "v.ja.ass").write_text("[Script Info]\n")  # cannot convert: would show blank captions
+    (tree / ".trash" / "v.en.srt").write_text(SRT)
+    (tree / "v.ja.ass").write_text("[Script Info]\n")
     (tree / "v.fr.srt").write_text(SRT)
     tracks = obs.get(f"{API}/subtitle-tracks", params={"path": "v.mp4"}).json()
     assert [t["lang"] for t in tracks] == ["fr"]
@@ -692,7 +656,7 @@ def test_hidden_folders_and_unplayable_formats_are_not_offered(obs, tree):
 def test_the_subtitle_search_stops_a_few_folders_down(obs, tree):
     deep = tree / "sub" / "a" / "b" / "c"
     deep.mkdir(parents=True)
-    (deep / "v.en.srt").write_text(SRT)  # four folders below the video: out of reach
+    (deep / "v.en.srt").write_text(SRT)
     near = tree / "sub" / "a"
     (near / "v.fr.srt").write_text(SRT)
     langs = [t["lang"] for t in obs.get(f"{API}/subtitle-tracks", params={"path": "v.mp4"}).json()]

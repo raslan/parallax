@@ -54,7 +54,6 @@ afterEach(() => {
   vi.mocked(toast.info).mockClear();
 });
 
-/** The library list the server answers: one library. */
 const lib = (over: Partial<ObsRoot> = {}): ObsRoot => ({
   id: 1,
   path: "/media/observatory",
@@ -71,7 +70,6 @@ const lib = (over: Partial<ObsRoot> = {}): ObsRoot => ({
 });
 const NO_LIBRARY: ObsRoot[] = [];
 
-/** A page under the header, which carries Rescan and the scan's progress. */
 function renderLibrary() {
   return render(
     <QueryClientProvider client={queryClient}>
@@ -85,7 +83,6 @@ function renderLibrary() {
   );
 }
 
-/** The running scan job, as the Jobs list reports it. */
 function runningScan(progress: number) {
   const job = {
     id: 7,
@@ -113,7 +110,6 @@ describe("choosing the folder", () => {
     let current = NO_LIBRARY;
     let reads = 0;
     vi.spyOn(observatoryApi, "roots").mockImplementation(async () => {
-      // After the choice the scan runs for the first refetch and is done by the next poll.
       if (current === NO_LIBRARY || ++reads > 1) return current;
       return [lib({ scanActive: true, lastScanAt: null, lastScanStatus: null })];
     });
@@ -130,7 +126,6 @@ describe("choosing the folder", () => {
     await waitFor(() => expect(addRoot).toHaveBeenCalledWith("/media"));
     const progress = await screen.findByRole("button", { name: "Scanning your folder: 40%" });
     expect(progress.textContent).toBe("40%");
-    // The poll ends the scan: the header offers Rescan again and the library appears.
     expect(await screen.findByRole("button", { name: "Rescan" }, { timeout: 9000 })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
   }, 14000);
@@ -234,7 +229,6 @@ describe("adding the first library", () => {
     renderLibrary();
     await chooseFolder();
     await waitFor(() =>
-      // A button inside a disabled fieldset is disabled without its own attribute.
       expect(screen.getByRole("button", { name: /Select "media"/ }).matches(":disabled")).toBe(
         true,
       ),

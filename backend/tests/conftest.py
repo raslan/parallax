@@ -10,15 +10,12 @@ from app.main import app
 from app.models.auth import AuthSession, User
 from app.services import auth as auth_svc
 
-# One file per parallel worker: they would otherwise drop each other's tables.
 TEST_DB_URL = f"sqlite:///./test_images{os.environ.get('PYTEST_XDIST_WORKER', '')}.db"
 
 
 @pytest.fixture(scope="session")
 def engine():
     e = create_engine(TEST_DB_URL, connect_args={"check_same_thread": False})
-    # Start clean: a run that was killed (timeout, Ctrl-C) never reaches the drop_all below and
-    # leaves committed rows behind, which then collide with unique paths in the next run.
     Base.metadata.drop_all(bind=e)
     Base.metadata.create_all(bind=e)
     yield e
@@ -39,7 +36,6 @@ def db(engine):
 
 TEST_USERNAME = "tester"
 TEST_PASSWORD = "test-password-123"
-# One scrypt hash for the whole run: hashing per test would add ~0.1 s to every `client` test.
 _TEST_HASH = auth_svc.hash_password(TEST_PASSWORD)
 
 
@@ -52,7 +48,6 @@ def _fresh_login_throttle():
 
 @pytest.fixture(autouse=True)
 def _empty_subf2m_page_cache():
-    """subf2m pages are cached per process; a page one test fetched must not answer the next."""
     from app.services import subf2m_provider
 
     subf2m_provider._page_cache.clear()
@@ -62,7 +57,6 @@ def _empty_subf2m_page_cache():
 
 @pytest.fixture(autouse=True)
 def _private_subtitle_download_cache(tmp_path_factory, monkeypatch):
-    """Raw subtitle downloads are cached by source and id; one test's must not answer another's."""
     from app.services import subtitle_downloads
 
     monkeypatch.setattr(
@@ -72,20 +66,12 @@ def _private_subtitle_download_cache(tmp_path_factory, monkeypatch):
 
 @pytest.fixture
 def anon_client(engine, monkeypatch):
-    """The app with no account and no cookie: for tests about being signed out."""
     Session = sessionmaker(bind=engine)
 
-    # Starting the app (lifespan) also kicks off three network downloads in threads: the alass
-    # binary, the gallery-dl / yt-dlp nightlies and deno. No test here needs them, and shutting
-    # the app down waits for those threads, which cost 7-9 s for *every* test using this fixture
-    # (and can stall indefinitely without network, see RAS-70). The functions themselves are
-    # tested directly, not through the lifespan.
     monkeypatch.setattr("app.services.subtitle_sync.ensure_alass", lambda: None)
     monkeypatch.setattr("app.services.gallery_dl.install_gallerydl", lambda: None)
     monkeypatch.setattr("app.services.gallery_dl.ensure_deno", lambda: None)
-    # The start-up length check is a thread reading the databases: tested directly instead.
     monkeypatch.setattr("app.services.length_backfill.start", lambda: None)
-    # The auth middleware opens its own short-lived session; point it at the test database.
     monkeypatch.setattr("app.auth.SessionLocal", Session)
     monkeypatch.delenv("PARALLAX_AUTH", raising=False)
 
@@ -111,8 +97,6 @@ def anon_client(engine, monkeypatch):
 
 @pytest.fixture
 def client(anon_client, engine):
-    """The app with the account created and this client signed in, so every test written
-    before authentication existed keeps working unchanged."""
     Session = sessionmaker(bind=engine)
     s = Session()
     try:
@@ -127,7 +111,6 @@ def client(anon_client, engine):
 
 @pytest.fixture
 def obs_db(tmp_path):
-    """A private Observatory database (own file, production pragmas, tables created)."""
     from app.observatory_db import init_observatory_db
     from app.services.sqlite_common import make_sqlite_engine
 
@@ -141,8 +124,6 @@ def obs_db(tmp_path):
 
 @pytest.fixture
 def probes(monkeypatch):
-    """path -> fake ffprobe JSON for videos (see `tests/media_fakes.py`); a path with no entry is
-    a failed probe ({}). The scanner's real field mapping (`probe_metadata`) still runs."""
     from app.services import scanner
 
     table: dict[str, dict] = {}
@@ -152,7 +133,6 @@ def probes(monkeypatch):
 
 @pytest.fixture
 def audio_probes(monkeypatch):
-    """The audio twin of `probes`."""
     from app.services import audio_scanner
 
     table: dict[str, dict] = {}
@@ -162,10 +142,6 @@ def audio_probes(monkeypatch):
 
 @pytest.fixture
 def lib_env(client, engine, tmp_path, monkeypatch):
-    """Everything a library-route test needs: the signed-in `client`, a sessionmaker on the test
-    DB, an `events` log of watcher (un)registrations, `removals` (stats credits), `enqueued`
-    (jobs the routes queue instead of running), thumbnails in a temp dir, and a full wipe of the
-    library/file/job tables afterwards (the route sessions commit to the shared test DB)."""
     from types import SimpleNamespace
 
     from app.models.audio_file import AudioFile
@@ -236,10 +212,6 @@ def lib_env(client, engine, tmp_path, monkeypatch):
 
 @pytest.fixture
 def fs_db(tmp_path, monkeypatch):
-    """A private SQLite DB for code that opens its own sessions (the filesystem watcher, the
-    scanners, queue jobs): every module-level `SessionLocal` is pointed at it, with the same
-    pragmas production sets (foreign keys ON, so a delete that leaves a dependent row fails here
-    like it would for real), and video thumbnails go to a temp dir. Returns the sessionmaker."""
     from sqlalchemy import event
 
     import app.database

@@ -94,10 +94,8 @@ describe("Jobs page focus param", () => {
   it("opens the focused job's log automatically", async () => {
     getJobs.mockResolvedValue([failedJob]);
     const { container } = renderAt("/jobs?focus=7");
-    // JobRow requests logs only when logsOpen — so getJobLogs being called proves the panel opened.
     await screen.findByText(/Subtitle sync/);
     expect(getJobLogs).toHaveBeenCalled();
-    // The focused row gets the attention-pulse ring.
     expect(container.querySelector(".animate-pulse-ring")).toBeTruthy();
   });
 

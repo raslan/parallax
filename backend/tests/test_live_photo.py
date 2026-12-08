@@ -14,8 +14,6 @@ def _touch(folder, name, data=b"x"):
 
 
 def _fake_exiftool(monkeypatch, ids, calls=None):
-    """Fake the exiftool runner: ``ids`` maps a file's basename to its ContentIdentifier."""
-
     def run(cmd):
         if calls is not None:
             calls.append(cmd)
@@ -130,7 +128,6 @@ def test_real_runner_failures_return_empty(tmp_path, monkeypatch, fake):
 
 
 def _many(tmp_path, n):
-    """n paired photos spread one per folder; returns (photos, ids)."""
     photos = []
     for i in range(n):
         folder = tmp_path / f"f{i}"
@@ -141,7 +138,7 @@ def _many(tmp_path, n):
 
 
 def test_exiftool_reads_are_chunked_by_200_paths(tmp_path, monkeypatch):
-    photos, ids = _many(tmp_path, 225)  # 450 candidate paths: photo + clip each
+    photos, ids = _many(tmp_path, 225)
     calls: list = []
     _fake_exiftool(monkeypatch, ids, calls)
     assert set(live_photo.find_clips(photos)) == set(photos)
@@ -150,7 +147,7 @@ def test_exiftool_reads_are_chunked_by_200_paths(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize(("photos_n", "expected_calls"), [(100, 1), (101, 2)])
 def test_chunk_boundary_is_200_paths(tmp_path, monkeypatch, photos_n, expected_calls):
-    photos, ids = _many(tmp_path, photos_n)  # 200 / 202 paths
+    photos, ids = _many(tmp_path, photos_n)
     calls: list = []
     _fake_exiftool(monkeypatch, ids, calls)
     live_photo.find_clips(photos)
@@ -167,7 +164,7 @@ def test_a_failing_chunk_does_not_discard_the_others(tmp_path, monkeypatch):
 
     def flaky(cmd):
         seen.append(cmd)
-        return None if len(seen) == 2 else good(cmd)  # the second chunk fails
+        return None if len(seen) == 2 else good(cmd)
 
     monkeypatch.setattr(live_photo, "_run", flaky)
     found = live_photo.find_clips(photos)
@@ -176,7 +173,6 @@ def test_a_failing_chunk_does_not_discard_the_others(tmp_path, monkeypatch):
 
 
 def _group_at_boundary(tmp_path):
-    """99 plain pairs (198 paths) then a heic + jpg + mov group that would straddle the 200 mark."""
     others, ids = _many(tmp_path, 99)
     folder = tmp_path / "z_group"
     folder.mkdir()
@@ -204,19 +200,15 @@ def test_a_failed_chunk_never_yields_an_unshared_clip_for_its_group(tmp_path, mo
     good = live_photo._run
 
     def flaky(cmd):
-        # Fail the chunk holding the group (and only that one).
         return None if any(a.endswith("IMG_9.JPG") for a in cmd) else good(cmd)
 
     monkeypatch.setattr(live_photo, "_run", flaky)
-    # Only the heic is a candidate, so a split would have left its jpg sibling unread.
     found = live_photo.find_clips([*others, heic])
     assert heic not in found
     assert set(others) <= set(found)
 
 
 def _fake_groups(monkeypatch, entries_by_name):
-    """Fake the runner with explicit per-file key dicts: basename -> {"Group:Tag": value}."""
-
     def run(cmd):
         out = []
         for arg in cmd[cmd.index("--") + 1 :]:
@@ -238,7 +230,6 @@ def test_exiftool_is_asked_for_grouped_keys(tmp_path, monkeypatch):
 def test_wrong_group_identifier_does_not_pair(tmp_path, monkeypatch):
     photo = _touch(tmp_path, "IMG_1.HEIC")
     _touch(tmp_path, "IMG_1.MOV")
-    # Same value but in the wrong groups (clip under QuickTime, photo under XMP): not a pairing.
     _fake_groups(
         monkeypatch,
         {
@@ -247,7 +238,6 @@ def test_wrong_group_identifier_does_not_pair(tmp_path, monkeypatch):
         },
     )
     assert live_photo.find_clips([photo]) == {}
-    # A clip identifier under the photo's group (or the reverse) is not accepted either.
     _fake_groups(
         monkeypatch,
         {

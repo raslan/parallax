@@ -55,7 +55,6 @@ def test_writes_shared_audio_for_files_in_a_funnel_group(seeded, engine, monkeyp
         seen["groups"] = [sorted(fid for fid, _ in g) for g in groups]
         seen.update(kwargs)
         kwargs["on_progress"](0.25)
-        # What the Jobs page would show right now, from a separate connection.
         other = sessionmaker(bind=engine)()
         mid = other.get(Job, job_id)
         seen["mid"] = (mid.total_files, mid.processed_files, mid.progress)
@@ -69,11 +68,8 @@ def test_writes_shared_audio_for_files_in_a_funnel_group(seeded, engine, monkeyp
         lib_id, job_id, {**CRITERIA, "audio_similarity": 0.7, "audio_min_stretch": 12.0}
     )
 
-    # Only the two tracks within 2 s of each other form a group; the 5-minute one is left out.
     assert seen["groups"] == [sorted([a, b])]
     assert (seen["similarity"], seen["min_stretch_s"], seen["kind"]) == (0.7, 12.0, "audio")
-    # Mid-run the job counts the 2 tracks being compared (not the library's 3), one of them
-    # fingerprinted at a quarter of the way through.
     assert seen["mid"] == (2, 1, 25.0)
     db = sessionmaker(bind=engine)()
     assert json.loads(db.get(AudioFile, a).shared_audio) == [[b, 0.97]]
@@ -119,7 +115,7 @@ def test_a_file_deleted_during_the_run_does_not_fail_it(seeded, engine, monkeypa
 
     def fake(groups, **kwargs):
         other = sessionmaker(bind=engine)()
-        other.delete(other.get(AudioFile, b))  # pruned by the watcher, or deleted by the user
+        other.delete(other.get(AudioFile, b))
         other.commit()
         other.close()
         return {a: [[b, 0.9]], b: [[a, 0.9]]}
@@ -140,7 +136,7 @@ def test_each_run_replaces_what_the_last_one_measured(seeded, engine, monkeypatc
     Session = sessionmaker(bind=engine)
     monkeypatch.setattr(ad, "SessionLocal", Session)
     db = Session()
-    db.get(AudioFile, c).shared_audio = "[[1, 0.4]]"  # left by an earlier run, outside every group
+    db.get(AudioFile, c).shared_audio = "[[1, 0.4]]"
     db.get(AudioFile, a).shared_audio = "[[999, 0.5]]"
     db.commit()
     db.close()
@@ -182,13 +178,10 @@ def test_the_dials_are_recorded_on_the_job_and_the_plan_is_logged(seeded, engine
 def test_find_duplicates_endpoint_guards(client, seeded, engine, tmp_path):
     lib_id, _job_id, *_ = seeded
 
-    # 404 for a missing library
     assert client.post("/api/audio-libraries/999999/find-duplicates").status_code == 404
 
-    # 409 — the seeded library already has a PENDING AUDIO_DUPLICATES job
     assert client.post(f"/api/audio-libraries/{lib_id}/find-duplicates").status_code == 409
 
-    # happy path: a fresh library with a file and no active job → 202 + job id
     Session = sessionmaker(bind=engine)
     db = Session()
     fresh = AudioLibrary(name="fresh", path=str(tmp_path / "fresh"))

@@ -1,5 +1,3 @@
-"""Release kinds, season-pack member picking and candidate ranking (pure functions)."""
-
 import pytest
 
 from app.services.subtitle_candidates import (

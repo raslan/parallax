@@ -1,11 +1,3 @@
-"""Covers `run_audio_toolbox_job` — the job runner (as opposed to the pure
-command builders in `test_audio_toolbox.py`):
-
-* progress is reported on the 0–100 scale and ends at exactly 100.0
-* the per-file `progress_cb` is wired through and `job.current_file` is set
-  while a file is in flight
-"""
-
 import json
 import subprocess
 import threading
@@ -103,7 +95,7 @@ def test_runner_wires_progress_cb_and_sets_current_file(seeded, engine, monkeypa
     def fake_fix_one(src, settings, keep_original, job_id, progress_cb=None, note_cb=None):
         assert callable(progress_cb), "runner must pass a progress_cb"
         state["cb_called"] = True
-        progress_cb(0.5)  # fold a fractional progress into the aggregate
+        progress_cb(0.5)
         if not state["blocked_once"]:
             state["blocked_once"] = True
             release.wait(timeout=15)

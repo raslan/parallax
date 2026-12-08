@@ -89,9 +89,6 @@ describe("evaluateClauses", () => {
   });
 
   it("folds mixed AND/OR left-to-right with no precedence", () => {
-    // (n>500 AND name contains "nope") OR name contains "hello" => true,
-    // because fold is strictly left-to-right: first two combine via AND to
-    // false, then that result ORs with the third clause.
     const clauses = [
       clause({ fieldKey: "n", operator: "gt", value: 500, joinToNext: "AND" }),
       clause({
@@ -124,8 +121,8 @@ describe("evaluateClauses", () => {
     const c1 = clause({ id: "s1", fieldKey: "score", operator: "gte", value: 80 });
     const c2 = clause({ id: "s2", fieldKey: "score", operator: "gte", value: 80 });
     const scoreMaps = {
-      s1: new Map([[1, 90]]), // c1's search matched row 1 at 90
-      s2: new Map([[1, 10]]), // c2's search (different query) matched row 1 at only 10
+      s1: new Map([[1, 90]]),
+      s2: new Map([[1, 10]]),
     };
     expect(evaluateClauses([c1], row, fields, scoreMaps)).toBe(true);
     expect(evaluateClauses([c2], row, fields, scoreMaps)).toBe(false);

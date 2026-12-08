@@ -1,9 +1,3 @@
-"""Reading embedded tags for Organize: ffprobe for video/audio, exiftool for images.
-
-Fixtures are built per test with ffmpeg (lavfi) and Pillow, never from checked-in media;
-a test skips when the tool it needs is missing.
-"""
-
 import shutil
 import subprocess
 
@@ -19,7 +13,6 @@ needs_exiftool = pytest.mark.skipif(shutil.which("exiftool") is None, reason="ex
 
 
 def _media(path, *meta, video=False):
-    """A one-second sine (or a tiny test video with audio) tagged with `-metadata k=v`."""
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1"]
     if video:
         cmd += ["-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=10", "-c:v", "mpeg4"]
@@ -41,7 +34,6 @@ def test_mp3_fields_raw_and_streams(tmp_path):
 
 @needs_ffmpeg
 def test_batch_reads_carry_only_the_fields_the_list_uses(tmp_path):
-    """Columns and filters read `fields`; the raw list and streams are for the one-file panel."""
     p = _media(tmp_path / "a.mp3", "title=T")
     out = organize_tags.read_tags(str(p))
     assert out["fields"] == {"title": "T"}
@@ -50,7 +42,7 @@ def test_batch_reads_carry_only_the_fields_the_list_uses(tmp_path):
 
 @needs_ffmpeg
 def test_long_description_is_capped_unless_full(tmp_path):
-    text = "#tag " * 240  # 1,200 characters
+    text = "#tag " * 240
     p = _media(tmp_path / "v.mkv", f"description={text}", video=True)
     capped = organize_tags.read_tags(str(p))
     assert len(capped["fields"]["description"]) == organize_tags.VALUE_CAP + 1
@@ -133,7 +125,6 @@ def test_jpeg_canonical_fields_prefer_xmp_then_exif_then_iptc(tmp_path):
 
 
 def test_stream_tags_are_used_when_the_container_has_none():
-    """Ogg and Opus keep their Vorbis comments on the audio stream, not the container."""
     probe = {
         "format": {},
         "streams": [

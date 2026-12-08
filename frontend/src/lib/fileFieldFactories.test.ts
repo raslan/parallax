@@ -100,7 +100,7 @@ describe("filenameField", () => {
   it("contains / not_contains are case-insensitive over a trimmed query", () => {
     expect(run(basic, row, "contains", t(" HOLIDAY "))).toBe(true);
     expect(run(basic, row, "not_contains", t("holiday"))).toBe(false);
-    expect(run(basic, row, "contains", t("   "))).toBe(true); // empty query matches all
+    expect(run(basic, row, "contains", t("   "))).toBe(true);
   });
   it("fuzzy_contains uses the bigram similarity threshold (default 40%)", () => {
     expect(run(basic, { name: "the office" }, "fuzzy_contains", t("ofice"))).toBe(true);
@@ -120,7 +120,7 @@ describe("filenameField", () => {
   it("nfc matches decomposed names against composed queries", () => {
     const nfd = { name: "카리나 직캠.mp4".normalize("NFD") };
     expect(run(rich, nfd, "contains", t("카리나"))).toBe(true);
-    expect(run(basic, nfd, "contains", t("카리나"))).toBe(false); // opt-in only
+    expect(run(basic, nfd, "contains", t("카리나"))).toBe(false);
   });
 });
 

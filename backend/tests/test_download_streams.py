@@ -1,6 +1,3 @@
-"""Downloads: the segment-fix option (prepare_stream) and the shared Referer helper.
-No network, no yt-dlp."""
-
 import logging
 
 from app.services import downloader
@@ -16,8 +13,6 @@ EMBED = "https://player.example/embed/abc"
 
 
 class FakeServer:
-    """Stands in for UnmaskServer: records how it was built, never opens a socket."""
-
     instances: list["FakeServer"] = []
 
     def __init__(self, url, headers):
@@ -60,7 +55,6 @@ def test_unmask_serves_the_playlist_through_the_server_with_the_site_referer():
     assert (server.url, server.headers) == (PLAYLIST, {"Referer": EMBED})
     assert prepared.url == "http://127.0.0.1:5555/index.m3u8"
     assert prepared.server is server and server.started
-    # yt-dlp talks to the local server, so it must not send the site's referer to it
     assert options["referer"] == ""
 
 
@@ -101,7 +95,6 @@ def test_command_embeds_metadata_and_chapters_by_default():
 
 
 def test_a_row_saved_before_the_options_existed_keeps_embedding():
-    # old rows (and their retries) carry options without either key
     cmd = build_ytdlp_cmd(PLAYLIST, "/out", {"quality": "best", "codec": "auto"})
     assert "--embed-metadata" in cmd and "--embed-chapters" in cmd
 

@@ -17,7 +17,6 @@ vi.mock("@/lib/api", async (importOriginal) => {
     imageApi: { ...actual.imageApi, listLibraries: () => Promise.resolve([]) },
   };
 });
-// EventSource + matchMedia stubbed globally in src/test-setup.ts (Task 1).
 
 const media = vi.hoisted(() => ({ desktop: true }));
 vi.mock("@/hooks/useMediaQuery", () => ({
@@ -59,7 +58,6 @@ describe("Header", () => {
   it("renders exactly one tab per section", () => {
     renderAt("/files");
     const nav = screen.getByRole("navigation");
-    // one <a> per section
     const links = nav.querySelectorAll("a[data-active]");
     expect(links.length).toBe(SECTIONS.length);
   });

@@ -55,20 +55,16 @@ describe("reconcileSelection", () => {
   it("filtering shrinks the stored selection and un-filtering does not bring it back", () => {
     const all = [f("a", 1), f("b", 1), f("c", 1)];
     let stored = new Set(all.map((x) => x.path));
-    // filter shows only "a"
     const visible = selectedIn([all[0]!], stored);
     const shrunk = reconcileSelection(stored, new Set(visible.map((x) => x.path)));
     expect(shrunk && [...shrunk]).toEqual(["/r/a"]);
     stored = shrunk!;
-    // filter removed: everything visible again, selection stays {a}
     const again = selectedIn(all, stored);
     expect(reconcileSelection(stored, new Set(again.map((x) => x.path)))).toBeNull();
     expect(again.map((x) => x.name)).toEqual(["a"]);
   });
 
   it("drops picks hidden by a filter even while details are still streaming", () => {
-    // Repro: select all while details stream, then add `name contains foo` AND
-    // `duration > 60`. B fails the name clause and has no details yet.
     const a = { ...f("foo-a.mp4", 1), details: undefined };
     const b = { ...f("bar-b.mp4", 1), details: undefined };
     const all = [a, b];
@@ -88,7 +84,6 @@ describe("reconcileSelection", () => {
     stored =
       reconcileSelection(stored, new Set(selectedIn(visible, stored).map((x) => x.path))) ?? stored;
     expect(stored.has(b.path)).toBe(false);
-    // Removing the clauses must not bring B back.
     expect(selectedIn(all, stored).map((x) => x.path)).not.toContain(b.path);
   });
 });

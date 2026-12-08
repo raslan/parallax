@@ -10,7 +10,7 @@ def clean_theme_rows():
         with engine.begin() as conn:
             conn.execute(sa.text("DELETE FROM settings WHERE key IN ('theme', 'theme_ids_v2')"))
 
-    init_db()  # make sure the settings table exists
+    init_db()
     wipe()
     yield
     wipe()
@@ -47,7 +47,6 @@ def test_saved_theme_is_renamed_once(clean_theme_rows, before, after):
 
 
 def test_migration_is_not_applied_twice(clean_theme_rows):
-    # Old "nightfall" becomes the new "parallax"; a second init_db() must not make it "elegance".
     _put("theme", "nightfall")
     init_db()
     init_db()

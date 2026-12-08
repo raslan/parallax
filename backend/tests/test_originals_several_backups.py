@@ -1,7 +1,3 @@
-"""A file with several backups (`<stem>`, `<stem>_<id>`, `<stem>_<id>_<n>`): they list, restore and
-delete as backups of that one file, and no restore ever loses any version. Real files, real DB; only
-the re-probe and the stats write are stubbed."""
-
 import itertools
 import os
 import time
@@ -37,7 +33,7 @@ def _write(path, content: str) -> str:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as fh:
         fh.write(content)
-    time.sleep(0.02)  # backups are ordered by when they were moved; keep that distinct
+    time.sleep(0.02)
     return str(path)
 
 
@@ -89,7 +85,6 @@ def media(request, db, tmp_path):
 
 
 def _three_backups(media):
-    """The true original, then what two later jobs each replaced, then what is there now."""
     ext = media.ext
     current = _write(media.root / f"movie{ext}", "current")
     row = media.row(f"movie{ext}")
@@ -134,7 +129,7 @@ def test_a_suffixed_backup_restores_under_the_files_own_name(db, media):
     assert (media.root / f"movie{media.ext}").read_text() == "second"
     db.refresh(made.row)
     assert made.row.path == made.current and made.row.status == FileStatus.UNKNOWN
-    assert _contents(media.root) == EVERYTHING  # what was replaced is a backup now
+    assert _contents(media.root) == EVERYTHING
 
 
 @pytest.mark.parametrize("order", list(itertools.permutations(["true", "second", "third"])))
@@ -174,7 +169,6 @@ def test_restore_all_brings_back_the_oldest_of_each_file(db, media):
 
 
 def test_restore_all_goes_by_age_not_by_name(db, media):
-    """The unsuffixed name is free again once its backup is gone, so a later one can take it."""
     current = _write(media.root / f"movie{media.ext}", "current")
     row = media.row(f"movie{media.ext}")
     older = _write(media.root / "_originals" / f"movie_{row.id}{media.ext}", "older")
@@ -186,7 +180,6 @@ def test_restore_all_goes_by_age_not_by_name(db, media):
 
 
 def test_a_name_that_could_be_either_files_backup_is_refused(db, media):
-    """`movie_<id>` where `<id>` is `movie`'s row, next to a real file called `movie_<id>`."""
     _write(media.root / f"movie{media.ext}", "movie")
     row = media.row(f"movie{media.ext}")
     name = f"movie_{row.id}{media.ext}"
@@ -215,7 +208,6 @@ def test_a_number_that_is_not_the_rows_id_is_part_of_the_name(db, media):
 
 
 def test_a_sibling_no_job_made_is_not_deleted(db, media):
-    """`movie.mp4` was removed and `movie.mkv` kept (Duplicates): the kept one is not a result."""
     ext, other = (".mp4", ".mkv") if media.ext == ".mp4" else (".mp3", ".flac")
     kept = _write(media.root / f"movie{other}", "kept")
     row = media.row(f"movie{other}")
@@ -232,9 +224,6 @@ def test_a_sibling_no_job_made_is_not_deleted(db, media):
 
 @pytest.mark.parametrize("compressed", [True, False], ids=["stamped", "unstamped"])
 def test_audio_of_another_extension_is_never_deleted_by_a_restore(db, media, compressed):
-    """`song.flac` is in `_originals/` and `song.mp3` beside it. A stamped one may be Compress's
-    result, or a duplicate that was kept after an earlier job; an unstamped one is not a result,
-    so it stays where it is."""
     if media.kind.media != "audio":
         pytest.skip("video rows carry no such stamp")
     _write(media.root / "song.mp3", "mp3")
@@ -251,7 +240,6 @@ def test_audio_of_another_extension_is_never_deleted_by_a_restore(db, media, com
 
 
 def test_a_name_differing_only_by_case_is_never_deleted_by_a_restore(db, media):
-    """Duplicates keeps `track.mp3` and removes `track.MP3`: the extensions read as the same."""
     _write(media.root / f"track{media.ext}", "kept")
     media.row(f"track{media.ext}")
     backup = _write(media.root / "_originals" / f"track{media.ext.upper()}", "removed")
@@ -262,7 +250,6 @@ def test_a_name_differing_only_by_case_is_never_deleted_by_a_restore(db, media):
 
 
 def test_listing_reads_no_other_backup_when_its_own_vouches(db, media, monkeypatch):
-    """Reading them all for every entry made the list quadratic in the size of the folder."""
     was, made = (".webm", ".mkv") if media.ext == ".mp4" else (".flac", ".mp3")
     _write(media.root / f"movie{made}", "result")
     row = media.row(f"movie{made}")
@@ -297,8 +284,6 @@ def test_with_two_possible_results_neither_is_deleted(db, media):
 
 @pytest.mark.parametrize("batch", [False, True])
 def test_a_video_of_another_container_is_never_deleted_by_a_restore(db, media, batch):
-    """Duplicates keeps `movie.mkv` and removes `movie.webm`: on disk that looks exactly like a
-    Compress result, and nothing on a video row tells the two apart."""
     if media.kind.media != "video":
         pytest.skip("an audio result carries Compress's stamp")
     _write(media.root / "movie.mkv", "kept duplicate")
@@ -315,7 +300,6 @@ def test_a_video_of_another_container_is_never_deleted_by_a_restore(db, media, b
 
 
 def test_a_chain_through_a_changed_container_keeps_every_version(db, media):
-    """webm compressed to mkv, then the mkv trimmed (audio: flac to mp3, then the mp3)."""
     first, then = (".webm", ".mkv") if media.ext == ".mp4" else (".flac", ".mp3")
     _write(media.root / f"movie{then}", "current")
     row = media.row(f"movie{then}")
@@ -352,8 +336,6 @@ def test_a_failed_restore_puts_the_current_file_back(db, media, monkeypatch):
 
 
 def test_restore_all_never_touches_the_duplicate_that_was_kept(db, media):
-    """Duplicates keeps one format and removes two: the two backups share the kept file's stem,
-    and neither makes it a version of the other."""
     kept_ext, removed = (
         (".mkv", [".mp4", ".m4v"]) if media.ext == ".mp4" else (".flac", [".mp3", ".m4a"])
     )

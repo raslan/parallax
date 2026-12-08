@@ -1,8 +1,3 @@
-"""Preview, rename and delete of subtitle files that no video claims (folder-scoped).
-
-The folder is the only thing the client names; whether a path is one of its unmatched
-subtitles is derived on the server from a fresh walk, never from what the client says."""
-
 import json
 import os
 
@@ -79,11 +74,11 @@ def test_refuses_paths_not_in_the_unmatched_listing(client, tree, tmp_path, rout
     link = os.path.join(root, "Show", "Subs", "link.srt")
     os.symlink(str(outside), link)
     for bad, status, detail in (
-        (owned, 400, REFUSED),  # a subtitle a video owns
+        (owned, 400, REFUSED),
         ("/etc/passwd", 400, REFUSED),
         ("../x", 404, NOT_FOUND),
-        (os.path.join(root, "Show", "Show.mkv"), 400, REFUSED),  # a video
-        (link, 400, REFUSED),  # a symlink pointing out of the root
+        (os.path.join(root, "Show", "Show.mkv"), 400, REFUSED),
+        (link, 400, REFUSED),
         ("a\0b.srt", 400, REFUSED),
     ):
         _refused(client, tree, tmp_path, route, PATH_ARG[route], bad, status, detail)
@@ -118,7 +113,7 @@ def test_rename_refuses_taken_hidden_separator_and_extension_change(client, tree
         r = post(client, "rename", {"root": root, "subtitle_path": stray, "new_name": bad})
         assert r.status_code == 400, bad
     assert os.path.exists(stray) and os.path.exists(other)
-    assert open(other).read().startswith("1\n")  # nothing was overwritten
+    assert open(other).read().startswith("1\n")
 
 
 def test_delete_removes_exactly_the_listed_files(client, tree):
@@ -126,7 +121,6 @@ def test_delete_removes_exactly_the_listed_files(client, tree):
     r = post(client, "delete", {"root": root, "subtitle_paths": [stray, stray]})
     assert r.status_code == 200 and r.json() == {"deleted": 1}
     assert not os.path.exists(stray) and os.path.exists(other) and os.path.exists(owned)
-    # one bad path refuses the whole request: nothing is deleted
     r = post(client, "delete", {"root": root, "subtitle_paths": [other, owned]})
     assert r.status_code == 400 and os.path.exists(other)
 

@@ -84,7 +84,6 @@ def test_parse_probe_prefers_discrete_and_ignores_software():
 
 
 def test_probe_ignores_integrated():
-    # Measured on an Intel UHD 630: ~1.75x slower than the 8-thread CPU, so Auto skips it.
     assert rt.pick_device_index([{"index": 0, "type": 1, "name": "Intel"}]) is None
 
 
@@ -133,7 +132,7 @@ def test_every_real_model_runs_with_its_own_blob_names(tier_id):
     tier = get_tier(tier_id)
     assert tier.scale == 4
     rng = np.random.default_rng(1)
-    tile = rng.random((3, 32, 32), dtype=np.float32) * 0.5 + 0.25  # fully convolutional: any size
+    tile = rng.random((3, 32, 32), dtype=np.float32) * 0.5 + 0.25
     out = impl.run_tile(
         tier.param_path, tier.bin_path, "cpu", tile, 0, tier.input_blob, tier.output_blob
     )

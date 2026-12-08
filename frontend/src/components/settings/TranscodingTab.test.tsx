@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { TranscodingTab } from "./TranscodingTab";
 
-// Radix Slider reads ResizeObserver, absent from jsdom (see pages/Galleries.test.tsx).
 class ResizeObserverStub {
   observe() {}
   unobserve() {}

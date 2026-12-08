@@ -75,9 +75,6 @@ def test_detect_vaapi_unknown_vendor_still_included(monkeypatch, tmp_path):
 
 
 def test_detect_gpus_does_not_double_count_nvidia_card_as_vaapi(monkeypatch, tmp_path):
-    # nvidia-container-toolkit's "video" capability exposes an NVIDIA card's
-    # own VA-API render node — without the vendor-id skip, the same physical
-    # card would show up twice: once via nvidia-smi, once via /dev/dri.
     node = tmp_path / "renderD129"
     node.write_text("")
     monkeypatch.setattr(gp.glob, "glob", lambda pattern: [str(node)])
@@ -157,7 +154,7 @@ def test_gpu_pool_release_frees_slot_for_next_acquire():
 
     held = pool.acquire_any()
     assert held is not None
-    assert pool.acquire_any(timeout=0.1) is None  # capacity exhausted
+    assert pool.acquire_any(timeout=0.1) is None
 
     pool.release(held)
     assert pool.acquire_any(timeout=0.5) is not None
@@ -177,7 +174,7 @@ def test_gpu_pool_acquire_any_blocks_until_release():
     t = threading.Thread(target=waiter)
     t.start()
     time.sleep(0.1)
-    assert "device" not in result  # still blocked
+    assert "device" not in result
     pool.release(held)
     t.join(timeout=2)
     assert result["device"] is not None
@@ -197,20 +194,12 @@ def test_gpu_pool_build_filters_by_family_and_uses_passed_capacity(monkeypatch):
 
 
 def test_gpu_pool_prefers_least_loaded_device_over_fixed_order():
-    # Regression test: acquire_any must treat all devices as peers and route
-    # to whichever has the most free capacity, not always prefer device 0
-    # until it's completely full ("fill-then-spill", the old behavior that
-    # left a second GPU idle at low concurrency settings).
     devices = [_dev("0"), _dev("1")]
     pool = GpuPool(devices, capacity=3)
 
-    # Force two acquisitions onto device 0 only (device 1 excluded).
     pool.acquire_any(exclude=frozenset({"1"}))
     pool.acquire_any(exclude=frozenset({"1"}))
 
-    # Device 0 now has 2 active (room for 1 more under capacity=3), device 1
-    # has 0 active. An unrestricted acquire must prefer the least-loaded
-    # device (1), not device 0 just because it comes first.
     got = pool.acquire_any()
     assert got is not None
     assert got.index == "1"
@@ -223,7 +212,7 @@ def test_gpu_pool_active_count_decreases_on_release():
     a = pool.acquire_any()
     b = pool.acquire_any()
     assert a is not None and b is not None
-    assert pool.acquire_any(timeout=0.1) is None  # capacity exhausted (2/2 active)
+    assert pool.acquire_any(timeout=0.1) is None
 
     pool.release(a)
     c = pool.acquire_any(timeout=0.5)
@@ -239,7 +228,6 @@ def test_has_devices_reflects_whether_the_family_has_any_device():
 
 
 def _nodes(monkeypatch, tmp_path, vendors):
-    """Fake render nodes `renderD128...` with the given PCI vendor ids."""
     paths = []
     for i in range(len(vendors)):
         node = tmp_path / f"renderD{128 + i}"
@@ -256,7 +244,7 @@ def _nodes(monkeypatch, tmp_path, vendors):
 def test_an_intel_node_is_a_qsv_device_and_still_one_physical_gpu(monkeypatch, tmp_path):
     paths = _nodes(monkeypatch, tmp_path, ["0x8086"])
 
-    assert len(gp.detect_gpus()) == 1  # the Settings and Hardware lists show it once
+    assert len(gp.detect_gpus()) == 1
     qsv = gp.devices_for_family("qsv")
     assert [(d.index, d.vendor, d.family) for d in qsv] == [(paths[0], "intel", "qsv")]
     assert [d.family for d in gp.devices_for_family("vaapi")] == ["vaapi"]
@@ -281,7 +269,6 @@ def test_is_hwaccel_failure_matches_qsv_init_errors():
     assert gp.is_hwaccel_failure("Error initializing an internal MFX session: unsupported (-3)")
     assert gp.is_hwaccel_failure("[AVHWDeviceContext] Failed to create a QSV device")
     assert gp.is_hwaccel_failure("No device available for encoder (device type qsv)")
-    # what a missing or unreadable render node really prints
     assert gp.is_hwaccel_failure("No VA display found for device /dev/dri/renderD129.")
     assert gp.is_hwaccel_failure("Error creating a MFX session: -9.")
     assert gp.is_hwaccel_failure(

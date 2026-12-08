@@ -1,6 +1,3 @@
-"""Audio and image scan jobs: what they must do when the library's folder is gone, and the image
-scan's `reset` option. (The video scan's tests are in `test_scanner_video.py`.)"""
-
 import os
 import shutil
 
@@ -76,9 +73,6 @@ def _image_row(library_id, path):
     )
 
 
-# --- a library whose folder is gone -----------------------------------------
-
-
 def test_an_audio_scan_of_a_vanished_folder_fails_and_keeps_every_row(
     fs_db, audio_probes, no_followup, tmp_path
 ):
@@ -97,7 +91,7 @@ def test_an_audio_scan_of_a_vanished_folder_fails_and_keeps_every_row(
     status, error = _job_state(fs_db, job_id)
     assert status == JobStatus.FAILED and "folder not found" in error.lower()
     s = fs_db()
-    assert s.query(AudioFile).count() == 1  # the row survives; it is not "deleted from disk"
+    assert s.query(AudioFile).count() == 1
     s.close()
 
 
@@ -105,7 +99,7 @@ def test_an_image_scan_of_a_vanished_folder_fails_and_a_reset_does_not_wipe_the_
     fs_db, no_followup, no_nudenet, tmp_path
 ):
     root = tmp_path / "pics"
-    (lib_id,) = _add(fs_db, ImageLibrary(name="Pics", path=str(root)))  # the folder never exists
+    (lib_id,) = _add(fs_db, ImageLibrary(name="Pics", path=str(root)))
     _add(fs_db, _image_row(lib_id, root / "a.png"))
     job_id = _job(fs_db, JobType.IMAGE_SCAN, lib_id)
 
@@ -118,15 +112,9 @@ def test_an_image_scan_of_a_vanished_folder_fails_and_a_reset_does_not_wipe_the_
     s.close()
 
 
-# --- the image scan's reset option ------------------------------------------
-
-
 def test_a_reset_scan_of_a_library_with_detections_rebuilds_it(
     fs_db, no_followup, no_nudenet, tmp_path
 ):
-    """Reset deletes the library's image rows and re-reads the folder. Detections reference
-    those rows (foreign keys are enforced), so they must go first — as they do when the whole
-    library is deleted — or the delete fails and the scan dies before reading a single file."""
     root = tmp_path / "pics"
     paths = [_png(root / f"{i}.png") for i in range(2)]
     (lib_id,) = _add(fs_db, ImageLibrary(name="Pics", path=str(root)))
@@ -142,5 +130,5 @@ def test_a_reset_scan_of_a_library_with_detections_rebuilds_it(
     assert status == JobStatus.COMPLETED, error
     s = fs_db()
     assert sorted(r.path for r in s.query(ImageFile)) == sorted(paths)
-    assert s.query(ImageDetection).count() == 0  # the old rows' detections went with them
+    assert s.query(ImageDetection).count() == 0
     s.close()

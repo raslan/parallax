@@ -185,7 +185,6 @@ def test_delete_refuses_symlink_escape(tmp_path, movie):
     target = tmp_path.parent / "px-target.txt"
     target.write_text("keep")
     os.symlink("..", os.path.join(root, "up"))
-    # a path that reaches an unrelated file through a symlinked folder is not in the listing
     with pytest.raises(SubtitleFileError):
         sf.delete_subtitles(video, [os.path.join(root, "up", "px-target.txt")])
     assert target.exists()
@@ -204,7 +203,6 @@ def test_tidy_each_mode_counts(tmp_path):
         "B.en.generated.srt",
     ):
         touch(tmp_path / n)
-    # B.fr.yts has no plain French file: it is the only French one, so it is not an extra
     assert sf.tidy([v1, v2], "extra_versions") == 1
     assert not os.path.exists(tmp_path / "A.en.subf2m.srt")
     assert os.path.exists(tmp_path / "B.fr.yts.srt")
@@ -316,12 +314,11 @@ def test_scan_directory_subtitles_add_one_walk_per_folder(tmp_path, monkeypatch)
     real_list = sf.list_subtitle_files
     monkeypatch.setattr(sf, "list_subtitle_files", lambda *a, **k: [])
     scan_directory(str(tmp_path))
-    baseline = len(walks)  # the older per-video helpers plus the scan's own walk
+    baseline = len(walks)
     walks.clear()
     monkeypatch.setattr(sf, "list_subtitle_files", real_list)
     out = scan_directory(str(tmp_path))
     assert len(out[0]["subtitles"]) == 1
-    # one distinct folder, so the new `subtitles` listing may add at most one walk, not 50
     print("walks added by subtitles:", len(walks) - baseline)
     assert len(walks) - baseline <= 1
 
@@ -342,9 +339,6 @@ def test_scan_directory_lists_subtitles(movie):
     touch(os.path.join(root, "Movie.en.srt"))
     out = scan_directory(root)
     assert [s["name"] for s in out[0]["subtitles"]] == ["Movie.en.srt"]
-
-
-# ---------------------------------------------------------------- bulk remove by language and kind
 
 
 @pytest.fixture
@@ -376,7 +370,7 @@ def test_count_by_kind_across_two_videos(two_videos):
     _, a, b = two_videos
     assert sf.count_by_kind([a, b]) == {
         "ar": {
-            "real": 4,  # A: plain + labelled, B: plain + labelled
+            "real": 4,
             "hearing_impaired": 1,
             "generated": 1,
             "translated": 1,
@@ -415,7 +409,7 @@ def test_removing_sync_backups_takes_only_the_originals_of_that_language(two_vid
     tmp, a, b = two_videos
     assert sf.remove_by_kind([a, b], [("ar", "original")]) == 1
     assert "A.ar.original.srt" not in left(tmp)
-    assert "B.en.original.srt" in left(tmp)  # another language
+    assert "B.en.original.srt" in left(tmp)
 
 
 def test_several_choices_are_removed_together(two_videos):
@@ -441,8 +435,8 @@ def test_only_the_listed_videos_own_files_are_touched(tmp_path):
     a = touch(tmp_path / "Movie.mkv", "v")
     touch(tmp_path / "Movie 2.mkv", "v")
     touch(tmp_path / "Movie.ar.srt")
-    touch(tmp_path / "Movie 2.ar.srt")  # another video's file: the name rule keeps it out
-    touch(tmp_path / "Other.ar.srt")  # no video at all
+    touch(tmp_path / "Movie 2.ar.srt")
+    touch(tmp_path / "Other.ar.srt")
     assert sf.remove_by_kind([a], [("ar", "real")]) == 1
     assert left(tmp_path) == ["Movie 2.ar.srt", "Other.ar.srt"]
 
@@ -467,7 +461,6 @@ def test_a_non_video_path_is_refused_by_both_calls(tmp_path):
 
 
 def test_a_video_deleted_since_the_scan_is_skipped_by_both_calls(two_videos):
-    # One vanished video must not fail the whole selection (a big selection is likely to have one).
     tmp, a, b = two_videos
     gone = str(tmp / "Gone.mkv")
     assert sf.count_by_kind([gone, a])["ar"]["real"] == 2
@@ -514,7 +507,7 @@ def test_remove_routes_refuse_a_bad_kind_a_non_video_and_too_many(client, two_vi
         ).status_code
         == 422
     )
-    assert "A.ar.srt" in left(tmp)  # nothing was removed by any of these
+    assert "A.ar.srt" in left(tmp)
 
 
 def test_remove_routes_need_a_signed_in_user(anon_client, two_videos):

@@ -7,14 +7,14 @@ from app.services import upscale_plan
 @pytest.mark.parametrize(
     ("w", "h", "cap", "expected"),
     [
-        (4000, 3000, 1080, (1440, 1080)),  # landscape: height is the short side
-        (3000, 4000, 1080, (1080, 1440)),  # portrait: width is the short side
-        (4000, 4000, 1080, (1080, 1080)),  # square
-        (1000, 800, 1080, (1000, 800)),  # already small
-        (1000, 1080, 1080, (1000, 1080)),  # short side equal to cap
-        (4000, 3000, None, (4000, 3000)),  # no cap
-        (4000, 3000, 5000, (4000, 3000)),  # cap above size
-        (4001, 3001, 1000, (1333, 1000)),  # exact, not rounded to even
+        (4000, 3000, 1080, (1440, 1080)),
+        (3000, 4000, 1080, (1080, 1440)),
+        (4000, 4000, 1080, (1080, 1080)),
+        (1000, 800, 1080, (1000, 800)),
+        (1000, 1080, 1080, (1000, 1080)),
+        (4000, 3000, None, (4000, 3000)),
+        (4000, 3000, 5000, (4000, 3000)),
+        (4001, 3001, 1000, (1333, 1000)),
     ],
 )
 def test_capped_size(w, h, cap, expected):
@@ -22,7 +22,6 @@ def test_capped_size(w, h, cap, expected):
 
 
 def _area_ratio(w, h, cap):
-    """Pixel-area ratio a short-side cap should cause: 1 when it does not apply."""
     if not cap or min(w, h) <= cap:
         return 1.0
     return (cap / min(w, h)) ** 2
@@ -36,7 +35,7 @@ def test_capped_size_matches_the_area_ratio(size, cap):
     ratio = _area_ratio(w, h, cap)
     assert nw * nh / (w * h) == pytest.approx(ratio, rel=0.01)
     if cap and min(w, h) > cap:
-        assert min(nw, nh) == cap  # the cap applied: the short side is exactly the cap
+        assert min(nw, nh) == cap
     else:
         assert (nw, nh) == (w, h) and ratio == 1.0
 
@@ -60,7 +59,6 @@ def test_capped_size_area_ratio_is_not_one_when_the_cap_applies():
         ("a.heic", "same", ".jpg"),
         ("a.HEIF", "same", ".jpg"),
         ("a.avif", "same", ".jpg"),
-        # an already-JPEG source keeps its own (lowercased) extension when jpeg is chosen
         ("a.jpeg", "jpeg", ".jpeg"),
         ("a.JPEG", "jpeg", ".jpeg"),
         ("a.JPG", "jpeg", ".jpg"),
@@ -152,7 +150,7 @@ def test_skip_reason():
     assert plan.skip_reason("/x/a.gif") == "format not supported"
     assert plan.skip_reason("/x/a.JPG") is None
     assert plan.skip_reason("/x/a.avif") is None
-    assert plan.skip_reason("README") == "format not supported"  # no extension
+    assert plan.skip_reason("README") == "format not supported"
 
 
 def test_converted_input_extensions_reused():

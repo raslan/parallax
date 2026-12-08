@@ -33,10 +33,8 @@ beforeAll(() => {
       disconnect() {}
     },
   );
-  // jsdom has no scrolling or pointer capture: stand-ins for the sheet and the sort menu.
   Element.prototype.scrollIntoView = () => {};
   Element.prototype.hasPointerCapture = () => false;
-  // jsdom has no layout: give every element a 1000 x 600 box.
   for (const prop of ["clientWidth", "offsetWidth"]) {
     Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 1000 });
   }
@@ -61,7 +59,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The stand-in audio element of the latest `renderAt`. */
 let audio = fakeAudio();
 
 function LocationProbe() {
@@ -119,7 +116,6 @@ describe("Audio page", () => {
     renderAt(FIELD);
     const play = await screen.findByRole("button", { name: "Play forest at dawn.wav" });
     const row = play.closest("[data-ob-audio]") as HTMLElement;
-    // The name button carries `flex-1`; no other direct child may, or it would share the width.
     const flexible = [...row.children].filter((c) => c.classList.contains("flex-1"));
     expect(flexible).toEqual([play]);
   });
@@ -197,7 +193,6 @@ describe("Audio page", () => {
     expect(document.querySelectorAll("[data-ob-wave]")).toHaveLength(0);
     fireEvent.click(play);
     await screen.findByRole("button", { name: "Pause forest at dawn.wav" });
-    // The waveform lives in the dock and the full-screen player only.
     expect(document.querySelectorAll("[data-ob-audio] [data-ob-wave]")).toHaveLength(0);
   });
 
@@ -241,7 +236,6 @@ describe("Audio page", () => {
     const scroller = row.closest<HTMLElement>('[style*="overflow-y"]');
     if (!scroller) throw new Error("no scroller");
     let top = 500;
-    // jsdom has no Element.scrollTo: a stand-in that records where the page was sent.
     scroller.scrollTo = ((o: ScrollToOptions) => {
       top = o.top ?? 0;
     }) as typeof scroller.scrollTo;
@@ -346,7 +340,7 @@ describe("Audio page", () => {
     it("plays from the narrowed list: Next stays among the matches", async () => {
       const engine = renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
-      await filterByName("r"); // rain, forest, Lisboa: all contain r
+      await filterByName("r");
       await filterByName("rain");
       fireEvent.click(await screen.findByRole("button", { name: "Play rain on tin roof.flac" }));
       expect(engine.currentPath).toBe("Audio/Field recordings/rain on tin roof.flac");
@@ -358,7 +352,6 @@ describe("Audio page", () => {
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
       await openViewOptions();
       fireEvent.click(await screen.findByRole("button", { name: "Add filter" }));
-      // Recordings have no resolution or capture date, so the sheet does not offer them.
       expect(screen.queryByText("Resolution")).toBeNull();
       expect(screen.getByText("Duration")).toBeTruthy();
       fireEvent.click(await screen.findByText("Name"));
@@ -390,7 +383,6 @@ describe("Audio page", () => {
         "Sort: Date modified",
       ]);
       fireEvent.click(screen.getByRole("option", { name: "Sort: Duration" }));
-      // A new key starts in its own direction (longest first), and the arrow says so.
       await waitFor(() =>
         expect(
           folder.mock.calls.some((c) => c[1]?.sort === "duration" && c[1]?.dir === "desc"),

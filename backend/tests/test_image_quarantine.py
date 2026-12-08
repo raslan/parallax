@@ -38,7 +38,7 @@ def test_move_to_quarantine_moves_file_and_marks_row(db, row, tmp_path):
     assert not (tmp_path / "a.jpg").exists()
     assert (tmp_path / "_quarantine" / "a.jpg").read_bytes() == b"orig"
     assert row.path == dest and row.status == ImageStatus.QUARANTINED
-    assert row.filename == "a.jpg"  # restore puts it back under the original name
+    assert row.filename == "a.jpg"
 
 
 def test_move_to_quarantine_never_overwrites_an_earlier_quarantined_file(db, row, tmp_path):
@@ -65,7 +65,7 @@ def test_forget_image_row_removes_row_detections_and_thumbnail(db, row, tmp_path
     assert db.get(ImageFile, rid) is None
     assert db.query(ImageDetection).filter_by(image_id=rid).count() == 0
     assert not (tmp_path / "thumbs" / f"{rid}.jpg").exists()
-    assert (tmp_path / "a.jpg").exists()  # the file itself is the caller's business
+    assert (tmp_path / "a.jpg").exists()
 
 
 def _clip(path, data=b"clip", shared=False):
@@ -127,7 +127,7 @@ def test_quarantine_without_clip_is_unchanged(db, row, tmp_path):
 def test_restore_moves_clip_back(db, row, tmp_path):
     _clip(tmp_path / "a.mov")
     iq.move_to_quarantine(row, ClipInfo(str(tmp_path / "a.mov"), 4, False))
-    q_clip = ClipInfo(str(tmp_path / "_quarantine" / "a.mov"), 4, True)  # shared is ignored
+    q_clip = ClipInfo(str(tmp_path / "_quarantine" / "a.mov"), 4, True)
     path, clip_bytes = iq.restore_from_quarantine(row, q_clip)
     assert path == str(tmp_path / "a.jpg") and row.path == path
     assert row.status == ImageStatus.SCANNED
@@ -182,7 +182,6 @@ def test_delete_without_clip_or_photo(db, row, tmp_path):
 
 
 def _fail_move_of(monkeypatch, *names):
-    """Make shutil.move raise OSError when the source's basename is one of `names`."""
     real_move = shutil.move
 
     def flaky(src, dst):
@@ -200,7 +199,7 @@ def test_failing_rollback_does_not_mask_the_original_error(db, row, tmp_path, mo
     def flaky(src, dst):
         if str(src) == clip.path:
             raise OSError("clip boom")
-        if os.path.dirname(str(src)).endswith("_quarantine"):  # the put-back of the photo
+        if os.path.dirname(str(src)).endswith("_quarantine"):
             raise OSError("rollback boom")
         return real_move(src, dst)
 
@@ -242,7 +241,7 @@ def test_case_differing_stem_round_trips(db, row, tmp_path):
 
 
 def test_quarantine_with_a_clip_that_vanished_puts_the_photo_back(db, row, tmp_path):
-    ghost = ClipInfo(str(tmp_path / "a.mov"), 4, False)  # never created
+    ghost = ClipInfo(str(tmp_path / "a.mov"), 4, False)
     with pytest.raises(OSError):
         iq.move_to_quarantine(row, ghost)
     assert (tmp_path / "a.jpg").read_bytes() == b"orig"

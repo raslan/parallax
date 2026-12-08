@@ -79,9 +79,6 @@ def query(kind="movie", imdb=None):
     )
 
 
-# ---------------------------------------------------------------- search
-
-
 def test_search_skips_yts_for_tv_and_says_why(monkeypatch):
     yts = FakeProvider("yts", media_types=("movie",), results=[{"score": 9}])
     sub = FakeProvider("subf2m", results=[{"score": 1, "subtitle_id": "a"}])
@@ -187,7 +184,7 @@ def test_ranking_uses_video_name_from_query(monkeypatch):
     )
     sr._CACHE.clear()
     out = sr.search_candidates(no_path, ["subf2m"])
-    assert out["candidates"][0]["subtitle_id"] == "other"  # nothing to match: score decides
+    assert out["candidates"][0]["subtitle_id"] == "other"
 
 
 def test_cached_results_are_not_changed_by_ranking(monkeypatch):
@@ -219,11 +216,8 @@ def test_force_bypasses_the_cache_read(monkeypatch):
     assert sub.searches == 1
     sr.search_candidates(query(), ["subf2m"], force=True)
     assert sub.searches == 2
-    sr.search_candidates(query(), ["subf2m"])  # the forced search still wrote the cache
+    sr.search_candidates(query(), ["subf2m"])
     assert sub.searches == 2
-
-
-# ---------------------------------------------------------------- run
 
 
 @pytest.fixture
@@ -286,7 +280,7 @@ def test_run_saves_plain_file_when_none_exists(env, monkeypatch):
     assert settings["results"] == [
         {"video_path": str(video), "language": "en", "status": "saved", "path": str(plain)}
     ]
-    assert settings["path"] == "/x"  # the stored plan is kept beside the results
+    assert settings["path"] == "/x"
 
 
 def test_run_overwrites_plain_and_removes_machine_made_when_not_keeping(env, monkeypatch):
@@ -324,7 +318,7 @@ def test_run_item_passes_season_and_episode_to_the_download(env, monkeypatch):
     )
     assert provider.asked_for == (1, 7)
     sr.run_subtitle_job(_job(fs_db), [item(video, "a")], False, False, None)
-    assert provider.asked_for == (None, None)  # a film: nothing to pick out of a pack
+    assert provider.asked_for == (None, None)
 
 
 def test_run_sync_after_and_row_sync_flag(env, monkeypatch):
@@ -341,7 +335,7 @@ def test_run_sync_after_and_row_sync_flag(env, monkeypatch):
     synced.clear()
     items = [item(video, "a"), item(other, "b", sync=True)]
     sr.run_subtitle_job(_job(fs_db), items, False, False, None)
-    assert synced == [(str(video.parent / "Other.en.srt"), "alass")]  # the Settings default
+    assert synced == [(str(video.parent / "Other.en.srt"), "alass")]
 
 
 def test_run_failure_isolated_and_results_stored(env, monkeypatch):
@@ -565,19 +559,14 @@ def test_search_cache_is_capped_and_drops_expired(monkeypatch):
     assert sr.CACHE_MAX_ENTRIES == 512
     assert len(sr._CACHE) == 512
     searches = sub.searches
-    sr.search_candidates(q("T0"), ["subf2m"], clock=lambda: t[0])  # the oldest was dropped
+    sr.search_candidates(q("T0"), ["subf2m"], clock=lambda: t[0])
     assert sub.searches == searches + 1
     t[0] += sr.CACHE_TTL_SECONDS + 1
     sr.search_candidates(q("fresh"), ["subf2m"], clock=lambda: t[0])
     assert len(sr._CACHE) == 1
 
 
-# ---------------------------------------------------------------- the download cache
-
-
 class PackProvider(FakeProvider):
-    """One archive for a whole season: extract takes the asked-for episode's file out of it."""
-
     def extract(self, raw, season=None, episode=None):
         self.asked_for = (season, episode)
         return {1: srt("Episode one"), 2: srt("Episode two")}[episode]
@@ -596,10 +585,9 @@ def test_two_episodes_of_one_season_pack_fetch_it_once(env, monkeypatch):
         {**item(other, "pack"), "season": 1, "episode": 2},
     ]
     sr.run_subtitle_job(_job(fs_db), items, False, False, None)
-    assert provider.downloads == ["pack"]  # fetched once for both episodes
+    assert provider.downloads == ["pack"]
     assert (video.parent / "Movie.en.srt").read_bytes() == srt("Episode one")
     assert (video.parent / "Other.en.srt").read_bytes() == srt("Episode two")
-    # The cache holds the raw bytes exactly as fetched, not the extracted file.
     assert subtitle_downloads.get("subf2m", "pack") == b"PK raw archive bytes"
 
 
@@ -608,7 +596,7 @@ def test_a_cached_download_is_never_fetched_again(env, monkeypatch):
 
     video, fs_db, _ = env
     subtitle_downloads.put("subf2m", "a", srt("From the cache"))
-    provider = FakeProvider("subf2m", files={})  # a fetch would raise KeyError
+    provider = FakeProvider("subf2m", files={})
     use(monkeypatch, provider)
     sr.run_subtitle_job(_job(fs_db), [item(video, "a")], False, False, None)
     assert provider.downloads == []

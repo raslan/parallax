@@ -12,7 +12,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The chart's scrub area, 300px wide: x=300 is the last bucket. */
 function scrubArea() {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
     left: 0,
@@ -22,7 +21,6 @@ function scrubArea() {
   return screen.getByRole("img").parentElement!;
 }
 
-// The total only appears in the read-out; the axis shows the two end dates.
 const readOut = () => screen.queryByText("3.0 KB");
 
 describe("SavingsChart read-out", () => {

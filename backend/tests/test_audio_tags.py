@@ -1,9 +1,3 @@
-"""Tags survive Audio Compress and Audio Toolbox, from every source format to every output.
-
-Real ffmpeg on generated media. The tags are written with mutagen, each the way its format stores
-them, and read back with ffprobe. Every source also carries a picture, which must arrive once.
-"""
-
 import json
 import subprocess
 
@@ -26,7 +20,6 @@ from tests.test_audio_cover_art import (
 
 pytestmark = needs_ffmpeg
 
-# As ffprobe names them.
 TAGS = {
     "title": "Field notes",
     "artist": "Reader",
@@ -38,7 +31,6 @@ TAGS = {
     "composer": "Writer",
     "comment": "North shore",
 }
-# A tag with no standard name. ffmpeg neither reads nor writes one in an MP4-family file.
 CUSTOM = {"mood": "calm"}
 MP4_FAMILY = (".m4a", ".m4b")
 
@@ -108,7 +100,7 @@ def _write_tags(path: str) -> None:
         for name, key in keys.items():
             audio[key] = [TAGS[name]]
         audio["mood"] = [CUSTOM["mood"]]
-    else:  # Vorbis comments: FLAC, Opus, Ogg
+    else:
         keys = {"album_artist": "albumartist", "track": "tracknumber"}
         for name, value in {**TAGS, **CUSTOM}.items():
             audio[keys.get(name, name)] = [value]
@@ -127,7 +119,6 @@ def _tagged(tmp_path, ext: str, picture: bytes) -> str:
 
 
 def _read_tags(path: str) -> dict[str, str]:
-    """File and stream tags together: Ogg keeps them on the stream, the others on the file."""
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-select_streams", "a"]
         + ["-of", "json", path],
@@ -137,7 +128,7 @@ def _read_tags(path: str) -> dict[str, str]:
     )
     probed = json.loads(out.stdout)
     tags = {**probed["streams"][0].get("tags", {}), **probed["format"].get("tags", {})}
-    if path.endswith(".wma"):  # ffprobe has no common name for WMA's year
+    if path.endswith(".wma"):
         tags["date"] = tags.get("WM/Year")
     return tags
 
@@ -160,7 +151,6 @@ def test_compress_keeps_the_tags(db, tmp_path, picture, ext, target):
     _assert_tags(ext, _compress(src, target), picture)
 
 
-# A stream copy and a re-encode.
 @pytest.mark.parametrize("fix", [{"trim_start": 1}, {"channel_op": "mono"}])
 @pytest.mark.parametrize("ext", FORMATS)
 def test_toolbox_keeps_the_tags(db, tmp_path, picture, ext, fix):

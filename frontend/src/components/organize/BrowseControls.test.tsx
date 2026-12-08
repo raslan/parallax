@@ -5,7 +5,6 @@ import { BrowseControls } from "@/components/organize/BrowseControls";
 
 afterEach(cleanup);
 
-// Radix Slider (the card-size control) reads ResizeObserver, absent from jsdom.
 vi.stubGlobal(
   "ResizeObserver",
   class {

@@ -106,7 +106,6 @@ describe("ImageCompressPanel", () => {
     setup({ library, sampleCount: 7 });
     open();
     expect(screen.getByText("Estimated from 7 sample images, real size can differ")).toBeDefined();
-    // No reason is claimed: the service also leaves groups out when its time budget runs out.
     expect(screen.getByText("Not estimated: HEIC")).toBeDefined();
     expect(screen.getByText(/50% reduction/)).toBeDefined();
   });

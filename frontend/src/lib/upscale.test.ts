@@ -19,7 +19,6 @@ describe("outputDims", () => {
     expect(outputDims(3, 2, 4, 10)).toEqual({ w: 4, h: 4 });
   });
   it("accepts any percentage, not just fractions like 1/2 or 1/4", () => {
-    // 75% of 1310x1756 = 982.5 -> 983, 1317 -> then the 4x model (mirrors the backend test)
     expect(outputDims(1310, 1756, 4, 75)).toEqual({ w: 3932, h: 5268 });
     expect(outputDims(1000, 500, 4, 33)).toEqual({ w: 1320, h: 660 });
   });
@@ -68,12 +67,12 @@ describe("speedLabel", () => {
 
 describe("exceedsCap", () => {
   it("flags outputs over 150 MP", () => {
-    expect(exceedsCap(4000, 3000, 4)).toBe(true); // 192 MP
-    expect(exceedsCap(4000, 3000, 2)).toBe(false); // 48 MP
+    expect(exceedsCap(4000, 3000, 4)).toBe(true);
+    expect(exceedsCap(4000, 3000, 2)).toBe(false);
   });
   it("uses the pre-scaled size", () => {
-    expect(exceedsCap(4000, 3000, 4, 25)).toBe(false); // back to 12 MP
-    expect(exceedsCap(9000, 6000, 4, 50)).toBe(true); // 216 MP
+    expect(exceedsCap(4000, 3000, 4, 25)).toBe(false);
+    expect(exceedsCap(9000, 6000, 4, 50)).toBe(true);
   });
   it("allows exactly 150 MP", () => {
     expect(exceedsCap(15000, 10000, 1)).toBe(false);

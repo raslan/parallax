@@ -26,7 +26,6 @@ describe("useStackedList", () => {
     expect(result.current[0]).toBe(true);
   });
 
-  // The rows sit 4px inside each side of the list's box, and stack under 40rem (index.css).
   it.each([
     [647, true],
     [648, false],

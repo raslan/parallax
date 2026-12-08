@@ -272,7 +272,7 @@ describe("useSubtitleMatches", () => {
       episode: 1,
     });
     expect(r.current.rows[0]?.candidate?.subtitle_id).toBe("new");
-    expect(getJob).toHaveBeenCalled(); // the poll still goes on being the source of the rest
+    expect(getJob).toHaveBeenCalled();
   });
 
   it("names a failed Find another and keeps the row as it was otherwise", async () => {

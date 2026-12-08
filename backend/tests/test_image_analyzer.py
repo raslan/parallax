@@ -4,7 +4,6 @@ from PIL import Image
 
 
 def _make_test_image() -> str:
-    """Write a 64x64 red JPEG to a temp path and return the path."""
     import tempfile
 
     img = Image.new("RGB", (64, 64), color=(200, 50, 50))
@@ -41,10 +40,6 @@ def test_run_nudenet_mocked():
 
     path = _make_test_image()
     mock_result = [{"label": "FEMALE_BREAST_EXPOSED", "score": 0.91, "box": [10, 20, 100, 80]}]
-    # run_nudenet lazily imports app.services._image_analyzer_impl, which in
-    # turn imports the real `nudenet` package — not installed outside the
-    # Docker image. Stub the impl module in sys.modules so the proxy's
-    # delegation logic can be tested without that dependency.
     fake_impl = MagicMock()
     with patch.dict(sys.modules, {"app.services._image_analyzer_impl": fake_impl}):
         with patch.object(image_analyzer, "_submit", return_value=mock_result) as mock_submit:

@@ -71,7 +71,6 @@ describe("FileBrowser tag columns (list view)", () => {
   });
 
   it("lets tag columns share the row with the file name instead of a fixed width", () => {
-    // Three fixed-width columns used to squeeze the name column down to nothing.
     render(<FileBrowser {...base} tagColumns={["title", "artist", "date"]} />);
     for (const id of ["title", "artist", "date"]) {
       const cls = screen.getByTestId(`tag-${id}-/r/a.mp3`).className;
@@ -88,14 +87,12 @@ describe("FileBrowser tag columns (list view)", () => {
 
   it("shows no value and no dash while the tags are still loading", () => {
     const { container } = render(<FileBrowser {...base} tags={{}} tagsLoading />);
-    // Not even a dash: the cells are shimmering placeholders until the tags arrive.
     expect(container.querySelectorAll('[data-testid^="tag-"]')).toHaveLength(0);
   });
 
   it("puts no tag text anywhere in the page when redacting", () => {
     const { container } = render(<FileBrowser {...base} redact />);
     expect(screen.getAllByText("Redacted").length).toBeGreaterThan(0);
-    // Not even the file's path, in an attribute or a hover title.
     expect(document.body.innerHTML).not.toContain("/r/a.mp3");
     expect(container.innerHTML).not.toContain("#tag line one");
     expect(document.body.innerHTML).not.toContain("#more tags");
@@ -117,7 +114,6 @@ describe("FileBrowser tag columns (list view)", () => {
     expect(cell.parentElement!.className).toContain("stacked:basis-full");
     expect(cell.parentElement).toBe(screen.getByTestId("tag-title-/r/a.mp3").parentElement);
     expect(screen.getByTestId("tag-description-/r/b.mp3").className).toContain("stacked:hidden");
-    // The extra line needs a taller row, in its virtual slot too. jsdom reads as a phone.
     expect(cell.closest(".group\\/row")!.className).toContain("stacked:h-16");
     expect(cell.closest("[data-item-height]")!.getAttribute("data-item-height")).toBe("66");
   });

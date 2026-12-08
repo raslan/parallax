@@ -323,7 +323,6 @@ describe("useSubtitleWorkflow Find subtitles", () => {
     await waitFor(() => expect(result.current.matches.rows).toHaveLength(1));
     expect(result.current.matches.jobId).toBe(21);
     expect(startSearch).not.toHaveBeenCalled();
-    // Without the Titles step's choices, the title's own certainty decides.
     expect([...result.current.matchesUnconfirmed]).toEqual(["movie:movie:2020"]);
   });
 });
@@ -357,7 +356,7 @@ describe("useSubtitleWorkflow automatic save", () => {
     act(() => result.current.startFind([file]));
     act(() => result.current.setCheckLengths(false));
     act(() => result.current.setAutoSave(true));
-    expect(result.current.checkLengths).toBe(true); // choosing it turns the check on
+    expect(result.current.checkLengths).toBe(true);
     act(() => result.current.setSaveOptions({ keepExisting: true, engine: "ffsubsync" }));
     act(() => result.current.toMatches());
     await waitFor(() => expect(startSearch).toHaveBeenCalledTimes(1));

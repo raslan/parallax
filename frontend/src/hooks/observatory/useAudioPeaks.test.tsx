@@ -50,7 +50,7 @@ describe("useAudioPeaks", () => {
     spy.mockResolvedValue([1, 2, 3]);
     const { result } = setup("big.flac");
     await waitFor(() => expect(result.current).toEqual([1, 2, 3]), { timeout: 5000 });
-    expect(spy).toHaveBeenCalledTimes(41); // 40 pending answers, well past the old 30 bound
+    expect(spy).toHaveBeenCalledTimes(41);
   });
 
   it("draws a flat line for a failed decode and stops", async () => {

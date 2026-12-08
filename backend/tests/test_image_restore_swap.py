@@ -1,5 +1,3 @@
-"""Restore swaps the original back over the exact file Parallax made for it, and only that file."""
-
 import json
 import os
 import shutil
@@ -71,7 +69,6 @@ def lib(engine, tmp_path, monkeypatch):
                 return row.id
 
         def link(self, original_id, result_name):
-            """Record `result_name` (as it is on disk now) as the file made for the original."""
             p = str(tmp_path / result_name)
             with Session() as db:
                 iq.record_result(
@@ -95,7 +92,6 @@ def lib(engine, tmp_path, monkeypatch):
 
     lib = Lib()
     yield lib
-    # The engine is shared by the session: leave no rows for tests that list every image.
     with Session() as db:
         ids = [r.id for r in db.query(ImageFile).filter(ImageFile.library_id == lib.id)]
         db.query(ImageDetection).filter(ImageDetection.image_id.in_(ids)).delete()
@@ -127,7 +123,7 @@ def test_exact_result_at_the_same_path_is_swapped_out(client, lib, calls, tmp_pa
     assert not (tmp_path / "_quarantine" / "a.jpg").exists()
     assert not thumb.exists()
     assert lib.rows() == {str(tmp_path / "a.jpg"): ImageStatus.SCANNED}
-    assert lib.get(a)[2] is None  # the link is cleared
+    assert lib.get(a)[2] is None
     assert calls == [("image", 100, 40)]
     assert sorted(os.listdir(tmp_path)) == ["_quarantine", "a.jpg", "thumbs"]
 
@@ -165,7 +161,7 @@ def test_a_row_with_no_link_restores_plainly_and_refunds_the_original(client, li
 
 def test_no_link_and_a_file_in_the_way_is_a_conflict(client, lib, calls, tmp_path):
     a = _quarantined(client, lib, "a.jpg", 100)
-    lib.add("a.jpg", 40)  # even a library file: nothing recorded says Parallax made it
+    lib.add("a.jpg", 40)
     calls.clear()
     r = client.post(f"/api/images/{a}/restore")
     assert r.status_code == 409
@@ -183,7 +179,6 @@ def test_an_untracked_file_in_the_way_is_a_conflict(client, lib, tmp_path):
 
 
 def test_an_unrelated_same_stem_file_is_never_deleted(client, lib, calls, tmp_path):
-    # IMG_1.HEIC and IMG_1.JPG are separate photos; nothing links them.
     a = _quarantined(client, lib, "IMG_1.HEIC", 100)
     lib.add("IMG_1.JPG", 5)
     raw = lib.add("IMG_1.dng", 7)
@@ -196,8 +191,8 @@ def test_an_unrelated_same_stem_file_is_never_deleted(client, lib, calls, tmp_pa
 
 def test_a_linked_result_never_takes_a_same_stem_neighbour_with_it(client, lib, tmp_path):
     a = _quarantined(client, lib, "IMG_1.HEIC", 100)
-    lib.add("IMG_1.JPG", 5)  # an unrelated photo
-    lib.add("IMG_1_1.jpg", 9, b"result-bytes")  # what Compress really wrote
+    lib.add("IMG_1.JPG", 5)
+    lib.add("IMG_1_1.jpg", 9, b"result-bytes")
     lib.link(a, "IMG_1_1.jpg")
     assert client.post(f"/api/images/{a}/restore").status_code == 200
     assert (tmp_path / "IMG_1.JPG").exists()
@@ -210,7 +205,7 @@ def test_a_changed_result_at_the_original_path_is_a_conflict_and_stays(
     a = _quarantined(client, lib, "a.jpg", 100)
     lib.add("a.jpg", 40)
     lib.link(a, "a.jpg")
-    (tmp_path / "a.jpg").write_bytes(b"y" * 40)  # same size, edited bytes
+    (tmp_path / "a.jpg").write_bytes(b"y" * 40)
     calls.clear()
     r = client.post(f"/api/images/{a}/restore")
     assert r.status_code == 409
@@ -256,17 +251,15 @@ def test_a_result_the_user_deleted_restores_plainly(client, lib, calls, tmp_path
 
 def test_chain_a_then_b_then_c_never_deletes_what_it_did_not_make(client, lib, calls, tmp_path):
     a = _quarantined(client, lib, "a.jpg", data=b"AAA")
-    b = lib.add("a.jpg", 0, b"BBBB")  # Compress made B from A
+    b = lib.add("a.jpg", 0, b"BBBB")
     lib.link(a, "a.jpg")
     assert client.post(f"/api/images/{b}/quarantine").status_code == 200
-    lib.add("a.jpg", 0, b"CCCCC")  # a second Compress made C from B
+    lib.add("a.jpg", 0, b"CCCCC")
     lib.link(b, "a.jpg")
     calls.clear()
-    # A expects B's bytes at the path but C is there: a conflict, C untouched.
     r = client.post(f"/api/images/{a}/restore")
     assert r.status_code == 409
     assert (tmp_path / "a.jpg").read_bytes() == b"CCCCC"
-    # B first swaps C out, then A swaps B out (B's bytes match A's link).
     assert client.post(f"/api/images/{b}/restore").status_code == 200
     assert (tmp_path / "a.jpg").read_bytes() == b"BBBB"
     assert client.post(f"/api/images/{a}/restore").status_code == 200
@@ -300,7 +293,7 @@ def test_live_photo_pair_swaps_with_its_clip(client, lib, exif, calls, tmp_path)
     heic = lib.add("IMG_1.HEIC", 10)
     (tmp_path / "IMG_1.MOV").write_bytes(b"m" * 100)
     assert client.post(f"/api/images/{heic}/quarantine").status_code == 200
-    lib.add("IMG_1.jpg", 4)  # the Remove the motion result: renamed stem, no clip
+    lib.add("IMG_1.jpg", 4)
     lib.link(heic, "IMG_1.jpg")
     calls.clear()
     assert client.post(f"/api/images/{heic}/restore").status_code == 200
@@ -317,7 +310,7 @@ def test_clip_destination_taken_is_a_conflict_and_keeps_the_result(
     client.post(f"/api/images/{heic}/quarantine")
     lib.add("IMG_1.jpg", 4)
     lib.link(heic, "IMG_1.jpg")
-    (tmp_path / "IMG_1.MOV").write_bytes(b"other")  # a clip now sits beside the result
+    (tmp_path / "IMG_1.MOV").write_bytes(b"other")
     r = client.post(f"/api/images/{heic}/restore")
     assert r.status_code == 409
     assert (tmp_path / "IMG_1.jpg").exists()

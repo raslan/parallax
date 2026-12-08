@@ -1,7 +1,3 @@
-/**
- * Driving Observatory's "View & Filter" sheet in a test. While it is open the page behind it is
- * hidden from the accessibility tree, so close it before reading the page again.
- */
 import { fireEvent, screen, within } from "@testing-library/react";
 
 export async function openViewOptions(): Promise<HTMLElement> {
@@ -13,7 +9,6 @@ export function closeViewOptions() {
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
 }
 
-/** Pick an option of one of the sheet's switches ("Show", "Favorites layout"), then close it. */
 export async function chooseInViewOptions(group: string, option: string) {
   const sheet = await openViewOptions();
   const switcher = within(sheet).getByRole("radiogroup", { name: group });
@@ -21,7 +16,6 @@ export async function chooseInViewOptions(group: string, option: string) {
   closeViewOptions();
 }
 
-/** The names of the sheet's switches, and whether it has the sort: what a page offers. */
 export async function viewOptionsOffered() {
   const sheet = await openViewOptions();
   const offered = {
@@ -36,7 +30,6 @@ export async function viewOptionsOffered() {
   return offered;
 }
 
-/** Type in the sheet's name box, then close it. */
 export async function filterByName(value: string) {
   await openViewOptions();
   fireEvent.change(screen.getByRole("textbox", { name: "Filter by file name" }), {

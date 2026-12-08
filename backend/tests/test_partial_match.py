@@ -1,5 +1,3 @@
-"""The shared-audio matcher on synthetic fingerprints, plus the ffmpeg call with a fake process."""
-
 import subprocess
 
 import numpy as np
@@ -53,8 +51,6 @@ def test_argument_order_does_not_matter():
 
 
 def test_equal_length_tracks_score_the_same_whichever_comes_first():
-    # Different lengths always sort the same way, so they can't show an asymmetry. Equal
-    # lengths are the case where the argument order decides which track is "the shorter".
     rng = np.random.default_rng(4)
     common = _random_frames(rng, 800)
     x = np.concatenate([common, _random_frames(rng, 1200)])
@@ -87,8 +83,6 @@ def test_silence_does_not_match_silence():
 
 
 class _FakeFfmpeg:
-    """Stands in for the ffmpeg process: runs forever until killed, or ends with `result`."""
-
     def __init__(self, result: tuple[bytes, bytes, int] | None = None):
         self.result = result
         self.killed = False

@@ -1,5 +1,3 @@
-"""run_toolbox_job under a GPU encode failure — the same partial-job contract as Compress."""
-
 from sqlalchemy.orm import sessionmaker
 
 from app.models.file import File
@@ -30,8 +28,6 @@ def _seed(engine, tmp_path, n):
 
 
 def _run(engine, job_id, paths, monkeypatch, outcomes):
-    """`outcomes` maps a path to `(ok, err, gpu_failed)` — the runner works the files from
-    several threads, so an ordered iterator is not stable."""
     import app.services.toolbox as tb
 
     monkeypatch.setattr(tb, "SessionLocal", sessionmaker(bind=engine))

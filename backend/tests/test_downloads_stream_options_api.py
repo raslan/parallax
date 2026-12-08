@@ -1,6 +1,3 @@
-"""POST /api/downloads with the segment fix: the option is saved on the row (so retry
-keeps it) and skips the playlist probe, which is a whole extra yt-dlp run."""
-
 import json
 
 import pytest
@@ -20,7 +17,6 @@ def _clean_downloads(engine):
 
 @pytest.fixture
 def probe_calls(monkeypatch):
-    """Records playlist probes and keeps the real runner from starting."""
     calls: list[str] = []
 
     def fake_probe(url):

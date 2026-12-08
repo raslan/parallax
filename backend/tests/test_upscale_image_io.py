@@ -16,16 +16,15 @@ def _orientation(exif_bytes: bytes | None) -> int | None:
 def test_orientation_baked_in(tmp_path):
     img = Image.new("RGB", (40, 20), (200, 10, 10))
     ex = Image.Exif()
-    ex[0x0112] = 6  # rotate 90 CW to display
+    ex[0x0112] = 6
     p = tmp_path / "rot.jpg"
     img.save(p, exif=ex.tobytes())
 
     loaded = io.load_image(str(p))
 
-    assert loaded.rgb.shape == (40, 20, 3)  # now portrait: 20 wide, 40 tall
+    assert loaded.rgb.shape == (40, 20, 3)
     assert _orientation(loaded.exif) in (None, 1)
 
-    # Saving and reopening must not rotate it a second time.
     out = tmp_path / "out.jpg"
     io.save_image(str(out), loaded.rgb, loaded)
     reopened = Image.open(out)
@@ -37,7 +36,7 @@ def test_orientation_baked_in(tmp_path):
 def test_png_alpha_roundtrip(tmp_path):
     rgba = np.zeros((20, 30, 4), dtype=np.uint8)
     rgba[:, :, :3] = (10, 120, 200)
-    rgba[:, :15, 3] = 255  # left half opaque, right half transparent
+    rgba[:, :15, 3] = 255
     p = tmp_path / "a.png"
     Image.fromarray(rgba, "RGBA").save(p)
 
@@ -124,7 +123,6 @@ def test_formats_roundtrip(tmp_path, ext, fmt):
     loaded = io.load_image(str(p))
     assert loaded.fmt == fmt
     big = np.zeros((18, 24, 3), dtype=np.uint8)
-    # Real callers pass a temp name that doesn't end in the format's extension.
     out = tmp_path / f"f_2x.compressing-1{'.' + ext}"
     io.save_image(str(out), big, loaded)
     res = Image.open(out)
@@ -147,12 +145,12 @@ def test_gray_icc_profile_not_attached_to_rgb_output(tmp_path):
     p = tmp_path / "gray.png"
     Image.new("L", (8, 8), 90).save(p, icc_profile=icc)
     loaded = io.load_image(str(p))
-    assert loaded.icc is None  # the output is RGB; a Gray profile would mismatch it
+    assert loaded.icc is None
 
 
 def test_colour_key_transparency_becomes_alpha(tmp_path):
     arr = np.zeros((10, 20, 3), dtype=np.uint8)
-    arr[:, :10] = (10, 20, 30)  # keyed colour
+    arr[:, :10] = (10, 20, 30)
     arr[:, 10:] = (200, 100, 50)
     p = tmp_path / "key.png"
     Image.fromarray(arr, "RGB").save(p, transparency=(10, 20, 30))
@@ -200,7 +198,7 @@ def test_jpeg_is_not_marked_converted(tmp_path):
 
 def test_avif_alpha_is_flattened_to_white(tmp_path):
     rgba = np.zeros((20, 30, 4), dtype=np.uint8)
-    rgba[:, :15] = (200, 30, 30, 255)  # left half opaque red, right half fully transparent
+    rgba[:, :15] = (200, 30, 30, 255)
     p = tmp_path / "a.avif"
     Image.fromarray(rgba, "RGBA").save(p, format="AVIF", quality=100)
     loaded = io.load_image(str(p))
@@ -209,8 +207,8 @@ def test_avif_alpha_is_flattened_to_white(tmp_path):
     io.save_image(str(out), loaded.rgb, loaded)
     res = np.array(Image.open(out))
     assert res.shape == (20, 30, 3)
-    assert res[:, 20:].min() >= 250  # the transparent half is white, not black
-    assert res[10, 3, 0] > 150 and res[10, 3, 1] < 100  # the opaque half is still red
+    assert res[:, 20:].min() >= 250
+    assert res[10, 3, 0] > 150 and res[10, 3, 1] < 100
 
 
 def test_multi_frame_heif_is_refused(tmp_path):

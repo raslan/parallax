@@ -13,7 +13,7 @@ const info = (fields: Record<string, string>, raw = fields): OrganizeTagInfo => 
   streams: ["video hevc 1080×1920", "audio aac 2ch 48000 Hz"],
 });
 
-const DESC = "#t ".repeat(41) + "x".repeat(1077); // 1,200 characters, 41 hashtags
+const DESC = "#t ".repeat(41) + "x".repeat(1077);
 
 const panel = (over: Record<string, unknown> = {}) => ({
   open: true,
@@ -83,7 +83,7 @@ describe("TagPanel, one file", () => {
     render(<TagPanel {...one()} edits={edits} />);
     const title = screen.getByLabelText("Title");
     fireEvent.change(title, { target: { value: "New title" } });
-    expect(edits.stage).not.toHaveBeenCalled(); // nothing happens while typing
+    expect(edits.stage).not.toHaveBeenCalled();
     fireEvent.blur(title);
     expect(edits.stage).toHaveBeenCalledWith("title", { op: "set", value: "New title" });
   });
@@ -148,7 +148,6 @@ describe("TagPanel, one file", () => {
     const field = screen.getByLabelText("LYRICS") as HTMLTextAreaElement;
     expect(field.tagName).toBe("TEXTAREA");
     expect(field.value).toBe(lyrics);
-    // Focusing and leaving it unchanged stages nothing: the lines are not flattened.
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: lyrics } });
     fireEvent.blur(field);
@@ -360,7 +359,7 @@ describe("TagPanel, several files", () => {
     for (const name of ["Artist", "Album", "Synopsis", "Comment", "Date"]) {
       expect(within(menu).getByRole("button", { name })).toBeTruthy();
     }
-    expect(within(menu).queryByRole("button", { name: "Title" })).toBeNull(); // already shown
+    expect(within(menu).queryByRole("button", { name: "Title" })).toBeNull();
     expect(within(menu).queryByRole("button", { name: "Genre" })).toBeNull();
     expect(within(menu).getByRole("button", { name: "Other tag…" })).toBeTruthy();
     fireEvent.click(within(menu).getByRole("button", { name: "Artist" }));

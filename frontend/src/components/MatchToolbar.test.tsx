@@ -35,7 +35,6 @@ describe("MatchToolbar", () => {
     expect(base.onToggleSortDir).toHaveBeenCalledOnce();
   });
 
-  // Count and Select all make one line; the sort and view controls make the next.
   it("keeps the sort and view controls together, apart from Select all", () => {
     render(
       <MatchToolbar {...base} count={1}>

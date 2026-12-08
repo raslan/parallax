@@ -1,7 +1,3 @@
-"""Fake ffprobe output for tests that need the scanners' real field-mapping code
-(`probe_metadata`, `probe_audio_metadata`) without running ffprobe."""
-
-
 def video_probe(
     *,
     duration: float = 10.0,
@@ -17,11 +13,6 @@ def video_probe(
     tags: dict[str, str] | None = None,
     stream_tags: dict[str, str] | None = None,
 ) -> dict:
-    """What `ffprobe -show_entries stream=...,format=... -of json` prints for one video.
-
-    `extra_streams` are appended after the video stream (see `audio_stream`, `subtitle_stream`).
-    `tags` are extra container tags (keep ffprobe's own key case, e.g. Matroska's `DATE`);
-    `stream_tags` are tags on the video stream."""
     stream = {
         "index": 0,
         "codec_name": codec,
@@ -55,7 +46,6 @@ def audio_stream(
     bps_tag: int | None = None,
     default: bool = False,
 ) -> dict:
-    """One audio stream of a video's probe."""
     stream: dict = {
         "index": index,
         "codec_type": "audio",

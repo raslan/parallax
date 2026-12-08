@@ -6,7 +6,6 @@ import type { PlayerView } from "@/types/audioPlayer";
 import { AudioDock } from "./AudioDock";
 import { FullScreenPlayer } from "./FullScreenPlayer";
 
-// Radix sliders measure their thumb; jsdom has no ResizeObserver.
 beforeAll(() => {
   vi.stubGlobal(
     "ResizeObserver",
@@ -220,7 +219,6 @@ describe("FullScreenPlayer", () => {
     expect(boost.getAttribute("aria-valuenow")).toBe("200");
     expect(boost.getAttribute("aria-valuetext")).toBe("200 percent");
     expect(screen.getByText(/limited/i)).toBeTruthy();
-    // The step is 10: one arrow press moves 200 to 210.
     fireEvent.keyDown(boost, { key: "ArrowRight" });
     expect(v.onBoost).toHaveBeenLastCalledWith(210);
     fireEvent.keyDown(boost, { key: "End" });

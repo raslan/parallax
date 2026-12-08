@@ -1,10 +1,3 @@
-"""A job puts its result in the source's place only once the result is whole in the source's
-folder: with `SCRATCH_DIR` on another filesystem that move is a copy, and a copy can fail. Every
-failure leaves the source as it was and no partial file behind.
-
-Real ffmpeg on generated media; the other filesystem is faked (renames out of the scratch folder
-fail as they would across devices)."""
-
 import errno
 import os
 import shutil
@@ -34,7 +27,6 @@ def sessions(fs_db, monkeypatch):
 
 @pytest.fixture
 def scratch(tmp_path, monkeypatch):
-    """A mounted `SCRATCH_DIR` on another filesystem than everything else."""
     folder = tmp_path / "scratch"
     folder.mkdir()
     monkeypatch.setattr(common, "SCRATCH_DIR", str(folder))
@@ -54,7 +46,6 @@ def scratch(tmp_path, monkeypatch):
 
 @pytest.fixture
 def full_disk(scratch, monkeypatch):
-    """The copy off the scratch disk stops half way."""
     real = shutil.copyfile
 
     def failing(src, dst, *args, **kwargs):
@@ -154,9 +145,6 @@ def test_a_result_from_the_scratch_disk_takes_the_sources_place(
     assert list(scratch.iterdir()) == []
 
 
-# --- the swap itself ---------------------------------------------------------
-
-
 def _move_aside(src):
     aside = os.path.join(os.path.dirname(src), "_originals", os.path.basename(src))
     os.makedirs(os.path.dirname(aside), exist_ok=True)
@@ -212,9 +200,6 @@ def test_a_source_deleted_during_the_job_is_not_brought_back(media, move_aside):
         common.replace_source(tmp, src, dst, move_aside)
 
     assert _files(media) == {}
-
-
-# --- the image swap (Image Compress, Upscale) --------------------------------
 
 
 @pytest.mark.parametrize("dst_name", ["a.heic", "a.jpg"])

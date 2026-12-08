@@ -30,9 +30,6 @@ def test_temp_sibling_path_uses_scratch_dir_when_mounted(monkeypatch, tmp_path):
 
 
 def test_temp_sibling_path_names_stay_collision_free_across_calls(monkeypatch, tmp_path):
-    # Different source files land on the *same* filename in the shared scratch
-    # dir (name is keyed by pid+tid, not source path) — that's expected and
-    # safe since one worker thread only ever has one file in flight at a time.
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(common, "SCRATCH_DIR", str(scratch))
@@ -43,19 +40,16 @@ def test_temp_sibling_path_names_stay_collision_free_across_calls(monkeypatch, t
     assert a == b
 
 
-# --- library_overlap ----------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "path,expected",
     [
-        ("/media/movies", "/media/movies"),  # the same folder
-        ("/media/movies/", "/media/movies"),  # trailing slash
+        ("/media/movies", "/media/movies"),
+        ("/media/movies/", "/media/movies"),
         ("/media/movies/./", "/media/movies"),
-        ("/media/movies/action", "/media/movies"),  # inside an existing library
-        ("/media", "/media/movies"),  # around an existing library
+        ("/media/movies/action", "/media/movies"),
+        ("/media", "/media/movies"),
         ("/", "/media/movies"),
-        ("/media/movies2", None),  # a name prefix is not a parent
+        ("/media/movies2", None),
         ("/media/music", None),
         ("/other", None),
     ],
@@ -95,7 +89,7 @@ def test_kill_on_cancel_stops_a_silent_child_without_waiting_for_its_output():
     try:
         with kill_on_cancel(proc, job_id, interval=0.05):
             request_cancel(job_id)
-            proc.wait(timeout=10)  # a silent child: only the watchdog can end it
+            proc.wait(timeout=10)
         assert proc.returncode != 0
         assert time.monotonic() - started < 10
     finally:

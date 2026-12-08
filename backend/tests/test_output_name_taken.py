@@ -1,8 +1,3 @@
-"""A job whose output has another name than its source (a changed container) never overwrites a
-file that already has that name: the file is refused and everything stays as it was.
-
-Real ffmpeg on generated media."""
-
 import pytest
 
 from app.models.audio_file import AudioFile  # noqa: F401 - its table, for `fs_db`
@@ -84,7 +79,7 @@ def test_a_name_taken_while_encoding_is_not_overwritten(tmp_path, monkeypatch, n
     original = (folder / name).read_bytes()
     real = file_props.copy_props
 
-    def arrives_late(source, tmp):  # runs after the encode, before the swap
+    def arrives_late(source, tmp):
         real(source, tmp)
         (folder / taken).write_bytes(b"arrived meanwhile")
 

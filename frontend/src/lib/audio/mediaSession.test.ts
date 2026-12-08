@@ -16,7 +16,6 @@ function setup() {
   return { fake, engine, session, unbind };
 }
 
-/** The element learns the new file's length, as it does once its metadata arrives. */
 function loaded(fake: ReturnType<typeof fakeAudio>, duration: number) {
   fake.duration = duration;
   fake.fire("loadedmetadata");
@@ -102,7 +101,7 @@ describe("bindMediaSession", () => {
     engine.setQueue(["a.mp3"], 0, true);
     loaded(fake, 100);
     engine.clear();
-    fake.fire("pause"); // a real element queues its pause event
+    fake.fire("pause");
     expect(session.metadata).toBeNull();
     expect(session.playbackState).toBe("none");
     expect(session.position).toBeNull();
@@ -110,7 +109,6 @@ describe("bindMediaSession", () => {
 
   it("takes the media keys only while something is queued", () => {
     const { engine, session } = setup();
-    // Nothing queued: the keys stay with whatever else is playing, such as a viewer video.
     expect(session.handlers.size).toBe(0);
     engine.setQueue(["a.mp3"], 0, true);
     const actions = [...session.handlers.keys()];
@@ -158,7 +156,6 @@ describe("bindMediaSession", () => {
 
   it("does nothing without a media session", () => {
     const engine = new AudioEngine(fakeAudio() as unknown as HTMLAudioElement, null, (p) => p);
-    // jsdom has no navigator.mediaSession, so the default is "none".
     const unbind = bindMediaSession(engine, (p) => p);
     expect(() => {
       engine.setQueue(["a.mp3"], 0, true);

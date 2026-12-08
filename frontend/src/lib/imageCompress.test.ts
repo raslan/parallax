@@ -10,18 +10,16 @@ import {
 import { countConvertedToJpeg } from "./imageFormats";
 import type { ImageCompressEstimateResponse } from "@/types/imageCompress";
 
-// The cases below equal backend/tests/test_image_compress_plan.py, so drift fails on both sides.
-
 describe("cappedSize", () => {
   it.each([
-    [4000, 3000, 1080, [1440, 1080]], // landscape
-    [3000, 4000, 1080, [1080, 1440]], // portrait
-    [4000, 4000, 1080, [1080, 1080]], // square
-    [1000, 800, 1080, [1000, 800]], // already small
-    [1000, 1080, 1080, [1000, 1080]], // short side equal to cap
-    [4000, 3000, null, [4000, 3000]], // no cap
-    [4000, 3000, 5000, [4000, 3000]], // cap above size
-    [4001, 3001, 1000, [1333, 1000]], // exact, not rounded to even
+    [4000, 3000, 1080, [1440, 1080]],
+    [3000, 4000, 1080, [1080, 1440]],
+    [4000, 4000, 1080, [1080, 1080]],
+    [1000, 800, 1080, [1000, 800]],
+    [1000, 1080, 1080, [1000, 1080]],
+    [4000, 3000, null, [4000, 3000]],
+    [4000, 3000, 5000, [4000, 3000]],
+    [4001, 3001, 1000, [1333, 1000]],
   ])("%i x %i capped at %s is %j", (w, h, cap, expected) => {
     expect(cappedSize(w, h, cap)).toEqual(expected);
   });
@@ -111,7 +109,7 @@ describe("countConverted", () => {
   });
 
   it("counts every file whose extension changes", () => {
-    expect(countConverted(files, "jpeg")).toBe(3); // png, heic, avif
+    expect(countConverted(files, "jpeg")).toBe(3);
     expect(countConverted(files, "webp")).toBe(5);
   });
 });

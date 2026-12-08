@@ -1,9 +1,3 @@
-"""An MP3 without a Xing header and a raw AAC stream state no length: ffprobe guesses one from the
-bitrate. Both catalogues record the true length instead, once, and put right what they stored
-before.
-
-Real ffmpeg and ffprobe on generated media."""
-
 import os
 import shutil
 
@@ -33,7 +27,7 @@ def samples(tmp_path_factory):
     return {
         "a.mp3": headerless_mp3(folder / "a.mp3"),
         "b.aac": raw_aac(folder / "b.aac"),
-        "c.mp3": tone(folder / "c.mp3", 4),  # a proper header
+        "c.mp3": tone(folder / "c.mp3", 4),
     }
 
 
@@ -78,9 +72,6 @@ def test_a_walk_that_fails_leaves_the_length_unknown(media, monkeypatch):
     assert meta["duration"] is None and meta["length_checked"] is False
 
 
-# ── the audio library ────────────────────────────────────────────────────────
-
-
 def _library(sessions, folder) -> int:
     with sessions() as db:
         lib = AudioLibrary(name="L", path=str(folder))
@@ -113,7 +104,7 @@ def test_a_scan_records_true_lengths_and_a_rescan_does_not_walk_again(fs_db, med
     _scan(fs_db, library_id)
     assert walks == [] and _durations(fs_db)["a.mp3"] == TRUE
 
-    with open(media / "a.mp3", "ab") as fh:  # the file changes: it is read again
+    with open(media / "a.mp3", "ab") as fh:
         fh.write((media / "c.mp3").read_bytes())
     _scan(fs_db, library_id)
     assert walks == ["a.mp3"]
@@ -127,7 +118,6 @@ def test_the_watcher_records_the_true_length(fs_db, media):
 
 
 def _stale_rows(sessions, media):
-    """Rows as an earlier version left them: a guessed length, never checked."""
     library_id = _library(sessions, media)
     with sessions() as db:
         for name in ("a.mp3", "b.aac", "c.mp3", "gone.mp3"):
@@ -152,15 +142,12 @@ def test_stored_lengths_are_put_right_once(fs_db, media, walks, monkeypatch):
     durations = _durations(fs_db)
     assert durations["a.mp3"] == TRUE and durations["b.aac"] == TRUE
     assert durations["c.mp3"] == pytest.approx(4, abs=0.1)
-    assert durations["gone.mp3"] == WRONG  # not reachable: tried again at the next start
+    assert durations["gone.mp3"] == WRONG
     assert sorted(walks) == ["a.mp3", "b.aac"]
 
     walks.clear()
     length_backfill.correct_stored_lengths(observatory=False)
     assert walks == []
-
-
-# ── Observatory ──────────────────────────────────────────────────────────────
 
 
 @pytest.fixture
@@ -216,8 +203,6 @@ def test_observatory_lengths_and_their_waveforms_are_put_right(observatory, walk
         _scan_root(sessions, root_id, refresh=how == "refresh")
     assert _entries(sessions)["a.mp3"] == TRUE and _entries(sessions)["b.aac"] == TRUE
     assert sorted(walks) == ["a.mp3", "b.aac"]
-    # Waveforms drawn against a wrong length are drawn again; a plain header keeps its own
-    # unless its length changed too.
     assert not {"a.mp3", "b.aac"} & _peaks(sessions)
 
 

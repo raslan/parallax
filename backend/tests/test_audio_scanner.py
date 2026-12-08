@@ -42,7 +42,6 @@ def test_probe_audio_metadata_prefers_embedded_date_over_mtime():
     assert meta["channel_layout"] == "stereo"
     assert meta["bitrate"] == 128000
     assert meta["file_mtime"] == 1_700_000_000.0
-    # embedded 2019 date wins over the 2023 mtime
     assert meta["file_date"] < meta["file_mtime"]
 
 
@@ -74,9 +73,6 @@ def test_find_audio_files_skips_originals(tmp_path):
     (orig / "old.mp3").write_bytes(b"x")
     found = audio_scanner._find_audio_files(str(tmp_path))
     assert found == [str(tmp_path / "a.mp3")]
-
-
-# --- every date form --------------------------------------------------------
 
 
 def _utc(*args) -> float:

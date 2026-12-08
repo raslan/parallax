@@ -67,7 +67,6 @@ describe("useSetFavorite", () => {
     const spy = vi
       .spyOn(observatoryApi, "setFavorite")
       .mockImplementation(() => new Promise<ObsFavoriteResult>(() => {}));
-    // Both libraries hold this path; the current one is 2.
     const { wrapper } = observatoryWrapper("/observatory?root=2");
     const { result } = renderHook(
       () => ({
@@ -94,7 +93,6 @@ describe("useSetFavorite", () => {
     const spy = vi
       .spyOn(observatoryApi, "setFavorite")
       .mockImplementation(() => new Promise<ObsFavoriteResult>(() => {}));
-    // The same photo is in both libraries; the current one is 1.
     const { wrapper } = observatoryWrapper("/observatory?root=1");
     const { result } = renderHook(
       () => ({
@@ -116,7 +114,6 @@ describe("useSetFavorite", () => {
     act(() => result.current.set.mutate({ relPath: TORII, on: true }));
     await waitFor(() => expect(flag(result.current.first.data)).toBe(true));
     expect(flag(result.current.second.data)).toBe(false);
-    // The all-files mapper keeps the folder a tile came from.
     expect(result.current.first.data?.find((x) => x.relPath === TORII)?.folderName).toBe(
       "Japan 2023",
     );
@@ -128,7 +125,6 @@ describe("useSetFavorite", () => {
     expect(qk.observatory.search("a", 1)).not.toEqual(qk.observatory.search("a", 2));
     expect(qk.observatory.folder("x", {}, 1)).not.toEqual(qk.observatory.folder("x", {}, 2));
     expect(qk.observatory.peaks("x", 1)).not.toEqual(qk.observatory.peaks("x", 2));
-    // the kind and path stay where the favorite patching and placeholder logic read them
     expect(qk.observatory.folder("x", {}, 2).slice(0, 3)).toEqual(["observatory", "folder", "x"]);
   });
 
@@ -155,7 +151,6 @@ describe("useSetFavorite", () => {
     await waitFor(() => expect(result.current.folder.isSuccess).toBe(true));
     const peaks = vi.spyOn(observatoryApi, "peaks");
     const waveform = "Audio/Field recordings/rain on tin roof.flac";
-    // An active observer, as a mounted waveform is: only those are refetched on invalidation.
     const observer = new QueryObserver(client, {
       queryKey: qk.observatory.peaks(waveform, 1),
       queryFn: () => observatoryApi.peaks(waveform, 1),

@@ -42,7 +42,6 @@ describe("subtitleManage", () => {
       f("M.en.original.srt", "original", "original"),
     ];
     expect(tidyTargets(files, "generated_translated")).toHaveLength(2);
-    // Only a labelled file whose language also has a plain file is an extra version.
     expect(tidyTargets(files, "extra_versions").map((x) => x.name)).toEqual(["M.en.subf2m.srt"]);
     expect(tidyTargets(files, "originals")).toHaveLength(1);
   });

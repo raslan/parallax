@@ -103,7 +103,6 @@ describe("FileGridCard", () => {
     );
     fireEvent.click(screen.getByText("a.mkv"));
     expect(onToggle).not.toHaveBeenCalled();
-    // Only the "More actions" trigger remains.
     expect(container.querySelectorAll("button")).toHaveLength(1);
   });
 
@@ -143,7 +142,6 @@ describe("FileGridCard", () => {
   });
 });
 
-/** Radix opens the dropdown on a keyboard Enter on its trigger (pointer events are flaky in jsdom). */
 async function openMoreMenu() {
   const trigger = screen.getByRole("button", { name: "More actions" });
   fireEvent.keyDown(trigger, { key: "Enter" });
@@ -220,7 +218,6 @@ describe("FileListRow name", () => {
 });
 
 describe("file list layout", () => {
-  // A list separates its rows with a line and drops it under the last; a card row keeps all four.
   it("frames a bordered row on every side, even as the last one", () => {
     const { container } = render(
       <FileListRow file={file} bordered selected={false} onToggle={vi.fn()} onPlay={vi.fn()} />,
@@ -240,8 +237,6 @@ describe("file list layout", () => {
     expect(wrapper?.firstElementChild?.classList).toContain("border-b");
   });
 
-  // The ⋯ button is always there on touch, so the row keeps its right edge clear of the columns,
-  // and the header keeps the same edge to stay over them.
   it("keeps the touch menu off the last column, in the row and the header alike", () => {
     const { container } = render(
       <>
@@ -256,7 +251,6 @@ describe("file list layout", () => {
     }
   });
 
-  // `stacked:` asks the width of the list, which only an ancestor can answer.
   it("measures each row and the header against the list's width", () => {
     const { container } = render(
       <>
@@ -272,7 +266,6 @@ describe("file list layout", () => {
     expect(containers[1]?.firstElementChild?.textContent).toContain("a.mkv");
   });
 
-  // Same columns as a row, so a stacked header starts where the names it heads do.
   it("heads the checkbox and thumbnail columns, then the cells as one block", () => {
     render(
       <FileListHeader className="header">

@@ -47,7 +47,7 @@ def test_cancel_lands_between_batches(pool):
 
     def cancelled():
         calls["n"] += 1
-        return calls["n"] > 1  # lets the first batch through (the fake pool never polls)
+        return calls["n"] > 1
 
     with pytest.raises(tr.TranslationCancelled):
         tr.translate_texts(PACK, [f"t{i}" for i in range(100)], cancelled)
@@ -68,7 +68,6 @@ def test_a_terminated_worker_becomes_a_cancel(monkeypatch, tmp_path):
 
 
 def test_a_pack_without_a_language_token_sends_none():
-    """The single-target models (en-de, en-fr ...) take no >>xx<< token."""
     from app.services import _translate_impl as impl
 
     class FakeSp:

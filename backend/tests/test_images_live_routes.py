@@ -20,7 +20,6 @@ def calls(monkeypatch):
 
 @pytest.fixture
 def exif(monkeypatch):
-    """Fake the exiftool runner: basename -> ContentIdentifier. `fail` makes it error out."""
     state = {"ids": {}, "fail": False, "runs": 0}
 
     def run(cmd):
@@ -119,7 +118,7 @@ def test_bulk_mix_of_live_and_plain(client, make, exif, calls, tmp_path):
     runs_before = exif["runs"]
     r = client.post("/api/images/quarantine-bulk", json={"ids": [live, plain]})
     assert r.json() == {"moved": 2}
-    assert exif["runs"] == runs_before + 1  # one exiftool call for the whole batch
+    assert exif["runs"] == runs_before + 1
     assert sorted(os.listdir(tmp_path / "_quarantine")) == ["IMG_1.HEIC", "IMG_1.MOV", "plain.jpg"]
     assert calls == [("removal", "image", 2, 117)]
 
@@ -173,7 +172,6 @@ def test_shared_clip_stays_when_one_sibling_is_quarantined(client, make, exif, c
 
 @pytest.fixture
 def lookup_session(engine, monkeypatch):
-    """The route's own SessionLocal, pointed at the test database and tracking open sessions."""
     open_sessions: list = []
 
     class Tracked(Session):
@@ -241,7 +239,6 @@ def test_live_clips_holds_no_session_during_exiftool(
 
 
 def _fail_on(monkeypatch, target, attr, name):
-    """Make `target.attr` raise OSError when its first argument is a file called `name`."""
     real = getattr(target, attr)
 
     def wrapper(src, *a, **k):
@@ -395,7 +392,7 @@ def test_renamed_stem_quarantined_pair_restores_under_its_original_names(
     _paired(exif, "IMG_1")
     first = make("IMG_1.HEIC", 10, 100)
     client.post(f"/api/images/{first}/quarantine")
-    second = make("IMG_1.HEIC", 20, 200)  # same names again: the second pair gets renamed
+    second = make("IMG_1.HEIC", 20, 200)
     client.post(f"/api/images/{second}/quarantine")
     renamed = f"IMG_1_{second}"
     assert sorted(os.listdir(tmp_path / "_quarantine")) == sorted(

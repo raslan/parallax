@@ -46,7 +46,6 @@ describe("useSubtitleFolder", () => {
     rerender({ jobs: [] });
     const keys = inv.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
     expect(keys).toContain(JSON.stringify(["subtitles", "scan", "/m"]));
-    // A one-file sync from the Manage panel has no scan of its own to refresh.
     expect(keys).toContain(JSON.stringify(["subtitles", "files"]));
     expect(keys).toContain(JSON.stringify(["subtitles", "tracks"]));
   });

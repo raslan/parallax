@@ -1,8 +1,3 @@
-"""Tag writing with mutagen for audio and the mp4 family (edits a copy, only what is named).
-
-Fixtures are built per test with ffmpeg; a test skips when the tool or an encoder is missing.
-"""
-
 import shutil
 import subprocess
 
@@ -84,7 +79,6 @@ def _payload_md5(path):
 
 
 def _tags_view(path):
-    """mutagen's own view of every tag, as comparable strings."""
     audio = mutagen.File(path)
     tags = audio.tags
     if tags is None:
@@ -116,7 +110,6 @@ def test_edit_changes_only_staged_fields(tmp_path, fmt):
     assert f["artist"] == "Art" and f["album"] == "Alb"
     after = _tags_view(p)
     changed = {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
-    # Only the title and comment entries differ; every other frame/atom/comment is untouched.
     assert all(
         any(
             t in k.lower()
@@ -128,7 +121,6 @@ def test_edit_changes_only_staged_fields(tmp_path, fmt):
 
 
 def test_rich_mp3_keeps_lyrics_rating_comment_url_cover_private_frames(tmp_path):
-    """The spec's permanent regression: an ffmpeg rewrite drops USLT/POPM/COMM/WXXX."""
     p = _audio(tmp_path / "a.mp3", ["-c:a", "libmp3lame"], "title=T")
     tags = ID3(p)
     tags.add(TPE1(encoding=3, text=["Artist"]))
@@ -220,7 +212,7 @@ def test_mp4_moov_first_and_last_both_edit_cleanly(tmp_path, moov_first):
     flags = ["-movflags", "+faststart"] if moov_first else []
     p = _video(tmp_path / "a.mp4", *flags)
     md5 = _payload_md5(p)
-    big = "x" * 3000  # grows the moov, so the chunk offsets must move
+    big = "x" * 3000
     writers.edit_with_mutagen(p, {"title": "T", "description": big})
     decode = subprocess.run(
         ["ffmpeg", "-v", "error", "-i", p, "-f", "null", "-"], capture_output=True, text=True
@@ -232,7 +224,6 @@ def test_mp4_moov_first_and_last_both_edit_cleanly(tmp_path, moov_first):
 
 @pytest.mark.parametrize("ext", ["mov", "3gp", "m4v"])
 def test_other_mp4_family_extensions_roundtrip_or_are_not_in_the_family(tmp_path, ext):
-    """Anything the plan routes to mutagen must read back through ffprobe."""
     from app.services import organize_tag_plan as plan
 
     p = _video(tmp_path / f"a.{ext}")
@@ -260,7 +251,7 @@ def test_every_canonical_field_roundtrips(tmp_path, fmt):
         "track": "3/12",
     }
     if fmt in ("flac", "ogg", "opus"):
-        del values["description"]  # one slot with the comment in Vorbis files
+        del values["description"]
     writers.edit_with_mutagen(p, values)
     assert _fields(p) == values
 
@@ -282,7 +273,6 @@ def test_vorbis_comment_goes_to_both_names_and_description_is_refused(tmp_path, 
 
 
 def test_id3_comment_stored_as_a_custom_frame_is_replaced_not_shadowed(tmp_path):
-    """ffmpeg writes a comment as TXXX:comment; an edit must not leave it beside a new COMM."""
     p = _audio(tmp_path / "a.mp3", ["-c:a", "libmp3lame"], "comment=old")
     assert any(k.lower() == "txxx:comment" for k in ID3(p))
     writers.edit_with_mutagen(p, {"comment": "new"})
@@ -329,7 +319,6 @@ def test_raw_tag_edit_and_add_per_format(tmp_path):
         assert _fields(p)["title"] == before_title
         writers.edit_with_mutagen(p, {"raw:MOOD": None})
         assert "mood" not in {k.lower() for k in _raw(p)}
-    # A real frame ffprobe names "composer" is edited in place, never duplicated as TXXX.
     writers.edit_with_mutagen(mp3, {"raw:composer": "New composer"})
     tags = ID3(mp3)
     assert str(tags["TCOM"]) == "New composer"

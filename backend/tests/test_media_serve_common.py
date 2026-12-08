@@ -1,5 +1,3 @@
-"""What Organize and Observatory share when they serve media to a browser."""
-
 import os
 
 import pytest

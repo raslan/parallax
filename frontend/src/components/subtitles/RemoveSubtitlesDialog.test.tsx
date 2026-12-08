@@ -65,7 +65,7 @@ describe("RemoveSubtitlesDialog", () => {
     expect(arabic.textContent).toMatch(/4/);
     expect(within(arabic).getAllByRole("checkbox")).toHaveLength(5);
     const english = screen.getByRole("row", { name: /English/ });
-    expect(within(english).getAllByRole("checkbox")).toHaveLength(1); // only Real has files
+    expect(within(english).getAllByRole("checkbox")).toHaveLength(1);
   });
 
   it("does not offer a cell that has no files", async () => {

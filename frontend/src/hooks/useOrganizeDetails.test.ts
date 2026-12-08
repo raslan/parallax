@@ -30,7 +30,6 @@ const info = (w: number): FileDetails => ({
   bitrate: 1,
 });
 
-/** A deferred api call so a test can hold batches in flight. */
 function deferred() {
   let resolve!: (v: unknown) => void;
   const promise = new Promise((r) => (resolve = r));
@@ -38,7 +37,6 @@ function deferred() {
 }
 
 beforeEach(() => {
-  // Braces matter: a returned mock would be run by vitest as a teardown hook.
   getOrganizeDetails.mockReset();
 });
 afterEach(cleanup);
@@ -127,12 +125,9 @@ describe("useOrganizeDetails", () => {
     });
     await waitFor(() => expect(result.current.done).toBe(true));
     getOrganizeDetails.mockClear();
-    // Refetch after a partly failed delete: f0 is gone, f3 was rewritten (new mtime).
     const b = [a[1]!, a[2]!, { ...a[3]!, mtime: 5 }].map((f) => ({ ...f }));
     rerender({ f: b });
-    expect(result.current.details["/r/f1"]).toEqual(info(1)); // no reset to empty
-    // With `duration > 0` active, f1 (failed to delete, still selected) stays visible
-    // on the very first render after the refetch, so the strict reconcile keeps it.
+    expect(result.current.details["/r/f1"]).toEqual(info(1));
     const byKey = Object.fromEntries(organizeFields.map((x) => [x.key, x]));
     const clause: Clause = {
       id: "d",
@@ -147,7 +142,7 @@ describe("useOrganizeDetails", () => {
     const stored = new Set(["/r/f1"]);
     const allowed = new Set(selectedIn(visible, stored).map((f) => f.path));
     expect(reconcileSelection(stored, allowed)).toBeNull();
-    expect(result.current.details["/r/f3"]).toBeUndefined(); // stale size/mtime is not reused
+    expect(result.current.details["/r/f3"]).toBeUndefined();
     expect(result.current.loaded).toBe(2);
     await waitFor(() => expect(result.current.done).toBe(true));
     expect(getOrganizeDetails.mock.calls.map((c) => c[0])).toEqual([["/r/f3"]]);

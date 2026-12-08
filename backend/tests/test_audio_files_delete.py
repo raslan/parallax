@@ -60,11 +60,11 @@ def test_delete_collision_suffixes_with_id(client, seeded):
     tmp_path, _lib, ids = seeded
     originals = tmp_path / "_originals"
     originals.mkdir()
-    (originals / "c.mp3").write_bytes(b"old")  # pre-existing name collision
+    (originals / "c.mp3").write_bytes(b"old")
 
     r = client.post("/api/audio-files/delete", json={"file_ids": [ids["c"]]})
     assert r.status_code == 204
-    assert (originals / "c.mp3").read_bytes() == b"old"  # untouched
+    assert (originals / "c.mp3").read_bytes() == b"old"
     assert (originals / f"c_{ids['c']}.mp3").exists()
 
 

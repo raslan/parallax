@@ -29,7 +29,6 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 
-// The real picker browses the filesystem; the tests only need "a folder was chosen".
 vi.mock("@/components/DirPicker", () => ({
   DirPicker: ({ onSelect }: { onSelect: (p: string) => void; onClose: () => void }) => (
     <button type="button" onClick={() => onSelect("/media/art")}>
@@ -38,7 +37,6 @@ vi.mock("@/components/DirPicker", () => ({
   ),
 }));
 
-// Radix Slider (in GalleryOptionsPanel) reads ResizeObserver, absent from jsdom.
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
@@ -48,7 +46,6 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 afterEach(cleanup);
 
-// Radix Select scrolls the highlighted option into view; jsdom has no layout.
 beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
 });
@@ -80,7 +77,6 @@ describe("Galleries page", () => {
   it("shows the options panel once seeded", async () => {
     renderPage();
     expect(screen.getByText("Options")).toBeTruthy();
-    // seed-once effect swaps the loader for the real panel — its first label.
     expect(await screen.findByText("Base directory")).toBeTruthy();
   });
 });
@@ -114,8 +110,6 @@ describe("Galleries per-list content type", () => {
   it("saves a toggle to the list endpoint, not the global options", async () => {
     fileModeApi();
     renderPage();
-    // the checkbox is enabled (global scope) before the seeded file mode lands, so wait for the
-    // per-list scope toggle first, then for the list's types to load
     await screen.findByRole("group", { name: "Content type scope" });
     await waitFor(() =>
       expect((screen.getByRole("checkbox", { name: "Image" }) as HTMLButtonElement).disabled).toBe(
@@ -201,7 +195,6 @@ describe("Galleries per-list base directory", () => {
     fileModeApi();
     renderPage();
     await screen.findByRole("group", { name: "Base directory scope" });
-    // the list's dir is still loading in list scope, so Change waits for it (as the types do)
     await waitFor(() =>
       expect((screen.getByText("Change") as HTMLButtonElement).disabled).toBe(false),
     );
@@ -259,7 +252,6 @@ describe("Galleries per-list base directory", () => {
     fireEvent.keyDown(screen.getByRole("combobox", { name: "URL list" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("option", { name: /^other/ }));
 
-    // the panel is keyed by the selected list, so the open browse cannot follow it across
     await waitFor(() => expect(screen.queryByText("pick /media/art")).toBeNull());
     expect(api.putGalleryListDir).not.toHaveBeenCalled();
   });

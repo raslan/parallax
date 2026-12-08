@@ -1,5 +1,3 @@
-"""Provider interface, politeness, and parsers against saved site pages."""
-
 import io as _io
 import threading
 import time
@@ -114,7 +112,6 @@ def test_politeness_limits_concurrency_and_spacing():
     assert starts[1] - starts[0] >= 0.25
     assert starts[2] - starts[1] >= 0.25
 
-    # Two requests in flight; a third must wait until one finishes.
     a, b = pol.acquire(), pol.acquire()
     a.__enter__()
     b.__enter__()
@@ -156,15 +153,12 @@ def test_yts_search_empty_page_is_not_drift(monkeypatch):
 
 
 def test_yts_unknown_film_404_page_is_empty(monkeypatch):
-    # The site answers 404 for an unknown IMDB id; _get_text turns that into "".
     p = YtsSubsProvider()
     monkeypatch.setattr(p, "_get_text", lambda url, **_k: "")
     assert p.search(_query(identity=sp.Identity("X", None, "movie", imdb_id="tt0000001"))) == []
 
 
 def test_yts_film_page_without_subtitle_table_is_empty_not_drift(monkeypatch):
-    # No saved page of a film with zero subtitles exists (none could be found), so
-    # this is the real film page with only its subtitle table cut out.
     html = _page("yts_movie.html")
     start = html.index('<table class="table other-subs">')
     html = html[:start] + html[html.index("</table>", start) + len("</table>") :]
@@ -201,8 +195,6 @@ def test_subf2m_search_raises_when_every_language_drifts(monkeypatch):
     with pytest.raises(sp.ProviderError, match=r"ul\.sublist"):
         p.search(q)
 
-
-# --- download ids are confined to the provider's own site (no outbound request otherwise) ---
 
 _FOREIGN = [
     "https://evil.example/x",
@@ -284,9 +276,6 @@ def test_archive_small_member_still_extracted():
     assert b"Hi" in _sf.extract_from_archive(buf.getvalue())
 
 
-# ---- network failures and bounded waits ------------------------------------------------------
-
-
 class _Resp:
     def __init__(self, status=200, text="ok"):
         self.status_code = status
@@ -353,7 +342,7 @@ def test_acquire_times_out_without_leaking_a_slot():
         with pol.acquire(timeout=0.05):
             pass
     holder.__exit__(None, None, None)
-    with pol.acquire(timeout=0.5):  # the failed acquire did not eat the freed slot
+    with pol.acquire(timeout=0.5):
         pass
 
 
@@ -369,7 +358,6 @@ def test_get_text_stops_retrying_when_the_overall_deadline_is_spent(monkeypatch)
 
 
 def test_get_text_gives_up_on_a_response_that_drips_forever(monkeypatch):
-    # Each read arrives within the socket timeout, so only the overall deadline can end it.
     monkeypatch.setattr(_sf, "GET_TEXT_DEADLINE", 0.3)
 
     class Drip(_Resp):
@@ -407,8 +395,6 @@ def test_subf2m_gap_is_one_second_and_others_stay_short(monkeypatch):
     assert sp.Politeness.for_provider("subf2m")._min_gap == 1.0
     assert sp.Politeness.for_provider("yts")._min_gap == 0.25
 
-
-# ---- season packs and archive safety ---------------------------------------------------------
 
 SRT = b"1\n00:00:01,000 --> 00:00:02,000\nHi\n"
 
@@ -463,8 +449,6 @@ def test_too_many_members_is_refused_before_the_archive_is_parsed(monkeypatch):
 
 
 def test_mac_zip_resource_twins_are_not_a_second_file():
-    # A zip made on a Mac carries `__MACOSX/._<name>` copies; they must not make every episode
-    # "more than one file".
     pack = {**STRANGER_PACK}
     for name in list(STRANGER_PACK):
         pack[f"__MACOSX/._{name}"] = b"junk"
@@ -472,7 +456,6 @@ def test_mac_zip_resource_twins_are_not_a_second_file():
 
 
 def test_single_release_zip_keeps_the_old_rule():
-    # One release in two formats, and a release with a forced-subtitle companion: no pack rule.
     both = {"subs.ass": b"[Script Info]", "subs.srt": SRT}
     assert _sf.extract_from_archive(_zip(both), 1, 1) == SRT
     forced = {"ara.srt": b"main", "ara.forced.srt": b"forced"}
@@ -491,7 +474,6 @@ def test_zip_with_too_many_members_is_refused():
 
 
 def test_declared_size_lie_is_capped(monkeypatch):
-    """A member that says it is small but is not: the read stops at the cap plus one."""
     reads = []
 
     class _Member:
@@ -537,8 +519,6 @@ def test_declared_size_lie_is_capped(monkeypatch):
 
 
 class _StreamResp:
-    """A streamed download that hands out `chunks` lazily and counts what was consumed."""
-
     def __init__(self, chunks):
         self.status_code = 200
         self.headers = {}
@@ -570,7 +550,7 @@ def test_fetch_refuses_a_body_over_the_cap():
     p = _subf2m_with(resp)
     with pytest.raises(_PE, match="The download is too large to be a subtitle file."):
         p.fetch("/subtitles/x/y/1")
-    assert resp.consumed <= sp.MAX_ARCHIVE_BYTES + 2 * 1024 * 1024  # stopped soon after the cap
+    assert resp.consumed <= sp.MAX_ARCHIVE_BYTES + 2 * 1024 * 1024
     assert resp.closed
 
 

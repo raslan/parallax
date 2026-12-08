@@ -99,7 +99,7 @@ def test_remove_folder_updates_ancestors(tmp_path):
     assert organize_scan.get_node(root).total == Counts(
         files=3, images=1, videos=1, other=1, bytes=115
     )
-    organize_scan.remove_folder(root)  # root is never removable from the cache
+    organize_scan.remove_folder(root)
     assert organize_scan.get_node(root) is not None
 
 
@@ -129,7 +129,6 @@ def test_remove_folder_clamps_and_unknown_noop(tmp_path):
     root = str(make_tree(tmp_path).resolve())
     scan(root)
     sub = organize_scan.get_node(os.path.join(root, "sub"))
-    # simulate drift: the parent total is already lower than the child's
     organize_scan.get_node(root).total.files = 0
     organize_scan.get_node(root).total.bytes = 0
     organize_scan.remove_folder(os.path.join(root, "nope"))
@@ -147,7 +146,7 @@ def test_snapshot_copies_node(tmp_path):
     assert [c["name"] for c in snap["children"]] == ["sub"]
     assert snap["total"]["files"] == 5
     organize_scan.remove_folder(os.path.join(root, "sub"))
-    assert [c["name"] for c in snap["children"]] == ["sub"]  # detached copy
+    assert [c["name"] for c in snap["children"]] == ["sub"]
     assert organize_scan.snapshot(os.path.join(root, "sub")) is None
 
 
@@ -166,7 +165,7 @@ def test_folder_view_breadcrumbs_parent_and_sorted_subfolders(tmp_path):
     sub = os.path.join(root, "sub")
     view = organize_scan.folder_view(root, sub)
     assert view["path"] == sub and view["name"] == "sub" and view["parent"] == root
-    assert [s["name"] for s in view["subfolders"]] == ["a", "B", "deep", "한글"]  # casefold
+    assert [s["name"] for s in view["subfolders"]] == ["a", "B", "deep", "한글"]
 
     deep = organize_scan.folder_view(root, os.path.join(sub, "deep"))
     assert deep["breadcrumbs"] == [
@@ -206,18 +205,14 @@ def test_start_scan_reuses_done_cache_for_same_root(tmp_path, monkeypatch):
             pass
 
     monkeypatch.setattr(organize_scan.threading, "Thread", FakeThread)
-    organize_scan.start_scan(root)  # done + same root: cache kept, no new scan
+    organize_scan.start_scan(root)
     assert started == [] and organize_scan.scan_state()["status"] == "done"
     organize_scan.start_scan(root, force=True)
     assert len(started) == 1
 
 
-# ── scan races: generation + dirty rescans, driven synchronously ──────────────
-
-
 @pytest.fixture
 def threads(monkeypatch):
-    """Capture scan threads instead of starting them; tests run them by hand."""
     captured: list[tuple] = []
 
     class FakeThread:
@@ -233,7 +228,6 @@ def threads(monkeypatch):
 
 @pytest.fixture
 def on_scandir(monkeypatch):
-    """Run a callback once, right before the walk lists a given folder."""
     hooks: dict[str, list] = {}
     calls: list[str] = []
     real = organize_scan.os.scandir
@@ -264,8 +258,8 @@ def test_stale_scan_cannot_report_progress_or_swap_result(tmp_path, threads, on_
     organize_scan.invalidate()
     other = tmp_path / "sub"
     organize_scan.start_scan(str(other))
-    _run(threads[0])  # the superseded scan
-    assert on_scandir.calls == []  # stopped before walking anything
+    _run(threads[0])
+    assert on_scandir.calls == []
     state = organize_scan.scan_state()
     assert state == {"status": "running", "folders_scanned": 0, "root": str(other)}
     assert organize_scan.get_node(root) is None
@@ -285,7 +279,6 @@ def test_scan_invalidated_mid_walk_stops_early(tmp_path, threads, on_scandir):
 
     on_scandir(sub, supersede)
     _run(threads[0])
-    # the stale walk never reached sub/deep and touched nothing
     assert os.path.join(sub, "deep") not in on_scandir.calls
     assert organize_scan.scan_state() == {"status": "running", "folders_scanned": 0, "root": sub}
     assert organize_scan.get_node(root) is None
@@ -296,7 +289,7 @@ def test_file_delete_during_scan_is_not_lost(tmp_path, threads, on_scandir):
     organize_scan.start_scan(root)
     deep = os.path.join(root, "sub", "deep")
 
-    def delete_counted_file():  # a.jpg in the root was already counted
+    def delete_counted_file():
         os.remove(os.path.join(root, "a.jpg"))
         organize_scan.apply_deleted_files(root, organize_scan.file_counts("a.jpg", 10))
 
@@ -305,7 +298,7 @@ def test_file_delete_during_scan_is_not_lost(tmp_path, threads, on_scandir):
     assert organize_scan.scan_state()["status"] == "done"
     assert organize_scan.get_node(root).direct == Counts(files=1, other=1, bytes=5)
     assert organize_scan.get_node(root).total.files == 4
-    assert on_scandir.calls.count(root) == 2  # exactly one extra pass, no loop
+    assert on_scandir.calls.count(root) == 2
 
 
 def test_folder_delete_during_scan_is_not_lost(tmp_path, threads, on_scandir):
@@ -316,7 +309,7 @@ def test_folder_delete_during_scan_is_not_lost(tmp_path, threads, on_scandir):
     deep = os.path.join(sub, "deep")
     organize_scan.start_scan(root)
 
-    def delete_walked_folder():  # sub was listed, deep is about to be
+    def delete_walked_folder():
         shutil.rmtree(deep)
         organize_scan.remove_folder(deep)
 
@@ -325,7 +318,7 @@ def test_folder_delete_during_scan_is_not_lost(tmp_path, threads, on_scandir):
     assert organize_scan.scan_state()["status"] == "done"
     assert organize_scan.get_node(deep) is None
     assert organize_scan.get_node(sub).total == Counts(files=1, videos=1, bytes=100)
-    assert organize_scan.scan_state()["folders_scanned"] == 2  # progress of the final pass only
+    assert organize_scan.scan_state()["folders_scanned"] == 2
 
 
 def test_dirty_rescans_are_bounded(tmp_path, threads, on_scandir):
@@ -333,7 +326,7 @@ def test_dirty_rescans_are_bounded(tmp_path, threads, on_scandir):
     organize_scan.start_scan(root)
     hits = []
 
-    def keep_deleting():  # a delete lands during every single pass
+    def keep_deleting():
         hits.append(1)
         organize_scan.apply_deleted_files(root, Counts())
         on_scandir(root, keep_deleting)

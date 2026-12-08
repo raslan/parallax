@@ -15,7 +15,6 @@ def test_estimate_zero_duration_is_zero():
 
 
 def test_estimate_matches_bitrate_times_duration_within_overhead():
-    # 128 kbps * 600 s = 9_600_000 bytes before overhead
     est = ac.estimate_audio_size(600.0, 128)
     assert 9_600_000 <= est <= 9_600_000 * 1.05
 
@@ -27,14 +26,12 @@ def test_savings_pct_never_negative():
 
 
 def test_already_at_target_covers_own_vbr_output():
-    # Opus encoded at 128k measures a little over 128k; that is not worth re-encoding.
     assert ac.is_already_at_target("opus", 134_000, "opus", 128)
     assert ac.is_already_at_target("opus", 128_000, "opus", 128)
     assert not ac.is_already_at_target("opus", 175_000, "opus", 128)
 
 
 def test_already_at_target_is_strict_across_codecs():
-    # mp3 -> opus can still save space, so only the plain "at/below target" guard applies.
     assert not ac.is_already_at_target("mp3", 134_000, "opus", 128)
     assert ac.is_already_at_target("mp3", 128_000, "opus", 128)
     assert ac.is_already_at_target("mp3", 96_000, "opus", 128)

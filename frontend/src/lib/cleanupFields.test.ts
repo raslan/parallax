@@ -23,7 +23,6 @@ describe("cleanupFields dates", () => {
 
   it("filters each date on its own value", () => {
     const recent = { n: 7, unit: "days" };
-    // An old video, freshly added: old content date, recent scan, old file date.
     const v = row({
       file_date: NOW - 400 * DAY,
       file_mtime: NOW - 300 * DAY,

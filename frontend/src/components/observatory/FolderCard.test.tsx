@@ -55,7 +55,6 @@ describe("FolderCard", () => {
     expect(card.className).toContain("aspect-4/3");
     expect(card.style.getPropertyValue("--ob-cover")).toBe("");
     expect(card.className).not.toContain("ob-glow");
-    // The name and counts are inside the card, after the image and a dark scrim.
     const image = container.querySelector("img")!;
     const name = screen.getByTitle("Iceland");
     expect(card.contains(name)).toBe(true);

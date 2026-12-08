@@ -17,7 +17,6 @@ interface Manifest {
 const manifest = (): Manifest =>
   JSON.parse(readFileSync(resolve(publicDir, "manifest.webmanifest"), "utf8")) as Manifest;
 
-/** Width and height from a PNG's IHDR chunk. */
 function pngSize(path: string): string {
   const png = readFileSync(path);
   return `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
@@ -58,7 +57,6 @@ describe("index.html", () => {
   it("covers the whole screen, below a standard status bar", () => {
     expect(doc).toContain("viewport-fit=cover");
     expect(doc).toContain('name="apple-mobile-web-app-status-bar-style" content="default"');
-    // black-translucent puts iOS's top blur over the header and cannot be undone in CSS
     expect(doc).not.toContain("black-translucent");
   });
 });

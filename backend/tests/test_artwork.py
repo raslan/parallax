@@ -10,9 +10,9 @@ def _frame(color=(20, 60, 110)):
 
 
 def test_title_color_is_a_light_tint_keyed_to_hue():
-    r, g, b = artwork._title_color(_frame((10, 40, 120)))  # blue frame
-    assert min(r, g, b) > 150  # near-white
-    assert b >= r  # keeps a cool cast
+    r, g, b = artwork._title_color(_frame((10, 40, 120)))
+    assert min(r, g, b) > 150
+    assert b >= r
 
 
 def test_cover_crop_hits_exact_dimensions():
@@ -25,7 +25,6 @@ def test_poster_is_a_2x3_jpeg_with_text_rendered():
     img = Image.open(io.BytesIO(data))
     assert img.format == "JPEG"
     assert img.size == (1000, 1500)
-    # the title plate + text lighten some pixels well above the darkened bg
     extrema = img.convert("L").getextrema()
     assert extrema[1] > 180
 

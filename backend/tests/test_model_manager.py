@@ -12,5 +12,4 @@ def test_nudenet_model_registry():
 def test_is_nudenet_downloaded_bundled():
     from app.services.model_manager import is_nudenet_downloaded
 
-    # 320n is bundled — always reports downloaded
     assert is_nudenet_downloaded("320n") is True

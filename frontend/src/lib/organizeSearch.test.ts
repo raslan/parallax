@@ -209,7 +209,7 @@ describe("enriched fields", () => {
     expect(run("codec", "eq", text("H264"), r)).toBe(true);
     expect(run("codec", "contains", text("264"), r)).toBe(true);
     expect(run("codec", "not_contains", text("hevc"), r)).toBe(true);
-    expect(run("bitrate", "gt", 4000, r)).toBe(true); // kbps
+    expect(run("bitrate", "gt", 4000, r)).toBe(true);
     expect(run("bitrate", "lt", 4000, r)).toBe(false);
   });
   it("matches images, whose details carry only dimensions and a format", () => {
@@ -223,7 +223,6 @@ describe("enriched fields", () => {
     expect(run("orientation", "eq", "landscape", img)).toBe(true);
     expect(run("orientation", "eq", "portrait", img)).toBe(false);
     expect(run("codec", "eq", text("JPEG"), img)).toBe(true);
-    // No duration/bitrate on a still: those clauses must simply not match.
     expect(run("duration", "gt", 0, img)).toBe(false);
     expect(run("bitrate", "gt", 0, img)).toBe(false);
   });

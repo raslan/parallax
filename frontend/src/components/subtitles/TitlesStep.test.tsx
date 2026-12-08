@@ -98,11 +98,9 @@ describe("TitlesStep", () => {
     ).toBe("true");
     expect(screen.getByText(/only when the title is confirmed/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Search and save for 1 title" })).toBeTruthy();
-    // Check lengths stays on and cannot be switched off: saving needs it.
     expect(box("Check lengths").getAttribute("aria-checked")).toBe("true");
     expect(box("Check lengths").disabled).toBe(true);
     expect(screen.getByTitle("Needed to save automatically")).toBeTruthy();
-    // The run options apply to the automatic save too.
     fireEvent.click(box("Keep existing subtitles"));
     expect(p.onSaveOptionsChange).toHaveBeenCalledWith({ keepExisting: true });
     fireEvent.click(box("Sync after download"));

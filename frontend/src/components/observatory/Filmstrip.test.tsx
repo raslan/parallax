@@ -22,7 +22,6 @@ const scrolled: { name: string | null; options: unknown }[] = [];
 
 beforeEach(() => {
   scrolled.length = 0;
-  // jsdom has no layout, so no scrollIntoView.
   Element.prototype.scrollIntoView = vi.fn(function (this: Element, options) {
     scrolled.push({ name: this.getAttribute("aria-label"), options });
   });

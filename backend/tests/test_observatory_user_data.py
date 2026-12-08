@@ -14,7 +14,6 @@ from app.services.sqlite_common import make_sqlite_engine
 
 @pytest.fixture
 def rid(obs_db, tmp_path):
-    """The id of one root, for the tests that need only one."""
     return roots.add_root(obs_db, str(tmp_path / "media")).id
 
 
@@ -86,15 +85,15 @@ def test_list_favorites_filters_by_kind(obs_db, rid):
 
 def test_alias_set_replace_and_clear(obs_db, rid):
     ud.set_alias(obs_db, rid, "trips", "  Summer ")
-    assert obs_db.get(ObsFolderAlias, (rid, "trips")).name == "  Summer "  # stored as given
+    assert obs_db.get(ObsFolderAlias, (rid, "trips")).name == "  Summer "
     ud.set_alias(obs_db, rid, "trips", "Winter")
     assert obs_db.query(ObsFolderAlias).count() == 1
     ud.set_alias(obs_db, rid, "trips", None)
     assert obs_db.query(ObsFolderAlias).count() == 0
     ud.set_alias(obs_db, rid, "x", "Name")
-    ud.set_alias(obs_db, rid, "x", "   ")  # blank clears like None
+    ud.set_alias(obs_db, rid, "x", "   ")
     assert obs_db.query(ObsFolderAlias).count() == 0
-    ud.set_alias(obs_db, rid, "absent", None)  # no error
+    ud.set_alias(obs_db, rid, "absent", None)
 
 
 def test_cover_set_update_and_clear(obs_db, rid):
@@ -127,7 +126,7 @@ def test_two_roots_keep_separate_favorites_aliases_and_covers(obs_db, tmp_path):
     assert obs_db.get(ObsFolderCover, (b, "2023/Japan")) is None
 
     ud.set_favorite(obs_db, b, "2023/Japan/x.jpg", True)
-    ud.set_favorite(obs_db, a, "2023/Japan/x.jpg", False)  # unstarring in A leaves B's star
+    ud.set_favorite(obs_db, a, "2023/Japan/x.jpg", False)
     assert ud.list_favorites(obs_db, a) == []
     assert [r.rel_path for r in ud.list_favorites(obs_db, b)] == ["2023/Japan/x.jpg"]
 
@@ -183,20 +182,19 @@ def test_init_creates_the_file(tmp_path):
 
 def test_column_guard_adds_missing_column_once(tmp_path):
     e = make_sqlite_engine(str(tmp_path / "old.db"))
-    with e.begin() as conn:  # an old-shape table, missing the guarded column
+    with e.begin() as conn:
         conn.execute(text("CREATE TABLE obs_meta (key VARCHAR(64) PRIMARY KEY, value TEXT)"))
-        conn.exec_driver_sql(f"PRAGMA user_version = {SCHEMA_VERSION}")  # not a stale file
+        conn.exec_driver_sql(f"PRAGMA user_version = {SCHEMA_VERSION}")
     guards = [("obs_meta", "note", "TEXT"), ("obs_meta", "extra", "INTEGER DEFAULT 0")]
     init_observatory_db(e, guards)
     cols = {c["name"] for c in inspect(e).get_columns("obs_meta")}
     assert {"note", "extra"} <= cols
-    init_observatory_db(e, guards)  # second run is a no-op, not a duplicate-column error
+    init_observatory_db(e, guards)
     assert {c["name"] for c in inspect(e).get_columns("obs_meta")} == cols
     e.dispose()
 
 
 def _old_shape_db(path):
-    """A single-root (version 0) database holding one favorite; returns its engine."""
     e = make_sqlite_engine(str(path))
     with e.begin() as conn:
         conn.execute(
@@ -242,7 +240,7 @@ def test_an_old_shape_database_is_moved_aside_with_its_favorites(tmp_path):
     finally:
         kept.close()
 
-    init_observatory_db(e)  # a second start is a no-op: nothing more is moved
+    init_observatory_db(e)
     init_observatory_db(e)
     assert _old_files(tmp_path) == [old]
     e.dispose()
@@ -265,7 +263,6 @@ def test_a_brand_new_empty_file_is_initialised_not_moved(tmp_path):
     e = make_sqlite_engine(str(tmp_path / "observatory.db"))
     init_observatory_db(e)
     assert _old_files(tmp_path) == []
-    # an existing empty file with no observatory tables is not "reset" either
     e2 = make_sqlite_engine(str(tmp_path / "other.db"))
     with e2.begin() as conn:
         conn.execute(text("CREATE TABLE unrelated (id INTEGER)"))
@@ -282,7 +279,7 @@ def test_a_newer_database_is_left_untouched_and_not_initialised(tmp_path):
         conn.execute(text("CREATE TABLE obs_favorite (x INTEGER)"))
         conn.exec_driver_sql(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
 
-    def dump():  # the content, not the header counter a WAL checkpoint bumps on close
+    def dump():
         import sqlite3
 
         c = sqlite3.connect(path)
@@ -317,8 +314,8 @@ def test_normalize_rel():
     assert ud.normalize_rel("/") == ""
     assert ud.normalize_rel("") == ""
     assert ud.normalize_rel("/a") == "a"
-    assert ud.normalize_rel("é.jpg") == "é.jpg"  # NFD -> NFC
-    assert ud.normalize_rel("  .hidden ") == "  .hidden "  # real names allowed
+    assert ud.normalize_rel("é.jpg") == "é.jpg"
+    assert ud.normalize_rel("  .hidden ") == "  .hidden "
     assert ud.normalize_rel("a" * 4096) == "a" * 4096
     assert ud.normalize_rel("//") == ""
 
@@ -347,7 +344,7 @@ def test_normalize_rel_rejects(bad):
 
 def test_writers_share_the_key_rule(obs_db, rid):
     ud.set_favorite(obs_db, rid, "é.jpg", True)
-    ud.set_favorite(obs_db, rid, "é.jpg", True)  # same key, so still one row
+    ud.set_favorite(obs_db, rid, "é.jpg", True)
     ud.set_alias(obs_db, rid, "/trips/", "T")
     ud.set_cover(obs_db, rid, "/", "/x.jpg", None)
     assert [r.rel_path for r in ud.list_favorites(obs_db, rid)] == ["é.jpg"]
@@ -365,7 +362,7 @@ def test_an_older_roots_table_gets_permanent_ids_and_loses_nothing(tmp_path):
     path = tmp_path / "old-roots.db"
     e = make_sqlite_engine(str(path))
     init_observatory_db(e)
-    with e.begin() as conn:  # rebuild obs_root the way an older build made it: no AUTOINCREMENT
+    with e.begin() as conn:
         conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
         conn.exec_driver_sql("ALTER TABLE obs_root RENAME TO obs_root_aut")
         conn.exec_driver_sql(
@@ -385,16 +382,16 @@ def test_an_older_roots_table_gets_permanent_ids_and_loses_nothing(tmp_path):
 
     e = make_sqlite_engine(str(path))
     init_observatory_db(e)
-    init_observatory_db(e)  # a second start changes nothing
+    init_observatory_db(e)
     from sqlalchemy.orm import sessionmaker
 
     db = sessionmaker(bind=e)()
     assert [(r.id, r.name) for r in db.query(ObsRoot)] == [(7, "A")]
-    assert db.query(ObsFavorite).count() == 1  # the swap did not cascade anything away
+    assert db.query(ObsFavorite).count() == 1
     db.delete(db.get(ObsRoot, 7))
     db.commit()
     db.add(ObsRoot(path="/b", name="B", position=0))
     db.commit()
-    assert db.query(ObsRoot).one().id == 8  # the removed library's id is not handed out again
+    assert db.query(ObsRoot).one().id == 8
     db.close()
     e.dispose()

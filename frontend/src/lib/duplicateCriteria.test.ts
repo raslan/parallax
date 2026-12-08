@@ -22,7 +22,6 @@ describe("loadCriteria", () => {
   });
 
   it("lays saved criteria over the defaults, so a field added later gets its default", () => {
-    // Criteria saved before the shared-audio dials existed.
     const { audio_similarity: _a, audio_min_stretch: _b, ...old } = defaultCriteria();
     const saved = { ...old, use_size: false, duration_tolerance: 5 };
 
@@ -169,8 +168,8 @@ describe("audioDialsStale", () => {
   });
 
   it("is true when either slider moved, in either direction", () => {
-    expect(audioDialsStale({ ...on, audio_similarity: 0.9 }, measured, null)).toBe(true); // stricter
-    expect(audioDialsStale({ ...on, audio_similarity: 0.65 }, measured, null)).toBe(true); // looser
+    expect(audioDialsStale({ ...on, audio_similarity: 0.9 }, measured, null)).toBe(true);
+    expect(audioDialsStale({ ...on, audio_similarity: 0.65 }, measured, null)).toBe(true);
     expect(audioDialsStale({ ...on, audio_min_stretch: 30 }, measured, null)).toBe(true);
     expect(audioDialsStale({ ...on, audio_min_stretch: 0 }, measured, null)).toBe(true);
   });
@@ -194,7 +193,6 @@ describe("audioDialsStale", () => {
 
   it("has nothing to compare against when no run measured it", () => {
     expect(audioDialsStale(on, null, null)).toBe(false);
-    // A last run with shared audio off measured nothing.
     expect(audioDialsStale(on, null, { ...on, use_audio: false, audio_similarity: 0.9 })).toBe(
       false,
     );

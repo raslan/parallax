@@ -109,7 +109,7 @@ describe("pickVideoKeep", () => {
     expect(
       pickVideoKeep([
         video(1, { codec_name: "h264", video_bitrate: 5_000_000 }),
-        video(2, { codec_name: "hevc", video_bitrate: 4_000_000 }), // 4 × 1.6 = 6.4 vs 5
+        video(2, { codec_name: "hevc", video_bitrate: 4_000_000 }),
       ]),
     ).toBe(2);
   });
@@ -128,7 +128,6 @@ describe("pickVideoKeep", () => {
   });
 
   it("treats a small quality gap as a tie and falls through to the next tier", () => {
-    // Within 3% on weighted bitrate, so fps decides.
     expect(
       pickVideoKeep([
         video(1, { video_bitrate: 5_000_000, file_fps: 60 }),
@@ -138,9 +137,6 @@ describe("pickVideoKeep", () => {
   });
 
   it("does not let a tolerance tie hide a copy that a later tier would rule out", () => {
-    // Durations 101.8 / 100 / 100.9 s (ids 1 / 2 / 3). Copy 2 is the shortest by
-    // more than the tolerance, so it can never win even with the most pixels.
-    // Copies 1 and 3 tie on duration, and 3 has more pixels.
     expect(
       pickVideoKeep([
         video(1, { duration: 3600 * 1.0 + 1.8, file_width: 1280, file_height: 720 }),
@@ -151,7 +147,6 @@ describe("pickVideoKeep", () => {
   });
 
   it("only ignores about half a percent of duration", () => {
-    // 36 s short of an hour-long file is outside the tolerance.
     expect(pickVideoKeep([video(1, { duration: 3564, video_bitrate: 20_000_000 }), video(2)])).toBe(
       2,
     );
@@ -195,7 +190,7 @@ describe("pickAudioKeep", () => {
     expect(
       pickAudioKeep([
         audio(1, { codec_name: "mp3", bitrate: 128_000 }),
-        audio(2, { codec_name: "opus", bitrate: 128_000 }), // 1.7 × vs 1 ×
+        audio(2, { codec_name: "opus", bitrate: 128_000 }),
       ]),
     ).toBe(2);
   });

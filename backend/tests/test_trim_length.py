@@ -1,9 +1,3 @@
-"""A trim never cuts more than asked: the length comes from the file's packets at job time (never a
-catalogue or header value), and the result is measured before it replaces the source.
-
-Real ffmpeg on generated media. The header-less files reproduce the wrong lengths that once cut
-most of a recording away."""
-
 import os
 import subprocess
 
@@ -26,7 +20,7 @@ from tests.audio_samples import (
 
 pytestmark = needs_ffmpeg
 
-GUESS = 8.0  # a catalogue value far below the truth
+GUESS = 8.0
 
 
 @pytest.fixture
@@ -64,12 +58,11 @@ def _leftovers(folder):
 @pytest.mark.parametrize("make, codec", [(headerless_mp3, "mp3"), (raw_aac, "aac")])
 def test_the_walk_reads_the_true_length_of_a_file_whose_header_does_not(tmp_path, make, codec):
     src = make(tmp_path / f"a.{codec}")
-    assert abs(stated_length(src) - HEADERLESS_S) > 5  # the guess really is wrong
+    assert abs(stated_length(src) - HEADERLESS_S) > 5
     assert media_length.packet_length(src) == pytest.approx(HEADERLESS_S, abs=0.3)
 
 
 def test_the_walk_counts_the_last_packet_of_a_video(tmp_path):
-    """Two frames a second with B-frames: the last timestamp alone is a second short."""
     src = tmp_path / "slow.mp4"
     ffmpeg("-f", "lavfi", "-i", "testsrc=d=12:s=64x64:r=2", "-c:v", "libx264", src)
     assert media_length.packet_length(str(src), video=True) == pytest.approx(12.0, abs=0.1)
@@ -122,7 +115,6 @@ def test_a_trim_longer_than_the_real_file_is_refused(catalogue_db, tmp_path):
 
 
 def _short_output(monkeypatch, runner):
-    """ffmpeg "succeeds" but writes far less than asked, as a wrong duration once made it."""
     real_popen = subprocess.Popen
 
     def popen(cmd, *args, **kwargs):
@@ -163,13 +155,11 @@ def test_a_video_copy_trim_passes_the_check(tmp_path, start, end):
         src, {"trim_start": start, "trim_end": end}, 1, keep_original=False
     )
     assert ok, error
-    # Copy mode may keep up to the keyframe tolerance more, never less than asked.
     length = media_length.packet_length(final, video=True)
     assert 20 - start - end - 0.2 <= length <= 20 - start - end + 0.8
 
 
 def test_a_video_trim_ignores_a_wrong_header_length(tmp_path, monkeypatch):
-    """The length used for the cut is the packets', whatever the container states."""
     src = _video(tmp_path)
     real_run = subprocess.run
 

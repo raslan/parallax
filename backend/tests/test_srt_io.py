@@ -53,5 +53,5 @@ def test_decode_reads_utf8_then_falls_back_to_windows_1252():
     from app.services.srt_io import decode_srt
 
     assert decode_srt("café".encode("utf-8-sig")) == "café"
-    assert decode_srt("café “x”".encode("cp1252")) == "café “x”"  # not UTF-8: old code page
-    assert decode_srt(b"caf\x81") == "caf\ufffd"  # an undefined byte never raises
+    assert decode_srt("café “x”".encode("cp1252")) == "café “x”"
+    assert decode_srt(b"caf\x81") == "caf\ufffd"

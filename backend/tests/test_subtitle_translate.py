@@ -20,7 +20,7 @@ def env(tmp_path, monkeypatch, fs_db):
     monkeypatch.setattr(tp, "get_pack", lambda lang: PACK if lang == "ar" else None)
     monkeypatch.setattr(tp, "is_installed", lambda pack: True)
     monkeypatch.setattr(tr, "release_sessions", lambda: None)
-    media = tmp_path / "media"  # fs_db keeps its own files in tmp_path
+    media = tmp_path / "media"
     media.mkdir()
     video = media / "Movie (2020).mkv"
     video.write_bytes(b"v")
@@ -94,7 +94,6 @@ def test_translate_keep_existing_writes_translated_2(env):
     assert first.endswith("Movie (2020).ar.translated.srt")
     assert second.endswith("Movie (2020).ar.translated-2.srt")
     assert real.read_text() == "real"
-    # without the flag the earlier machine-made file is overwritten, not duplicated
     assert st.translate_one(str(video), "ar", lambda: False) == first
 
 
@@ -179,9 +178,7 @@ def test_job_marked_cancelled_while_waiting_for_a_slot_never_runs(env, monkeypat
     video, fs_db = env
     jid = _job(fs_db)
     db = fs_db()
-    db.get(
-        Job, jid
-    ).status = JobStatus.CANCELLED  # what POST /jobs/{id}/cancel does to a queued job
+    db.get(Job, jid).status = JobStatus.CANCELLED
     db.commit()
     db.close()
     monkeypatch.setattr(tr, "translate_texts", lambda *a, **k: pytest.fail("must not run"))
@@ -269,7 +266,7 @@ def test_sound_notes_and_speaker_labels_are_kept_by_default(env):
     out = st.translate_one(str(video), "ar", lambda: False)
     text = open(out, encoding="utf-8").read()
     assert "AR:[DISTANT EXPLOSION]" in text and "AR:FURY: Get down!" in text
-    assert "♪ AR:la la ♪" in text  # markers kept aside, only the words translated
+    assert "♪ AR:la la ♪" in text
 
 
 def test_drop_hi_removes_notes_labels_and_cues_that_were_only_notes(env):
@@ -279,7 +276,7 @@ def test_drop_hi_removes_notes_labels_and_cues_that_were_only_notes(env):
     text = open(out, encoding="utf-8").read()
     assert "DISTANT" not in text and "FURY" not in text
     assert "AR:Get down!" in text
-    assert text.count("-->") == 2  # the note-only cue is gone
+    assert text.count("-->") == 2
 
 
 def _cards(n):
@@ -301,7 +298,7 @@ def test_two_files_run_on_two_cards_at_once_in_one_job(env, monkeypatch):
 
     def fake(pack, texts, is_cancelled, on_progress=None, device="cpu", device_index=0, **kw):
         used.append((device, device_index))
-        both.wait()  # only passes when the two files run side by side
+        both.wait()
         return [f"AR:{t}" if t else "" for t in texts]
 
     monkeypatch.setattr(tr, "translate_texts", fake)

@@ -110,7 +110,7 @@ def test_strip_drops_exif_keeps_icc(tmp_path):
     src = tmp_path / "g.jpg"
     ex = Image.Exif()
     ex[0x010F] = "ACME"
-    ex.get_ifd(0x8825)[1] = "N"  # GPS latitude ref
+    ex.get_ifd(0x8825)[1] = "N"
     icc = _profile()
     Image.new("RGB", (30, 30), (1, 2, 3)).save(src, exif=ex.tobytes(), icc_profile=icc)
 
@@ -221,7 +221,7 @@ def test_failed_encode_removes_the_partial_file(tmp_path, monkeypatch):
 def test_resize_with_alpha_resizes_the_alpha_plane_too(tmp_path):
     src = tmp_path / "a.png"
     img = Image.new("RGBA", (200, 100), (255, 0, 0, 255))
-    img.paste((0, 255, 0, 0), (0, 0, 100, 100))  # left half fully transparent
+    img.paste((0, 255, 0, 0), (0, 0, 100, 100))
     img.save(src)
     out = tmp_path / "o.tmp"
     assert cio.encode_image(str(src), str(out), "png", 80, 50, False) == (100, 50)
@@ -270,12 +270,12 @@ def test_16_bit_grayscale_is_refused_by_the_loader(tmp_path):
 
 def test_partial_alpha_png_to_jpeg_blends_onto_white(tmp_path):
     src = tmp_path / "a.png"
-    Image.new("RGBA", (20, 20), (0, 0, 0, 128)).save(src)  # half-transparent black
+    Image.new("RGBA", (20, 20), (0, 0, 0, 128)).save(src)
     out = tmp_path / "o.tmp"
     cio.encode_image(str(src), str(out), "jpeg", 95, None, False)
     with Image.open(out) as im:
         r, g, b = im.getpixel((10, 10))
-    assert 100 < r < 160 and 100 < g < 160 and 100 < b < 160  # a grey blend, not black or white
+    assert 100 < r < 160 and 100 < g < 160 and 100 < b < 160
 
 
 def test_strip_removes_makernote_and_camera_exif(tmp_path):

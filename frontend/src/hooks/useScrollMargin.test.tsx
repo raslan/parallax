@@ -54,7 +54,7 @@ describe("useScrollMargin", () => {
       .mockImplementation(() => ({ top }) as DOMRect);
     const out = vi.fn();
     render(<Probe scroller={scroller} out={out} />);
-    expect(out).toHaveBeenLastCalledWith(170); // 150 - 10 + 30
+    expect(out).toHaveBeenLastCalledWith(170);
     top = 190;
     act(() => fire());
     expect(out).toHaveBeenLastCalledWith(210);

@@ -1,5 +1,3 @@
-"""Upscale loop + job runner, with a fake tile function (nearest-neighbour) so ncnn isn't needed."""
-
 import json
 import os
 import shutil
@@ -36,9 +34,6 @@ def _nearest(rgb, n):
     return np.repeat(np.repeat(rgb, n, axis=0), n, axis=1)
 
 
-# --------------------------------------------------------------------------- upscale_array
-
-
 @pytest.mark.parametrize("size", [(1, 1), (10, 10), (17, 193), (192, 384)])
 @pytest.mark.parametrize("scale", [4, 2, 1])
 def test_upscale_array_shapes(size, scale):
@@ -59,7 +54,7 @@ def test_upscale_array_matches_whole_image_at_native_scale():
 
 def test_downscale_per_tile_has_no_seams():
     rgb = _gradient(300, 450)
-    tier = get_tier("natural")  # native 4, fake = nearest x4
+    tier = get_tier("natural")
     out = up.upscale_array(rgb, tier, 2, "cpu", lambda: None, lambda: False, tile_fn=fake_tile)
     whole = Image.fromarray(_nearest(rgb, 4)).resize((450 * 2, 300 * 2), Image.Resampling.LANCZOS)
     diff = np.abs(out.astype(int) - np.asarray(whole).astype(int))
@@ -68,7 +63,7 @@ def test_downscale_per_tile_has_no_seams():
 
 
 def test_upscale_array_counts_tiles_and_cancels():
-    rgb = _gradient(200, 200)  # 4 tiles
+    rgb = _gradient(200, 200)
     tier = get_tier("fast")
     ticks = []
     out = up.upscale_array(
@@ -81,9 +76,6 @@ def test_upscale_array_counts_tiles_and_cancels():
         rgb, tier, 2, "cpu", lambda: ticks.append(1), lambda: len(ticks) >= 1, tile_fn=fake_tile
     )
     assert res is None and len(ticks) == 1
-
-
-# --------------------------------------------------------------------------- runner
 
 
 @pytest.fixture
@@ -187,7 +179,6 @@ def test_keep_both_copy_takes_the_originals_dates_and_mode(env):
 def test_keep_both_leaves_no_partial_file_when_the_move_from_scratch_fails(
     env, tmp_path_factory, monkeypatch
 ):
-    """With `SCRATCH_DIR` on another filesystem the move is a copy, which can stop half way."""
     monkeypatch.setattr(common, "SCRATCH_DIR", str(tmp_path_factory.mktemp("scratch")))
     fid, _ = env.add_image("p.jpg", (40, 30))
 
@@ -222,7 +213,7 @@ def test_job_one_x_names_and_sizes(env):
 
 
 def test_job_cancel_leaves_nothing(env, monkeypatch):
-    fid, _ = env.add_image("big.jpg", (400, 300))  # many tiles
+    fid, _ = env.add_image("big.jpg", (400, 300))
     job_id = env.new_job()
     calls = []
 
@@ -278,8 +269,8 @@ def test_job_bad_files_do_not_stop_batch(env):
 
 def test_job_over_cap_skipped(env, monkeypatch):
     monkeypatch.setattr(upscale_plan, "MAX_OUTPUT_PIXELS", 1000)
-    fid, _ = env.add_image("p.jpg", (40, 30))  # 40*30*4 = 4800 > 1000
-    ok_id, _ = env.add_image("q.jpg", (10, 10))  # 400 ok
+    fid, _ = env.add_image("p.jpg", (40, 30))
+    ok_id, _ = env.add_image("q.jpg", (10, 10))
     job_id = env.new_job()
 
     up.run_image_upscale_job(job_id, [fid, ok_id], "fast", 2, False)
@@ -349,13 +340,11 @@ def test_watcher_reconciled_once_per_batch(env):
     b, _ = env.add_image("b.jpg", (20, 20))
     job_id = env.new_job()
     up.run_image_upscale_job(job_id, [a, b], "fast", 2, False)
-    # _apply reconciles the whole library; once per output would walk it N times.
     assert len(env.applied) == 1
     assert env.applied[0][2] == frozenset({str(env.dir / "a_2x.jpg"), str(env.dir / "b_2x.jpg")})
 
 
 def test_real_model_tiles_match_whole_image():
-    """The 16 px reflect padding must be enough context for the real net: no visible seams."""
     pytest.importorskip("ncnn")
     from app.services import _image_upscaler_impl as impl
 
@@ -363,7 +352,7 @@ def test_real_model_tiles_match_whole_image():
     rng = np.random.default_rng(3)
     rgb = _gradient(250, 300)
     rgb = np.clip(rgb.astype(int) + rng.integers(-6, 7, rgb.shape), 0, 255).astype(np.uint8)
-    rgb[100:140, 120:200] = (240, 30, 30)  # a hard edge crossing the tile boundary at x=192
+    rgb[100:140, 120:200] = (240, 30, 30)
 
     def real_tile(t, device, tile):
         return impl.run_tile(t.param_path, t.bin_path, "cpu", tile, 0, t.input_blob, t.output_blob)
@@ -383,7 +372,6 @@ def test_real_model_tiles_match_whole_image():
     full = np.abs(tiled.astype(int) - whole.astype(int))
     diff = full[40:-40, 40:-40]
     assert diff.max() <= 16, f"max diff {diff.max()}"
-    # A seam would show as extra error right at the tile boundary (x = 192 px in, i.e. 768 out).
     seam = full[:, 760:776].mean()
     assert (
         seam <= 2 * full.mean() + 0.5
@@ -401,18 +389,15 @@ def test_job_prescale_half_restores_original_size(env, monkeypatch):
     monkeypatch.setattr(runtime, "run_tile", counting_tile)
     job_id = env.new_job()
 
-    # 50% -> 200x150, the fast model is 4x -> 800x600
     up.run_image_upscale_job(job_id, [fid], "fast", 4, False, prescale=50)
 
     assert env.load_job(job_id).status == JobStatus.COMPLETED
     out = env.dir / "blurry_p50_4x.jpg"
     assert Image.open(out).size == (800, 600)
-    # the model only saw the pre-scaled image: 200x150 = 1 row x 2 cols of 192 px tiles
     assert len(calls) == 2
 
 
 def test_job_prescale_any_percentage_works(env):
-    # 75% of 101x61 -> 76x46 (75.75 / 45.75 round half up), then the 4x model -> 304x184
     fid, _ = env.add_image("odd.png", (101, 61), fmt="PNG")
     job_id = env.new_job()
     up.run_image_upscale_job(job_id, [fid], "natural", 4, False, prescale=75)
@@ -429,7 +414,7 @@ def test_job_prescale_quarter_with_a_4x_model_gives_the_original_size(env):
 
 def test_job_prescale_cap_uses_final_size(env, monkeypatch):
     monkeypatch.setattr(upscale_plan, "MAX_OUTPUT_PIXELS", 5000)
-    fid, _ = env.add_image("p.jpg", (100, 100))  # 50% then 4x = 200x200 = 40000 > 5000
+    fid, _ = env.add_image("p.jpg", (100, 100))
     job_id = env.new_job()
     up.run_image_upscale_job(job_id, [fid], "fast", 4, False, prescale=50)
     res = _results(env.load_job(job_id))[0]
@@ -452,11 +437,11 @@ def test_replace_keeps_original_in_quarantine(env):
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
 
     assert env.load_job(job_id).status == JobStatus.COMPLETED
-    assert Image.open(src).size == (80, 60)  # the new file took the original's path and name
+    assert Image.open(src).size == (80, 60)
     q = env.dir / "_quarantine" / "p.jpg"
-    assert Image.open(q).size == (40, 30)  # the original, restorable from the Quarantined page
+    assert Image.open(q).size == (40, 30)
     assert _row(env, fid) == (str(q), "quarantined", "p.jpg")
-    assert sorted(os.listdir(env.dir)) == ["_quarantine", "p.jpg"]  # no temp, no _2x copy
+    assert sorted(os.listdir(env.dir)) == ["_quarantine", "p.jpg"]
     res = _results(env.load_job(job_id))[0]
     assert res["output"] == str(src)
     assert env.applied and str(src) in env.applied[0][2]
@@ -469,8 +454,8 @@ def test_replace_without_keeping_overwrites_the_original(env):
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=False)
 
     assert Image.open(src).size == (80, 60)
-    assert sorted(os.listdir(env.dir)) == ["p.png"]  # nothing quarantined
-    assert _row(env, fid) is None  # the old row is gone; the watcher registers the new file
+    assert sorted(os.listdir(env.dir)) == ["p.png"]
+    assert _row(env, fid) is None
 
 
 def test_replace_does_not_clobber_an_earlier_quarantined_copy(env):
@@ -488,7 +473,6 @@ def test_replace_does_not_clobber_an_earlier_quarantined_copy(env):
 
 
 def _fail_the_swap(monkeypatch) -> None:
-    """The rename of the new file into its place fails."""
     real_replace = os.replace
 
     def failing(a, b):
@@ -507,9 +491,9 @@ def test_replace_puts_the_original_back_if_the_swap_fails(env, monkeypatch):
 
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
 
-    assert src.read_bytes() == before  # untouched
+    assert src.read_bytes() == before
     path, status, _ = _row(env, fid)
-    assert path == str(src) and status != "quarantined"  # the row never left the library
+    assert path == str(src) and status != "quarantined"
     assert not (env.dir / "_quarantine").exists() or not os.listdir(env.dir / "_quarantine")
     assert not [f for f in os.listdir(env.dir) if f.startswith(".compressing")]
     assert _results(env.load_job(job_id))[0]["error"]
@@ -522,9 +506,6 @@ def test_replace_uses_the_prescaled_size_too(env):
         job_id, [fid], "fast", 2, False, prescale=50, replace=True, keep_original=True
     )
     assert Image.open(src).size == (400, 300)
-
-
-# ------------------------------------------------------------- HEIC / HEIF / AVIF inputs
 
 
 def test_heic_keep_both_writes_a_jpg_next_to_it(env):
@@ -608,10 +589,10 @@ def test_heic_replace_rolls_back_when_quarantining_fails_after_the_jpg_landed(en
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
 
     assert src.read_bytes() == before
-    assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]  # the new .jpg was taken back out
+    assert sorted(os.listdir(env.dir)) == ["IMG_1.HEIC"]
     assert _row(env, fid)[0] == str(src)
     assert _results(env.load_job(job_id))[0]["error"]
-    assert not common.apply_lock.locked()  # a failure after picking the name must free the lock
+    assert not common.apply_lock.locked()
 
 
 def test_heic_overwrite_rolls_back_when_deleting_the_original_fails(env, monkeypatch):

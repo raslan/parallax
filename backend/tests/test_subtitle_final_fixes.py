@@ -1,5 +1,3 @@
-"""Fixes from the final whole-branch review of the Subtitles redesign."""
-
 import json
 import os
 import threading
@@ -28,9 +26,6 @@ def _no_walk(monkeypatch):
     monkeypatch.setattr(os, "walk", boom)
 
 
-# ---------------------------------------------------------------- B1
-
-
 @pytest.mark.parametrize(
     "route, body",
     [
@@ -48,9 +43,6 @@ def test_non_video_path_is_refused_before_any_walk(client, tmp_path, monkeypatch
     assert r.json()["detail"] == "That is not a video file."
 
 
-# ---------------------------------------------------------------- B2
-
-
 def test_sync_files_precheck_walks_each_folder_once(client, tmp_path, monkeypatch):
     videos = []
     for i in range(3):
@@ -61,9 +53,6 @@ def test_sync_files_precheck_walks_each_folder_once(client, tmp_path, monkeypatc
     r = client.post("/api/subtitles/sync-files", json={"video_paths": videos})
     assert r.status_code == 422
     assert len(calls) == 1
-
-
-# ---------------------------------------------------------------- B3
 
 
 def _assert_lock_free_walk(monkeypatch, walked):
@@ -128,9 +117,6 @@ def test_lock_is_not_held_by_a_walking_thread(tmp_path, monkeypatch):
     assert got == [True]
 
 
-# ---------------------------------------------------------------- B4
-
-
 def test_extra_versions_keeps_a_hearing_impaired_file_that_is_not_an_extra(tmp_path):
     video = touch(tmp_path / "M.mkv", "v")
     touch(tmp_path / "M.en.srt")
@@ -146,9 +132,6 @@ def test_extra_versions_still_removes_a_labelled_hi_beside_a_plain_hi(tmp_path):
     extra = touch(tmp_path / "M.en.hi.subf2m.srt")
     assert sf.tidy([video], "extra_versions") == 1
     assert not os.path.exists(extra)
-
-
-# ---------------------------------------------------------------- B5
 
 
 def test_find_subtitle_path_never_serves_a_backup(tmp_path):
@@ -174,9 +157,6 @@ def test_find_subtitle_path_falls_back_to_machine_made(tmp_path):
     assert svc.find_subtitle_path(video) == gen
 
 
-# ---------------------------------------------------------------- B6
-
-
 def _engine(monkeypatch, inspect):
     monkeypatch.setattr(ss, "ensure_alass", lambda: None)
     monkeypatch.setattr(ss, "_alass_bin", lambda: "alass")
@@ -196,7 +176,7 @@ def test_sync_temp_file_is_hidden_and_never_listed(tmp_path, monkeypatch):
 
     def inspect(tmp_out):
         seen["tmp"] = tmp_out
-        open(tmp_out, "w").write(SRT)  # it exists while the engine runs
+        open(tmp_out, "w").write(SRT)
         seen["listed"] = [f["name"] for f in sf.list_subtitle_files(video)]
         seen["tracks"] = [os.path.basename(t["path"]) for t in svc.find_all_subtitle_tracks(video)]
         seen["vtt"] = svc.find_subtitle_path(video)
@@ -223,9 +203,6 @@ def test_hidden_files_are_never_claimed_as_subtitles(tmp_path):
     assert [f["name"] for f in sf.list_subtitle_files(video)] == ["Movie.en.srt"]
 
 
-# ---------------------------------------------------------------- B7
-
-
 def test_imdb_id_must_look_like_one():
     from pydantic import ValidationError
 
@@ -237,9 +214,6 @@ def test_imdb_id_must_look_like_one():
     for bad in ("tt1; rm", "0111161", "tt12", "../tt0111161"):
         with pytest.raises(ValidationError):
             IdentityModel(title="X", type="movie", imdb_id=bad)
-
-
-# ---------------------------------------------------------------- B8
 
 
 def test_single_file_sync_job_cancelled_while_waiting_does_nothing(tmp_path, fs_db, monkeypatch):
@@ -260,9 +234,6 @@ def test_single_file_sync_job_cancelled_while_waiting_does_nothing(tmp_path, fs_
     assert called == []
 
 
-# ---------------------------------------------------------------- B9
-
-
 def test_last_cue_reads_at_most_the_cap(tmp_path, monkeypatch):
     from app.services import subtitle_lengths as sl
     from app.services.subtitle_providers import MAX_SUBTITLE_BYTES
@@ -273,9 +244,6 @@ def test_last_cue_reads_at_most_the_cap(tmp_path, monkeypatch):
     small = tmp_path / "small.srt"
     small.write_text(SRT)
     assert sl._last_cue(str(small)) == 2.0
-
-
-# ---------------------------------------------------------------- B10
 
 
 def test_create_preview_closes_its_provider(tmp_path, monkeypatch):
@@ -302,12 +270,9 @@ def test_create_preview_closes_its_provider(tmp_path, monkeypatch):
     sp.create_preview("/v/M.mkv", "yts", "x", "en")
     assert closed == [1]
     monkeypatch.setattr(sp, "get_provider", lambda n: P(None))
-    with pytest.raises(ProviderError):  # another candidate: the first one is cached
+    with pytest.raises(ProviderError):
         sp.create_preview("/v/M.mkv", "yts", "y", "en")
     assert closed == [1, 1]
-
-
-# ---------------------------------------------------------------- B11
 
 
 def test_yts_poster_urls_are_https_or_dropped(monkeypatch):

@@ -12,9 +12,9 @@ def test_hamming_distance_one_bit():
 def test_cluster_by_phash_groups_similar():
     images = [
         {"id": 1, "phash": 0b0000},
-        {"id": 2, "phash": 0b0001},  # 1 bit diff from id=1 → cluster A
-        {"id": 3, "phash": 0b1111_0000},  # far from 1 and 2
-        {"id": 4, "phash": 0b1111_0001},  # 1 bit diff from id=3 → cluster B
+        {"id": 2, "phash": 0b0001},
+        {"id": 3, "phash": 0b1111_0000},
+        {"id": 4, "phash": 0b1111_0001},
     ]
     clusters = cluster_by_phash(images, threshold=2)
     assert len(clusters) == 2

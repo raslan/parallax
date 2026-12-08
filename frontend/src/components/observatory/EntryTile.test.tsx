@@ -48,7 +48,6 @@ describe("EntryTile", () => {
     const tile = document.querySelector(".animate-ob-rise") as HTMLElement;
     expect(tile.className).toContain("stagger");
     expect(tile.className).toContain("ob-lift");
-    // A hover *animation* would replace the enter animation and replay it on hover-off.
     expect(tile.className).not.toContain("hover:animate");
     expect(tile.style.getPropertyValue("--stagger")).toBe("4");
     unmount();

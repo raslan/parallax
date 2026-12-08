@@ -16,7 +16,7 @@ describe("useDebouncedValue", () => {
     act(() => vi.advanceTimersByTime(200));
     rerender({ v: "abc" });
     act(() => vi.advanceTimersByTime(200));
-    expect(result.current).toBe("a"); // the timer restarted on the second change
+    expect(result.current).toBe("a");
     act(() => vi.advanceTimersByTime(100));
     expect(result.current).toBe("abc");
   });

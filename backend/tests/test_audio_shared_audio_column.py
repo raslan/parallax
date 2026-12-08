@@ -23,9 +23,6 @@ def _audio_file_cols(conn):
 
 
 def test_init_db_alter_guard_adds_and_is_idempotent():
-    # Prove the ALTER guard in init_db() is what puts the column back — drop it
-    # first (create_all won't ALTER an existing table, so the model declaring
-    # the column can't mask a broken guard), then let init_db() re-add it.
     import sqlalchemy as sa
 
     with engine.begin() as conn:
@@ -37,7 +34,6 @@ def test_init_db_alter_guard_adds_and_is_idempotent():
     with engine.connect() as conn:
         assert "shared_audio" in _audio_file_cols(conn)
 
-    # Second run must not raise — the guard swallows "duplicate column".
     init_db()
     with engine.connect() as conn:
         assert "shared_audio" in _audio_file_cols(conn)

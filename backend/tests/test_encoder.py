@@ -27,14 +27,11 @@ def test_encoder_for_codec_uses_the_target_codec(monkeypatch):
     assert enc.encoder_for_codec("h264") == "libx264"
 
 
-# ---- choosing an encoder only if a test encode runs ----
-
 _LISTED = " hevc_nvenc hevc_qsv hevc_vaapi libx265 h264_nvenc h264_qsv libx264 libsvtav1"
 _INTEL = GPUDevice(vendor="intel", index="/dev/dri/renderD128", label="x", family="qsv")
 
 
 def _fake_ffmpeg(monkeypatch, passing, listed=_LISTED, timeouts=()):
-    """`ffmpeg -encoders` lists `listed`; a test encode passes only for encoders in `passing`."""
     tried = []
 
     def run(cmd, **kwargs):
@@ -105,15 +102,10 @@ def test_the_qsv_test_encode_uses_the_same_plumbing_as_a_real_job(monkeypatch):
 
 
 def test_encoders_the_compress_args_cannot_drive_are_not_picked(monkeypatch):
-    # AMF and AV1-on-QSV have no quality arguments in `_encoder_args`: they would encode at the
-    # driver's default bitrate whatever the slider says, so software is the safe choice.
     listed = " hevc_amf h264_amf av1_qsv libx265 libx264 libsvtav1"
     tried = _fake_ffmpeg(monkeypatch, passing={"hevc_amf", "h264_amf", "av1_qsv"}, listed=listed)
     assert enc._probe_encoders() == {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
     assert not [n for n in tried if n.endswith("_amf") or n == "av1_qsv"]
-
-
-# ---- a failed test encode at startup is checked again later ----
 
 
 def test_software_with_hardware_listed_is_worth_a_second_look(monkeypatch):
@@ -124,7 +116,6 @@ def test_software_with_hardware_listed_is_worth_a_second_look(monkeypatch):
 
 def test_nothing_to_retry_when_hardware_won_or_none_is_listed(monkeypatch):
     _fake_ffmpeg(monkeypatch, passing={"hevc_nvenc", "h264_nvenc"}, listed=" hevc_nvenc h264_nvenc")
-    # av1 has no hardware encoder listed here, hevc and h264 got theirs
     assert enc._probe()[1] is False
     _fake_ffmpeg(monkeypatch, passing=set(), listed=" libx265 libx264 libsvtav1")
     assert enc._probe()[1] is False
@@ -145,10 +136,10 @@ def test_a_recheck_swaps_in_hardware_that_has_come_up_and_stops_when_done(monkey
     monkeypatch.setattr(
         enc, "_encoders", {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
     )
-    _fake_ffmpeg(monkeypatch, passing={"hevc_nvenc"})  # the driver is up, but H.264 still fails
+    _fake_ffmpeg(monkeypatch, passing={"hevc_nvenc"})
     enc._reprobe(0)
     assert enc._encoders["hevc"] == "hevc_nvenc"
-    assert scheduled == [1]  # H.264 still has nothing: one more look, then it stops
+    assert scheduled == [1]
     enc._reprobe(len(enc._RETRY_DELAYS) - 1)
     assert scheduled == [1]
 
@@ -158,6 +149,6 @@ def test_a_recheck_never_downgrades_a_hardware_pick(monkeypatch):
     monkeypatch.setattr(
         enc, "_encoders", {"h264": "libx264", "hevc": "hevc_nvenc", "av1": "libsvtav1"}
     )
-    _fake_ffmpeg(monkeypatch, passing={"h264_nvenc"})  # NVENC is busy for HEVC right now
+    _fake_ffmpeg(monkeypatch, passing={"h264_nvenc"})
     enc._reprobe(0)
     assert enc._encoders["hevc"] == "hevc_nvenc" and enc._encoders["h264"] == "h264_nvenc"

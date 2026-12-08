@@ -1,6 +1,3 @@
-"""POST /organize/tags/plan and /organize/tags/apply: sandboxed, per-file results, never an
-all-or-nothing 500. Real files in a temp dir; only the tools the file needs are required."""
-
 import shutil
 import subprocess
 
@@ -91,7 +88,7 @@ def test_plan_route_over_50_paths_is_400_and_empty_is_fine(client, tmp_path):
 def test_plan_route_outside_root_403_hidden_400_without_root_409(client, tmp_path):
     root = tmp_path / "root"
     (root / ".h").mkdir(parents=True)
-    (root / ".h" / "a.mp3").write_bytes(b"x")  # a hidden file that exists is refused
+    (root / ".h" / "a.mp3").write_bytes(b"x")
     (tmp_path / "o.mp3").write_bytes(b"x")
     assert _plan(client, [str(root / "a.mp3")]).status_code == 409
     _root(client, root)
@@ -119,7 +116,7 @@ def test_apply_route_outside_root_is_403_and_hidden_is_400_and_nothing_is_writte
     ok = {"path": good, "set": {"title": "New"}}
     assert _apply(client, [ok, outside]).status_code == 403
     assert _apply(client, [ok, hidden]).status_code == 400
-    assert open(good, "rb").read() == before  # a bad path rejects the whole request first
+    assert open(good, "rb").read() == before
 
 
 def test_apply_route_without_a_root_is_409(client, tmp_path):
@@ -187,7 +184,7 @@ def test_apply_route_refuses_unsafe_raw_names_per_item(client, tmp_path):
     results = r.json()["results"]
     assert results[str(jpg)]["status"] == "failed"
     assert results[mp3]["status"] == "failed" and "Title" in results[mp3]["message"]
-    assert (tmp_path / "a.jpg").exists()  # not renamed
+    assert (tmp_path / "a.jpg").exists()
 
 
 @needs_ffmpeg

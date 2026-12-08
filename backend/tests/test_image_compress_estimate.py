@@ -53,7 +53,6 @@ def test_large_group_samples_four_spread_by_size(fake_encode):
     out = run(rows)
     g = out["groups"]["jpg"]
     assert (g["sampled"], g["files"], g["estimated"]) == (4, 10, True)
-    # the first pass takes three spread rows (10, 50, 100), the second adds one more
     assert sorted(s["size_in"] for s in out["samples"]) == [10, 40, 50, 100]
 
 
@@ -107,14 +106,12 @@ def test_total_cap_and_groups_ordered_by_bytes(fake_encode):
         rows += rows_of(ext, [10 * (k + 1)] * 5, start=100 * k)
     out = run(rows)
     assert len(out["samples"]) == est.TOTAL
-    # every group gets 3 samples first; the one spare sample goes to bmp, the group with most bytes
     assert out["groups"]["bmp"]["sampled"] == 4
     assert out["groups"]["jpg"]["sampled"] == 3
     assert out["groups"]["jpg"]["files"] == 5
 
 
 def test_slow_big_group_cannot_starve_the_others(monkeypatch):
-    """The first pass gives every group MIN_USABLE samples before any group is filled up."""
     clock = Clock()
 
     def encode(path, *a):
@@ -162,9 +159,6 @@ def test_oversized_file_is_not_sampled(monkeypatch, fake_encode):
 def test_empty_rows(fake_encode):
     out = run([])
     assert out == {"samples": [], "groups": {}, "budget_exhausted": False}
-
-
-# --- route ---------------------------------------------------------------
 
 
 @pytest.fixture
@@ -223,7 +217,7 @@ def test_estimate_real_images_unmocked(tmp_path):
 
 
 def test_real_pixel_cap_skips_without_attempt(tmp_path, monkeypatch):
-    jpg, png = _real_images(tmp_path)  # 64x48 = 3072 px, 32x32 = 1024 px
+    jpg, png = _real_images(tmp_path)
     monkeypatch.setattr(est, "MAX_SAMPLE_PIXELS", 2000)
     calls = []
     real = est.encode_to_bytes
@@ -330,7 +324,7 @@ def test_route_stats_files_off_the_event_loop(client, seeded, monkeypatch):
     real_isfile = api.os.path.isfile
     real_session = api.SessionLocal
 
-    class Loop:  # the route's own session calls run on the event loop's thread
+    class Loop:
         def __init__(self):
             self.s = real_session()
 

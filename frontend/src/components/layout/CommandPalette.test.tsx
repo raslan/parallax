@@ -6,7 +6,6 @@ import { MemoryRouter, useLocation } from "react-router";
 import { qk } from "@/lib/api";
 import { CommandPalette } from "./CommandPalette";
 
-// cmdk measures and scrolls its list; jsdom implements neither.
 beforeAll(() => {
   globalThis.ResizeObserver = class {
     observe() {}
@@ -46,7 +45,6 @@ describe("CommandPalette", () => {
 
   it("lists pages from every section plus Jobs, Settings and themes", () => {
     renderPalette();
-    // Compress exists in the Videos, Images and Audio sections.
     expect(screen.getAllByText("Compress")).toHaveLength(3);
     expect(screen.getByText("Content Review")).toBeDefined();
     expect(screen.getByText("Downloads")).toBeDefined();

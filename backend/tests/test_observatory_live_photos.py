@@ -1,7 +1,3 @@
-"""Observatory Live Photos: a photo is paired with its clip (read-only), the clip is hidden from the
-listings but still served, and the pairing is cached in the catalogue. Real tiny files in tmp
-trees; only exiftool is faked (the way `test_live_photo.py` does it)."""
-
 import json
 import os
 
@@ -42,7 +38,6 @@ def obs(client, obs_db):
 
 @pytest.fixture
 def exif(monkeypatch):
-    """Fake exiftool: `ids` maps a basename to its ContentIdentifier; `calls` records runs."""
     state = {"ids": {}, "calls": []}
 
     def run(cmd):
@@ -165,7 +160,6 @@ def test_the_clip_is_hidden_from_listings_but_still_served(obs, obs_db, tmp_path
     root = _pair(tmp_path, exif)
     _write(root, "trip/other.mp4")
     _scan(obs_db, root)
-    # Before pairing nothing is hidden.
     names = [e["name"] for e in obs.get(f"{API}/folder?path=trip").json()["entries"]]
     assert "IMG_1.MOV" in names
     _post(obs, ["trip/IMG_1.jpg"])
@@ -197,16 +191,16 @@ def test_pairing_is_cached_and_a_changed_photo_recomputes(obs, obs_db, tmp_path,
     runs = len(exif.calls)
     assert runs >= 1
     assert _post(obs, ["trip/IMG_1.jpg"]).json()["clips"]["trip/IMG_1.jpg"] == "trip/IMG_1.MOV"
-    assert len(exif.calls) == runs  # nothing re-read
+    assert len(exif.calls) == runs
 
     row = obs_db.get(ObsEntry, (rid, "trip/IMG_1.jpg"))
-    row.size += 1  # the catalogue now sees a different file
+    row.size += 1
     obs_db.commit()
-    exif.ids["IMG_1.MOV"] = "ZZ"  # and the clip no longer matches
+    exif.ids["IMG_1.MOV"] = "ZZ"
     assert _post(obs, ["trip/IMG_1.jpg"]).json()["clips"]["trip/IMG_1.jpg"] is None
     assert len(exif.calls) > runs
     obs_db.expire_all()
-    assert obs_db.get(ObsEntry, (rid, "trip/IMG_1.MOV")).live_of is None  # visible again
+    assert obs_db.get(ObsEntry, (rid, "trip/IMG_1.MOV")).live_of is None
 
 
 def test_two_roots_are_isolated(obs, obs_db, tmp_path, exif):
@@ -243,8 +237,8 @@ def test_the_scan_pairs_only_folders_that_hold_a_matching_clip(obs_db, tmp_path,
     _jpeg(root, "live/IMG_1.jpg")
     _write(root, "live/IMG_1.MOV")
     _jpeg(root, "plain/a.jpg")
-    _write(root, "plain/b.mp4")  # a video, but never a clip
-    _jpeg(root, "live/solo.jpg")  # same folder, no matching stem
+    _write(root, "plain/b.mp4")
+    _jpeg(root, "live/solo.jpg")
     exif.ids.update({"IMG_1.jpg": "AA", "IMG_1.MOV": "AA"})
     rid = _scan(obs_db, root)
 
@@ -258,14 +252,13 @@ def test_the_scan_pairs_only_folders_that_hold_a_matching_clip(obs_db, tmp_path,
     rows = {e.rel_path: e for e in obs_db.query(ObsEntry)}
     assert rows["live/IMG_1.jpg"].live_clip == "live/IMG_1.MOV"
     assert rows["live/IMG_1.MOV"].live_of == "live/IMG_1.jpg"
-    # Everything else is answered without a read: checked, no clip.
     assert all(
         rows[r].live_sig is not None and rows[r].live_clip is None
         for r in ("plain/a.jpg", "live/solo.jpg")
     )
     asked.clear()
     live.refresh_root(obs_db, rid, NEVER)
-    assert asked == []  # a second pass has nothing new to ask
+    assert asked == []
 
 
 def test_a_clip_whose_photo_is_missing_is_listed_again(obs, obs_db, tmp_path, exif):
@@ -357,7 +350,6 @@ def test_a_starred_clip_is_kept_but_not_listed_while_paired(obs, obs_db, tmp_pat
     assert obs.get(f"{API}/favorites/folders").json() == []
     assert obs_db.query(ObsFavorite).filter_by(root_id=rid, rel_path="trip/IMG_1.MOV").count() == 1
 
-    # The photo changes and no longer pairs: the clip is listed again, still starred.
     obs_db.get(ObsEntry, (rid, "trip/IMG_1.jpg")).size += 1
     obs_db.commit()
     exif.ids["IMG_1.MOV"] = "ZZ"

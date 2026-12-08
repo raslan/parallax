@@ -30,8 +30,6 @@ describe("useIsDesktop", () => {
     expect(matchMedia).toHaveBeenCalledWith(DESKTOP_QUERY);
   });
 
-  // The stylesheet cannot import the constant; if the two part ways a screen gets two
-  // navigations, or none.
   it("is the query behind the md: and max-md: variants", () => {
     expect(css).toContain(`@custom-variant md { @media ${DESKTOP_QUERY} { @slot; } }`);
     expect(css).toContain(
@@ -39,7 +37,6 @@ describe("useIsDesktop", () => {
     );
   });
 
-  // A phone's file rows are stacked by the same query, and so is any list too narrow for columns.
   it("is also what stacks a file list's rows, alongside the list's own width", () => {
     expect(css).toContain(
       "@custom-variant stacked { @media not ((min-width: 768px) and ((min-height: 501px) or (pointer: fine))) { @slot; } @container filelist (width < 40rem) { @slot; } }",

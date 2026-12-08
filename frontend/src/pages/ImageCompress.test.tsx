@@ -115,7 +115,6 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-/** Clicks Compress once the Live Photo lookup for the selection has answered. */
 const clickCompress = async () => {
   const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
   await waitFor(() => expect(btn.disabled).toBe(false));
@@ -151,7 +150,6 @@ describe("ImageCompress", () => {
     expect(
       screen.getByRole("switch", { name: "Keep originals" }).getAttribute("aria-checked"),
     ).toBe("true");
-    // No dock yet, so no Compress button until something is selected.
     expect(screen.queryByRole("button", { name: /^Compress$/ })).toBeNull();
   });
 
@@ -290,13 +288,11 @@ describe("ImageCompress", () => {
     await screen.findAllByText("-50%");
     await waitFor(() => expect(screen.queryByTestId("estimate-spinner")).toBeNull());
     const listCalls = vi.mocked(imageApi.listImages).mock.calls.length;
-    // A changed size (same ids) defeats structural sharing, so the files list is a new array.
     mockImages([img(1, "a.jpg", ".jpg", 3 * MB + 1), img(2, "b.png", ".png", 6 * MB)]);
     await qc.invalidateQueries({ queryKey: qk.images() });
     expect(vi.mocked(imageApi.listImages).mock.calls.length).toBeGreaterThan(listCalls);
-    await new Promise((r) => setTimeout(r, 100)); // let the new files list render, inside the debounce
+    await new Promise((r) => setTimeout(r, 100));
     expect(screen.queryByTestId("estimate-spinner")).toBeNull();
-    // Hold past the debounce: the same key means no new request and still no spinner.
     const estimateCalls = vi.mocked(imageCompressApi.estimate).mock.calls.length;
     await new Promise((r) => setTimeout(r, 500));
     expect(screen.queryByTestId("estimate-spinner")).toBeNull();
@@ -312,7 +308,7 @@ describe("ImageCompress", () => {
     renderPage();
     fireEvent.click(await screen.findByText("a.jpg"));
     await waitFor(() => expect(pendingByLength.has(1)).toBe(true));
-    fireEvent.click(screen.getByText("b.png")); // selection becomes [1, 2] while [1] is in flight
+    fireEvent.click(screen.getByText("b.png"));
     await waitFor(() =>
       expect(imageCompressApi.estimate).toHaveBeenLastCalledWith(
         expect.objectContaining({ file_ids: [1, 2] }),
@@ -329,7 +325,6 @@ describe("ImageCompress", () => {
     expect(screen.queryByText(/→/)).toBeNull();
   });
 
-  // The line is the one the figures will take, so a phone says what it is waiting for.
   it("leads the lone spinner as it leads the figures, until they arrive", async () => {
     vi.mocked(imageCompressApi.estimate).mockImplementation((() => new Promise(() => {})) as never);
     renderPage();
@@ -396,7 +391,6 @@ describe("ImageCompress", () => {
   });
 
   describe("Live Photos", () => {
-    // The desktop bar holds the prompt itself.
     const phoneMedia = window.matchMedia;
     beforeEach(() => {
       vi.stubGlobal("matchMedia", () => ({
@@ -498,7 +492,6 @@ describe("ImageCompress", () => {
     });
 
     it("enables Compress only once every chunk of the lookup has settled", async () => {
-      // Ids 1 and 520 fall in different id ranges of 500, so two lookups run.
       mockImages([img(1, "p1.jpg", ".jpg", 1000), img(520, "p520.jpg", ".jpg", 1000)]);
       let release!: () => void;
       vi.mocked(imageApi.liveClips).mockImplementation(((ids: number[]) =>
@@ -513,7 +506,7 @@ describe("ImageCompress", () => {
       const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
       await waitFor(() => expect(imageApi.liveClips).toHaveBeenCalledTimes(2));
       await new Promise((r) => setTimeout(r, 20));
-      expect(btn.disabled).toBe(true); // one chunk answered, one still loading
+      expect(btn.disabled).toBe(true);
       release();
       await waitFor(() => expect(btn.disabled).toBe(false));
     });
@@ -526,7 +519,6 @@ describe("ImageCompress", () => {
       fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
       vi.mocked(imageApi.liveClips).mockRejectedValue(new Error("boom"));
       fireEvent.click(screen.getByText("b.png"));
-      // Really settled-and-failed, not still pending.
       await waitFor(() =>
         expect(qc.getQueryState(qk.imageLiveClips([1, 2]))?.status).toBe("error"),
       );

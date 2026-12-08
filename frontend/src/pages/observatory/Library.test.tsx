@@ -29,7 +29,6 @@ beforeAll(() => {
       disconnect() {}
     },
   );
-  // jsdom has no layout: give every element a 1000 x 600 box.
   for (const prop of ["clientWidth", "offsetWidth"]) {
     Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 1000 });
   }
@@ -79,7 +78,6 @@ function renderAt(url: string) {
   );
 }
 
-/** The library has been read: its grid is up. */
 const loaded = () => screen.findAllByRole("button", { name: /^Open folder / });
 
 describe("Library landing", () => {
@@ -108,7 +106,6 @@ describe("Library landing", () => {
     renderAt("/observatory?root=1");
     await loaded();
     fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
-    // This page's favorites never group by folder, so no layout switch.
     expect((await viewOptionsOffered()).switches).toEqual(["Show", "Tile size"]);
     await filterByName("torii");
     expect(await screen.findByText("Nothing matches")).toBeTruthy();

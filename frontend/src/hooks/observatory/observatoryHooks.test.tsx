@@ -110,7 +110,6 @@ describe("observatory hooks", () => {
     expect(qk.observatory.allFiles("video", "added", "desc", 2)).not.toEqual(
       qk.observatory.allFiles("video", "added", "desc", 1),
     );
-    // Only the asked kind, never audio, each with the folder it sits in.
     expect(result.current.data!.every((e) => e.kind === "video")).toBe(true);
     expect(result.current.data!.map((e) => e.folder)).toContain("Recipes");
     expect(result.current.data!.some((e) => e.folderName === "Kitchen")).toBe(true);

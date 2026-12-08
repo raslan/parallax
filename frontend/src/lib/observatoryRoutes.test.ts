@@ -4,7 +4,6 @@ import { folderHref, observatoryHref } from "./observatoryRoutes";
 describe("folderHref", () => {
   it("always carries the library id, even for the top folder", () => {
     expect(folderHref("", 3)).toBe("/observatory/folders?root=3");
-    // Audio's top is explicit (`path=`): without it the page would open in the audio start.
     expect(folderHref("", 3, true)).toBe("/observatory/audio?root=3&path=");
   });
 

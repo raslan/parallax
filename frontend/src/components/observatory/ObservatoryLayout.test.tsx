@@ -18,8 +18,6 @@ import { ObservatoryLayout } from "./ObservatoryLayout";
 
 mockObservatoryApi();
 
-// The dock's Radix volume slider measures its thumb; jsdom has no ResizeObserver.
-/** Observers the shell created, so a test can report a size for what they watch. */
 const observers: { cb: ResizeObserverCallback; el: Element }[] = [];
 
 beforeAll(() => {
@@ -40,7 +38,6 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-/** Make every watcher of the dock slot report `height`. */
 function reportDockHeight(height: number) {
   act(() => {
     for (const { cb, el } of observers) {
@@ -91,7 +88,6 @@ const rain: ObsEntry = {
   favorite: false,
 };
 
-/** The library page stand-in: a button that starts a queue. */
 function Starter() {
   const p = useAudioPlayer();
   return (
@@ -154,7 +150,6 @@ describe("ObservatoryLayout audio dock", () => {
   it("opens the full-screen player outside the fixed dock slot, so the tab bar cannot cover it", () => {
     const { container } = withPlayback(false);
     fireEvent.click(screen.getByRole("button", { name: "Open full-screen player" }));
-    // A fixed box is a stacking layer: anything inside it stays under the bar above that layer.
     const slot = container.querySelector('[data-slot="observatory-dock"]');
     expect(slot?.contains(screen.getByRole("dialog"))).toBe(false);
   });
@@ -194,7 +189,6 @@ describe("ObservatoryLayout audio dock", () => {
     const slot = container.querySelector<HTMLElement>('[data-slot="observatory-dock"]');
     const bar = screen.getByRole("navigation", { name: "Observatory sections" });
     expect(slot?.className).toContain("fixed");
-    // The bar is the bar height plus the inset, and the dock sits exactly on top of it: no gap.
     expect(bar.className).toContain("h-[calc(var(--ob-bar-h)+env(safe-area-inset-bottom))]");
     expect(slot?.style.bottom).toBe("calc(var(--ob-bar-h) + env(safe-area-inset-bottom))");
     expect(container.querySelector("main")?.style.paddingBottom).toBe(

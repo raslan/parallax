@@ -167,7 +167,7 @@ describe("matchRowsFromResults", () => {
     const [r] = matchRowsFromResults(s, files, false);
     expect(r?.status).toBe("checking");
     expect(r?.lengthResult).toBeUndefined();
-    expect(r?.candidate).toBeDefined(); // it has been searched: it only awaits the check
+    expect(r?.candidate).toBeDefined();
   });
 
   it("is ready with no length when the search was started without the check", () => {
@@ -315,7 +315,7 @@ describe("buildSearchRequest", () => {
       choices: [choice([withSub(1, "en"), file(2)])],
     });
     expect(req.rows.map((r) => [r.video_path.slice(-7), r.language])).toEqual([
-      ["E01.mkv", "ar"], // English is real already
+      ["E01.mkv", "ar"],
       ["E02.mkv", "en"],
       ["E02.mkv", "ar"],
     ]);

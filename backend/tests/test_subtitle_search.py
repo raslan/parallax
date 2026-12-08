@@ -1,5 +1,3 @@
-"""The subtitle search job: search every row, check lengths, retry a dead network once."""
-
 import json
 import threading
 import time
@@ -67,8 +65,6 @@ def make_settings(names, *, languages=("en",), check_lengths=True, save=None, ce
 
 @pytest.fixture
 def env(fs_db, monkeypatch):
-    """A search job row plus fakes for the sources, the probe, the check and the clock."""
-
     class Env:
         pass
 
@@ -76,7 +72,7 @@ def env(fs_db, monkeypatch):
     e.db = fs_db
     e.events = []
     e.sleeps = []
-    e.search_outcomes = {}  # (basename) -> outcome or list of outcomes (one per call)
+    e.search_outcomes = {}
     e.search_calls = []
     e.check_outcomes = {}
     e.duration = 3000.0
@@ -180,14 +176,14 @@ def test_searches_then_checks_in_order(env):
     jid = env.new_job(make_settings(["a.mkv", "b.mkv", "c.mkv"]))
     ss.run_subtitle_search_job(jid)
     kinds = [k for k, _ in env.events if k in ("search", "check")]
-    assert kinds == ["search"] * 3 + ["check"] * 3  # every search before any check
+    assert kinds == ["search"] * 3 + ["check"] * 3
     st = env.load(jid)
     assert st["status"] == JobStatus.COMPLETED
     assert {r["state"] for r in rows_of(st).values()} == {"checked"}
     assert all(r["length"]["verdict"] == "ok" for r in rows_of(st).values())
     assert st["current_file"] == "3 of 3 found"
     assert st["progress"] == 100.0
-    assert st["total"] == 3 and st["processed"] == 3  # the check phase's own count
+    assert st["total"] == 3 and st["processed"] == 3
 
 
 def test_progress_counts_follow_the_phase(env, monkeypatch):
@@ -204,7 +200,7 @@ def test_progress_counts_follow_the_phase(env, monkeypatch):
     mid = seen["check"]
     assert mid["total"] == 2 and mid["processed"] == 0
     assert mid["current_file"] == "Checking length of a.mkv"
-    assert 49 <= mid["progress"] <= 50  # the search half is done
+    assert 49 <= mid["progress"] <= 50
 
 
 def test_the_search_phase_names_the_video_being_searched(env, monkeypatch):
@@ -250,14 +246,12 @@ def test_all_network_errors_retry_once_after_five_seconds(env):
     jid = env.new_job(make_settings(["a.mkv"], check_lengths=False))
     ss.run_subtitle_search_job(jid)
     assert sum(env.sleeps) == 5.0
-    assert env.search_calls == [("a.mkv", False), ("a.mkv", True)]  # the retry is forced
+    assert env.search_calls == [("a.mkv", False), ("a.mkv", True)]
     row = rows_of(env.load(jid))[row_key("a.mkv")]
     assert row["state"] == "searched" and len(row["candidates"]) == 1
 
 
 def test_a_source_that_does_not_apply_does_not_block_the_network_retry(env):
-    # A mixed folder searched with subf2m and YTS: each TV row carries YTS's "Films only" note,
-    # which is no failure, so a dead subf2m connection is still retried.
     dead = {
         "candidates": [],
         "errors": [
@@ -279,7 +273,7 @@ def test_second_network_failure_fails_only_that_row(env):
     st = env.load(jid)
     a, b = rows_of(st)[row_key("a.mkv")], rows_of(st)[row_key("b.mkv")]
     assert a["state"] == "failed"
-    assert a["errors"][0]["message"] == "no route"  # the first message
+    assert a["errors"][0]["message"] == "no route"
     assert b["state"] == "searched"
     assert st["status"] == JobStatus.COMPLETED
 
@@ -346,7 +340,7 @@ def test_all_rows_failed_fails_the_job(env):
     st = env.load(jid)
     assert st["status"] == JobStatus.FAILED
     assert st["error"] == "The source is down"
-    assert {r["state"] for r in rows_of(st).values()} == {"failed"}  # partial results kept
+    assert {r["state"] for r in rows_of(st).values()} == {"failed"}
 
 
 def test_one_failed_row_completes_the_job(env):
@@ -391,8 +385,6 @@ def test_hung_video_probe_fails_that_row_and_continues(env, monkeypatch):
 
 
 def test_a_dead_folder_stops_costing_a_deadline_per_video(env, monkeypatch):
-    # One hung video costs only itself (above); two in a row from one folder look like a dead
-    # mount, so the rest of that folder is failed at once instead of waiting 120 s each.
     release = threading.Event()
     monkeypatch.setattr(ss, "ROW_DEADLINE_SECONDS", 0.2)
     probed = []
@@ -425,9 +417,9 @@ def test_cancel_ends_a_hung_search_at_once_without_marking_the_row(env, monkeypa
     finally:
         release.set()
     st = env.load(jid)
-    assert time.monotonic() - t0 < 3  # not the 120 s deadline
+    assert time.monotonic() - t0 < 3
     assert st["status"] == JobStatus.CANCELLED
-    assert rows_of(st)[row_key("a.mkv")]["state"] == "pending"  # not shown as failed
+    assert rows_of(st)[row_key("a.mkv")]["state"] == "pending"
 
 
 def test_hung_search_fails_that_row_after_the_deadline(env, monkeypatch):
@@ -457,14 +449,12 @@ def test_cancel_during_retry_sleep_is_immediate(env, monkeypatch):
     monkeypatch.setattr(ss, "_sleep", cancelling_sleep)
     ss.run_subtitle_search_job(jid)
     st = env.load(jid)
-    assert sleeps == [1.0]  # stopped after the first second of the five
+    assert sleeps == [1.0]
     assert st["status"] == JobStatus.CANCELLED
-    assert len(env.search_calls) == 1  # no retry, no second row
+    assert len(env.search_calls) == 1
 
 
 def test_a_cancel_that_lands_while_the_job_starts_is_not_overwritten(env, monkeypatch):
-    # The worker read PENDING, then the user's cancel committed CANCELLED, then the worker
-    # committed RUNNING over it and the search ran (and could auto-save). The start is atomic now.
     jid = env.new_job(make_settings(["a.mkv"]))
     real_now = ss._now
 
@@ -503,7 +493,7 @@ def test_cancel_keeps_partial_results_and_says_n_of_m(env):
     assert st["status"] == JobStatus.CANCELLED
     assert st["current_file"] == "2 of 3 done before cancel"
     states = [r["state"] for r in rows_of(st).values()]
-    assert states == ["searched", "searched", "pending"]  # nothing was checked either
+    assert states == ["searched", "searched", "pending"]
     assert not [k for k, _ in env.events if k == "check"]
 
 
@@ -547,10 +537,7 @@ def test_start_and_summary_lines_and_the_settings_size_are_logged(env):
     assert any(m.startswith("Searched 600, 600 found") for m in lines)
     size_lines = [m for m in lines if m.startswith("Stored results:")]
     assert len(size_lines) == 1
-    print("settings size for 600 rows:", size_lines[0])  # the one-off measurement (Task 11)
-
-
-# ---------------------------------------------------------------- automatic save
+    print("settings size for 600 rows:", size_lines[0])
 
 
 def checked_row(**extra):
@@ -704,7 +691,7 @@ def test_save_progress_has_three_phases(env, saves, monkeypatch):
     mid = seen["mid"]
     assert mid["current_file"] == "Saving a.mkv"
     assert mid["total"] == 2 and mid["processed"] == 0
-    assert 69 <= mid["progress"] <= 70  # 40 for the search and 30 for the checks are done
+    assert 69 <= mid["progress"] <= 70
 
 
 def test_a_failed_save_is_outcome_failed_with_the_error(env, saves):
@@ -751,7 +738,7 @@ def test_cancel_mid_save_stops_after_the_current_item(env, saves):
     jid = env.new_job(make_settings(["a.mkv", "b.mkv", "c.mkv"], save=save_options()))
     ss.run_subtitle_search_job(jid)
     st = env.load(jid)
-    assert len(saves) == 1  # nothing more is saved after a cancel
+    assert len(saves) == 1
     assert st["status"] == JobStatus.CANCELLED
     assert st["current_file"] == "1 of 3 done before cancel"
     assert [r["outcome"] for r in rows_of(st).values()] == ["saved", None, None]
@@ -773,7 +760,6 @@ def test_without_an_engine_the_settings_default_is_used(env, saves):
 
 
 def test_save_requires_checked_lengths(env, saves):
-    """Saving forces the length check on, even for a request that says otherwise."""
     jid = env.new_job(make_settings(["a.mkv"], check_lengths=False, save=save_options()))
     ss.run_subtitle_search_job(jid)
     assert [k for k, _ in env.events if k == "check"] == ["check"]

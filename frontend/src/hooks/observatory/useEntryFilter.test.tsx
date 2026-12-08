@@ -43,7 +43,6 @@ describe("useEntryFilter", () => {
       const id = result.current.builder.addClause("size");
       expect(id).not.toBeNull();
     });
-    // Both names match, so the size condition alone decides: it keeps one of the two.
     const big = rec("rain big.flac", 900 * 1024 * 1024);
     const small = rec("rain small.flac", 1024);
     const results = [result.current.matches(big), result.current.matches(small)];
@@ -78,7 +77,6 @@ describe("useEntryFilter", () => {
       true,
     );
     expect(result.current.folderMatches(folder("Field recordings"))).toBe(false);
-    // The Filters conditions are about files and never hide a folder.
     act(() => result.current.setQuickText(""));
     act(() => {
       result.current.builder.addClause("size");

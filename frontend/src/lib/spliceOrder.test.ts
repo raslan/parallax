@@ -11,7 +11,7 @@ describe("sortOrder", () => {
   it("sorts by name / duration / date and reverses", () => {
     expect(sortOrder([1, 2, 3], m, "name", false)).toEqual([2, 1, 3]);
     expect(sortOrder([1, 2, 3], m, "duration", false)).toEqual([2, 3, 1]);
-    expect(sortOrder([1, 2, 3], m, "date", false)).toEqual([3, 1, 2]); // null date first
+    expect(sortOrder([1, 2, 3], m, "date", false)).toEqual([3, 1, 2]);
     expect(sortOrder([1, 2, 3], m, "name", true)).toEqual([3, 1, 2]);
   });
 });

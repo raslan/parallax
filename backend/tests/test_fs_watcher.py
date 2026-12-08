@@ -1,7 +1,3 @@
-"""fs_watcher watch bookkeeping — video, image and audio library IDs all start
-at 1, so the watch registry must namespace by (kind, library_id) or the second
-library scheduled silently overwrites/short-circuits the first."""
-
 from app.services import fs_watcher
 
 
@@ -55,12 +51,6 @@ def test_watch_is_idempotent_per_key(monkeypatch):
     assert len(obs.scheduled) == 1
 
 
-# --- dispatch event filtering ------------------------------------------------
-# watchdog 4.x emits FileOpenedEvent/FileClosedEvent on Linux for any open,
-# reads included. Recording those as changes made _fire loop forever (it opens
-# every file to probe it, re-emitting an open event).
-
-
 def _evt(name, src="/media/vid/a.mp4", dest=None):
     ns = {"is_directory": False, "src_path": src}
     if dest is not None:
@@ -88,7 +78,7 @@ def test_open_close_events_are_ignored(monkeypatch):
         _evt("FileClosedEvent"),
         _evt("FileClosedNoWriteEvent"),
     )
-    assert state is None  # nothing recorded, no timer scheduled
+    assert state is None
 
 
 def test_created_and_modified_are_recorded(monkeypatch):

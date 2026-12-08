@@ -55,7 +55,6 @@ def test_build_cmd_nvenc_pins_device(monkeypatch):
 
     assert cmd[cmd.index("-hwaccel_device") + 1] == "1"
     assert cmd[cmd.index("-gpu") + 1] == "1"
-    # -hwaccel_device must precede -i to affect decode
     assert cmd.index("-hwaccel_device") < cmd.index("-i")
 
 
@@ -122,8 +121,6 @@ def test_build_cmd_qsv_initialises_the_device_and_uploads_frames(monkeypatch):
 
     cmd = _build_compress_cmd("/in.mp4", "/out.mp4", "hevc", 35, "medium", gpu=_intel_qsv())
 
-    # QSV takes the render node through a VAAPI device it derives from: the path after `qsv=qs:`
-    # would be ignored (ffmpeg picks the first Intel device whatever it says).
     i = cmd.index("-init_hw_device")
     assert cmd[i : i + 4] == [
         "-init_hw_device",
@@ -234,7 +231,7 @@ def test_run_compress_job_retries_on_hwaccel_failure_then_succeeds(engine, tmp_p
     assert job.processed_files == 1
     db.close()
     assert len(calls) == 2
-    assert calls[0] != calls[1]  # retried on the other device
+    assert calls[0] != calls[1]
 
 
 def test_compress_one_returns_the_four_part_result_when_cancelled_before_it_starts():
@@ -253,9 +250,6 @@ def test_compress_one_returns_the_four_part_result_when_cancelled_before_it_star
 
 
 def test_cancel_with_a_gpu_does_not_leak_its_slot_or_hang_the_job(engine, tmp_path, monkeypatch):
-    # A file that starts after the cancel lands used to return a 3-part result, which blew up
-    # `do_one` with the GPU slot still held; the next file then waited for that slot forever
-    # and the job stayed RUNNING.
     import threading
 
     import app.services.compressor as c
@@ -296,9 +290,6 @@ def test_cancel_with_a_gpu_does_not_leak_its_slot_or_hang_the_job(engine, tmp_pa
 
 
 def test_run_compress_job_scales_total_workers_by_gpu_count(engine, tmp_path, monkeypatch):
-    # max_concurrent_transcodes now means "per GPU" — with capacity 2 and 2
-    # GPUs, up to 4 files must run truly simultaneously (not capped at 2,
-    # the old "total across all GPUs" meaning).
     import threading
 
     import app.services.compressor as c
@@ -334,7 +325,7 @@ def test_run_compress_job_scales_total_workers_by_gpu_count(engine, tmp_path, mo
         audio=None,
         encoder=None,
     ):
-        barrier.wait()  # only returns once all 4 workers are running at once
+        barrier.wait()
         return True, None, path, False
 
     monkeypatch.setattr(c, "_compress_one", fake_compress_one)
@@ -385,11 +376,7 @@ def test_run_compress_job_zero_gpus_behaves_like_before(engine, tmp_path, monkey
     assert calls == [None]
 
 
-# --- what the output keeps --------------------------------------------------
-
-
 def _streams(*specs):
-    """(index, codec_type, codec_name[, "cover"]) tuples as `_probe_streams` returns them."""
     return [
         {"index": s[0], "codec_type": s[1], "codec_name": s[2], "cover": s[3:] == ("cover",)}
         for s in specs
@@ -403,11 +390,10 @@ def test_build_cmd_maps_everything_and_re_encodes_only_the_picture(monkeypatch):
 
     cmd = _build_compress_cmd("/in.mkv", "/out.mkv", "hevc", 28, "medium")
 
-    assert cmd[cmd.index("-map") + 1] == "0"  # no explicit plan: every stream
+    assert cmd[cmd.index("-map") + 1] == "0"
     assert cmd[cmd.index("-map_metadata") + 1] == "0"
     assert cmd[cmd.index("-map_chapters") + 1] == "0"
     assert cmd[cmd.index("-c") + 1] == "copy"
-    # the encoder is set for the picture's output stream only, so a cover is copied, not encoded
     assert cmd[cmd.index("-c:v:0") + 1] == "libx265"
     assert "-c:v" not in cmd
 
@@ -440,7 +426,7 @@ def test_plan_for_matroska_keeps_every_kind_of_stream_and_a_cover_copied():
     )
 
     assert plan.map_args == [a for i in range(5) for a in ("-map", f"0:{i}")]
-    assert plan.video_ordinals == [0]  # the cover is output video stream 1: copied
+    assert plan.video_ordinals == [0]
     assert plan.stream_args == [] and plan.notes == []
 
 
@@ -485,7 +471,6 @@ def test_plan_for_mp4_converts_text_subs_and_names_what_it_drops():
     )
 
     assert plan.map_args == ["-map", "0:0", "-map", "0:1", "-map", "0:2", "-map", "0:5"]
-    # the cover is output video stream 1 and is flagged so MP4 will hold it
     assert plan.stream_args == ["-disposition:v:1", "attached_pic", "-c:s", "mov_text"]
     assert plan.video_ordinals == [0]
     assert len(plan.notes) == 3
@@ -503,7 +488,6 @@ def test_plan_for_mp4_keeps_telemetry_but_not_the_chapter_track_the_muxer_rewrit
 
     assert plan.map_args == ["-map", "0:0", "-map", "0:1"]
     assert plan.notes == []
-    # Matroska cannot hold the telemetry track, and says so; the chapter track is never copied
     assert c_plan(".mkv", streams).notes == [
         "data stream 1 (gpmd) left out: it cannot be written to .mkv"
     ]
@@ -534,9 +518,6 @@ def c_plan(ext, streams, audio=None, force_audio=False):
     return _plan_streams(ext, streams, audio, force_audio)
 
 
-# --- end to end with the real ffmpeg ----------------------------------------
-
-
 def _ffprobe(path):
     import json
     import subprocess
@@ -559,7 +540,7 @@ def _dual_audio_mkv(tmp_path):
     srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n")
     font = tmp_path / "f.ttf"
     font.write_bytes(b"font")
-    cover = tmp_path / "cover.jpg"  # Matroska lists a cover.* attachment as an mjpeg video stream
+    cover = tmp_path / "cover.jpg"
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=64x64", "-frames:v", "1"]
         + [str(cover)],
@@ -625,10 +606,10 @@ def test_compress_keeps_every_track_flag_font_and_chapter_of_a_dual_audio_mkv(
     kinds = [(s["codec_type"], s.get("codec_name")) for s in probed["streams"]]
     assert kinds == [
         ("video", "hevc"),
-        ("audio", "ac3"),  # audio untouched by a video-only change
+        ("audio", "ac3"),
         ("audio", "aac"),
         ("subtitle", "subrip"),
-        ("video", "mjpeg"),  # the cover picture: copied, not turned into HEVC video
+        ("video", "mjpeg"),
         ("attachment", "ttf"),
     ]
     langs = [
@@ -661,9 +642,6 @@ def test_compress_to_mp4_converts_text_subs_and_leaves_out_what_mp4_cannot_hold(
     assert all(k[0] != "attachment" for k in kinds)
 
 
-# --- audio options ----------------------------------------------------------
-
-
 def _audio(index, codec, channels=2, kbps=None):
     return {
         "index": index,
@@ -683,7 +661,6 @@ def _aplan(streams, **opts):
 def test_audio_auto_copies_what_the_browser_plays_and_converts_the_rest_per_track():
     plan = _aplan([_audio(1, "aac", 2, 128), _audio(2, "ac3", 6, 640), _audio(3, "mp3", 2, 192)])
 
-    # only the second track (output audio stream 1) is converted; surround gets double the rate
     assert _no_stats(plan.stream_args) == ["-c:a:1", "aac", "-b:a:1", "384k"]
     assert plan.info == ["audio stream 2 (ac3, 6 ch) re-encoded to AAC 384k"]
 
@@ -701,8 +678,6 @@ def test_audio_reencode_converts_every_track_but_never_up_converts():
         quality="high",
     )
 
-    # ac3 192k -> AAC at the source rate (target 256k would be an up-conversion);
-    # AAC 96k is under the target, so it is left alone; AAC 160k likewise
     assert _no_stats(plan.stream_args) == ["-c:a:0", "aac", "-b:a:0", "192k"]
 
 
@@ -731,7 +706,7 @@ def test_a_container_change_converts_every_track_whatever_the_mode():
         "aac",
         "-b:a:0",
         "128k",
-    ]  # capped at the source rate
+    ]
 
 
 def test_unreadable_streams_only_convert_audio_on_an_explicit_reencode():
@@ -752,7 +727,6 @@ def test_build_cmd_converts_all_audio_by_default_only_when_given_a_rate(monkeypa
 
 
 def _mixed_audio_mkv(tmp_path):
-    """An AAC stereo track (English, default) next to an AC3 5.1 one (Japanese), plus a subtitle."""
     import subprocess
 
     srt = tmp_path / "a.srt"
@@ -804,8 +778,8 @@ def test_auto_converts_only_the_ac3_track_and_keeps_both_languages_and_the_defau
     _run_cmd(c, src, dst, audio=AudioOptions())
 
     first, second = _audio_info(dst)
-    assert (first["codec_name"], first["channels"]) == ("aac", 2)  # copied
-    assert (second["codec_name"], second["channels"]) == ("aac", 6)  # AC3 5.1 -> AAC 5.1
+    assert (first["codec_name"], first["channels"]) == ("aac", 2)
+    assert (second["codec_name"], second["channels"]) == ("aac", 6)
     assert (first["tags"]["language"], second["tags"]["language"]) == ("eng", "jpn")
     assert second["tags"]["title"] == "Surround"
     assert (first["disposition"]["default"], second["disposition"]["default"]) == (1, 0)
@@ -824,9 +798,6 @@ def test_reencode_stereo_folds_the_surround_track_and_keeps_the_stereo_one(tmp_p
     first, second = _audio_info(dst)
     assert first["channels"] == 2 and second["channels"] == 2
     assert second["tags"]["language"] == "jpn"
-
-
-# --- the audio options API --------------------------------------------------
 
 
 def test_audio_options_lists_modes_qualities_and_the_codecs_auto_leaves_alone(client):
@@ -848,7 +819,6 @@ def test_start_rejects_an_unknown_audio_mode_or_quality(client):
 
 
 def _no_stats(args):
-    """`args` without the `-metadata:s:X:N TAG=` pairs that clear a re-encoded stream's stats."""
     out, skip = [], False
     for a in args:
         if skip:
@@ -864,7 +834,7 @@ def test_a_converted_track_and_the_encoded_picture_drop_their_old_statistics_tag
     plan = _aplan([_audio(1, "ac3", 6, 640), _audio(2, "aac", 2, 128)])
 
     cleared = [a for a in plan.stream_args if a.startswith("-metadata:s:")]
-    assert set(cleared) == {"-metadata:s:a:0"}  # only the converted track, not the copied AAC one
+    assert set(cleared) == {"-metadata:s:a:0"}
     assert "BPS=" in plan.stream_args and "NUMBER_OF_BYTES=" in plan.stream_args
 
     cmd = _build_compress_cmd("/i.mkv", "/o.mkv", "hevc", 28, "fast", video_ordinals=[0])
@@ -883,7 +853,6 @@ def test_the_old_bitrate_tag_does_not_survive_a_conversion_but_a_copied_track_ke
     monkeypatch.setattr(c, "_resolve_encoder", software_encoder)
     base = _mixed_audio_mkv(tmp_path)
     src = str(tmp_path / "tagged.mkv")
-    # what mkvmerge leaves on every track: a size statistic that goes stale once re-encoded
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-i", base, "-map", "0", "-c", "copy",
          "-metadata:s:a:0", "BPS=128000", "-metadata:s:a:1", "BPS=640000", src],
@@ -899,8 +868,8 @@ def test_the_old_bitrate_tag_does_not_survive_a_conversion_but_a_copied_track_ke
         capture_output=True, text=True, check=True,
     ).stdout  # fmt: skip
     tags = [s.get("tags", {}) for s in json.loads(out)["streams"]]
-    assert tags[0].get("BPS") == "128000"  # copied: still true
-    assert "BPS" not in tags[1]  # converted from 640k AC3: the old figure is gone
+    assert tags[0].get("BPS") == "128000"
+    assert "BPS" not in tags[1]
 
 
 class _Completed:
@@ -911,12 +880,6 @@ class _Completed:
 
 
 class _FailingPopen:
-    """An ffmpeg run that exits 1 with whatever stderr `_read_and_remove` is stubbed to give.
-
-    `stdout` is an attribute, not a method, as on a real Popen: the runner reads
-    `proc.stdout.readline`.
-    """
-
     returncode = 1
 
     def __init__(self, *a, **k):
@@ -933,7 +896,6 @@ class _FailingPopen:
 
 
 def _stub_failing_run(monkeypatch, stderr: str):
-    """The duration probe answers empty; the encode run fails with `stderr`."""
     monkeypatch.setattr(c, "_probe_streams", lambda p: None)
     monkeypatch.setattr(c.subprocess, "run", lambda *a, **k: _Completed())
     monkeypatch.setattr(c.subprocess, "Popen", _FailingPopen)
@@ -966,8 +928,6 @@ def test_build_cmd_uses_the_passed_encoder():
 
 
 def test_a_popen_failure_on_the_hardware_path_is_marked(monkeypatch, tmp_path):
-    """The encoder run never starts (driver/device error) — still a GPU encode failure."""
-
     class _ExplodingPopen:
         def __init__(self, *a, **k):
             raise OSError("cannot open /dev/nvidia0")
@@ -1027,12 +987,8 @@ def test_a_file_that_raises_fails_alone_and_the_job_still_finishes(engine, tmp_p
 def test_native_quality_never_reaches_zero_which_means_unset():
     from app.services.compressor import _encoder_args
 
-    # QSV treats global_quality 0 as "rate control off" and VAAPI treats qp 0 as "unset"
     assert _encoder_args("hevc_qsv", "hevc", 0, "medium", None)[3] == "1"
     assert _encoder_args("hevc_vaapi", "hevc", 0, "medium", None)[5] == "1"
-
-
-# ---- 10-bit sources on QSV and VAAPI keep their bit depth ----
 
 
 def test_probe_streams_marks_a_ten_bit_picture(monkeypatch):
@@ -1087,16 +1043,12 @@ def test_build_cmd_stays_eight_bit_for_a_h264_target_or_an_eight_bit_source(monk
     import app.services.compressor as c
 
     monkeypatch.setattr(c, "_get_encoders", lambda: {"h264": "h264_qsv", "hevc": "hevc_qsv"})
-    # hardware H.264 encoders have no 10-bit profile
     cmd = _build_compress_cmd(
         "/in.mkv", "/out.mkv", "h264", 23, "medium", gpu=_intel_qsv(), ten_bit=True
     )
     assert "p010" not in cmd[cmd.index("-filter:v:0") + 1]
     cmd = _build_compress_cmd("/in.mkv", "/out.mkv", "hevc", 35, "medium", gpu=_intel_qsv())
     assert "nv12" in cmd[cmd.index("-filter:v:0") + 1]
-
-
-# --- odd-sized sources -------------------------------------------------------
 
 
 def _clip(path, size, pix_fmt="yuv420p"):
@@ -1129,8 +1081,8 @@ def _picture(path):
         ("722x405", "yuv420p", "722,404,yuv420p"),
         ("721x404", "yuv420p", "720,404,yuv420p"),
         ("721x405", "yuv420p10le", "720,404,yuv420p10le"),
-        ("722x405", "yuv422p", "722,405,yuv422p"),  # 4:2:2 holds an odd height
-        ("721x405", "yuv444p", "721,405,yuv444p"),  # 4:4:4 holds both: nothing to drop
+        ("722x405", "yuv422p", "722,405,yuv422p"),
+        ("721x405", "yuv444p", "721,405,yuv444p"),
     ],
 )
 def test_compress_handles_an_odd_sized_source(tmp_path, codec, encoder, size, pix_fmt, expected):
@@ -1175,12 +1127,11 @@ def test_build_cmd_crops_an_odd_source_before_a_hevc_hardware_encoder(encoder, g
     )
 
     assert cmd[cmd.index("-filter:v:0") + 1] == expected
-    assert "-hwaccel_output_format" not in cmd  # the crop reads frames in system memory
+    assert "-hwaccel_output_format" not in cmd
 
 
 @pytest.mark.parametrize("encoder", ["h264_nvenc", "hevc_nvenc"])
 def test_build_cmd_decodes_an_odd_source_on_the_cpu_for_nvenc(encoder):
-    # NVDEC hands out odd sizes rounded up to even, with a row or column that is not picture
     cmd = _build_compress_cmd(
         "/in.mkv",
         "/out.mkv",
@@ -1225,7 +1176,6 @@ def test_build_cmd_needs_no_crop_when_it_already_scales():
     [(None, "format=yuv420p"), ("scale=-2:480", "scale=-2:480,format=yuv420p")],
 )
 def test_build_cmd_converts_a_ten_bit_source_to_8_bit_for_h264_nvenc(vf, expected):
-    # NVENC has no 10-bit H.264 and fails on such frames.
     cmd = _build_compress_cmd(
         "/in.mkv", "/out.mkv", "h264", 23, "medium", encoder="h264_nvenc", vf=vf, ten_bit=True
     )

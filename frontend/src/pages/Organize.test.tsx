@@ -46,7 +46,6 @@ vi.mock("@/components/VirtualizedGrid", () => ({
     </div>
   ),
 }));
-// The real picker is a DirPicker dialog; the tests only need "a folder was chosen".
 vi.mock("@/components/organize/OrganizeFolderPicker", () => ({
   OrganizeFolderPicker: ({ open, onSelect }: { open: boolean; onSelect: (p: string) => void }) =>
     open ? (
@@ -56,14 +55,12 @@ vi.mock("@/components/organize/OrganizeFolderPicker", () => ({
     ) : null,
 }));
 
-// Radix Slider (the card-size control) reads ResizeObserver, absent from jsdom.
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
   disconnect() {}
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
-// NameGroupChips' module worker never answers here; the chips are not under test.
 class WorkerStub {
   onmessage = null;
   postMessage() {}
@@ -72,7 +69,6 @@ class WorkerStub {
   removeEventListener() {}
 }
 vi.stubGlobal("Worker", WorkerStub);
-// jsdom has no element scrolling; the page scrolls its scroller to the top on navigation.
 const scrollTo = vi.fn();
 Element.prototype.scrollTo = scrollTo as unknown as Element["scrollTo"];
 
@@ -85,7 +81,6 @@ import type { OrganizeFolder } from "@/types/organize";
 const ZERO = { files: 0, images: 0, videos: 0, audio: 0, other: 0, bytes: 0 };
 const SOME = { ...ZERO, files: 1, other: 1, bytes: 10 };
 
-/** /r → a → b, plus "사진 & #1" under the root; anything else is a 404. */
 const TREE: Record<string, string[]> = {
   "/r": ["/r/a", "/r/사진 & #1"],
   "/r/a": ["/r/a/b"],
@@ -123,7 +118,6 @@ function folder(path: string): OrganizeFolder {
 let root = "/r";
 beforeEach(() => {
   vi.clearAllMocks();
-  // The tag columns and the tag panel switch are remembered in localStorage.
   localStorage.clear();
   root = "/r";
   vi.mocked(api.getOrganizeRoot).mockImplementation(async () => ({ root }));
@@ -140,7 +134,6 @@ beforeEach(() => {
   });
   vi.mocked(api.getOrganizeFiles).mockResolvedValue([]);
   vi.mocked(api.organizeDeleteFolder).mockResolvedValue(undefined);
-  // Whether and how each file's tags can be written: every file can, by rewriting a copy.
   vi.mocked(api.planOrganizeTags).mockImplementation(async (paths: string[]) => ({
     plans: Object.fromEntries(
       paths.map((p) => [
@@ -161,7 +154,6 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** Shows the router location and offers the browser's Back. */
 function Probe() {
   const loc = useLocation();
   const navigate = useNavigate();
@@ -176,7 +168,6 @@ function Probe() {
 }
 
 function renderAt(entries: string[]) {
-  // The app's 30 s staleTime (lib/queryClient.ts): coming Back reuses cached listings.
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   render(
     <QueryClientProvider client={qc}>
@@ -230,7 +221,6 @@ describe("Organize URL navigation", () => {
     await current("r");
     expect(loc()).toBe("/organize");
 
-    // One non-forced scan on mount; walking history reuses it and the cached listings.
     expect(api.startOrganizeScan).toHaveBeenCalledTimes(1);
     expect(api.startOrganizeScan).toHaveBeenCalledWith(false);
     expect(vi.mocked(api.getOrganizeFolder).mock.calls.filter(([p]) => p === "/r")).toHaveLength(1);
@@ -314,7 +304,6 @@ describe("Organize URL navigation", () => {
   });
 });
 
-/** Pins the file-action flows the page owns, so extracting them keeps them identical. */
 describe("Organize file actions", () => {
   const FILES = [
     { name: "x.txt", path: "/r/a/x.txt", kind: "other" as const, size: 10, mtime: 0 },
@@ -483,7 +472,6 @@ describe("Organize tag panel", () => {
     await openAndSelect();
     fireEvent.click(screen.getByRole("button", { name: /Tags/ }));
     await screen.findByText("Embedded tags.");
-    // Both the filter card and the action dock have a Clear; either empties the selection.
     fireEvent.click(screen.getAllByRole("button", { name: "Clear" })[0]!);
     await waitFor(() => expect(screen.queryByText("Embedded tags.")).toBeNull());
   });
@@ -495,7 +483,6 @@ describe("Organize tag editing", () => {
     { name: "y.mp3", path: "/r/a/y.mp3", kind: "audio" as const, size: 10, mtime: 0 },
   ];
 
-  /** Two files selected, the panel open, and the same Title typed in for both. */
   async function openAndStage() {
     const withFiles = {
       ...folder("/r/a"),
@@ -528,7 +515,6 @@ describe("Organize tag editing", () => {
     );
   }
 
-  /** The Tags button in the dock says how many selected files have a staged edit. */
   const edited = (n: number) =>
     waitFor(() =>
       expect(screen.getByRole("button", { name: /Tags/ }).textContent).toContain(`${n} edited`),
@@ -537,7 +523,6 @@ describe("Organize tag editing", () => {
     waitFor(() =>
       expect(screen.getByRole("button", { name: /Tags/ }).textContent).not.toContain("edited"),
     );
-  /** Select x.mp3 and y.mp3 again (after the selection was cleared). */
   async function selectBoth() {
     fireEvent.click(await screen.findByText("x.mp3"));
     fireEvent.click(await screen.findByText("y.mp3"));

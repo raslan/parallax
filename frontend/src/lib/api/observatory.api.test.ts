@@ -3,12 +3,10 @@ import { fileUrl, thumbnailUrl } from "@/lib/observatoryMedia";
 import { httpStatus } from "./client";
 import { observatoryApi, PeaksPending } from "./observatory";
 
-// The stream calls ask the browser what it plays; this suite has no browser.
 vi.mock("@/lib/videoSupport", () => ({ playsHev1: () => false }));
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** Stubs `fetch` with one canned response and returns the spy. */
 function respond(body: BodyInit | null, init: ResponseInit = { status: 200 }) {
   const spy = vi.fn(async () => new Response(body, init));
   vi.stubGlobal("fetch", spy);
@@ -18,7 +16,6 @@ function respond(body: BodyInit | null, init: ResponseInit = { status: 200 }) {
 const json = (value: unknown, status = 200) =>
   respond(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
 
-/** The URL, method and parsed body of the first call. */
 function sent(spy: ReturnType<typeof vi.fn>) {
   const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit | undefined];
   return {

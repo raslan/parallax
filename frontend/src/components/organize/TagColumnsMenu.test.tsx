@@ -2,7 +2,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 
-// Radix Popover positions itself with ResizeObserver, absent from jsdom.
 vi.stubGlobal(
   "ResizeObserver",
   class {

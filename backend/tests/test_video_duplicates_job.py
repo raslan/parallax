@@ -1,7 +1,3 @@
-"""The video Extract job (`duplicates.find_duplicates`) with Shared audio on: grouping, progress
-accounting, cancellation, stale values, files deleted mid-run. Only the audio matching and the
-byte-hash are faked; the database, the funnel and the job bookkeeping are real."""
-
 import json
 
 import pytest
@@ -15,7 +11,6 @@ from app.services import duplicates as dup
 
 
 def criteria(**over) -> dict:
-    """Every chip off except shared audio, unless a test turns more on."""
     base = {
         **DuplicateCriteriaRequest().model_dump(),
         "use_size": False,
@@ -28,7 +23,6 @@ def criteria(**over) -> dict:
 
 @pytest.fixture
 def engine(fs_db):
-    """A private database: these tests read job logs by id, and the shared one reuses ids."""
     return fs_db.kw["bind"]
 
 
@@ -53,10 +47,9 @@ def seeded(engine, tmp_path):
         db.commit()
         return row.id
 
-    # a and b are 1 s apart (one duration group); c is 5 minutes long, on its own.
-    a = mk("a.mp4", 60.0, shared="[[999, 0.5]]")  # left over from an earlier run
+    a = mk("a.mp4", 60.0, shared="[[999, 0.5]]")
     b = mk("b.mp4", 61.0)
-    c = mk("c.mp4", 300.0, shared="[[1, 0.4]]")  # also left over, and outside every group
+    c = mk("c.mp4", 300.0, shared="[[1, 0.4]]")
     job = Job(type=JobType.DUPLICATES, status=JobStatus.PENDING, library_id=lib.id)
     db.add(job)
     db.commit()
@@ -103,10 +96,8 @@ def test_shared_audio_alone_gets_the_whole_bar_and_counts_its_own_files(
         fake,
     )
 
-    assert seen["groups"] == [sorted([a, b])]  # the 5-minute file is not in a group
+    assert seen["groups"] == [sorted([a, b])]
     assert seen["dials"] == (0.7, 12.0)
-    # Nothing else to extract, so a quarter of the audio phase is 25% of the bar (not 40 + ...),
-    # and the counts are the two files compared, not the library's three.
     assert seen["mid"] == (2, 1, 25.0)
     db = read(engine)
     job = db.get(Job, job_id)
@@ -134,7 +125,7 @@ def test_with_other_extraction_to_do_the_audio_phase_takes_the_last_60_percent(
 
     assert seen["progress"] == pytest.approx(40 + 0.5 * 60)
     db = read(engine)
-    assert db.get(File, a).byte_hash == "h"  # the byte-hash pool ran first
+    assert db.get(File, a).byte_hash == "h"
     db.close()
 
 
@@ -144,7 +135,6 @@ def test_each_run_replaces_what_the_last_one_measured(seeded, engine, monkeypatc
     run(engine, monkeypatch, seeded, criteria(**DURATION), lambda groups, **kw: {a: [], b: []})
 
     db = read(engine)
-    # a's value from the earlier run is gone, and so is c's, which was outside every group.
     assert db.get(File, a).shared_audio == "[]"
     assert db.get(File, c).shared_audio is None
     db.close()
@@ -167,7 +157,7 @@ def test_a_file_deleted_during_the_run_does_not_fail_it(seeded, engine, monkeypa
 
     def fake(groups, **kw):
         other = read(engine)
-        other.delete(other.get(File, b))  # the watcher pruned it, or the user deleted it
+        other.delete(other.get(File, b))
         other.commit()
         other.close()
         return {a: [[b, 0.9]], b: [[a, 0.9]]}
@@ -232,5 +222,5 @@ def test_with_shared_audio_off_nothing_is_measured_or_cleared(seeded, engine, mo
     db = read(engine)
     job = db.get(Job, job_id)
     assert job.status == JobStatus.COMPLETED and job.settings is None
-    assert db.get(File, a).shared_audio == "[[999, 0.5]]"  # left exactly as it was
+    assert db.get(File, a).shared_audio == "[[999, 0.5]]"
     db.close()

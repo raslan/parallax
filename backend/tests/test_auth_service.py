@@ -105,19 +105,19 @@ def test_throttle_backoff_doubles_and_caps():
     th = svc.LoginThrottle(clock=lambda: clock[0])
     for _ in range(svc.LoginThrottle.FREE_FAILURES - 1):
         th.fail()
-    th.check()  # still free: one try left before the first wait
+    th.check()
     th.fail()
     with pytest.raises(svc.Throttled) as t:
         th.check()
     assert t.value.retry_after == 1
     clock[0] += 1.01
-    th.check()  # lock expired
-    th.fail()  # the next failure -> 2 s
+    th.check()
+    th.fail()
     with pytest.raises(svc.Throttled) as t:
         th.check()
     assert t.value.retry_after == 2
     for _ in range(30):
-        clock[0] += 400  # always past the previous wait
+        clock[0] += 400
         th.fail()
     with pytest.raises(svc.Throttled) as t:
         th.check()
@@ -131,7 +131,7 @@ def test_throttle_resets_on_success(db, user):
     svc.login(db, "alice", "correct horse battery")
     for _ in range(4):
         with pytest.raises(svc.InvalidCredentials):
-            svc.login(db, "alice", "bad password")  # would be throttled if not reset
+            svc.login(db, "alice", "bad password")
 
 
 def test_update_account_requires_current_password(db, user):

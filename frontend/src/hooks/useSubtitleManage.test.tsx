@@ -103,7 +103,6 @@ describe("useSubtitleManage", () => {
       await result.current.act(video, { type: "sync", path: "/m/M.en.srt", engine: "ffsubsync" });
     });
     await waitFor(() => expect(api.syncFile).toHaveBeenCalledTimes(1));
-    // The folder rides along, so Activity groups the job under the folder that is open.
     expect(api.syncFile).toHaveBeenCalledWith(video.path, undefined, {
       subtitle_path: "/m/M.en.srt",
       engine: "ffsubsync",

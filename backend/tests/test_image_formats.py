@@ -1,5 +1,3 @@
-"""HEIC, HEIF and AVIF in image libraries (RAS-161): scanning, EXIF, thumbnails, pHash."""
-
 import io
 import os
 from datetime import UTC, datetime
@@ -12,8 +10,6 @@ from app.services.image_exif import read_exif
 from app.services.image_formats import render_jpeg
 from tests.image_samples import make_avif, make_exif, make_heic
 
-# EXIF times carry no zone; the date reader reads them as UTC so a server's own timezone never
-# changes a file's date.
 EXPECTED_DATE = datetime(2026, 10, 2, 9, 25, 33, tzinfo=UTC).timestamp()
 
 
@@ -108,7 +104,7 @@ def test_render_jpeg_keeps_an_rgb_profile(tmp_path):
 
 def test_render_jpeg_drops_a_grey_profile_when_converting_to_rgb(tmp_path):
     grey_icc = bytearray(128)
-    grey_icc[16:20] = b"GRAY"  # only the header's colour-space field matters here
+    grey_icc[16:20] = b"GRAY"
     path = str(tmp_path / "g.png")
     Image.new("L", (8, 8)).save(path, icc_profile=bytes(grey_icc))
     out = render_jpeg(path)
@@ -126,7 +122,6 @@ def test_render_jpeg_releases_its_slot_after_failures(tmp_path):
         with pytest.raises(ValueError):
             render_jpeg(str(bad))
     assert render_jpeg(good)[:2] == b"\xff\xd8"
-    # Both slots are free again. A timeout makes a leak fail here instead of hanging the suite.
     slots = image_formats._render_slots
     assert slots.acquire(timeout=1) and slots.acquire(timeout=1)
     slots.release()

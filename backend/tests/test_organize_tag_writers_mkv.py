@@ -1,8 +1,3 @@
-"""Matroska/WebM tag writing: mkvpropedit in place, global tags only, with a rollback.
-
-Fixtures are built per test with ffmpeg; a test skips when ffmpeg or mkvtoolnix is missing.
-"""
-
 import os
 import shutil
 import subprocess
@@ -52,7 +47,6 @@ def _tags_xml(path):
 
 
 def _track_tags(path):
-    """Every per-track tag as (track uid, name, value), sorted."""
     root = _tags_xml(path)
     rows = []
     for tag in root.findall("Tag") if root is not None else []:
@@ -276,7 +270,7 @@ def test_mkv_tool_failure_midway_is_restored(tmp_path, monkeypatch):
     real = writers._run_tool
     state = {"failed": False}
 
-    def fail_title(cmd, **kw):  # only the first title edit fails, the restore's goes through
+    def fail_title(cmd, **kw):
         if cmd[0] == "mkvpropedit" and "--edit" in cmd and not state["failed"]:
             state["failed"] = True
             raise writers.WriteError("boom")
@@ -298,7 +292,7 @@ def test_mkv_restore_failure_is_reported_plainly(tmp_path, monkeypatch):
     def flaky(cmd, **kw):
         if cmd[0] == "mkvpropedit":
             state["calls"] += 1
-            if state["calls"] >= 2:  # the first call is the edit, the rest are the restore
+            if state["calls"] >= 2:
                 raise writers.WriteError("boom")
         return real(cmd, **kw)
 
