@@ -21,6 +21,8 @@ vi.mock("@/hooks/useLiveClips", () => ({
   useLiveClips: vi.fn(() => ({ clips: {}, ready: true, settled: true })),
 }));
 vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: vi.fn() }));
+// Like the real grid, builds only the first screenful of cards (thousands of them cost jsdom
+// 10 s and more), and says how many items it was handed.
 vi.mock("@/components/VirtualizedGrid", () => ({
   VirtualizedGrid: <T,>({
     items,
@@ -29,8 +31,8 @@ vi.mock("@/components/VirtualizedGrid", () => ({
     items: T[];
     renderItem: (i: T) => React.ReactNode;
   }) => (
-    <div>
-      {items.map((i, n) => (
+    <div data-testid="grid" data-count={items.length}>
+      {items.slice(0, 20).map((i, n) => (
         <div key={n}>{renderItem(i)}</div>
       ))}
     </div>
@@ -118,8 +120,9 @@ describe("Images page: large libraries", () => {
       sort_by: "filename",
       sort_dir: "asc",
     });
+    expect(screen.getByTestId("grid").dataset.count).toBe("10001");
     expect(screen.queryByText(/Showing first/)).toBeNull();
-  }, 30_000);
+  });
 });
 
 describe("Images page: quarantine and Live Photo clips", () => {
