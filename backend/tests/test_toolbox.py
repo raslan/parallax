@@ -934,10 +934,49 @@ def test_build_cmd_vaapi_rotate_uploads_after_cpu_filter(monkeypatch, rotate_deg
 
 
 def test_build_cmd_vaapi_forced_reencode_without_filter_keeps_vaapi_frames(monkeypatch):
+    # The decoder falls back to the CPU for what the GPU cannot decode (ffv1, mpeg4, 4:4:4), so
+    # the upload takes either kind of frame: surfaces pass through, the rest are uploaded.
     cmd = _reencode_vaapi_cmd(monkeypatch, None, trim_start=5.0, force=True)
 
-    assert "-vf" not in cmd
     assert cmd[cmd.index("-hwaccel_output_format") + 1] == "vaapi"
+    assert cmd[cmd.index("-vf") + 1] == "format=nv12|vaapi,hwupload"
+
+
+def _trim_reencode_cmd(encoder, source_codec, **kwargs):
+    return _build_toolbox_cmd(
+        "in.mp4",
+        "out.mp4",
+        10.0,
+        3,
+        0,
+        None,
+        None,
+        False,
+        False,
+        None,
+        source_codec=source_codec,
+        force_video_reencode=True,
+        gpu=_vaapi(),
+        encoder=encoder,
+        **kwargs,
+    )
+
+
+def test_vaapi_trim_reencode_uploads_a_ten_bit_source_as_p010():
+    cmd = _trim_reencode_cmd("hevc_vaapi", "hevc", ten_bit=True)
+
+    assert cmd[cmd.index("-vf") + 1] == "format=p010|vaapi,hwupload"
+
+
+def test_vaapi_decodes_av1_on_the_cpu():
+    # With -hwaccel ffmpeg picks its own av1 decoder, which has no software fallback: on a GPU
+    # without AV1 decoding it fails (or crashes).
+    cmd = _trim_reencode_cmd("hevc_vaapi", "av1")
+
+    assert "-hwaccel" not in cmd
+    assert cmd[cmd.index("-init_hw_device") + 1] == "vaapi=va:/dev/dri/renderD128"
+    assert cmd[cmd.index("-filter_hw_device") + 1] == "va"
+    assert cmd[cmd.index("-vf") + 1] == "format=nv12,hwupload"
 
 
 def test_build_cmd_uses_a_passed_encoder():

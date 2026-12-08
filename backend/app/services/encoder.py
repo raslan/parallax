@@ -60,10 +60,13 @@ def hw_init_args(family: str, node: str) -> list[str]:
     return ["-init_hw_device", f"vaapi=va:{node}", "-filter_hw_device", "va"]
 
 
-def hw_upload_filter(family: str, ten_bit: bool = False) -> str:
+def hw_upload_filter(family: str, ten_bit: bool = False, surfaces: bool = False) -> str:
     """The filter that moves CPU frames onto the QSV or VAAPI device: 8-bit (nv12), or 10-bit
-    (p010) so a 10-bit source keeps its depth and the encoder picks the Main 10 profile."""
+    (p010) so a 10-bit source keeps its depth and the encoder picks the Main 10 profile.
+    `surfaces` (VAAPI): the decoder may already hand over GPU frames, which pass through."""
     pix = "p010" if ten_bit else "nv12"
+    if surfaces:
+        pix += "|vaapi"
     return (
         f"format={pix},hwupload=extra_hw_frames=64" if family == "qsv" else f"format={pix},hwupload"
     )

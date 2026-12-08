@@ -47,6 +47,7 @@ from app.services.encoder import (
     codec_for_source,
     encoder_for_codec,
     family_for_encoder,
+    hw_init_args,
     hw_upload_filter,
 )
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
@@ -120,6 +121,10 @@ def _build_toolbox_cmd(
                 hwaccel_args += ["-hwaccel_output_format", "cuda"]
             if gpu:
                 hwaccel_args += ["-hwaccel_device", gpu.index]
+        elif vaapi and gpu and source_codec == "av1":
+            # With -hwaccel ffmpeg picks its own av1 decoder, which has no software fallback and
+            # fails on a GPU that cannot decode AV1: decode on the CPU and upload.
+            hwaccel_args = hw_init_args("vaapi", gpu.index)
         elif vaapi and gpu:
             # Same CPU-filter constraint as NVENC above: rotate can't consume VAAPI
             # surfaces. transpose_vaapi isn't a way out — it needs driver VPP support
@@ -177,9 +182,12 @@ def _build_toolbox_cmd(
         # container's declared duration ends up wrong (full original length, not
         # the trimmed length) unless pts is explicitly rebased to start at 0.
         vf_filters.append("setpts=PTS-STARTPTS")
-    if cpu_filter and reencode_encoder in ("h264_vaapi", "hevc_vaapi") and gpu:
-        # Hardware H.264 has no 10-bit profile.
-        vf_filters.append(hw_upload_filter("vaapi", ten_bit and reencode_encoder == "hevc_vaapi"))
+    if reencode_encoder in ("h264_vaapi", "hevc_vaapi") and gpu:
+        # Always uploaded: the decoder falls back to the CPU for what the GPU cannot decode (ffv1,
+        # mpeg4, 4:4:4), even when asked for GPU frames. Hardware H.264 has no 10-bit profile.
+        surfaces = "-hwaccel_output_format" in hwaccel_args
+        deep = ten_bit and reencode_encoder == "hevc_vaapi"
+        vf_filters.append(hw_upload_filter("vaapi", deep, surfaces))
     if vf_filters:
         for spec in pictures:
             cmd += ["-vf" if spec == "v" else f"-filter:{spec}", ",".join(vf_filters)]
