@@ -1161,7 +1161,25 @@ def test_build_cmd_crops_an_odd_source_before_a_hevc_hardware_encoder(encoder, g
     assert "-hwaccel_output_format" not in cmd  # the crop reads frames in system memory
 
 
-@pytest.mark.parametrize("encoder", ["h264_nvenc", "libsvtav1"])
+@pytest.mark.parametrize("encoder", ["h264_nvenc", "hevc_nvenc"])
+def test_build_cmd_decodes_an_odd_source_on_the_cpu_for_nvenc(encoder):
+    # NVDEC hands out odd sizes rounded up to even, with a row or column that is not picture
+    cmd = _build_compress_cmd(
+        "/in.mkv",
+        "/out.mkv",
+        "hevc",
+        28,
+        "medium",
+        gpu=_nvidia(),
+        encoder=encoder,
+        odd_size=True,
+    )
+
+    assert "-hwaccel" not in cmd and "-hwaccel_device" not in cmd
+    assert cmd[cmd.index("-gpu") + 1] == "0"
+
+
+@pytest.mark.parametrize("encoder", ["h264_vaapi", "libsvtav1"])
 def test_build_cmd_leaves_an_odd_source_alone_for_an_encoder_that_writes_it(encoder):
     args = ("/in.mkv", "/out.mkv", "h264", 23, "medium")
 

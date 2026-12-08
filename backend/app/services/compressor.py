@@ -453,7 +453,8 @@ def _build_compress_cmd(
     """`ten_bit`: the source picture is deeper than 8 bits. QSV and VAAPI then upload p010 frames
     for a HEVC target, so the output keeps its depth, colour tags and HDR data.
 
-    `odd_size`: a side of the source picture is odd. A scale in `vf` already ends on even sides."""
+    `odd_size`: a side of the source picture is odd. A scale in `vf` already ends on even sides,
+    and NVENC jobs then decode on the CPU."""
     encoder = encoder or _resolve_encoder(codec)
     if odd_size and not vf:
         vf = even_crop_filter(encoder)
@@ -470,7 +471,9 @@ def _build_compress_cmd(
     # libavfilter's (CPU) filter to read them, so -hwaccel_output_format is
     # skipped — decode is still hardware-accelerated, just not zero-copy into
     # the encoder. Without it, decoded frames come out in system memory already.
-    if nvenc:
+    # NVDEC hands out an odd size rounded up to even (the extra row or column is not picture)
+    # before any filter could see it, so an odd source is decoded on the CPU.
+    if nvenc and not odd_size:
         hwaccel_args = ["-hwaccel", "cuda"]
         if not vf:
             hwaccel_args += ["-hwaccel_output_format", "cuda"]
