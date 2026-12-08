@@ -42,10 +42,13 @@ from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
 
 _NEEDS_REMUX = {".webm", ".flv", ".avi", ".wmv"}
 
-# Containers that cannot hold what Matroska can: no attachments (fonts, cover files), no data
-# streams, and only text subtitles (stored as mov_text).
+# Containers that cannot hold what Matroska can: no attachments (fonts, cover files) and only text
+# subtitles (stored as mov_text).
 _MP4_FAMILY = {".mp4", ".m4v", ".mov"}
 _MP4_TEXT_SUBS = {"subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "text"}
+# The data tracks (by codec tag) ffmpeg writes back whole. Any other either fails the mux ("Could
+# not find tag for codec none") or, in .mov, is written without its description and is unreadable.
+_DATA_TAGS = {".mp4": {"gpmd"}, ".mov": {"gpmd", "tmcd"}}
 # Where a cover picture can go. ffmpeg's MOV muxer takes an attached picture and writes nothing.
 _ATTACHED_PIC_EXTS = {".mp4", ".m4v"}
 _ATTACHMENT_EXTS = {".mkv"}
@@ -182,7 +185,7 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "-show_entries",
                 "stream=index,codec_type,codec_name,codec_tag_string,channels,bit_rate,pix_fmt"
                 ",width,height"
-                ":stream_tags=mimetype,filename,title,BPS:stream_disposition=attached_pic",
+                ":stream_tags=mimetype,filename,title,timecode,BPS:stream_disposition=attached_pic",
                 "-of",
                 "json",
                 path,
@@ -198,6 +201,7 @@ def _probe_streams(path: str) -> list[dict] | None:
                 "index": s.get("index"),
                 "codec_type": s.get("codec_type"),
                 "codec_name": s.get("codec_name"),
+                "tag": s.get("codec_tag_string"),
                 "cover": is_cover_art(s),
                 "titled": any(str(k).lower() == "title" for k in (s.get("tags") or {})),
                 "tags": {str(k).lower(): v for k, v in (s.get("tags") or {}).items()},
@@ -321,6 +325,9 @@ def _plan_streams(
     has_cover = False
     attached: list[dict] = []  # covers a Matroska output takes with `-attach`
     attachments = 0
+    timecode = any(
+        s["codec_type"] == "video" and "timecode" in (s.get("tags") or {}) for s in streams
+    )
     for s in streams:
         kind, idx, codec = s["codec_type"], s["index"], s["codec_name"]
         keep = True
@@ -371,9 +378,15 @@ def _plan_streams(
             # MP4's chapter track: the muxer writes a new one from `-map_chapters`, so copying
             # this too would add another on every compress.
             keep = False
-        elif kind == "data" and mp4:
-            pass  # camera telemetry (gpmd) and timecode tracks copy into MP4
-        elif kind not in ("video", "audio", "subtitle", "attachment"):
+        elif kind == "data" and s.get("tag") not in _DATA_TAGS.get(out_ext, ()):
+            keep = False
+            # The .mp4 muxer writes a timecode track of its own from the picture's timecode.
+            if not (out_ext == ".mp4" and s.get("tag") == "tmcd" and timecode):
+                notes.append(
+                    f"data stream {idx} ({s.get('tag')}) left out: it cannot be written to"
+                    f" {out_ext}"
+                )
+        elif kind not in ("video", "audio", "subtitle", "attachment", "data"):
             keep = False
             notes.append(f"{kind} stream {idx} left out: {out_ext} cannot hold it")
         if keep:
