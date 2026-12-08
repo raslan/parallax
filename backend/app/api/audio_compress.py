@@ -24,6 +24,7 @@ class AudioCompressStartRequest(BaseModel):
     codec: str = "opus"
     bitrate: int = 128
     keep_original: bool = True
+    m4a: bool = False  # write Opus into an .m4a file instead of .opus
 
 
 @router.get("/audio-compress/codecs")
@@ -76,6 +77,7 @@ async def start_audio_compress(req: AudioCompressStartRequest):
                 "codec": req.codec,
                 "bitrate": req.bitrate,
                 "keep_original": req.keep_original,
+                "m4a": req.m4a,
             }
         )
         job = Job(
@@ -100,6 +102,7 @@ async def start_audio_compress(req: AudioCompressStartRequest):
         req.codec,
         req.bitrate,
         req.keep_original,
+        req.m4a,
     )
 
     return {"job_id": job_id}

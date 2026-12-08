@@ -201,6 +201,7 @@ export function AudioToolbox() {
         trim_end: activeFixes.has("trim") ? fixValues.trimEnd : 0,
         channel_op: activeFixes.has("channel") ? fixValues.channelOp : null,
         normalize: activeFixes.has("normalize"),
+        to_m4a: activeFixes.has("m4a"),
         keep_original: keepOriginal,
       };
       const { job_id } = await audioToolboxApi.start(body);

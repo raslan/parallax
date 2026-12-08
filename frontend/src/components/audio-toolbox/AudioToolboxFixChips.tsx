@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/select";
 import type { AudioChannelOp } from "@/lib/api/audioToolbox";
 
-export type AudioFixKey = "trim" | "channel" | "normalize";
+export type AudioFixKey = "trim" | "channel" | "normalize" | "m4a";
 
 export type AudioFixValues = {
   trimStart: number;
@@ -22,9 +22,10 @@ const FIX_LABEL: Record<AudioFixKey, string> = {
   trim: "Trim",
   channel: "Channel fix",
   normalize: "Normalize loudness",
+  m4a: "Repackage to M4A",
 };
 
-const FIX_ORDER: AudioFixKey[] = ["trim", "channel", "normalize"];
+const FIX_ORDER: AudioFixKey[] = ["trim", "channel", "normalize", "m4a"];
 
 const CHANNEL_OPTIONS: { value: AudioChannelOp; label: string }[] = [
   { value: "mono", label: "Force mono" },
@@ -107,6 +108,14 @@ function FixEditor({
           </SelectContent>
         </Select>
       </div>
+    );
+  }
+  if (fixKey === "m4a") {
+    return (
+      <p className="text-2xs text-muted-foreground/60">
+        Move Opus audio from .opus or .ogg into an .m4a file, without re-encoding, so iPhone and
+        iPad can seek in it. Other files are left unchanged. No settings.
+      </p>
     );
   }
   return (

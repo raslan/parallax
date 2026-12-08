@@ -19,6 +19,7 @@ class AudioToolboxStartRequest(BaseModel):
     trim_end: float = Field(0, ge=0)
     channel_op: str | None = None
     normalize: bool = False
+    to_m4a: bool = False  # repackage Opus from .opus/.ogg into .m4a without re-encoding
     keep_original: bool = True
 
 
@@ -29,7 +30,8 @@ async def start_audio_toolbox(req: AudioToolboxStartRequest, db: Session = Depen
     if req.channel_op is not None and req.channel_op not in CHANNEL_OPS:
         raise HTTPException(422, f"channel_op must be one of: {', '.join(CHANNEL_OPS)}")
 
-    has_fix = req.trim_start > 0 or req.trim_end > 0 or req.channel_op is not None or req.normalize
+    trimming = req.trim_start > 0 or req.trim_end > 0
+    has_fix = trimming or req.channel_op is not None or req.normalize or req.to_m4a
     if not has_fix:
         raise HTTPException(422, "No fix selected")
 
@@ -40,7 +42,7 @@ async def start_audio_toolbox(req: AudioToolboxStartRequest, db: Session = Depen
     if len(library_ids) != 1:
         raise HTTPException(422, "All files must belong to one library")
     for f in files:
-        if req.trim_start + req.trim_end >= (f.duration or 0):
+        if trimming and req.trim_start + req.trim_end >= (f.duration or 0):
             raise HTTPException(422, f"Trim leaves nothing of {f.filename}")
 
     settings = {
@@ -48,6 +50,7 @@ async def start_audio_toolbox(req: AudioToolboxStartRequest, db: Session = Depen
         "trim_end": req.trim_end,
         "channel_op": req.channel_op,
         "normalize": req.normalize,
+        "to_m4a": req.to_m4a,
     }
     job = Job(
         type=JobType.AUDIO_TOOLBOX,

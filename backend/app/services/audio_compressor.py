@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus
-from app.services import audio_cover, audio_scanner, audio_tags, file_props
+from app.services import audio_cover, audio_scanner, audio_tags, file_props, observatory_user_data
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -181,6 +181,7 @@ def _build_audio_cmd(inp: str, out: str, encoder: str, bitrate_kbps: int) -> lis
         *audio_tags.metadata_args(inp, out),
         "-map_chapters",
         "0",
+        *audio_tags.container_args("opus" if encoder == "libopus" else None, out),
         "-progress",
         "pipe:1",
         "-nostats",
@@ -223,6 +224,8 @@ def _rescan_after_compress(old_path: str, final_path: str, ext: str) -> None:
         row.compressed_at = now()
         db.commit()
         audio_scanner.rescan_audio_file(db, row)
+        if final_path != old_path:
+            observatory_user_data.follow_rename(old_path, final_path)
     except Exception:
         pass
     finally:
@@ -302,7 +305,7 @@ def _compress_one(
 
         _cleanup(err_path)
 
-        for note in audio_cover.copy_pictures(src, tmp):
+        for note in [*audio_tags.copy_custom_tags(src, tmp), *audio_cover.copy_pictures(src, tmp)]:
             if note_cb:
                 note_cb(note)
         file_props.copy_props(src, tmp)
@@ -336,6 +339,7 @@ def run_audio_compress_job(
     codec: str,
     bitrate_kbps: int,
     keep_original: bool,
+    m4a: bool = False,
 ) -> None:
     """Job body: re-encode `paths` to `codec` @ `bitrate_kbps`.
 
@@ -367,7 +371,7 @@ def run_audio_compress_job(
         if codec_meta is None:
             raise ValueError(f"Unknown audio codec: {codec}")
         encoder = codec_meta["encoder"]
-        ext = codec_meta["ext"]
+        ext = ".m4a" if m4a and codec == "opus" else codec_meta["ext"]
 
         # Shared state — touched from worker threads under lock.
         fracs: dict[str, float] = {}

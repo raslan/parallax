@@ -9656,6 +9656,11 @@
             "type": "boolean",
             "title": "Keep Original",
             "default": true
+          },
+          "m4a": {
+            "type": "boolean",
+            "title": "M4A",
+            "default": false
           }
         },
         "type": "object",
@@ -10049,6 +10054,11 @@
           "normalize": {
             "type": "boolean",
             "title": "Normalize",
+            "default": false
+          },
+          "to_m4a": {
+            "type": "boolean",
+            "title": "To M4A",
             "default": false
           },
           "keep_original": {

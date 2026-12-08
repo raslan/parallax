@@ -67,6 +67,7 @@ export function AudioCompress() {
   const [codec, setCodec] = useState("opus");
   const [bitrate, setBitrate] = useState(128);
   const [keepOriginal, setKeepOriginal] = useState(true);
+  const [m4a, setM4a] = useState(false);
 
   const { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps } =
     useSelection<number>();
@@ -242,6 +243,7 @@ export function AudioCompress() {
         codec,
         bitrate,
         keep_original: keepOriginal,
+        m4a: codec === "opus" && m4a,
       });
       startJobPoll(job_id);
     } catch (e: unknown) {
@@ -293,6 +295,8 @@ export function AudioCompress() {
         onBitrateChange={setBitrate}
         keepOriginal={keepOriginal}
         onKeepOriginalChange={setKeepOriginal}
+        m4a={m4a}
+        onM4aChange={setM4a}
         selectedCount={selectedFiles.length}
         currentBytes={currentBytes}
         estimatedBytes={estimatedBytes}
