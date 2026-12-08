@@ -38,6 +38,8 @@ The options on the right:
 
 Progress counts up as files arrive: how many were saved, skipped or failed, and the name of the latest file. Galleries has no thumbnails and no player, since it is just for getting files onto your disk. The queue works like the one in [Downloads](/docs/tools/downloads#the-queue): stop, retry, remove, and clear completed or all.
 
+Stopping a fetch removes the half-finished files it was working on, and so does a fetch that stalls. Files that were already there are left alone. If a plain file download fails for another reason, its partial file stays so the next run can pick up where it left off.
+
 ## Video sites
 
 Links to video sites, such as a channel or a playlist, work here too. A **YouTube options** panel next to the Fetch button sets the quality, codec, audio-only mode and subtitles for those links. These are saved in a folder named after the channel or playlist inside your base directory.
