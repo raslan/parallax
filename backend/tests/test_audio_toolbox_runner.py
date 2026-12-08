@@ -100,7 +100,7 @@ def test_runner_wires_progress_cb_and_sets_current_file(seeded, engine, monkeypa
     release = threading.Event()
     state = {"blocked_once": False, "cb_called": False}
 
-    def fake_fix_one(src, settings, keep_original, job_id, progress_cb=None):
+    def fake_fix_one(src, settings, keep_original, job_id, progress_cb=None, note_cb=None):
         assert callable(progress_cb), "runner must pass a progress_cb"
         state["cb_called"] = True
         progress_cb(0.5)  # fold a fractional progress into the aggregate
