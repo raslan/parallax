@@ -129,8 +129,8 @@ export function IdentityPicker({
           {ytsQ.isError && (
             <p className="flex items-center gap-1.5 text-xs text-destructive" role="alert">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              {errorDetail(ytsQ.error, getErrorMessage(ytsQ.error, "YTS search failed"))} Try again,
-              or paste a link instead.
+              {getErrorMessage(ytsQ.error, "YTS search failed.")} Try again, or paste a link
+              instead.
             </p>
           )}
           {ytsQ.isSuccess && ytsQ.data.length === 0 && (

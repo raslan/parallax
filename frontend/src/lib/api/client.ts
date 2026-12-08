@@ -1,10 +1,40 @@
 export const BASE = "/api";
 
-/** Pull a displayable message off an unknown thrown value. */
+const rawMessage = (e: unknown): string =>
+  e instanceof Error ? e.message : typeof e === "string" ? e : "";
+
+/** The parsed JSON body of an error thrown by `req()`, or null when it has none. */
+function errorBody(e: unknown): { detail?: unknown; code?: unknown } | null {
+  const body = /^\d{3}: (.*)$/s.exec(rawMessage(e))?.[1];
+  if (!body) return null;
+  try {
+    return JSON.parse(body) as { detail?: unknown; code?: unknown } | null;
+  } catch {
+    return null;
+  }
+}
+
+/** FastAPI's 422 `detail` list as one line, each message led by its field name. */
+function validationMessage(detail: unknown): string {
+  if (!Array.isArray(detail)) return "";
+  return (detail as ({ loc?: unknown; msg?: unknown } | null)[])
+    .flatMap((item) => {
+      if (typeof item?.msg !== "string") return [];
+      // `loc[0]` only says where the value was sent (body, query, path).
+      const field = Array.isArray(item.loc) ? item.loc.slice(1).join(".") : "";
+      return [field ? `${field}: ${item.msg}` : item.msg];
+    })
+    .join("; ");
+}
+
+/**
+ * The message to show a person for any thrown value. For an HTTP error that is the server's
+ * `detail` alone, or `fallback` when there is none (a proxy's HTML page, an empty body).
+ * Anything else (a network failure, a thrown string) keeps its own message.
+ */
 export function getErrorMessage(e: unknown, fallback = "Something went wrong"): string {
-  if (e instanceof Error && e.message) return e.message;
-  if (typeof e === "string" && e) return e;
-  return fallback;
+  if (httpStatus(e) === null) return rawMessage(e) || fallback;
+  return errorDetail(e, validationMessage(errorBody(e)?.detail) || fallback);
 }
 
 /**
@@ -12,7 +42,7 @@ export function getErrorMessage(e: unknown, fallback = "Something went wrong"): 
  * or null for anything else (a network failure, a non-HTTP throw).
  */
 export function httpStatus(e: unknown): number | null {
-  const m = /^(\d{3}): /.exec(getErrorMessage(e, ""));
+  const m = /^(\d{3}): /.exec(rawMessage(e));
   return m ? Number(m[1]) : null;
 }
 
@@ -30,14 +60,8 @@ export const isScanningConflict = (e: unknown) =>
  * message is `"<status>: <body>"`), else `fallback`.
  */
 export function errorDetail(e: unknown, fallback: string): string {
-  const body = /^\d{3}: (.*)$/s.exec(getErrorMessage(e, ""))?.[1];
-  if (!body) return fallback;
-  try {
-    const detail = (JSON.parse(body) as { detail?: unknown }).detail;
-    return typeof detail === "string" && detail ? detail : fallback;
-  } catch {
-    return fallback;
-  }
+  const detail = errorBody(e)?.detail;
+  return typeof detail === "string" && detail ? detail : fallback;
 }
 
 /**
@@ -45,14 +69,8 @@ export function errorDetail(e: unknown, fallback: string): string {
  * or null when the body has none. Lets a caller tell apart two 409s.
  */
 export function errorCode(e: unknown): string | null {
-  const body = /^\d{3}: (.*)$/s.exec(getErrorMessage(e, ""))?.[1];
-  if (!body) return null;
-  try {
-    const code = (JSON.parse(body) as { code?: unknown }).code;
-    return typeof code === "string" && code ? code : null;
-  } catch {
-    return null;
-  }
+  const code = errorBody(e)?.code;
+  return typeof code === "string" && code ? code : null;
 }
 
 /** A 401 from these only means a wrong password. From any other route it means the session is gone. */

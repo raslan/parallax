@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { observatoryApi, qk } from "@/lib/api";
-import { errorCode, errorDetail, getErrorMessage } from "@/lib/api/client";
+import { errorCode, getErrorMessage } from "@/lib/api/client";
 import { clear, save, useCurrentRoot } from "./useCurrentRoot";
 
-/** A failure toasts the server's own sentence (not "409: {...}"); the caller still sees the rejection. */
+/** A failure toasts the server's own sentence; the caller still sees the rejection. */
 const reported = {
   meta: { skipErrorToast: true },
   onError: (e: unknown) => {
-    toast.error(errorDetail(e, getErrorMessage(e)));
+    toast.error(getErrorMessage(e));
   },
 };
 

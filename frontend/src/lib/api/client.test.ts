@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { errorCode, httpStatus, isScanningConflict, req, setUnauthorizedHandler } from "./client";
+import {
+  errorCode,
+  getErrorMessage,
+  httpStatus,
+  isScanningConflict,
+  req,
+  setUnauthorizedHandler,
+} from "./client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,6 +37,48 @@ describe("httpStatus", () => {
     expect(httpStatus("409: as a string")).toBe(409);
     expect(httpStatus(undefined)).toBeNull();
     expect(httpStatus(null)).toBeNull();
+  });
+});
+
+describe("getErrorMessage", () => {
+  it("shows only the server's detail, not the status or the JSON around it", async () => {
+    expect(getErrorMessage(await thrownBy(500, '{"detail":"Disk fault"}'))).toBe("Disk fault");
+  });
+
+  it("lists a 422's field messages", async () => {
+    const body = JSON.stringify({
+      detail: [
+        { type: "missing", loc: ["body", "path"], msg: "Field required" },
+        { type: "int_parsing", loc: ["query", "limit"], msg: "Input should be a valid integer" },
+        { type: "value_error", loc: ["body"], msg: "Value error, pick one" },
+      ],
+    });
+    expect(getErrorMessage(await thrownBy(422, body))).toBe(
+      "path: Field required; limit: Input should be a valid integer; Value error, pick one",
+    );
+  });
+
+  it.each([
+    ["a proxy's HTML page", "<html><body><h1>502 Bad Gateway</h1></body></html>"],
+    ["plain text", "Internal Server Error"],
+    ["an empty body", ""],
+    ["a null body", "null"],
+    ["no detail", '{"error":"x"}'],
+    ["an empty detail", '{"detail":""}'],
+    ["an object detail", '{"detail":{"a":1}}'],
+    ["an empty list", '{"detail":[]}'],
+    ["a list without messages", '{"detail":[null,{"loc":["body"]}]}'],
+  ])("uses the fallback for %s", async (_name, body) => {
+    const e = await thrownBy(502, body);
+    expect(getErrorMessage(e)).toBe("Something went wrong");
+    expect(getErrorMessage(e, "Could not load")).toBe("Could not load");
+  });
+
+  it("keeps the message of anything that is not an HTTP error", () => {
+    expect(getErrorMessage(new TypeError("Failed to fetch"))).toBe("Failed to fetch");
+    expect(getErrorMessage("Pick a folder.")).toBe("Pick a folder.");
+    expect(getErrorMessage(new Error(""), "Could not load")).toBe("Could not load");
+    expect(getErrorMessage(undefined)).toBe("Something went wrong");
   });
 });
 

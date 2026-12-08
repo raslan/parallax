@@ -5,6 +5,7 @@ import { QueryError } from "@/components/QueryError";
 import { FileToolbar } from "@/components/FileToolbar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, audioCompressApi, audioFilesApi, audioLibrariesApi, qk } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
@@ -232,7 +233,7 @@ export function AudioCompress() {
       });
       startJobPoll(job_id);
     } catch (e: unknown) {
-      setStartError(e instanceof Error ? e.message : String(e));
+      setStartError(getErrorMessage(e));
     } finally {
       setStarting(false);
     }

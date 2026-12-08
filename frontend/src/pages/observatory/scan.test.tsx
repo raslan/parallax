@@ -219,10 +219,10 @@ describe("scan status", () => {
 
   it("a failed rescan toasts through the shared handler", async () => {
     vi.spyOn(observatoryApi, "roots").mockResolvedValue([lib()]);
-    vi.spyOn(observatoryApi, "scan").mockRejectedValue(new Error("500: boom"));
+    vi.spyOn(observatoryApi, "scan").mockRejectedValue(new Error('500: {"detail":"boom"}'));
     renderLibrary();
     fireEvent.click(await screen.findByRole("button", { name: "Rescan" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("500: boom"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("boom"));
   });
 });
 

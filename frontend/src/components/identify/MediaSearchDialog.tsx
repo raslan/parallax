@@ -4,6 +4,7 @@ import { FitDialogContent } from "@/components/FitDialogContent";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import type { SearchResult } from "@/types/identify";
 
 type MediaType = "movie" | "tv";
@@ -71,7 +72,7 @@ export function MediaSearchDialog({
         }),
       );
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Search failed");
+      setError(getErrorMessage(e, "Search failed"));
       setResults([]);
     } finally {
       setLoading(false);

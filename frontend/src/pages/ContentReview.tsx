@@ -135,12 +135,7 @@ export function ContentReview() {
     queryFn: () => imageApi.listImages({}),
   });
   const displayError =
-    error ??
-    (fetchError
-      ? fetchError instanceof Error
-        ? fetchError.message
-        : "Failed to load images"
-      : null);
+    error ?? (fetchError ? getErrorMessage(fetchError, "Failed to load images") : null);
 
   const allResults = useMemo(
     () => (allImages ? allImages.filter((img) => evaluate(img)) : []),
@@ -202,8 +197,7 @@ export function ContentReview() {
       // GET /images excludes quarantined images
       await queryClient.invalidateQueries({ queryKey: qk.images() });
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : "Failed to quarantine selected images";
-      setError(message);
+      setError(getErrorMessage(e, "Failed to quarantine selected images"));
     } finally {
       setQuarantining(false);
     }

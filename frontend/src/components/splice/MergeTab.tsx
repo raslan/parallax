@@ -5,6 +5,7 @@ import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { FileToolbar } from "@/components/FileToolbar";
 import { api, compressApi, qk, spliceApi } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import type { VideoFile } from "@/types/file";
 import {
   ColHeader,
@@ -288,7 +289,7 @@ export function MergeTab() {
       applySelection(new Set());
       setNameOverride(null);
     } catch (e: unknown) {
-      setStartError(e instanceof Error ? e.message : String(e));
+      setStartError(getErrorMessage(e));
     } finally {
       setStarting(false);
     }
@@ -551,7 +552,7 @@ export function MergeTab() {
         starting={starting}
         startError={isDone ? null : startError}
         onMerge={handleMerge}
-        preflightError={preflightErr instanceof Error ? preflightErr.message : null}
+        preflightError={preflightErr ? getErrorMessage(preflightErr) : null}
         forceCpu={forceCpu}
         onForceCpuChange={setForceCpu}
       />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BASE } from "@/lib/api/client";
+import { BASE, getErrorMessage } from "@/lib/api/client";
 import type { StreamPrepareStatus } from "@/types/stream";
 
 const MAX_POLL_FAILURES = 5;
@@ -94,7 +94,7 @@ export function useVideoSource({
             if (failures >= MAX_POLL_FAILURES) {
               stopPoll();
               setStatus("error");
-              setError(e instanceof Error ? e.message : "Could not check the stream");
+              setError(getErrorMessage(e, "Could not check the stream"));
             }
           }
         }, 1500);
