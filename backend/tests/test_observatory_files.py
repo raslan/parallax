@@ -37,7 +37,7 @@ def obs(client, obs_db, tmp_path, monkeypatch):
     monkeypatch.setattr(of, "AUDIO_DIR", str(tmp_path / "audio"))
     of._placeholder.cache_clear()
     client.db = obs_db
-    yield client
+    return client
 
 
 def _jpeg(path, size=(40, 20), orientation=None):

@@ -346,7 +346,7 @@ def test_run_compress_job_zero_gpus_behaves_like_before(engine, tmp_path, monkey
 
     job_id, paths = _seed_job(engine, tmp_path)
     monkeypatch.setattr(c, "SessionLocal", sessionmaker(bind=engine))
-    monkeypatch.setattr(gp, "detect_gpus", lambda: [])
+    monkeypatch.setattr(gp, "detect_gpus", list)
     monkeypatch.setattr(c, "_resolve_encoder", lambda codec: "libx265")
 
     calls = []

@@ -131,4 +131,4 @@ def delete_nudenet_model(model_id: str, db: Session = Depends(get_db)):
     try:
         delete_nudenet(model_id)
     except OSError as e:
-        raise HTTPException(500, f"Failed to delete model: {e}")
+        raise HTTPException(500, f"Failed to delete model: {e}") from e

@@ -40,6 +40,7 @@ def probe_date_and_plot(path: str) -> tuple[str | None, str | None]:
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         raw = json.loads(result.stdout).get("format", {}).get("tags", {}) if result.stdout else {}
     except Exception:

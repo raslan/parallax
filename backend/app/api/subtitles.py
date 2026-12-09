@@ -47,7 +47,7 @@ def identity_yts(body: YtsTitleRequest):
     try:
         return provider.search_titles(body.query.strip())
     except ProviderError as exc:
-        raise HTTPException(502, str(exc))
+        raise HTTPException(502, str(exc)) from exc
     finally:
         provider.close()
 
@@ -59,7 +59,7 @@ def identity_parse(body: ParsePastedRequest):
     try:
         return subtitle_identity.parse_pasted(body.text)
     except ValueError as exc:
-        raise HTTPException(422, str(exc))
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/scan")

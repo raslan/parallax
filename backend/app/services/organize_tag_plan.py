@@ -282,7 +282,8 @@ def mkv_tags_root(path: str) -> ET.Element | None:
     done = subprocess.run(
         ["mkvextract", "tags", path], capture_output=True, timeout=30, check=False
     )
-    return ET.fromstring(done.stdout) if done.stdout.strip() else None
+    # mkvextract's own output for one file; expat caps entity expansion.
+    return ET.fromstring(done.stdout) if done.stdout.strip() else None  # noqa: S314
 
 
 def _mkv_global_names(path: str) -> list[str]:

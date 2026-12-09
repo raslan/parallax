@@ -114,7 +114,7 @@ def obs(client, obs_db, tmp_path, monkeypatch):
     client.calls = calls = []
     real = cover.dominant_color
     monkeypatch.setattr(cover, "dominant_color", lambda p: calls.append(p) or real(p))
-    yield client
+    return client
 
 
 def _row(rel, kind="image", root_id=1, mtime=1.0, size=10, **kw):

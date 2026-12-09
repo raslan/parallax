@@ -539,7 +539,10 @@ def thumbnail_for(path: str) -> str | None:
     except OSError:
         return None
     maybe_evict_thumbnails()
-    key = hashlib.sha1(f"{path}|{st.st_size}|{st.st_mtime_ns}".encode("utf-8", "surrogateescape"))
+    key = hashlib.sha1(
+        f"{path}|{st.st_size}|{st.st_mtime_ns}".encode("utf-8", "surrogateescape"),
+        usedforsecurity=False,
+    )
     stem = os.path.join(THUMB_DIR, key.hexdigest())
     out = f"{stem}.jpg"
 

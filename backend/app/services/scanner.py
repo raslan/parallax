@@ -78,6 +78,7 @@ def probe_file(path: str) -> dict:
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         if result.returncode != 0:
             return {}
@@ -144,6 +145,7 @@ def grab_frame(
             ],
             capture_output=True,
             timeout=30,
+            check=False,
         )
         return result.returncode == 0 and os.path.exists(out_path)
     except Exception:

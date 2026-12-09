@@ -97,7 +97,8 @@ def playback_copy(src: str) -> PlaybackCopy | None:
     if not needed:
         return None
     key = hashlib.sha1(
-        f"{src}|{st.st_size}|{st.st_mtime_ns}".encode("utf-8", "surrogateescape")
+        f"{src}|{st.st_size}|{st.st_mtime_ns}".encode("utf-8", "surrogateescape"),
+        usedforsecurity=False,
     ).hexdigest()
     out = os.path.join(PLAY_DIR, f"{key}.m4a")
     failed = f"{out}.failed"

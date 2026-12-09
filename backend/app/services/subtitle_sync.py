@@ -42,8 +42,8 @@ def ensure_alass() -> None:
         return
     tmp = _ALASS_BIN + ".tmp"
     try:
-        urllib.request.urlretrieve(_ALASS_URL, tmp)
-        os.chmod(tmp, 0o755)
+        urllib.request.urlretrieve(_ALASS_URL, tmp)  # noqa: S310 - fixed GitHub release URL
+        os.chmod(tmp, 0o755)  # noqa: S103 - a downloaded program has to be runnable
         os.replace(tmp, _ALASS_BIN)
     except Exception:
         if os.path.exists(tmp):
@@ -69,7 +69,7 @@ def _run_synced(cmd: list[str], label: str, tmp_out: str, job_id: int | None = N
     # stream to our own stdout (visible via `docker compose logs`) instead of
     # buffering silently; also keep a tail for the raised error's detail
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    assert proc.stdout is not None
+    assert proc.stdout is not None  # noqa: S101 - narrows the type: stdout is a pipe
     tail: list[str] = []
     # An engine that goes quiet for minutes must still die on cancel, so a watchdog kills it.
     with kill_on_cancel(proc, job_id) if job_id is not None else contextlib.nullcontext():

@@ -63,7 +63,7 @@ def _clean(engine):
         s.query(GalleryDownload).delete()
         s.query(Setting).filter(Setting.key == "gallery_options").delete()
         s.commit()
-    yield
+    return
 
 
 def _set_archive(client, path):

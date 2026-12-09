@@ -13,7 +13,7 @@ def _clean_organize_root(engine):
     with Session(engine) as s:
         s.query(Setting).filter(Setting.key == "organize_root").delete()
         s.commit()
-    yield
+    return
 
 
 def test_routes_run_off_the_event_loop():

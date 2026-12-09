@@ -99,7 +99,7 @@ def _test_encode(encoder: str, device: str | None) -> bool:
             quality = ["-rc_mode", "CQP", "-qp", "29"]
     cmd += ["-frames:v", "2", "-c:v", encoder, *quality, "-f", "null", "-"]
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=_TEST_ENCODE_TIMEOUT)
+        result = subprocess.run(cmd, capture_output=True, timeout=_TEST_ENCODE_TIMEOUT, check=False)
     except Exception:
         return False
     return result.returncode == 0
@@ -141,6 +141,7 @@ def _probe() -> tuple[dict[str, str], bool]:
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         )
         stdout = result.stdout
         priorities = {"h264": _H264_PRIORITY, "hevc": _HEVC_PRIORITY, "av1": _AV1_PRIORITY}

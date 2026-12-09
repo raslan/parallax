@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-import app.services.common as common
+from app.services import common
 
 
 def test_temp_sibling_path_uses_source_dir_when_scratch_not_mounted(monkeypatch, tmp_path):

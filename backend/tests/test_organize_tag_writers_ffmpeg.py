@@ -44,7 +44,7 @@ def _make(tmp_path, ext, *meta):
     cmd = ["ffmpeg", "-v", "error", "-y", *args]
     for kv in meta:
         cmd += ["-metadata", kv]
-    r = subprocess.run([*cmd, "-f", fmt, path], capture_output=True)
+    r = subprocess.run([*cmd, "-f", fmt, path], capture_output=True, check=False)
     if r.returncode != 0:
         pytest.skip(f"ffmpeg cannot build {ext}")
     return path

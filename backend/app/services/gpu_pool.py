@@ -44,6 +44,7 @@ def _detect_nvidia() -> list[GPUDevice]:
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         )
     except Exception:
         return []

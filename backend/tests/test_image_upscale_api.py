@@ -21,7 +21,7 @@ def _no_real_queue_or_probe(monkeypatch):
     monkeypatch.setattr(api, "enqueue", fake_enqueue)
     monkeypatch.setattr(api, "gpu_available", lambda: True)
     api._enqueued = enqueued
-    yield
+    return
 
 
 @pytest.fixture

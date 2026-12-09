@@ -20,8 +20,8 @@ def fs_browse(path: str = Query("/media")):
     # Resolve and validate — prevent path traversal
     try:
         resolved = os.path.realpath(path)
-    except Exception:
-        raise HTTPException(400, "Invalid path")
+    except Exception as exc:
+        raise HTTPException(400, "Invalid path") from exc
     if not os.path.isdir(resolved):
         raise HTTPException(404, "Not a directory")
     try:
@@ -29,7 +29,7 @@ def fs_browse(path: str = Query("/media")):
         dirs = sorted(
             e.name for e in entries if e.is_dir(follow_symlinks=True) and not e.name.startswith(".")
         )
-    except PermissionError:
-        raise HTTPException(403, "Permission denied")
+    except PermissionError as exc:
+        raise HTTPException(403, "Permission denied") from exc
     parent = str(os.path.dirname(resolved)) if resolved != "/" else None
     return {"path": resolved, "parent": parent, "dirs": dirs}

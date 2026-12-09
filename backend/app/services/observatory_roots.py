@@ -197,7 +197,7 @@ def remove_root(db: Session, root_id: int, keep: bool) -> None:
 def flag_removed(db: Session, root_id: int) -> None:
     """Step one of a removal: hide the root (committed at once, so every route 404s)."""
     root = find_root(db, root_id)
-    assert root is not None
+    assert root is not None  # noqa: S101 - the caller resolved this id a moment ago
     root.removed_at = now().isoformat()
     db.commit()
 

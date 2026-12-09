@@ -24,7 +24,7 @@ def test_detect_nvidia_parses_csv(monkeypatch):
         )
 
     monkeypatch.setattr(gp.subprocess, "run", fake_run)
-    monkeypatch.setattr(gp, "_detect_vaapi", lambda: [])
+    monkeypatch.setattr(gp, "_detect_vaapi", list)
 
     devices = gp.detect_gpus()
 
@@ -39,7 +39,7 @@ def test_detect_nvidia_smi_missing_returns_empty(monkeypatch):
         raise FileNotFoundError("nvidia-smi not found")
 
     monkeypatch.setattr(gp.subprocess, "run", fake_run)
-    monkeypatch.setattr(gp, "_detect_vaapi", lambda: [])
+    monkeypatch.setattr(gp, "_detect_vaapi", list)
 
     assert gp.detect_gpus() == []
 
@@ -50,7 +50,7 @@ def test_detect_vaapi_filters_unreadable_nodes(monkeypatch, tmp_path):
     monkeypatch.setattr(gp.glob, "glob", lambda pattern: [str(readable), "/dev/dri/renderD129"])
     monkeypatch.setattr(gp.os, "access", lambda path, mode: path == str(readable))
     monkeypatch.setattr(gp, "_read_pci_vendor", lambda path: "0x1002")
-    monkeypatch.setattr(gp, "_detect_nvidia", lambda: [])
+    monkeypatch.setattr(gp, "_detect_nvidia", list)
 
     devices = gp.detect_gpus()
 
@@ -66,7 +66,7 @@ def test_detect_vaapi_unknown_vendor_still_included(monkeypatch, tmp_path):
     monkeypatch.setattr(gp.glob, "glob", lambda pattern: [str(node)])
     monkeypatch.setattr(gp.os, "access", lambda path, mode: True)
     monkeypatch.setattr(gp, "_read_pci_vendor", lambda path: None)
-    monkeypatch.setattr(gp, "_detect_nvidia", lambda: [])
+    monkeypatch.setattr(gp, "_detect_nvidia", list)
 
     devices = gp.detect_gpus()
 
@@ -233,11 +233,11 @@ def _nodes(monkeypatch, tmp_path, vendors):
         node = tmp_path / f"renderD{128 + i}"
         node.write_text("")
         paths.append(str(node))
-    by_path = dict(zip(paths, vendors))
+    by_path = dict(zip(paths, vendors, strict=False))
     monkeypatch.setattr(gp.glob, "glob", lambda pattern: paths)
     monkeypatch.setattr(gp.os, "access", lambda path, mode: True)
     monkeypatch.setattr(gp, "_read_pci_vendor", lambda path: by_path[path])
-    monkeypatch.setattr(gp, "_detect_nvidia", lambda: [])
+    monkeypatch.setattr(gp, "_detect_nvidia", list)
     return paths
 
 

@@ -170,7 +170,7 @@ def check_size(size: int) -> int:
 
 def cache_key(root_id: int, rel: str, size: int, mtime_ns: int) -> str:
     raw = f"{root_id}|{rel}|{size}|{mtime_ns}".encode("utf-8", "surrogateescape")
-    return hashlib.sha1(raw).hexdigest()
+    return hashlib.sha1(raw, usedforsecurity=False).hexdigest()
 
 
 @functools.cache

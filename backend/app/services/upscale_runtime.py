@@ -58,6 +58,7 @@ def _probe() -> int | None:
             capture_output=True,
             text=True,
             timeout=PROBE_TIMEOUT,
+            check=False,
         )
         index = None
         if r.returncode == 0:

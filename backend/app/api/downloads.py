@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import urllib.parse
 import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,6 +13,7 @@ from app.api.utils import player_file_response
 from app.database import SessionLocal, get_db
 from app.models.download import Download, DownloadStatus
 from app.models.settings import get_setting
+from app.services.common import spawn
 from app.services.downloader import (
     _cleanup_part_files,
     cancel_download,
@@ -127,7 +129,7 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
     # either file exists on disk (the race that broke concurrent downloads).
     dir_claims: dict[str, set[str]] = {}
 
-    for url, playlist_info in zip(req.urls, playlist_results):
+    for url, playlist_info in zip(req.urls, playlist_results, strict=False):
         if playlist_info:
             # Reuse the same folder if this exact playlist was queued before (continuation);
             # otherwise pick a fresh, non-colliding name — sites without a real playlist
@@ -143,7 +145,7 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
                 playlist_output_dir = await asyncio.to_thread(
                     unique_playlist_dir, output_dir, playlist_info["playlist_title"]
                 )
-            await asyncio.to_thread(lambda: os.makedirs(playlist_output_dir, exist_ok=True))
+            await asyncio.to_thread(os.makedirs, playlist_output_dir, exist_ok=True)
 
             if playlist_output_dir not in dir_claims:
                 try:
@@ -192,7 +194,7 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
     db.commit()
 
     for download_id in created_ids:
-        asyncio.create_task(run_download(download_id, max_concurrent))
+        spawn(run_download(download_id, max_concurrent))
 
     return {"ids": created_ids}
 
@@ -232,7 +234,7 @@ async def retry_all_failed(db: Session = Depends(get_db)):
     db.commit()
 
     for download_id in created_ids:
-        asyncio.create_task(run_download(download_id, max_concurrent))
+        spawn(run_download(download_id, max_concurrent))
 
     return {"ids": created_ids}
 
@@ -268,7 +270,7 @@ async def retry_one(download_id: int, db: Session = Depends(get_db)):
     db.delete(old)
     db.commit()
 
-    asyncio.create_task(run_download(new_id, max_concurrent))
+    spawn(run_download(new_id, max_concurrent))
     return {"id": new_id}
 
 
@@ -378,18 +380,22 @@ async def thumbnail(download_id: int):
         thumbnail_url = download.thumbnail_url if download else None
     finally:
         db.close()
-    if not thumbnail_url:
+    # The URL comes from the downloaded page's metadata, so it is the site's to choose: only fetch
+    # web addresses, never a `file:` path on this machine.
+    if not thumbnail_url or urllib.parse.urlparse(thumbnail_url).scheme not in ("http", "https"):
         raise HTTPException(404, "No thumbnail")
 
     def _fetch():
-        req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        req = urllib.request.Request(  # noqa: S310 - scheme checked above
+            thumbnail_url, headers={"User-Agent": "Mozilla/5.0"}
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310 - scheme checked above
             return resp.read(), resp.headers.get("Content-Type", "image/jpeg")
 
     try:
         data, content_type = await asyncio.to_thread(_fetch)
-    except Exception:
-        raise HTTPException(502, "Could not fetch thumbnail")
+    except Exception as exc:
+        raise HTTPException(502, "Could not fetch thumbnail") from exc
     return Response(content=data, media_type=content_type, headers={"Cache-Control": "no-store"})
 
 

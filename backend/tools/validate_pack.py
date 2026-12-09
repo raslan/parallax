@@ -157,7 +157,7 @@ def main() -> int:
     chrf = CHRF(word_order=2).corpus_score(hyp, [[p[1] for p in fx["pairs"]]]).score
     r.check("quality", chrf >= fx["min_chrf"], f"chrF++ {chrf:.1f} (floor {fx['min_chrf']})")
 
-    for s, h in zip(src_texts, hyp):
+    for s, h in zip(src_texts, hyp, strict=False):
         print(f"   {s}\n   -> {h}")
     print("RESULT:", "FAIL" if r.failed else "PASS")
     return 1 if r.failed else 0

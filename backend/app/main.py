@@ -57,6 +57,7 @@ from app.observatory_db import init_observatory_db
 from app.queue import start_worker
 from app.services import gpu_accel
 from app.services.auth import AuthError
+from app.services.common import spawn
 from app.services.encoder import detect_encoder
 from app.services.sandbox_common import SandboxError
 from app.services.subtitle_files import SubtitleFileError
@@ -384,7 +385,7 @@ async def lifespan(app: FastAPI):
         except Exception as exc:
             print(f"[startup] Could not fetch deno: {exc}", flush=True)
 
-    asyncio.create_task(_auto_update_gallerydl())
+    spawn(_auto_update_gallerydl())
 
     yield
     fs_watcher.shutdown()

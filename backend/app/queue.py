@@ -12,6 +12,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from app.services.common import spawn
 from app.services.download_common import ResizableSemaphore
 
 _queue: asyncio.Queue | None = None
@@ -141,8 +142,8 @@ async def start_worker() -> None:
                     if job_id not in _pending:
                         continue  # cancelled while waiting
                     _pending.discard(job_id)
-                asyncio.create_task(_run(job_id, fn, args))
+                spawn(_run(job_id, fn, args))
             finally:
                 q.task_done()
 
-    asyncio.create_task(_dispatcher())
+    spawn(_dispatcher())

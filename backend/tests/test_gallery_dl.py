@@ -7,10 +7,10 @@ import time
 import pytest
 from pydantic import ValidationError
 
-import app.services.gallery_dl as gallery_dl
 from app.database import SessionLocal, init_db
 from app.models.gallery_download import GalleryDownload, GalleryDownloadStatus
 from app.schemas import GalleryOptions
+from app.services import gallery_dl
 from app.services.gallery_dl import (
     GALLERY_DL_NIGHTLY_SPEC,
     YTDLP_NIGHTLY_SPEC,

@@ -9,10 +9,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-import app.services.gallery_dl as gallery_dl
 from app.database import SessionLocal, init_db
 from app.models.gallery_download import GalleryDownload, GalleryDownloadStatus
 from app.schemas import GalleryOptions
+from app.services import gallery_dl
 
 _FAKE = """#!{python}
 import json, os, sys, time

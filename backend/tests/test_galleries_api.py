@@ -13,7 +13,7 @@ def _clean_gallery_state(engine):
             Setting.key.in_(["gallery_options", "gallery_list_types", "gallery_list_dirs"])
         ).delete()
         s.commit()
-    yield
+    return
 
 
 def test_orphan_sweep_marks_running_and_pending_as_failed(engine):

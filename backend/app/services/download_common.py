@@ -61,7 +61,7 @@ def install_binary(url: str, dest: str) -> None:
     tmp = dest + ".tmp"
     try:
         urllib.request.urlretrieve(url, tmp)  # noqa: S310 - trusted GitHub release URL
-        os.chmod(tmp, 0o755)
+        os.chmod(tmp, 0o755)  # noqa: S103 - a downloaded program has to be runnable
         os.replace(tmp, dest)
     except Exception:
         if os.path.exists(tmp):
@@ -79,7 +79,7 @@ def install_zip_binary(url: str, member: str, dest: str) -> None:
         urllib.request.urlretrieve(url, zip_tmp)  # noqa: S310 - trusted GitHub release URL
         with zipfile.ZipFile(zip_tmp) as zf, zf.open(member) as src, open(tmp, "wb") as out:
             shutil.copyfileobj(src, out)
-        os.chmod(tmp, 0o755)
+        os.chmod(tmp, 0o755)  # noqa: S103 - a downloaded program has to be runnable
         os.replace(tmp, dest)
     finally:
         for leftover in (zip_tmp, tmp):
@@ -90,7 +90,9 @@ def install_zip_binary(url: str, member: str, dest: str) -> None:
 def probe_version(path: str, args: Sequence[str] = ("--version",)) -> str | None:
     """Return stripped stdout of `path --version` (rc 0), else None. Blocking."""
     try:
-        result = subprocess.run([path, *args], capture_output=True, text=True, timeout=10)
+        result = subprocess.run(
+            [path, *args], capture_output=True, text=True, timeout=10, check=False
+        )
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         return None
     return result.stdout.strip() if result.returncode == 0 else None

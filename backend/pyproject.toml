@@ -3,7 +3,45 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP"]
+select = [
+  "E", "F", "I", "UP",
+  "B",      # bugbear: lost exception causes, loop-variable closures, zip without strict
+  "ASYNC",  # blocking calls inside async functions
+  "RUF",    # dangling asyncio tasks, unused noqa, mutable class defaults
+  "DTZ",    # naive datetimes
+  "S",      # security checks
+  "BLE",    # blind except
+  "PT022",
+  "PIE", "RET", "PLR0402", "PLR1714", "PLW1510",
+]
+ignore = [
+  "S603", "S607",         # the app is built around running ffmpeg and other tools
+  "RUF001", "RUF002", "RUF003",  # intentional non-ASCII characters in strings and comments
+  "RUF005", "RUF015", "PIE810", "PLR1714",  # style preferences with unsafe fixes, not defects
+  "RUF100",  # off while BLE001 has a baseline: the fixer would delete the reasons on its noqa comments
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert by design, use fake credentials, and write to temp paths.
+"tests/**" = ["S101", "S105", "S106", "S108", "S103", "DTZ001", "DTZ003", "S324", "S314", "RUF012", "ASYNC251"]
+"conftest.py" = ["S101", "S105", "S106", "S108"]
+# Baseline for blind `except Exception` (BLE001) and silent `except: pass/continue` (S110, S112).
+# These files already had them when the rules went on. Every other file, and every new file, is held
+# to the rule: catch what you expect, or log and re-raise, or add `# noqa: BLE001 - why`. Remove a
+# file from this list when it is clean; never add one.
+"app/api/{downloads,health,identify,settings}.py" = ["BLE001", "S110", "S112"]
+"app/{database,main}.py" = ["BLE001", "S110", "S112"]
+"app/services/{artwork,audio_compressor,audio_scanner,audio_toolbox,compressor,downloader,duplicates,encoder,fs_watcher,gallery_dl,gpu_pool,hls_common,image_compress_estimate,image_compressor,image_scanner,image_upscaler,item_runner,model_manager,nfo,observatory_files,observatory_peaks_job,organize_files,organize_scan,organize_tag_plan,organize_tag_sync,originals_common,phash_scanner,scanner,shared_audio,splice,stream_cache,subf2m_provider,subtitle_files,subtitle_identity,subtitle_lengths,subtitle_run,subtitle_search,subtitle_service,subtitle_sync,tmdb,toolbox,video_analyzer,ytssubs_provider}.py" = ["BLE001", "S110", "S112"]
+"tests/{test_image_compress_io,test_scan_stability,test_subtitle_run}.py" = ["BLE001", "S110", "S112"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency markers are meant to be called in a default argument.
+extend-immutable-calls = [
+  "fastapi.Depends", "fastapi.Query", "fastapi.Body", "fastapi.File",
+  "fastapi.Form", "fastapi.Header", "fastapi.Path", "fastapi.Security",
+  # Request models used as a route's default body.
+  "app.schemas.DuplicateCriteriaRequest", "app.schemas.AudioDuplicateCriteriaRequest",
+]
 
 [tool.ruff.format]
 quote-style = "double"

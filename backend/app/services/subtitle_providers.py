@@ -12,7 +12,7 @@ import time
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import ClassVar, Literal, Protocol
 from urllib.parse import urlparse
 
 import requests
@@ -141,7 +141,7 @@ DEFAULT_GAP = 0.25
 class Politeness:
     """At most ``max_concurrent`` requests in flight and ``min_gap`` seconds between starts."""
 
-    _instances: dict[str, Politeness] = {}
+    _instances: ClassVar[dict[str, Politeness]] = {}
     _instances_lock = threading.Lock()
 
     def __init__(

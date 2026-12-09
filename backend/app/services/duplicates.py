@@ -323,7 +323,7 @@ def find_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
                     f = by_id_extract[fid]
                     if "byte_hash" in result:
                         f.byte_hash = result["byte_hash"]
-                    if "phash_frames" in result and result["phash_frames"]:
+                    if result.get("phash_frames"):
                         hashes = result["phash_frames"]
                         f.phash = hashes[0]
                         f.phash_frames = json.dumps([str(h) for h in hashes])

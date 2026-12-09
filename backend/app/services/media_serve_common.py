@@ -30,7 +30,7 @@ def stream_audio_mp3(path: str) -> Iterator[bytes]:
         stderr=subprocess.DEVNULL,
     )
     try:
-        assert proc.stdout is not None
+        assert proc.stdout is not None  # noqa: S101 - narrows the type: stdout is a pipe
         while chunk := proc.stdout.read(64 * 1024):
             yield chunk
     finally:

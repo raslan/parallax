@@ -18,7 +18,7 @@ def _clean_organize_root(engine):
     with Session(engine) as s:
         s.query(Setting).filter(Setting.key == "organize_root").delete()
         s.commit()
-    yield
+    return
 
 
 def _root(client, path):
@@ -154,6 +154,7 @@ def test_apply_route_one_failure_does_not_stop_the_rest(client, tmp_path):
         ["ffprobe", "-v", "error", "-show_entries", "format_tags=title", "-of", "csv=p=0", good],
         capture_output=True,
         text=True,
+        check=False,
     )
     assert out.stdout.strip() == "New"
 

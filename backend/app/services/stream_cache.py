@@ -94,6 +94,7 @@ def _probe_codecs(video_path: str) -> tuple[str | None, str | None, str | None, 
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         probed = json.loads(result.stdout)
     except Exception:
@@ -443,7 +444,7 @@ def _prepare(video_path: str, sid: str) -> None:
             return _fail(sid, "Couldn't read this file's keyframes")
         with _lock:
             if _state["sid"] != sid:
-                return
+                return None
             _state["plan"] = plan
             _state["playlist"] = hls_plan.media_playlist(plan, _INIT, "seg_{:05d}.m4s")
             _start_run_locked(0)
@@ -453,7 +454,7 @@ def _prepare(video_path: str, sid: str) -> None:
         while not os.path.exists(first_segment):
             with _lock:
                 if _state["sid"] != sid or run["cancelled"]:
-                    return
+                    return None
             if run["finished"]:
                 return _fail(sid, "ffmpeg failed to convert this file")
             time.sleep(_POLL_SECONDS)

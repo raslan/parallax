@@ -142,6 +142,7 @@ def probe_facts(path: str) -> StreamFacts:
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
     except subprocess.TimeoutExpired as e:
         raise ProbeError(f"Probing {name} timed out") from e

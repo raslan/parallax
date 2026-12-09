@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import os
 import shutil
@@ -10,6 +11,18 @@ from app.config import SCRATCH_DIR
 
 # Folders inside a library that scans and the watcher never index.
 EXCLUDED_DIRS: tuple[str, ...] = ("_originals", "_quarantine")
+
+# The event loop keeps only a weak reference to a task, so a fire-and-forget task nobody holds can
+# be garbage-collected while it runs.
+_background_tasks: set[asyncio.Task] = set()
+
+
+def spawn(coro) -> asyncio.Task:
+    """`asyncio.create_task` for fire-and-forget work: keeps a reference until the task is done."""
+    task = asyncio.create_task(coro)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    return task
 
 
 def is_ignored_media_name(name: str) -> bool:

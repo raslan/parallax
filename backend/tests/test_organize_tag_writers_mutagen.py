@@ -50,7 +50,7 @@ def _audio(path, codec_args, *meta):
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", *codec_args]
     for kv in meta:
         cmd += ["-metadata", kv]
-    r = subprocess.run([*cmd, str(path)], capture_output=True)
+    r = subprocess.run([*cmd, str(path)], capture_output=True, check=False)
     if r.returncode != 0:
         pytest.skip(f"ffmpeg cannot build {path}: {r.stderr[-80:]!r}")
     return str(path)
@@ -62,7 +62,7 @@ def _video(path, *extra):
         "-f", "lavfi", "-i", "sine=d=1", "-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=10",
         "-c:v", "mpeg4", "-c:a", "aac", *extra,
     ]  # fmt: skip
-    r = subprocess.run([*cmd, str(path)], capture_output=True)
+    r = subprocess.run([*cmd, str(path)], capture_output=True, check=False)
     if r.returncode != 0:
         pytest.skip(f"ffmpeg cannot build {path}")
     return str(path)
@@ -215,7 +215,10 @@ def test_mp4_moov_first_and_last_both_edit_cleanly(tmp_path, moov_first):
     big = "x" * 3000
     writers.edit_with_mutagen(p, {"title": "T", "description": big})
     decode = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", p, "-f", "null", "-"], capture_output=True, text=True
+        ["ffmpeg", "-v", "error", "-i", p, "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert decode.stderr == ""
     assert _fields(p)["description"] == big
