@@ -62,6 +62,24 @@ describe("useAudioPeaks", () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it("asks again when the file changed size and kept its date", async () => {
+    const spy = vi.spyOn(observatoryApi, "peaks").mockResolvedValueOnce([1]).mockResolvedValue([2]);
+    const client = new QueryClient();
+    const { result, rerender } = renderHook(
+      (size: number) => useAudioPeaks("a.flac", 1, { size, mtime: 5 }),
+      {
+        initialProps: 100,
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await waitFor(() => expect(result.current).toEqual([1]));
+    rerender(70);
+    await waitFor(() => expect(result.current).toEqual([2]));
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
   it("does not ask for a null path", () => {
     const spy = vi.spyOn(observatoryApi, "peaks");
     expect(setup(null).result.current).toBeNull();

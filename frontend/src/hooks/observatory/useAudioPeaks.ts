@@ -19,10 +19,11 @@ const MAX_PENDING_RETRIES = 150;
 export function useAudioPeaks(
   relPath: string | null,
   rootId: number | null,
-  mtime?: number,
+  file?: { size: number; mtime: number },
 ): number[] | null {
   const { data } = useQuery({
-    queryKey: qk.observatory.peaks(relPath ?? "", rootId, mtime),
+    // Size too: Compress and Toolbox give the new file the old one's date.
+    queryKey: qk.observatory.peaks(relPath ?? "", rootId, file?.size, file?.mtime),
     queryFn:
       relPath === null || rootId === null ? skipToken : () => observatoryApi.peaks(relPath, rootId),
     retry: (count, err) =>

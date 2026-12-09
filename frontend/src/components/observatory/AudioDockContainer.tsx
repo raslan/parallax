@@ -20,7 +20,7 @@ export function AudioDockContainer({
 }: ComponentProps<"div"> & { onStopped: () => void }) {
   const p = useAudioPlayer();
   const { position, duration } = useAudioPosition();
-  const peaks = useAudioPeaks(p.current?.relPath ?? null, p.queueRootId, p.current?.mtime);
+  const peaks = useAudioPeaks(p.current?.relPath ?? null, p.queueRootId, p.current ?? undefined);
   const [from, setFrom] = useState<{ rect: DOMRect | null } | null>(null);
   const expandRef = useRef<HTMLButtonElement>(null);
   const [volumeSettable] = useState(canSetVolume);

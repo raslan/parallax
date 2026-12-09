@@ -195,8 +195,8 @@ export const qk = {
       dir: string | undefined,
       rootId?: number | null,
     ) => ["observatory", "allFiles", kind, sort, dir, rootId] as const,
-    peaks: (relPath: string, rootId?: number | null, mtime?: number) =>
-      ["observatory", "peaks", relPath, rootId, mtime] as const,
+    peaks: (relPath: string, rootId?: number | null, size?: number, mtime?: number) =>
+      ["observatory", "peaks", relPath, rootId, size, mtime] as const,
     liveClip: (relPath: string, rootId?: number | null) =>
       ["observatory", "liveClip", relPath, rootId] as const,
     subtitles: (relPath: string, rootId?: number | null) =>
