@@ -31,6 +31,11 @@ export interface AudioFile {
   created_at: string;
 }
 
+export interface AudioAboveTarget {
+  file_ids: number[];
+  same_codec_headroom_pct: number;
+}
+
 export interface AudioCodec {
   id: string;
   label: string;

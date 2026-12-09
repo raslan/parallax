@@ -9,6 +9,8 @@ Key convention: every key goes through `normalize_rel` (NFC, no leading or trail
 for the root). The scanner must write `obs_entry` paths the same way so keys match.
 """
 
+import logging
+import os
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
@@ -16,7 +18,16 @@ from datetime import datetime
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
-from app.models.observatory import ObsEntry, ObsFavorite, ObsFolderAlias, ObsFolderCover
+from app.models.observatory import (
+    ObsEntry,
+    ObsFavorite,
+    ObsFolderAlias,
+    ObsFolderCover,
+    ObsRoot,
+)
+from app.observatory_db import ObsSession
+
+logger = logging.getLogger(__name__)
 
 MAX_REL_LENGTH = 4096
 
@@ -59,6 +70,32 @@ def set_favorite(db: Session, root_id: int, rel_path: str, on: bool) -> None:
     elif not on and row is not None:
         db.delete(row)
     db.commit()
+
+
+def follow_rename(old_path: str, new_path: str) -> None:
+    """Move a file's stars to its new name, after Parallax renamed it on disk. Never raises."""
+    old, new = (
+        os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
+        for p in (old_path, new_path)
+    )
+    try:
+        with ObsSession() as db:
+            for root_id, root in db.execute(select(ObsRoot.id, ObsRoot.path)).all():
+                prefix = root.rstrip("/") + "/"
+                if not (old.startswith(prefix) and new.startswith(prefix)):
+                    continue
+                old_rel, new_rel = (normalize_rel(p[len(prefix) :]) for p in (old, new))
+                star = db.get(ObsFavorite, (root_id, old_rel))
+                if star is None:
+                    continue
+                if db.get(ObsFavorite, (root_id, new_rel)) is None:
+                    db.add(
+                        ObsFavorite(root_id=root_id, rel_path=new_rel, created_at=star.created_at)
+                    )
+                db.delete(star)
+            db.commit()
+    except Exception:  # noqa: BLE001 - a star must never fail the job that renamed the file
+        logger.warning("could not move a favorite to a renamed file", exc_info=True)
 
 
 def list_favorites(db: Session, root_id: int, kind: str | None = None) -> list[FavoriteRow]:

@@ -42,15 +42,17 @@ When a video has to be re-encoded, a 10-bit one comes out as **HEVC** so it stay
 </Tab>
 <Tab value="Audio">
 
-Audio has three fixes:
+Audio has four fixes:
 
-**Trim** cuts seconds off the start, the end, or both. If that is all you pick, the file is cut without being re-encoded.
+**Trim** cuts seconds off the start, the end, or both. If that is all you pick, the file is cut without being re-encoded. FLAC is the exception: it is encoded again so the new length is recorded correctly, which loses no quality.
 
 **Channel fix** deals with sound that is only in one ear or has the wrong layout. You can make it mono, mix it down to stereo, or copy the left or the right side to both.
 
 **Normalize loudness** brings the file to a standard level, using a careful two-pass method, so tracks from different sources play at similar volume.
 
-A fixed file stays in the same format, with the same sample rate and bit depth, and keeps its tags and cover art. A few rare formats (such as WMA Pro, WMA Lossless and 32-bit Apple Lossless) cannot be written back, so a fix that needs re-encoding leaves those files untouched and the job says why.
+**Repackage to M4A** moves Opus sound from an `.opus` or `.ogg` file into an `.m4a` file without re-encoding it, so iPhones and iPads can jump around in it. Tags and cover art come along, and a star in [Observatory](/docs/observatory/favorites) stays with the file. Any other kind of file you selected is left unchanged and shows as failed, with the reason.
+
+Apart from that repackaging, a fixed file stays in the same format, with the same sample rate and bit depth, and keeps its tags and cover art. A few rare formats (such as WMA Pro, WMA Lossless and 32-bit Apple Lossless) cannot be written back, so a fix that needs re-encoding leaves those files untouched and the job says why.
 
 </Tab>
 </Tabs>

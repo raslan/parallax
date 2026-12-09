@@ -33,6 +33,9 @@ export const qk = {
   audioLibraries: () => ["audio-libraries"] as const,
   audioLibraryLeftovers: (id: number) => ["audio-libraries", id, "leftovers"] as const,
   audioFiles: (libraryId: number) => ["audio-files", libraryId] as const,
+  // Under audioFiles, so invalidating a library's files refreshes this too.
+  audioAboveTarget: (libraryId: number, codec: string, kbps: number) =>
+    ["audio-files", libraryId, "above-target", codec, kbps] as const,
   audioCompressCodecs: () => ["audio-compress", "codecs"] as const,
   audioOriginals: (libraryId?: number) =>
     libraryId === undefined
@@ -192,8 +195,8 @@ export const qk = {
       dir: string | undefined,
       rootId?: number | null,
     ) => ["observatory", "allFiles", kind, sort, dir, rootId] as const,
-    peaks: (relPath: string, rootId?: number | null) =>
-      ["observatory", "peaks", relPath, rootId] as const,
+    peaks: (relPath: string, rootId?: number | null, size?: number, mtime?: number) =>
+      ["observatory", "peaks", relPath, rootId, size, mtime] as const,
     liveClip: (relPath: string, rootId?: number | null) =>
       ["observatory", "liveClip", relPath, rootId] as const,
     subtitles: (relPath: string, rootId?: number | null) =>

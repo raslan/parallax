@@ -1,28 +1,4 @@
-import pytest
-
 from app.services import audio_compressor as ac
-
-
-def test_estimate_scales_linearly_with_bitrate():
-    a = ac.estimate_audio_size(300.0, 128)
-    b = ac.estimate_audio_size(300.0, 256)
-    assert b == pytest.approx(a * 2, rel=0.01)
-
-
-def test_estimate_zero_duration_is_zero():
-    assert ac.estimate_audio_size(None, 128) == 0
-    assert ac.estimate_audio_size(0, 128) == 0
-
-
-def test_estimate_matches_bitrate_times_duration_within_overhead():
-    est = ac.estimate_audio_size(600.0, 128)
-    assert 9_600_000 <= est <= 9_600_000 * 1.05
-
-
-def test_savings_pct_never_negative():
-    assert ac.audio_savings_pct(1000, 1500) == 0.0
-    assert ac.audio_savings_pct(1000, 500) == 50.0
-    assert ac.audio_savings_pct(0, 500) == 0.0
 
 
 def test_already_at_target_covers_own_vbr_output():

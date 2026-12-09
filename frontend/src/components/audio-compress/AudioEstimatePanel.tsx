@@ -43,6 +43,8 @@ export function AudioEstimatePanel({
   onBitrateChange,
   keepOriginal,
   onKeepOriginalChange,
+  m4a,
+  onM4aChange,
   selectedCount,
   currentBytes,
   estimatedBytes,
@@ -59,6 +61,8 @@ export function AudioEstimatePanel({
   onBitrateChange: (n: number) => void;
   keepOriginal: boolean;
   onKeepOriginalChange: (v: boolean) => void;
+  m4a: boolean;
+  onM4aChange: (v: boolean) => void;
   selectedCount: number;
   currentBytes: number;
   estimatedBytes: number;
@@ -132,7 +136,8 @@ export function AudioEstimatePanel({
                     Target codec
                     {selectedCodec && (
                       <span className="ml-2 font-mono text-3xs text-muted-foreground/40">
-                        via {selectedCodec.encoder} · {selectedCodec.ext}
+                        via {selectedCodec.encoder} ·{" "}
+                        {codec === "opus" && m4a ? ".m4a" : selectedCodec.ext}
                       </span>
                     )}
                   </p>
@@ -140,6 +145,26 @@ export function AudioEstimatePanel({
                 </div>
                 <RadioToggle value={codec} onChange={onCodecChange} options={codecs} />
               </div>
+
+              {codec === "opus" && (
+                <div className="space-y-2 px-4 py-4">
+                  <div>
+                    <p className="text-xs font-medium text-foreground">File type</p>
+                    <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                      The same audio either way. Files already at the target are skipped: Toolbox
+                      can repackage those without re-encoding.
+                    </p>
+                  </div>
+                  <RadioToggle
+                    value={m4a ? "m4a" : "opus"}
+                    onChange={(v) => onM4aChange(v === "m4a")}
+                    options={[
+                      { id: "opus", label: ".opus" },
+                      { id: "m4a", label: ".m4a", hint: "iPhone and iPad can seek in it" },
+                    ]}
+                  />
+                </div>
+              )}
 
               <div className="space-y-2 px-4 py-4">
                 <div>

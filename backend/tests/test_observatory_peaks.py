@@ -280,7 +280,7 @@ def test_first_call_is_202_then_the_stored_bytes(pk):
     r = _get(pk, "a.wav")
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/octet-stream"
-    assert r.headers["cache-control"] == "private, max-age=3600"
+    assert r.headers["cache-control"] == "no-store"
     assert "x-peaks-failed" not in r.headers
     assert len(r.content) == 1024 and max(r.content) == 255
     assert len(pk.queued) == 0

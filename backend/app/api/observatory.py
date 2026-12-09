@@ -470,9 +470,7 @@ async def read_peaks(
             headers={"X-Peaks-Failed": "1", **_NO_CACHE, **_NO_SNIFF},
         )
     return Response(
-        state.data,
-        media_type="application/octet-stream",
-        headers={"Cache-Control": "private, max-age=3600", **_NO_SNIFF},
+        state.data, media_type="application/octet-stream", headers={**_NO_CACHE, **_NO_SNIFF}
     )
 
 

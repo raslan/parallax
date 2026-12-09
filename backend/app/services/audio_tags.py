@@ -11,12 +11,20 @@ import os
 import mutagen
 from mutagen.asf import ASF
 from mutagen.id3 import ID3, ID3NoHeaderError
+from mutagen.mp4 import MP4, MP4FreeForm
 
 logger = logging.getLogger(__name__)
 
 # Ogg keeps its tags on the audio stream, every other format on the file.
 _OGG = (".opus", ".ogg", ".oga")
 _ID3_BY_HAND = (".wav", ".aiff", ".aif", ".aac")
+_M4A = (".m4a", ".m4b")
+# Vorbis comments that reach an MP4 without help: ffmpeg's own names, and the picture blocks.
+_MP4_NAMED = {
+    "title", "artist", "albumartist", "album_artist", "album", "composer", "genre", "date",
+    "comment", "copyright", "grouping", "lyrics", "description", "synopsis", "tracknumber",
+    "track", "discnumber", "disc", "encoder", "metadata_block_picture", "coverart",
+}  # fmt: skip
 # Pictures are copied by `audio_cover`; the length and chapter times may no longer be true.
 _LEFT_OUT = {"APIC", "TLEN", "CHAP", "CTOC"}
 
@@ -34,6 +42,52 @@ def metadata_args(src: str, out: str) -> list[str]:
     if _ext(src) == ".wma" and _ext(out) != ".wma" and (year := _wma_year(src)):
         args += ["-metadata", f"date={year}", "-metadata:s:a", f"date={year}"]
     return args
+
+
+def container_args(codec: str | None, out: str) -> list[str]:
+    """What `out` needs to hold `codec`."""
+    # For these names ffmpeg picks its iPod writer, which refuses Opus.
+    if codec == "opus" and _ext(out) in _M4A:
+        return ["-movflags", "+faststart", "-f", "mp4"]
+    return []
+
+
+def copy_custom_tags(src: str, out: str) -> list[str]:
+    """Give `out`, Opus in M4A, the tags of `src` that ffmpeg has no MP4 name for. Returns one
+    warning for each thing left out.
+
+    Raises when `out` cannot be written, so the caller keeps the source."""
+    if _ext(out) not in _M4A:
+        return []
+    written = MP4(out)
+    if written.info.codec != "Opus":
+        return []
+    try:
+        custom = _custom_tags(src)
+    except Exception as exc:  # noqa: BLE001 - mutagen raises many types for damaged tags
+        logger.warning("could not read tags (%s)", type(exc).__name__)
+        return ["Could not read the file's tags, so not all of them may have been copied"]
+    if not custom:
+        return []
+    if written.tags is None:
+        written.add_tags()
+    written.tags.update(custom)
+    written.save()
+    return []
+
+
+def _custom_tags(path: str) -> dict[str, list[MP4FreeForm]]:
+    if _ext(path) in _M4A:
+        tags = MP4(path).tags or {}
+        return {key: list(value) for key, value in tags.items() if key.startswith("----:")}
+    if _ext(path) not in _OGG:
+        return {}
+    audio = mutagen.File(path)
+    return {
+        f"----:com.apple.iTunes:{name}": [MP4FreeForm(v.encode("utf-8")) for v in audio[name]]
+        for name in (audio.tags or {}).keys()  # noqa: SIM118 - a mutagen tag container
+        if name.lower() not in _MP4_NAMED and not name.lower().startswith("chapter")
+    }
 
 
 def _wma_year(path: str) -> str | None:

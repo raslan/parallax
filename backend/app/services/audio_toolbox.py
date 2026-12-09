@@ -24,7 +24,7 @@ from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus
 from app.models.settings import get_setting
 from app.services import audio_cover, audio_scanner, audio_tags, file_props, media_length
-from app.services.audio_compressor import _has_encoder
+from app.services.audio_compressor import _has_encoder, _rescan_after_compress
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -32,6 +32,7 @@ from app.services.common import (
     kill_on_cancel,
     log,
     now,
+    output_name_taken,
     replace_source,
     should_cancel,
     temp_sibling_path,
@@ -150,8 +151,10 @@ def _build_audio_toolbox_cmd(
     bitrate_arg: str | None,
     measured: dict | None,
     format_args: Sequence[str] = (),
+    output_args: Sequence[str] = (),
+    force_encode: bool = False,
 ) -> list[str]:
-    reencode = normalize or channel_op is not None
+    reencode = force_encode or normalize or channel_op is not None
 
     cmd: list[str] = ["ffmpeg", "-y"]
     if trim_start > 0:
@@ -187,7 +190,7 @@ def _build_audio_toolbox_cmd(
     else:
         cmd += ["-c:a", "copy"]
 
-    cmd += ["-progress", "pipe:1", "-nostats", out]
+    cmd += [*output_args, "-progress", "pipe:1", "-nostats", out]
     return cmd
 
 
@@ -262,21 +265,38 @@ def _toolbox_fix_one(
     trim_start = float(settings.get("trim_start") or 0.0)
     trim_end = float(settings.get("trim_end") or 0.0)
     trimming = trim_start > 0 or trim_end > 0
-    if trimming:
+    to_m4a = bool(settings.get("to_m4a"))
+    ext = os.path.splitext(src)[1]
+    reencoding = normalize or channel_op is not None
+
+    stream: dict = {}
+    if reencoding or to_m4a or trimming or ext.lower() in (".m4a", ".m4b"):
+        # Read from the file: the catalogue has no sample format or bit depth.
+        stream = next(iter(audio_scanner.probe_audio(src).get("streams") or []), {})
+    codec = stream.get("codec_name")
+    # A copied FLAC cut keeps the source's length in its header. Encoding it again loses nothing.
+    reencoding = reencoding or (trimming and codec == "flac")
+    final = src
+    if to_m4a:
+        if codec != "opus" or ext.lower() not in (".opus", ".ogg", ".oga"):
+            return False, "Only an .opus or .ogg file with Opus audio can be repackaged to M4A"
+        ext = ".m4a"
+        final = os.path.splitext(src)[0] + ext
+        if taken := output_name_taken(src, final):
+            return False, taken
+
+    if trimming or to_m4a:
         # The catalogue's length can be a header guess; a cut is only ever sized from the packets.
         duration = media_length.packet_length(src, job_id=job_id)
         if should_cancel(job_id):
             return False, "Cancelled"
         if duration is None:
-            return False, "Could not read the file's length, so nothing was trimmed"
+            return False, "Could not read the file's length, so nothing was changed"
         if duration - trim_start - trim_end <= 0:
             return False, f"The trim is longer than the file ({duration:.0f} s)"
 
     encoder, bitrate_arg, format_args = "copy", None, []
-    if normalize or channel_op is not None:
-        # Read from the file: the catalogue has no sample format or bit depth.
-        stream = next(iter(audio_scanner.probe_audio(src).get("streams") or []), {})
-        codec = stream.get("codec_name")
+    if reencoding:
         if not codec:
             return False, "Could not read the file's audio format, so nothing was changed"
         chosen = _encoder_for_source(codec, bitrate_bps)
@@ -289,7 +309,6 @@ def _toolbox_fix_one(
     if should_cancel(job_id):
         return False, "Cancelled"
 
-    ext = os.path.splitext(src)[1]
     tmp = temp_sibling_path(src, ext, "compressing")  # watcher skips `.compressing*`
     cmd = _build_audio_toolbox_cmd(
         src,
@@ -303,6 +322,8 @@ def _toolbox_fix_one(
         bitrate_arg=bitrate_arg,
         measured=measured,
         format_args=format_args,
+        output_args=audio_tags.container_args(codec, tmp),
+        force_encode=reencoding,
     )
 
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="audiotoolbox_")
@@ -338,25 +359,33 @@ def _toolbox_fix_one(
             return False, stderr_text or f"ffmpeg exit {proc.returncode}"
         _safe_remove(err_path)
 
-        if trimming:
+        if trimming or to_m4a:
             written = media_length.packet_length(tmp, job_id=job_id)
             if should_cancel(job_id):
                 _safe_remove(tmp)
                 return False, "Cancelled"
-            problem = media_length.trim_mismatch(duration, written, trim_start, trim_end)
+            what = "trimmed" if trimming else "new"
+            problem = media_length.trim_mismatch(duration, written, trim_start, trim_end, what=what)
             if problem:
                 _safe_remove(tmp)
                 return False, problem
 
         # Tags first: the pictures then go into the same ID3 block.
-        for note in [*audio_tags.copy_id3(src, tmp), *audio_cover.copy_pictures(src, tmp)]:
+        for note in [
+            *audio_tags.copy_id3(src, tmp),
+            *audio_tags.copy_custom_tags(src, tmp),
+            *audio_cover.copy_pictures(src, tmp),
+        ]:
             if note_cb:
                 note_cb(note)
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
-        # Its own name, so there is no other file to find in the way.
-        replace_source(tmp, src, src, move_aside)
+        if taken := replace_source(tmp, src, final, move_aside):
+            return False, taken
 
+        if final != src:
+            _rescan_after_compress(src, final, ext)
+            return True, None
         db = SessionLocal()
         try:
             row = db.query(AudioFile).filter(AudioFile.path == src).first()

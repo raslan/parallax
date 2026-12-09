@@ -63,6 +63,8 @@ Two kinds of video may need a small change, and the job log tells you when it ha
 
 **Target codec** is the format of the new files: **Opus**, **AAC** or **MP3**. Opus gives the best quality for the size, AAC is widely supported, and MP3 plays on practically anything.
 
+**File type** appears when you pick Opus. The sound is the same either way. **.opus** is the usual choice, and **.m4a** suits iPhones and iPads, which cannot jump around properly in an `.opus` file. If a file is already small enough to be skipped, you can still change it to `.m4a` with [Toolbox](/docs/features/toolbox), without re-encoding. A star in [Observatory](/docs/observatory/favorites) stays with the file when its name changes.
+
 **Bitrate** is how much data each second of sound uses. Higher sounds better and makes a bigger file. The slider has a label next to the number that tells you what to expect, from low-quality voice settings up to "transparent", where you should not be able to hear a difference from the original, and on to archival quality.
 
 A file that is already at or below the bitrate you pick is skipped, so a file is never re-encoded to a higher bitrate than it already had.
@@ -101,6 +103,8 @@ Every video card also shows the saving it would get.
 **Keep originals** is a switch in the strip at the top of the page, next to the library picker, and it is on by default. When it is on, the old version of each file is moved to an `_originals` folder next to it and the new, smaller one takes its place. You can look through, restore or delete them on the [Originals](/docs/features/originals) page.
 
 If you switch it off, the original is replaced and you cannot get it back. Leave it on until you are sure you like the result.
+
+Before a new file replaces anything, Parallax checks that it did not come out shorter than the original. If it did, for example because the original is damaged partway through, the original is left as it was and the job says why.
 
 Compress never writes over a different file. If the new file type would give two files the same name (an `.avi` and a `.webm` that would both become `.mkv`, say), that file is skipped and the job says why.
 

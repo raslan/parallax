@@ -70,6 +70,10 @@ _TRIM_KEYFRAME_TOLERANCE = 0.5  # seconds — how close a preceding keyframe mus
 # `stream_cache` does. MP4 and MOV seek exactly, and aiming past would hide the first frames.
 _SEEKS_EARLY = {".mkv", ".webm"}
 _SEEK_MARGIN = 0.2
+# MPEG-TS has no seek index, so an input seek lands on a later keyframe. A re-encoded trim
+# seeks this far short and decodes the rest away.
+_NO_SEEK_INDEX = {".ts", ".mts", ".m2ts"}
+_SEEK_LEAD = 30.0
 
 
 def _build_toolbox_cmd(
@@ -137,11 +141,18 @@ def _build_toolbox_cmd(
     aimed = copy_seek_to is not None and not needs_video_reencode
     seek_to = copy_seek_to if aimed else trim_start
     ss_args = ["-ss", str(seek_to)] if trim_start > 0 else []
+    output_ss: list[str] = []
+    unindexed = os.path.splitext(input_path)[1].lower() in _NO_SEEK_INDEX
+    if trim_start > 0 and needs_video_reencode and unindexed:
+        lead = min(trim_start, _SEEK_LEAD)
+        ss_args = ["-ss", str(trim_start - lead)] if trim_start > lead else []
+        output_ss = ["-ss", str(lead)]
 
     cmd = ["ffmpeg", "-y", *hwaccel_args, *ss_args, "-i", input_path]
 
     if has_dual_input:
         cmd += [*ss_args, "-itsoffset", str(sync_offset_ms / 1000), "-i", input_path]
+    cmd += output_ss
     audio_input = 1 if has_dual_input else 0  # the plan was built with the same number
     cmd += plan.map_args if plan else ["-map", "0:v:0", "-map", f"{audio_input}:a?"]
     # In Matroska the plan maps subtitles itself, ahead of the attachments: ffmpeg fails with

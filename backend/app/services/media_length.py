@@ -18,6 +18,7 @@ from app.services.common import kill_on_cancel
 # boundary, so the result may run a little long, but must not be shorter than asked.
 _SHORT_TOLERANCE = 0.5
 _LONG_TOLERANCE = 1.0
+_CUT_SHORT_TOLERANCE = 2.0
 
 
 def packet_length(
@@ -73,6 +74,22 @@ def packet_length(
     return end if proc.returncode == 0 and end is not None and end > 0 else None
 
 
+def cut_short(src: str, out: str, *, video: bool = False, job_id: int | None = None) -> str | None:
+    """A message when a re-encoded file lost part of `src`, else None. Blocking (reads both)."""
+    source = packet_length(src, video=video, job_id=job_id)
+    if source is None:
+        return None  # nothing to compare with
+    written = packet_length(out, video=video, job_id=job_id)
+    if written is None:
+        return "The new file could not be read, so the original was left untouched"
+    if written >= source - _CUT_SHORT_TOLERANCE:
+        return None
+    return (
+        f"The new file came out {written:.0f} s long instead of about {source:.0f} s, "
+        "so the original was left untouched"
+    )
+
+
 def length_moved(before: float | None, after: float | None) -> bool:
     """True when a stored length was replaced by a clearly different one, so whatever was built
     against the old one (a waveform) is wrong."""
@@ -86,15 +103,16 @@ def trim_mismatch(
     trim_end: float,
     *,
     extra: float = 0.0,
+    what: str = "trimmed",
 ) -> str | None:
     """A message when a trimmed file is not as long as was asked, else None. `extra` is how much
     longer it may also be (a stream-copy video trim starts at the keyframe before)."""
     if output_length is None:
-        return "The trimmed file could not be read, so the original was left untouched"
+        return f"The {what} file could not be read, so the original was left untouched"
     expected = source_length - trim_start - trim_end
     if expected - _SHORT_TOLERANCE <= output_length <= expected + _LONG_TOLERANCE + extra:
         return None
     return (
-        f"The trimmed file came out {output_length:.0f} s long instead of about "
+        f"The {what} file came out {output_length:.0f} s long instead of about "
         f"{expected:.0f} s, so the original was left untouched"
     )

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 
 from app.models.file import FileStatus
-from app.services import stats
+from app.services import observatory_user_data, stats
 
 
 @dataclass(frozen=True)
@@ -321,6 +321,9 @@ def restore_one(kind: OriginalsKind, db, path: str) -> str:
         file_obj.extension = ext if kind.dotted_extension else ext.lstrip(".")
         db.commit()
         kind.rescan_fn(db, file_obj)
+
+    if current and current != restore_path:
+        observatory_user_data.follow_rename(current, restore_path)
 
     # After the commit: the stat has its own session and must not contend for the lock.
     stats.record_restore(kind.media, original_size, current_size)
