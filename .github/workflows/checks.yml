@@ -67,3 +67,11 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e DATA_DIR=/tmp/px-data \
             -v "$PWD":/repo -w /repo/backend --entrypoint sh parallax:test -c \
             'python3.12 -m pip install -q --user -r requirements-dev.txt && python3.12 -m pytest -n auto -q tests'
+
+      # Type checking needs the packages only the image has. The baseline holds the errors that
+      # existed when it went on (backend/pyproject.toml), so only a new one fails.
+      - name: Types
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD":/repo -w /repo/backend --entrypoint sh parallax:test -c \
+            'python3.12 -m pip install -q --user -r requirements-dev.txt && python3.12 -m basedpyright'
