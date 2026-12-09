@@ -7,7 +7,8 @@ export default {
   "frontend/**/*.{ts,tsx}": (absolutePaths) => {
     const quoted = absolutePaths.map((p) => JSON.stringify(p)).join(" ");
     return [
-      `${path.join(frontendBinDir, "eslint")} --config frontend/eslint.config.js --fix ${quoted}`,
+      // An npm script runs from frontend/, where ESLint finds eslint-suppressions.json (the ratchet).
+      `npm --prefix frontend run --silent lint:staged -- ${quoted}`,
       `${path.join(frontendBinDir, "prettier")} --config frontend/.prettierrc.json --write ${quoted}`,
     ];
   },

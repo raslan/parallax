@@ -27,13 +27,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { canRetryCpu } from "@/lib/retryCpu";
-import {
-  FileGridCard,
-  FileListHeader,
-  FileListRow,
-  ColHeader,
-  SortDir,
-} from "@/components/FileSelectGrid";
+import type { SortDir } from "@/components/FileSelectGrid";
+import { FileGridCard, FileListHeader, FileListRow, ColHeader } from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { PageTitle } from "@/components/PageTitle";

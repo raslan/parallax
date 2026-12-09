@@ -27,6 +27,28 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Rules that need type information, so they can see which calls return a promise.
+    // `**/` because the commit hook runs ESLint from the repo root, where a bare `src/` would not match.
+    files: ["**/src/**/*.{ts,tsx}"],
+    // useScrollMargin.test.tsx shares its name with a .ts test, so TypeScript leaves it out of the project.
+    ignores: ["**/src/components/ui/**", "**/src/hooks/useScrollMargin.test.tsx"],
+    languageOptions: {
+      parserOptions: { project: ["./tsconfig.app.json"], tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      // An async handler passed as an attribute (onClick) is fine in React; anywhere else it is not.
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
+      "@typescript-eslint/consistent-type-imports": ["error", { disallowTypeAnnotations: false }],
+      "@typescript-eslint/ban-ts-comment": [
+        "error",
+        { "ts-expect-error": "allow-with-description", "ts-ignore": true, "ts-nocheck": true },
+      ],
+      eqeqeq: ["error", "always", { null: "ignore" }],
+    },
+  },
   { files: ["scripts/**/*.ts"], languageOptions: { globals: globals.node } },
   eslintConfigPrettier,
 );

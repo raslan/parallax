@@ -7,13 +7,8 @@ import { FileToolbar } from "@/components/FileToolbar";
 import { toolboxApi, api, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import type { VideoFile } from "@/types/file";
-import {
-  FileGridCard,
-  FileListHeader,
-  FileListRow,
-  ColHeader,
-  SortDir,
-} from "@/components/FileSelectGrid";
+import type { SortDir } from "@/components/FileSelectGrid";
+import { FileGridCard, FileListHeader, FileListRow, ColHeader } from "@/components/FileSelectGrid";
 import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
