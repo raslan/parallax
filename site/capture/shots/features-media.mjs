@@ -61,7 +61,7 @@ export default [
     id: "features/compress/audio",
     kind: "still",
     route: "/audio-compress",
-    alt: "Audio compression settings: output format, a bitrate slider with a quality label, and the estimated size and saving.",
+    alt: "Audio compression settings: output format, file type, a bitrate slider with a quality label, and the estimated size and saving.",
     waitFor: [/Compress/],
     setup: async (page) => {
       await page
@@ -70,7 +70,7 @@ export default [
         .click();
       await page.getByText("Bitrate", { exact: true }).first().waitFor();
     },
-    crop: { rect: { x: 832, y: 0, width: 608, height: 560 } },
+    crop: { rect: { x: 832, y: 0, width: 608, height: 690 } },
   },
   {
     id: "features/originals/quarantined",

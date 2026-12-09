@@ -201,12 +201,12 @@
   "features/compress/audio": {
     "id": "features/compress/audio",
     "kind": "still",
-    "alt": "Audio compression settings: output format, a bitrate slider with a quality label, and the estimated size and saving.",
+    "alt": "Audio compression settings: output format, file type, a bitrate slider with a quality label, and the estimated size and saving.",
     "route": "/audio-compress",
     "src": "features/compress/audio.webp",
     "width": 608,
-    "height": 560,
-    "bytes": 42226,
+    "height": 690,
+    "bytes": 52418,
     "quality": 90
   },
   "features/files/images": {
