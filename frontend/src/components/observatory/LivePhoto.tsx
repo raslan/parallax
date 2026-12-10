@@ -54,12 +54,14 @@ export function LivePhoto({
   clip,
   rootId,
   playing,
+  zoomed,
   onPlayingChange,
 }: {
   entry: ObsEntry;
   clip: string;
   rootId: number;
   playing: boolean;
+  zoomed: boolean;
   onPlayingChange: (playing: boolean) => void;
 }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -91,7 +93,13 @@ export function LivePhoto({
       // tall photo fits); only the picture itself takes presses, not the empty space around it.
       className="pointer-events-none relative flex h-full w-full touch-none select-none items-center justify-center [-webkit-touch-callout:none]"
       onPointerDown={(e) => {
-        if (e.button !== 0 || reducedMotion()) return;
+        if (e.button !== 0 || reducedMotion() || zoomed) return;
+        // A second finger before the hold fires is a pinch, not a hold.
+        if (timer.current) {
+          clearTimeout(timer.current);
+          timer.current = null;
+          return;
+        }
         // Keep the pointer so a drifting finger still ends the hold on release, not on leave.
         e.currentTarget.setPointerCapture?.(e.pointerId);
         timer.current = setTimeout(() => {
@@ -109,7 +117,7 @@ export function LivePhoto({
         alt={entry.name}
         decoding="async"
         draggable={false}
-        className="pointer-events-auto max-h-full max-w-full object-contain"
+        className="pointer-events-auto! max-h-full max-w-full object-contain"
       />
       {playing && (
         <video

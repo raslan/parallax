@@ -14,6 +14,7 @@ import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/observatory/LivePho
 import { PausedPlayButton } from "@/components/observatory/PausedPlayButton";
 import { ViewerFooter, ViewerTitleBar } from "@/components/observatory/ViewerBars";
 import { ViewerVideo } from "@/components/observatory/ViewerVideo";
+import { ZoomStage } from "@/components/ZoomStage";
 import { useFeedStep } from "@/hooks/observatory/useFeedStep";
 import { useLiveClip } from "@/hooks/observatory/useLiveClip";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
@@ -145,6 +146,9 @@ function ViewerBody({
   const playing = clip !== null && livePlaying === entry.relPath;
   const setPlaying = useCallback((on: boolean) => setLivePlaying(on ? latest.current : null), []);
   const liveToggle = clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />;
+  const [zoomedFor, setZoomedFor] = useState<string | null>(null);
+  const zoomed = zoomedFor === entry.relPath;
+  const onZoomedChange = useCallback((on: boolean) => setZoomedFor(on ? latest.current : null), []);
 
   useEffect(() => {
     if (entry.kind === "video" || playing) claim("video");
@@ -310,7 +314,7 @@ function ViewerBody({
         held.current = false;
         if (e.touches.length === 1 && t0) press.current = { x: t0.clientX, y: t0.clientY };
         touchStart.current =
-          e.touches.length === 1 && t0 && !own ? { x: t0.clientX, y: t0.clientY } : null;
+          e.touches.length === 1 && t0 && !own && !zoomed ? { x: t0.clientX, y: t0.clientY } : null;
       }}
       // The video player counts any quick pointer release as a tap, however far the finger went,
       // and would show its controls after a swipe: the end of a swipe stays here.
@@ -350,11 +354,11 @@ function ViewerBody({
       <div
         data-ob-stage
         // With a mouse the arrows sit beside the media; on touch they lie over it. Feed takes
-        // every touch itself (it pages on a vertical swipe) and fills the screen. That also turns
-        // off native pinch-zoom here.
+        // every touch itself (it pages on a vertical swipe) and fills the screen, as does a photo,
+        // which zooms by pinch. That also turns off the browser's own pinch-zoom here.
         className={cn(
           "relative flex min-h-0 flex-1 items-center justify-center",
-          feed ? "touch-none" : "touch-pan-y",
+          feed || entry.kind === "image" ? "touch-none" : "touch-pan-y",
           !overlay.touch && !feed && "px-14",
         )}
       >
@@ -389,23 +393,26 @@ function ViewerBody({
               tapControls={overlay.tapControls}
               fill={feed}
             />
-          ) : clip ? (
-            <LivePhoto
-              key={entry.relPath}
-              entry={entry}
-              clip={clip}
-              rootId={rootId}
-              playing={playing}
-              onPlayingChange={setPlaying}
-            />
           ) : (
-            <img
-              key={entry.relPath}
-              src={fileUrl(entry.relPath, rootId)}
-              alt={entry.name}
-              decoding="async"
-              className="max-h-full max-w-full object-contain"
-            />
+            <ZoomStage key={entry.relPath} wheel={!feed} onZoomedChange={onZoomedChange}>
+              {clip ? (
+                <LivePhoto
+                  entry={entry}
+                  clip={clip}
+                  rootId={rootId}
+                  playing={playing}
+                  zoomed={zoomed}
+                  onPlayingChange={setPlaying}
+                />
+              ) : (
+                <img
+                  src={fileUrl(entry.relPath, rootId)}
+                  alt={entry.name}
+                  decoding="async"
+                  className="pointer-events-auto! max-h-full max-w-full object-contain"
+                />
+              )}
+            </ZoomStage>
           )}
         </div>
         {!feed && (

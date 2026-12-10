@@ -97,8 +97,7 @@ describe("ViewerModal", () => {
   it("keeps a photo inside the stage so it cannot cover the title bar", () => {
     render(<Harness start={2} />);
     const img = screen.getByRole("img", { name: "c.jpg" });
-    const stage = img.parentElement!;
-    expect(stage.className).toContain("h-full");
+    const stage = img.closest<HTMLElement>(".h-full")!;
     expect(stage.className).toContain("w-full");
     expect(img.className).toContain("max-h-full");
   });

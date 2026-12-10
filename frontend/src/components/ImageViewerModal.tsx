@@ -3,6 +3,9 @@ import { X } from "lucide-react";
 import { imageApi } from "@/lib/api";
 import type { ImageFile } from "@/types/image";
 import { formatSize } from "@/lib/format";
+import { ZoomStage } from "@/components/ZoomStage";
+
+const noop = () => {};
 
 /** `src` overrides the image-library full-size URL for files that are not library rows (Organize). */
 export function ImageViewerModal({
@@ -43,11 +46,15 @@ export function ImageViewerModal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <img
-          src={src ?? imageApi.fullUrl(img.id)}
-          alt={img.filename}
-          className="min-h-0 max-h-[80vh] w-auto max-w-full mx-auto rounded-lg object-contain"
-        />
+        <div className="h-[80vh] max-h-full min-h-0 touch-none">
+          <ZoomStage wheel onZoomedChange={noop}>
+            <img
+              src={src ?? imageApi.fullUrl(img.id)}
+              alt={img.filename}
+              className="pointer-events-auto! max-h-full max-w-full rounded-lg object-contain"
+            />
+          </ZoomStage>
+        </div>
         <p className="text-white/50 text-xs text-center wrap-anywhere">
           {img.width && img.height ? `${img.width}×${img.height} · ` : ""}
           {formatSize(img.size)} · {img.path}
