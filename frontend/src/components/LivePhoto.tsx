@@ -1,9 +1,7 @@
 import { useEffect, useRef } from "react";
 import { CircleDot } from "lucide-react";
 import { OB_CONTROL } from "@/lib/observatoryControls";
-import { fileUrl } from "@/lib/observatoryMedia";
 import { cn } from "@/lib/utils";
-import type { ObsEntry } from "@/types/observatory";
 
 export const HOLD_MS = 300;
 
@@ -50,16 +48,16 @@ export function LiveToggle({ playing, onToggle }: { playing: boolean; onToggle: 
  * on the picture only.
  */
 export function LivePhoto({
-  entry,
-  clip,
-  rootId,
+  src,
+  clipSrc,
+  alt,
   playing,
   zoomed,
   onPlayingChange,
 }: {
-  entry: ObsEntry;
-  clip: string;
-  rootId: number;
+  src: string;
+  clipSrc: string;
+  alt: string;
   playing: boolean;
   zoomed: boolean;
   onPlayingChange: (playing: boolean) => void;
@@ -113,8 +111,8 @@ export function LivePhoto({
       onContextMenu={(e) => e.preventDefault()}
     >
       <img
-        src={fileUrl(entry.relPath, rootId)}
-        alt={entry.name}
+        src={src}
+        alt={alt}
         decoding="async"
         draggable={false}
         className="pointer-events-auto! max-h-full max-w-full object-contain"
@@ -122,7 +120,7 @@ export function LivePhoto({
       {playing && (
         <video
           ref={video}
-          src={fileUrl(clip, rootId)}
+          src={clipSrc}
           muted
           playsInline
           autoPlay

@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import type { TapControls } from "@/components/PlayerControls";
 import { useSubtitleTracks } from "@/hooks/observatory/useSubtitleTracks";
 import { useVideoSource } from "@/hooks/useVideoSource";
-import { useVideoZoom } from "@/hooks/observatory/useVideoZoom";
+import { useVideoZoom } from "@/hooks/useVideoZoom";
 import { observatoryApi } from "@/lib/api";
 import { fileUrl } from "@/lib/observatoryMedia";
 import { cn } from "@/lib/utils";

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useVideoZoom } from "@/hooks/useVideoZoom";
 import { Loader2, X } from "lucide-react";
 import { streamApi } from "@/lib/api";
 import { notifyUnauthorized } from "@/lib/api/client";
@@ -12,6 +13,8 @@ import { TapHint } from "@/components/TapHint";
 // Video.js and its skin CSS load on first open so they stay out of the main bundle.
 const VideoJsPlayer = lazy(() => import("./VideoJsPlayer"));
 const VideoJsAudioPlayer = lazy(() => import("./VideoJsAudioPlayer"));
+
+const noop = () => {};
 
 interface PlayableFile {
   id: number;
@@ -61,6 +64,14 @@ export function VideoPlayerModal({
     statusFn,
     skip: !!isAudio,
   });
+
+  const stage = useRef<HTMLDivElement>(null);
+  useVideoZoom(
+    stage,
+    (prepStatus === "ready" || prepStatus === "error") && tracksReady,
+    true,
+    noop,
+  );
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -113,7 +124,7 @@ export function VideoPlayerModal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="min-h-0 flex-1">
+        <div ref={stage} className="min-h-0 flex-1">
           {(prepStatus === "checking" || prepStatus === "running") && (
             <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
               <Loader2 className="h-6 w-6 animate-spin text-white/70" />

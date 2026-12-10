@@ -10,7 +10,7 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { FeedChrome } from "@/components/observatory/FeedChrome";
-import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/observatory/LivePhoto";
+import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/LivePhoto";
 import { PausedPlayButton } from "@/components/observatory/PausedPlayButton";
 import { ViewerFooter, ViewerTitleBar } from "@/components/observatory/ViewerBars";
 import { ViewerVideo } from "@/components/observatory/ViewerVideo";
@@ -399,9 +399,9 @@ function ViewerBody({
             <ZoomStage key={entry.relPath} wheel={!feed} onZoomedChange={onZoomedChange}>
               {clip ? (
                 <LivePhoto
-                  entry={entry}
-                  clip={clip}
-                  rootId={rootId}
+                  src={fileUrl(entry.relPath, rootId)}
+                  clipSrc={fileUrl(clip, rootId)}
+                  alt={entry.name}
                   playing={playing}
                   zoomed={zoomed}
                   onPlayingChange={setPlaying}

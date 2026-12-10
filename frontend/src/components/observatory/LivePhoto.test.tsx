@@ -11,7 +11,7 @@ vi.mock("@/components/VideoJsPlayer", () => ({
 
 import { ViewerModal } from "./ViewerModal";
 import { EntryTile } from "./EntryTile";
-import { HOLD_MS } from "./LivePhoto";
+import { HOLD_MS } from "@/components/LivePhoto";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 
 const photo = (over: Partial<ObsEntry> = {}): ObsEntry => ({

@@ -1,13 +1,16 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { imageApi } from "@/lib/api";
+import { useLiveClips } from "@/hooks/useLiveClips";
 import type { ImageFile } from "@/types/image";
 import { formatSize } from "@/lib/format";
+import { LivePhoto, LiveToggle } from "@/components/LivePhoto";
 import { ZoomStage } from "@/components/ZoomStage";
 
-const noop = () => {};
-
-/** `src` overrides the image-library full-size URL for files that are not library rows (Organize). */
+/**
+ * `src` overrides the image-library full-size URL for files that are not library rows (Organize);
+ * such a file is never looked up as a Live Photo.
+ */
 export function ImageViewerModal({
   img,
   src,
@@ -19,6 +22,12 @@ export function ImageViewerModal({
   detail?: React.ReactNode;
   onClose: () => void;
 }) {
+  const [playing, setPlaying] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const { clips } = useLiveClips(src ? [] : [img.id]);
+  const live = clips[img.id] !== undefined;
+  const url = src ?? imageApi.fullUrl(img.id);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -38,21 +47,35 @@ export function ImageViewerModal({
           <p className="min-w-0 text-white text-sm font-medium truncate pr-4" title={img.path}>
             {img.filename}
           </p>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="touch-target text-white/70 hover:text-white transition-colors shrink-0"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {live && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />}
+            <button
+              onClick={onClose}
+              aria-label="Close"
+              className="touch-target text-white/70 hover:text-white transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
         <div className="h-[80vh] max-h-full min-h-0 touch-none">
-          <ZoomStage wheel onZoomedChange={noop}>
-            <img
-              src={src ?? imageApi.fullUrl(img.id)}
-              alt={img.filename}
-              className="pointer-events-auto! max-h-full max-w-full rounded-lg object-contain"
-            />
+          <ZoomStage wheel onZoomedChange={setZoomed}>
+            {live ? (
+              <LivePhoto
+                src={url}
+                clipSrc={imageApi.liveClipUrl(img.id)}
+                alt={img.filename}
+                playing={playing}
+                zoomed={zoomed}
+                onPlayingChange={setPlaying}
+              />
+            ) : (
+              <img
+                src={url}
+                alt={img.filename}
+                className="pointer-events-auto! max-h-full max-w-full rounded-lg object-contain"
+              />
+            )}
           </ZoomStage>
         </div>
         <p className="text-white/50 text-xs text-center wrap-anywhere">

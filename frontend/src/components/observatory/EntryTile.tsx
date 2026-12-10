@@ -5,7 +5,7 @@ import { entryAspect, thumbnailUrl, tintFor } from "@/lib/observatoryMedia";
 import { cn } from "@/lib/utils";
 import type { ObsEntry } from "@/types/observatory";
 import { FavoriteStar } from "./FavoriteStar";
-import { LiveBadge } from "./LivePhoto";
+import { LiveBadge } from "@/components/LivePhoto";
 import { Thumb } from "./Thumb";
 
 /**
