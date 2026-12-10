@@ -1,0 +1,6 @@
+{
+  "python noqa": 78,
+  "python type ignore": 7,
+  "eslint disable": 68,
+  "typescript suppression": 2
+}

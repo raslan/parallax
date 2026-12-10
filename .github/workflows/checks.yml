@@ -33,11 +33,25 @@ jobs:
       - name: Install
         run: npm ci
 
+      # The same gates as the commit hook, so a commit that skipped it is still caught.
+      - name: Lint
+        run: npm run lint
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Types
+        run: npx tsc -b
+
       - name: Dead code
         run: npm run knip
 
       - name: Tests
         run: npm test
+
+      - name: Suppression counts
+        working-directory: .
+        run: node scripts/check-suppressions.mjs
 
   backend:
     runs-on: ubuntu-latest
@@ -47,6 +61,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # Lint and the violation-count ratchet run on the runner; they need only ruff, not the image.
+      - name: Lint
+        run: |
+          pip install -q ruff==0.7.4
+          ruff check backend
+          ruff format --check backend
+          python3 backend/tools/ruff_baseline.py
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4

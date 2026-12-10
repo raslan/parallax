@@ -10,6 +10,7 @@ export default {
       // An npm script runs from frontend/, where ESLint finds eslint-suppressions.json (the ratchet).
       `npm --prefix frontend run --silent lint:staged -- ${quoted}`,
       `${path.join(frontendBinDir, "prettier")} --config frontend/.prettierrc.json --write ${quoted}`,
+      "node scripts/check-suppressions.mjs",
     ];
   },
   // The public site (site/) is its own package; reuse the frontend's prettier + config for formatting.
@@ -24,6 +25,12 @@ export default {
   "{site/**,frontend/src/components/layout/nav-config.ts,frontend/src/lib/docsRoutes.json}": () => ["npm --prefix site run check:quick"],
   "backend/**/*.py": (absolutePaths) => {
     const quoted = absolutePaths.map((p) => JSON.stringify(p)).join(" ");
-    return [`ruff check --fix ${quoted}`, `ruff format ${quoted}`];
+    return [
+      `ruff check --fix ${quoted}`,
+      `ruff format ${quoted}`,
+      // The ratchets over the whole project: violation counts per file, and suppression counts.
+      "python3 backend/tools/ruff_baseline.py",
+      "node scripts/check-suppressions.mjs",
+    ];
   },
 };

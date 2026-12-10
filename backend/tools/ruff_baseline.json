@@ -1,0 +1,247 @@
+{
+  "backend/app/api/settings.py": {
+    "BLE001": 1,
+    "C901": 1,
+    "PLR0912": 1,
+    "S110": 1
+  },
+  "backend/app/database.py": {
+    "BLE001": 2,
+    "S110": 2
+  },
+  "backend/app/main.py": {
+    "BLE001": 3,
+    "PLR0915": 1
+  },
+  "backend/app/services/artwork.py": {
+    "BLE001": 3,
+    "S110": 2
+  },
+  "backend/app/services/audio_compressor.py": {
+    "BLE001": 5,
+    "C901": 2,
+    "PLR0912": 2,
+    "PLR0913": 1,
+    "PLR0915": 1,
+    "S110": 2
+  },
+  "backend/app/services/audio_scanner.py": {
+    "BLE001": 2,
+    "C901": 2,
+    "PLR0912": 2,
+    "PLR0915": 1
+  },
+  "backend/app/services/audio_toolbox.py": {
+    "BLE001": 2,
+    "C901": 2,
+    "PLR0911": 1,
+    "PLR0912": 1,
+    "PLR0913": 1,
+    "PLR0915": 2,
+    "S110": 1
+  },
+  "backend/app/services/compressor.py": {
+    "BLE001": 7,
+    "C901": 3,
+    "PLR0912": 2,
+    "PLR0913": 2,
+    "PLR0915": 3,
+    "S110": 4
+  },
+  "backend/app/services/downloader.py": {
+    "BLE001": 7,
+    "C901": 1,
+    "PLR0912": 1,
+    "PLR0915": 1,
+    "S110": 3
+  },
+  "backend/app/services/duplicates.py": {
+    "BLE001": 3,
+    "C901": 2,
+    "PLR0912": 2,
+    "PLR0915": 2
+  },
+  "backend/app/services/encoder.py": {
+    "BLE001": 2
+  },
+  "backend/app/services/fs_watcher.py": {
+    "BLE001": 3,
+    "PLR0915": 1,
+    "S110": 2
+  },
+  "backend/app/services/gallery_dl.py": {
+    "BLE001": 2,
+    "C901": 2,
+    "PLR0912": 2,
+    "PLR0915": 1
+  },
+  "backend/app/services/gpu_pool.py": {
+    "BLE001": 1
+  },
+  "backend/app/services/hls_common.py": {
+    "S112": 1
+  },
+  "backend/app/services/image_compress_estimate.py": {
+    "BLE001": 2
+  },
+  "backend/app/services/image_compressor.py": {
+    "BLE001": 2,
+    "C901": 1,
+    "PLR0912": 1,
+    "PLR0913": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/image_extract.py": {
+    "C901": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/image_replace.py": {
+    "PLR0912": 1
+  },
+  "backend/app/services/image_scanner.py": {
+    "BLE001": 5,
+    "C901": 1,
+    "PLR0912": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/image_upscaler.py": {
+    "BLE001": 2,
+    "C901": 1,
+    "PLR0912": 1,
+    "PLR0913": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/item_runner.py": {
+    "BLE001": 1,
+    "C901": 1,
+    "PLR0913": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/keyframes.py": {
+    "C901": 1,
+    "PLR0912": 1
+  },
+  "backend/app/services/live_photo.py": {
+    "C901": 1,
+    "PLR0912": 1
+  },
+  "backend/app/services/model_manager.py": {
+    "BLE001": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/nfo.py": {
+    "BLE001": 1
+  },
+  "backend/app/services/observatory_files.py": {
+    "BLE001": 2
+  },
+  "backend/app/services/observatory_peaks_job.py": {
+    "PLR0915": 1,
+    "S110": 1
+  },
+  "backend/app/services/observatory_scan_job.py": {
+    "PLR0915": 1
+  },
+  "backend/app/services/observatory_scanner.py": {
+    "C901": 1,
+    "PLR0912": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/organize_files.py": {
+    "BLE001": 2
+  },
+  "backend/app/services/organize_scan.py": {
+    "BLE001": 1
+  },
+  "backend/app/services/organize_tag_plan.py": {
+    "BLE001": 3,
+    "PLR0911": 1
+  },
+  "backend/app/services/organize_tag_sync.py": {
+    "BLE001": 1
+  },
+  "backend/app/services/originals_common.py": {
+    "BLE001": 1
+  },
+  "backend/app/services/phash_scanner.py": {
+    "BLE001": 2,
+    "PLR0915": 1
+  },
+  "backend/app/services/scanner.py": {
+    "BLE001": 6,
+    "C901": 1,
+    "PLR0912": 1,
+    "PLR0915": 1,
+    "S110": 2
+  },
+  "backend/app/services/shared_audio.py": {
+    "C901": 1,
+    "PLR0912": 1,
+    "S110": 1
+  },
+  "backend/app/services/splice.py": {
+    "BLE001": 2,
+    "C901": 1,
+    "PLR0912": 1,
+    "PLR0913": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/stream_cache.py": {
+    "BLE001": 1
+  },
+  "backend/app/services/subf2m_provider.py": {
+    "BLE001": 1,
+    "S110": 1
+  },
+  "backend/app/services/subtitle_files.py": {
+    "BLE001": 2,
+    "S112": 1
+  },
+  "backend/app/services/subtitle_generate.py": {
+    "C901": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/subtitle_identity.py": {
+    "BLE001": 1
+  },
+  "backend/app/services/subtitle_lengths.py": {
+    "BLE001": 3
+  },
+  "backend/app/services/subtitle_run.py": {
+    "BLE001": 2
+  },
+  "backend/app/services/subtitle_search.py": {
+    "BLE001": 4,
+    "PLR0911": 1
+  },
+  "backend/app/services/subtitle_service.py": {
+    "BLE001": 1
+  },
+  "backend/app/services/subtitle_sync.py": {
+    "BLE001": 2,
+    "PLR0915": 1
+  },
+  "backend/app/services/subtitle_translate.py": {
+    "C901": 1,
+    "PLR0913": 1,
+    "PLR0915": 1
+  },
+  "backend/app/services/tmdb.py": {
+    "BLE001": 1
+  },
+  "backend/app/services/toolbox.py": {
+    "BLE001": 10,
+    "C901": 3,
+    "PLR0911": 1,
+    "PLR0912": 3,
+    "PLR0913": 1,
+    "PLR0915": 3,
+    "S110": 4
+  },
+  "backend/app/services/video_analyzer.py": {
+    "BLE001": 3
+  },
+  "backend/app/services/ytssubs_provider.py": {
+    "BLE001": 2
+  }
+}
