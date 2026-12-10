@@ -73,6 +73,13 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Each of these changed the types basedpyright sees (sqlalchemy 2.1, beautifulsoup4 4.13+)
+      # or must match the ruff the commit hook runs on the host, so they move by hand.
+      - dependency-name: sqlalchemy
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: beautifulsoup4
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: ruff
 
   - package-ecosystem: docker
     directory: /
