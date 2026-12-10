@@ -381,12 +381,14 @@ describe("ViewerModal", () => {
       expect(hidden()).toBe(true);
     });
 
-    it("a tap beside the media toggles them too, and never closes the viewer", () => {
+    it("a tap beside the media closes the viewer, a swipe that ends there does not", async () => {
       render(<Harness start={2} />);
       const stage = screen.getByRole("dialog").querySelector("[data-ob-stage]")!;
-      tap(stage);
-      expect(hidden()).toBe(false);
+      swipeLeft(stage);
+      fireEvent.click(stage, at(80, 104));
       expect(screen.getByRole("dialog")).toBeTruthy();
+      tap(stage);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
 
     it("keeps the close button on screen while the rest is hidden", async () => {
@@ -453,12 +455,11 @@ describe("ViewerModal", () => {
       expect(hidden()).toBe(true);
     });
 
-    it("asks the player to follow a tap beside the video", async () => {
+    it("closes on a tap beside the video instead of toggling the controls", async () => {
       render(<Harness start={1} />);
       await screen.findByTestId("player");
       tap(screen.getByRole("dialog").querySelector("[data-ob-stage]")!);
-      expect(handed.tapControls?.request).toMatchObject({ show: true });
-      expect(hidden()).toBe(false);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
 
     it("keeps the end of a swipe from the player, which would take it for a tap", async () => {
