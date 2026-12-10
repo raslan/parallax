@@ -5,14 +5,35 @@ const OWN_CONTROLS = "button, input, [role='slider'], [role^='menu'], [data-inte
 /** A mouse drag longer than this is a pan, so the click that ends it is swallowed. */
 const DRAG_PX = 4;
 
+const TAP_MS = 250;
+const TAP_PX = 10;
+const DOUBLE_TAP_MS = 300;
+
 type View = { s: number; x: number; y: number };
 type Point = { x: number; y: number };
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a: Touch, b: Touch): Point => ({
   x: (a.clientX + b.clientX) / 2,
   y: (a.clientY + b.clientY) / 2,
 });
+
+/** Where the picture sits on one axis of the element once `object-fit: contain` letterboxes it. */
+function shown(el: HTMLVideoElement, axis: "x" | "y") {
+  const { offsetWidth: w, offsetHeight: h, videoWidth: vw, videoHeight: vh } = el;
+  if (!vw || !vh) return { at: 0, size: axis === "x" ? w : h };
+  const f = Math.min(w / vw, h / vh);
+  const size = (axis === "x" ? vw : vh) * f;
+  return { at: ((axis === "x" ? w : h) - size) / 2, size };
+}
+
+/** Keep the zoomed picture's edges on the box's edges; centre it on an axis it doesn't fill. */
+function bound(v: number, s: number, box: number, pic: { at: number; size: number }) {
+  const lo = box - (pic.at + pic.size) * s;
+  const hi = -pic.at * s;
+  return lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
+}
 
 /**
  * Pinch, wheel and drag zoom for the `<video>` inside `ref`, scaling only the picture: the
@@ -44,24 +65,25 @@ export function useVideoZoom(
           ? { s: 1, x: 0, y: 0 }
           : {
               s,
-              x: clamp(next.x, el.offsetWidth * (1 - s), 0),
-              y: clamp(next.y, el.offsetHeight * (1 - s), 0),
+              x: bound(next.x, s, el.offsetWidth, shown(el, "x")),
+              y: bound(next.y, s, el.offsetHeight, shown(el, "y")),
             };
       el.style.transformOrigin = "0 0";
       el.style.transform = s === 1 ? "" : `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
       if (view.s > 1 !== was) onZoomedChange(view.s > 1);
     };
 
-    // A point in client space, as a position on the untransformed picture.
-    const local = (p: Point, from: View): Point | null => {
+    // A point in client space, as a position on the untransformed picture. The rect carries the
+    // view applied now, so subtract that one, not the gesture's starting view.
+    const local = (p: Point): Point | null => {
       const r = video()?.getBoundingClientRect();
       if (!r) return null;
-      return { x: p.x - (r.left - from.x), y: p.y - (r.top - from.y) };
+      return { x: p.x - (r.left - view.x), y: p.y - (r.top - view.y) };
     };
     // The view that keeps the picture point under `anchor` (taken at `from`) under `to`.
     const anchored = (from: View, anchor: Point, to: Point, s: number): View | null => {
-      const a = local(anchor, from);
-      const b = local(to, from);
+      const a = local(anchor);
+      const b = local(to);
       if (!a || !b) return null;
       return {
         s,
@@ -139,7 +161,31 @@ export function useVideoZoom(
       e.stopPropagation();
     };
 
+    // A second quick tap while zoomed resets the zoom. It is stopped in the capture phase so the
+    // skin's own double-tap (fullscreen, or a seek) never sees it.
+    let down: { at: Point; t: number } | null = null;
+    let lastTap: { at: Point; t: number } | null = null;
+    const onPointerDown = (e: PointerEvent) => {
+      down = { at: { x: e.clientX, y: e.clientY }, t: e.timeStamp };
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      const start = down;
+      down = null;
+      if (!start || own(e.target)) return;
+      const at = { x: e.clientX, y: e.clientY };
+      const tapped = e.timeStamp - start.t <= TAP_MS && dist(at, start.at) <= TAP_PX;
+      const again =
+        tapped && lastTap && e.timeStamp - lastTap.t <= DOUBLE_TAP_MS && dist(at, lastTap.at) <= 40;
+      lastTap = tapped && !again ? { at, t: e.timeStamp } : null;
+      if (again && view.s > 1) {
+        e.stopPropagation();
+        show({ s: 1, x: 0, y: 0 });
+      }
+    };
+
     const opts = { passive: false } as const;
+    root.addEventListener("pointerdown", onPointerDown, true);
+    root.addEventListener("pointerup", onPointerUp, true);
     root.addEventListener("touchstart", onTouchStart, opts);
     root.addEventListener("touchmove", onTouchMove, opts);
     root.addEventListener("touchend", onTouchEnd);
@@ -149,6 +195,8 @@ export function useVideoZoom(
     root.addEventListener("mousemove", onMouseMove);
     root.addEventListener("click", onClickCapture, true);
     return () => {
+      root.removeEventListener("pointerdown", onPointerDown, true);
+      root.removeEventListener("pointerup", onPointerUp, true);
       root.removeEventListener("touchstart", onTouchStart);
       root.removeEventListener("touchmove", onTouchMove);
       root.removeEventListener("touchend", onTouchEnd);

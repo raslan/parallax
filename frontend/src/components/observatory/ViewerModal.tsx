@@ -37,6 +37,11 @@ const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interact
 // The seek bar is left out of the slider rule: its own 1 s step would otherwise beat our 5 s.
 const OWN_ARROWS =
   "input, select, textarea, a[href], [role='slider']:not(.media-time-slider-thumb), [role^='menu']";
+const CONTROLS = "button, a, input, [role='slider'], [data-ob-player]";
+/** A press that moved this far is a drag or swipe, not a click. */
+const STILL_PX = 8;
+const isStill = (from: { x: number; y: number } | null, e: { clientX: number; clientY: number }) =>
+  !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) <= STILL_PX;
 const EDGE_S = 0.5;
 /** Seconds an arrow seeks in the viewer (audio's waveform uses the same step). */
 const KEY_SEEK_S = 5;
@@ -191,8 +196,9 @@ function ViewerBody({
    * and the press must be a still click with no text selected, so a swipe or a drag that ends on
    * the backdrop never closes it.
    *
-   * On a touch screen the media fills the stage, so nothing there closes: a tap on it shows or
-   * hides the controls over it (a tap on the video itself is the player's to handle).
+   * On a touch screen a still tap on the backdrop closes the same way (not in feed, where the
+   * media fills the screen); a tap on the media shows or hides the controls over it (a tap on
+   * the video itself is the player's to handle).
    */
   const onClick = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (suppressClick.current) {
@@ -205,25 +211,18 @@ function ViewerBody({
     if (window.getSelection()?.toString()) return;
     const target = e.target;
     if (!(target instanceof Element)) return;
-    if (overlay.touch) {
-      const onStage =
-        target.closest("[data-ob-stage]") &&
-        !target.closest("button, a, input, [role='slider'], [data-ob-player]");
-      if (onStage && !held.current) overlay.show(!overlay.shown);
-      return;
-    }
-    // Feed is edge to edge: there is no backdrop to click (the X, Escape and the folder close it).
-    if (feed) return;
     const media =
       panel.current?.querySelectorAll<HTMLElement>("img, video, [data-ob-player]") ?? [];
-    if ([...media].some((m) => m.contains(target))) return;
-    if (
-      target.closest("[data-ob-overlay]") ||
-      target.closest("button, a, input, [role='slider'], [data-ob-player]")
-    ) {
+    const onMedia = [...media].some((m) => m.contains(target));
+    const onControl = target.closest(CONTROLS) !== null;
+    // Feed is edge to edge: there is no backdrop (the X, Escape and the folder close it).
+    if (feed || onMedia || onControl || target.closest("[data-ob-overlay]")) {
+      const onStage = target.closest("[data-ob-stage]") !== null && !onControl;
+      if (overlay.touch && onStage && !held.current) overlay.show(!overlay.shown);
       return;
     }
-    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 8) return;
+    if (overlay.touch && (zoomed || held.current)) return;
+    if (!isStill(from, e)) return;
     close();
   };
 
