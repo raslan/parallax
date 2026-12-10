@@ -25,10 +25,10 @@
   "dependencies": {
     "@fontsource-variable/inter": "5.3.1",
     "@fontsource-variable/playfair": "5.3.1",
-    "fumadocs-core": "^16.19.11",
+    "fumadocs-core": "^16.20.0",
     "fumadocs-mdx": "^15.6.6",
-    "fumadocs-openapi": "^12.6.11",
-    "fumadocs-ui": "^16.19.11",
+    "fumadocs-openapi": "^12.6.12",
+    "fumadocs-ui": "^16.20.0",
     "lucide-react": "^1.69.0",
     "next": "^16.5.0",
     "react": "^19.3.1",
