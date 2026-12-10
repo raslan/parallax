@@ -5,7 +5,7 @@ python-multipart==0.0.12
 imagehash==4.3.1
 Pillow==13.0.0
 pillow-heif==0.22.0
-requests==2.32.3
+requests==2.33.0
 babelfish==0.6.1
 guessit==3.8.0
 beautifulsoup4==4.12.3
