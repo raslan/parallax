@@ -54,6 +54,7 @@ export const imageApi = {
   thumbnailUrl: (id: number, version?: string | number | null) =>
     `/api/images/${id}/thumbnail${version ? `?v=${encodeURIComponent(String(version))}` : ""}`,
   fullUrl: (id: number) => `/api/images/${id}/full`,
+  liveClipUrl: (id: number) => `/api/images/${id}/live`,
   streamUrl: (library_id?: number | null) =>
     `/api/images/stream${library_id != null ? `?library_id=${library_id}` : ""}`,
 

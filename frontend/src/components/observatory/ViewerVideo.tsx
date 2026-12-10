@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback } from "react";
+import { lazy, Suspense, useCallback, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import type { TapControls } from "@/components/PlayerControls";
 import { useSubtitleTracks } from "@/hooks/observatory/useSubtitleTracks";
 import { useVideoSource } from "@/hooks/useVideoSource";
+import { useVideoZoom } from "@/hooks/useVideoZoom";
 import { observatoryApi } from "@/lib/api";
 import { fileUrl } from "@/lib/observatoryMedia";
 import { cn } from "@/lib/utils";
@@ -43,12 +44,17 @@ export function ViewerVideo({
   rootId,
   tapControls,
   fill = false,
+  wheel,
+  onZoomedChange,
 }: {
   entry: ObsEntry;
   rootId: number;
   tapControls?: TapControls;
   fill?: boolean;
+  wheel: boolean;
+  onZoomedChange: (zoomed: boolean) => void;
 }) {
+  const box = useRef<HTMLDivElement>(null);
   // `useVideoSource` wants stable functions: these close over the root and change only with it.
   const prepareFn = useCallback(
     (path: string) => observatoryApi.streamPrepare(path, rootId),
@@ -66,12 +72,15 @@ export function ViewerVideo({
   });
   const tracks = useSubtitleTracks(entry.relPath, rootId);
   const spinner = <Spinner fill={fill} />;
-  if (status === "checking" || status === "running") return spinner;
+  const preparing = status === "checking" || status === "running";
+  useVideoZoom(box, !preparing, wheel, onZoomedChange);
+  if (preparing) return spinner;
   return (
     // The skin rings its whole container when it has :focus-visible, and the viewer focuses the
     // player on mount (which is keyboard modality after a file switch), so that ring reads as a
     // border around the video. Inner controls keep their own focus rings.
     <div
+      ref={box}
       data-ob-player
       className={cn(
         "[&_.media-container:focus-visible]:outline-hidden",

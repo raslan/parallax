@@ -547,6 +547,25 @@ async def get_full(image_id: int):
     return FileResponse(path, headers=headers)
 
 
+@router.get("/{image_id}/live", summary="Stream a Live Photo's clip")
+async def get_live_clip(image_id: int):
+    """The short clip paired with a Live Photo, for the viewer. 404 when the image has none."""
+    db = SessionLocal()
+    try:
+        f = db.get(ImageFile, image_id)
+        if not f:
+            raise HTTPException(404, "Image not found")
+        path = f.path
+    finally:
+        db.close()
+    clip = await run_in_threadpool(live_photo.find_clip, path) if os.path.exists(path) else None
+    if clip is None:
+        raise HTTPException(404, "This image has no Live Photo clip")
+    return FileResponse(
+        clip.path, media_type="video/quicktime", headers={"Cache-Control": "no-store"}
+    )
+
+
 @router.post("/{image_id}/quarantine", status_code=200)
 def quarantine_image(image_id: int, db: Session = Depends(get_db)):
     f = db.get(ImageFile, image_id)

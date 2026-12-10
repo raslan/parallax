@@ -41,8 +41,9 @@ def exif(monkeypatch):
 
 
 @pytest.fixture
-def make(engine, tmp_path):
+def make(engine, tmp_path, monkeypatch):
     Session = sessionmaker(bind=engine)
+    monkeypatch.setattr(images_api, "SessionLocal", Session)
     db = Session()
     lib = ImageLibrary(name="L", path=str(tmp_path))
     db.add(lib)
@@ -72,6 +73,20 @@ def _paired(exif, *stems):
     for stem in stems:
         exif["ids"][f"{stem}.HEIC"] = stem
         exif["ids"][f"{stem}.MOV"] = stem
+
+
+def test_live_route_streams_the_paired_clip(client, make, exif):
+    _paired(exif, "IMG_1")
+    a = make("IMG_1.HEIC", 10, 100)
+    r = client.get(f"/api/images/{a}/live")
+    assert r.status_code == 200
+    assert r.content == b"m" * 100
+
+
+def test_live_route_404_without_a_clip(client, make, exif):
+    a = make("plain.HEIC", 10)
+    assert client.get(f"/api/images/{a}/live").status_code == 404
+    assert client.get("/api/images/999999/live").status_code == 404
 
 
 def test_quarantine_moves_clip_and_credits_both(client, make, exif, calls, tmp_path):

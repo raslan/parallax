@@ -5750,6 +5750,45 @@
         }
       }
     },
+    "/api/images/{image_id}/live": {
+      "get": {
+        "tags": ["images"],
+        "summary": "Stream a Live Photo's clip",
+        "description": "The short clip paired with a Live Photo, for the viewer. 404 when the image has none.",
+        "operationId": "get_live_clip_api_images__image_id__live_get",
+        "parameters": [
+          {
+            "name": "image_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Image Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/images/{image_id}/quarantine": {
       "post": {
         "tags": ["images"],

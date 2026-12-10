@@ -393,8 +393,8 @@
     "src": "app/player/open.webp",
     "width": 1440,
     "height": 780,
-    "bytes": 215472,
-    "quality": 90
+    "bytes": 185124,
+    "quality": 85
   },
   "landing/hero/files-grid": {
     "id": "landing/hero/files-grid",
@@ -2944,7 +2944,7 @@
     "src": "observatory/library/viewer-video.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 203496,
+    "bytes": 250640,
     "quality": 90
   },
   "observatory/audio/dock": {
