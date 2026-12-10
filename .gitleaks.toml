@@ -1,0 +1,8 @@
+title = "Parallax secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Saved web pages used as parser fixtures. Their ad-network keys are public page content, not credentials."
+paths = ['''backend/tests/fixtures/''']
