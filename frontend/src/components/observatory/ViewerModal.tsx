@@ -392,6 +392,8 @@ function ViewerBody({
               rootId={rootId}
               tapControls={overlay.tapControls}
               fill={feed}
+              wheel={!feed}
+              onZoomedChange={onZoomedChange}
             />
           ) : (
             <ZoomStage key={entry.relPath} wheel={!feed} onZoomedChange={onZoomedChange}>
