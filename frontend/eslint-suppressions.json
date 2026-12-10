@@ -242,13 +242,28 @@
       "count": 1
     }
   },
+  "src/hooks/observatory/useCurrentRoot.ts": {
+    "@typescript-eslint/no-restricted-imports": {
+      "count": 1
+    }
+  },
   "src/hooks/useCountUp.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
     }
   },
+  "src/hooks/useDocumentTitle.ts": {
+    "@typescript-eslint/no-restricted-imports": {
+      "count": 1
+    }
+  },
   "src/hooks/useJobPoll.ts": {
     "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    }
+  },
+  "src/hooks/useOrganizeDelete.tsx": {
+    "@typescript-eslint/no-restricted-imports": {
       "count": 1
     }
   },

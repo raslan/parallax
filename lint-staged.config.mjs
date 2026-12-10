@@ -31,6 +31,9 @@ export default {
       // The ratchets over the whole project: violation counts per file, and suppression counts.
       "python3 backend/tools/ruff_baseline.py",
       "node scripts/check-suppressions.mjs",
+      "node scripts/check-file-sizes.mjs",
+      // Import boundaries (backend/pyproject.toml). Needs `pip install import-linter` on the host.
+      "sh -c 'cd backend && lint-imports'",
     ];
   },
 };
