@@ -1,5 +1,7 @@
 # Dependency update pull requests. They target develop, the integration branch (never main), one
-# weekly batch per ecosystem so a week of updates is one review, not twenty.
+# weekly batch per ecosystem so a week of updates is one review, not twenty. Major versions are
+# ignored: a major upgrade is a deliberate piece of work, done by hand. Security updates still
+# arrive for them.
 version: 2
 
 updates:
@@ -24,6 +26,9 @@ updates:
     groups:
       frontend-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /site
@@ -35,6 +40,9 @@ updates:
     groups:
       site-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /
@@ -46,6 +54,9 @@ updates:
     groups:
       root-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # The backend pins exact versions, so every update is a deliberate edit. The AI and media
   # libraries are large and move together; the full suite in CI is the check on each batch.
@@ -59,6 +70,9 @@ updates:
     groups:
       backend-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /
