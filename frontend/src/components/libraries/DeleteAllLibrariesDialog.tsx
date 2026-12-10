@@ -97,7 +97,7 @@ export function DeleteAllLibrariesDialog<T extends LibraryBase>({
                 variant="outline"
                 onClick={() => {
                   onClose();
-                  navigate(kind.leftoverReviewRoute);
+                  void navigate(kind.leftoverReviewRoute);
                 }}
                 className="w-full justify-start"
               >

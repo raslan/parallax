@@ -311,8 +311,8 @@ export function ImageQuarantined() {
   const images = quarantined ?? [];
 
   const load = () => {
-    queryClient.invalidateQueries({ queryKey: qk.imageQuarantined() });
-    queryClient.invalidateQueries({ queryKey: qk.imageLibraries() });
+    void queryClient.invalidateQueries({ queryKey: qk.imageQuarantined() });
+    void queryClient.invalidateQueries({ queryKey: qk.imageLibraries() });
   };
 
   const byLibrary = (() => {

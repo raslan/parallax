@@ -346,7 +346,7 @@ export function Compress() {
 
   useLiveFiles("video", libraryId, () => {
     if (libraryId != null) {
-      queryClient.invalidateQueries({ queryKey: qk.compressFiles(libraryId) });
+      void queryClient.invalidateQueries({ queryKey: qk.compressFiles(libraryId) });
     }
   });
 
@@ -362,7 +362,7 @@ export function Compress() {
   } = useJobPoll({
     onTerminal: (job) => {
       if (job.status === "completed" && job.library_id != null) {
-        queryClient.invalidateQueries({ queryKey: qk.compressFiles(job.library_id) });
+        void queryClient.invalidateQueries({ queryKey: qk.compressFiles(job.library_id) });
       }
     },
   });

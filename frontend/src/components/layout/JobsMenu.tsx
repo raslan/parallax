@@ -41,18 +41,18 @@ export function JobsMenu() {
 
   const openJob = (id: number) => {
     setOpen(false);
-    navigate(`/jobs?focus=${id}`);
+    void navigate(`/jobs?focus=${id}`);
   };
 
   const viewAll = () => {
     setOpen(false);
-    navigate("/jobs");
+    void navigate("/jobs");
   };
 
   const cancel = async (id: number) => {
     try {
       await api.cancelJob(id);
-      queryClient.invalidateQueries({ queryKey: qk.jobs() });
+      void queryClient.invalidateQueries({ queryKey: qk.jobs() });
     } catch {
       /* surfaced on the jobs page */
     }
@@ -102,12 +102,12 @@ export function JobsMenu() {
                 title="Stop this job"
                 onClick={(e) => {
                   e.stopPropagation();
-                  cancel(j.id);
+                  void cancel(j.id);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.stopPropagation();
-                    cancel(j.id);
+                    void cancel(j.id);
                   }
                 }}
                 className="touch-target shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"

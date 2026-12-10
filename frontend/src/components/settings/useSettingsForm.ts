@@ -37,7 +37,7 @@ export function useSettingsForm<T extends FieldValues>(
   const mutation = useMutation({
     mutationFn: (v: T) => api.updateSettings(toBody(v)),
     onSuccess: (_res, v) => {
-      qc.invalidateQueries({ queryKey: qk.settings() });
+      void qc.invalidateQueries({ queryKey: qk.settings() });
       form.reset(v);
     },
   });
@@ -46,7 +46,7 @@ export function useSettingsForm<T extends FieldValues>(
     saving: mutation.isPending,
     saved: mutation.isSuccess && !form.formState.isDirty,
     dirty: form.formState.isDirty,
-    onSave: form.handleSubmit((v) => mutation.mutate(v)),
+    onSave: () => void form.handleSubmit((v) => mutation.mutate(v))(),
   };
 
   return { form, settings, isLoading, save };

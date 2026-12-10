@@ -162,7 +162,7 @@ export function Toolbox() {
 
   useLiveFiles("video", libraryId, () => {
     if (libraryId != null) {
-      queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(libraryId) });
+      void queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(libraryId) });
     }
   });
 
@@ -178,7 +178,7 @@ export function Toolbox() {
   } = useJobPoll({
     onTerminal: (job) => {
       if (job.status === "completed" && job.library_id != null) {
-        queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(job.library_id) });
+        void queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(job.library_id) });
       }
     },
   });

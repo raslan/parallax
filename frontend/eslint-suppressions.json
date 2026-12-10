@@ -2,9 +2,6 @@
   "src/components/DirPicker.tsx": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
     }
   },
   "src/components/PlayerControls.tsx": {
@@ -34,11 +31,6 @@
   },
   "src/components/audio-compress/AudioEstimatePanel.tsx": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "src/components/audio-toolbox/AudioToolboxFixChips.tsx": {
-    "@typescript-eslint/switch-exhaustiveness-check": {
       "count": 1
     }
   },
@@ -94,9 +86,6 @@
   "src/components/identify/MediaSearchDialog.tsx": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
     }
   },
   "src/components/identify/PreviewSheet.tsx": {
@@ -117,31 +106,6 @@
       "count": 1
     }
   },
-  "src/components/layout/CommandPalette.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 5
-    }
-  },
-  "src/components/layout/JobsMenu.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 5
-    }
-  },
-  "src/components/libraries/DeleteAllLibrariesDialog.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/components/libraries/DeleteLibraryDialog.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/components/libraries/LibraryManagerPage.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/components/observatory/FullScreenPlayer.tsx": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -157,11 +121,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/components/observatory/SearchModalContainer.tsx": {
-    "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
   },
@@ -192,20 +151,11 @@
     }
   },
   "src/components/originals/OriginalsPage.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "src/components/settings/HardwareTab.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     },
@@ -226,19 +176,8 @@
       "count": 1
     }
   },
-  "src/components/settings/ModelsTab.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/components/settings/useSettingsForm.ts": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
       "count": 1
     }
   },
@@ -252,9 +191,6 @@
   },
   "src/components/splice/MergeTab.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "@typescript-eslint/no-floating-promises": {
       "count": 2
     },
     "complexity": {
@@ -306,47 +242,14 @@
       "count": 1
     }
   },
-  "src/components/toolbox/ToolboxFixChips.tsx": {
-    "@typescript-eslint/switch-exhaustiveness-check": {
-      "count": 1
-    }
-  },
-  "src/hooks/observatory/useAllFilesView.test.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/hooks/observatory/useCurrentRoot.test.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/hooks/useCountUp.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
     }
   },
-  "src/hooks/useDebouncedValue.test.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    }
-  },
   "src/hooks/useJobPoll.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
-    }
-  },
-  "src/hooks/useJobsFeed.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    }
-  },
-  "src/hooks/useOrganizeDelete.test.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
     }
   },
   "src/hooks/useOrganizeTagEdits.ts": {
@@ -357,11 +260,6 @@
   "src/hooks/useSubtitleActivity.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
-    }
-  },
-  "src/hooks/useSubtitleCompare.test.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
     }
   },
   "src/hooks/useSubtitleCompare.ts": {
@@ -393,9 +291,6 @@
   "src/hooks/useVideoSource.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
     }
   },
   "src/hooks/useWorkerRequest.ts": {
@@ -413,27 +308,12 @@
       "count": 1
     }
   },
-  "src/lib/fileFieldFactories.ts": {
-    "@typescript-eslint/switch-exhaustiveness-check": {
-      "count": 1
-    }
-  },
   "src/lib/nameGroups.ts": {
     "complexity": {
       "count": 2
     },
     "max-depth": {
       "count": 7
-    }
-  },
-  "src/lib/organizeSearch.ts": {
-    "@typescript-eslint/switch-exhaustiveness-check": {
-      "count": 1
-    }
-  },
-  "src/lib/organizeSort.ts": {
-    "@typescript-eslint/switch-exhaustiveness-check": {
-      "count": 2
     }
   },
   "src/lib/organizeTagEdits.ts": {
@@ -450,9 +330,6 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     },
@@ -462,9 +339,6 @@
   },
   "src/pages/AudioCompress.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "@typescript-eslint/no-floating-promises": {
       "count": 2
     },
     "complexity": {
@@ -478,9 +352,6 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     },
@@ -491,16 +362,10 @@
   "src/pages/AudioFiles.tsx": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
     }
   },
   "src/pages/AudioToolbox.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "@typescript-eslint/no-floating-promises": {
       "count": 2
     },
     "complexity": {
@@ -514,9 +379,6 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -526,9 +388,6 @@
   },
   "src/pages/Compress.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "@typescript-eslint/no-floating-promises": {
       "count": 2
     },
     "complexity": {
@@ -542,21 +401,12 @@
     }
   },
   "src/pages/ContentReview.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     }
   },
   "src/pages/Downloads.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "@typescript-eslint/switch-exhaustiveness-check": {
       "count": 1
     },
     "complexity": {
@@ -570,9 +420,6 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -583,9 +430,6 @@
   "src/pages/Files.tsx": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
     }
   },
   "src/pages/Galleries.tsx": {
@@ -605,9 +449,6 @@
     }
   },
   "src/pages/Identify.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -636,9 +477,6 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -646,15 +484,7 @@
       "count": 1
     }
   },
-  "src/pages/ImageLibraries.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/pages/ImageQuarantined.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -671,12 +501,6 @@
     }
   },
   "src/pages/Images.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -714,9 +538,6 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
     },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     },
@@ -738,11 +559,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/pages/observatory/Library.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
     }
   },
   "src/themes/importer.ts": {

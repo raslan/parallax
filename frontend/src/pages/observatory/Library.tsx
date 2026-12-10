@@ -141,7 +141,7 @@ function AllFiles() {
               onToggleFavorite={toggleFavorite}
               folder={{
                 label: item.entry.folderName,
-                onOpen: () => navigate(folderHref(item.entry.folder, rootId)),
+                onOpen: () => void navigate(folderHref(item.entry.folder, rootId)),
               }}
             />
           )}
@@ -175,7 +175,7 @@ function AllFiles() {
             return {
               label: e.folderName,
               // Replace the viewer's history entry, so Back returns to where Feed was opened.
-              onOpen: () => navigate(folderHref(e.folder, rootId), { replace: true }),
+              onOpen: () => void navigate(folderHref(e.folder, rootId), { replace: true }),
             };
           }}
         />

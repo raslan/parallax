@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Images, ScanLine } from "lucide-react";
+import { toast } from "sonner";
 import { imageApi, qk } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import type { ImageLibrary, ImageScanRequest } from "@/types/image";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -32,7 +34,10 @@ function ImageScanControl({ libraryId, scanning, onScanned }: ScanControlProps) 
     try {
       await imageApi.scanLibrary(libraryId, { ...opts, reset });
     } catch (e: unknown) {
-      if (!(e instanceof Error && e.message?.includes("409"))) throw e;
+      if (!(e instanceof Error && e.message?.includes("409"))) {
+        toast.error(getErrorMessage(e, "Could not start the scan"));
+        return;
+      }
     }
     onScanned();
   };
@@ -78,7 +83,7 @@ function ImageScanControl({ libraryId, scanning, onScanned }: ScanControlProps) 
                   destructive: true,
                 })
               ) {
-                scan(true);
+                void scan(true);
               }
             }}
           >

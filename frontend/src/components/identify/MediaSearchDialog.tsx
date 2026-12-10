@@ -52,7 +52,7 @@ export function MediaSearchDialog({
     setResults([]);
     setSearchedFor("");
     if (!initialQuery.trim()) return;
-    const id = setTimeout(() => doSearch(initialQuery, mediaType), 0);
+    const id = setTimeout(() => void doSearch(initialQuery, mediaType), 0);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuery]);

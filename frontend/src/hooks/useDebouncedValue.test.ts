@@ -13,11 +13,11 @@ describe("useDebouncedValue", () => {
     });
     expect(result.current).toBe("a");
     rerender({ v: "ab" });
-    act(() => vi.advanceTimersByTime(200));
+    void act(() => vi.advanceTimersByTime(200));
     rerender({ v: "abc" });
-    act(() => vi.advanceTimersByTime(200));
+    void act(() => vi.advanceTimersByTime(200));
     expect(result.current).toBe("a");
-    act(() => vi.advanceTimersByTime(100));
+    void act(() => vi.advanceTimersByTime(100));
     expect(result.current).toBe("abc");
   });
 });

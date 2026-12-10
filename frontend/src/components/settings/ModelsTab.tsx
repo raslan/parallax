@@ -75,8 +75,8 @@ export function ModelsTab() {
     queryFn: () => modelsApi.getActiveDownload(),
   });
   const reloadModels = () => {
-    qc.invalidateQueries({ queryKey: qk.models() });
-    qc.invalidateQueries({ queryKey: qk.modelActiveDownload() });
+    void qc.invalidateQueries({ queryKey: qk.models() });
+    void qc.invalidateQueries({ queryKey: qk.modelActiveDownload() });
   };
 
   const nudenetModels = models.filter((m) => m.type === "nudenet");

@@ -72,7 +72,7 @@ export function useVideoSource({
         setStatus("running");
         setProgress(s.progress);
         let failures = 0;
-        pollRef.current = setInterval(async () => {
+        const tick = async () => {
           try {
             const poll = await statusFn(path);
             if (cancelled) return;
@@ -96,7 +96,8 @@ export function useVideoSource({
               setError(getErrorMessage(e, "Could not check the stream"));
             }
           }
-        }, 1500);
+        };
+        pollRef.current = setInterval(() => void tick(), 1500);
       })
       .catch(() => {
         if (!cancelled) setStatus("ready");

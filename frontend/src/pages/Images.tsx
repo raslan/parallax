@@ -154,7 +154,7 @@ export function Images() {
 
   const reload = () => queryClient.invalidateQueries({ queryKey: qk.images() });
 
-  useLiveFiles("image", null, reload);
+  useLiveFiles("image", null, () => void reload());
 
   const toggleSelectionMode = () => {
     setSelectionMode((m) => !m);
@@ -179,7 +179,7 @@ export function Images() {
       await imageApi.quarantineBulk([...selectedIds]);
       setSelectedIds(new Set());
       setSelectionMode(false);
-      reload();
+      void reload();
     } finally {
       setQuarantining(false);
     }
@@ -188,7 +188,7 @@ export function Images() {
   async function quarantineOne(id: number) {
     if (!(await confirmQuarantine(new Set([id])))) return;
     await imageApi.quarantineImage(id).catch(() => {});
-    reload();
+    void reload();
   }
 
   const visibleImages = filterByFilename(images, search);

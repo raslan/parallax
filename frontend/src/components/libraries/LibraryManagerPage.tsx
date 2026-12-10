@@ -58,8 +58,8 @@ export function LibraryManagerPage<T extends LibraryBase>({ kind }: { kind: Libr
   });
 
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: kind.listKey() });
-    queryClient.invalidateQueries({ queryKey: qk.jobs() });
+    void queryClient.invalidateQueries({ queryKey: kind.listKey() });
+    void queryClient.invalidateQueries({ queryKey: qk.jobs() });
   };
 
   const { ScanControl, AddDialog } = kind;

@@ -207,7 +207,7 @@ export function ImageDuplicates({ libraryId }: { libraryId?: number } = {}) {
   }, [data]);
 
   const showResults = () => {
-    if (threshold === appliedThreshold) refetch();
+    if (threshold === appliedThreshold) void refetch();
     else setAppliedThreshold(threshold);
   };
 

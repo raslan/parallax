@@ -1,5 +1,7 @@
 import { AudioLines, ScanLine } from "lucide-react";
+import { toast } from "sonner";
 import { audioLibrariesApi, qk } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import type { AudioLibrary } from "@/types/audio";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -14,7 +16,10 @@ function AudioScanControl({ libraryId, scanning, onScanned }: ScanControlProps) 
     try {
       await audioLibrariesApi.scanLibrary(libraryId);
     } catch (e: unknown) {
-      if (!String(e).includes("409")) throw e;
+      if (!String(e).includes("409")) {
+        toast.error(getErrorMessage(e, "Could not start the scan"));
+        return;
+      }
     }
     onScanned();
   };

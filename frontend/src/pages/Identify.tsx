@@ -387,7 +387,7 @@ export function Identify() {
     setFileMtimes({});
     setShowName("");
     setError("");
-    loadFiles(path);
+    void loadFiles(path);
   }
 
   function reset() {

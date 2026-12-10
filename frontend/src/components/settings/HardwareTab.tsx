@@ -39,7 +39,7 @@ export function HardwareTab() {
     onTerminal: (job) => {
       setBusy(false);
       if (job.status === "failed") setError(job.error ?? "Install failed");
-      reload();
+      void reload();
     },
   });
 
@@ -73,7 +73,7 @@ export function HardwareTab() {
     setCheck(null);
     try {
       await hardwareApi.removeNvidia();
-      reload();
+      void reload();
     } catch (e) {
       setError(errorDetail(e, "Could not remove the package"));
     } finally {

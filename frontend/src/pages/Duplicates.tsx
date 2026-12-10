@@ -261,7 +261,7 @@ export function Duplicates() {
     onTerminal: (job) => {
       quietUntil.current = Date.now() + LIVE_QUIET_MS;
       if (job.status === "completed" && selectedId != null) {
-        queryClient.invalidateQueries({ queryKey: qk.duplicateFiles(selectedId) });
+        void queryClient.invalidateQueries({ queryKey: qk.duplicateFiles(selectedId) });
         setResultsStale(false);
         setLastExtractedCriteria(sentCriteria.current ?? criteria);
       }

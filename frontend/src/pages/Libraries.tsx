@@ -1,6 +1,8 @@
 import { Library as LibIcon, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { api, qk } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import type { Library } from "@/types/library";
 import { LibraryManagerPage } from "@/components/libraries/LibraryManagerPage";
 import { AddLibraryDialog } from "@/components/libraries/AddLibraryDialog";
@@ -15,7 +17,10 @@ function VideoScanControl({ libraryId, scanning, onScanned }: ScanControlProps) 
       await api.scanLibrary(libraryId);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "";
-      if (!msg.includes("409")) throw e;
+      if (!msg.includes("409")) {
+        toast.error(getErrorMessage(e, "Could not start the scan"));
+        return;
+      }
     }
     onScanned();
   };

@@ -127,7 +127,7 @@ export function AudioCompress() {
   }, [files, setSelected]);
 
   useLiveFiles("audio", libraryId, () => {
-    if (libraryId != null) qc.invalidateQueries({ queryKey: qk.audioFiles(libraryId) });
+    if (libraryId != null) void qc.invalidateQueries({ queryKey: qk.audioFiles(libraryId) });
   });
 
   const handleCodecChange = (id: string) => {
@@ -218,7 +218,7 @@ export function AudioCompress() {
   } = useJobPoll({
     onTerminal: (job) => {
       if (job.status === "completed" && job.library_id != null) {
-        qc.invalidateQueries({ queryKey: qk.audioFiles(job.library_id) });
+        void qc.invalidateQueries({ queryKey: qk.audioFiles(job.library_id) });
       }
     },
   });

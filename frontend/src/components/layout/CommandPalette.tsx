@@ -43,9 +43,9 @@ export function CommandPalette({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onOpenChange]);
 
-  const run = (action: () => void) => {
+  const run = (action: () => void | Promise<void>) => {
     onOpenChange(false);
-    action();
+    void action();
   };
 
   return (

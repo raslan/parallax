@@ -204,7 +204,7 @@ export function Downloads() {
       setDupeUrls(dupes);
       return;
     }
-    doSubmit(urls);
+    void doSubmit(urls);
   }, [urlInput, submitting, downloads, doSubmit]);
 
   const handleDupeConfirm = useCallback(() => {
@@ -213,7 +213,7 @@ export function Downloads() {
       .map((l) => l.trim())
       .filter(Boolean);
     setDupeUrls([]);
-    doSubmit(urls);
+    void doSubmit(urls);
   }, [urlInput, doSubmit]);
 
   const handleDupeCancel = useCallback(() => {

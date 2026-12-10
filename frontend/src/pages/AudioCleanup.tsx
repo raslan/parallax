@@ -105,7 +105,7 @@ export function AudioCleanup() {
 
   useLiveFiles("audio", selectedId, () => {
     if (selectedId != null) {
-      queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
+      void queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
     }
   });
 
@@ -161,7 +161,7 @@ export function AudioCleanup() {
     setError(null);
     try {
       await audioFilesApi.deleteFiles([...selected]);
-      queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
+      void queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
       setSelected(new Set());
     } catch (e: unknown) {
       setError(getErrorMessage(e, "Delete failed"));
