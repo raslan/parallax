@@ -7,13 +7,8 @@ import { FileToolbar } from "@/components/FileToolbar";
 import { toolboxApi, api, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import type { VideoFile } from "@/types/file";
-import {
-  FileGridCard,
-  FileListHeader,
-  FileListRow,
-  ColHeader,
-  SortDir,
-} from "@/components/FileSelectGrid";
+import type { SortDir } from "@/components/FileSelectGrid";
+import { FileGridCard, FileListHeader, FileListRow, ColHeader } from "@/components/FileSelectGrid";
 import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
@@ -167,7 +162,7 @@ export function Toolbox() {
 
   useLiveFiles("video", libraryId, () => {
     if (libraryId != null) {
-      queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(libraryId) });
+      void queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(libraryId) });
     }
   });
 
@@ -183,7 +178,7 @@ export function Toolbox() {
   } = useJobPoll({
     onTerminal: (job) => {
       if (job.status === "completed" && job.library_id != null) {
-        queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(job.library_id) });
+        void queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(job.library_id) });
       }
     },
   });

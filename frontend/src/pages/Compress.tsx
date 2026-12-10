@@ -27,13 +27,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { canRetryCpu } from "@/lib/retryCpu";
-import {
-  FileGridCard,
-  FileListHeader,
-  FileListRow,
-  ColHeader,
-  SortDir,
-} from "@/components/FileSelectGrid";
+import type { SortDir } from "@/components/FileSelectGrid";
+import { FileGridCard, FileListHeader, FileListRow, ColHeader } from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { PageTitle } from "@/components/PageTitle";
@@ -351,7 +346,7 @@ export function Compress() {
 
   useLiveFiles("video", libraryId, () => {
     if (libraryId != null) {
-      queryClient.invalidateQueries({ queryKey: qk.compressFiles(libraryId) });
+      void queryClient.invalidateQueries({ queryKey: qk.compressFiles(libraryId) });
     }
   });
 
@@ -367,7 +362,7 @@ export function Compress() {
   } = useJobPoll({
     onTerminal: (job) => {
       if (job.status === "completed" && job.library_id != null) {
-        queryClient.invalidateQueries({ queryKey: qk.compressFiles(job.library_id) });
+        void queryClient.invalidateQueries({ queryKey: qk.compressFiles(job.library_id) });
       }
     },
   });

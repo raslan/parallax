@@ -40,13 +40,13 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
   useEffect(() => {
     // Browse is async and calls setState in callback
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    browse(initialPath);
+    void browse(initialPath);
     // Browses once on mount; a later `initialPath` change must not reset the user's place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleManualGo = () => {
-    if (manualPath.trim()) browse(manualPath.trim());
+    if (manualPath.trim()) void browse(manualPath.trim());
   };
 
   return (

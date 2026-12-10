@@ -214,6 +214,7 @@ def _probe_duration(path: str) -> float:
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         ).stdout.strip()
         return float(out)
     except (OSError, ValueError, subprocess.SubprocessError):

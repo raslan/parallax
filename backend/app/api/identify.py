@@ -135,11 +135,12 @@ def get_thumbnail(path: str = Query(...)):
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=15,
+            check=False,
         )
         with open(tmp_path, "rb") as f:
             data = f.read()
-    except Exception:
-        raise HTTPException(502, "Failed to extract thumbnail")
+    except Exception as exc:
+        raise HTTPException(502, "Failed to extract thumbnail") from exc
     finally:
         try:
             os.unlink(tmp_path)
@@ -194,7 +195,7 @@ def search(body: SearchRequest, db: Session = Depends(get_db)):
     try:
         return tmdb_service.search(body.query, body.type, key, year=body.year)
     except Exception as e:
-        raise HTTPException(502, f"TMDB error: {e}")
+        raise HTTPException(502, f"TMDB error: {e}") from e
 
 
 @router.get("/tv/{tmdb_id}/episodes", response_model=list[Episode])
@@ -203,7 +204,7 @@ def get_all_episodes(tmdb_id: int, db: Session = Depends(get_db)):
     try:
         return tmdb_service.get_all_episodes(tmdb_id, key)
     except Exception as e:
-        raise HTTPException(502, f"TMDB error: {e}")
+        raise HTTPException(502, f"TMDB error: {e}") from e
 
 
 @router.get("/tv/{tmdb_id}/season/{season_number}", response_model=list[Episode])
@@ -212,7 +213,7 @@ def get_season(tmdb_id: int, season_number: int, db: Session = Depends(get_db)):
     try:
         return tmdb_service.get_season(tmdb_id, season_number, key)
     except Exception as e:
-        raise HTTPException(502, f"TMDB error: {e}")
+        raise HTTPException(502, f"TMDB error: {e}") from e
 
 
 @router.post("/preview", response_model=PreviewResponse)

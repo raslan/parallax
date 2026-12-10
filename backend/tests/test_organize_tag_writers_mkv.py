@@ -42,7 +42,7 @@ def _stream_md5(path):
 
 
 def _tags_xml(path):
-    out = subprocess.run(["mkvextract", "tags", path], capture_output=True, text=True)
+    out = subprocess.run(["mkvextract", "tags", path], capture_output=True, text=True, check=False)
     return ET.fromstring(out.stdout) if out.stdout.strip() else None
 
 
@@ -167,7 +167,7 @@ def test_webm_title_edit_still_webm_doctype(tmp_path):
             "-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=10",
             "-c:v", "libvpx", str(p),
         ],
-        capture_output=True,
+        capture_output=True, check=False,
     )  # fmt: skip
     if r.returncode != 0:
         pytest.skip("ffmpeg has no VP8 encoder")
@@ -176,6 +176,7 @@ def test_webm_title_edit_still_webm_doctype(tmp_path):
         ["ffprobe", "-v", "error", "-show_entries", "format=format_name", "-of", "csv=p=0", str(p)],
         capture_output=True,
         text=True,
+        check=False,
     )
     assert "webm" in probe.stdout
     assert _fields(str(p))["title"] == "Clip"

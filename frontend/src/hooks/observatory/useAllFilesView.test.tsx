@@ -88,7 +88,7 @@ describe("useAllFilesView", () => {
     await waitFor(() => expect(result.current.v.all.isSuccess).toBe(true));
     act(() => result.current.v.setSearch("kyoto"));
     expect(result.current.v.entries.map((e) => e.name)).toEqual(["Kyoto rain.mp4"]);
-    act(() => result.current.navigate("/observatory?root=2"));
+    void act(() => result.current.navigate("/observatory?root=2"));
     await waitFor(() => expect(result.current.v.rootId).toBe(2));
     expect(result.current.v.search).toBe("");
     await waitFor(() => {

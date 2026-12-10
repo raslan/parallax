@@ -190,7 +190,7 @@ def _keep_long_runs(mask: np.ndarray, min_frames: int) -> np.ndarray:
     """`mask` with every unbroken run of True shorter than `min_frames` cleared."""
     dm = np.diff(np.concatenate(([0], mask.astype(np.int8), [0])))
     out = np.zeros_like(mask)
-    for start, end in zip(np.nonzero(dm == 1)[0], np.nonzero(dm == -1)[0]):
+    for start, end in zip(np.nonzero(dm == 1)[0], np.nonzero(dm == -1)[0], strict=False):
         if end - start >= min_frames:
             out[start:end] = True
     return out

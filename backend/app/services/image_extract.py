@@ -149,7 +149,7 @@ def scan_image_content(library_id: int | None, job_id: int) -> None:
             except Exception as exc:  # noqa: BLE001
                 log(db, job_id, f"NudeNet batch failed — {exc}", level="error")
                 return
-            for image_id, detections in zip(ids, batch_dets):
+            for image_id, detections in zip(ids, batch_dets, strict=False):
                 for d in detections:
                     db.add(
                         ImageDetection(

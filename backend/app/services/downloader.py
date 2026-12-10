@@ -198,6 +198,7 @@ def list_impersonate_targets() -> list[str]:
             capture_output=True,
             text=True,
             timeout=15,
+            check=False,
         )
         return parse_impersonate_targets(result.stdout)
     except Exception:
@@ -254,6 +255,7 @@ def fetch_playlist_info(url: str) -> dict | None:
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
     except subprocess.TimeoutExpired:
         return None
@@ -616,7 +618,9 @@ def _run_download_sync(download_id: int) -> None:
             if cookies_tmp and os.path.isfile(cookies_tmp):
                 meta_cmd += ["--cookies", cookies_tmp]
             meta_cmd.append(stream_url)
-            meta_result = subprocess.run(meta_cmd, capture_output=True, text=True, timeout=30)
+            meta_result = subprocess.run(
+                meta_cmd, capture_output=True, text=True, timeout=30, check=False
+            )
             if meta_result.returncode == 0 and meta_result.stdout.strip():
                 meta = json.loads(meta_result.stdout.strip().splitlines()[0])
                 download.title = meta.get("title") or meta.get("fulltitle")

@@ -151,7 +151,7 @@ export function AudioFiles() {
   });
 
   useLiveFiles("audio", libraryId, () => {
-    if (libraryId != null) qc.invalidateQueries({ queryKey: qk.audioFiles(libraryId) });
+    if (libraryId != null) void qc.invalidateQueries({ queryKey: qk.audioFiles(libraryId) });
   });
 
   const sortedFiles = useMemo(

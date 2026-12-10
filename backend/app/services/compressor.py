@@ -191,6 +191,7 @@ def _probe_streams(path: str) -> list[dict] | None:
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         if result.returncode != 0:
             return None
@@ -241,6 +242,7 @@ def extract_covers(path: str, streams: list[dict] | None, folder: str) -> list[s
                 + ["-f", "image2", "-update", "1", out],
                 capture_output=True,
                 timeout=60,
+                check=False,
             )
         except (OSError, subprocess.TimeoutExpired):
             pass  # reported below, as a missing file
@@ -272,7 +274,7 @@ class StreamPlan(NamedTuple):
     stream_args: list[str]  # per-stream args: mov_text, attached_pic, `-attach` for a cover
     video_ordinals: list[int]  # which output video streams are the picture, to be re-encoded
     notes: list[str]
-    info: list[str] = []
+    info: list[str] = []  # noqa: RUF012 - read only, and every caller passes its own list
     # AAC kbps for every audio track, only when the streams could not be read (a per-track plan
     # is impossible then); None means copy.
     audio_kbps: int | None = None
@@ -715,6 +717,7 @@ def _compress_one(
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         if probe.stdout.strip():
             duration = float(probe.stdout.strip().split("\n")[0])
@@ -741,6 +744,7 @@ def _compress_one(
                 capture_output=True,
                 text=True,
                 timeout=30,
+                check=False,
             )
             parts = dim_probe.stdout.strip().split("\n")[0].split(",")
             if len(parts) == 2:

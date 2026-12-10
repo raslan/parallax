@@ -293,6 +293,7 @@ def _timeline_offset(path: str) -> float:
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         return max(0.0, float(proc.stdout.strip()))
     except Exception:
@@ -319,6 +320,7 @@ def _video_packets(path: str, start: float, end: float) -> str:
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     return proc.stdout
 
@@ -372,6 +374,7 @@ def detect_louder_channel(path: str) -> str:
         capture_output=True,
         text=True,
         timeout=60,
+        check=False,
     )
     rms = parse_channel_rms(proc.stderr)
     left_db = rms.get(1, float("-inf"))
@@ -426,6 +429,7 @@ def _toolbox_fix_one(
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         if probe.stdout.strip():
             duration = float(probe.stdout.strip().split("\n")[0])
@@ -509,6 +513,7 @@ def _toolbox_fix_one(
                 capture_output=True,
                 text=True,
                 timeout=30,
+                check=False,
             )
             if ch_probe.stdout.strip():
                 channel_count = int(ch_probe.stdout.strip().split("\n")[0])
@@ -538,6 +543,7 @@ def _toolbox_fix_one(
                 capture_output=True,
                 text=True,
                 timeout=30,
+                check=False,
             )
             if codec_probe.stdout.strip():
                 fields = codec_probe.stdout.strip().split("\n")[0].split(",")

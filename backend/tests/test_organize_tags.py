@@ -150,6 +150,7 @@ def test_opus_file_tags_are_read(tmp_path):
         ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", "-c:a", "libopus"]
         + ["-metadata", "title=Opus T", "-metadata", "artist=OA", str(p)],
         capture_output=True,
+        check=False,
     )
     if done.returncode != 0:
         pytest.skip("ffmpeg has no libopus")

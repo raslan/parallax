@@ -74,7 +74,7 @@ describe("useOrganizeDelete: files", () => {
 
   it("asks first: up to 8 names, the total and the warning", async () => {
     const { hook } = setup();
-    start(() => hook.result.current.deleteFiles(files));
+    void start(() => hook.result.current.deleteFiles(files));
     expect(await screen.findByText("Delete 10 files?")).toBeTruthy();
     expect(screen.getByText("clip-7.mp4")).toBeTruthy();
     expect(screen.queryByText("clip-8.mp4")).toBeNull();
@@ -274,7 +274,7 @@ describe("useOrganizeDelete: a whole folder", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: /i'm sure/i }));
     click("Cancel");
     await act(() => first);
-    start(() => hook.result.current.deleteFolder(folder));
+    void start(() => hook.result.current.deleteFolder(folder));
     const del = (await screen.findByRole("button", { name: "Delete folder" })) as HTMLButtonElement;
     expect(del.disabled).toBe(true);
   });

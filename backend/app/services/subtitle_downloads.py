@@ -25,7 +25,7 @@ MAX_AGE_SECONDS = 3600
 def _path(provider: str, subtitle_id: str) -> str:
     """A file name made only of a plain source name and a hash, so no id can leave the folder."""
     source = re.sub(r"[^a-z0-9]", "", provider.lower())[:32] or "x"
-    digest = hashlib.sha1(subtitle_id.encode("utf-8", "replace")).hexdigest()
+    digest = hashlib.sha1(subtitle_id.encode("utf-8", "replace"), usedforsecurity=False).hexdigest()
     return os.path.join(DOWNLOADS_DIR, f"{source}-{digest}.bin")
 
 

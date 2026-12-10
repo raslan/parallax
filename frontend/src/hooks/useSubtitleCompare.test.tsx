@@ -283,7 +283,7 @@ describe("useSubtitleCompare", () => {
   it("'Not this one' on a match row only sets the skip verdict", () => {
     const { result, chooseCandidate, setVerdict } = setup();
     act(() => result.current.openRow(row));
-    act(() => result.current.verdict("skip", cand("b")));
+    void act(() => result.current.verdict("skip", cand("b")));
     expect(setVerdict).toHaveBeenCalledWith("k", "skip");
     expect(chooseCandidate).not.toHaveBeenCalled();
     expect(result.current.sheet).toBeNull();
@@ -293,7 +293,7 @@ describe("useSubtitleCompare", () => {
     const { result, chooseCandidate } = setup();
     const length = { length: "ok", last: 100, videoDuration: 120 } as const;
     act(() => result.current.openRow(row));
-    act(() => result.current.verdict("use", cand("b"), length));
+    void act(() => result.current.verdict("use", cand("b"), length));
     expect(chooseCandidate).toHaveBeenCalledWith("k", cand("b"), "use", length);
   });
 });

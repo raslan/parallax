@@ -12,7 +12,7 @@ def _clean_downloads(engine):
     with Session(engine) as s:
         s.query(Download).delete()
         s.commit()
-    yield
+    return
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def probe_calls(monkeypatch):
 
     def fake_probe(url):
         calls.append(url)
-        return None
+        return
 
     async def _noop(*a, **k):
         return None
@@ -80,3 +80,20 @@ def test_embed_options_default_on_and_can_be_turned_off(client, engine, probe_ca
     )
     options = _options(engine, second.json()["ids"][0])
     assert options["embed_metadata"] is False and options["embed_chapters"] is False
+
+
+@pytest.mark.parametrize("url", ["file:///etc/hostname", "ftp://site.example/a.jpg", "data:,x"])
+def test_thumbnail_only_fetches_web_addresses(client, engine, probe_calls, monkeypatch, url):
+    # The thumbnail address comes from the downloaded page's metadata, so a `file:` one must never
+    # be opened and sent back to the browser.
+    download_id = client.post("/api/downloads", json={"urls": ["https://site.example/v/a.mp4"]})
+    download_id = download_id.json()["ids"][0]
+    with Session(engine) as s:
+        s.get(Download, download_id).thumbnail_url = url
+        s.commit()
+
+    def _fail(*a, **k):
+        raise AssertionError("urlopen must not be called")
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", _fail)
+    assert client.get(f"/api/downloads/{download_id}/thumbnail").status_code == 404

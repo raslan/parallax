@@ -41,7 +41,7 @@ export function SearchModalContainer({ rootId, onClose }: { rootId: number; onCl
         rootId,
         entry.kind === "audio",
       );
-      navigate(
+      void navigate(
         `${folder}${folder.includes("?") ? "&" : "?"}focus=${encodeURIComponent(entry.relPath)}`,
       );
       onClose();

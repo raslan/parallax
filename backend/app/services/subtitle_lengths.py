@@ -82,7 +82,7 @@ def check_lengths(video_paths: list[str]) -> dict[str, dict | None]:
         except Exception:  # vanished between the check and the listing
             logger.warning("Length check: listing failed for a video", exc_info=True)
     with ThreadPoolExecutor(max_workers=PROBE_WORKERS) as pool:
-        durations = dict(zip(listings, pool.map(_duration, listings)))
+        durations = dict(zip(listings, pool.map(_duration, listings), strict=False))
     out: dict[str, dict | None] = {p: None for p in video_paths if isinstance(p, str)}
     for p, files in listings.items():
         duration = durations[p]

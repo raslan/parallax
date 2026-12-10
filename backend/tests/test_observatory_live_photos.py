@@ -33,7 +33,7 @@ def obs(client, obs_db):
 
     app.dependency_overrides[get_obs_db] = override
     client.db = obs_db
-    yield client
+    return client
 
 
 @pytest.fixture

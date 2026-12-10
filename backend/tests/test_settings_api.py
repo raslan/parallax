@@ -4,7 +4,7 @@ import pytest
 def test_get_settings_includes_detected_gpus_empty(client, monkeypatch):
     import app.api.settings as settings_api
 
-    monkeypatch.setattr(settings_api, "detect_gpus", lambda: [])
+    monkeypatch.setattr(settings_api, "detect_gpus", list)
 
     r = client.get("/api/settings")
 

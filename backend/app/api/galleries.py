@@ -16,6 +16,7 @@ from app.schemas import (
     UrlFileBody,
     UrlListRename,
 )
+from app.services.common import spawn
 from app.services.gallery_archive import archive_info, reset_archive
 from app.services.gallery_dl import (
     archive_path,
@@ -124,7 +125,7 @@ async def enqueue(req: GalleryEnqueueRequest, db: Session = Depends(get_db)):
 
     db.commit()
     for rid in created:
-        asyncio.create_task(run_gallery(rid, req.cookies, opts.maxParallel))
+        spawn(run_gallery(rid, req.cookies, opts.maxParallel))
     return {"ids": created}
 
 
@@ -154,7 +155,7 @@ async def retry_failed(db: Session = Depends(get_db)):
         db.delete(o)
     db.commit()
     for rid in created:
-        asyncio.create_task(run_gallery(rid, "", opts.maxParallel))
+        spawn(run_gallery(rid, "", opts.maxParallel))
     return {"ids": created}
 
 

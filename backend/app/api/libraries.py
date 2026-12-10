@@ -63,7 +63,7 @@ def create_library(body: LibraryCreate, db: Session = Depends(get_db)):
                 if e.is_dir(follow_symlinks=True) and not e.name.startswith(".")
             )
         except (PermissionError, FileNotFoundError, NotADirectoryError) as exc:
-            raise HTTPException(400, f"Cannot read directory: {exc}")
+            raise HTTPException(400, f"Cannot read directory: {exc}") from exc
         if not subdirs:
             raise HTTPException(422, "No subdirectories found at the selected path")
         from app.services import fs_watcher
@@ -81,20 +81,19 @@ def create_library(body: LibraryCreate, db: Session = Depends(get_db)):
             created.append(lib)
             fs_watcher.watch_library(lib.id, lib.path, kind="video")
         return _with_counts(created, db)
-    else:
-        if not os.path.isdir(body.path):
-            raise HTTPException(400, "Path does not exist or is not a directory")
-        overlapping = library_overlap([p for (p,) in db.query(Library.path)], body.path)
-        if overlapping:
-            raise HTTPException(400, f"This folder overlaps the existing library at {overlapping}")
-        lib = Library(name=body.name, path=body.path)
-        db.add(lib)
-        db.commit()
-        db.refresh(lib)
-        from app.services import fs_watcher
+    if not os.path.isdir(body.path):
+        raise HTTPException(400, "Path does not exist or is not a directory")
+    overlapping = library_overlap([p for (p,) in db.query(Library.path)], body.path)
+    if overlapping:
+        raise HTTPException(400, f"This folder overlaps the existing library at {overlapping}")
+    lib = Library(name=body.name, path=body.path)
+    db.add(lib)
+    db.commit()
+    db.refresh(lib)
+    from app.services import fs_watcher
 
-        fs_watcher.watch_library(lib.id, lib.path, kind="video")
-        return [lib]
+    fs_watcher.watch_library(lib.id, lib.path, kind="video")
+    return [lib]
 
 
 @router.get("/stats", response_model=StatsRead)

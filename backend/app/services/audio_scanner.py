@@ -116,6 +116,7 @@ def probe_audio(path: str) -> dict:
             text=True,
             errors="replace",
             timeout=30,
+            check=False,
         )
         if result.returncode != 0:
             return {}

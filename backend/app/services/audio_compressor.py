@@ -112,6 +112,7 @@ def _encoders_output() -> str:
                 capture_output=True,
                 text=True,
                 timeout=10,
+                check=False,
             )
             _encoders_blob = result.stdout or ""
         except Exception:

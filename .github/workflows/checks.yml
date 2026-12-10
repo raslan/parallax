@@ -33,11 +33,25 @@ jobs:
       - name: Install
         run: npm ci
 
+      # The same gates as the commit hook, so a commit that skipped it is still caught.
+      - name: Lint
+        run: npm run lint
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Types
+        run: npx tsc -b
+
       - name: Dead code
         run: npm run knip
 
       - name: Tests
         run: npm test
+
+      - name: Suppression counts
+        working-directory: .
+        run: node scripts/check-suppressions.mjs
 
   backend:
     runs-on: ubuntu-latest
@@ -47,6 +61,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # Lint and the violation-count ratchet run on the runner; they need only ruff, not the image.
+      - name: Lint
+        run: |
+          pip install -q ruff==0.7.4
+          ruff check backend
+          ruff format --check backend
+          python3 backend/tools/ruff_baseline.py
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -67,3 +89,11 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e DATA_DIR=/tmp/px-data \
             -v "$PWD":/repo -w /repo/backend --entrypoint sh parallax:test -c \
             'python3.12 -m pip install -q --user -r requirements-dev.txt && python3.12 -m pytest -n auto -q tests'
+
+      # Type checking needs the packages only the image has. The baseline holds the errors that
+      # existed when it went on (backend/pyproject.toml), so only a new one fails.
+      - name: Types
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD":/repo -w /repo/backend --entrypoint sh parallax:test -c \
+            'python3.12 -m pip install -q --user -r requirements-dev.txt && python3.12 -m basedpyright'

@@ -126,7 +126,7 @@ export function Cleanup() {
 
   useLiveFiles("video", selectedId, () => {
     if (selectedId != null) {
-      queryClient.invalidateQueries({ queryKey: qk.cleanupFiles(selectedId) });
+      void queryClient.invalidateQueries({ queryKey: qk.cleanupFiles(selectedId) });
     }
   });
 

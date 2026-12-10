@@ -198,7 +198,7 @@ export function AudioDuplicates() {
     onTerminal: (job) => {
       quietUntil.current = Date.now() + LIVE_QUIET_MS;
       if (job.status === "completed" && selectedId != null) {
-        queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
+        void queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
         setResultsStale(false);
         setLastExtractedCriteria(sentCriteria.current ?? criteria);
       }
@@ -273,7 +273,7 @@ export function AudioDuplicates() {
     setDeleting(true);
     try {
       await audioFilesApi.deleteFiles([...deleteIds]);
-      queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
+      void queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
       clearDelete();
     } finally {
       setDeleting(false);

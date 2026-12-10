@@ -173,7 +173,9 @@ def test_image_value_that_looks_like_an_option_is_stored_literally(tmp_path, nas
 def test_image_iptc_text_is_utf8(tmp_path):
     p = _image(tmp_path / "a.jpg")
     writers.write_image(p, {"artist": "Füße é"})
-    out = subprocess.run(["exiftool", "-s3", "-IPTC:By-line", p], capture_output=True, text=True)
+    out = subprocess.run(
+        ["exiftool", "-s3", "-IPTC:By-line", p], capture_output=True, text=True, check=False
+    )
     assert out.stdout.strip() == "Füße é"
 
 

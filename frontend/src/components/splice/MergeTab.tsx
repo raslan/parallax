@@ -213,7 +213,7 @@ export function MergeTab() {
 
   useLiveFiles("video", libraryId, () => {
     if (libraryId != null) {
-      queryClient.invalidateQueries({ queryKey: qk.spliceFiles(libraryId) });
+      void queryClient.invalidateQueries({ queryKey: qk.spliceFiles(libraryId) });
     }
   });
 
@@ -247,7 +247,7 @@ export function MergeTab() {
   } = useJobPoll({
     onTerminal: (job) => {
       if (job.status === "completed" && job.library_id != null) {
-        queryClient.invalidateQueries({ queryKey: qk.spliceFiles(job.library_id) });
+        void queryClient.invalidateQueries({ queryKey: qk.spliceFiles(job.library_id) });
       }
     },
   });

@@ -450,7 +450,7 @@ def scan_image_library(
             if run_nudenet and good_arrays:
                 try:
                     batch_dets = run_nudenet_batch_arrays(good_arrays, model_id=nudenet_model_id)
-                    for img_obj, detections in zip(img_objs, batch_dets):
+                    for img_obj, detections in zip(img_objs, batch_dets, strict=False):
                         img_obj.content_scanned_at = now()
                         for d in detections:
                             db.add(

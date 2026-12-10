@@ -468,9 +468,9 @@ export function Files() {
   const selectedLibrary = libraries.find((l) => l.id === selectedLibraryId) ?? null;
 
   useLiveFiles("video", selectedLibrary?.id ?? null, () => {
-    queryClient.invalidateQueries({ queryKey: qk.files() });
+    void queryClient.invalidateQueries({ queryKey: qk.files() });
     if (selectedLibrary) {
-      queryClient.invalidateQueries({ queryKey: ["libraries", selectedLibrary.id, "browse"] });
+      void queryClient.invalidateQueries({ queryKey: ["libraries", selectedLibrary.id, "browse"] });
     }
   });
 

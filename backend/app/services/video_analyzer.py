@@ -18,6 +18,7 @@ def get_video_duration(video_path: str) -> float | None:
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         data = json.loads(result.stdout)
         return float(data["format"]["duration"])
@@ -43,6 +44,7 @@ def _probe_video_dims(video_path: str) -> tuple[int, int] | None:
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         s = json.loads(result.stdout)["streams"][0]
         return int(s["width"]), int(s["height"])

@@ -50,7 +50,7 @@ def plan_segments(
             break
         anchor = last
     ends = cuts[1:] + [max(duration, cuts[-1])]
-    return [Segment(a, b - a) for a, b in zip(cuts, ends) if b > a]
+    return [Segment(a, b - a) for a, b in zip(cuts, ends, strict=False) if b > a]
 
 
 def chunk_start(index: int, chunk: int = CHUNK_SEGMENTS) -> int:

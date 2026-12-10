@@ -63,10 +63,10 @@ export function useJobsFeed(): {
       }
       return merged;
     });
-    if (settled) loadAll();
+    if (settled) void loadAll();
   };
 
-  useEventSource<Job[]>(api.jobsStreamUrl(), applyLiveUpdate, () => loadAll());
+  useEventSource<Job[]>(api.jobsStreamUrl(), applyLiveUpdate, () => void loadAll());
 
   // Announce a job finishing, whichever page started it (or none, e.g. a
   // library scan kicked off from Libraries while you're elsewhere).
@@ -74,7 +74,7 @@ export function useJobsFeed(): {
   useEffect(() => {
     for (const j of newlyCompleted(prevStatuses.current, jobs)) {
       toast.success(`${jobLabel(j.type)} finished`, {
-        action: { label: "View job", onClick: () => navigate(`/jobs?focus=${j.id}`) },
+        action: { label: "View job", onClick: () => void navigate(`/jobs?focus=${j.id}`) },
       });
     }
     prevStatuses.current = new Map(jobs.map((j) => [j.id, j.status]));

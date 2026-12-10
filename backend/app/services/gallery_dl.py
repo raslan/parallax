@@ -184,7 +184,7 @@ def probe_ytdl_folder(url: str, cookies_file: str | None) -> str | None:
     cmd.append(url)
     try:
         result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=60, env=_gallery_dl_env()
+            cmd, capture_output=True, text=True, timeout=60, env=_gallery_dl_env(), check=False
         )
         if result.returncode != 0:
             return None
@@ -252,7 +252,7 @@ def list_ytdl_impersonate_targets() -> list[str]:
     cmd = [sys.executable, "-m", "yt_dlp", "--list-impersonate-targets"]
     try:
         result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=30, env=_gallery_dl_env()
+            cmd, capture_output=True, text=True, timeout=30, env=_gallery_dl_env(), check=False
         )
     except (OSError, subprocess.TimeoutExpired):
         return []
@@ -851,6 +851,7 @@ def get_gallerydl_info() -> dict:
             text=True,
             timeout=15,
             env=_gallery_dl_env(),
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         return {"installed": False, "version": None, "path": None}

@@ -10,7 +10,7 @@ import json
 import logging
 import threading
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, case, func
 from sqlalchemy.orm import Session
@@ -184,7 +184,8 @@ def _add_event(event: StatEvent) -> None:
 
 
 def _since(days: int | None) -> datetime | None:
-    return datetime.utcnow() - timedelta(days=days) if days else None
+    # The stats table stores naive UTC datetimes, so the cutoff has to be naive too.
+    return datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days) if days else None
 
 
 def _in_range(query, days: int | None):
@@ -276,7 +277,7 @@ def timeseries(
     )
     rows: dict[str, dict] = {}
     for date_str, jobs, files, saved in per_day:
-        key = _bucket_key(datetime.strptime(date_str, "%Y-%m-%d"), bucket)
+        key = _bucket_key(datetime.strptime(date_str, "%Y-%m-%d"), bucket)  # noqa: DTZ007 - a calendar day, no zone
         row = rows.setdefault(key, {"t": key, "jobs": 0, "files": 0, "bytes_saved": 0})
         row["jobs"] += int(jobs)
         row["files"] += int(files)

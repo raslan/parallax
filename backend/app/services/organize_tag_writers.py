@@ -172,7 +172,7 @@ def _build_tags_xml(global_tags: list[ET.Element], changes: dict[str, str | None
 def _check_tags_xml(xml: str, changes: dict[str, str | None]) -> None:
     """Parse the XML back and require every change to read as asked, before any tool runs."""
     try:
-        root = ET.fromstring(xml.encode("utf-8"))
+        root = ET.fromstring(xml.encode("utf-8"))  # noqa: S314 - the XML this module just built
     except ET.ParseError as e:
         raise WriteError("A value contains characters that Matroska tags can't store.") from e
     tags = [t for t in root.findall("Tag") if is_global_tag(t)]

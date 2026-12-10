@@ -66,7 +66,7 @@ async def create_audio_library(body: AudioLibraryCreate, db: Session = Depends(g
                 if e.is_dir(follow_symlinks=True) and not e.name.startswith(".")
             )
         except (PermissionError, FileNotFoundError, NotADirectoryError) as exc:
-            raise HTTPException(400, f"Cannot read directory: {exc}")
+            raise HTTPException(400, f"Cannot read directory: {exc}") from exc
         if not subdirs:
             raise HTTPException(422, "No subdirectories found at the selected path")
 

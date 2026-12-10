@@ -3,9 +3,9 @@ import subprocess
 
 import pytest
 
-import app.services.compressor as compressor
 import app.services.splice as sp
 import app.services.toolbox as tb
+from app.services import compressor
 from app.services.retry_cpu import software_encoder
 
 _FONT = b"not really a font"

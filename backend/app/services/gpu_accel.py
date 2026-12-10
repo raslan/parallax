@@ -234,6 +234,7 @@ def check() -> dict:
             capture_output=True,
             text=True,
             timeout=120,
+            check=False,
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "devices": 0, "message": "The GPU test timed out."}

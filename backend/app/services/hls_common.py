@@ -139,8 +139,8 @@ def fetch_bytes(
         ):
             try:
                 outcome["data"] = _get_once(url, merged, timeout, abandoned, live, max_bytes)
-            except BaseException as exc:  # noqa: BLE001 - handed to the waiting thread
-                outcome["error"] = exc
+            except BaseException as err:  # noqa: BLE001 - handed to the waiting thread
+                outcome["error"] = err
 
         worker = threading.Thread(target=work, daemon=True)
         worker.start()

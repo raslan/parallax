@@ -81,7 +81,7 @@ describe("useCurrentRoot", () => {
     await ready(result);
     await waitFor(() => expect(result.current.loc.search).toBe("?path=Travel&root=1"));
     expect(result.current.loc.key).not.toBe("default");
-    act(() => result.current.nav(-1));
+    void act(() => result.current.nav(-1));
     expect(result.current.loc.search).toBe("?path=Travel&root=1");
   });
 

@@ -56,6 +56,7 @@ def extract_frame(video_path: str) -> Image.Image | None:
             capture_output=True,
             text=True,
             timeout=20,
+            check=False,
         )
         dur = float(probe.stdout.strip())
         if dur > 0:
@@ -84,6 +85,7 @@ def extract_frame(video_path: str) -> Image.Image | None:
             ],
             capture_output=True,
             timeout=45,
+            check=False,
         )
         if result.returncode != 0 or not result.stdout:
             return None

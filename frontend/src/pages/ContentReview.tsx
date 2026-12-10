@@ -159,7 +159,7 @@ export function ContentReview() {
   } = useJobPoll({
     onTerminal: (job) => {
       if (job.status === "completed") {
-        queryClient.invalidateQueries({ queryKey: qk.images() });
+        void queryClient.invalidateQueries({ queryKey: qk.images() });
       } else if (job.status === "failed" && job.error) {
         toast.error(job.error);
       }

@@ -91,8 +91,10 @@ def _make_root_ids_permanent(engine) -> None:
                 "last_scan_at VARCHAR(32), last_scan_status VARCHAR(16), "
                 "removed_at VARCHAR(32), audio_start TEXT)"
             )
+            # _ROOT_COLUMNS is a constant, so nothing user-supplied is interpolated.
             con.execute(
-                f"INSERT INTO obs_root_new ({_ROOT_COLUMNS}) SELECT {_ROOT_COLUMNS} FROM obs_root"
+                f"INSERT INTO obs_root_new ({_ROOT_COLUMNS}) "  # noqa: S608
+                f"SELECT {_ROOT_COLUMNS} FROM obs_root"
             )
             con.execute("DROP TABLE obs_root")
             con.execute("ALTER TABLE obs_root_new RENAME TO obs_root")

@@ -297,12 +297,12 @@ function LibraryGroup({
                         {
                           label: "Restore original",
                           icon: RotateCcw,
-                          onSelect: () => handleRestore(entry.path),
+                          onSelect: () => void handleRestore(entry.path),
                         },
                         {
                           label: "Delete original",
                           icon: Trash2,
-                          onSelect: () => handleDelete(entry.path),
+                          onSelect: () => void handleDelete(entry.path),
                           destructive: true,
                           separatorBefore: true,
                         },
@@ -403,7 +403,7 @@ export function OriginalsPage({ kind }: { kind: OriginalsKind }) {
     refetchOnMount: "always",
   });
   const load = () => {
-    refetch();
+    void refetch();
   };
 
   const byLibrary = summary

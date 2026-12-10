@@ -3,8 +3,8 @@ import subprocess
 
 import pytest
 
-import app.services.compressor as compressor
 import app.services.toolbox as tb
+from app.services import compressor
 
 
 def _ffmpeg(*args):
