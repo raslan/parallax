@@ -1,6 +1,6 @@
 fastapi==0.165.2
 uvicorn[standard]==0.55.0
-sqlalchemy==2.0.36
+sqlalchemy==2.0.59
 python-multipart==0.0.34
 imagehash==4.3.2
 Pillow==13.0.0
@@ -13,7 +13,7 @@ rarfile==4.5
 numpy==2.5.5
 nudenet==3.4.2
 onnxruntime==1.32.0
-watchdog==4.0.1
+watchdog==4.0.2
 ffsubsync==0.5.1
 gallery-dl==1.32.22
 yt-dlp[default,curl-cffi]==2026.12.6
