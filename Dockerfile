@@ -27,7 +27,7 @@ ARG APP_VERSION=dev
 RUN VITE_APP_VERSION=$APP_VERSION npm run build
 
 # Stage 2: runtime base — CPU-only Python, jellyfin-ffmpeg for hw transcode
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS base
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
 ARG JELLYFIN_FFMPEG_VERSION
 ARG JELLYFIN_FFMPEG_DEB
 # libvulkan1 + libegl1 + libx11-6 + libxext6: the Vulkan loader and the libraries NVIDIA's Vulkan
