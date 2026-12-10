@@ -246,6 +246,25 @@ describe("ViewerModal", () => {
       expect(el.currentTime).toBe(2);
     });
 
+    it("an arrow on a button or the seek bar seeks five seconds too, not the player's own step", async () => {
+      render(<Harness start={1} />);
+      const el = await media(10, 20, false);
+      const button = document.createElement("button");
+      const seek = document.createElement("div");
+      seek.setAttribute("role", "slider");
+      seek.className = "media-time-slider-thumb";
+      screen.getByTestId("player").append(button, seek);
+      for (const target of [button, seek]) {
+        el.currentTime = 10;
+        const seen = vi.fn();
+        screen.getByTestId("player").addEventListener("keydown", seen);
+        const notPrevented = fireEvent.keyDown(target, { key: "ArrowRight" });
+        expect(el.currentTime).toBe(15);
+        expect(notPrevented).toBe(false);
+        expect(seen).not.toHaveBeenCalled();
+      }
+    });
+
     it("an arrow on a control inside the player is not taken as a boundary press", async () => {
       render(<Harness start={1} />);
       await media(5, 5, true);

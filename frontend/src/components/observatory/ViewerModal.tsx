@@ -33,6 +33,9 @@ const OWN_TOUCH = "[role='slider'], input, [data-ob-player]";
 // On a touch screen the video fills the width, so a swipe across it must navigate: only the
 // player's own control surfaces (`[data-interactive]` is its control bar) keep their drags.
 const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interactive]";
+// The seek bar is left out of the slider rule: its own 1 s step would otherwise beat our 5 s.
+const OWN_ARROWS =
+  "input, select, textarea, a[href], [role='slider']:not(.media-time-slider-thumb), [role^='menu']";
 const EDGE_S = 0.5;
 /** Seconds an arrow seeks in the viewer (audio's waveform uses the same step). */
 const KEY_SEEK_S = 5;
@@ -237,10 +240,7 @@ function ViewerBody({
         media &&
         media.duration > 0 &&
         step !== 0 &&
-        !(
-          t instanceof HTMLElement &&
-          t.closest("input, select, textarea, button, a[href], [role='slider'], [role^='menu']")
-        )
+        !(t instanceof HTMLElement && t.closest(OWN_ARROWS))
       ) {
         // The viewer owns the arrows for video: 5 s steps (matching audio), and at an edge the
         // boundary rule. Video.js would otherwise seek 10 s.
