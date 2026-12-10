@@ -65,10 +65,12 @@ jobs:
       # Lint and the violation-count ratchet run on the runner; they need only ruff, not the image.
       - name: Lint
         run: |
-          pip install -q ruff==0.7.4
+          pip install -q ruff==0.7.4 import-linter==2.17
           ruff check backend
           ruff format --check backend
           python3 backend/tools/ruff_baseline.py
+          node scripts/check-file-sizes.mjs
+          (cd backend && lint-imports)
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4

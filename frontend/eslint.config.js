@@ -81,6 +81,110 @@ export default tseslint.config(
       "max-lines-per-function": ["error", { max: 200, skipBlankLines: true, skipComments: true }],
     },
   },
+  // Import direction. Pages own state and fetching, components take props, hooks and lib sit below
+  // them. A type import may point up (a shape is not a dependency); a value import may not.
+  {
+    files: ["**/src/lib/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/components/*", "@/pages/*", "@/hooks/*"],
+              allowTypeImports: true,
+              message:
+                "lib is below components, hooks and pages: move the shared code down into lib.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["**/src/hooks/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/components/*", "@/pages/*"],
+              allowTypeImports: true,
+              message: "A hook is below components and pages: move what it needs into lib.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["**/src/components/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/pages/*"],
+              message: "A component is props in, callbacks out: it never imports a page.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Downloads and Galleries share only downloads-common (docs/agent/areas/downloads.md).
+    files: ["**/src/components/downloads/**/*.{ts,tsx}", "**/src/pages/Downloads.tsx"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/components/galleries/*", "@/pages/Galleries"],
+              message: "Downloads and Galleries do not import each other.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["**/src/components/galleries/**/*.{ts,tsx}", "**/src/pages/Galleries.tsx"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/components/downloads/*", "@/pages/Downloads"],
+              message: "Downloads and Galleries do not import each other.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The two halves are independent (root CLAUDE.md): never read or mirror the other's files.
+    files: ["**/src/**/*.{ts,tsx}"],
+    ignores: ["**/src/components/ui/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "Literal[value=/(^|[\\s'\"`/.])backend\\//]",
+          message:
+            "The frontend never reads the backend's files; fetch what it needs from the API.",
+        },
+      ],
+    },
+  },
   { files: ["scripts/**/*.ts"], languageOptions: { globals: globals.node } },
   eslintConfigPrettier,
 );

@@ -7,6 +7,7 @@ counts the violations per file and rule with those ignores switched off and comp
 
     python3 backend/tools/ruff_baseline.py            check (exit 1 if any count rose)
     python3 backend/tools/ruff_baseline.py --update   write the lower counts (refuses if any rose)
+    ... --update --new-rule                           also accept a rule that had no entries yet
 
 Run it from the repo root. The thresholds repeat the ones in `pyproject.toml`; change both together.
 """
@@ -17,7 +18,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-RULES = ["BLE001", "S110", "S112", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
+RULES = ["BLE001", "S110", "S112", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "TID251"]
 SCOPE = ["backend/app", "backend/tools"]
 SETTINGS = [
     "lint.mccabe.max-complexity=15",
@@ -25,6 +26,7 @@ SETTINGS = [
     "lint.pylint.max-branches=15",
     "lint.pylint.max-statements=60",
     "lint.pylint.max-returns=8",
+    'lint.flake8-tidy-imports.banned-api={"datetime.datetime.now"={msg="x"},"time.time"={msg="x"}}',
 ]
 BASELINE = Path(__file__).with_name("ruff_baseline.json")
 
@@ -59,6 +61,11 @@ def main() -> int:
             elif a < b:
                 fell.append(f"{path}: {code} {b} -> {a}")
     if "--update" in sys.argv:
+        if "--new-rule" in sys.argv:
+            # Putting a rule under the ratchet: what it already finds is the starting point. Only a
+            # rule with no entries yet may rise this way.
+            known = {code for counts in old.values() for code in counts}
+            rose = [r for r in rose if r.split()[1] in known]
         if rose and BASELINE.exists():
             print("Refusing to raise the baseline:\n  " + "\n  ".join(rose))
             return 1

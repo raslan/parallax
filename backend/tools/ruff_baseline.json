@@ -11,7 +11,11 @@
   },
   "backend/app/main.py": {
     "BLE001": 3,
-    "PLR0915": 1
+    "PLR0915": 1,
+    "TID251": 3
+  },
+  "backend/app/observatory_db.py": {
+    "TID251": 1
   },
   "backend/app/services/artwork.py": {
     "BLE001": 3,
@@ -40,6 +44,9 @@
     "PLR0915": 2,
     "S110": 1
   },
+  "backend/app/services/common.py": {
+    "TID251": 1
+  },
   "backend/app/services/compressor.py": {
     "BLE001": 7,
     "C901": 3,
@@ -48,12 +55,16 @@
     "PLR0915": 3,
     "S110": 4
   },
+  "backend/app/services/date_reader.py": {
+    "TID251": 1
+  },
   "backend/app/services/downloader.py": {
     "BLE001": 7,
     "C901": 1,
     "PLR0912": 1,
     "PLR0915": 1,
-    "S110": 3
+    "S110": 3,
+    "TID251": 3
   },
   "backend/app/services/duplicates.py": {
     "BLE001": 3,
@@ -73,7 +84,8 @@
     "BLE001": 2,
     "C901": 2,
     "PLR0912": 2,
-    "PLR0915": 1
+    "PLR0915": 1,
+    "TID251": 5
   },
   "backend/app/services/gpu_pool.py": {
     "BLE001": 1
@@ -145,7 +157,8 @@
   "backend/app/services/observatory_scanner.py": {
     "C901": 1,
     "PLR0912": 1,
-    "PLR0915": 1
+    "PLR0915": 1,
+    "TID251": 2
   },
   "backend/app/services/organize_files.py": {
     "BLE001": 2
@@ -160,6 +173,9 @@
   "backend/app/services/organize_tag_sync.py": {
     "BLE001": 1
   },
+  "backend/app/services/organize_tag_write.py": {
+    "TID251": 1
+  },
   "backend/app/services/originals_common.py": {
     "BLE001": 1
   },
@@ -172,12 +188,14 @@
     "C901": 1,
     "PLR0912": 1,
     "PLR0915": 1,
-    "S110": 2
+    "S110": 2,
+    "TID251": 1
   },
   "backend/app/services/shared_audio.py": {
     "C901": 1,
     "PLR0912": 1,
-    "S110": 1
+    "S110": 1,
+    "TID251": 1
   },
   "backend/app/services/splice.py": {
     "BLE001": 2,
@@ -186,12 +204,19 @@
     "PLR0913": 1,
     "PLR0915": 1
   },
+  "backend/app/services/stats.py": {
+    "TID251": 1
+  },
   "backend/app/services/stream_cache.py": {
-    "BLE001": 1
+    "BLE001": 1,
+    "TID251": 8
   },
   "backend/app/services/subf2m_provider.py": {
     "BLE001": 1,
     "S110": 1
+  },
+  "backend/app/services/subtitle_downloads.py": {
+    "TID251": 1
   },
   "backend/app/services/subtitle_files.py": {
     "BLE001": 2,
@@ -206,6 +231,9 @@
   },
   "backend/app/services/subtitle_lengths.py": {
     "BLE001": 3
+  },
+  "backend/app/services/subtitle_preview.py": {
+    "TID251": 1
   },
   "backend/app/services/subtitle_run.py": {
     "BLE001": 2
@@ -225,6 +253,9 @@
     "C901": 1,
     "PLR0913": 1,
     "PLR0915": 1
+  },
+  "backend/app/services/thumbnail_common.py": {
+    "TID251": 4
   },
   "backend/app/services/tmdb.py": {
     "BLE001": 1

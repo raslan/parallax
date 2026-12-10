@@ -14,6 +14,7 @@ select = [
   "PT022",
   "PIE", "RET", "PLR0402", "PLR1714", "PLW1510",
   "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # function shape limits, below
+  "TID251",  # the raw clock: use common.now(), below
 ]
 ignore = [
   "S603", "S607",         # the app is built around running ffmpeg and other tools
@@ -24,9 +25,15 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # Tests assert by design, use fake credentials, and write to temp paths.
-"tests/**" = ["S101", "S105", "S106", "S108", "S103", "DTZ001", "DTZ003", "S324", "S314", "RUF012", "ASYNC251", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
+"tests/**" = ["S101", "S105", "S106", "S108", "S103", "DTZ001", "DTZ003", "S324", "S314", "RUF012", "ASYNC251", "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "TID251"]
+# The one place that reads the clock.
+"app/services/common.py" = ["TID251"]
+# Baseline for the raw clock (TID251): these read it directly today. Move a file to common.now(), then
+# delete it from here; never add one.
+"app/observatory_db.py" = ["TID251"]
+"app/services/{date_reader,downloader,gallery_dl,observatory_scanner,organize_tag_write,scanner,shared_audio,stats,stream_cache,subtitle_downloads,subtitle_preview,thumbnail_common}.py" = ["TID251"]
 # Baseline for the function shape limits (C901, PLR0911, PLR0912, PLR0913, PLR0915).
-"app/main.py" = ["C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
+"app/main.py" = ["C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "TID251"]
 "app/api/settings.py" = ["C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
 "app/services/{audio_compressor,audio_scanner,audio_toolbox,compressor,downloader,duplicates,fs_watcher,gallery_dl,image_compressor,image_extract,image_replace,image_scanner,image_upscaler,item_runner,keyframes,live_photo,model_manager,observatory_peaks_job,observatory_scan_job,observatory_scanner,organize_tag_plan,phash_scanner,scanner,shared_audio,splice,subtitle_generate,subtitle_search,subtitle_sync,subtitle_translate,toolbox}.py" = ["C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
 "conftest.py" = ["S101", "S105", "S106", "S108"]
@@ -51,6 +58,11 @@ max-branches = 15
 max-statements = 60
 max-returns = 8
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# One clock, so a test can control it (Mechanical 6.7). Elapsed time uses time.monotonic().
+"datetime.datetime.now".msg = "Use app.services.common.now()."
+"time.time".msg = "Use app.services.common.now() for the date, time.monotonic() for elapsed time."
+
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI dependency markers are meant to be called in a default argument.
 extend-immutable-calls = [
@@ -71,6 +83,30 @@ pythonVersion = "3.12"
 typeCheckingMode = "basic"
 reportMissingModuleSource = false
 failOnWarnings = true
+
+# Import boundaries, checked by `lint-imports` from backend/ (pre-commit and CI). Each contract is a
+# rule from the area docs; break one and the output names the import chain.
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "Services and models never import the API layer"
+type = "forbidden"
+source_modules = ["app.services", "app.models"]
+forbidden_modules = ["app.api"]
+
+[[tool.importlinter.contracts]]
+name = "Models reach into services only for the shared clock"
+type = "forbidden"
+source_modules = ["app.models"]
+forbidden_modules = ["app.services"]
+ignore_imports = ["app.models.* -> app.services.common"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Downloads and Galleries stay independent (they share download_common)"
+type = "independence"
+modules = ["app.services.downloader", "app.services.gallery_dl"]
 
 [tool.ruff.format]
 quote-style = "double"
