@@ -270,7 +270,7 @@ def _seed_max_concurrent_jobs():
 
 
 def _boot_auth():
-    """Drop expired sessions, and say so loudly when authentication is switched off."""
+    """Sign everyone out (every start is a fresh login), and say so loudly when auth is off."""
     from app.services import auth as auth_service
 
     if not auth_enabled():
@@ -280,7 +280,7 @@ def _boot_auth():
         )
     db = SessionLocal()
     try:
-        auth_service.purge_expired(db)
+        auth_service.delete_all_sessions(db)
     finally:
         db.close()
 

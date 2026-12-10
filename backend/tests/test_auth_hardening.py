@@ -26,6 +26,15 @@ def test_cookie_is_reissued_when_the_session_is_extended(client, engine):
     assert "httponly" in header and "samesite=lax" in header
 
 
+def test_starting_the_server_signs_everyone_out(client, engine, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "SessionLocal", sessionmaker(bind=engine))
+    assert client.get("/api/libraries").status_code == 200
+    main._boot_auth()
+    assert client.get("/api/libraries").status_code == 401
+
+
 def test_cookie_is_not_resent_on_every_request(client):
     r = client.get("/api/libraries")
     assert "set-cookie" not in r.headers
