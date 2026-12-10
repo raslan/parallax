@@ -92,7 +92,7 @@ export default function VideoJsPlayer({
             and object-fit: contain letterboxes it inside. */}
         <NeutralVideoSkin
           className={cn(
-            "bg-black",
+            "bg-black [&_.video-controls-backdrop]:hidden",
             compact
               ? "[&_video]:max-h-[35dvh]"
               : (videoClassName ??

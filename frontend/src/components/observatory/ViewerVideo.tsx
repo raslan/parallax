@@ -75,7 +75,6 @@ export function ViewerVideo({
       data-ob-player
       className={cn(
         "[&_.media-container:focus-visible]:outline-hidden",
-        "[&_.video-controls-backdrop]:hidden",
         fill && "absolute inset-0 flex flex-col justify-center",
       )}
     >
