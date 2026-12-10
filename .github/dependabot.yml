@@ -65,5 +65,10 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    # A new Node or Python major is a deliberate change: the image calls python3.12 by name, and
+    # Node moves between long-term-support lines by hand. Digest and minor bumps still arrive.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"

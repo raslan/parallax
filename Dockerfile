@@ -18,7 +18,7 @@ ARG JELLYFIN_FFMPEG_DEB=jellyfin-ffmpeg8_${JELLYFIN_FFMPEG_VERSION}-${JELLYFIN_F
 # Stage 1: build the React frontend
 # The base images are pinned by digest, so a build is the same bytes next month. Dependabot
 # (.github/dependabot.yml) proposes the new digest when a tag moves.
-FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS frontend-builder
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS frontend-builder
 WORKDIR /frontend
 COPY frontend/package*.json ./
 RUN npm ci

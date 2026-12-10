@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";

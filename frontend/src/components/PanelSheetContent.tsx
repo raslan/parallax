@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import { FitSheetContent } from "@/components/FitSheetContent";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { cn } from "@/lib/utils";
