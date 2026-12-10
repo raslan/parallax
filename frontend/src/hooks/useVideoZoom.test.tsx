@@ -41,6 +41,27 @@ describe("useVideoZoom", () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
+  it("a double tap while zoomed resets it and never reaches the skin's own double-tap", () => {
+    render(<Box wheel onZoomedChange={vi.fn()} />);
+    const video = screen.getByTestId("video");
+    const skin = vi.fn();
+    video.addEventListener("pointerup", skin);
+    const tap = () => {
+      fireEvent.pointerDown(video, { clientX: 50, clientY: 50 });
+      fireEvent.pointerUp(video, { clientX: 50, clientY: 50 });
+    };
+    tap();
+    tap();
+    expect(skin).toHaveBeenCalledTimes(2);
+    fireEvent.wheel(video, { deltaY: -300 });
+    expect(video.style.transform).toContain("scale(");
+    skin.mockClear();
+    tap();
+    tap();
+    expect(video.style.transform).toBe("");
+    expect(skin).toHaveBeenCalledTimes(1);
+  });
+
   it("leaving while zoomed tells the viewer it is no longer zoomed", () => {
     const changed = vi.fn();
     const { unmount } = render(<Box wheel onZoomedChange={changed} />);
