@@ -16,7 +16,9 @@ ARG JELLYFIN_FFMPEG_SUITE=trixie
 ARG JELLYFIN_FFMPEG_DEB=jellyfin-ffmpeg8_${JELLYFIN_FFMPEG_VERSION}-${JELLYFIN_FFMPEG_SUITE}_amd64.deb
 
 # Stage 1: build the React frontend
-FROM node:20-alpine AS frontend-builder
+# The base images are pinned by digest, so a build is the same bytes next month. Dependabot
+# (.github/dependabot.yml) proposes the new digest when a tag moves.
+FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS frontend-builder
 WORKDIR /frontend
 COPY frontend/package*.json ./
 RUN npm ci
@@ -25,7 +27,7 @@ ARG APP_VERSION=dev
 RUN VITE_APP_VERSION=$APP_VERSION npm run build
 
 # Stage 2: runtime base — CPU-only Python, jellyfin-ffmpeg for hw transcode
-FROM python:3.12-slim AS base
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS base
 ARG JELLYFIN_FFMPEG_VERSION
 ARG JELLYFIN_FFMPEG_DEB
 # libvulkan1 + libegl1 + libx11-6 + libxext6: the Vulkan loader and the libraries NVIDIA's Vulkan
@@ -70,5 +72,11 @@ COPY --from=frontend-builder /frontend/dist ./static
 RUN mkdir -p /app/data
 
 EXPOSE 7899
+
+# The image has no USER line on purpose: it runs as root unless the run command sets `user:` (the
+# compose file shows how). Switching the default would leave existing `./data` folders and NAS media
+# mounts unwritable after an upgrade. Anyone who wants less than root sets `user: "<uid>:<gid>"`.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD ["python3.12", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:7899/api/health', timeout=4)"]
 
 CMD ["python3.12", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "7899"]

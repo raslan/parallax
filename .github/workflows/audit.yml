@@ -1,0 +1,48 @@
+name: Audit
+
+# Known-vulnerability checks on what ships. A new advisory can appear for code nobody touched, so this
+# runs weekly as well as when a dependency file changes, and is separate from Checks: a fresh advisory
+# should show up as a red run to fix, not block an unrelated pull request.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  push:
+    branches:
+      - develop
+      - main
+    paths:
+      - "**/package-lock.json"
+      - "backend/requirements*.txt"
+      - ".github/workflows/audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [frontend, site, .]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Only what ships: build and test tools (dev dependencies) never reach the image.
+      - name: Audit
+        working-directory: ${{ matrix.directory }}
+        run: npm audit --omit=dev --audit-level=high
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # --no-deps: the file pins every package, and resolving them would install the AI libraries.
+      - name: Audit
+        run: |
+          pip install -q pip-audit==2.10.1
+          pip-audit --no-deps --disable-pip -r backend/requirements.txt
