@@ -1,7 +1,10 @@
 import { ParallaxLogo } from "@/components/ParallaxLogo";
 import { QueryError } from "@/components/QueryError";
+import { TopEdgeBackdrop } from "@/components/layout/TopEdgeBackdrop";
 import { useAuthStatus } from "@/hooks/useAuthStatus";
 import { AuthPage } from "./AuthPage";
+
+type Status = ReturnType<typeof useAuthStatus>;
 
 /**
  * Wraps the whole app. Shows the app when authentication is off or the visitor is signed in,
@@ -11,7 +14,18 @@ import { AuthPage } from "./AuthPage";
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const status = useAuthStatus();
+  const inApp =
+    !status.isPending && !!status.data && (!status.data.enabled || status.data.authenticated);
 
+  return (
+    <>
+      <TopEdgeBackdrop inApp={inApp} />
+      {inApp ? children : <BeforeApp status={status} />}
+    </>
+  );
+}
+
+function BeforeApp({ status }: { status: Status }) {
   if (status.isPending) {
     return (
       <div
@@ -38,7 +52,5 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const { enabled, authenticated, configured } = status.data;
-  if (!enabled || authenticated) return <>{children}</>;
-  return <AuthPage mode={configured ? "login" : "setup"} />;
+  return <AuthPage mode={status.data.configured ? "login" : "setup"} />;
 }

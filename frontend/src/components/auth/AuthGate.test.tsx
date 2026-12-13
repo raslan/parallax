@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthGate } from "./AuthGate";
 import { authApi, type AuthStatus } from "@/lib/api/auth";
+import { qk } from "@/lib/api/queryKeys";
 
 vi.mock("@/lib/api/auth", () => ({ authApi: { status: vi.fn() } }));
 vi.mock("./AuthPage", () => ({
@@ -66,6 +67,26 @@ describe("AuthGate", () => {
     renderGate();
     expect(await screen.findByText("auth page: login")).toBeTruthy();
     expect(screen.queryByText("the app")).toBeNull();
+  });
+
+  it("keeps the same top-edge backdrop from the loading screen through sign-in", async () => {
+    vi.mocked(authApi.status).mockResolvedValue(status({}));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <AuthGate>
+          <div>the app</div>
+        </AuthGate>
+      </QueryClientProvider>,
+    );
+    const backdrop = container.querySelector("[aria-hidden]");
+    expect(backdrop).not.toBeNull();
+    await screen.findByText("auth page: login");
+    await act(async () => {
+      qc.setQueryData(qk.auth(), status({ authenticated: true }));
+    });
+    await screen.findByText("the app");
+    expect(container.querySelector("[aria-hidden]")).toBe(backdrop);
   });
 
   it("offers a retry, and never the app, when the status cannot be read", async () => {
