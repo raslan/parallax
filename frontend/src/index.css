@@ -262,12 +262,11 @@
   right: max(--spacing(--value(number)), env(safe-area-inset-right));
 }
 
-/* The top bar of both shells. Sticky although it never scrolls: iOS draws a blur over the top of a
-   home screen app unless a full-width fixed or sticky box with a solid background sits there. */
+/* The top bar of both shells. It sits above `TopEdgeBackdrop`, the fixed box that iOS looks for. */
 @utility app-header {
-  position: sticky;
-  top: 0;
-  height: calc(3.5rem + env(safe-area-inset-top));
+  position: relative;
+  z-index: 1;
+  height: var(--app-header-h);
   padding-top: env(safe-area-inset-top);
   padding-left: max(--spacing(4), env(safe-area-inset-left));
   padding-right: max(--spacing(4), env(safe-area-inset-right));
@@ -305,6 +304,8 @@
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 98%;
   --radius: 0.4rem;
+  /* Height of both shells' top bar, status bar inset included: the bar and its backdrop use it. */
+  --app-header-h: calc(3.5rem + env(safe-area-inset-top));
   /* Height of a phone's bottom tab bar, without the home indicator: both shells' bars use it. */
   --tab-bar-h: 3.5rem;
   /* What the bottom edge of the screen is taken by in the Parallax shell: its phone section bar

@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { Layout } from "@/components/layout/Layout";
+import { TopEdgeBackdrop } from "@/components/layout/TopEdgeBackdrop";
 import { ObservatoryLayout } from "@/components/observatory/ObservatoryLayout";
 import { AuthGate } from "@/components/auth/AuthGate";
 
@@ -69,6 +70,7 @@ export default function App() {
               mobileOffset={{ bottom: "calc(var(--bottom-nav-h) + var(--dock-room, 0px) + 1rem)" }}
             />
             <AuthGate>
+              <TopEdgeBackdrop />
               <Routes>
                 {/* Rendered by the gate while signed out; once in, these just lead home. */}
                 <Route path="/login" element={<Navigate to="/" replace />} />
