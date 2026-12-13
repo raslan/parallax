@@ -112,13 +112,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
 
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center gap-8 bg-background px-safe-4 pb-safe-16 pt-safe-10">
-      {/* There is no top bar here, and without a solid fixed box across the top iOS blurs it
-          in a home screen app (see `TopEdgeBackdrop`). Over 10px tall so that it counts; the page's
-          own colour, so it does not show. */}
-      <div
-        aria-hidden
-        className="fixed inset-x-0 top-0 z-10 hidden h-[max(env(safe-area-inset-top),0.75rem)] bg-background pointer-coarse:block"
-      />
       <AuthSky />
       <div className="relative z-10 flex items-center gap-3">
         <ParallaxLogo className="h-10 w-10 shrink-0" />
