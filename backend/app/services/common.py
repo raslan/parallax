@@ -10,8 +10,9 @@ from typing import Protocol
 
 from app.config import SCRATCH_DIR
 
-# Folders inside a library that scans and the watcher never index.
-EXCLUDED_DIRS: tuple[str, ...] = ("_originals",)
+# Folders inside a library that scans and the watcher never index. `_quarantine` is where an older
+# version parked images; nothing writes it now, but what is in it stays out of the library.
+EXCLUDED_DIRS: tuple[str, ...] = ("_originals", "_quarantine")
 
 # The event loop keeps only a weak reference to a task, so a fire-and-forget task nobody holds can
 # be garbage-collected while it runs.

@@ -6,7 +6,10 @@ import { useObservatoryAll } from "./useObservatoryAll";
 import { useObservatoryFolder } from "./useObservatoryFolder";
 import { useObservatorySearch } from "./useObservatorySearch";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
-import { mockObservatoryApi } from "@/test/mockObservatoryApi";
+import { fixtureFolders, mockObservatoryApi } from "@/test/mockObservatoryApi";
+import { qk } from "@/lib/api/queryKeys";
+import type { CatalogueRow } from "@/types/catalogue";
+import { useObservatoryLibrary } from "./useObservatoryLibrary";
 import { observatoryWrapper } from "@/test/observatoryWrapper";
 import { useCurrentRoot } from "./useCurrentRoot";
 import { useFolderAlias } from "./useFolderAlias";
@@ -133,5 +136,26 @@ describe("useSubtitleTracks", () => {
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(result.current).toEqual([]);
+  });
+});
+
+describe("useObservatoryLibrary", () => {
+  it("ignores cached rows of a kind the folder does not have", async () => {
+    fixtureFolders()[0]!.libraries = [{ kind: "video", id: 11 }];
+    const { client, wrapper } = observatoryWrapper();
+    const stale: CatalogueRow = {
+      id: 9,
+      kind: "audio",
+      library_id: 99,
+      rel_path: "gone/old.mp3",
+      name: "old.mp3",
+      has_thumbnail: false,
+      has: [],
+      missing: [],
+    };
+    client.setQueryData(qk.catalogue(1, "audio"), [stale]);
+    const { result } = renderHook(() => useObservatoryLibrary(1), { wrapper });
+    await waitFor(() => expect(result.current.library).not.toBeNull());
+    expect(result.current.library!.rows.some((r) => r.kind === "audio")).toBe(false);
   });
 });

@@ -84,15 +84,20 @@ def folder_libraries(db: Session, folder: LibraryFolder) -> list[dict]:
 def count_media(path: str) -> dict[str, int]:
     """How many video, image and audio files a library over `path` would index.
 
-    Skips what the scanners skip (`_originals`, temp and hidden files).
+    Skips what the scanners skip (`_originals`, temp and hidden files, and for images any
+    `_` folder).
     """
     if not os.path.isdir(path):
         raise FolderInvalid("Path does not exist or is not a directory")
     counts = {"video": 0, "image": 0, "audio": 0}
-    for _root, dirs, files in os.walk(path):
+    for root, dirs, files in os.walk(path):
         dirs[:] = [d for d in dirs if not is_ignored_dir(d)]
+        rel = os.path.relpath(root, path).split(os.sep)
+        in_image_scope = not any(part.startswith("_") for part in rel)
         for name in files:
             kind = kind_of(name)
+            if kind == "image" and not in_image_scope:
+                continue
             if kind in counts and not is_ignored_media_name(name):
                 counts[kind] += 1
     return counts

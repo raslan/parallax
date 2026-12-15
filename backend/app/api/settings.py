@@ -220,6 +220,7 @@ def update_settings(body: SettingsUpdate, db: Session = Depends(get_db)):
 
     if body.library_check_minutes is not None:
         set_setting(db, fs_watcher.LIBRARY_CHECK_KEY, str(body.library_check_minutes))
+        fs_watcher.check_interval_changed()
 
     if body.subtitle_languages is not None:
         set_setting(db, _SUBTITLE_LANGUAGES_KEY, body.subtitle_languages)

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import ClassVar
 
 from sqlalchemy import DateTime, String, func
 from sqlalchemy.orm import Mapped, mapped_column
@@ -8,6 +9,9 @@ from app.database import Base
 
 class LibraryFolder(Base):
     __tablename__ = "library_folders"
+    # A forgotten folder's id must never go to a new one: Observatory favorites, names and covers
+    # are keyed by it.
+    __table_args__: ClassVar = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)

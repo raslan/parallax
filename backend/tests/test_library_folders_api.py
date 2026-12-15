@@ -115,6 +115,17 @@ def test_preview_counts_each_kind_like_the_scanners_do(lib_env, tmp_path):
     assert resp.json() == {"video": 2, "image": 2, "audio": 1}
 
 
+def test_preview_skips_image_folders_the_image_scan_skips(lib_env, tmp_path):
+    (tmp_path / "_drafts").mkdir()
+    (tmp_path / "_drafts" / "a.jpg").write_bytes(b"x")
+    (tmp_path / "_drafts" / "b.mp4").write_bytes(b"x")
+    (tmp_path / "keep.jpg").write_bytes(b"x")
+
+    resp = lib_env.client.get("/api/library-folders/preview", params={"path": str(tmp_path)})
+
+    assert resp.json() == {"video": 1, "image": 1, "audio": 0}
+
+
 def test_preview_of_a_missing_folder_is_a_400(lib_env, tmp_path):
     resp = lib_env.client.get("/api/library-folders/preview", params={"path": str(tmp_path / "x")})
     assert resp.status_code == 400
@@ -163,6 +174,21 @@ def test_a_kept_folder_waits_in_removed_and_restore_brings_back_its_types(lib_en
     assert {lib["kind"] for lib in back.json()["libraries"]} == {"video", "image"}
     assert back.json()["name"] == "Holidays"
     assert lib_env.client.get("/api/library-folders", params={"removed": True}).json() == []
+
+
+def test_restoring_a_folder_with_no_media_left_is_refused(lib_env, tmp_path):
+    from app.models.library_folder import LibraryFolder
+
+    _media, folder = _folder_with_kinds(lib_env, tmp_path, ["video"])
+    lib_env.client.delete(f"/api/library-folders/{folder['id']}", params={"keep": True})
+    with lib_env.Session() as db:
+        db.get(LibraryFolder, folder["id"]).removed_kinds = None
+        db.commit()
+
+    resp = lib_env.client.post(f"/api/library-folders/{folder['id']}/restore")
+
+    assert resp.status_code == 400
+    assert len(lib_env.client.get("/api/library-folders", params={"removed": True}).json()) == 1
 
 
 def test_adding_a_kept_path_again_revives_the_same_folder(lib_env, tmp_path):

@@ -14,6 +14,7 @@ import itertools
 import logging
 import os
 import threading
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Literal
@@ -60,9 +61,9 @@ _pending: dict[_Key, _Pending] = {}
 LIBRARY_CHECK_KEY = "library_check_minutes"
 _CHECK_DEFAULT_MINUTES = 60
 _reconcile_stop = threading.Event()
+_interval_changed = threading.Event()
 # Serializes _apply_*_changes so a periodic reconcile and a live fire (or two
-# reconciles) never work the same library from two threads at once. Shared with
-# `common.library_scan_active`, which takes it briefly at scan start-up.
+# reconciles) never work the same library from two threads at once.
 # ponytail: one global lock — libraries are few and this isn't hot. Per-library
 # locks only if that stops being true.
 _apply_lock = apply_lock
@@ -84,6 +85,7 @@ def init() -> None:
 def shutdown() -> None:
     global _observer
     _reconcile_stop.set()
+    _interval_changed.set()
     with _lock:
         for p in _pending.values():
             if p.timer:
@@ -764,10 +766,28 @@ def _check_interval_seconds() -> float:
         return library_check_minutes(db) * 60.0
 
 
+def check_interval_changed() -> None:
+    """Wake the reconcile loop so a new check interval applies now, not after the old wait."""
+    _interval_changed.set()
+
+
+def _wait_for_next_check() -> bool:
+    """Sleep until the next check is due; False when the watcher is shutting down."""
+    started = time.monotonic()
+    while True:
+        _interval_changed.clear()
+        left = started + _check_interval_seconds() - time.monotonic()
+        if left <= 0:
+            return not _reconcile_stop.is_set()
+        _interval_changed.wait(left)
+        if _reconcile_stop.is_set():
+            return False
+
+
 def _reconcile_loop() -> None:
     reconcile_all()
     logger.info("Watcher: startup reconcile complete")
-    while not _reconcile_stop.wait(_check_interval_seconds()):
+    while _wait_for_next_check():
         try:
             reconcile_all()
         except Exception:

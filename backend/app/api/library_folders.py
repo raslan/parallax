@@ -174,6 +174,8 @@ def restore_library_folder(folder_id: int, db: Session = Depends(get_db)):
         with contextlib.suppress(svc.FolderInvalid):
             counts = svc.count_media(folder.path)
             kinds = [k for k in svc.KINDS if counts[k] > 0]
+    if not kinds:
+        raise HTTPException(400, "This folder has no media left to restore")
     try:
         folder, created = svc.add_folder(db, folder.path, kinds, folder.name)
     except svc.FolderConflict as exc:

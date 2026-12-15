@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy.orm import sessionmaker
 
 
 def test_get_settings_includes_detected_gpus_empty(client, monkeypatch):
@@ -126,8 +127,11 @@ def test_stamp_theme_never_emits_an_unsafe_value(bad):
     assert "onload" not in out and "<script" not in out and "onerror" not in out
 
 
-def test_the_library_check_runs_hourly_until_it_is_changed(client):
+def test_the_library_check_runs_hourly_until_it_is_changed(client, engine, monkeypatch):
+    import app.database
     from app.services import fs_watcher
+
+    monkeypatch.setattr(app.database, "SessionLocal", sessionmaker(bind=engine))
 
     assert client.get("/api/settings").json()["library_check_minutes"] == 60
 
@@ -143,12 +147,33 @@ def test_a_library_check_interval_out_of_range_is_refused(client, minutes):
     assert client.patch("/api/settings", json={"library_check_minutes": minutes}).status_code == 422
 
 
-def test_an_unreadable_stored_interval_falls_back_to_hourly(client):
-    from app.database import SessionLocal
+def test_an_unreadable_stored_interval_falls_back_to_hourly(db):
     from app.models.settings import set_setting
     from app.services import fs_watcher
 
-    with SessionLocal() as db:
-        set_setting(db, fs_watcher.LIBRARY_CHECK_KEY, "soon")
-        assert fs_watcher.library_check_minutes(db) == 60
-        set_setting(db, fs_watcher.LIBRARY_CHECK_KEY, "60")
+    set_setting(db, fs_watcher.LIBRARY_CHECK_KEY, "soon")
+    assert fs_watcher.library_check_minutes(db) == 60
+
+
+def test_a_new_check_interval_wakes_a_waiting_check(client, engine, monkeypatch):
+    import threading
+
+    import app.database
+    from app.services import fs_watcher
+
+    monkeypatch.setattr(app.database, "SessionLocal", sessionmaker(bind=engine))
+    assert client.patch("/api/settings", json={"library_check_minutes": 1440}).status_code == 200
+    clock = [0.0]
+    monkeypatch.setattr(fs_watcher.time, "monotonic", lambda: clock[0])
+    due = []
+    waiter = threading.Thread(target=lambda: due.append(fs_watcher._wait_for_next_check()))
+    waiter.start()
+    assert client.patch("/api/settings", json={"library_check_minutes": 1}).status_code == 200
+    clock[0] = 61.0
+    for _ in range(100):
+        fs_watcher.check_interval_changed()
+        waiter.join(timeout=0.05)
+        if not waiter.is_alive():
+            break
+    assert due == [True]
+    client.patch("/api/settings", json={"library_check_minutes": 60})

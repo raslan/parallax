@@ -68,8 +68,9 @@ export function useObservatoryLibrary(rootId: number | null) {
   const { lists } = queries;
   const library = useMemo<ObsLibrary | null>(() => {
     if (root === null || data.data === undefined || queries.pending) return null;
+    const has = (kind: (typeof KINDS)[number]) => root.libraries.some((l) => l.kind === kind);
     return buildLibrary(
-      lists.flatMap((l) => l ?? NO_ROWS),
+      KINDS.flatMap((kind, i) => (has(kind) ? (lists[i] ?? NO_ROWS) : NO_ROWS)),
       data.data,
     );
   }, [root, data.data, lists, queries.pending]);
