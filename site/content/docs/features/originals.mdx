@@ -56,6 +56,10 @@ Parallax never edits or re-encodes the clip, because that would break the link A
 
 When you remove a folder from **Settings → Libraries**, Parallax tells you how many backups it has, and you choose whether to delete them from disk too. If you keep them, they stay listed under their full path, so any library you add later that covers the folder shows them again. See [Libraries](/docs/general-concepts/libraries#removing-a-folder).
 
+## Backups from older versions
+
+Backups made by an earlier Parallax show up here by themselves. After you update, Parallax looks through your libraries once, gives every backup it finds in an `_originals` folder a record and moves it into the folder for its type. Pictures that the Images page used to set aside in a `_quarantine` folder are brought in the same way. **Restore** puts each one back beside its `_originals` folder under the name it has now. It never replaces a file it cannot tell is the result of a job, so if a compressed copy is still there, you may end up with both and can delete the one you do not want. A folder you add later gets the same treatment.
+
 ## Leaving them alone
 
 Parallax ignores `_originals` folders when it scans, so backups never show up as extra files in your library or get compressed again.

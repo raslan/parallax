@@ -51,6 +51,10 @@ Click **Remove** on the folder in **Settings → Libraries**. A window says plai
 
 In the **Removed** list, **Restore** brings the folder back as a library of each type it had, with its favorites and names. It needs the folder to still be there, and not to overlap a library you added since. **Delete for good** deletes the kept favorites and names. Adding the same folder again also brings them back.
 
+## Coming from an older version
+
+Earlier versions of Observatory had their own folders. When a library covers the same place (the same folder, one that contains it, or one inside it), your favorites, folder names and covers appear on it. For libraries you already have, that happens the first time the new version starts. For a folder you add in **Settings → Libraries**, it happens when you add it. This happens once for each folder, so a favorite you remove afterwards stays removed. The old data stays in `observatory.db` and is not deleted.
+
 ## Advanced
 
 - Libraries are the folders in Parallax's main database, and favorites, names and covers are rows in `observatory.db` keyed by the folder's number and the file's path inside it. Removing a folder with **Remove, keep favorites and names** leaves those rows, and **Delete for good** removes them.
