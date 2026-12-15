@@ -25,6 +25,8 @@ vi.mock("@/lib/api", async (importActual) => {
       findDuplicates: vi.fn(),
       getJob: vi.fn(),
       deleteFolderMeasurement: vi.fn(),
+      getSettings: vi.fn(),
+      updateSettings: vi.fn(),
     },
     imageApi: { listLibraries: vi.fn(), scanLibrary: vi.fn() },
     audioLibrariesApi: { listLibraries: vi.fn(), scanLibrary: vi.fn() },
@@ -60,6 +62,7 @@ beforeEach(async () => {
   const { imageApi, audioLibrariesApi } = await import("@/lib/api");
   a.getLibraryFolders.mockResolvedValue([folder({})]);
   a.getRemovedLibraryFolders.mockResolvedValue([]);
+  a.getSettings.mockResolvedValue({ library_check_minutes: 60 } as never);
   a.getLibraries.mockResolvedValue([
     { id: 4, file_count: 12, last_scanned_at: "2026-12-14T10:00:00" },
   ] as never);

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import DATA_DIR, get_db
 from app.models.settings import get_setting, set_setting
 from app.queue import update_max_concurrent
-from app.services import gpu_accel, playback_copy, translate_packs
+from app.services import fs_watcher, gpu_accel, playback_copy, translate_packs
 from app.services.downloader import set_max_concurrent as set_max_concurrent_downloads
 from app.services.gpu_pool import detect_gpus
 from app.services.image_analyzer import release_sessions
@@ -84,6 +84,7 @@ class SettingsRead(BaseModel):
     speech_model: str
     scan_batch_size: int
     scan_prefetch: int
+    library_check_minutes: int
     subtitle_languages: str
     subtitle_sync_engine: str
     subtitle_translate_drop_hi: bool
@@ -110,6 +111,12 @@ class SettingsUpdate(BaseModel):
     )
     scan_batch_size: int | None = Field(default=None, ge=1, le=32)
     scan_prefetch: int | None = Field(default=None, ge=1, le=20)
+    library_check_minutes: int | None = Field(
+        default=None,
+        ge=1,
+        le=10080,
+        description="How often every library is checked against its folder, in minutes",
+    )
     subtitle_languages: str | None = Field(default=None, max_length=64)
     subtitle_sync_engine: str | None = Field(default=None, pattern="^(alass|ffsubsync)$")
     subtitle_translate_drop_hi: bool | None = None
@@ -140,6 +147,7 @@ def _read_settings(db: Session) -> SettingsRead:
         ),
         scan_batch_size=int(get_setting(db, _BATCH_SIZE_KEY, _BATCH_SIZE_DEFAULT)),
         scan_prefetch=int(get_setting(db, _PREFETCH_KEY, _PREFETCH_DEFAULT)),
+        library_check_minutes=fs_watcher.library_check_minutes(db),
         subtitle_languages=get_setting(db, _SUBTITLE_LANGUAGES_KEY, _SUBTITLE_LANGUAGES_DEFAULT),
         subtitle_sync_engine=get_setting(
             db, _SUBTITLE_SYNC_ENGINE_KEY, _SUBTITLE_SYNC_ENGINE_DEFAULT
@@ -209,6 +217,9 @@ def update_settings(body: SettingsUpdate, db: Session = Depends(get_db)):
 
     if body.scan_prefetch is not None:
         set_setting(db, _PREFETCH_KEY, str(body.scan_prefetch))
+
+    if body.library_check_minutes is not None:
+        set_setting(db, fs_watcher.LIBRARY_CHECK_KEY, str(body.library_check_minutes))
 
     if body.subtitle_languages is not None:
         set_setting(db, _SUBTITLE_LANGUAGES_KEY, body.subtitle_languages)

@@ -12326,6 +12326,10 @@
             "type": "integer",
             "title": "Scan Prefetch"
           },
+          "library_check_minutes": {
+            "type": "integer",
+            "title": "Library Check Minutes"
+          },
           "subtitle_languages": {
             "type": "string",
             "title": "Subtitle Languages"
@@ -12396,6 +12400,7 @@
           "speech_model",
           "scan_batch_size",
           "scan_prefetch",
+          "library_check_minutes",
           "subtitle_languages",
           "subtitle_sync_engine",
           "subtitle_translate_drop_hi",
@@ -12525,6 +12530,20 @@
               }
             ],
             "title": "Scan Prefetch"
+          },
+          "library_check_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10080.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Check Minutes",
+            "description": "How often every library is checked against its folder, in minutes"
           },
           "subtitle_languages": {
             "anyOf": [

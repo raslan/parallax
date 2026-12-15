@@ -13,6 +13,7 @@ export interface Settings {
   speech_model: string;
   scan_batch_size: number;
   scan_prefetch: number;
+  library_check_minutes: number;
   subtitle_languages: string;
   subtitle_sync_engine: string;
   subtitle_translate_drop_hi: boolean;
@@ -37,6 +38,7 @@ export interface UpdateSettingsBody {
   speech_model?: string;
   scan_batch_size?: number;
   scan_prefetch?: number;
+  library_check_minutes?: number;
   subtitle_languages?: string;
   subtitle_sync_engine?: string;
   subtitle_translate_drop_hi?: boolean;

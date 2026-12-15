@@ -7,6 +7,7 @@ import { AddFolderDialog } from "@/components/settings/AddFolderDialog";
 import { EditFolderDialog } from "@/components/settings/EditFolderDialog";
 import { FolderCard } from "@/components/settings/FolderCard";
 import { MeasureView } from "@/components/settings/MeasureView";
+import { LibraryCheckCard } from "@/components/settings/LibraryCheckCard";
 import { ObservatoryCacheCard } from "@/components/settings/ObservatoryCacheCard";
 import { RemoveFolderDialog } from "@/components/settings/RemoveFolderDialog";
 import { RemovedFolders } from "@/components/settings/RemovedFolders";
@@ -135,6 +136,7 @@ export function LibrariesTab() {
         onForget={(f) => void forget(f)}
       />
 
+      <LibraryCheckCard />
       <ObservatoryCacheCard />
 
       <AddFolderDialog

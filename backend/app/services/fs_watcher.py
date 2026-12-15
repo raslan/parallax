@@ -57,7 +57,8 @@ _pending: dict[_Key, _Pending] = {}
 # Belt-and-braces sweep so drift can't accumulate when fs events are missed
 # entirely (inotify queue overflow, a filesystem that doesn't report to
 # inotify at all — some network mounts, virtiofs). Same reconcile as a fire.
-_RECONCILE_INTERVAL = 90.0
+LIBRARY_CHECK_KEY = "library_check_minutes"
+_CHECK_DEFAULT_MINUTES = 60
 _reconcile_stop = threading.Event()
 # Serializes _apply_*_changes so a periodic reconcile and a live fire (or two
 # reconciles) never work the same library from two threads at once. Shared with
@@ -713,7 +714,7 @@ def watch_all_libraries() -> None:
     finally:
         db.close()
 
-    # Reconcile every library against disk now and every _RECONCILE_INTERVAL
+    # Reconcile every library against disk now and on the Settings → Libraries interval
     # thereafter, so files added/deleted while the app was down — or missed
     # because fs events never arrived at all — get picked up without a live
     # event. Daemon thread: a large library's walk+probe must not block
@@ -746,10 +747,27 @@ def reconcile_all() -> None:
             _apply(kind, lid, frozenset())
 
 
+def library_check_minutes(db) -> int:
+    """How often the whole-library check runs, from Settings → Libraries (an hour by default)."""
+    from app.models.settings import get_setting
+
+    try:
+        return max(1, int(get_setting(db, LIBRARY_CHECK_KEY, str(_CHECK_DEFAULT_MINUTES))))
+    except ValueError:
+        return _CHECK_DEFAULT_MINUTES
+
+
+def _check_interval_seconds() -> float:
+    from app.database import SessionLocal
+
+    with SessionLocal() as db:
+        return library_check_minutes(db) * 60.0
+
+
 def _reconcile_loop() -> None:
     reconcile_all()
     logger.info("Watcher: startup reconcile complete")
-    while not _reconcile_stop.wait(_RECONCILE_INTERVAL):
+    while not _reconcile_stop.wait(_check_interval_seconds()):
         try:
             reconcile_all()
         except Exception:

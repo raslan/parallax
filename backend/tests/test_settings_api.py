@@ -124,3 +124,31 @@ def test_stamp_theme_never_emits_an_unsafe_value(bad):
     assert out.count("data-theme=") == 1
     assert 'data-theme="parallax"' in out
     assert "onload" not in out and "<script" not in out and "onerror" not in out
+
+
+def test_the_library_check_runs_hourly_until_it_is_changed(client):
+    from app.services import fs_watcher
+
+    assert client.get("/api/settings").json()["library_check_minutes"] == 60
+
+    assert client.patch("/api/settings", json={"library_check_minutes": 15}).status_code == 200
+
+    assert client.get("/api/settings").json()["library_check_minutes"] == 15
+    assert fs_watcher._check_interval_seconds() == 15 * 60
+    client.patch("/api/settings", json={"library_check_minutes": 60})
+
+
+@pytest.mark.parametrize("minutes", [0, -5, 10081])
+def test_a_library_check_interval_out_of_range_is_refused(client, minutes):
+    assert client.patch("/api/settings", json={"library_check_minutes": minutes}).status_code == 422
+
+
+def test_an_unreadable_stored_interval_falls_back_to_hourly(client):
+    from app.database import SessionLocal
+    from app.models.settings import set_setting
+    from app.services import fs_watcher
+
+    with SessionLocal() as db:
+        set_setting(db, fs_watcher.LIBRARY_CHECK_KEY, "soon")
+        assert fs_watcher.library_check_minutes(db) == 60
+        set_setting(db, fs_watcher.LIBRARY_CHECK_KEY, "60")
