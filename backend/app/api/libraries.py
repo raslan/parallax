@@ -23,6 +23,7 @@ from app.schemas import (
 )
 from app.services import stats
 from app.services.common import library_overlap
+from app.services.library_folders import attach_folder
 from app.services.originals_common import move_to_originals
 from app.services.scanner import clear_thumbnail_failed_marker, scan_library, thumbnail_path
 
@@ -75,6 +76,7 @@ def create_library(body: LibraryCreate, db: Session = Depends(get_db)):
                 continue
             lib = Library(name=os.path.basename(subdir), path=subdir)
             db.add(lib)
+            attach_folder(db, lib)
             db.commit()
             db.refresh(lib)
             covered.append(lib.path)
@@ -88,6 +90,7 @@ def create_library(body: LibraryCreate, db: Session = Depends(get_db)):
         raise HTTPException(400, f"This folder overlaps the existing library at {overlapping}")
     lib = Library(name=body.name, path=body.path)
     db.add(lib)
+    attach_folder(db, lib)
     db.commit()
     db.refresh(lib)
     from app.services import fs_watcher

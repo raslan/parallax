@@ -314,6 +314,19 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
         db.close()
 
 
+def _image_state(f) -> tuple:
+    return (
+        f.size,
+        f.width,
+        f.height,
+        f.exif_date,
+        f.exif_gps,
+        f.exif_camera,
+        f.orientation,
+        f.live_clip,
+    )
+
+
 def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.database import SessionLocal
     from app.models.image import ImageDetection, ImageFile
@@ -322,6 +335,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.services.image_scanner import (
         _thumbnail_path,
         collect_image_paths,
+        pair_live_clips,
     )
     from app.services.image_scanner import (
         generate_thumbnail as img_thumb,
@@ -367,7 +381,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
             try:
                 f = db.query(ImageFile).filter(ImageFile.path == path).first()
                 if f:
-                    before = (f.size, f.width, f.height, f.exif_date, f.exif_gps, f.exif_camera)
+                    before = _image_state(f)
                     meta = get_image_metadata(path)
                     f.size = meta["size"]
                     f.width = meta["width"]
@@ -375,7 +389,9 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     f.exif_date = meta["exif_date"]
                     f.exif_gps = meta["exif_gps"]
                     f.exif_camera = meta["exif_camera"]
-                    after = (f.size, f.width, f.height, f.exif_date, f.exif_gps, f.exif_camera)
+                    f.orientation = meta["orientation"]
+                    pair_live_clips([f])
+                    after = _image_state(f)
                     if before != after:
                         f.scanned_at = now()
                         db.commit()
@@ -402,9 +418,11 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                         exif_date=meta["exif_date"],
                         exif_gps=meta["exif_gps"],
                         exif_camera=meta["exif_camera"],
+                        orientation=meta["orientation"],
                         status=ImageStatus.SCANNED,
                         scanned_at=now(),
                     )
+                    pair_live_clips([f])
                     db.add(f)
                     db.commit()
                     db.refresh(f)

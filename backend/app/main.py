@@ -18,6 +18,7 @@ from app.api.audio_originals import router as audio_originals_router
 from app.api.audio_toolbox import router as audio_toolbox_router
 from app.api.auth import auth_error_handler
 from app.api.auth import router as auth_router
+from app.api.catalogue import router as catalogue_router
 from app.api.compress import router as compress_router
 from app.api.credits import router as credits_router
 from app.api.downloads import router as downloads_router
@@ -32,6 +33,7 @@ from app.api.image_upscale import router as image_upscale_router
 from app.api.images import router as images_router
 from app.api.jobs import router as jobs_router
 from app.api.libraries import router as libraries_router
+from app.api.library_folders import router as library_folders_router
 from app.api.models import router as models_router
 from app.api.observatory import OBSERVATORY_ERRORS, observatory_error_handler
 from app.api.observatory import router as observatory_router
@@ -407,6 +409,14 @@ _OPENAPI_TAGS = [
         "name": "libraries",
         "description": "Video libraries: add, scan, remove, plus duplicate and cleanup helpers.",
     },
+    {
+        "name": "library-folders",
+        "description": "Folders added once and shared by the video, image and audio libraries.",
+    },
+    {
+        "name": "catalogue",
+        "description": "One slim row per file, for any media type, with which measurements exist.",
+    },
     {"name": "files", "description": "Browse, stream and thumbnail video files."},
     {"name": "compress", "description": "Re-encode videos to a smaller size or resolution."},
     {
@@ -509,6 +519,8 @@ app.add_exception_handler(SubtitleFileError, subtitle_file_error_handler)
 app.include_router(health_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
 app.include_router(libraries_router, prefix="/api")
+app.include_router(library_folders_router, prefix="/api")
+app.include_router(catalogue_router, prefix="/api")
 app.include_router(audio_libraries_router, prefix="/api")
 app.include_router(files_router, prefix="/api")
 app.include_router(audio_files_router, prefix="/api")

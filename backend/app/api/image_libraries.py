@@ -11,6 +11,7 @@ from app.models.image_library import ImageLibrary
 from app.models.job import IMAGE_LIBRARY_JOB_TYPES, Job, JobStatus, JobType
 from app.schemas import ImageLibraryCreate, ImageLibraryRead, ImageScanRequest
 from app.services.common import library_overlap, request_cancel
+from app.services.library_folders import attach_folder
 
 router = APIRouter(prefix="/image-libraries", tags=["image-libraries"])
 
@@ -58,6 +59,7 @@ def create_image_library(body: ImageLibraryCreate, db: Session = Depends(get_db)
     name = body.name or os.path.basename(body.path.rstrip("/"))
     lib = ImageLibrary(name=name, path=body.path)
     db.add(lib)
+    attach_folder(db, lib)
     db.commit()
     db.refresh(lib)
     from app.services import fs_watcher

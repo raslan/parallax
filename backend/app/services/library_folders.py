@@ -1,0 +1,111 @@
+import os
+from typing import Literal
+
+from sqlalchemy.orm import Session
+
+from app.models.audio_library import AudioLibrary
+from app.models.image_library import ImageLibrary
+from app.models.library import Library
+from app.models.library_folder import LibraryFolder
+from app.services.common import library_overlap
+
+Kind = Literal["video", "image", "audio"]
+
+_MODELS: dict[str, type[Library] | type[ImageLibrary] | type[AudioLibrary]] = {
+    "video": Library,
+    "image": ImageLibrary,
+    "audio": AudioLibrary,
+}
+_KIND_LABEL = {"video": "Video", "image": "Image", "audio": "Audio"}
+
+
+class FolderConflict(Exception):
+    """The folder cannot be added: a library of a ticked kind already covers part of it."""
+
+
+class FolderInvalid(Exception):
+    """The request names a path that does not fit."""
+
+
+def folder_key(path: str) -> str:
+    return os.path.realpath(path).rstrip(os.sep) + os.sep
+
+
+def _find_or_create(db: Session, path: str, name: str) -> LibraryFolder:
+    key = folder_key(path)
+    for folder in db.query(LibraryFolder).all():
+        if folder_key(folder.path) == key:
+            return folder
+    folder = LibraryFolder(name=name, path=path)
+    db.add(folder)
+    db.flush()
+    return folder
+
+
+def attach_folder(db: Session, lib: Library | ImageLibrary | AudioLibrary) -> None:
+    """Point a newly added library at the folder row it shares with its siblings."""
+    lib.folder_id = _find_or_create(db, lib.path, lib.name).id
+
+
+def backfill_library_folders(db: Session) -> None:
+    """Give every library without a folder row one, grouping libraries that share a path."""
+    for model in _MODELS.values():
+        for lib in db.query(model).filter(model.folder_id.is_(None)).order_by(model.id):
+            attach_folder(db, lib)
+    db.commit()
+
+
+def folder_libraries(db: Session, folder: LibraryFolder) -> list[dict]:
+    return [
+        {"kind": kind, "id": lib.id}
+        for kind, model in _MODELS.items()
+        for lib in db.query(model).filter(model.folder_id == folder.id).order_by(model.id)
+    ]
+
+
+def add_folder(
+    db: Session, path: str, kinds: list[Kind], name: str = ""
+) -> tuple[LibraryFolder, list[tuple[Kind, int, str]]]:
+    """Create one library per ticked kind over `path`; returns the folder and the new libraries."""
+    if not os.path.isdir(path):
+        raise FolderInvalid("Path does not exist or is not a directory")
+    kinds = list(dict.fromkeys(kinds))
+    for kind in kinds:
+        model = _MODELS[kind]
+        clash = library_overlap([p for (p,) in db.query(model.path)], path)
+        if clash:
+            existing = db.query(model).filter(model.path == clash).first()
+            raise FolderConflict(
+                f"This folder overlaps the {_KIND_LABEL[kind]} library "
+                f"“{existing.name if existing else clash}” at {clash}. "
+                "Browse it from that library instead."
+            )
+    name = name or os.path.basename(path.rstrip(os.sep)) or path
+    folder = _find_or_create(db, path, name)
+    created: list[tuple[Kind, int, str]] = []
+    for kind in kinds:
+        lib = _MODELS[kind](name=name, path=path, folder_id=folder.id)
+        db.add(lib)
+        db.flush()
+        created.append((kind, lib.id, lib.path))
+    db.commit()
+    return folder, created
+
+
+def update_folder(db: Session, folder: LibraryFolder, fields: dict) -> LibraryFolder:
+    root = folder_key(folder.path)
+    for field in ("obs_media_start", "obs_audio_start"):
+        value = fields.get(field)
+        if value and not (folder_key(value).startswith(root) and os.path.isdir(value)):
+            raise FolderInvalid("The base folder must be an existing folder inside this one")
+    if "name" in fields:
+        fields["name"] = (fields["name"] or "").strip()
+        if not fields["name"]:
+            raise FolderInvalid("The name cannot be empty")
+    for field in ("obs_media_start", "obs_audio_start"):
+        if field in fields:
+            fields[field] = fields[field] or None
+    for field, value in fields.items():
+        setattr(folder, field, value)
+    db.commit()
+    return folder

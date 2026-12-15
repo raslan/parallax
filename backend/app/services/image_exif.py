@@ -23,6 +23,7 @@ _GPS_IFD = 0x8825
 _DATE_TIME_ORIGINAL = 0x9003
 _DATE_TIME_DIGITIZED = 0x9004
 _DATE_TIME = 0x0132
+_ORIENTATION = 0x0112
 _MAKE = 0x010F
 _MODEL = 0x0110
 _IPTC_DATE_CREATED = (2, 55)
@@ -39,6 +40,7 @@ class ExifFields:
     date: float | None = None
     gps: str | None = None
     camera: str | None = None
+    orientation: int | None = None
 
 
 def _xmp_packet(img: Image.Image) -> str:
@@ -68,6 +70,9 @@ def read_exif(img: Image.Image) -> ExifFields:
             ifd = exif.get_ifd(_EXIF_IFD)
             creation += [ifd.get(_DATE_TIME_ORIGINAL), ifd.get(_DATE_TIME_DIGITIZED)]
             modified.append(exif.get(_DATE_TIME))
+            orientation = exif.get(_ORIENTATION)
+            if isinstance(orientation, int) and 1 <= orientation <= 8:
+                fields.orientation = orientation
             make = exif.get(_MAKE, "")
             model = exif.get(_MODEL, "")
             if make or model:

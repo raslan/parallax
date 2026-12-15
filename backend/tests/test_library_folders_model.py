@@ -1,0 +1,68 @@
+import pytest
+
+from app.database import SessionLocal, init_db
+from app.models.audio_library import AudioLibrary
+from app.models.image_library import ImageLibrary
+from app.models.library import Library
+from app.models.library_folder import LibraryFolder
+
+
+@pytest.fixture
+def db():
+    init_db()
+    with SessionLocal() as session:
+        _wipe(session)
+        yield session
+        _wipe(session)
+
+
+def _wipe(session):
+    for model in (Library, ImageLibrary, AudioLibrary, LibraryFolder):
+        session.query(model).delete()
+    session.commit()
+
+
+def test_libraries_sharing_a_path_get_one_folder(db, tmp_path):
+    shared = tmp_path / "mixed"
+    lone = tmp_path / "songs"
+    shared.mkdir()
+    lone.mkdir()
+    db.add_all(
+        [
+            Library(name="Mixed", path=str(shared)),
+            ImageLibrary(name="Mixed pics", path=str(shared) + "/"),
+            AudioLibrary(name="Songs", path=str(lone)),
+        ]
+    )
+    db.commit()
+
+    init_db()
+
+    db.expire_all()
+    video = db.query(Library).one()
+    image = db.query(ImageLibrary).one()
+    audio = db.query(AudioLibrary).one()
+    assert video.folder_id == image.folder_id
+    assert audio.folder_id != video.folder_id
+    folders = {f.id: f for f in db.query(LibraryFolder).all()}
+    assert len(folders) == 2
+    assert folders[video.folder_id].name == "Mixed"
+    assert folders[audio.folder_id].path == str(lone)
+
+
+def test_backfill_is_idempotent_and_joins_new_libraries(db, tmp_path):
+    folder = tmp_path / "media"
+    folder.mkdir()
+    db.add(Library(name="Media", path=str(folder)))
+    db.commit()
+    init_db()
+    init_db()
+    assert db.query(LibraryFolder).count() == 1
+
+    db.add(AudioLibrary(name="Media audio", path=str(folder)))
+    db.commit()
+    init_db()
+
+    db.expire_all()
+    assert db.query(LibraryFolder).count() == 1
+    assert db.query(AudioLibrary).one().folder_id == db.query(Library).one().folder_id

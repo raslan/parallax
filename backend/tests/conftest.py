@@ -151,6 +151,7 @@ def lib_env(client, engine, tmp_path, monkeypatch):
     from app.models.image_library import ImageLibrary
     from app.models.job import Job, JobLog
     from app.models.library import Library
+    from app.models.library_folder import LibraryFolder
     from app.models.schedule import Schedule
     from app.services import scanner
 
@@ -191,6 +192,7 @@ def lib_env(client, engine, tmp_path, monkeypatch):
                 Job,
                 File,
                 Library,
+                LibraryFolder,
             ):
                 s.query(model).delete()
             s.commit()

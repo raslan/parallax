@@ -12,7 +12,10 @@ from app.database import DATA_DIR, SessionLocal
 from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
-from app.services import image_formats  # noqa: F401  (registers HEIC/HEIF with Pillow)
+from app.services import (
+    image_formats,  # noqa: F401  (registers HEIC/HEIF with Pillow)
+    live_photo,
+)
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -84,10 +87,19 @@ def _load_image_for_scan(
             "exif_date": exif.date,
             "exif_gps": exif.gps,
             "exif_camera": exif.camera,
+            "orientation": exif.orientation,
             "file_mtime": os.path.getmtime(path),
         }, arr
     except Exception:
         return None
+
+
+def pair_live_clips(rows: list[ImageFile]) -> None:
+    """Store each photo's Live Photo clip path (or clear it) using the shared pairing rules."""
+    clips = live_photo.find_clips([r.path for r in rows]) if rows else {}
+    for r in rows:
+        info = clips.get(r.path)
+        r.live_clip = info.path if info else None
 
 
 def _phash_from_array(arr: np.ndarray) -> int:
@@ -419,6 +431,7 @@ def scan_image_library(
                 row.exif_date = meta["exif_date"]
                 row.exif_gps = meta["exif_gps"]
                 row.exif_camera = meta["exif_camera"]
+                row.orientation = meta["orientation"]
                 row.file_mtime = meta["file_mtime"]
                 row.status = ImageStatus.SCANNED
                 row.scan_error = None
@@ -429,6 +442,7 @@ def scan_image_library(
                 if arr is not None:
                     good_arrays.append(arr)
 
+            pair_live_clips(img_objs)
             db.flush()
 
             # Row ids get reused after deletes; a thumbnail left behind by a

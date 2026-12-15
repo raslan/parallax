@@ -17,6 +17,7 @@ from app.schemas import (
 )
 from app.services import playback_copy
 from app.services.common import library_overlap, request_cancel
+from app.services.library_folders import attach_folder
 
 router = APIRouter(prefix="/audio-libraries", tags=["audio-libraries"])
 
@@ -77,6 +78,7 @@ async def create_audio_library(body: AudioLibraryCreate, db: Session = Depends(g
                 continue
             lib = AudioLibrary(name=os.path.basename(subdir), path=subdir)
             db.add(lib)
+            attach_folder(db, lib)
             db.commit()
             db.refresh(lib)
             covered.append(lib.path)
@@ -94,6 +96,7 @@ async def create_audio_library(body: AudioLibraryCreate, db: Session = Depends(g
     name = body.name or os.path.basename(body.path.rstrip("/"))
     lib = AudioLibrary(name=name, path=body.path)
     db.add(lib)
+    attach_folder(db, lib)
     db.commit()
     db.refresh(lib)
     fs_watcher.watch_library(lib.id, lib.path, kind="audio")

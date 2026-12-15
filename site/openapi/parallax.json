@@ -897,6 +897,181 @@
         }
       }
     },
+    "/api/library-folders": {
+      "get": {
+        "tags": ["library-folders"],
+        "summary": "List Library Folders",
+        "description": "Every added folder with the video, image and audio libraries it holds.",
+        "operationId": "list_library_folders_api_library_folders_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryFolderRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Library Folders Api Library Folders Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["library-folders"],
+        "summary": "Create Library Folder",
+        "description": "Add one folder as a library of each ticked type.",
+        "operationId": "create_library_folder_api_library_folders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryFolderCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFolderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library-folders/{folder_id}": {
+      "patch": {
+        "tags": ["library-folders"],
+        "summary": "Update Library Folder",
+        "description": "Rename a folder or set where Observatory starts inside it.",
+        "operationId": "update_library_folder_api_library_folders__folder_id__patch",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryFolderUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFolderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalogue": {
+      "get": {
+        "tags": ["catalogue"],
+        "summary": "Get Catalogue",
+        "description": "One slim row per file in a folder's libraries, with which measurements it has or lacks.",
+        "operationId": "get_catalogue_api_catalogue_get",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["video", "image", "audio"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogueRow"
+                  },
+                  "title": "Response 200 Get Catalogue Api Catalogue Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audio-libraries": {
       "get": {
         "tags": ["audio-libraries"],
@@ -10316,6 +10491,164 @@
         "required": ["ids"],
         "title": "BulkQuarantineRequest"
       },
+      "CatalogueRow": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["video", "image", "audio"],
+            "title": "Kind"
+          },
+          "library_id": {
+            "type": "integer",
+            "title": "Library Id"
+          },
+          "rel_path": {
+            "type": "string",
+            "title": "Rel Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "mtime": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mtime"
+          },
+          "added_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added At"
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken At"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "orientation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orientation"
+          },
+          "live_clip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Clip"
+          },
+          "codec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codec"
+          },
+          "has_thumbnail": {
+            "type": "boolean",
+            "title": "Has Thumbnail",
+            "default": false
+          },
+          "has": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Has"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": ["id", "kind", "library_id", "rel_path", "name", "has", "missing"],
+        "title": "CatalogueRow",
+        "description": "Null fields are omitted from the response."
+      },
       "CheckLengthsRequest": {
         "properties": {
           "video_paths": {
@@ -12158,6 +12491,118 @@
         "required": ["path"],
         "title": "LibraryCreate"
       },
+      "LibraryFolderCreate": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "kinds": {
+            "items": {
+              "type": "string",
+              "enum": ["video", "image", "audio"]
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Kinds"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": ["path", "kinds"],
+        "title": "LibraryFolderCreate"
+      },
+      "LibraryFolderRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "libraries": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryRef"
+            },
+            "type": "array",
+            "title": "Libraries"
+          },
+          "obs_media_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obs Media Start"
+          },
+          "obs_audio_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obs Audio Start"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "path", "libraries"],
+        "title": "LibraryFolderRead"
+      },
+      "LibraryFolderUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "obs_media_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obs Media Start"
+          },
+          "obs_audio_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obs Audio Start"
+          }
+        },
+        "type": "object",
+        "title": "LibraryFolderUpdate"
+      },
       "LibraryRead": {
         "properties": {
           "id": {
@@ -12198,6 +12643,22 @@
         "type": "object",
         "required": ["id", "name", "path", "created_at"],
         "title": "LibraryRead"
+      },
+      "LibraryRef": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["video", "image", "audio"],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": ["kind", "id"],
+        "title": "LibraryRef"
       },
       "LibraryUpdate": {
         "properties": {
@@ -16143,6 +16604,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",
@@ -16394,6 +16862,14 @@
     {
       "name": "libraries",
       "description": "Video libraries: add, scan, remove, plus duplicate and cleanup helpers."
+    },
+    {
+      "name": "library-folders",
+      "description": "Folders added once and shared by the video, image and audio libraries."
+    },
+    {
+      "name": "catalogue",
+      "description": "One slim row per file, for any media type, with which measurements exist."
     },
     {
       "name": "files",

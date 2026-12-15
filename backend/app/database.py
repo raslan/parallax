@@ -38,6 +38,7 @@ def init_db():
         image_library,
         job,
         library,
+        library_folder,
         schedule,
         settings,
         stats,
@@ -146,6 +147,12 @@ def init_db():
             "ALTER TABLE images ADD COLUMN restore_result_path TEXT",
             "ALTER TABLE images ADD COLUMN restore_result_size INTEGER",
             "ALTER TABLE images ADD COLUMN restore_result_hash VARCHAR(64)",
+            "ALTER TABLE images ADD COLUMN orientation INTEGER",
+            "ALTER TABLE images ADD COLUMN live_clip TEXT",
+            *(
+                f"ALTER TABLE {table} ADD COLUMN folder_id INTEGER REFERENCES library_folders(id)"
+                for table in ("libraries", "audio_libraries", "image_libraries")
+            ),
         ]:
             try:
                 conn.execute(text(sql))
@@ -240,3 +247,8 @@ def init_db():
                 "WHERE library_id NOT IN (SELECT id FROM audio_libraries)"
             )
         )
+
+    from app.services.library_folders import backfill_library_folders
+
+    with SessionLocal() as db:
+        backfill_library_folders(db)
