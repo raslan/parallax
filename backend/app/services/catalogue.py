@@ -176,6 +176,7 @@ def _audio_rows(db: Session, lib: AudioLibrary) -> list[dict]:
         AudioFile.file_date,
         AudioFile.duration,
         AudioFile.codec_name,
+        AudioFile.bitrate,
         AudioFile.shared_audio.isnot(None).label("fingerprint"),
     ).filter(AudioFile.library_id == lib.id):
         row = _base("audio", lib, f, set())
@@ -183,6 +184,7 @@ def _audio_rows(db: Session, lib: AudioLibrary) -> list[dict]:
             taken_at=f.file_date,
             duration=f.duration,
             codec=f.codec_name,
+            bitrate=f.bitrate,
             **_flags(fingerprint=f.fingerprint),
         )
         rows.append(_slim(row))

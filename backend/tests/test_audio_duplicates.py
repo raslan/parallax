@@ -208,6 +208,35 @@ def test_find_duplicates_endpoint_guards(client, seeded, engine, tmp_path):
     assert "job_id" in r.json()
 
 
+def test_a_folder_scope_measures_only_that_folders_files(seeded, engine, monkeypatch):
+    lib_id, job_id, a, b, _c = seeded
+    Session = sessionmaker(bind=engine)
+    monkeypatch.setattr(ad, "SessionLocal", Session)
+    db = Session()
+    root = db.get(AudioLibrary, lib_id).path
+    for fid, name in ((a, "a.mp3"), (b, "b.mp3")):
+        db.get(AudioFile, fid).path = f"{root}/sub/{name}"
+    db.commit()
+    db.close()
+    seen = {}
+
+    def fake(groups, **kwargs):
+        seen["ids"] = sorted(fid for group in groups for fid, _ in group)
+        return {}
+
+    monkeypatch.setattr(ad, "compute_shared_audio", fake)
+
+    ad.find_audio_duplicates(lib_id, job_id, {"use_audio": True}, (f"{root}/sub", True))
+
+    assert seen["ids"] == sorted([a, b])
+
+
+def test_find_duplicates_refuses_a_folder_outside_the_library(client, seeded):
+    lib_id, *_ = seeded
+    r = client.post(f"/api/audio-libraries/{lib_id}/find-duplicates", params={"folder": "../x"})
+    assert r.status_code == 400
+
+
 def test_the_audio_funnel_carries_the_date_basis():
     from app.services.audio_duplicates import _funnel_criteria
 

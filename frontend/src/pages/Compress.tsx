@@ -11,10 +11,9 @@ import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { videoFields } from "@/lib/videoFields";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { compressApi, api, qk } from "@/lib/api";
-import { getErrorMessage } from "@/lib/api/client";
-import { useJobPoll } from "@/hooks/useJobPoll";
-import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
-import { useSort } from "@/hooks/useSort";
+import { useBulkJob } from "@/hooks/useBulkJob";
+import { useListSelection } from "@/hooks/useSelection";
+import { useShellSort } from "@/hooks/useSort";
 import type { VideoFile } from "@/types/file";
 import type { HeavyField } from "@/types/catalogue";
 import type { CompressAudioOptions, EncoderFamilies } from "@/types/compress";
@@ -23,7 +22,7 @@ import { DEFAULT_AUDIO_PICK, estimateAudioBytes, type AudioPick } from "@/lib/co
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { useGridSize } from "@/hooks/useGridSize";
 import { CompressEstimatePanel } from "@/components/compress/CompressEstimatePanel";
-import { CompressProgress } from "@/components/compress/CompressProgress";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { TapHint } from "@/components/TapHint";
@@ -179,28 +178,13 @@ export function Compress() {
   const [maxResolution, setMaxResolution] = useState<string>("original");
   const [audioPick, setAudioPick] = useState<AudioPick>(DEFAULT_AUDIO_PICK);
 
-  const {
-    selected,
-    setSelected,
-    toggle: toggleFile,
-    selectAll: selectAllIds,
-    selectNone,
-    setOrder,
-    marqueeProps,
-  } = useSelection();
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const {
-    sortKey,
-    setSortKey,
-    sortDir,
-    setSortDir,
-    toggleSort: handleSort,
-  } = useSort<SortKey>("filename");
+  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
 
   const [search, setSearch] = useState("");
-  const [starting, setStarting] = useState(false);
 
   const { data: codecs = [] } = useQuery({
     queryKey: qk.compressCodecs(),
@@ -272,9 +256,15 @@ export function Compress() {
     () => (displayFiles ? filterByFilename(displayFiles, search) : null),
     [displayFiles, search],
   );
-  const orderedIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
-  useSelectionOrder(setOrder, orderedIds);
-  useDropHiddenPicks(setSelected, orderedIds);
+  const {
+    selected,
+    toggle: toggleFile,
+    selectAll: selectAllIds,
+    selectNone,
+    orderedIds,
+    selectedFiles,
+    marqueeProps,
+  } = useListSelection(filteredFiles);
 
   // Each quick selection with its totals; the estimate depends on the settings, so
   // this recomputes on a settings change but not on every selection change.
@@ -314,12 +304,8 @@ export function Compress() {
   const smartOptions: SmartSelectOption[] = smartSets.map(({ ids, ...s }) => ({
     ...s,
     active: ids.length > 0 && ids.length === selected.size && ids.every((id) => selected.has(id)),
-    onSelect: () => setSelected(new Set(ids)),
+    onSelect: () => selectAllIds(ids),
   }));
-  const selectedFiles = useMemo(
-    () => (filteredFiles ?? []).filter((f) => selected.has(f.id)),
-    [filteredFiles, selected],
-  );
 
   const totalSourceSize = selectedFiles.reduce((s, f) => s + f.size, 0);
   const { bytes: totalEstSize, rough: totalRoughFiles } = sumEstimates(selectedFiles, enc);
@@ -344,42 +330,16 @@ export function Compress() {
   const viewSavingsPct =
     viewTotalSize > 0 ? Math.round(((viewTotalSize - viewEstSize) / viewTotalSize) * 100) : 0;
 
-  const {
-    jobId,
-    job,
-    status: jobStatus,
-    progress: jobProgress,
-    currentFile: jobCurrentFile,
-    error: jobError,
-    start: startJobPoll,
-    resume: resumeJobPoll,
-  } = useJobPoll({
-    onTerminal: (job) => {
-      if (job.status === "completed") {
-        void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
-      }
-    },
+  const bulk = useBulkJob("compress", (done) => {
+    if (done.status === "completed") {
+      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
+    }
   });
 
-  // Resume polling any active compress job on mount
-  const { data: allJobs } = useQuery({
-    queryKey: qk.jobs(),
-    queryFn: () => api.getJobs(100),
-    refetchOnMount: "always",
-  });
-  useEffect(() => {
-    if (allJobs) resumeJobPoll(allJobs, (j) => j.type === "compress");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allJobs]);
-
-  const [startError, setStartError] = useState<string | null>(null);
-
-  const handleStart = async () => {
-    if (selectedFiles.length === 0 || starting) return;
-    setStarting(true);
-    setStartError(null);
-    try {
-      const { job_id } = await compressApi.start({
+  const handleStart = () => {
+    if (selectedFiles.length === 0) return;
+    void bulk.launch(() =>
+      compressApi.start({
         file_ids: selectedFiles.map((f) => f.id),
         codec,
         crf,
@@ -389,22 +349,8 @@ export function Compress() {
         audio_mode: audioPick.mode,
         audio_quality: audioPick.quality,
         audio_stereo: audioPick.stereo,
-      });
-      startJobPoll(job_id);
-    } catch (e: unknown) {
-      setStartError(getErrorMessage(e));
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const handleCancel = async () => {
-    if (jobId == null) return;
-    try {
-      await api.cancelJob(jobId);
-    } catch {
-      // Ignore error when canceling job
-    }
+      }),
+    );
   };
 
   const estimateBadge = (f: VideoFile) => {
@@ -454,7 +400,7 @@ export function Compress() {
       sortKey={key}
       current={sortKey}
       dir={sortDir}
-      onSort={handleSort}
+      onSort={sort.toggleSort}
       className={className}
     />
   );
@@ -477,13 +423,7 @@ export function Compress() {
       scroller={scroller}
       icon={Film}
       layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-      sort={{
-        options: SORT_OPTIONS,
-        key: sortKey,
-        onKey: setSortKey,
-        dir: sortDir,
-        onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
-      }}
+      sort={sort.control}
       search={search}
       onSearch={setSearch}
       registry={videoFields}
@@ -525,9 +465,6 @@ export function Compress() {
       )}
     </ShellBody>
   );
-
-  const isRunning = jobStatus === "running" || jobStatus === "pending";
-  const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
     <div ref={pageRef} className="p-4 md:p-8 space-y-6">
@@ -578,21 +515,12 @@ export function Compress() {
         totalRoughFiles={totalRoughFiles}
       />
 
-      {(isRunning || isDone) && jobId != null && (
-        <CompressProgress
-          isRunning={isRunning}
-          isDone={isDone}
-          jobStatus={jobStatus}
-          jobProgress={jobProgress}
-          jobCurrentFile={jobCurrentFile}
-          jobError={jobError}
-          startError={startError}
-          onCancel={handleCancel}
-          jobId={jobId}
-          canRetry={canRetryCpu(job)}
-          onRetried={startJobPoll}
-        />
-      )}
+      <BulkJobProgress
+        job={bulk}
+        jobId={bulk.jobId}
+        canRetry={canRetryCpu(bulk.job)}
+        onRetried={bulk.start}
+      />
 
       {body}
 
@@ -600,6 +528,8 @@ export function Compress() {
         count={selected.size}
         bytes={totalSourceSize}
         onClear={selectNone}
+        onSelectAll={() => selectAllIds(orderedIds)}
+        selectAllDisabled={selected.size === orderedIds.length}
         summary={
           <span className="flex items-center gap-2 text-sm">
             <SelectionResultLead />
@@ -623,16 +553,8 @@ export function Compress() {
           </span>
         }
       >
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={selected.size === orderedIds.length}
-          onClick={() => selectAllIds(orderedIds)}
-        >
-          Select all
-        </Button>
-        <Button size="sm" onClick={handleStart} disabled={isRunning || starting}>
-          {starting ? (
+        <Button size="sm" onClick={handleStart} disabled={bulk.isRunning || bulk.starting}>
+          {bulk.starting ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (
             <Zap className="h-4 w-4 mr-2" />

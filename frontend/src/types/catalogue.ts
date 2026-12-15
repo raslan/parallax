@@ -25,7 +25,7 @@ export interface CatalogueRow {
   /** Paired Live Photo clip, relative to the library root. */
   live_clip?: string;
   codec?: string;
-  /** Video bitrate in bits per second (video rows only). */
+  /** Bits per second: the video stream's on video rows, the file's on audio rows. */
   bitrate?: number;
   /** Frames per second (video rows only). */
   fps?: number;
@@ -50,6 +50,8 @@ export interface CatalogueHeavy {
   phash_frames?: string;
   byte_hash?: string;
   shared_audio?: string;
+  sample_rate?: number;
+  channels?: number;
   detections?: { label: string; confidence: number }[];
 }
 

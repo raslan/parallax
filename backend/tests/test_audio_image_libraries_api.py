@@ -267,7 +267,8 @@ def test_audio_delete_one_file_that_cannot_be_moved_does_not_strand_the_others(
 
     monkeypatch.setattr(shutil, "move", flaky)
 
-    r = lib_env.client.post("/api/audio-files/delete", json={"file_ids": ids})
+    body = {"library_id": lib_id, "file_ids": ids}
+    r = lib_env.client.post("/api/audio-files/delete", json=body)
 
     assert r.status_code == 500 and "b.mp3" in r.json()["detail"]
     assert (root / "b.mp3").exists()
@@ -287,10 +288,8 @@ def test_audio_delete_never_overwrites_an_existing_backup(lib_env):
     )
     _write(root / "_originals/audio/song_1.mp3", 5)
 
-    assert (
-        lib_env.client.post("/api/audio-files/delete", json={"file_ids": [file_id]}).status_code
-        == 204
-    )
+    body = {"library_id": lib_id, "file_ids": [file_id]}
+    assert lib_env.client.post("/api/audio-files/delete", json=body).status_code == 204
 
     folder = root / "_originals/audio"
     sizes = sorted(p.stat().st_size for p in folder.iterdir() if p.name != ".plexignore")

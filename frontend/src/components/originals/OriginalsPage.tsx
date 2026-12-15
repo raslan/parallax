@@ -271,7 +271,7 @@ function LibraryGroup({
               </span>
               {totalSavings > 0 && (
                 <span className="text-xs text-primary shrink-0">
-                  · {formatSize(totalSavings)} recoverable
+                  · {formatSize(totalSavings)} saved
                 </span>
               )}
             </div>
@@ -503,11 +503,16 @@ export function OriginalsPage({ kind }: { kind: OriginalsKind }) {
           stats={[
             { label: "Backups", value: `${summary.entries.length}` },
             { label: "Backup storage", value: formatSize(summary.total_original_bytes) },
-            {
-              label: summary.total_savings_bytes >= 0 ? "Space recoverable" : "Extra space used",
-              value: formatSize(Math.abs(summary.total_savings_bytes)),
-              accent: summary.total_savings_bytes > 0,
-            },
+            // Nothing replaced means nothing to compare, so no card rather than "0 B".
+            ...(summary.total_savings_bytes === 0
+              ? []
+              : [
+                  {
+                    label: summary.total_savings_bytes > 0 ? "Space saved" : "Extra space used",
+                    value: formatSize(Math.abs(summary.total_savings_bytes)),
+                    accent: summary.total_savings_bytes > 0,
+                  },
+                ]),
           ]}
         />
       )}

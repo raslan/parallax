@@ -220,7 +220,7 @@ describe("clusterDuplicates", () => {
     expect(groups[0]!.files.map((f) => f.id).sort()).toEqual([1, 2]);
   });
 
-  it("filename similarity uses bigramSimilarity", () => {
+  it("filename similarity compares the words in the names", () => {
     const files = [
       file(1, { filename: "Movie.2020.1080p.mkv" }),
       file(2, { filename: "Movie.2020.720p.mkv" }),

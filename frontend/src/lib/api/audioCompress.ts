@@ -1,11 +1,8 @@
 import { req } from "./client";
-import type { AudioAboveTarget, AudioCodec, AudioFile } from "@/types/audio";
+import type { AudioAboveTarget, AudioCodec } from "@/types/audio";
 
 export const audioCompressApi = {
   codecs: () => req<AudioCodec[]>("/audio-compress/codecs"),
-
-  libraryFiles: (library_id: number) =>
-    req<AudioFile[]>(`/audio-compress/library-files?library_id=${library_id}`),
 
   aboveTarget: (library_id: number, codec: string, bitrate: number) =>
     req<AudioAboveTarget>(

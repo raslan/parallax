@@ -8,7 +8,7 @@ import {
   sizeField,
 } from "@/lib/fileFieldFactories";
 
-export const audioCleanupFields: FieldDef<AudioFile>[] = [
+export const audioFields: FieldDef<AudioFile>[] = [
   durationField((r) => r.duration),
   dateField("date", "Content date", (r) => r.file_date),
   dateField("added", "Added to library", createdAtSeconds),

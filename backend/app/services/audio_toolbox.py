@@ -446,7 +446,7 @@ def run_audio_toolbox_job(
         fracs: dict[str, float] = {}
         fracs_lock = threading.Lock()
         # Filled by the worker threads, written to the job log by the runner's own session.
-        notes: _queue.SimpleQueue[str] = _queue.SimpleQueue()
+        notes: _queue.SimpleQueue[tuple[str, str]] = _queue.SimpleQueue()
 
         arm_cancel(job_id)
 
@@ -458,21 +458,27 @@ def run_audio_toolbox_job(
             return cb
 
         def do_one(path: str) -> dict:
+            fname = os.path.basename(path)
+            notes.put(("info", f"Fixing: {fname}"))
             ok, err = _toolbox_fix_one(
                 path,
                 settings,
                 keep_original,
                 job_id,
                 progress_cb=make_progress_cb(path),
-                note_cb=lambda note: notes.put(f"{os.path.basename(path)}: {note}"),
+                note_cb=lambda note: notes.put(("warning", f"{fname}: {note}")),
             )
             with fracs_lock:
                 fracs.pop(path, None)
             return {"path": path, "ok": ok, "error": err}
 
-        def flush_to_db() -> None:
+        def write_notes() -> None:
             while not notes.empty():
-                log(db, job_id, notes.get(), "warning")
+                level, message = notes.get()
+                log(db, job_id, message, level)
+
+        def flush_to_db() -> None:
+            write_notes()
             with fracs_lock:
                 in_flight = sum(fracs.values())
                 active_names = [os.path.basename(p) for p in fracs]
@@ -496,18 +502,22 @@ def run_audio_toolbox_job(
                         pending = set()
                     for fut in done:
                         try:
-                            results.append(fut.result())
+                            result = fut.result()
                         except _cf.CancelledError:
                             continue
                         except Exception as exc:  # noqa: BLE001
                             # One file blowing up costs only itself (see run_compress_job).
-                            results.append(
-                                {
-                                    "path": future_map[fut],
-                                    "ok": False,
-                                    "error": str(exc) or type(exc).__name__,
-                                }
-                            )
+                            result = {
+                                "path": future_map[fut],
+                                "ok": False,
+                                "error": str(exc) or type(exc).__name__,
+                            }
+                        results.append(result)
+                        fname = os.path.basename(result["path"])
+                        if result["ok"]:
+                            notes.put(("info", f"Done: {fname}"))
+                        elif result["error"] != "Cancelled":
+                            notes.put(("error", f"Failed: {fname} — {result['error']}"))
                     flush_to_db()
         finally:
             clear_cancel(job_id)
@@ -533,6 +543,14 @@ def run_audio_toolbox_job(
                 f"{os.path.basename(r['path'])}: {r['error']}" for r in failed[:5]
             )
         db.commit()
+        write_notes()
+        verdict = "cancelled" if cancelled else "complete"
+        succeeded = sum(r["ok"] for r in results)
+        log(
+            db,
+            job_id,
+            f"Audio Toolbox fix {verdict} — {succeeded} succeeded, {len(failed)} failed",
+        )
     except Exception as exc:
         fail_job(db, job, exc)
     finally:

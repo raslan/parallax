@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { audioCleanupFields } from "./audioCleanupFields";
+import { audioFields } from "./audioFields";
 import type { FieldDef } from "@/hooks/useQueryBuilder";
 import type { AudioFile } from "@/types/audio";
 
-const F = Object.fromEntries(audioCleanupFields.map((f) => [f.key, f])) as Record<
+const F = Object.fromEntries(audioFields.map((f) => [f.key, f])) as Record<
   "duration" | "date" | "size" | "filename",
   FieldDef<AudioFile>
 >;
@@ -34,9 +34,9 @@ function row(over: Partial<AudioFile>): AudioFile {
   };
 }
 
-describe("audioCleanupFields", () => {
+describe("audioFields", () => {
   it("has exactly the six named fields", () => {
-    expect(audioCleanupFields.map((f) => f.key).sort()).toEqual([
+    expect(audioFields.map((f) => f.key).sort()).toEqual([
       "added",
       "date",
       "duration",
@@ -82,8 +82,8 @@ describe("audioCleanupFields", () => {
   });
 });
 
-describe("audioCleanupFields dates", () => {
-  const dates = Object.fromEntries(audioCleanupFields.map((f) => [f.key, f]));
+describe("audioFields dates", () => {
+  const dates = Object.fromEntries(audioFields.map((f) => [f.key, f]));
 
   it("offers the three dates under their own names", () => {
     expect([dates.date!.label, dates.added!.label, dates.file_modified!.label]).toEqual([

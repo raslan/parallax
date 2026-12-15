@@ -24,6 +24,8 @@ interface PlayableFile {
   duration?: number | null;
   codec_name?: string | null;
   video_bitrate?: number | null;
+  /** Audio files state one bitrate, under this name. */
+  bitrate?: number | null;
 }
 
 export function VideoPlayerModal({
@@ -46,6 +48,7 @@ export function VideoPlayerModal({
 }) {
   const [tracks, setTracks] = useState<SubtitleTrack[]>([]);
   const [tracksReady, setTracksReady] = useState(false);
+  const bitrate = file.video_bitrate ?? file.bitrate;
 
   // Some source files carry an audio codec (AC3/DTS/TrueHD 5.1 etc.) the
   // browser can't decode natively — video plays, audio is silent. The backend
@@ -173,7 +176,7 @@ export function VideoPlayerModal({
           {file.size ? formatSize(file.size) : ""}
           {file.duration ? ` · ${formatDuration(file.duration)}` : ""}
           {file.codec_name ? ` · ${file.codec_name.toUpperCase()}` : ""}
-          {file.video_bitrate ? ` · ${formatBitrate(file.video_bitrate)}` : ""}
+          {bitrate ? ` · ${formatBitrate(bitrate)}` : ""}
           {" · "}
           {file.path}
         </p>

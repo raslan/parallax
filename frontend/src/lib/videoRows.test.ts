@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogueToVideoFile } from "@/lib/videoFile";
-import { searchVideoFiles, sortVideoFiles } from "@/lib/videoRows";
+import { searchByName } from "@/lib/fileRows";
+import { sortVideoFiles } from "@/lib/videoRows";
 import type { CatalogueRow } from "@/types/catalogue";
 
 const row = (name: string, extra: Partial<CatalogueRow> = {}): CatalogueRow => ({
@@ -36,13 +37,13 @@ describe("sortVideoFiles", () => {
   });
 });
 
-describe("searchVideoFiles", () => {
+describe("searchByName", () => {
   it("matches the file name without case and returns everything for a blank search", () => {
     const items = [
       catalogueToVideoFile(row("Holiday.mp4"), "/m"),
       catalogueToVideoFile(row("other.mp4"), "/m"),
     ];
-    expect(searchVideoFiles(items, " HOLI ")).toHaveLength(1);
-    expect(searchVideoFiles(items, "  ")).toBe(items);
+    expect(searchByName(items, " HOLI ")).toHaveLength(1);
+    expect(searchByName(items, "  ")).toBe(items);
   });
 });

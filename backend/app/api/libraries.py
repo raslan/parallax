@@ -1,6 +1,6 @@
 import os
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -11,14 +11,11 @@ from app.models.job import Job, JobStatus, JobType, video_library_job_filter
 from app.models.library import Library
 from app.queue import enqueue
 from app.schemas import (
-    BrowseResponse,
     DeleteDuplicatesRequest,
     DuplicateCriteriaRequest,
-    FileRead,
     LibraryCreate,
     LibraryRead,
     LibraryUpdate,
-    StatsRead,
 )
 from app.services import originals, originals_catalogue, stats
 from app.services.common import library_overlap
@@ -96,34 +93,6 @@ def create_library(body: LibraryCreate, db: Session = Depends(get_db)):
 
     fs_watcher.watch_library(lib.id, lib.path, kind="video")
     return [lib]
-
-
-@router.get("/stats", response_model=StatsRead)
-def get_stats(db: Session = Depends(get_db)):
-    from app.models.file import FileStatus
-    from app.models.job import Job, JobStatus, JobType
-
-    total_libraries = db.query(func.count(Library.id)).scalar()
-    total_files = db.query(func.count(File.id)).scalar()
-    transcoded_files = db.query(func.count(File.id)).filter(File.status == FileStatus.DONE).scalar()
-    total_size = db.query(func.coalesce(func.sum(File.size), 0)).scalar()
-    scanning = (
-        db.query(Job)
-        .filter(
-            Job.type == JobType.SCAN,
-            Job.status == JobStatus.RUNNING,
-        )
-        .first()
-        is not None
-    )
-
-    return StatsRead(
-        total_libraries=total_libraries,
-        total_files=total_files,
-        transcoded_files=transcoded_files,
-        total_size_bytes=total_size,
-        scanning=scanning,
-    )
 
 
 @router.get("/{library_id}", response_model=LibraryRead)
@@ -262,121 +231,11 @@ async def trigger_scan(library_id: int, db: Session = Depends(get_db)):
     return {"message": "Scan queued"}
 
 
-_BROWSE_SORT_KEYS = {
-    "filename": lambda f: (f.filename or "").lower(),
-    "extension": lambda f: (f.extension or "").lower(),
-    "size": lambda f: f.size or 0,
-    "duration": lambda f: f.duration or 0,
-    "video_bitrate": lambda f: f.video_bitrate or 0,
-    "created_at": lambda f: f.created_at or "",
-    "file_date": lambda f: f.file_date or 0,
-    "file_mtime": lambda f: f.file_mtime or 0,
-}
-
-
-@router.get("/{library_id}/browse", response_model=BrowseResponse)
-def browse_library(
-    library_id: int,
-    path: str = Query("", description="Subdirectory path relative to the library root"),
-    status: str | None = Query(None),
-    sort_by: str = Query("filename"),
-    sort_dir: str = Query("asc"),
-    db: Session = Depends(get_db),
-):
-    lib = db.get(Library, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-
-    base = lib.path.rstrip("/")
-    current = f"{base}/{path}".rstrip("/") if path else base
-    prefix = current + "/"
-
-    # `startswith(autoescape=True)`, not LIKE: `_` and `%` in a folder name are wildcards in LIKE.
-    q = db.query(File).filter(
-        File.library_id == library_id, File.path.startswith(prefix, autoescape=True)
-    )
-    if status:
-        q = q.filter(File.status == status)
-    all_files = q.all()
-
-    dirs: set[str] = set()
-    direct_files: list[File] = []
-
-    for f in all_files:
-        rel = f.path[len(prefix) :]
-        slash = rel.find("/")
-        if slash == -1:
-            direct_files.append(f)
-        else:
-            dirs.add(rel[:slash])
-
-    def to_read(f: File) -> FileRead:
-        return FileRead(
-            id=f.id,
-            library_id=f.library_id,
-            path=f.path,
-            filename=f.filename,
-            size=f.size,
-            duration=f.duration,
-            codec_name=f.codec_name,
-            video_bitrate=f.video_bitrate,
-            status=f.status,
-            scan_error=f.scan_error,
-            scanned_at=f.scanned_at,
-            transcoded_at=f.transcoded_at,
-            created_at=f.created_at,
-            has_thumbnail=os.path.exists(thumbnail_path(f.id)),
-            file_width=f.file_width,
-            file_height=f.file_height,
-            file_fps=f.file_fps,
-            file_date=f.file_date,
-            file_mtime=f.file_mtime,
-        )
-
-    sort_key = _BROWSE_SORT_KEYS.get(sort_by, _BROWSE_SORT_KEYS["filename"])
-    sorted_files = sorted(direct_files, key=sort_key, reverse=(sort_dir == "desc"))
-
-    return BrowseResponse(
-        path=path,
-        dirs=sorted(dirs),
-        files=[to_read(f) for f in sorted_files],
-    )
-
-
 def _scope_or_400(lib: Library, folder: str | None, recurse: bool | None):
     try:
         return resolve_scope(lib.path, folder, recurse)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
-
-
-@router.post("/{library_id}/phash-scan", status_code=202)
-async def trigger_phash_scan(
-    library_id: int,
-    reset: bool = False,
-    folder: str | None = None,
-    recurse: bool | None = None,
-    db: Session = Depends(get_db),
-):
-    lib = db.get(Library, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    scope = _scope_or_400(lib, folder, recurse)
-    file_count = db.query(func.count(File.id)).filter(File.library_id == library_id).scalar()
-    if file_count == 0:
-        raise HTTPException(
-            422, "Scan the library first to index its files before running pHash scan"
-        )
-    if active_job_exists(db, library_id, JobType.PHASH_SCAN):
-        raise HTTPException(409, "A pHash scan is already running for this library")
-    from app.services.phash_scanner import scan_phash_library
-
-    job = Job(type=JobType.PHASH_SCAN, status=JobStatus.PENDING, library_id=library_id)
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    await enqueue(job.id, scan_phash_library, library_id, job.id, reset, scope)
-    return {"job_id": job.id, "message": "pHash scan queued"}
 
 
 @router.post("/{library_id}/find-duplicates", status_code=202)

@@ -5,6 +5,7 @@ import { useSort } from "@/hooks/useSort";
 import type { FolderSortKey } from "@/lib/organizeSort";
 import { api, audioLibrariesApi, imageApi, qk } from "@/lib/api";
 import { folderView } from "@/lib/libraryScope";
+import { catalogueToAudioFile } from "@/lib/audioFile";
 import { catalogueToImageFile } from "@/lib/imageFile";
 import { catalogueToVideoFile, heavyById } from "@/lib/videoFile";
 import type { CatalogueHeavy, CatalogueKind, CatalogueRow, HeavyField } from "@/types/catalogue";
@@ -110,6 +111,11 @@ function useShellKindFiles<T>(
  */
 export function useShellVideoFiles(pageKey: string, heavy: HeavyField[] = NO_HEAVY) {
   return useShellKindFiles(pageKey, "video", heavy, catalogueToVideoFile);
+}
+
+/** The audio twin of `useShellVideoFiles`. */
+export function useShellAudioFiles(pageKey: string, heavy: HeavyField[] = NO_HEAVY) {
+  return useShellKindFiles(pageKey, "audio", heavy, catalogueToAudioFile);
 }
 
 /** The image twin of `useShellVideoFiles`. */

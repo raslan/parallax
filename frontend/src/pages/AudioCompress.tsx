@@ -1,97 +1,88 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, Zap, Loader2, SearchX, TrendingDown } from "lucide-react";
-import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
-import { QueryError } from "@/components/QueryError";
-import { FileToolbar } from "@/components/FileToolbar";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, audioCompressApi, audioFilesApi, audioLibrariesApi, qk } from "@/lib/api";
-import { getErrorMessage } from "@/lib/api/client";
-import { useJobPoll } from "@/hooks/useJobPoll";
-import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
-import { useSort } from "@/hooks/useSort";
-import { useLiveFiles } from "@/hooks/useLiveFiles";
-import type { AudioFile } from "@/types/audio";
-import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { PageGrid } from "@/components/PageGrid";
-import { AudioEstimatePanel } from "@/components/audio-compress/AudioEstimatePanel";
-import { CompressProgress } from "@/components/compress/CompressProgress";
+import { EmptyState } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
+import { ListSkeleton } from "@/components/Skeletons";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { TapHint } from "@/components/TapHint";
-import { Button } from "@/components/ui/button";
+import { VideoPlayerModal } from "@/components/VideoPlayerModal";
+import { AudioEstimatePanel } from "@/components/audio-compress/AudioEstimatePanel";
+import { ShellBody } from "@/components/browse/ShellBody";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
+import { AudioFileBrowser } from "@/components/files/AudioFileBrowser";
+import { ColHeader, FileListHeader, type SortDir } from "@/components/FileSelectGrid";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
-import { formatSize } from "@/lib/format";
-import { estimateAudioSize } from "@/lib/audioCompress";
+import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { FileListHeader, FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
-import { filterByFilename, applySortDir } from "@/lib/fileGrid";
-import { PageTitle } from "@/components/PageTitle";
+import { useBulkJob } from "@/hooks/useBulkJob";
+import { useGridSize } from "@/hooks/useGridSize";
+import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
+import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useListSelection } from "@/hooks/useSelection";
+import { useShellAudioFiles } from "@/hooks/useShellFiles";
+import { useShellSort } from "@/hooks/useSort";
+import { audioCompressApi, audioFilesApi, qk } from "@/lib/api";
+import { audioCompressDoneLabel, estimateAudioSize } from "@/lib/audioCompress";
+import { audioFields } from "@/lib/audioFields";
+import { searchByName, sortByValue } from "@/lib/fileRows";
+import { formatSize } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { AudioFile } from "@/types/audio";
 
 type SortKey = "filename" | "codec" | "duration" | "size" | "estimated";
 
-function sortFiles(files: AudioFile[], key: SortKey, dir: SortDir, bitrate: number): AudioFile[] {
-  const sorted = [...files].sort((a, b) => {
-    let va: number | string, vb: number | string;
-    switch (key) {
-      case "filename":
-        va = a.filename.toLowerCase();
-        vb = b.filename.toLowerCase();
-        break;
-      case "codec":
-        va = a.codec_name ?? "";
-        vb = b.codec_name ?? "";
-        break;
-      case "duration":
-        va = a.duration ?? 0;
-        vb = b.duration ?? 0;
-        break;
-      case "size":
-        va = a.size;
-        vb = b.size;
-        break;
-      case "estimated":
-        va = estimateAudioSize(a.duration, bitrate);
-        vb = estimateAudioSize(b.duration, bitrate);
-        break;
-    }
-    return va < vb ? -1 : va > vb ? 1 : 0;
-  });
-  return applySortDir(sorted, dir);
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "filename", label: "Name" },
+  { value: "codec", label: "Codec" },
+  { value: "duration", label: "Duration" },
+  { value: "size", label: "Size" },
+  { value: "estimated", label: "Estimated" },
+];
+
+function sortFiles(
+  files: AudioFile[],
+  key: SortKey,
+  dir: SortDir,
+  estimate: (f: AudioFile) => number,
+): AudioFile[] {
+  return sortByValue(
+    files,
+    (f) => {
+      if (key === "codec") return f.codec_name;
+      if (key === "estimated") return estimate(f);
+      return f[key];
+    },
+    dir,
+  );
 }
 
 export function AudioCompress() {
-  const qc = useQueryClient();
-  const [libraryId, setLibraryId] = useState<number | null>(null);
+  const queryClient = useQueryClient();
+  const [scroller, pageRef] = useScrollParent();
+  const builder = useQueryBuilder(audioFields);
+  const { evaluate } = builder;
+  const { shell, libraryId, files } = useShellAudioFiles("audio-compress");
 
   const [codec, setCodec] = useState("opus");
   const [bitrate, setBitrate] = useState(128);
   const [keepOriginal, setKeepOriginal] = useState(true);
   const [m4a, setM4a] = useState(false);
 
-  const { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps } =
-    useSelection<number>();
-  const { sortKey, sortDir, toggleSort } = useSort<SortKey>("filename");
+  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const { sortKey, sortDir } = sort;
   const [playing, setPlaying] = useState<AudioFile | null>(null);
   const [search, setSearch] = useState("");
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
+  // Folders only: audio files have no thumbnails, so they are always a list.
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [gridSize, setGridSize] = useGridSize(200);
 
-  const { data: libraries = [] } = useQuery({
-    queryKey: qk.audioLibraries(),
-    queryFn: () => audioLibrariesApi.listLibraries(),
-  });
   const { data: codecs = [] } = useQuery({
     queryKey: qk.audioCompressCodecs(),
     queryFn: () => audioCompressApi.codecs(),
   });
-
-  useEffect(() => {
-    if (libraryId == null && libraries.length > 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLibraryId(libraries[0]!.id);
-    }
-  }, [libraries, libraryId]);
 
   // Seed codec + bitrate from the codec list once (prefers opus).
   const codecSeeded = useRef(false);
@@ -103,32 +94,8 @@ export function AudioCompress() {
     setBitrate(first.bitrate_default);
   }, [codecs]);
 
-  const {
-    data: files = null,
-    isLoading: loadingFiles,
-    error: filesError,
-    refetch: refetchFiles,
-  } = useQuery({
-    queryKey: qk.audioFiles(libraryId ?? -1),
-    queryFn: () => audioCompressApi.libraryFiles(libraryId as number),
-    enabled: libraryId != null,
-  });
-
-  useEffect(() => {
-    setSelected(new Set());
-  }, [libraryId, setSelected]);
-
-  useEffect(() => {
-    if (!files) return;
-    setSelected((prev) => {
-      const next = new Set([...prev].filter((id) => files.some((f) => f.id === id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [files, setSelected]);
-
-  useLiveFiles("audio", libraryId, () => {
-    if (libraryId != null) void qc.invalidateQueries({ queryKey: qk.audioFiles(libraryId) });
-  });
+  // A file added, removed or changed in the open library: read its rows again.
+  useLiveCatalogue("audio", libraryId);
 
   const handleCodecChange = (id: string) => {
     setCodec(id);
@@ -136,34 +103,7 @@ export function AudioCompress() {
     setBitrate(def);
   };
 
-  const displayFiles = useMemo(
-    () => (files ? sortFiles(files, sortKey, sortDir, bitrate) : null),
-    [files, sortKey, sortDir, bitrate],
-  );
-  const filteredFiles = useMemo(
-    () => (displayFiles ? filterByFilename(displayFiles, search) : null),
-    [displayFiles, search],
-  );
-  const orderedIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
-  useSelectionOrder(setOrder, orderedIds);
-
-  const selectedFiles = useMemo(
-    () => (filteredFiles ?? []).filter((f) => selected.has(f.id)),
-    [filteredFiles, selected],
-  );
-
-  const currentBytes = selectedFiles.reduce((s, f) => s + f.size, 0);
-  const estimatedBytes = selectedFiles.reduce(
-    (s, f) => s + estimateAudioSize(f.duration, bitrate),
-    0,
-  );
-
-  const libraryBytes = (filteredFiles ?? []).reduce((s, f) => s + f.size, 0);
-  const libraryEstBytes = (filteredFiles ?? []).reduce(
-    (s, f) => s + estimateAudioSize(f.duration, bitrate),
-    0,
-  );
-
+  // What a run at these settings would do with each file: the server applies the skip rule.
   const targetKbps = useDebouncedValue(bitrate, 300);
   const { data: aboveTarget } = useQuery({
     queryKey: qk.audioAboveTarget(libraryId ?? -1, codec, targetKbps),
@@ -171,6 +111,34 @@ export function AudioCompress() {
     enabled: libraryId != null,
     placeholderData: keepPreviousData,
   });
+  const skips = useMemo(() => new Set(aboveTarget?.skip_ids), [aboveTarget]);
+  const estimate = useCallback(
+    (f: AudioFile) => (skips.has(f.id) ? f.size : estimateAudioSize(f.duration, bitrate)),
+    [skips, bitrate],
+  );
+
+  const filteredFiles = useMemo(
+    () =>
+      files
+        ? sortFiles(
+            searchByName(
+              files.filter((f) => evaluate(f)),
+              search,
+            ),
+            sortKey,
+            sortDir,
+            estimate,
+          )
+        : null,
+    [files, evaluate, search, sortKey, sortDir, estimate],
+  );
+  const { selected, toggle, selectAll, selectNone, orderedIds, selectedFiles, marqueeProps } =
+    useListSelection(filteredFiles);
+
+  const sizeOf = (list: AudioFile[]) => list.reduce((s, f) => s + f.size, 0);
+  const estimateOf = (list: AudioFile[]) => list.reduce((s, f) => s + estimate(f), 0);
+  const currentBytes = sizeOf(selectedFiles);
+  const estimatedBytes = estimateOf(selectedFiles);
 
   // Quick selections with their totals; recomputes when the target bitrate moves,
   // not on every selection change.
@@ -188,7 +156,7 @@ export function AudioCompress() {
         ids: picked.map((f) => f.id),
         count: picked.length,
         bytes: picked.reduce((s, f) => s + f.size, 0),
-        estBytes: picked.reduce((s, f) => s + estimateAudioSize(f.duration, bitrate), 0),
+        estBytes: picked.reduce((s, f) => s + estimate(f), 0),
       };
     };
     return [
@@ -200,73 +168,107 @@ export function AudioCompress() {
       ),
       set("big", "over 50 MB", "Files larger than 50 MB", (f) => f.size > 50 * 1024 ** 2),
     ];
-  }, [filteredFiles, bitrate, codec, aboveTarget]);
+  }, [filteredFiles, bitrate, codec, aboveTarget, estimate]);
   const smartOptions: SmartSelectOption[] = smartSets.map(({ ids, ...s }) => ({
     ...s,
     active: ids.length > 0 && ids.length === selected.size && ids.every((id) => selected.has(id)),
     onSelect: () => selectAll(ids),
   }));
 
-  const {
-    jobId,
-    status: jobStatus,
-    progress: jobProgress,
-    currentFile: jobCurrentFile,
-    error: jobError,
-    start: startJobPoll,
-    resume: resumeJobPoll,
-  } = useJobPoll({
-    onTerminal: (job) => {
-      if (job.status === "completed" && job.library_id != null) {
-        void qc.invalidateQueries({ queryKey: qk.audioFiles(job.library_id) });
-      }
-    },
+  const bulk = useBulkJob("audio_compress", (done) => {
+    if (done.status === "completed") {
+      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
+      void queryClient.invalidateQueries({ queryKey: ["audio-files"] });
+    }
   });
 
-  const { data: allJobs } = useQuery({
-    queryKey: qk.jobs(),
-    queryFn: () => api.getJobs(100),
-    refetchOnMount: "always",
-  });
-  useEffect(() => {
-    if (allJobs) resumeJobPoll(allJobs, (j) => j.type === "audio_compress");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allJobs]);
-
-  const handleStart = async () => {
-    if (selectedFiles.length === 0 || starting) return;
-    setStarting(true);
-    setStartError(null);
-    try {
-      const { job_id } = await audioCompressApi.start({
+  const handleStart = () => {
+    if (selectedFiles.length === 0) return;
+    void bulk.launch(() =>
+      audioCompressApi.start({
         file_ids: selectedFiles.map((f) => f.id),
         codec,
         bitrate,
         keep_original: keepOriginal,
         m4a: codec === "opus" && m4a,
-      });
-      startJobPoll(job_id);
-    } catch (e: unknown) {
-      setStartError(getErrorMessage(e));
-    } finally {
-      setStarting(false);
-    }
+      }),
+    );
   };
 
-  const handleCancel = async () => {
-    if (jobId == null) return;
-    try {
-      await api.cancelJob(jobId);
-    } catch {
-      /* ignore */
-    }
-  };
+  const sortHeader = (label: string, key: SortKey, className: string) => (
+    <ColHeader
+      label={label}
+      sortKey={key}
+      current={sortKey}
+      dir={sortDir}
+      onSort={sort.toggleSort}
+      className={className}
+    />
+  );
+  const listHeader = (
+    <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
+      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
+      {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
+      {sortHeader("Current", "size", "w-16 justify-end shrink-0")}
+      {sortHeader("Estimated", "estimated", "w-16 justify-end shrink-0")}
+    </FileListHeader>
+  );
 
-  const isRunning = jobStatus === "running" || jobStatus === "pending";
-  const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
+  const body = (
+    <ShellBody
+      shell={shell}
+      scroller={scroller}
+      icon={AudioLines}
+      layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+      sort={sort.control}
+      search={search}
+      onSearch={setSearch}
+      registry={audioFields}
+      builder={builder}
+    >
+      {!filteredFiles ? (
+        <ListSkeleton />
+      ) : (
+        <div className="space-y-3">
+          <SmartSelect options={smartOptions} />
+          {filteredFiles.length === 0 ? (
+            <EmptyState
+              icon={files && files.length > 0 ? SearchX : AudioLines}
+              title="No files found"
+              description={
+                files && files.length > 0
+                  ? "No files match your filters."
+                  : "No files in this folder."
+              }
+              size="sm"
+            />
+          ) : (
+            <AudioFileBrowser
+              items={filteredFiles}
+              scrollElement={scroller}
+              selected={selected}
+              onToggle={toggle}
+              onPlay={setPlaying}
+              marquee={marqueeProps}
+              listHeader={listHeader}
+              trailing={(f) => (
+                <span
+                  className="text-xs shrink-0 w-16 text-right font-mono whitespace-nowrap text-muted-foreground stacked:before:content-['→_']"
+                  title={skips.has(f.id) ? "Already at the target: left as it is" : undefined}
+                >
+                  {skips.has(f.id) ? "skip" : formatSize(estimate(f))}
+                </span>
+              )}
+            />
+          )}
+        </div>
+      )}
+    </ShellBody>
+  );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
+    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       {playing && (
         <VideoPlayerModal
           file={playing}
@@ -285,9 +287,6 @@ export function AudioCompress() {
       </div>
 
       <AudioEstimatePanel
-        libraries={libraries}
-        libraryId={libraryId}
-        onLibraryChange={setLibraryId}
         codecs={codecs}
         codec={codec}
         onCodecChange={handleCodecChange}
@@ -300,128 +299,27 @@ export function AudioCompress() {
         selectedCount={selectedFiles.length}
         currentBytes={currentBytes}
         estimatedBytes={estimatedBytes}
-        libraryBytes={libraryBytes}
-        libraryEstBytes={libraryEstBytes}
+        viewBytes={sizeOf(filteredFiles ?? [])}
+        viewEstBytes={estimateOf(filteredFiles ?? [])}
       />
 
-      {(isRunning || isDone) && jobId != null && (
-        <CompressProgress
-          isRunning={isRunning}
-          isDone={isDone}
-          jobStatus={jobStatus}
-          jobProgress={jobProgress}
-          jobCurrentFile={jobCurrentFile}
-          jobError={jobError}
-          startError={startError}
-          onCancel={handleCancel}
-        />
-      )}
+      <BulkJobProgress
+        job={bulk}
+        labels={{
+          done: audioCompressDoneLabel(bulk.job?.settings),
+          failed: "Compression failed",
+          running: (file) => `Compressing: ${file}`,
+        }}
+      />
 
-      {loadingFiles && (
-        <div className="flex items-center gap-3 text-muted-foreground/60 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading library files…
-        </div>
-      )}
-      {filesError && <QueryError error={filesError} onRetry={() => void refetchFiles()} />}
-
-      {filteredFiles && !loadingFiles && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <SmartSelect options={smartOptions} />
-          <FileToolbar
-            count={filteredFiles.length}
-            noun="file"
-            dragHint
-            onAll={() => selectAll(filteredFiles.map((f) => f.id))}
-            onNone={selectNone}
-            search={search}
-            onSearchChange={setSearch}
-          />
-
-          {filteredFiles.length === 0 ? (
-            <EmptyState
-              icon={search.trim() ? SearchX : AudioLines}
-              title={search.trim() ? "No files match your search" : "No files in this library"}
-            />
-          ) : (
-            <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-                <ColHeader
-                  label="Filename"
-                  sortKey="filename"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="flex-1"
-                />
-                <ColHeader
-                  label="Codec"
-                  sortKey="codec"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-14 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Duration"
-                  sortKey="duration"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-14 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Current"
-                  sortKey="size"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-16 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Estimated"
-                  sortKey="estimated"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-16 justify-end shrink-0"
-                />
-              </FileListHeader>
-              <div className="flex-1 min-h-[200px]">
-                <PageGrid
-                  {...marqueeProps}
-                  items={filteredFiles}
-                  getKey={(f) => f.id}
-                  mode="list"
-                  itemHeight={50}
-                  resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}`}
-                  renderItem={(f) => (
-                    <FileListRow
-                      file={f}
-                      clickAction="select"
-                      selected={selected.has(f.id)}
-                      onToggle={() => toggle(f.id)}
-                      onPlay={() => setPlaying(f)}
-                      trailing={
-                        <Badge
-                          variant="secondary"
-                          className="font-mono text-xs w-16 justify-end stacked:py-0 stacked:before:content-['→_']"
-                        >
-                          {formatSize(estimateAudioSize(f.duration, bitrate))}
-                        </Badge>
-                      }
-                    />
-                  )}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {body}
 
       <SelectionBar
         count={selected.size}
         bytes={currentBytes}
         onClear={selectNone}
+        onSelectAll={() => selectAll(orderedIds)}
+        selectAllDisabled={selected.size === orderedIds.length}
         summary={
           <span className="flex items-center gap-2 text-sm">
             <SelectionResultLead />
@@ -431,13 +329,13 @@ export function AudioCompress() {
                 variant="secondary"
                 className={cn(
                   "touch-target font-mono text-xs",
-                  estimatedBytes < currentBytes
+                  estimatedBytes <= currentBytes
                     ? "text-green-400 bg-green-400/10"
                     : "text-red-400 bg-red-400/10",
                 )}
               >
                 <TrendingDown className="h-3 w-3 mr-1" />
-                {estimatedBytes < currentBytes ? "-" : "+"}
+                {estimatedBytes <= currentBytes ? "-" : "+"}
                 {currentBytes > 0
                   ? Math.abs(Math.round(((currentBytes - estimatedBytes) / currentBytes) * 100))
                   : 0}
@@ -447,8 +345,8 @@ export function AudioCompress() {
           </span>
         }
       >
-        <Button size="sm" onClick={handleStart} disabled={isRunning || starting}>
-          {starting ? (
+        <Button size="sm" onClick={handleStart} disabled={bulk.isRunning || bulk.starting}>
+          {bulk.starting ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (
             <Zap className="h-4 w-4 mr-2" />
@@ -456,8 +354,6 @@ export function AudioCompress() {
           Compress
         </Button>
       </SelectionBar>
-
-      {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="audio" />}
     </div>
   );
 }

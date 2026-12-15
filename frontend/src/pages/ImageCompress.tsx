@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Images as ImagesIcon, Loader2, SearchX, TrendingDown, Zap } from "lucide-react";
-import { api, compressApi, imageCompressApi, qk } from "@/lib/api";
+import { compressApi, imageCompressApi, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useJobPoll } from "@/hooks/useJobPoll";
+import { useBulkJob } from "@/hooks/useBulkJob";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useImageBrowse } from "@/hooks/useImageBrowse";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
-import { useSort } from "@/hooks/useSort";
+import { useShellSort } from "@/hooks/useSort";
 import type { ImageFile } from "@/types/image";
 import type {
   ImageCompressEstimateResponse,
@@ -29,7 +29,7 @@ import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { TapHint } from "@/components/TapHint";
 import { SkippedImages } from "@/components/SkippedImages";
-import { CompressProgress } from "@/components/compress/CompressProgress";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
 import { LivePhotoPrompt, LivePhotoSheet } from "@/components/image-compress/LivePhotoPrompt";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
@@ -130,7 +130,8 @@ export function ImageCompress() {
 
   const { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps } =
     useSelection<number>();
-  const { sortKey, setSortKey, sortDir, setSortDir, toggleSort } = useSort<SortKey>("filename");
+  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
   const [search, setSearch] = useState("");
@@ -321,30 +322,11 @@ export function ImageCompress() {
   const sendChoice: ImageCompressLivePhotos =
     liveReady && livePhotos.length === 0 ? "keep_clip" : liveChoice;
 
-  const {
-    jobId,
-    status: jobStatus,
-    progress: jobProgress,
-    currentFile: jobCurrentFile,
-    error: jobError,
-    start: startJobPoll,
-    resume: resumeJobPoll,
-  } = useJobPoll({
-    onTerminal: () => {
-      void qc.invalidateQueries({ queryKey: ["catalogue"] });
-      void qc.invalidateQueries({ queryKey: qk.images() });
-      void qc.invalidateQueries({ queryKey: qk.imageLibraries() });
-    },
+  const bulk = useBulkJob("image_compress", () => {
+    void qc.invalidateQueries({ queryKey: ["catalogue"] });
+    void qc.invalidateQueries({ queryKey: qk.images() });
+    void qc.invalidateQueries({ queryKey: qk.imageLibraries() });
   });
-  const { data: allJobs } = useQuery({
-    queryKey: qk.jobs(),
-    queryFn: () => api.getJobs(100),
-    refetchOnMount: "always",
-  });
-  useEffect(() => {
-    if (allJobs) resumeJobPoll(allJobs, (j) => j.type === "image_compress");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allJobs]);
 
   const start = useMutation({
     mutationFn: () =>
@@ -359,7 +341,7 @@ export function ImageCompress() {
       }),
     onSuccess: (res) => {
       setSkipped({ library: libraryId, list: res.skipped });
-      startJobPoll(res.job_id);
+      bulk.start(res.job_id);
     },
   });
 
@@ -384,18 +366,6 @@ export function ImageCompress() {
       return;
     start.mutate();
   };
-
-  const handleCancel = async () => {
-    if (jobId == null) return;
-    try {
-      await api.cancelJob(jobId);
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const isRunning = jobStatus === "running" || jobStatus === "pending";
-  const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   const savingsBadge = (f: ImageFile) => {
     const badge = badgeFor(groupRatio(estimate, f.extension));
@@ -452,7 +422,7 @@ export function ImageCompress() {
       sortKey={key}
       current={sortKey}
       dir={sortDir}
-      onSort={toggleSort}
+      onSort={sort.toggleSort}
       className={className}
     />
   );
@@ -512,19 +482,11 @@ export function ImageCompress() {
         stale={stale}
       />
 
-      {(isRunning || isDone) && jobId != null && (
-        <CompressProgress
-          isRunning={isRunning}
-          isDone={isDone}
-          jobStatus={jobStatus}
-          jobProgress={jobProgress}
-          jobCurrentFile={jobCurrentFile}
-          jobError={jobError}
-          startError={start.error ? getErrorMessage(start.error) : null}
-          onCancel={handleCancel}
-          labels={COMPRESS_LABELS}
-        />
-      )}
+      <BulkJobProgress
+        job={bulk}
+        startError={start.error ? getErrorMessage(start.error) : null}
+        labels={COMPRESS_LABELS}
+      />
 
       {skipped.library === libraryId && skipped.list.length > 0 && (
         <SkippedImages skipped={skipped.list} files={files ?? []} />
@@ -535,13 +497,7 @@ export function ImageCompress() {
         scroller={scroller}
         icon={ImagesIcon}
         layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-        sort={{
-          options: SORT_OPTIONS,
-          key: sortKey,
-          onKey: setSortKey,
-          dir: sortDir,
-          onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
-        }}
+        sort={sort.control}
         search={search}
         onSearch={setSearch}
         registry={imageFields}
@@ -588,6 +544,8 @@ export function ImageCompress() {
         count={selectedFiles.length}
         bytes={selectedBytes}
         onClear={selectNone}
+        onSelectAll={() => selectAll(orderedIds)}
+        selectAllDisabled={selectedFiles.length === orderedIds.length}
         summary={
           <>
             {/* One item of the bar, so the spinner never takes a line away from its figures. */}
@@ -644,17 +602,9 @@ export function ImageCompress() {
         }
       >
         <Button
-          variant="outline"
-          size="sm"
-          disabled={selectedFiles.length === orderedIds.length}
-          onClick={() => selectAll(orderedIds)}
-        >
-          Select all
-        </Button>
-        <Button
           size="sm"
           onClick={() => void handleStart()}
-          disabled={isRunning || start.isPending || selectedFiles.length === 0 || !liveSettled}
+          disabled={bulk.isRunning || start.isPending || selectedFiles.length === 0 || !liveSettled}
           title={!liveSettled ? "Checking for Live Photos…" : undefined}
         >
           {start.isPending ? (

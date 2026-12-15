@@ -1,4 +1,6 @@
 import type { SortDir } from "@/components/FileSelectGrid";
+import { sortByValue } from "@/lib/fileRows";
+import { extensionOf } from "@/lib/path";
 import type { VideoFile } from "@/types/file";
 
 export type VideoSortKey =
@@ -22,11 +24,6 @@ export const VIDEO_SORT_OPTIONS: { value: VideoSortKey; label: string }[] = [
   { value: "file_mtime", label: "Date modified" },
 ];
 
-function extensionOf(name: string): string {
-  const dot = name.lastIndexOf(".");
-  return dot < 1 ? "" : name.slice(dot + 1).toLowerCase();
-}
-
 function valueOf(item: VideoFile, key: VideoSortKey): string | number | null {
   switch (key) {
     case "filename":
@@ -48,22 +45,6 @@ function valueOf(item: VideoFile, key: VideoSortKey): string | number | null {
   }
 }
 
-/** Sorted copy. A file with no value for the key goes last in either direction. */
 export function sortVideoFiles(items: VideoFile[], key: VideoSortKey, dir: SortDir): VideoFile[] {
-  const sign = dir === "asc" ? 1 : -1;
-  return [...items].sort((a, b) => {
-    const x = valueOf(a, key);
-    const y = valueOf(b, key);
-    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-    const order =
-      typeof x === "number" && typeof y === "number"
-        ? x - y
-        : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
-    return order === 0 ? a.id - b.id : sign * order;
-  });
-}
-
-export function searchVideoFiles(items: VideoFile[], search: string): VideoFile[] {
-  const needle = search.trim().toLowerCase();
-  return needle ? items.filter((i) => i.filename.toLowerCase().includes(needle)) : items;
+  return sortByValue(items, (item) => valueOf(item, key), dir);
 }

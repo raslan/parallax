@@ -184,11 +184,11 @@ const CRITERIA: CritDef[] = [
     flag: "use_filename",
     label: "Filename",
     category: "free",
-    hint: "Fuzzy bigram similarity between filenames.",
+    hint: "Share of words the two filenames have in common. Extensions are ignored.",
     summary: (c) => `≥${Math.round(c.filename_threshold * 100)}%`,
     editor: (c, onChange) => (
       <PercentSlider
-        leading={<span className="text-xs text-muted-foreground">Min similarity</span>}
+        leading={<span className="text-xs text-muted-foreground">Min words shared</span>}
         value={Math.round(c.filename_threshold * 100)}
         onChange={(v) => onChange({ filename_threshold: v / 100 })}
       />

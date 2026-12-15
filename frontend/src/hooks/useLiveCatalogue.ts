@@ -23,6 +23,8 @@ export function useLiveCatalogue(
     timer.current = setTimeout(() => {
       timer.current = null;
       void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
+      // Audio Compress asks the server which of a library's files are above its target.
+      if (kind === "audio") void queryClient.invalidateQueries({ queryKey: ["audio-files"] });
     }, LIVE_CATALOGUE_WINDOW_MS);
   });
 

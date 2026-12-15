@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Images as ImagesIcon, Loader2, SearchX, Sparkles } from "lucide-react";
-import { api, qk, upscaleApi } from "@/lib/api";
-import { useJobPoll } from "@/hooks/useJobPoll";
+import { qk, upscaleApi } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
+import { useBulkJob } from "@/hooks/useBulkJob";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useImageBrowse } from "@/hooks/useImageBrowse";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useScrollParent } from "@/hooks/useScrollParent";
-import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
-import { useSort } from "@/hooks/useSort";
+import { useListSelection } from "@/hooks/useSelection";
+import { useShellSort } from "@/hooks/useSort";
 import type { ImageFile } from "@/types/image";
 import type {
   UpscaleResizeMode,
@@ -29,7 +30,7 @@ import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SkippedImages } from "@/components/SkippedImages";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
-import { CompressProgress } from "@/components/compress/CompressProgress";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { UpscalePanel } from "@/components/image-upscale/UpscalePanel";
 import type { SortDir } from "@/components/FileSelectGrid";
 import { applySortDir } from "@/lib/fileGrid";
@@ -82,9 +83,8 @@ export function ImageUpscale() {
   const keepOriginal = originals !== "overwrite";
   const confirm = useConfirm();
 
-  const { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps } =
-    useSelection<number>();
-  const { sortKey, setSortKey, sortDir, setSortDir } = useSort<SortKey>("filename");
+  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
   const [search, setSearch] = useState("");
@@ -113,14 +113,8 @@ export function ImageUpscale() {
     () => (matching ? sortImages(matching, sortKey, sortDir) : null),
     [matching, sortKey, sortDir],
   );
-  const orderedIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
-  useSelectionOrder(setOrder, orderedIds);
-  useDropHiddenPicks(setSelected, orderedIds);
-
-  const selectedFiles = useMemo(
-    () => (filteredFiles ?? []).filter((f) => selected.has(f.id)),
-    [filteredFiles, selected],
-  );
+  const { selected, toggle, selectAll, selectNone, orderedIds, selectedFiles, marqueeProps } =
+    useListSelection(filteredFiles);
   const selectedBytes = sumSizeOf(selectedFiles, selected);
   const convertedCount = countConvertedToJpeg(selectedFiles);
   // `ready`: every lookup answered. `settled`: none is still pending, though one may have failed.
@@ -147,7 +141,7 @@ export function ImageUpscale() {
         count: ids.length,
         bytes: picked.reduce((s, f) => s + f.size, 0),
         active: ids.length > 0 && ids.length === selected.size && ids.every((i) => selected.has(i)),
-        onSelect: () => setSelected(new Set(ids)),
+        onSelect: () => selectAll(ids),
       };
     };
     const below = (cap: number, label: string) =>
@@ -163,7 +157,7 @@ export function ImageUpscale() {
       below(1080, "1080p"),
       below(2160, "4K"),
     ];
-  }, [filteredFiles, selected, setSelected]);
+  }, [filteredFiles, selected, selectAll]);
 
   // The largest selected image decides the "→ W×H" line and the 150 MP guard.
   const largest = useMemo(
@@ -185,31 +179,11 @@ export function ImageUpscale() {
     : false;
   const out = sampleDims ? outputDims(sampleDims.w, sampleDims.h, effScale, effPrescale) : null;
 
-  const {
-    jobId,
-    status: jobStatus,
-    progress: jobProgress,
-    currentFile: jobCurrentFile,
-    error: jobError,
-    start: startJobPoll,
-    resume: resumeJobPoll,
-  } = useJobPoll({
-    onTerminal: () => {
-      void qc.invalidateQueries({ queryKey: ["catalogue"] });
-      void qc.invalidateQueries({ queryKey: qk.images() });
-      void qc.invalidateQueries({ queryKey: qk.imageLibraries() });
-    },
+  const bulk = useBulkJob("image_upscale", () => {
+    void qc.invalidateQueries({ queryKey: ["catalogue"] });
+    void qc.invalidateQueries({ queryKey: qk.images() });
+    void qc.invalidateQueries({ queryKey: qk.imageLibraries() });
   });
-
-  const { data: allJobs } = useQuery({
-    queryKey: qk.jobs(),
-    queryFn: () => api.getJobs(100),
-    refetchOnMount: "always",
-  });
-  useEffect(() => {
-    if (allJobs) resumeJobPoll(allJobs, (j) => j.type === "image_upscale");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allJobs]);
 
   const start = useMutation({
     mutationFn: () =>
@@ -224,7 +198,7 @@ export function ImageUpscale() {
       }),
     onSuccess: (res) => {
       setSkipped({ library: libraryId, list: res.skipped });
-      startJobPoll(res.job_id);
+      bulk.start(res.job_id);
     },
   });
 
@@ -266,18 +240,6 @@ export function ImageUpscale() {
       return;
     start.mutate();
   };
-
-  const handleCancel = async () => {
-    if (jobId == null) return;
-    try {
-      await api.cancelJob(jobId);
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const isRunning = jobStatus === "running" || jobStatus === "pending";
-  const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
     <div ref={pageRef} className="p-4 md:p-8 space-y-6">
@@ -331,19 +293,11 @@ export function ImageUpscale() {
         />
       </div>
 
-      {(isRunning || isDone) && jobId != null && (
-        <CompressProgress
-          isRunning={isRunning}
-          isDone={isDone}
-          jobStatus={jobStatus}
-          jobProgress={jobProgress}
-          jobCurrentFile={jobCurrentFile}
-          jobError={jobError}
-          startError={null}
-          onCancel={handleCancel}
-          labels={UPSCALE_LABELS}
-        />
-      )}
+      <BulkJobProgress
+        job={bulk}
+        startError={start.error ? getErrorMessage(start.error) : null}
+        labels={UPSCALE_LABELS}
+      />
 
       {skipped.library === libraryId && skipped.list.length > 0 && (
         <SkippedImages skipped={skipped.list} files={files ?? []} />
@@ -354,13 +308,7 @@ export function ImageUpscale() {
         scroller={scroller}
         icon={ImagesIcon}
         layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-        sort={{
-          options: SORT_OPTIONS,
-          key: sortKey,
-          onKey: setSortKey,
-          dir: sortDir,
-          onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
-        }}
+        sort={sort.control}
         search={search}
         onSearch={setSearch}
         registry={imageFields}
@@ -400,6 +348,8 @@ export function ImageUpscale() {
         count={selectedFiles.length}
         bytes={selectedBytes}
         onClear={selectNone}
+        onSelectAll={() => selectAll(orderedIds)}
+        selectAllDisabled={selectedFiles.length === orderedIds.length}
         summary={
           <>
             {overCap ? (
@@ -422,17 +372,11 @@ export function ImageUpscale() {
         }
       >
         <Button
-          variant="outline"
-          size="sm"
-          disabled={selectedFiles.length === orderedIds.length}
-          onClick={() => selectAll(orderedIds)}
-        >
-          Select all
-        </Button>
-        <Button
           size="sm"
           onClick={() => void handleStart()}
-          disabled={isRunning || start.isPending || overCap || tiers.length === 0 || !liveSettled}
+          disabled={
+            bulk.isRunning || start.isPending || overCap || tiers.length === 0 || !liveSettled
+          }
         >
           {start.isPending ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />

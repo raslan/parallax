@@ -7,9 +7,6 @@ export const audioLibrariesApi = {
   createLibrary: (body: { name?: string; path: string; split_into_sublibraries?: boolean }) =>
     req<AudioLibrary[]>("/audio-libraries", { method: "POST", body: JSON.stringify(body) }),
 
-  updateLibrary: (id: number, body: { name?: string; scan_automatically?: boolean }) =>
-    req<AudioLibrary>(`/audio-libraries/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
-
   deleteLibrary: (id: number, delete_leftovers = false) =>
     req<void>(`/audio-libraries/${id}?delete_leftovers=${delete_leftovers}`, { method: "DELETE" }),
 

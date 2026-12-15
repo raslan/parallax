@@ -341,47 +341,14 @@
       "count": 1
     }
   },
-  "src/pages/AudioCleanup.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/pages/AudioCompress.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "src/pages/AudioDuplicates.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/pages/AudioFiles.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    }
-  },
-  "src/pages/AudioToolbox.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 2
     },
     "complexity": {
       "count": 1
@@ -391,9 +358,6 @@
     }
   },
   "src/pages/Compress.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -452,12 +416,9 @@
   },
   "src/pages/ImageCompress.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "complexity": {
       "count": 1
     },
-    "max-lines": {
+    "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
@@ -465,22 +426,11 @@
     }
   },
   "src/pages/ImageDuplicates.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/pages/ImageQuarantined.tsx": {
     "max-lines-per-function": {
       "count": 1
     }
   },
   "src/pages/ImageUpscale.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -511,14 +461,6 @@
   },
   "src/pages/Subtitles.tsx": {
     "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/pages/Toolbox.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
     "max-lines-per-function": {

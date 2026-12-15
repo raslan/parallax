@@ -2,16 +2,16 @@ import os
 
 import pytest
 
-from app.models.file import File, FileStatus
+from app.models.file import File
 from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
-from app.services import image_extract, image_scanner, phash_scanner
+from app.services import image_extract, image_scanner
 from app.services.scope import in_scope, resolve_scope
 
 API = "/api/libraries"
-ROUTES = ["phash-scan", "find-duplicates"]
+ROUTES = ["find-duplicates"]
 
 
 def test_resolve_scope_defaults_to_recursing_and_refuses_escapes():
@@ -88,40 +88,6 @@ def test_a_folder_outside_the_library_is_refused(lib_env, route, folder):
 
     assert r.status_code == 400
     assert len(lib_env.enqueued) == before
-
-
-def test_a_scoped_phash_scan_touches_only_the_files_in_scope(fs_db, monkeypatch):
-    monkeypatch.setattr(phash_scanner, "_extract_phash_frames", lambda *a, **k: [7])
-    monkeypatch.setattr(phash_scanner, "SessionLocal", fs_db)
-    s = fs_db()
-    lib = Library(name="Movies", path="/m")
-    s.add(lib)
-    s.commit()
-    names = ["top.mp4", "a/in.mp4", "a/b/deep.mp4", "ab/near.mp4"]
-    for n in names:
-        s.add(
-            File(
-                library_id=lib.id,
-                path=f"/m/{n}",
-                filename=os.path.basename(n),
-                extension="mp4",
-                status=FileStatus.DONE,
-            )
-        )
-    s.commit()
-
-    def run(scope):
-        job = Job(type=JobType.PHASH_SCAN, status=JobStatus.PENDING, library_id=lib.id)
-        s.add(job)
-        s.commit()
-        phash_scanner.scan_phash_library(lib.id, job.id, False, scope)
-        s.expire_all()
-        return {f.path for f in s.query(File).filter(File.phash.isnot(None))}
-
-    assert run(("/m/a", False)) == {"/m/a/in.mp4"}
-    assert run(("/m/a", True)) == {"/m/a/in.mp4", "/m/a/b/deep.mp4"}
-    assert len(run(None)) == 4
-    s.close()
 
 
 IMAGE_ROUTES = ["extract-phash", "scan-content"]

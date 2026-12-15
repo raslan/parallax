@@ -109,3 +109,20 @@ export function useSelectionOrder<T>(setOrder: (ids: readonly T[]) => void, ids:
     setOrder(ids);
   }, [setOrder, ids]);
 }
+
+const NONE: never[] = [];
+
+/**
+ * `useSelection` over the list a page shows (memoised by the caller): shift-click follows its
+ * order, a row it stops showing is unpicked, and `selectedFiles` are the picked rows.
+ */
+export function useListSelection<T extends { id: number }>(items: readonly T[] | null | undefined) {
+  const selection = useSelection();
+  const { selected, setSelected, setOrder } = selection;
+  const shown: readonly T[] = items ?? NONE;
+  const orderedIds = useMemo(() => shown.map((f) => f.id), [shown]);
+  useSelectionOrder(setOrder, orderedIds);
+  useDropHiddenPicks(setSelected, orderedIds);
+  const selectedFiles = useMemo(() => shown.filter((f) => selected.has(f.id)), [shown, selected]);
+  return { ...selection, orderedIds, selectedFiles };
+}

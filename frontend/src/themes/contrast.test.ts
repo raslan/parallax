@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, expect, it } from "vitest";
 import { THEME_META } from "./registry";
-import { contrastRatio } from "./importer";
+import { compositeOver, contrastRatio, parseColor } from "./importer";
 import { readFileSync } from "node:fs";
 
 const indexCss = readFileSync(new URL("../index.css", import.meta.url), "utf8");
@@ -161,6 +161,16 @@ describe("theme contrast", () => {
       }
     });
   }
+
+  // The border is all an unchecked box has; keep the alpha in step with `ui/checkbox.tsx`.
+  it.each(THEME_META.map((t) => t.id))("%s: unchecked checkbox border >= 3", (id) => {
+    const vars = readVars(sources[id] ?? "");
+    const border = { ...parseColor(vars.hsl("muted-foreground")), a: 0.8 };
+    for (const name of ["background", "card"]) {
+      const surface = parseColor(vars.hsl(name));
+      expect(contrastRatio(compositeOver(border, surface), surface)).toBeGreaterThanOrEqual(3);
+    }
+  });
 
   it("only lists exceptions for real themes and rules", () => {
     const ids = new Set(THEME_META.map((t) => t.id));

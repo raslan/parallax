@@ -3,7 +3,7 @@ import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
 import type { VideoFile } from "@/types/file";
 import type { CompressAudioOptions, CompressCodec, ResolutionPreset } from "@/types/compress";
 import type { AudioPick } from "@/lib/compressAudio";
-import { KeepOriginalsToggle } from "@/components/LibraryBar";
+import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
 import { RadioToggle } from "@/components/RadioToggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Slider } from "@/components/ui/slider";

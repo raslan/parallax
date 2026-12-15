@@ -20,7 +20,6 @@
     "/duplicates": "features/duplicates",
     "/image-duplicates": "features/duplicates",
     "/audio-duplicates": "features/duplicates",
-    "/audio-cleanup": "features/cleanup",
     "/originals": "features/originals",
     "/audio-originals": "features/originals",
     "/image-originals": "features/originals",

@@ -159,18 +159,22 @@ def is_already_at_target(
     return src_bitrate_bps <= limit
 
 
-def above_target_ids(db: Session, library_id: int, codec: str, kbps: int) -> list[int]:
-    """The library's files with a known bitrate that a compress job would not skip."""
+def split_by_target(
+    db: Session, library_id: int, codec: str, kbps: int
+) -> tuple[list[int], list[int]]:
+    """The library's files with a known bitrate, as (a compress job re-encodes, it skips)."""
     rows = db.execute(
         select(AudioFile.id, AudioFile.codec_name, AudioFile.bitrate).where(
             AudioFile.library_id == library_id
         )
     ).all()
-    return [
-        file_id
-        for file_id, src_codec, bitrate in rows
-        if bitrate and not is_already_at_target(src_codec, bitrate, codec, kbps)
-    ]
+    above: list[int] = []
+    skipped: list[int] = []
+    for file_id, src_codec, bitrate in rows:
+        if bitrate:
+            skip = is_already_at_target(src_codec, bitrate, codec, kbps)
+            (skipped if skip else above).append(file_id)
+    return above, skipped
 
 
 def _build_audio_cmd(inp: str, out: str, encoder: str, bitrate_kbps: int) -> list[str]:

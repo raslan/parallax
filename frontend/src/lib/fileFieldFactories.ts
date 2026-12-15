@@ -4,7 +4,7 @@ import { parseServerDate } from "@/lib/format";
 
 /**
  * Field factories shared by the file filter registries (`cleanupFields`,
- * `audioCleanupFields`, `organizeFields`), so "Duration", "File size", "Resolution",
+ * `audioFields`, `organizeFields`), so "Duration", "File size", "Resolution",
  * "Orientation", the date fields and "Filename" mean the same thing on every page.
  * Each takes a getter over the page's own row shape; a getter returning null /
  * undefined (missing metadata) makes the clause not match.
@@ -30,6 +30,32 @@ export function bigramSimilarity(a: string, b: string): number {
   let intersection = 0;
   for (const [bg, cnt] of tb) intersection += Math.min(cnt, sa.get(bg) ?? 0);
   return (2 * intersection) / (s.length - 1 + t.length - 1);
+}
+
+function nameWords(filename: string): string[] {
+  const stem = filename.replace(/(?<=[^.])\.[^.]*$/, "");
+  return stem
+    .toLowerCase()
+    .split(/[ ._-]+/)
+    .filter(Boolean);
+}
+
+/** Share of words two filenames have in common (Dice), for Duplicates. Ported in `duplicates.py`. */
+export function nameSimilarity(a: string, b: string): number {
+  const wa = nameWords(a);
+  const wb = nameWords(b);
+  if (wa.length === 0 || wb.length === 0) return 0;
+  const left = new Map<string, number>();
+  for (const w of wa) left.set(w, (left.get(w) ?? 0) + 1);
+  let shared = 0;
+  for (const w of wb) {
+    const count = left.get(w) ?? 0;
+    if (count > 0) {
+      shared++;
+      left.set(w, count - 1);
+    }
+  }
+  return (2 * shared) / (wa.length + wb.length);
 }
 
 const compare = (actual: number, operator: Operator, v: number) =>

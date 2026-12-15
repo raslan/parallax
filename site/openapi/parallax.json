@@ -294,25 +294,6 @@
         }
       }
     },
-    "/api/libraries/stats": {
-      "get": {
-        "tags": ["libraries"],
-        "summary": "Get Stats",
-        "operationId": "get_stats_api_libraries_stats_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatsRead"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/libraries/{library_id}": {
       "get": {
         "tags": ["libraries"],
@@ -519,174 +500,6 @@
         }
       }
     },
-    "/api/libraries/{library_id}/browse": {
-      "get": {
-        "tags": ["libraries"],
-        "summary": "Browse Library",
-        "operationId": "browse_library_api_libraries__library_id__browse_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          },
-          {
-            "name": "path",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "Subdirectory path relative to the library root",
-              "default": "",
-              "title": "Path"
-            },
-            "description": "Subdirectory path relative to the library root"
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "name": "sort_by",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "filename",
-              "title": "Sort By"
-            }
-          },
-          {
-            "name": "sort_dir",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "asc",
-              "title": "Sort Dir"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrowseResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/libraries/{library_id}/phash-scan": {
-      "post": {
-        "tags": ["libraries"],
-        "summary": "Trigger Phash Scan",
-        "operationId": "trigger_phash_scan_api_libraries__library_id__phash_scan_post",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          },
-          {
-            "name": "reset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Reset"
-            }
-          },
-          {
-            "name": "folder",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Folder"
-            }
-          },
-          {
-            "name": "recurse",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Recurse"
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/libraries/{library_id}/find-duplicates": {
       "post": {
         "tags": ["libraries"],
@@ -752,7 +565,7 @@
                   "use_bitrate": false,
                   "bitrate_tolerance_pct": 10.0,
                   "use_filename": false,
-                  "filename_threshold": 0.4,
+                  "filename_threshold": 0.6,
                   "use_byte_hash": false,
                   "use_phash": true,
                   "phash_threshold": 10,
@@ -1427,6 +1240,38 @@
               "type": "integer",
               "title": "Library Id"
             }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "recurse",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recurse"
+            }
           }
         ],
         "requestBody": {
@@ -1502,93 +1347,6 @@
             "content": {
               "application/json": {
                 "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/files": {
-      "get": {
-        "tags": ["files"],
-        "summary": "List Files",
-        "operationId": "list_files_api_files_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Library Id"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "name": "sort_by",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "filename",
-              "title": "Sort By"
-            }
-          },
-          {
-            "name": "sort_dir",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "asc",
-              "title": "Sort Dir"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FileRead"
-                  },
-                  "title": "Response List Files Api Files Get"
-                }
               }
             }
           },
@@ -1803,50 +1561,6 @@
         }
       }
     },
-    "/api/audio-files": {
-      "get": {
-        "tags": ["audio-files"],
-        "summary": "List Audio Files",
-        "operationId": "list_audio_files_api_audio_files_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AudioFileRead"
-                  },
-                  "title": "Response List Audio Files Api Audio Files Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/audio-files/{file_id}/stream": {
       "get": {
         "tags": ["audio-files"],
@@ -1890,6 +1604,7 @@
       "post": {
         "tags": ["audio-files"],
         "summary": "Delete Audio Files",
+        "description": "Move the library's picked files into its `_originals/` and drop them from the library.",
         "operationId": "delete_audio_files_api_audio_files_delete_post",
         "requestBody": {
           "content": {
@@ -7450,50 +7165,11 @@
         }
       }
     },
-    "/api/audio-compress/library-files": {
-      "get": {
-        "tags": ["audio-compress"],
-        "summary": "Library Files",
-        "description": "Return all audio files in a library, no pagination cap.",
-        "operationId": "library_files_api_audio_compress_library_files_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/audio-compress/above-target": {
       "get": {
         "tags": ["audio-compress"],
         "summary": "Above Target",
-        "description": "The files a compress job at this codec and bitrate (kbps) would re-encode.",
+        "description": "The files a compress job at this codec and bitrate (kbps) would re-encode, and the\nones it would leave as they are.",
         "operationId": "above_target_api_audio_compress_above_target_get",
         "parameters": [
           {
@@ -7759,21 +7435,6 @@
       }
     },
     "/api/downloads": {
-      "get": {
-        "tags": ["downloads"],
-        "summary": "List Downloads",
-        "operationId": "list_downloads_api_downloads_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      },
       "post": {
         "tags": ["downloads"],
         "summary": "Enqueue Downloads",
@@ -9550,203 +9211,21 @@
       },
       "AudioFileDeleteRequest": {
         "properties": {
+          "library_id": {
+            "type": "integer",
+            "title": "Library Id"
+          },
           "file_ids": {
             "items": {
               "type": "integer"
             },
             "type": "array",
             "title": "File Ids"
-          },
-          "keep_original": {
-            "type": "boolean",
-            "title": "Keep Original",
-            "default": true
           }
         },
         "type": "object",
-        "required": ["file_ids"],
+        "required": ["library_id", "file_ids"],
         "title": "AudioFileDeleteRequest"
-      },
-      "AudioFileRead": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "library_id": {
-            "type": "integer",
-            "title": "Library Id"
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "filename": {
-            "type": "string",
-            "title": "Filename"
-          },
-          "extension": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Extension"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size"
-          },
-          "duration": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duration"
-          },
-          "codec_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Codec Name"
-          },
-          "bitrate": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bitrate"
-          },
-          "sample_rate": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sample Rate"
-          },
-          "channels": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Channels"
-          },
-          "channel_layout": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Channel Layout"
-          },
-          "shared_audio": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shared Audio"
-          },
-          "file_date": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Date"
-          },
-          "file_mtime": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Mtime"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "scan_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scan Error"
-          },
-          "scanned_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scanned At"
-          },
-          "compressed_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Compressed At"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          }
-        },
-        "type": "object",
-        "required": ["id", "library_id", "path", "filename", "size", "status", "created_at"],
-        "title": "AudioFileRead"
       },
       "AudioLibraryCreate": {
         "properties": {
@@ -9890,106 +9369,6 @@
         "required": ["file_ids"],
         "title": "AudioToolboxStartRequest"
       },
-      "AudioTrack": {
-        "properties": {
-          "index": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Index"
-          },
-          "codec": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Codec"
-          },
-          "channels": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Channels"
-          },
-          "layout": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Layout"
-          },
-          "sample_rate": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sample Rate"
-          },
-          "bitrate": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bitrate"
-          },
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "default": {
-            "type": "boolean",
-            "title": "Default",
-            "default": false
-          }
-        },
-        "type": "object",
-        "title": "AudioTrack",
-        "description": "One audio stream of a video file, as the scan recorded it."
-      },
       "AuthStatus": {
         "properties": {
           "enabled": {
@@ -10042,31 +9421,6 @@
         "type": "object",
         "required": ["key", "jobs", "files", "bytes_saved"],
         "title": "BreakdownRow"
-      },
-      "BrowseResponse": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "dirs": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Dirs"
-          },
-          "files": {
-            "items": {
-              "$ref": "#/components/schemas/FileRead"
-            },
-            "type": "array",
-            "title": "Files"
-          }
-        },
-        "type": "object",
-        "required": ["path", "dirs", "files"],
-        "title": "BrowseResponse"
       },
       "CatalogueRow": {
         "properties": {
@@ -10680,7 +10034,7 @@
           "filename_threshold": {
             "type": "number",
             "title": "Filename Threshold",
-            "default": 0.4
+            "default": 0.6
           },
           "use_byte_hash": {
             "type": "boolean",
@@ -10828,264 +10182,6 @@
         "type": "object",
         "required": ["file_path"],
         "title": "FileMapping"
-      },
-      "FileRead": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "library_id": {
-            "type": "integer",
-            "title": "Library Id"
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "filename": {
-            "type": "string",
-            "title": "Filename"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size"
-          },
-          "duration": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duration"
-          },
-          "codec_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Codec Name"
-          },
-          "video_bitrate": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Video Bitrate"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "scan_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scan Error"
-          },
-          "scanned_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scanned At"
-          },
-          "transcoded_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Transcoded At"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "has_thumbnail": {
-            "type": "boolean",
-            "title": "Has Thumbnail",
-            "default": false
-          },
-          "file_width": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Width"
-          },
-          "file_height": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Height"
-          },
-          "file_fps": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Fps"
-          },
-          "file_date": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Date"
-          },
-          "file_mtime": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Mtime"
-          },
-          "phash": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phash"
-          },
-          "phash_frames": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phash Frames"
-          },
-          "byte_hash": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Byte Hash"
-          },
-          "shared_audio": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shared Audio"
-          },
-          "container": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Container"
-          },
-          "audio_tracks": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/AudioTrack"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Audio Tracks"
-          },
-          "subtitle_tracks": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/SubtitleTrack"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subtitle Tracks"
-          },
-          "attachment_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Attachment Count"
-          }
-        },
-        "type": "object",
-        "required": ["id", "library_id", "path", "filename", "size", "status", "created_at"],
-        "title": "FileRead"
       },
       "GPUInfo": {
         "properties": {
@@ -15585,39 +14681,6 @@
         "type": "object",
         "title": "SpliceReencode"
       },
-      "StatsRead": {
-        "properties": {
-          "total_libraries": {
-            "type": "integer",
-            "title": "Total Libraries"
-          },
-          "total_files": {
-            "type": "integer",
-            "title": "Total Files"
-          },
-          "transcoded_files": {
-            "type": "integer",
-            "title": "Transcoded Files"
-          },
-          "total_size_bytes": {
-            "type": "integer",
-            "title": "Total Size Bytes"
-          },
-          "scanning": {
-            "type": "boolean",
-            "title": "Scanning"
-          }
-        },
-        "type": "object",
-        "required": [
-          "total_libraries",
-          "total_files",
-          "transcoded_files",
-          "total_size_bytes",
-          "scanning"
-        ],
-        "title": "StatsRead"
-      },
       "StatsSummary": {
         "properties": {
           "jobs": {
@@ -15678,67 +14741,6 @@
           "first_event"
         ],
         "title": "StatsSummary"
-      },
-      "SubtitleTrack": {
-        "properties": {
-          "index": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Index"
-          },
-          "codec": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Codec"
-          },
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "default": {
-            "type": "boolean",
-            "title": "Default",
-            "default": false
-          },
-          "forced": {
-            "type": "boolean",
-            "title": "Forced",
-            "default": false
-          }
-        },
-        "type": "object",
-        "title": "SubtitleTrack",
-        "description": "One embedded subtitle stream of a video file, as the scan recorded it."
       },
       "SyncFileRequest": {
         "properties": {

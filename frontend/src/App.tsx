@@ -38,7 +38,6 @@ const ImageOriginals = page(() => import("@/pages/ImageOriginals"), "ImageOrigin
 const AudioLibraries = page(() => import("@/pages/AudioLibraries"), "AudioLibraries");
 const AudioFiles = page(() => import("@/pages/AudioFiles"), "AudioFiles");
 const AudioDuplicates = page(() => import("@/pages/AudioDuplicates"), "AudioDuplicates");
-const AudioCleanup = page(() => import("@/pages/AudioCleanup"), "AudioCleanup");
 const AudioCompress = page(() => import("@/pages/AudioCompress"), "AudioCompress");
 const AudioToolbox = page(() => import("@/pages/AudioToolbox"), "AudioToolbox");
 const AudioOriginals = page(() => import("@/pages/AudioOriginals"), "AudioOriginals");
@@ -95,7 +94,6 @@ export default function App() {
                   <Route path="/audio-files" element={<AudioFiles />} />
                   <Route path="/audio-duplicates" element={<AudioDuplicates />} />
                   <Route path="/audio-compress" element={<AudioCompress />} />
-                  <Route path="/audio-cleanup" element={<AudioCleanup />} />
                   <Route path="/audio-toolbox" element={<AudioToolbox />} />
                   <Route path="/audio-originals" element={<AudioOriginals />} />
                   <Route path="/jobs" element={<Jobs />} />

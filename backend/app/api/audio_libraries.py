@@ -18,6 +18,7 @@ from app.schemas import (
 from app.services import originals_catalogue, playback_copy
 from app.services.common import library_overlap, request_cancel
 from app.services.library_folders import attach_folder
+from app.services.scope import resolve_scope
 
 router = APIRouter(prefix="/audio-libraries", tags=["audio-libraries"])
 
@@ -204,11 +205,17 @@ async def scan_audio_library_endpoint(library_id: int, db: Session = Depends(get
 async def find_audio_duplicates_endpoint(
     library_id: int,
     body: AudioDuplicateCriteriaRequest = Body(default=AudioDuplicateCriteriaRequest()),
+    folder: str | None = None,
+    recurse: bool | None = None,
     db: Session = Depends(get_db),
 ):
     lib = db.get(AudioLibrary, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
+    try:
+        scope = resolve_scope(lib.path, folder, recurse)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
     file_count = (
         db.query(func.count(AudioFile.id)).filter(AudioFile.library_id == library_id).scalar()
     )
@@ -227,5 +234,5 @@ async def find_audio_duplicates_endpoint(
     from app.queue import enqueue
     from app.services.audio_duplicates import find_audio_duplicates
 
-    await enqueue(job.id, find_audio_duplicates, library_id, job.id, body.model_dump())
+    await enqueue(job.id, find_audio_duplicates, library_id, job.id, body.model_dump(), scope)
     return {"job_id": job.id, "message": "Shared-audio scan queued"}

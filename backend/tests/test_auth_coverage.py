@@ -103,7 +103,7 @@ def test_spa_shell_is_not_behind_auth(anon_client):
 
 
 def test_unknown_api_path_looks_the_same_as_a_real_one(anon_client):
-    assert anon_client.get("/api/nope").content == anon_client.get("/api/files").content
+    assert anon_client.get("/api/nope").content == anon_client.get("/api/libraries").content
 
 
 def test_bogus_cookie_is_401(anon_client):

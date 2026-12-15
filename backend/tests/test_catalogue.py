@@ -66,6 +66,9 @@ def _seed(env, root, libs):
                 size=2,
                 duration=3.0,
                 codec_name="mp3",
+                bitrate=128_000,
+                sample_rate=44100,
+                channels=2,
                 shared_audio="[]",
             )
         )
@@ -138,7 +141,22 @@ def test_fields_map_per_kind(lib_env, tmp_path):
     assert clip["added_at"].startswith("2026-01-02")
     pic = by_name["pic.jpg"]
     assert (pic["taken_at"], pic["width"], pic.get("duration")) == (50.0, 10, None)
-    assert by_name["x.mp3"]["duration"] == 3.0
+    assert (by_name["x.mp3"]["duration"], by_name["x.mp3"]["bitrate"]) == (3.0, 128_000)
+
+
+def test_heavy_audio_values(lib_env, tmp_path):
+    (tmp_path / "m").mkdir()
+    fid, libs = _folder(lib_env, tmp_path / "m", ["video", "image", "audio"])
+    _seed(lib_env, tmp_path / "m", libs)
+
+    resp = lib_env.client.get(
+        "/api/catalogue/heavy",
+        params={"folder_id": fid, "kind": "audio", "fields": "shared_audio,sample_rate,channels"},
+    )
+
+    assert resp.status_code == 200
+    (row,) = resp.json()
+    assert (row["shared_audio"], row["sample_rate"], row["channels"]) == ("[]", 44100, 2)
 
 
 def test_rel_path_is_nfc(lib_env, tmp_path):

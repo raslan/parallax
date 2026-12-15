@@ -14,7 +14,6 @@ import type {
   SubtitleFileInfo,
   SubtitleKind,
   SubtitleProvider,
-  SubtitleTrack,
   TidyMode,
   TitleGroup,
   TranslateSource,
@@ -27,9 +26,6 @@ export const subtitlesApi = {
     req<ScanFile[]>("/subtitles/scan", { method: "POST", body: JSON.stringify({ path }) }),
 
   streamUrl: (path: string) => `${BASE}/subtitles/stream?path=${encodeURIComponent(path)}`,
-  vttUrl: (path: string) => `${BASE}/subtitles/vtt?path=${encodeURIComponent(path)}`,
-  tracks: (path: string) =>
-    req<SubtitleTrack[]>(`/subtitles/tracks?path=${encodeURIComponent(path)}`),
   tracksUrl: (path: string) => `${BASE}/subtitles/tracks?path=${encodeURIComponent(path)}`,
 
   /** Name one subtitle with `subtitle_path` (else every track of `language`, or all). */

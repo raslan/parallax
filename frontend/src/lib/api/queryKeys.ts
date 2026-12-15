@@ -29,18 +29,14 @@ export const qk = {
     ["catalogue", "heavy", folderId, kind, fields.join(","), scope] as const,
 
   libraries: () => ["libraries"] as const,
-  libraryStats: () => ["libraries", "stats"] as const,
   libraryLeftovers: (id: number) => ["libraries", id, "leftovers"] as const,
-  libraryBrowse: (id: number, path = "", sortBy = "", sortDir = "") =>
-    ["libraries", id, "browse", path, sortBy, sortDir] as const,
 
   imageLibraries: () => ["image-libraries"] as const,
   imageLibraryLeftovers: (id: number) => ["image-libraries", id, "leftovers"] as const,
 
   audioLibraries: () => ["audio-libraries"] as const,
   audioLibraryLeftovers: (id: number) => ["audio-libraries", id, "leftovers"] as const,
-  audioFiles: (libraryId: number) => ["audio-files", libraryId] as const,
-  // Under audioFiles, so invalidating a library's files refreshes this too.
+  // Under "audio-files", which live updates invalidate.
   audioAboveTarget: (libraryId: number, codec: string, kbps: number) =>
     ["audio-files", libraryId, "above-target", codec, kbps] as const,
   audioCompressCodecs: () => ["audio-compress", "codecs"] as const,
@@ -75,8 +71,6 @@ export const qk = {
   jobLogs: (id: number) => ["jobs", id, "logs"] as const,
 
   originals: (kind: string) => ["originals", kind] as const,
-
-  downloads: () => ["downloads"] as const,
 
   organizeRoot: () => ["organize", "root"] as const,
   organizeScan: () => ["organize", "scan"] as const,
@@ -156,11 +150,6 @@ export const qk = {
     ["subtitles", "release-tokens", release, videoName] as const,
   subtitleUnmatched: (path: string) => ["subtitles", "unmatched", path] as const,
   subtitleYts: (query: string) => ["subtitles", "yts", query] as const,
-
-  identifyFiles: (libraryId: number) => ["identify", "files", libraryId] as const,
-  identifyEpisodes: (tmdbId: number) => ["identify", "episodes", tmdbId] as const,
-  identifySeason: (tmdbId: number, season: number) =>
-    ["identify", "episodes", tmdbId, season] as const,
 
   observatory: {
     all: () => ["observatory"] as const,

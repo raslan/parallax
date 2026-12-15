@@ -324,6 +324,7 @@ def _image_state(f) -> tuple:
         f.exif_camera,
         f.orientation,
         f.live_clip,
+        f.file_mtime,
     )
 
 
@@ -417,6 +418,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     f.exif_gps = meta["exif_gps"]
                     f.exif_camera = meta["exif_camera"]
                     f.orientation = meta["orientation"]
+                    f.file_mtime = os.path.getmtime(path)
                     after = _image_state(f)
                     if before != after:
                         f.scanned_at = now()
@@ -445,6 +447,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                         exif_gps=meta["exif_gps"],
                         exif_camera=meta["exif_camera"],
                         orientation=meta["orientation"],
+                        file_mtime=os.path.getmtime(path),
                         status=ImageStatus.SCANNED,
                         scanned_at=now(),
                     )

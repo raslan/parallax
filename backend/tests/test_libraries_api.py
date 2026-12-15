@@ -389,51 +389,6 @@ def test_removal_404s_for_an_unknown_library(lib_env, removal):
     assert removal(999, [1]).status_code == 404
 
 
-def _browse(env, lib_id, **params):
-    return env.client.get(f"{API}/{lib_id}/browse", params=params).json()
-
-
-def test_browse_lists_direct_files_and_subfolders(lib_env):
-    root = lib_env.root / "m"
-    lib_id = _library(lib_env, root)
-    for rel in ("top.mp4", "Action/a.mp4", "Action/Sub/deep.mp4", "Drama/d.mp4"):
-        _file(lib_env, lib_id, _write(root / rel))
-
-    top = _browse(lib_env, lib_id)
-    assert [f["filename"] for f in top["files"]] == ["top.mp4"]
-    assert top["dirs"] == ["Action", "Drama"]
-
-    action = _browse(lib_env, lib_id, path="Action")
-    assert [f["filename"] for f in action["files"]] == ["a.mp4"]
-    assert action["dirs"] == ["Sub"]
-
-
-def test_browse_sorts_and_filters(lib_env):
-    root = lib_env.root / "m"
-    lib_id = _library(lib_env, root)
-    _file(lib_env, lib_id, _write(root / "b.mp4"), size=5, status=FileStatus.DONE)
-    _file(lib_env, lib_id, _write(root / "a.mp4"), size=50, status=FileStatus.FAILED)
-
-    assert [f["filename"] for f in _browse(lib_env, lib_id)["files"]] == ["a.mp4", "b.mp4"]
-    by_size = _browse(lib_env, lib_id, sort_by="size", sort_dir="desc")
-    assert [f["filename"] for f in by_size["files"]] == ["a.mp4", "b.mp4"]
-    only_failed = _browse(lib_env, lib_id, status=FileStatus.FAILED)
-    assert [f["filename"] for f in only_failed["files"]] == ["a.mp4"]
-    assert lib_env.client.get(f"{API}/999/browse").status_code == 404
-
-
-def test_browse_treats_underscore_and_percent_in_folder_names_literally(lib_env):
-    root = lib_env.root / "m"
-    lib_id = _library(lib_env, root)
-    _file(lib_env, lib_id, _write(root / "Show_1" / "ep.mp4"))
-    _file(lib_env, lib_id, _write(root / "Show 1" / "other.mp4"))
-    _file(lib_env, lib_id, _write(root / "100%" / "x.mp4"))
-    _file(lib_env, lib_id, _write(root / "100 percent" / "y.mp4"))
-
-    assert [f["filename"] for f in _browse(lib_env, lib_id, path="Show_1")["files"]] == ["ep.mp4"]
-    assert [f["filename"] for f in _browse(lib_env, lib_id, path="100%")["files"]] == ["x.mp4"]
-
-
 def test_scan_queues_a_scan_and_refuses_a_second_one(lib_env):
     root = lib_env.root / "m"
     root.mkdir()
@@ -450,74 +405,25 @@ def test_scan_queues_a_scan_and_refuses_a_second_one(lib_env):
     assert lib_env.client.post(f"{API}/999/scan").status_code == 404
 
 
-@pytest.mark.parametrize(
-    "route,job_type,fn",
-    [
-        ("phash-scan", JobType.PHASH_SCAN, "scan_phash_library"),
-        ("find-duplicates", JobType.DUPLICATES, "find_duplicates"),
-    ],
-)
-def test_extraction_jobs_need_indexed_files_and_run_one_at_a_time(lib_env, route, job_type, fn):
+def test_find_duplicates_needs_indexed_files_and_runs_one_at_a_time(lib_env):
     root = lib_env.root / "m"
     lib_id = _library(lib_env, root)
-    url = f"{API}/{lib_id}/{route}"
+    url = f"{API}/{lib_id}/find-duplicates"
 
     assert lib_env.client.post(url).status_code == 422
     _file(lib_env, lib_id, _write(root / "a.mp4"))
 
     r = lib_env.client.post(url)
     assert r.status_code == 202 and r.json()["job_id"]
-    assert lib_env.enqueued[-1][1] == fn
+    assert lib_env.enqueued[-1][1] == "find_duplicates"
 
     s = lib_env.Session()
-    s.add(Job(type=job_type, status=JobStatus.PENDING, library_id=lib_id))
+    s.add(Job(type=JobType.DUPLICATES, status=JobStatus.PENDING, library_id=lib_id))
     s.commit()
     s.close()
     assert lib_env.client.post(url).status_code == 409
-    assert lib_env.client.post(f"{API}/999/{route}").status_code == 404
+    assert lib_env.client.post(f"{API}/999/find-duplicates").status_code == 404
 
 
 def test_scanner_module_thumbnail_dir_is_isolated(lib_env):
     assert scanner.thumbnail_path(1) == str(lib_env.thumbs / "1.jpg")
-
-
-def test_browse_sorts_by_each_of_the_three_dates(lib_env):
-    from datetime import datetime
-
-    root = lib_env.root / "m"
-    lib_id = _library(lib_env, root)
-    s = lib_env.Session()
-    try:
-        for name, content, modified, seen in [
-            ("a.mp4", 300.0, 100.0, datetime(2026, 1, 3)),
-            ("b.mp4", 100.0, 300.0, datetime(2026, 1, 1)),
-            ("c.mp4", 200.0, 200.0, datetime(2026, 1, 2)),
-            ("d.mp4", None, None, datetime(2026, 1, 4)),
-        ]:
-            _write(root / name)
-            s.add(
-                File(
-                    library_id=lib_id,
-                    path=str(root / name),
-                    filename=name,
-                    extension="mp4",
-                    size=1,
-                    file_date=content,
-                    file_mtime=modified,
-                    created_at=seen,
-                )
-            )
-        s.commit()
-    finally:
-        s.close()
-
-    def names(key, direction):
-        return [
-            f["filename"]
-            for f in _browse(lib_env, lib_id, sort_by=key, sort_dir=direction)["files"]
-        ]
-
-    assert names("file_date", "asc") == ["d.mp4", "b.mp4", "c.mp4", "a.mp4"]
-    assert names("file_date", "desc") == ["a.mp4", "c.mp4", "b.mp4", "d.mp4"]
-    assert names("file_mtime", "asc") == ["d.mp4", "a.mp4", "c.mp4", "b.mp4"]
-    assert names("created_at", "asc") == ["b.mp4", "c.mp4", "a.mp4", "d.mp4"]

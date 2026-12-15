@@ -1,8 +1,7 @@
-import json
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
 
@@ -18,7 +17,7 @@ class DuplicateCriteriaRequest(BaseModel):
     use_bitrate: bool = False
     bitrate_tolerance_pct: float = 10.0
     use_filename: bool = False
-    filename_threshold: float = 0.4
+    filename_threshold: float = 0.6
     use_byte_hash: bool = False
     use_phash: bool = True
     phash_threshold: int = 10
@@ -70,85 +69,6 @@ class LibraryUpdate(BaseModel):
     name: str | None = None
 
 
-class AudioTrack(BaseModel):
-    """One audio stream of a video file, as the scan recorded it."""
-
-    index: int | None = None
-    codec: str | None = None
-    channels: int | None = None
-    layout: str | None = None
-    sample_rate: int | None = None
-    bitrate: int | None = None
-    language: str | None = None
-    title: str | None = None
-    default: bool = False
-
-
-class SubtitleTrack(BaseModel):
-    """One embedded subtitle stream of a video file, as the scan recorded it."""
-
-    index: int | None = None
-    codec: str | None = None
-    language: str | None = None
-    title: str | None = None
-    default: bool = False
-    forced: bool = False
-
-
-class FileRead(BaseModel):
-    id: int
-    library_id: int
-    path: str
-    filename: str
-    size: int
-    duration: float | None = None
-    codec_name: str | None = None
-    video_bitrate: int | None = None
-    status: str
-    scan_error: str | None = None
-    scanned_at: datetime | None = None
-    transcoded_at: datetime | None = None
-    created_at: datetime
-    has_thumbnail: bool = False
-    file_width: int | None = None
-    file_height: int | None = None
-    file_fps: float | None = None
-    file_date: float | None = None
-    file_mtime: float | None = None
-    phash: str | None = None
-    phash_frames: str | None = None
-    byte_hash: str | None = None
-    shared_audio: str | None = None
-    container: str | None = None
-    # None means the file was scanned before tracks were recorded; [] means it has none.
-    audio_tracks: list[AudioTrack] | None = None
-    subtitle_tracks: list[SubtitleTrack] | None = None
-    attachment_count: int | None = None
-
-    model_config = {"from_attributes": True}
-
-    @field_validator("audio_tracks", "subtitle_tracks", mode="before")
-    @classmethod
-    def _tracks_from_json(cls, v: str | list | None) -> list | None:
-        # The columns hold JSON text.
-        if isinstance(v, str):
-            try:
-                return json.loads(v)
-            except ValueError:
-                return None
-        return v
-
-    @field_validator("phash", mode="before")
-    @classmethod
-    def _phash_to_str(cls, v: int | str | None) -> str | None:
-        # Signed 64-bit pHash values lose precision as JSON numbers (JS
-        # float64 can't exactly represent int64 beyond +-2^53) - always
-        # serialize as a decimal string, same as phash_frames/byte_hash.
-        if v is None:
-            return None
-        return str(v)
-
-
 class JobRead(BaseModel):
     id: int
     type: str
@@ -165,20 +85,6 @@ class JobRead(BaseModel):
     finished_at: datetime | None = None
 
     model_config = {"from_attributes": True}
-
-
-class BrowseResponse(BaseModel):
-    path: str
-    dirs: list[str]
-    files: list[FileRead]
-
-
-class StatsRead(BaseModel):
-    total_libraries: int
-    total_files: int
-    transcoded_files: int
-    total_size_bytes: int
-    scanning: bool
 
 
 class DeleteDuplicatesRequest(BaseModel):
@@ -350,31 +256,6 @@ class AudioLibraryRead(BaseModel):
 class AudioLibraryUpdate(BaseModel):
     name: str | None = None
     scan_automatically: bool | None = None
-
-
-class AudioFileRead(BaseModel):
-    id: int
-    library_id: int
-    path: str
-    filename: str
-    extension: str | None = None
-    size: int
-    duration: float | None = None
-    codec_name: str | None = None
-    bitrate: int | None = None
-    sample_rate: int | None = None
-    channels: int | None = None
-    channel_layout: str | None = None
-    shared_audio: str | None = None
-    file_date: float | None = None
-    file_mtime: float | None = None
-    status: str
-    scan_error: str | None = None
-    scanned_at: datetime | None = None
-    compressed_at: datetime | None = None
-    created_at: datetime
-
-    model_config = {"from_attributes": True}
 
 
 class OrganizeRoot(BaseModel):

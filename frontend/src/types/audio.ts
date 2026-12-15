@@ -33,6 +33,7 @@ export interface AudioFile {
 
 export interface AudioAboveTarget {
   file_ids: number[];
+  skip_ids: number[];
   same_codec_headroom_pct: number;
 }
 

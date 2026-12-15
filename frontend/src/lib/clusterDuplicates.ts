@@ -1,4 +1,4 @@
-import { bigramSimilarity } from "./fileFieldFactories";
+import { nameSimilarity } from "./fileFieldFactories";
 import { keeperFirst, pickVideoKeep } from "./pickKeep";
 import { splitBySharedAudio } from "./sharedAudio";
 import type { DuplicateCriteria } from "@/types/duplicate";
@@ -150,7 +150,7 @@ export function splitByPairwise<T extends { id: number }>(
 // between clusterDuplicates (to decide whether the pass-through single group
 // applies) and the Duplicates page (to avoid auto-selecting the entire
 // library for deletion when nothing is actually narrowing the funnel).
-export function anyCriteriaEnabled(criteria: DuplicateCriteria): boolean {
+function anyCriteriaEnabled(criteria: DuplicateCriteria): boolean {
   return (
     criteria.use_size ||
     criteria.use_duration ||
@@ -219,7 +219,7 @@ export function clusterDuplicates(
   if (criteria.use_filename) {
     groups = splitByPairwise(
       groups,
-      (a, b) => (bigramSimilarity(a.filename, b.filename) >= criteria.filename_threshold ? 0 : 1),
+      (a, b) => (nameSimilarity(a.filename, b.filename) >= criteria.filename_threshold ? 0 : 1),
       0,
     );
   }

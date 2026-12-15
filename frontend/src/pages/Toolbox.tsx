@@ -1,31 +1,30 @@
-import { useState, useEffect, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Film, Wrench, Loader2, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { GridSkeleton } from "@/components/Skeletons";
 import { ShellBody } from "@/components/browse/ShellBody";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
-import { toolboxApi, api, qk } from "@/lib/api";
-import { getErrorMessage } from "@/lib/api/client";
+import { toolboxApi, api } from "@/lib/api";
 import type { VideoFile } from "@/types/file";
 import type { SortDir } from "@/components/FileSelectGrid";
 import { FileListHeader, ColHeader } from "@/components/FileSelectGrid";
 import { applySortDir, filterByFilename } from "@/lib/fileGrid";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
-import { useJobPoll } from "@/hooks/useJobPoll";
+import { useBulkJob } from "@/hooks/useBulkJob";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { useScrollParent } from "@/hooks/useScrollParent";
-import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
+import { useListSelection } from "@/hooks/useSelection";
 import { useShellVideoFiles } from "@/hooks/useShellFiles";
-import { useSort } from "@/hooks/useSort";
+import { useShellSort } from "@/hooks/useSort";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { videoFields } from "@/lib/videoFields";
 import { useGridSize } from "@/hooks/useGridSize";
 import { ToolboxFixChips, type FixKey, type FixValues } from "@/components/toolbox/ToolboxFixChips";
-import { KeepOriginalsToggle } from "@/components/LibraryBar";
+import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
 import { SelectionBar } from "@/components/SelectionBar";
 import { TapHint } from "@/components/TapHint";
-import { CompressProgress } from "@/components/compress/CompressProgress";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { sumSizeOf } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { canRetryCpu } from "@/lib/retryCpu";
@@ -100,29 +99,13 @@ export function Toolbox() {
     });
   const patchFixValues = (patch: Partial<FixValues>) => setFixValues((v) => ({ ...v, ...patch }));
 
-  const {
-    selected,
-    setSelected,
-    toggle: toggleFile,
-    selectAll: selectAllIds,
-    selectNone,
-    setOrder,
-    marqueeProps,
-  } = useSelection();
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const {
-    sortKey,
-    setSortKey,
-    sortDir,
-    setSortDir,
-    toggleSort: handleSort,
-  } = useSort<SortKey>("filename");
+  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
 
   const [search, setSearch] = useState("");
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
 
   // A file added, removed or changed in the open library: read its rows again.
   useLiveCatalogue("video", libraryId);
@@ -142,50 +125,28 @@ export function Toolbox() {
     () => (displayFiles ? filterByFilename(displayFiles, search) : null),
     [displayFiles, search],
   );
-  const orderedIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
-  useSelectionOrder(setOrder, orderedIds);
-  useDropHiddenPicks(setSelected, orderedIds);
-
-  const selectedFiles = useMemo(
-    () => (filteredFiles ?? []).filter((f) => selected.has(f.id)),
-    [filteredFiles, selected],
-  );
-
   const {
-    jobId,
-    job,
-    status: jobStatus,
-    progress: jobProgress,
-    currentFile: jobCurrentFile,
-    error: jobError,
-    start: startJobPoll,
-    resume: resumeJobPoll,
-  } = useJobPoll({
-    onTerminal: (job) => {
-      if (job.status === "completed") {
-        void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
-      }
-    },
-  });
+    selected,
+    toggle: toggleFile,
+    selectAll: selectAllIds,
+    selectNone,
+    orderedIds,
+    selectedFiles,
+    marqueeProps,
+  } = useListSelection(filteredFiles);
 
-  const { data: allJobs } = useQuery({
-    queryKey: qk.jobs(),
-    queryFn: () => api.getJobs(100),
-    refetchOnMount: "always",
+  const bulk = useBulkJob("toolbox_fix", (done) => {
+    if (done.status === "completed") {
+      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
+    }
   });
-  useEffect(() => {
-    if (allJobs) resumeJobPoll(allJobs, (j) => j.type === "toolbox_fix");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allJobs]);
 
   const hasFix = activeFixes.size > 0;
 
-  const handleStart = async () => {
-    if (selectedFiles.length === 0 || !hasFix || starting) return;
-    setStarting(true);
-    setStartError(null);
-    try {
-      const { job_id } = await toolboxApi.start({
+  const handleStart = () => {
+    if (selectedFiles.length === 0 || !hasFix) return;
+    void bulk.launch(() =>
+      toolboxApi.start({
         file_ids: selectedFiles.map((f) => f.id),
         trim_start: activeFixes.has("trim") ? fixValues.trimStart : 0,
         trim_end: activeFixes.has("trim") ? fixValues.trimEnd : 0,
@@ -196,22 +157,8 @@ export function Toolbox() {
         sync_offset_ms:
           activeFixes.has("sync") && fixValues.syncOffsetMs !== 0 ? fixValues.syncOffsetMs : null,
         keep_original: keepOriginal,
-      });
-      startJobPoll(job_id);
-    } catch (e: unknown) {
-      setStartError(getErrorMessage(e));
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const handleCancel = async () => {
-    if (jobId == null) return;
-    try {
-      await api.cancelJob(jobId);
-    } catch {
-      // Ignore error when canceling job
-    }
+      }),
+    );
   };
 
   const sortHeader = (label: string, key: SortKey, className: string) => (
@@ -220,7 +167,7 @@ export function Toolbox() {
       sortKey={key}
       current={sortKey}
       dir={sortDir}
-      onSort={handleSort}
+      onSort={sort.toggleSort}
       className={className}
     />
   );
@@ -239,13 +186,7 @@ export function Toolbox() {
       scroller={scroller}
       icon={Film}
       layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-      sort={{
-        options: SORT_OPTIONS,
-        key: sortKey,
-        onKey: setSortKey,
-        dir: sortDir,
-        onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
-      }}
+      sort={sort.control}
       search={search}
       onSearch={setSearch}
       registry={videoFields}
@@ -277,9 +218,6 @@ export function Toolbox() {
       )}
     </ShellBody>
   );
-
-  const isRunning = jobStatus === "running" || jobStatus === "pending";
-  const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
     <div ref={pageRef} className="p-4 md:p-8 space-y-6">
@@ -316,22 +254,13 @@ export function Toolbox() {
         </div>
       </div>
 
-      {(isRunning || isDone) && jobId != null && (
-        <CompressProgress
-          isRunning={isRunning}
-          isDone={isDone}
-          jobStatus={jobStatus}
-          jobProgress={jobProgress}
-          jobCurrentFile={jobCurrentFile}
-          jobError={jobError}
-          startError={startError}
-          onCancel={handleCancel}
-          labels={FIX_LABELS}
-          jobId={jobId}
-          canRetry={canRetryCpu(job)}
-          onRetried={startJobPoll}
-        />
-      )}
+      <BulkJobProgress
+        job={bulk}
+        labels={FIX_LABELS}
+        jobId={bulk.jobId}
+        canRetry={canRetryCpu(bulk.job)}
+        onRetried={bulk.start}
+      />
 
       {body}
 
@@ -339,23 +268,17 @@ export function Toolbox() {
         count={selected.size}
         bytes={sumSizeOf(filteredFiles ?? [], selected)}
         onClear={selectNone}
+        onSelectAll={() => selectAllIds(orderedIds)}
+        selectAllDisabled={selected.size === orderedIds.length}
       >
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={selected.size === orderedIds.length}
-          onClick={() => selectAllIds(orderedIds)}
-        >
-          Select all
-        </Button>
         <TapHint content={hasFix ? undefined : "Pick at least one fix"}>
           <Button
             size="sm"
             onClick={handleStart}
-            disabled={!hasFix || isRunning || starting}
+            disabled={!hasFix || bulk.isRunning || bulk.starting}
             title={!hasFix ? "Pick at least one fix" : undefined}
           >
-            {starting ? (
+            {bulk.starting ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
             ) : (
               <Wrench className="h-4 w-4 mr-2" />

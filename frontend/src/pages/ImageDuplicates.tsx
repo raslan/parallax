@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Loader2, Trash2, ShieldCheck } from "lucide-react";
+import { Check, Copy, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
@@ -13,6 +13,7 @@ import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { WorkingState } from "@/components/WorkingState";
 import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ShellBody } from "@/components/browse/ShellBody";
+import { DuplicateSummaryBar, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useClusterImages } from "@/hooks/useClusterImages";
@@ -24,9 +25,14 @@ import { useScrollParent } from "@/hooks/useScrollParent";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
 import { api, imageApi, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
-import { anyImageCriteriaEnabled, imageDefaultCriteria } from "@/lib/clusterImages";
+import { imageDefaultCriteria } from "@/lib/clusterImages";
 import type { ImageGroup } from "@/lib/clusterImages";
-import { LIVE_QUIET_MS, ignoreLiveStream, loadCriteria } from "@/lib/duplicateCriteria";
+import {
+  LIVE_QUIET_MS,
+  ignoreLiveStream,
+  loadCriteria,
+  suggestsDeletions,
+} from "@/lib/duplicateCriteria";
 import { formatSize, sumSizeOf } from "@/lib/format";
 import { imageFields } from "@/lib/imageFields";
 import { scopeOptions } from "@/lib/libraryScope";
@@ -179,9 +185,8 @@ export function ImageDuplicates() {
   const files = useMemo(() => (matching ?? []).filter((f) => f.status === "scanned"), [matching]);
   const { groups, isComputing: clustering } = useClusterImages(files, criteria);
 
-  // With no criterion the one group is everything, so nothing is picked for the user.
   const { seed, visible } = useMemo(
-    () => seedFromGroups(anyImageCriteriaEnabled(criteria) ? groups : []),
+    () => seedFromGroups(groups, suggestsDeletions(criteria)),
     [groups, criteria],
   );
   const {
@@ -288,54 +293,23 @@ export function ImageDuplicates() {
         )}
 
         {resultsStale && groups.length > 0 && (
-          <div className="flex items-center justify-between gap-x-3 gap-y-2 max-sm:flex-wrap rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
-            <span className="text-amber-400">Results may be incomplete — files changed.</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void handleExtract()}
-              disabled={extracting}
-              className="ml-auto shrink-0 pointer-coarse:h-11"
-            >
-              Extract
-            </Button>
-          </div>
+          <StaleResultsBanner
+            message="Results may be incomplete — files changed."
+            action="Extract"
+            onAction={() => void handleExtract()}
+            disabled={extracting}
+          />
         )}
 
         {groups.length > 0 && (
-          <div className="flex items-center justify-between gap-3 max-sm:flex-wrap rounded-lg border border-border bg-card px-4 py-3">
-            <p className="text-sm max-sm:w-full">
-              <span className="font-semibold tabular-nums font-mono">{groups.length}</span>{" "}
-              duplicate group{groups.length !== 1 ? "s" : ""} found
-              {clustering && (
-                <span className="text-muted-foreground ml-2 inline-flex items-center gap-1">
-                  <Loader2 className="h-3 w-3 animate-spin" /> recomputing…
-                </span>
-              )}
-              {deleteIds.size > 0 && (
-                <span className="text-muted-foreground ml-2">
-                  ·{" "}
-                  <span className="font-mono font-semibold text-foreground">{deleteIds.size}</span>{" "}
-                  selected for deletion
-                  {recoverable > 0 && <span> · {formatSize(recoverable)} recoverable</span>}
-                </span>
-              )}
-            </p>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => void handleDelete()}
-              disabled={deleting || deleteIds.size === 0}
-              className="ml-auto shrink-0 pointer-coarse:h-11"
-            >
-              {deleting ? (
-                <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-              ) : (
-                <Trash2 className="h-3.5 w-3.5 mr-2" />
-              )}
-              {deleting ? "Deleting…" : `Delete ${deleteIds.size} Selected`}
-            </Button>
-          </div>
+          <DuplicateSummaryBar
+            groups={groups.length}
+            clustering={clustering}
+            selected={deleteIds.size}
+            recoverable={recoverable}
+            deleting={deleting}
+            onDelete={() => void handleDelete()}
+          />
         )}
 
         {!view || !matching ? (

@@ -1,8 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 import type { LucideIcon } from "lucide-react";
-import { Library } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -41,26 +38,5 @@ export function EmptyState({
         {action && <div className="mt-4">{action}</div>}
       </CardContent>
     </Card>
-  );
-}
-
-const LIBRARY_ROUTE = {
-  video: "/libraries",
-  image: "/image-libraries",
-  audio: "/audio-libraries",
-} as const;
-
-export function NoLibrariesState({ kind }: { kind: keyof typeof LIBRARY_ROUTE }) {
-  return (
-    <EmptyState
-      icon={Library}
-      title={`No ${kind} libraries yet`}
-      description={`Add a ${kind} library to get started.`}
-      action={
-        <Button asChild size="sm">
-          <Link to={LIBRARY_ROUTE[kind]}>Add a library</Link>
-        </Button>
-      }
-    />
   );
 }

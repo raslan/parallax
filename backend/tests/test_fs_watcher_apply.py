@@ -619,6 +619,20 @@ def test_image_new_and_missing_files_are_reconciled(image_env, tmp_path):
     assert list(_images(image_env, lib_id)) == [keep]
 
 
+def test_image_date_modified_is_stored_on_insert_and_change(image_env, tmp_path):
+    root = tmp_path / "pics"
+    path = _png(root / "a.png")
+    os.utime(path, (1_000_000, 1_000_000))
+    lib_id = _image_library(image_env, root)
+    fs_watcher._apply_image_changes(lib_id, frozenset())
+    assert _images(image_env, lib_id)[path].file_mtime == 1_000_000
+
+    os.utime(path, (2_000_000, 2_000_000))
+    fs_watcher._apply_image_changes(lib_id, frozenset({path}))
+
+    assert _images(image_env, lib_id)[path].file_mtime == 2_000_000
+
+
 def _pair_by_stem(monkeypatch):
     """Pairs a photo with a same-stem .mov and records how many times pairing ran."""
     from app.services import live_photo

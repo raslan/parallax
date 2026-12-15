@@ -1,6 +1,6 @@
 import { splitByKey, splitByPairwise, splitByTolerance } from "./clusterDuplicates";
 import { defaultCriteria } from "./duplicateCriteria";
-import { bigramSimilarity } from "./fileFieldFactories";
+import { nameSimilarity } from "./fileFieldFactories";
 import { keeperFirst, pickImageKeep } from "./pickKeep";
 import type { DuplicateCriteria } from "@/types/duplicate";
 import type { ImageFile } from "@/types/image";
@@ -26,7 +26,7 @@ export function imageDefaultCriteria(): DuplicateCriteria {
   return { ...defaultCriteria(), use_size: false, use_duration: false };
 }
 
-export function anyImageCriteriaEnabled(c: DuplicateCriteria): boolean {
+function anyImageCriteriaEnabled(c: DuplicateCriteria): boolean {
   return (
     c.use_size ||
     c.use_resolution ||
@@ -108,7 +108,7 @@ export function clusterImages(files: ImageFile[], c: DuplicateCriteria): ImageGr
   if (c.use_filename) {
     groups = splitByPairwise(
       groups,
-      (a, b) => (bigramSimilarity(a.filename, b.filename) >= c.filename_threshold ? 0 : 1),
+      (a, b) => (nameSimilarity(a.filename, b.filename) >= c.filename_threshold ? 0 : 1),
       0,
     );
   }

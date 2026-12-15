@@ -32,3 +32,17 @@ export function useSort<K extends string>(
 
   return { sortKey, setSortKey, sortDir, setSortDir, toggleSort };
 }
+
+/** `useSort` for a shell page, with `control` ready for `ShellBody`'s `sort`. */
+export function useShellSort<K extends string>(options: { value: K; label: string }[], initial: K) {
+  const sort = useSort(initial);
+  const { sortKey, setSortKey, sortDir, setSortDir } = sort;
+  const control = {
+    options,
+    key: sortKey,
+    onKey: setSortKey,
+    dir: sortDir,
+    onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
+  };
+  return { ...sort, control };
+}

@@ -36,9 +36,14 @@ export function SelectionBar({
   bytes,
   summary,
   onClear,
+  onSelectAll,
+  selectAllDisabled,
   crowded = false,
   children,
 }: {
+  /** Puts Select all ahead of the page's actions. */
+  onSelectAll?: () => void;
+  selectAllDisabled?: boolean;
   /**
    * Too many actions for one line on a narrow desktop layout (a tablet): there they take a row
    * of their own under the count and Clear, instead of wrapping one or two off the end.
@@ -68,6 +73,16 @@ export function SelectionBar({
   }, [height]);
 
   if (count === 0) return null;
+  const actions = (
+    <>
+      {onSelectAll && (
+        <Button variant="outline" size="sm" disabled={selectAllDisabled} onClick={onSelectAll}>
+          Select all
+        </Button>
+      )}
+      {children}
+    </>
+  );
   const status = (
     <span
       className={cn(
@@ -121,13 +136,13 @@ export function SelectionBar({
           {status}
           {summary}
           {clear}
-          <div className="flex basis-full gap-x-3 *:grow">{children}</div>
+          <div className="flex basis-full gap-x-3 *:grow">{actions}</div>
         </>
       ) : isDesktop ? (
         <>
           {status}
           {summary}
-          {children}
+          {actions}
           {clear}
         </>
       ) : (
@@ -142,7 +157,7 @@ export function SelectionBar({
               </div>
             )}
             <div className="ml-auto flex flex-wrap justify-end gap-x-3 gap-y-2 *:grow max-sm:grow">
-              {children}
+              {actions}
             </div>
           </div>
         </>

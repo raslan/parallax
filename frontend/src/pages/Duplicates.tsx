@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Loader2, ShieldCheck, Trash2, Play } from "lucide-react";
+import { Check, Copy, Loader2, ShieldCheck, Play } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
 import { buildRowActions } from "@/lib/rowActions";
@@ -14,12 +14,13 @@ import type { HeavyField } from "@/types/catalogue";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api/client";
+import { DuplicateSummaryBar, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
 import { Button } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/Skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { api, qk } from "@/lib/api";
-import { anyCriteriaEnabled, type DuplicateGroup } from "@/lib/clusterDuplicates";
+import type { DuplicateGroup } from "@/lib/clusterDuplicates";
 import {
   CRITERIA_KEY,
   LIVE_QUIET_MS,
@@ -28,6 +29,7 @@ import {
   ignoreLiveStream,
   loadCriteria,
   measuredAudioDials,
+  suggestsDeletions,
 } from "@/lib/duplicateCriteria";
 import type { DuplicateCriteria } from "@/types/duplicate";
 import type { VideoFile } from "@/types/file";
@@ -315,7 +317,7 @@ export function Duplicates() {
   // auto-selecting the whole library for deletion there would be dangerous, so
   // nothing is seeded or visible in that case and the selection stays empty.
   const { seed, visible } = useMemo(
-    () => seedFromGroups(anyCriteriaEnabled(criteria) ? groups : []),
+    () => seedFromGroups(groups, suggestsDeletions(criteria)),
     [groups, criteria],
   );
   const {
@@ -428,65 +430,27 @@ export function Duplicates() {
         )}
 
         {showStaleBanner && groups.length > 0 && (
-          <div className="flex items-center justify-between gap-x-3 gap-y-2 max-sm:flex-wrap rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
-            <span className="text-amber-400">
-              {resultsStale || criteriaOutgrewExtraction
+          <StaleResultsBanner
+            message={
+              resultsStale || criteriaOutgrewExtraction
                 ? `Results may be incomplete — ${resultsStale ? "files changed" : "criteria now reach further than the last extract"}.`
-                : "Shared audio was measured with different Sounds alike / Shared for at least settings than the ones set now."}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleExtract}
-              disabled={extracting}
-              className="ml-auto shrink-0 pointer-coarse:h-11"
-            >
-              Extract
-            </Button>
-          </div>
+                : "Shared audio was measured with different Sounds alike / Shared for at least settings than the ones set now."
+            }
+            action="Extract"
+            onAction={handleExtract}
+            disabled={extracting}
+          />
         )}
 
         {groups.length > 0 && (
-          // On a phone the counts take the card's width and the button sits under them, at its own
-          // size on the right.
-          <div className="flex items-center justify-between gap-3 max-sm:flex-wrap rounded-lg border border-border bg-card px-4 py-3">
-            <p className="text-sm max-sm:w-full">
-              <span className="font-semibold tabular-nums font-mono">{groups.length}</span>{" "}
-              duplicate group{groups.length !== 1 ? "s" : ""} found
-              {clustering && (
-                <span className="text-muted-foreground ml-2 inline-flex items-center gap-1">
-                  <Loader2 className="h-3 w-3 animate-spin" /> recomputing…
-                </span>
-              )}
-              {deleteIds.size > 0 && (
-                <span className="text-muted-foreground ml-2">
-                  ·{" "}
-                  <span className="font-mono font-semibold text-foreground">{deleteIds.size}</span>{" "}
-                  selected for deletion
-                  {recoverable > 0 && <span> · {formatSize(recoverable)} recoverable</span>}
-                </span>
-              )}
-            </p>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleDelete}
-              disabled={deleting || deleteIds.size === 0}
-              className="ml-auto shrink-0 pointer-coarse:h-11"
-            >
-              {deleting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                  Deleting…
-                </>
-              ) : (
-                <>
-                  <Trash2 className="h-3.5 w-3.5 mr-2" />
-                  Delete {deleteIds.size > 0 ? deleteIds.size : ""} Selected
-                </>
-              )}
-            </Button>
-          </div>
+          <DuplicateSummaryBar
+            groups={groups.length}
+            clustering={clustering}
+            selected={deleteIds.size}
+            recoverable={recoverable}
+            deleting={deleting}
+            onDelete={handleDelete}
+          />
         )}
 
         {filesLoading && <ListSkeleton rows={6} />}

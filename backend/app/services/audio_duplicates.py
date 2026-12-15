@@ -6,6 +6,7 @@ from app.models.job import Job, JobStatus
 from app.models.settings import get_setting
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
 from app.services.duplicates import scope_extraction_groups
+from app.services.scope import Scope, in_scope
 from app.services.shared_audio import (
     compute_shared_audio,
     describe_plan,
@@ -30,13 +31,15 @@ def _funnel_criteria(criteria: dict) -> dict:
         "use_bitrate": False,
         "bitrate_tolerance_pct": 10.0,
         "use_filename": False,
-        "filename_threshold": 0.4,
+        "filename_threshold": 0.6,
     }
 
 
-def find_audio_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
-    """Extraction only: measure shared audio for the files that survive the free criteria
-    (size / duration / content date), inside the groups those criteria form."""
+def find_audio_duplicates(
+    library_id: int, job_id: int, criteria: dict, scope: Scope | None = None
+) -> None:
+    """Extraction only: measure shared audio for the files in `scope` that survive the free
+    criteria (size / duration / content date), inside the groups those criteria form."""
     db = SessionLocal()
     job = db.get(Job, job_id)
     if job is None:
@@ -56,19 +59,16 @@ def find_audio_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
     try:
         # Plain column values, not ORM rows: the commits below would expire ORM rows, and a
         # file deleted while a long run is going would make touching its row raise.
-        rows = (
-            db.query(
-                AudioFile.id,
-                AudioFile.path,
-                AudioFile.size,
-                AudioFile.duration,
-                AudioFile.file_date,
-                AudioFile.file_mtime,
-                AudioFile.filename,
-            )
-            .filter(AudioFile.library_id == library_id)
-            .all()
-        )
+        query = db.query(
+            AudioFile.id,
+            AudioFile.path,
+            AudioFile.size,
+            AudioFile.duration,
+            AudioFile.file_date,
+            AudioFile.file_mtime,
+            AudioFile.filename,
+        ).filter(AudioFile.library_id == library_id)
+        rows = [r for r in query if in_scope(r.path, scope)]
         job.total_files = len(rows)
         db.commit()
 

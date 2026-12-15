@@ -4,7 +4,7 @@ import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
 import type { ResolutionPreset } from "@/types/compress";
 import type { ImageCompressFormat } from "@/types/imageCompress";
 import { FORMAT_LABEL, type CompressTotals } from "@/lib/imageCompress";
-import { KeepOriginalsToggle } from "@/components/LibraryBar";
+import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
 import { RadioToggle } from "@/components/RadioToggle";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
 import { Slider } from "@/components/ui/slider";

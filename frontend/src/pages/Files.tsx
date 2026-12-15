@@ -1,30 +1,29 @@
-import { useMemo, useState } from "react";
-import { Film, Loader2, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Film } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
 import { SectionHeader } from "@/components/SectionHeader";
-import { SelectionBar } from "@/components/SelectionBar";
+import { DeleteSelectionBar } from "@/components/files/DeleteSelectionBar";
 import { GridSkeleton } from "@/components/Skeletons";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
 import { ShellBody } from "@/components/browse/ShellBody";
-import { Button } from "@/components/ui/button";
 import { useDeleteVideoFiles } from "@/hooks/useDeleteVideoFiles";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { useScrollParent } from "@/hooks/useScrollParent";
-import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
+import { useListSelection } from "@/hooks/useSelection";
+import { useShellSort } from "@/hooks/useSort";
 import { useVideoFiles } from "@/hooks/useVideoFiles";
 import { api } from "@/lib/api";
 import { sumSizeOf } from "@/lib/format";
 import { videoFields } from "@/lib/videoFields";
-import { VIDEO_SORT_OPTIONS, type VideoSortKey } from "@/lib/videoRows";
+import { VIDEO_SORT_OPTIONS } from "@/lib/videoRows";
 import type { VideoFile } from "@/types/file";
 
 export function Files() {
-  const [sortBy, setSortBy] = useState<VideoSortKey>("filename");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const sort = useShellSort(VIDEO_SORT_OPTIONS, "filename");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(180);
   const [search, setSearch] = useState("");
@@ -34,8 +33,8 @@ export function Files() {
   const { shell, view, items, videoLibraryId } = useVideoFiles(
     "video-files",
     search,
-    sortBy,
-    sortDir,
+    sort.sortKey,
+    sort.sortDir,
     builder.evaluate,
   );
 
@@ -44,16 +43,12 @@ export function Files() {
 
   const {
     selected: picked,
-    setSelected,
     toggle,
     selectAll,
     selectNone,
-    setOrder,
+    orderedIds,
     marqueeProps,
-  } = useSelection();
-  const orderedIds = useMemo(() => items.map((f) => f.id), [items]);
-  useSelectionOrder(setOrder, orderedIds);
-  useDropHiddenPicks(setSelected, orderedIds);
+  } = useListSelection(items);
 
   const { deleting, deleteFiles } = useDeleteVideoFiles(items);
   const body = (
@@ -62,13 +57,7 @@ export function Files() {
       scroller={scroller}
       icon={Film}
       layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-      sort={{
-        options: VIDEO_SORT_OPTIONS,
-        key: sortBy,
-        onKey: setSortBy,
-        dir: sortDir,
-        onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
-      }}
+      sort={sort.control}
       search={search}
       onSearch={setSearch}
       registry={videoFields}
@@ -115,34 +104,15 @@ export function Files() {
 
       {body}
 
-      <SelectionBar count={picked.size} bytes={sumSizeOf(items, picked)} onClear={selectNone}>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={deleting || picked.size === items.length}
-          onClick={() => selectAll(orderedIds)}
-        >
-          Select all
-        </Button>
-        <Button
-          variant="destructive"
-          size="sm"
-          disabled={deleting}
-          onClick={() => void deleteFiles(picked)}
-        >
-          {deleting ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-              Deleting…
-            </>
-          ) : (
-            <>
-              <Trash2 className="h-3.5 w-3.5 mr-2" />
-              Delete
-            </>
-          )}
-        </Button>
-      </SelectionBar>
+      <DeleteSelectionBar
+        count={picked.size}
+        total={items.length}
+        bytes={sumSizeOf(items, picked)}
+        deleting={deleting}
+        onSelectAll={() => selectAll(orderedIds)}
+        onDelete={() => void deleteFiles(picked)}
+        onClear={selectNone}
+      />
 
       {playing && (
         <VideoPlayerModal

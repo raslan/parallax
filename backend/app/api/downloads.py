@@ -79,12 +79,6 @@ def _serialize(d: Download) -> dict:
     }
 
 
-@router.get("")
-def list_downloads(db: Session = Depends(get_db)):
-    downloads = db.query(Download).order_by(Download.created_at.desc()).limit(200).all()
-    return [_serialize(d) for d in downloads]
-
-
 @router.post("")
 async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db)):
     output_dir = req.output_dir

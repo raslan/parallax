@@ -1,29 +1,29 @@
 import { useMemo, useState } from "react";
-import { Images as ImagesIcon, Loader2, Trash2 } from "lucide-react";
+import { Images as ImagesIcon } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { PageTitle } from "@/components/PageTitle";
 import { SectionHeader } from "@/components/SectionHeader";
-import { SelectionBar } from "@/components/SelectionBar";
+import { DeleteSelectionBar } from "@/components/files/DeleteSelectionBar";
 import { GridSkeleton } from "@/components/Skeletons";
 import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ShellBody } from "@/components/browse/ShellBody";
 import { ImageFileBrowser } from "@/components/images/ImageFileBrowser";
-import { Button } from "@/components/ui/button";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useImageBrowse } from "@/hooks/useImageBrowse";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useDeleteImageFiles } from "@/hooks/useDeleteImageFiles";
 import { useScrollParent } from "@/hooks/useScrollParent";
-import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
+import { useListSelection } from "@/hooks/useSelection";
+import { useShellSort } from "@/hooks/useSort";
 import { sumSizeOf } from "@/lib/format";
 import { imageFields } from "@/lib/imageFields";
-import { IMAGE_SORT_OPTIONS, sortImageFiles, type ImageSortKey } from "@/lib/imageRows";
+import { IMAGE_SORT_OPTIONS, sortImageFiles } from "@/lib/imageRows";
 import type { ImageFile } from "@/types/image";
 
 export function Images() {
-  const [sortBy, setSortBy] = useState<ImageSortKey>("filename");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const sort = useShellSort(IMAGE_SORT_OPTIONS, "filename");
+  const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(180);
   const [search, setSearch] = useState("");
@@ -35,22 +35,18 @@ export function Images() {
   );
   useLiveCatalogue("image", libraryId);
   const items = useMemo(
-    () => sortImageFiles(matching ?? [], sortBy, sortDir),
-    [matching, sortBy, sortDir],
+    () => sortImageFiles(matching ?? [], sortKey, sortDir),
+    [matching, sortKey, sortDir],
   );
 
   const {
     selected: picked,
-    setSelected,
     toggle,
     selectAll,
     selectNone,
-    setOrder,
+    orderedIds,
     marqueeProps,
-  } = useSelection();
-  const orderedIds = useMemo(() => items.map((f) => f.id), [items]);
-  useSelectionOrder(setOrder, orderedIds);
-  useDropHiddenPicks(setSelected, orderedIds);
+  } = useListSelection(items);
 
   const { deleting, deleteFiles } = useDeleteImageFiles(items);
 
@@ -60,13 +56,7 @@ export function Images() {
       scroller={scroller}
       icon={ImagesIcon}
       layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-      sort={{
-        options: IMAGE_SORT_OPTIONS,
-        key: sortBy,
-        onKey: setSortBy,
-        dir: sortDir,
-        onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
-      }}
+      sort={sort.control}
       search={search}
       onSearch={setSearch}
       registry={imageFields}
@@ -115,34 +105,15 @@ export function Images() {
 
       {body}
 
-      <SelectionBar count={picked.size} bytes={sumSizeOf(items, picked)} onClear={selectNone}>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={deleting || picked.size === items.length}
-          onClick={() => selectAll(orderedIds)}
-        >
-          Select all
-        </Button>
-        <Button
-          variant="destructive"
-          size="sm"
-          disabled={deleting}
-          onClick={() => void deleteFiles(picked)}
-        >
-          {deleting ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-              Deleting…
-            </>
-          ) : (
-            <>
-              <Trash2 className="h-3.5 w-3.5 mr-2" />
-              Delete
-            </>
-          )}
-        </Button>
-      </SelectionBar>
+      <DeleteSelectionBar
+        count={picked.size}
+        total={items.length}
+        bytes={sumSizeOf(items, picked)}
+        deleting={deleting}
+        onSelectAll={() => selectAll(orderedIds)}
+        onDelete={() => void deleteFiles(picked)}
+        onClear={selectNone}
+      />
 
       {viewing && <ImageViewerModal img={viewing} onClose={() => setViewing(null)} />}
     </div>
