@@ -2,7 +2,6 @@ import { useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, imageApi, audioLibrariesApi, qk } from "@/lib/api";
 import {
-  Library,
   Film,
   Copy,
   Minimize2,
@@ -31,7 +30,6 @@ export const SECTIONS: Section[] = [
     label: "Videos",
     icon: Film,
     items: [
-      { to: "/libraries", icon: Library, label: "Libraries" },
       { to: "/files", icon: Film, label: "Files" },
       { to: "/duplicates", icon: Copy, label: "Duplicates" },
       { to: "/compress", icon: Minimize2, label: "Compress" },
@@ -45,7 +43,6 @@ export const SECTIONS: Section[] = [
     label: "Images",
     icon: Images,
     items: [
-      { to: "/image-libraries", icon: Library, label: "Libraries" },
       { to: "/images", icon: Images, label: "Images" },
       { to: "/image-duplicates", icon: Copy, label: "Duplicates" },
       { to: "/image-compress", icon: Minimize2, label: "Compress" },
@@ -58,7 +55,6 @@ export const SECTIONS: Section[] = [
     label: "Audio",
     icon: AudioLines,
     items: [
-      { to: "/audio-libraries", icon: Library, label: "Libraries" },
       { to: "/audio-files", icon: Film, label: "Files" },
       { to: "/audio-duplicates", icon: Copy, label: "Duplicates" },
       { to: "/audio-compress", icon: Minimize2, label: "Compress" },
@@ -80,7 +76,7 @@ export const SECTIONS: Section[] = [
   },
 ];
 
-/** Longest-prefix match so `/image-libraries` beats `/images` etc. */
+/** Longest-prefix match so `/image-compress` beats `/images` and `/audio-files` beats `/audio` etc. */
 export function routeToTab(pathname: string): SectionId | null {
   let best: { id: SectionId; len: number } | null = null;
   for (const section of SECTIONS) {
@@ -117,9 +113,9 @@ export function routeLabel(pathname: string): string | null {
 }
 
 /**
- * The video/image pages other than Libraries are useless without a library of
- * that type, so hide them until one exists. The first item of each media
- * section is its Libraries entry.
+ * Every media page but the first is useless without a library of that type, so hide them
+ * until one exists. The first item of each media section is its Files page, which says how to
+ * add a folder when there is none.
  *
  * @public
  */

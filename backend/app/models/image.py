@@ -30,7 +30,6 @@ class ImageFile(Base):
     orientation: Mapped[int | None] = mapped_column(Integer, nullable=True)
     live_clip: Mapped[str | None] = mapped_column(Text, nullable=True)
     phash: Mapped[int] = mapped_column(Integer, nullable=True)
-    clip_embedding: Mapped[str] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(32), default=ImageStatus.PENDING)
     scan_error: Mapped[str] = mapped_column(Text, nullable=True)
     scanned_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)

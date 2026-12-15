@@ -1,0 +1,114 @@
+import { BarChart3, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { RelativeTime } from "@/components/RelativeTime";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { MEDIA_KINDS } from "@/lib/libraryKinds";
+import type { CatalogueKind } from "@/types/catalogue";
+
+export interface KindSummary {
+  kind: CatalogueKind;
+  count: number;
+  scannedAt: string | null;
+}
+
+/** One added folder: what it holds per type, and Scan, Edit, what is computed, Remove. */
+export function FolderCard({
+  name,
+  path,
+  summaries,
+  scanning,
+  onScan,
+  onEdit,
+  onCoverage,
+  onRemove,
+}: {
+  name: string;
+  path: string;
+  summaries: KindSummary[];
+  scanning: boolean;
+  onScan: () => void;
+  onEdit: () => void;
+  onCoverage: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <Card>
+      <CardContent className="space-y-3 py-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate font-medium">{name}</p>
+            <p className="truncate font-mono text-xs text-muted-foreground" title={path}>
+              {path}
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-1 pointer-coarse:*:size-11">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              title="Scan for new and removed files"
+              aria-label={`Scan ${name}`}
+              disabled={scanning}
+              onClick={onScan}
+            >
+              <RefreshCw className={`h-4 w-4 ${scanning ? "animate-spin" : ""}`} />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              title="What is computed"
+              aria-label={`What is computed in ${name}`}
+              onClick={onCoverage}
+            >
+              <BarChart3 className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              title="Edit"
+              aria-label={`Edit ${name}`}
+              onClick={onEdit}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 text-destructive hover:text-destructive"
+              title="Remove"
+              aria-label={`Remove ${name}`}
+              onClick={onRemove}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+        <ul className="space-y-0.5 text-xs text-muted-foreground">
+          {summaries.map((s) => (
+            <li key={s.kind}>
+              <span className="font-medium text-foreground">
+                {MEDIA_KINDS.find((k) => k.kind === s.kind)?.label}
+              </span>{" "}
+              <span className="font-mono">{s.count.toLocaleString()}</span>{" "}
+              {s.count === 1 ? "file" : "files"}
+              {" · "}
+              {s.scannedAt ? (
+                <>
+                  scanned <RelativeTime iso={s.scannedAt} />
+                </>
+              ) : (
+                "not scanned yet"
+              )}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}

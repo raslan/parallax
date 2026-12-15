@@ -325,7 +325,7 @@ export function Jobs() {
         <EmptyState
           icon={Activity}
           title="No jobs yet"
-          description="Trigger a scan from the Libraries page."
+          description="Scan a folder from Settings, Libraries."
         />
       ) : (
         <div className="space-y-6">

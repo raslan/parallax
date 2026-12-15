@@ -22,6 +22,7 @@ describe("useVideoFiles", () => {
         name: "Movies",
         path: "/mnt/link",
         libraries: [{ kind: "video", id: 5 }],
+        removed_kinds: [],
         obs_media_start: null,
         obs_audio_start: null,
       },

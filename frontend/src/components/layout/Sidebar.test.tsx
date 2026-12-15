@@ -47,17 +47,10 @@ describe("Sidebar", () => {
     expect(screen.queryByRole("link", { name: /^Settings$/ })).toBeNull();
   });
 
-  it("collapses to just Libraries when there are no libraries of that type", () => {
+  it("collapses to just Files when there are no libraries of that type", () => {
     at("/files", { video: 0 });
-    expect(screen.getByRole("link", { name: /Libraries/ })).toBeDefined();
-    expect(screen.queryByRole("link", { name: /Files/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /Files/ })).toBeDefined();
+    expect(screen.queryByRole("link", { name: /Libraries/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Compress/ })).toBeNull();
-  });
-
-  it("always renders the presentational + on the Libraries row", () => {
-    const { container } = at("/files", { video: 0 });
-    const librariesLink = screen.getByRole("link", { name: /Libraries/ });
-    expect(librariesLink.querySelector("svg[aria-hidden]")).not.toBeNull();
-    expect(container).toBeDefined();
   });
 });

@@ -11,6 +11,7 @@ from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.original import Backup
 from app.services import image_scanner, live_photo, originals
+from app.services.library_folders import attach_folder
 
 
 @pytest.fixture
@@ -41,8 +42,9 @@ def env(lib_env, tmp_path, monkeypatch):
     with lib_env.Session() as s:
         lib = ImageLibrary(name="L", path=str(root))
         s.add(lib)
+        attach_folder(s, lib)
         s.commit()
-        lib_id = lib.id
+        lib_id, folder_id = lib.id, lib.folder_id
     monkeypatch.setattr("app.database.SessionLocal", lib_env.Session)  # the watcher's
     # The watcher adds a restored file's row; these files are not real pictures.
     monkeypatch.setattr(
@@ -87,6 +89,7 @@ def env(lib_env, tmp_path, monkeypatch):
         root=root,
         backups=root / "_originals" / "image",
         lib_id=lib_id,
+        folder_id=folder_id,
         add=add,
         live=live,
         rows=rows,
@@ -201,15 +204,12 @@ def test_restore_all_adds_every_restored_row(env):
 @pytest.mark.parametrize("delete", [False, True])
 def test_removing_the_library_keeps_or_deletes_the_originals(env, delete):
     _remove(env, env.live("IMG_1"), env.add("a.jpg"))
-    left = env.client.get(f"/api/image-libraries/{env.lib_id}/leftovers").json()
-    assert left == {
-        "has_leftovers": True,
-        "dir_name": "_originals/image",
-        "count": 3,
-        "total_bytes": 118,
-    }
+    left = env.client.get(f"/api/library-folders/{env.folder_id}/leftovers").json()
+    assert left == [
+        {"kind": "image", "dir_name": "_originals/image", "count": 3, "total_bytes": 118}
+    ]
     query = "?delete_leftovers=true" if delete else ""
-    assert env.client.delete(f"/api/image-libraries/{env.lib_id}{query}").status_code == 204
+    assert env.client.delete(f"/api/library-folders/{env.folder_id}{query}").status_code == 204
     assert (env.root / "_originals").exists() is not delete
     assert len(env.records()) == (0 if delete else 2)
 
@@ -228,7 +228,7 @@ def test_a_thumbnail_is_made_on_view_and_goes_with_a_removed_library(env, tmp_pa
     assert not thumb.exists()
     assert env.client.get(f"/api/originals/{record}/thumbnail").status_code == 200
     assert thumb.exists()
-    env.client.delete(f"/api/image-libraries/{env.lib_id}")
+    env.client.delete(f"/api/library-folders/{env.folder_id}")
     assert not thumb.exists() and env.records() == [record]
 
 

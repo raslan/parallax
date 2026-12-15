@@ -7,7 +7,7 @@ from app.models.audio_library import AudioLibrary
 from app.models.image_library import ImageLibrary
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
-from app.services.common import EXCLUDED_DIRS, is_ignored_media_name, library_overlap
+from app.services.common import EXCLUDED_DIRS, is_ignored_media_name, library_overlap, now
 from app.services.sandbox_common import kind_of
 
 Kind = Literal["video", "image", "audio"]
@@ -17,6 +17,7 @@ _MODELS: dict[str, type[Library] | type[ImageLibrary] | type[AudioLibrary]] = {
     "image": ImageLibrary,
     "audio": AudioLibrary,
 }
+KINDS: tuple[Kind, ...] = ("video", "image", "audio")
 _KIND_LABEL = {"video": "Video", "image": "Image", "audio": "Audio"}
 
 
@@ -52,10 +53,17 @@ def attach_folder(db: Session, lib: Library | ImageLibrary | AudioLibrary) -> No
 
 
 def backfill_library_folders(db: Session) -> None:
-    """Give every library without a folder row one, grouping libraries that share a path."""
+    """Give every library without a folder row one, grouping libraries that share a path.
+
+    A folder left with no library is a removed one, waiting for Restore.
+    """
     for model in _MODELS.values():
         for lib in db.query(model).filter(model.folder_id.is_(None)).order_by(model.id):
             attach_folder(db, lib)
+    for folder in db.query(LibraryFolder).filter(LibraryFolder.removed_at.is_(None)):
+        if not folder_libraries(db, folder):
+            folder.removed_at = now()
+            folder.removed_kinds = ""
     db.commit()
 
 
@@ -103,6 +111,8 @@ def add_folder(
             )
     name = name or os.path.basename(path.rstrip(os.sep)) or path
     folder = _find_or_create(db, path, name)
+    folder.removed_at = None
+    folder.removed_kinds = None
     created: list[tuple[Kind, int, str]] = []
     for kind in kinds:
         lib = _MODELS[kind](name=name, path=path, folder_id=folder.id)
@@ -130,3 +140,33 @@ def update_folder(db: Session, folder: LibraryFolder, fields: dict) -> LibraryFo
         setattr(folder, field, value)
     db.commit()
     return folder
+
+
+def active_folders(db: Session) -> list[LibraryFolder]:
+    return (
+        db.query(LibraryFolder)
+        .filter(LibraryFolder.removed_at.is_(None))
+        .order_by(LibraryFolder.created_at, LibraryFolder.id)
+        .all()
+    )
+
+
+def removed_folders(db: Session) -> list[LibraryFolder]:
+    return (
+        db.query(LibraryFolder)
+        .filter(LibraryFolder.removed_at.is_not(None))
+        .order_by(LibraryFolder.removed_at.desc(), LibraryFolder.id)
+        .all()
+    )
+
+
+def mark_removed(db: Session, folder: LibraryFolder, kinds: list[str]) -> None:
+    """Keep a folder whose libraries were just deleted, for Restore or adding it again."""
+    folder.removed_at = now()
+    folder.removed_kinds = ",".join(kinds)
+    db.commit()
+
+
+def forget_folder(db: Session, folder: LibraryFolder) -> None:
+    db.delete(folder)
+    db.commit()

@@ -23,19 +23,18 @@ export const qk = {
   statsBreakdown: (by: string, days: number) => ["stats", "breakdown", by, days] as const,
 
   libraryFolders: () => ["library-folders"] as const,
+  removedLibraryFolders: () => ["library-folders", "removed"] as const,
+  libraryFolderLeftovers: (id: number) => ["library-folders", id, "leftovers"] as const,
   libraryFolderPreview: (path: string) => ["library-folders", "preview", path] as const,
   catalogue: (folderId: number, kind: CatalogueKind) => ["catalogue", folderId, kind] as const,
   catalogueHeavy: (folderId: number, kind: CatalogueKind, fields: string[], scope = "") =>
     ["catalogue", "heavy", folderId, kind, fields.join(","), scope] as const,
 
   libraries: () => ["libraries"] as const,
-  libraryLeftovers: (id: number) => ["libraries", id, "leftovers"] as const,
 
   imageLibraries: () => ["image-libraries"] as const,
-  imageLibraryLeftovers: (id: number) => ["image-libraries", id, "leftovers"] as const,
 
   audioLibraries: () => ["audio-libraries"] as const,
-  audioLibraryLeftovers: (id: number) => ["audio-libraries", id, "leftovers"] as const,
   // Under "audio-files", which live updates invalidate.
   audioAboveTarget: (libraryId: number, codec: string, kbps: number) =>
     ["audio-files", libraryId, "above-target", codec, kbps] as const,

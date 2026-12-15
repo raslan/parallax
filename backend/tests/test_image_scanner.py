@@ -39,7 +39,6 @@ def test_image_model(db):
     db.refresh(img)
     assert img.id is not None
     assert img.phash is None
-    assert img.clip_embedding is None
 
 
 def test_image_detection_model(db):

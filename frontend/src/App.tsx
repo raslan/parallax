@@ -15,7 +15,6 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 }
 
 const Home = page(() => import("@/pages/Home"), "Home");
-const Libraries = page(() => import("@/pages/Libraries"), "Libraries");
 const Files = page(() => import("@/pages/Files"), "Files");
 const Jobs = page(() => import("@/pages/Jobs"), "Jobs");
 const Settings = page(() => import("@/pages/Settings"), "Settings");
@@ -29,13 +28,11 @@ const Galleries = page(() => import("@/pages/Galleries"), "Galleries");
 const Compress = page(() => import("@/pages/Compress"), "Compress");
 const Toolbox = page(() => import("@/pages/Toolbox"), "Toolbox");
 const Splice = page(() => import("@/pages/Splice"), "Splice");
-const ImageLibraries = page(() => import("@/pages/ImageLibraries"), "ImageLibraries");
 const Images = page(() => import("@/pages/Images"), "Images");
 const ImageDuplicates = page(() => import("@/pages/ImageDuplicates"), "ImageDuplicates");
 const ImageCompress = page(() => import("@/pages/ImageCompress"), "ImageCompress");
 const ImageUpscale = page(() => import("@/pages/ImageUpscale"), "ImageUpscale");
 const ImageOriginals = page(() => import("@/pages/ImageOriginals"), "ImageOriginals");
-const AudioLibraries = page(() => import("@/pages/AudioLibraries"), "AudioLibraries");
 const AudioFiles = page(() => import("@/pages/AudioFiles"), "AudioFiles");
 const AudioDuplicates = page(() => import("@/pages/AudioDuplicates"), "AudioDuplicates");
 const AudioCompress = page(() => import("@/pages/AudioCompress"), "AudioCompress");
@@ -72,7 +69,7 @@ export default function App() {
                 <Route path="/setup" element={<Navigate to="/" replace />} />
                 <Route element={<Layout />}>
                   <Route path="/" element={<Home />} />
-                  <Route path="/libraries" element={<Libraries />} />
+                  <Route path="/libraries" element={<Navigate to="/files" replace />} />
                   <Route path="/files" element={<Files />} />
                   <Route path="/originals" element={<Originals />} />
                   <Route path="/duplicates" element={<Duplicates />} />
@@ -84,13 +81,13 @@ export default function App() {
                   <Route path="/compress" element={<Compress />} />
                   <Route path="/toolbox" element={<Toolbox />} />
                   <Route path="/splice" element={<Splice />} />
-                  <Route path="/image-libraries" element={<ImageLibraries />} />
+                  <Route path="/image-libraries" element={<Navigate to="/images" replace />} />
                   <Route path="/images" element={<Images />} />
                   <Route path="/image-duplicates" element={<ImageDuplicates />} />
                   <Route path="/image-compress" element={<ImageCompress />} />
                   <Route path="/image-upscale" element={<ImageUpscale />} />
                   <Route path="/image-originals" element={<ImageOriginals />} />
-                  <Route path="/audio-libraries" element={<AudioLibraries />} />
+                  <Route path="/audio-libraries" element={<Navigate to="/audio-files" replace />} />
                   <Route path="/audio-files" element={<AudioFiles />} />
                   <Route path="/audio-duplicates" element={<AudioDuplicates />} />
                   <Route path="/audio-compress" element={<AudioCompress />} />

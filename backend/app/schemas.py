@@ -48,12 +48,6 @@ class AudioDuplicateCriteriaRequest(BaseModel):
     audio_min_stretch: float = Field(default=10.0, ge=0.0, le=3600.0)
 
 
-class LibraryCreate(BaseModel):
-    name: str = ""
-    path: str
-    split_into_sublibraries: bool = False
-
-
 class LibraryRead(BaseModel):
     id: int
     name: str
@@ -63,10 +57,6 @@ class LibraryRead(BaseModel):
     file_count: int = 0
 
     model_config = {"from_attributes": True}
-
-
-class LibraryUpdate(BaseModel):
-    name: str | None = None
 
 
 class JobRead(BaseModel):
@@ -89,11 +79,6 @@ class JobRead(BaseModel):
 
 class DeleteDuplicatesRequest(BaseModel):
     file_ids: list[int]
-
-
-class ImageLibraryCreate(BaseModel):
-    name: str = ""
-    path: str
 
 
 class ImageLibraryRead(BaseModel):
@@ -236,12 +221,6 @@ class UrlListRename(BaseModel):
     name: str
 
 
-class AudioLibraryCreate(BaseModel):
-    name: str = ""
-    path: str
-    split_into_sublibraries: bool = False
-
-
 class AudioLibraryRead(BaseModel):
     id: int
     name: str
@@ -251,11 +230,6 @@ class AudioLibraryRead(BaseModel):
     file_count: int = 0
 
     model_config = {"from_attributes": True}
-
-
-class AudioLibraryUpdate(BaseModel):
-    name: str | None = None
-    scan_automatically: bool | None = None
 
 
 class OrganizeRoot(BaseModel):

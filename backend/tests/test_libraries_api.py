@@ -8,6 +8,7 @@ from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
 from app.models.schedule import Schedule
 from app.services import common, scanner
+from app.services.library_folders import attach_folder
 
 API = "/api/libraries"
 
@@ -23,10 +24,19 @@ def _library(env, path, name="Movies"):
     s = env.Session()
     lib = Library(name=name, path=str(path))
     s.add(lib)
+    attach_folder(s, lib)
     s.commit()
     lib_id = lib.id
     s.close()
     return lib_id
+
+
+def _remove(env, lib_id, **params):
+    """Remove a video library the way the app does: through its folder."""
+    s = env.Session()
+    folder_id = s.get(Library, lib_id).folder_id
+    s.close()
+    return env.client.delete(f"/api/library-folders/{folder_id}", params=params)
 
 
 def _file(env, lib_id, path, size=10, status=FileStatus.DONE):
@@ -54,92 +64,7 @@ def _file_ids(env, lib_id):
         s.close()
 
 
-def test_create_registers_the_library_and_starts_watching_it(lib_env):
-    root = lib_env.root / "movies"
-    root.mkdir()
-
-    r = lib_env.client.post(API, json={"name": "Movies", "path": str(root)})
-
-    assert r.status_code == 201
-    (lib,) = r.json()
-    assert (lib["name"], lib["path"]) == ("Movies", str(root))
-    assert lib_env.events == [("watch", "video", lib["id"])]
-
-
-def test_create_rejects_a_missing_folder_and_a_file(lib_env):
-    f = _write(lib_env.root / "afile.txt")
-
-    for path in (str(lib_env.root / "nope"), f):
-        r = lib_env.client.post(API, json={"name": "x", "path": path})
-        assert r.status_code == 400, path
-    assert lib_env.events == []
-
-
-def test_create_rejects_the_same_folder_twice_even_spelled_differently(lib_env):
-    root = lib_env.root / "movies"
-    root.mkdir()
-    assert lib_env.client.post(API, json={"name": "a", "path": str(root)}).status_code == 201
-
-    for spelling in (str(root), str(root) + "/", str(root) + "/."):
-        r = lib_env.client.post(API, json={"name": "b", "path": spelling})
-        assert r.status_code == 400, spelling
-
-
-def test_create_rejects_a_folder_inside_or_around_an_existing_library(lib_env):
-    outer = lib_env.root / "media"
-    inner = outer / "movies"
-    inner.mkdir(parents=True)
-    other = lib_env.root / "media2"
-    other.mkdir()
-    assert lib_env.client.post(API, json={"name": "outer", "path": str(outer)}).status_code == 201
-
-    inside = lib_env.client.post(API, json={"name": "inner", "path": str(inner)})
-    sibling = lib_env.client.post(API, json={"name": "other", "path": str(other)})
-
-    assert inside.status_code == 400 and "overlaps" in inside.json()["detail"]
-    assert sibling.status_code == 201
-
-    parent_of = lib_env.client.post(API, json={"name": "up", "path": str(lib_env.root)})
-    assert parent_of.status_code == 400
-
-
-def test_split_creates_one_library_per_visible_subfolder(lib_env):
-    for name in ("Action", "Drama", ".hidden"):
-        (lib_env.root / "all" / name).mkdir(parents=True)
-    _write(lib_env.root / "all" / "loose-file.mp4")
-
-    r = lib_env.client.post(
-        API, json={"path": str(lib_env.root / "all"), "split_into_sublibraries": True}
-    )
-
-    assert r.status_code == 201
-    assert sorted(lib["name"] for lib in r.json()) == ["Action", "Drama"]
-    assert [e[0] for e in lib_env.events] == ["watch", "watch"]
-
-
-def test_split_skips_subfolders_that_already_have_a_library(lib_env):
-    for name in ("Action", "Drama"):
-        (lib_env.root / "all" / name).mkdir(parents=True)
-    _library(lib_env, lib_env.root / "all" / "Action")
-
-    r = lib_env.client.post(
-        API, json={"path": str(lib_env.root / "all"), "split_into_sublibraries": True}
-    )
-
-    assert [lib["name"] for lib in r.json()] == ["Drama"]
-
-
-def test_split_errors(lib_env):
-    empty = lib_env.root / "empty"
-    empty.mkdir()
-    body = {"split_into_sublibraries": True}
-
-    assert lib_env.client.post(API, json={**body, "path": str(empty)}).status_code == 422
-    missing = lib_env.client.post(API, json={**body, "path": str(lib_env.root / "gone")})
-    assert missing.status_code == 400
-
-
-def test_list_get_and_update(lib_env):
+def test_list_counts_the_files_of_each_library(lib_env):
     root = lib_env.root / "m"
     root.mkdir()
     lib_id = _library(lib_env, root)
@@ -147,38 +72,6 @@ def test_list_get_and_update(lib_env):
 
     listed = lib_env.client.get(API).json()
     assert [(lib["id"], lib["file_count"]) for lib in listed] == [(lib_id, 1)]
-    assert lib_env.client.get(f"{API}/{lib_id}").json()["name"] == "Movies"
-
-    r = lib_env.client.patch(f"{API}/{lib_id}", json={"name": "Films"})
-    assert r.status_code == 200 and r.json()["name"] == "Films"
-    assert lib_env.client.get(f"{API}/999").status_code == 404
-    assert lib_env.client.patch(f"{API}/999", json={"name": "x"}).status_code == 404
-
-
-def test_leftovers_counts_backups_in_every_originals_folder(lib_env):
-    root = lib_env.root / "m"
-    _write(root / "_originals/video/a.mp4", 100)
-    _write(root / "sub/_originals/video/b.mp4", 50)
-    _write(root / "keep.mp4", 999)
-    lib_id = _library(lib_env, root)
-
-    body = lib_env.client.get(f"{API}/{lib_id}/leftovers").json()
-
-    assert body == {
-        "has_leftovers": True,
-        "dir_name": "_originals/video",
-        "count": 2,
-        "total_bytes": 150,
-    }
-
-
-def test_leftovers_when_there_are_none_and_for_an_unknown_library(lib_env):
-    root = lib_env.root / "m"
-    root.mkdir()
-    lib_id = _library(lib_env, root)
-
-    assert lib_env.client.get(f"{API}/{lib_id}/leftovers").json()["has_leftovers"] is False
-    assert lib_env.client.get(f"{API}/999/leftovers").status_code == 404
 
 
 def test_delete_removes_rows_thumbnails_markers_and_schedules_but_never_the_media(lib_env):
@@ -193,7 +86,7 @@ def test_delete_removes_rows_thumbnails_markers_and_schedules_but_never_the_medi
     s.commit()
     s.close()
 
-    r = lib_env.client.delete(f"{API}/{lib_id}")
+    r = _remove(lib_env, lib_id)
 
     assert r.status_code == 204
     s = lib_env.Session()
@@ -210,7 +103,7 @@ def test_delete_stops_the_watcher_before_anything_else(lib_env):
     root.mkdir()
     lib_id = _library(lib_env, root)
 
-    lib_env.client.delete(f"{API}/{lib_id}")
+    _remove(lib_env, lib_id)
 
     assert lib_env.events == [("unwatch", "video", lib_id)]
 
@@ -223,14 +116,14 @@ def test_delete_keeps_originals_unless_asked_and_then_removes_only_those(lib_env
     lib_id = _library(lib_env, root)
     other_id = _library(lib_env, lib_env.root / "other", name="Other")
 
-    lib_env.client.delete(f"{API}/{lib_id}")
+    _remove(lib_env, lib_id)
     assert os.path.exists(backup) and os.path.exists(nested)
 
-    lib_env.client.delete(f"{API}/{other_id}?delete_leftovers=true")
+    _remove(lib_env, other_id, delete_leftovers=True)
     assert os.path.exists(backup)
 
     again = _library(lib_env, root, name="Movies again")
-    lib_env.client.delete(f"{API}/{again}?delete_leftovers=true")
+    _remove(lib_env, again, delete_leftovers=True)
     assert not os.path.exists(root / "_originals")
     assert not os.path.exists(root / "sub" / "_originals")
     assert os.path.exists(live)
@@ -248,7 +141,7 @@ def test_delete_cancels_and_detaches_its_own_running_jobs(lib_env):
     running_id, done_id = running.id, done.id
     s.close()
 
-    lib_env.client.delete(f"{API}/{lib_id}")
+    _remove(lib_env, lib_id)
 
     try:
         assert common.should_cancel(running_id)
@@ -263,15 +156,18 @@ def test_delete_cancels_and_detaches_its_own_running_jobs(lib_env):
 
 def test_delete_leaves_another_kinds_jobs_with_the_same_library_id_alone(lib_env):
     s = lib_env.Session()
-    s.add(Library(id=7, name="V", path=str(lib_env.root / "v")))
-    s.add(ImageLibrary(id=7, name="I", path=str(lib_env.root / "i")))
+    video = Library(id=7, name="V", path=str(lib_env.root / "v"))
+    image = ImageLibrary(id=7, name="I", path=str(lib_env.root / "i"))
+    s.add_all([video, image])
+    attach_folder(s, video)
+    attach_folder(s, image)
     image_scan = Job(type=JobType.IMAGE_SCAN, status=JobStatus.RUNNING, library_id=7)
     s.add(image_scan)
     s.commit()
     image_scan_id = image_scan.id
     s.close()
 
-    lib_env.client.delete(f"{API}/7")
+    _remove(lib_env, 7)
 
     try:
         assert not common.should_cancel(image_scan_id)
@@ -280,10 +176,6 @@ def test_delete_leaves_another_kinds_jobs_with_the_same_library_id_alone(lib_env
         s.close()
     finally:
         common.clear_cancel(image_scan_id)
-
-
-def test_delete_unknown_library_404s(lib_env):
-    assert lib_env.client.delete(f"{API}/999").status_code == 404
 
 
 @pytest.fixture(params=["cleanup", "duplicates"])

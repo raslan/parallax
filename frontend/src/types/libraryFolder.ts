@@ -9,6 +9,16 @@ export interface LibraryFolder {
   path: string;
   /** The libraries this folder holds, one per ticked kind. */
   libraries: { kind: CatalogueKind; id: number }[];
+  /** On a removed folder: the types it was a library of, which Restore brings back. */
+  removed_kinds: CatalogueKind[];
   obs_media_start: string | null;
   obs_audio_start: string | null;
+}
+
+/** Originals kept on disk for one type of a folder. */
+export interface KindLeftovers {
+  kind: CatalogueKind;
+  dir_name: string;
+  count: number;
+  total_bytes: number;
 }

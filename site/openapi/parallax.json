@@ -251,215 +251,6 @@
             }
           }
         }
-      },
-      "post": {
-        "tags": ["libraries"],
-        "summary": "Create Library",
-        "operationId": "create_library_api_libraries_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LibraryCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LibraryRead"
-                  },
-                  "type": "array",
-                  "title": "Response Create Library Api Libraries Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/libraries/{library_id}": {
-      "get": {
-        "tags": ["libraries"],
-        "summary": "Get Library",
-        "operationId": "get_library_api_libraries__library_id__get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LibraryRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": ["libraries"],
-        "summary": "Update Library",
-        "operationId": "update_library_api_libraries__library_id__patch",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LibraryUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LibraryRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": ["libraries"],
-        "summary": "Delete Library",
-        "operationId": "delete_library_api_libraries__library_id__delete",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          },
-          {
-            "name": "delete_leftovers",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Delete Leftovers"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/libraries/{library_id}/leftovers": {
-      "get": {
-        "tags": ["libraries"],
-        "summary": "Library Leftovers",
-        "description": "The originals kept for this library's files.",
-        "operationId": "library_leftovers_api_libraries__library_id__leftovers_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/libraries/{library_id}/scan": {
@@ -692,19 +483,41 @@
       "get": {
         "tags": ["library-folders"],
         "summary": "List Library Folders",
-        "description": "Every added folder with the video, image and audio libraries it holds.",
+        "description": "Every added folder with the video, image and audio libraries it holds, or with `removed`\nthe folders that were removed but kept, waiting for Restore.",
         "operationId": "list_library_folders_api_library_folders_get",
+        "parameters": [
+          {
+            "name": "removed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Removed"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/LibraryFolderRead"
                   },
-                  "type": "array",
                   "title": "Response List Library Folders Api Library Folders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -717,14 +530,14 @@
         "description": "Add one folder as a library of each ticked type.",
         "operationId": "create_library_folder_api_library_folders_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LibraryFolderCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -828,6 +641,263 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["library-folders"],
+        "summary": "Remove Library Folder",
+        "description": "Remove the folder's libraries and their records, thumbnails and caches; the media files are\nnever touched. With `keep` the folder is remembered as removed so Restore brings it back.",
+        "operationId": "remove_library_folder_api_library_folders__folder_id__delete",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "keep",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Keep"
+            }
+          },
+          {
+            "name": "delete_leftovers",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Delete Leftovers"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library-folders/{folder_id}/leftovers": {
+      "get": {
+        "tags": ["library-folders"],
+        "summary": "Library Folder Leftovers",
+        "description": "The originals kept for each library of the folder; only kinds that have some are listed.",
+        "operationId": "library_folder_leftovers_api_library_folders__folder_id__leftovers_get",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KindLeftovers"
+                  },
+                  "title": "Response Library Folder Leftovers Api Library Folders  Folder Id  Leftovers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library-folders/{folder_id}/restore": {
+      "post": {
+        "tags": ["library-folders"],
+        "summary": "Restore Library Folder",
+        "description": "Bring a removed folder back as a library of each type it had; the page then scans it.",
+        "operationId": "restore_library_folder_api_library_folders__folder_id__restore_post",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFolderRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library-folders/{folder_id}/data": {
+      "delete": {
+        "tags": ["library-folders"],
+        "summary": "Forget Removed Library Folder",
+        "description": "Forget a removed folder for good. A folder still in use is refused.",
+        "operationId": "forget_removed_library_folder_api_library_folders__folder_id__data_delete",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library-folders/{folder_id}/measurements/{name}": {
+      "delete": {
+        "tags": ["library-folders"],
+        "summary": "Delete Folder Measurement",
+        "description": "Forget one computed measurement (a hash, fingerprint or detection) for the files of one\ntype, in the whole library or a folder of it. It can be computed again; the files stay.",
+        "operationId": "delete_folder_measurement_api_library_folders__folder_id__measurements__name__delete",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": ["video", "image", "audio"],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "recurse",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recurse"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -1010,177 +1080,6 @@
                   },
                   "type": "array",
                   "title": "Response List Audio Libraries Api Audio Libraries Get"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": ["audio-libraries"],
-        "summary": "Create Audio Library",
-        "operationId": "create_audio_library_api_audio_libraries_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AudioLibraryCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AudioLibraryRead"
-                  },
-                  "type": "array",
-                  "title": "Response Create Audio Library Api Audio Libraries Post"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/audio-libraries/{library_id}": {
-      "patch": {
-        "tags": ["audio-libraries"],
-        "summary": "Update Audio Library",
-        "operationId": "update_audio_library_api_audio_libraries__library_id__patch",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AudioLibraryUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AudioLibraryRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": ["audio-libraries"],
-        "summary": "Delete Audio Library",
-        "operationId": "delete_audio_library_api_audio_libraries__library_id__delete",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          },
-          {
-            "name": "delete_leftovers",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Delete Leftovers"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/audio-libraries/{library_id}/leftovers": {
-      "get": {
-        "tags": ["audio-libraries"],
-        "summary": "Audio Library Leftovers",
-        "description": "The originals kept for this library's files.",
-        "operationId": "audio_library_leftovers_api_audio_libraries__library_id__leftovers_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4863,125 +4762,6 @@
                   },
                   "type": "array",
                   "title": "Response List Image Libraries Api Image Libraries Get"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": ["image-libraries"],
-        "summary": "Create Image Library",
-        "operationId": "create_image_library_api_image_libraries_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImageLibraryCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImageLibraryRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/image-libraries/{library_id}/leftovers": {
-      "get": {
-        "tags": ["image-libraries"],
-        "summary": "Image Library Leftovers",
-        "description": "The originals kept for this library's files.",
-        "operationId": "image_library_leftovers_api_image_libraries__library_id__leftovers_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/image-libraries/{library_id}": {
-      "delete": {
-        "tags": ["image-libraries"],
-        "summary": "Delete Image Library",
-        "operationId": "delete_image_library_api_image_libraries__library_id__delete",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          },
-          {
-            "name": "delete_leftovers",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Delete Leftovers"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -9227,27 +9007,6 @@
         "required": ["library_id", "file_ids"],
         "title": "AudioFileDeleteRequest"
       },
-      "AudioLibraryCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "default": ""
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "split_into_sublibraries": {
-            "type": "boolean",
-            "title": "Split Into Sublibraries",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": ["path"],
-        "title": "AudioLibraryCreate"
-      },
       "AudioLibraryRead": {
         "properties": {
           "id": {
@@ -9288,34 +9047,6 @@
         "type": "object",
         "required": ["id", "name", "path", "created_at"],
         "title": "AudioLibraryRead"
-      },
-      "AudioLibraryUpdate": {
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "scan_automatically": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scan Automatically"
-          }
-        },
-        "type": "object",
-        "title": "AudioLibraryUpdate"
       },
       "AudioToolboxStartRequest": {
         "properties": {
@@ -10845,22 +10576,6 @@
         "required": ["job_id", "skipped"],
         "title": "ImageCompressStartResponse"
       },
-      "ImageLibraryCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "default": ""
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          }
-        },
-        "type": "object",
-        "required": ["path"],
-        "title": "ImageLibraryCreate"
-      },
       "ImageLibraryRead": {
         "properties": {
           "id": {
@@ -11035,26 +10750,29 @@
         ],
         "title": "JobRead"
       },
-      "LibraryCreate": {
+      "KindLeftovers": {
         "properties": {
-          "name": {
+          "kind": {
             "type": "string",
-            "title": "Name",
-            "default": ""
+            "enum": ["video", "image", "audio"],
+            "title": "Kind"
           },
-          "path": {
+          "dir_name": {
             "type": "string",
-            "title": "Path"
+            "title": "Dir Name"
           },
-          "split_into_sublibraries": {
-            "type": "boolean",
-            "title": "Split Into Sublibraries",
-            "default": false
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
           }
         },
         "type": "object",
-        "required": ["path"],
-        "title": "LibraryCreate"
+        "required": ["kind", "dir_name", "count", "total_bytes"],
+        "title": "KindLeftovers"
       },
       "LibraryFolderCreate": {
         "properties": {
@@ -11101,6 +10819,15 @@
             },
             "type": "array",
             "title": "Libraries"
+          },
+          "removed_kinds": {
+            "items": {
+              "type": "string",
+              "enum": ["video", "image", "audio"]
+            },
+            "type": "array",
+            "title": "Removed Kinds",
+            "default": []
           },
           "obs_media_start": {
             "anyOf": [
@@ -11224,23 +10951,6 @@
         "type": "object",
         "required": ["kind", "id"],
         "title": "LibraryRef"
-      },
-      "LibraryUpdate": {
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "type": "object",
-        "title": "LibraryUpdate"
       },
       "LiveClip": {
         "properties": {

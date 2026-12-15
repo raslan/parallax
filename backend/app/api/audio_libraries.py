@@ -1,5 +1,3 @@
-import os
-
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -11,13 +9,10 @@ from app.models.audio_library import AudioLibrary
 from app.models.job import AUDIO_LIBRARY_JOB_TYPES, Job, JobStatus, JobType
 from app.schemas import (
     AudioDuplicateCriteriaRequest,
-    AudioLibraryCreate,
     AudioLibraryRead,
-    AudioLibraryUpdate,
 )
 from app.services import originals_catalogue, playback_copy
-from app.services.common import library_overlap, request_cancel
-from app.services.library_folders import attach_folder
+from app.services.common import request_cancel
 from app.services.scope import resolve_scope
 
 router = APIRouter(prefix="/audio-libraries", tags=["audio-libraries"])
@@ -56,78 +51,6 @@ def list_audio_libraries(db: Session = Depends(get_db)):
     return _with_counts(libs, db)
 
 
-@router.post("", response_model=list[AudioLibraryRead], status_code=201)
-async def create_audio_library(body: AudioLibraryCreate, db: Session = Depends(get_db)):
-    from app.services import fs_watcher
-
-    if body.split_into_sublibraries:
-        try:
-            subdirs = sorted(
-                e.path
-                for e in os.scandir(body.path)
-                if e.is_dir(follow_symlinks=True) and not e.name.startswith(".")
-            )
-        except (PermissionError, FileNotFoundError, NotADirectoryError) as exc:
-            raise HTTPException(400, f"Cannot read directory: {exc}") from exc
-        if not subdirs:
-            raise HTTPException(422, "No subdirectories found at the selected path")
-
-        created: list[AudioLibrary] = []
-        covered = [p for (p,) in db.query(AudioLibrary.path)]
-        for subdir in subdirs:
-            if library_overlap(covered, subdir):
-                continue
-            lib = AudioLibrary(name=os.path.basename(subdir), path=subdir)
-            db.add(lib)
-            attach_folder(db, lib)
-            db.commit()
-            db.refresh(lib)
-            covered.append(lib.path)
-            fs_watcher.watch_library(lib.id, lib.path, kind="audio")
-            created.append(lib)
-        if not created:
-            raise HTTPException(409, "All sublibraries already exist")
-        return _with_counts(created, db)
-
-    if not os.path.isdir(body.path):
-        raise HTTPException(400, "Path does not exist or is not a directory")
-    overlapping = library_overlap([p for (p,) in db.query(AudioLibrary.path)], body.path)
-    if overlapping:
-        raise HTTPException(409, f"This folder overlaps the existing library at {overlapping}")
-    name = body.name or os.path.basename(body.path.rstrip("/"))
-    lib = AudioLibrary(name=name, path=body.path)
-    db.add(lib)
-    attach_folder(db, lib)
-    db.commit()
-    db.refresh(lib)
-    fs_watcher.watch_library(lib.id, lib.path, kind="audio")
-    return _with_counts([lib], db)
-
-
-@router.patch("/{library_id}", response_model=AudioLibraryRead)
-def update_audio_library(library_id: int, body: AudioLibraryUpdate, db: Session = Depends(get_db)):
-    lib = db.get(AudioLibrary, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    if body.name is not None:
-        lib.name = body.name
-    if body.scan_automatically is not None:
-        lib.scan_automatically = body.scan_automatically
-    db.commit()
-    db.refresh(lib)
-    return _to_read(lib, db)
-
-
-@router.get("/{library_id}/leftovers")
-def audio_library_leftovers(library_id: int, db: Session = Depends(get_db)):
-    """The originals kept for this library's files."""
-    lib = db.get(AudioLibrary, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    return originals_catalogue.leftovers(db, "audio", lib.path)
-
-
-@router.delete("/{library_id}", status_code=204)
 def delete_audio_library(
     library_id: int, delete_leftovers: bool = False, db: Session = Depends(get_db)
 ):

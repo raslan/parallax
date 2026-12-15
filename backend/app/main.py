@@ -220,34 +220,28 @@ def _sweep_observatory_cache():
     threading.Thread(target=run, daemon=True, name="observatory-cache-sweep").start()
 
 
-def _migrate_video_columns():
+_DEAD_COLUMNS = [
+    ("files", "clip_embedding"),
+    ("images", "clip_embedding"),
+    ("images", "siglip_embedding"),
+    ("libraries", "scan_automatically"),
+    ("libraries", "auto_transcode_corrupt"),
+    ("audio_libraries", "scan_automatically"),
+]
+
+
+def _drop_dead_columns():
+    """One-time: columns nothing reads or writes any more (SQLite 3.35+ can drop them)."""
     import sqlalchemy as sa
 
     from app.database import engine
 
     with engine.connect() as conn:
-        cols = [row[1] for row in conn.execute(sa.text("PRAGMA table_info(files)"))]
-        if "clip_embedding" not in cols:
-            conn.execute(sa.text("ALTER TABLE files ADD COLUMN clip_embedding TEXT"))
-            conn.commit()
-
-
-def _migrate_siglip_to_clip():
-    """One-time column rename: siglip_embedding → clip_embedding (SQLite 3.35+)."""
-    from app.database import engine
-
-    with engine.connect() as conn:
-        cols = [
-            row[1]
-            for row in conn.execute(__import__("sqlalchemy").text("PRAGMA table_info(images)"))
-        ]
-        if "siglip_embedding" in cols and "clip_embedding" not in cols:
-            conn.execute(
-                __import__("sqlalchemy").text(
-                    "ALTER TABLE images RENAME COLUMN siglip_embedding TO clip_embedding"
-                )
-            )
-            conn.commit()
+        for table, column in _DEAD_COLUMNS:
+            cols = [row[1] for row in conn.execute(sa.text(f"PRAGMA table_info({table})"))]
+            if column in cols:
+                conn.execute(sa.text(f"ALTER TABLE {table} DROP COLUMN {column}"))
+        conn.commit()
 
 
 def _seed_max_concurrent_jobs():
@@ -307,8 +301,7 @@ async def lifespan(app: FastAPI):
     gpu_accel.apply_env()  # before any worker is spawned
     os.makedirs(GALLERY_DL_DIR, exist_ok=True)
     _cleanup_legacy_dirs()
-    _migrate_siglip_to_clip()
-    _migrate_video_columns()
+    _drop_dead_columns()
     _seed_max_concurrent_jobs()
     _sweep_orphaned_thumbnails()
     _reap_orphaned_jobs()

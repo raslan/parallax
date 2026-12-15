@@ -1,15 +1,21 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { FolderPlus } from "lucide-react";
 import { toast } from "sonner";
 import { AddFolderDialog } from "@/components/settings/AddFolderDialog";
+import { EditFolderDialog } from "@/components/settings/EditFolderDialog";
+import { FolderCard } from "@/components/settings/FolderCard";
+import { MeasureView } from "@/components/settings/MeasureView";
+import { RemoveFolderDialog } from "@/components/settings/RemoveFolderDialog";
+import { RemovedFolders } from "@/components/settings/RemovedFolders";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useLibraryFolders } from "@/hooks/useLibraryFolders";
 import { api, audioLibrariesApi, imageApi, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
-import { MEDIA_KINDS } from "@/lib/libraryKinds";
 import type { LibraryFolder } from "@/types/libraryFolder";
 
 /** A listing scan only: it makes the files appear. Hashes and detections wait until they are asked for. */
@@ -19,31 +25,73 @@ function startScan({ kind, id }: LibraryFolder["libraries"][number]) {
   return imageApi.scanLibrary(id, { run_phash: false, run_nudenet: false, reset: false });
 }
 
-/** Settings → Libraries: every added folder and the types it is a library of, and the add flow. */
+/** Settings → Libraries: every added folder and the types it is a library of; add, scan, edit, remove. */
 export function LibrariesTab() {
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
+  const { folders, removed, summaries, isScanning } = useLibraryFolders();
   const [adding, setAdding] = useState(false);
-  const folders = useQuery({
-    queryKey: qk.libraryFolders(),
-    queryFn: () => api.getLibraryFolders(),
-  });
+  const [editing, setEditing] = useState<LibraryFolder | null>(null);
+  const [removing, setRemoving] = useState<LibraryFolder | null>(null);
+  const [params, setParams] = useSearchParams();
+  const measuring = folders.data?.find((f) => String(f.id) === params.get("measure"));
 
-  const added = async (folder: LibraryFolder) => {
+  const refresh = () =>
+    Promise.all(
+      [
+        qk.libraryFolders(),
+        qk.removedLibraryFolders(),
+        qk.libraries(),
+        qk.imageLibraries(),
+        qk.audioLibraries(),
+        qk.jobs(),
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
+
+  /** Starts the listing scan of each type; one that is already running (409) is fine. */
+  const scan = async (folder: LibraryFolder, announce: string) => {
     const results = await Promise.allSettled(folder.libraries.map(startScan));
-    const failed = results.find((r) => r.status === "rejected");
-    if (failed) {
-      toast.error(`Added ${folder.name}, but the scan did not start`, {
+    const failed = results.find(
+      (r) => r.status === "rejected" && !String(r.reason).includes("409"),
+    );
+    if (failed?.status === "rejected") {
+      toast.error(`${announce}, but the scan did not start`, {
         description: getErrorMessage(failed.reason, "Could not start the scan"),
       });
-    } else {
-      toast.success(`Added ${folder.name}`);
+    } else if (announce) {
+      toast.success(announce);
     }
-    await Promise.all(
-      [qk.libraryFolders(), qk.libraries(), qk.imageLibraries(), qk.audioLibraries()].map((key) =>
-        queryClient.invalidateQueries({ queryKey: key }),
-      ),
-    );
+    await refresh();
   };
+
+  const restore = async (folder: LibraryFolder) => {
+    try {
+      const back = await api.restoreLibraryFolder(folder.id);
+      await scan(back, `Restored ${back.name}`);
+    } catch (e) {
+      toast.error(getErrorMessage(e, "Could not restore the folder"));
+      await refresh();
+    }
+  };
+
+  const forget = async (folder: LibraryFolder) => {
+    const ok = await confirm({
+      title: `Delete ${folder.name} for good?`,
+      description: "Its kept favorites and names are forgotten. The files on disk are not touched.",
+      confirmText: "Delete for good",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await api.forgetLibraryFolder(folder.id);
+    } catch (e) {
+      toast.error(getErrorMessage(e, "Could not delete the folder"));
+    }
+    await refresh();
+  };
+
+  if (measuring)
+    return <MeasureView folder={measuring} onBack={() => setParams({ tab: "libraries" })} />;
 
   return (
     <div className="space-y-4">
@@ -52,7 +100,7 @@ export function LibrariesTab() {
           A folder can be a library of videos, images and audio at once. Add it here, once.
         </p>
         <Button type="button" size="sm" className="shrink-0" onClick={() => setAdding(true)}>
-          <FolderPlus className="h-4 w-4 mr-2" />
+          <FolderPlus className="mr-2 h-4 w-4" />
           Add folder
         </Button>
       </div>
@@ -70,30 +118,44 @@ export function LibrariesTab() {
         <ul className="space-y-2">
           {folders.data?.map((f) => (
             <li key={f.id}>
-              <Card>
-                <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <div className="min-w-0">
-                    <p className="font-medium truncate">{f.name}</p>
-                    <p className="text-xs font-mono text-muted-foreground truncate" title={f.path}>
-                      {f.path}
-                    </p>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {MEDIA_KINDS.filter((k) => f.libraries.some((l) => l.kind === k.kind))
-                      .map((k) => k.label)
-                      .join(" · ")}
-                  </p>
-                </CardContent>
-              </Card>
+              <FolderCard
+                name={f.name}
+                path={f.path}
+                summaries={summaries(f)}
+                scanning={isScanning(f)}
+                onScan={() => void scan(f, "")}
+                onEdit={() => setEditing(f)}
+                onCoverage={() => setParams({ tab: "libraries", measure: String(f.id) })}
+                onRemove={() => setRemoving(f)}
+              />
             </li>
           ))}
         </ul>
       )}
 
+      <RemovedFolders
+        folders={removed.data ?? []}
+        onRestore={(f) => void restore(f)}
+        onForget={(f) => void forget(f)}
+      />
+
       <AddFolderDialog
         open={adding}
         onOpenChange={setAdding}
-        onAdded={(folder) => void added(folder)}
+        onAdded={(folder) => void scan(folder, `Added ${folder.name}`)}
+      />
+      <EditFolderDialog
+        folder={editing}
+        onClose={() => setEditing(null)}
+        onSaved={() => void refresh()}
+      />
+      <RemoveFolderDialog
+        folder={removing}
+        onClose={() => setRemoving(null)}
+        onRemoved={(kept) => {
+          toast.success(kept ? "Removed. It is kept in the Removed list." : "Removed");
+          void refresh();
+        }}
       />
     </div>
   );

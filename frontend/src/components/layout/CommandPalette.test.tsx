@@ -61,7 +61,7 @@ describe("CommandPalette", () => {
   it("hides pages of a media type that has no libraries yet", () => {
     renderPalette({ image: 0 });
     expect(screen.queryByText("Upscale")).toBeNull();
-    expect(screen.getAllByText("Libraries").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Images").length).toBeGreaterThan(0);
   });
 
   it("opens Observatory from the palette", () => {

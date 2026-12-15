@@ -147,6 +147,8 @@ def init_db():
             "ALTER TABLE images ADD COLUMN content_scanned_at DATETIME",
             "ALTER TABLE images ADD COLUMN orientation INTEGER",
             "ALTER TABLE images ADD COLUMN live_clip TEXT",
+            "ALTER TABLE library_folders ADD COLUMN removed_at DATETIME",
+            "ALTER TABLE library_folders ADD COLUMN removed_kinds VARCHAR(32)",
             *(
                 f"ALTER TABLE {table} ADD COLUMN folder_id INTEGER REFERENCES library_folders(id)"
                 for table in ("libraries", "audio_libraries", "image_libraries")

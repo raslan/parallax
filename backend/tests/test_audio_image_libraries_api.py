@@ -9,6 +9,7 @@ from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
 from app.services import common
+from app.services.library_folders import attach_folder
 
 AUDIO = "/api/audio-libraries"
 IMAGE = "/api/image-libraries"
@@ -24,77 +25,26 @@ def _write(path, size=10):
 def _add(env, *rows):
     s = env.Session()
     s.add_all(rows)
+    for row in rows:
+        if isinstance(row, AudioLibrary | ImageLibrary | Library):
+            attach_folder(s, row)
     s.commit()
     ids = [r.id for r in rows]
     s.close()
     return ids
 
 
+def _remove(env, model, lib_id, **params):
+    """Remove a library the way the app does: through its folder."""
+    s = env.Session()
+    folder_id = s.get(model, lib_id).folder_id
+    s.close()
+    return env.client.delete(f"/api/library-folders/{folder_id}", params=params)
+
+
 def _job(env, job_type, library_id, status=JobStatus.RUNNING):
     (job_id,) = _add(env, Job(type=job_type, status=status, library_id=library_id))
     return job_id
-
-
-@pytest.mark.parametrize("api", [AUDIO, IMAGE])
-def test_create_registers_watches_and_refuses_overlapping_folders(lib_env, api):
-    kind = "audio" if api == AUDIO else "image"
-    outer = lib_env.root / "media"
-    (outer / "inner").mkdir(parents=True)
-    (lib_env.root / "media2").mkdir()
-
-    created = lib_env.client.post(api, json={"name": "outer", "path": str(outer)})
-    assert created.status_code == 201
-    body = created.json()
-    lib = body[0] if isinstance(body, list) else body
-    assert lib_env.events == [("watch", kind, lib["id"])]
-
-    for path in (str(outer), str(outer) + "/", str(outer / "inner"), str(lib_env.root)):
-        r = lib_env.client.post(api, json={"name": "x", "path": path})
-        assert r.status_code == 409, path
-        assert "overlaps" in r.json()["detail"]
-    assert lib_env.client.post(api, json={"path": str(lib_env.root / "media2")}).status_code == 201
-    assert lib_env.client.post(api, json={"path": str(lib_env.root / "nope")}).status_code == 400
-
-
-def test_a_video_library_does_not_block_an_audio_or_image_library_on_the_same_folder(lib_env):
-    folder = lib_env.root / "mixed"
-    folder.mkdir()
-    _add(lib_env, Library(name="v", path=str(folder)))
-
-    assert lib_env.client.post(AUDIO, json={"path": str(folder)}).status_code == 201
-    assert lib_env.client.post(IMAGE, json={"path": str(folder)}).status_code == 201
-
-
-def test_audio_split_skips_overlapping_subfolders_and_reports_when_none_are_new(lib_env):
-    for name in ("Rock", "Jazz", ".hidden"):
-        (lib_env.root / "music" / name).mkdir(parents=True)
-    body = {"path": str(lib_env.root / "music"), "split_into_sublibraries": True}
-
-    first = lib_env.client.post(AUDIO, json=body)
-    assert sorted(lib["name"] for lib in first.json()) == ["Jazz", "Rock"]
-
-    again = lib_env.client.post(AUDIO, json=body)
-    assert again.status_code == 409 and "already exist" in again.json()["detail"]
-    empty = lib_env.root / "empty"
-    empty.mkdir()
-    r = lib_env.client.post(AUDIO, json={"path": str(empty), "split_into_sublibraries": True})
-    assert r.status_code == 422
-
-
-def test_audio_list_update_and_counts(lib_env):
-    root = lib_env.root / "music"
-    root.mkdir()
-    (lib_id,) = _add(lib_env, AudioLibrary(name="Music", path=str(root)))
-    _add(lib_env, AudioFile(library_id=lib_id, path=_write(root / "a.mp3"), filename="a.mp3"))
-
-    assert [(lib["id"], lib["file_count"]) for lib in lib_env.client.get(AUDIO).json()] == [
-        (lib_id, 1)
-    ]
-    r = lib_env.client.patch(
-        f"{AUDIO}/{lib_id}", json={"name": "Tunes", "scan_automatically": True}
-    )
-    assert r.status_code == 200 and r.json()["name"] == "Tunes"
-    assert lib_env.client.patch(f"{AUDIO}/999", json={"name": "x"}).status_code == 404
 
 
 def test_audio_delete_removes_rows_stops_the_watcher_and_keeps_the_music(lib_env):
@@ -104,7 +54,7 @@ def test_audio_delete_removes_rows_stops_the_watcher_and_keeps_the_music(lib_env
     (lib_id,) = _add(lib_env, AudioLibrary(name="Music", path=str(root)))
     _add(lib_env, AudioFile(library_id=lib_id, path=track, filename="a.mp3"))
 
-    assert lib_env.client.delete(f"{AUDIO}/{lib_id}").status_code == 204
+    assert _remove(lib_env, AudioLibrary, lib_id).status_code == 204
 
     s = lib_env.Session()
     assert s.get(AudioLibrary, lib_id) is None and s.query(AudioFile).count() == 0
@@ -113,9 +63,8 @@ def test_audio_delete_removes_rows_stops_the_watcher_and_keeps_the_music(lib_env
     assert os.path.exists(track) and os.path.exists(backup)
 
     (again,) = _add(lib_env, AudioLibrary(name="Music again", path=str(root)))
-    lib_env.client.delete(f"{AUDIO}/{again}?delete_leftovers=true")
+    _remove(lib_env, AudioLibrary, again, delete_leftovers=True)
     assert not os.path.exists(root / "_originals") and os.path.exists(track)
-    assert lib_env.client.delete(f"{AUDIO}/999").status_code == 404
 
 
 def test_audio_delete_cancels_every_audio_job_type_not_just_scan_and_compress(lib_env):
@@ -127,7 +76,7 @@ def test_audio_delete_cancels_every_audio_job_type_not_just_scan_and_compress(li
         for t in (JobType.AUDIO_SCAN, JobType.AUDIO_DUPLICATES, JobType.AUDIO_TOOLBOX)
     ]
 
-    lib_env.client.delete(f"{AUDIO}/{lib_id}")
+    _remove(lib_env, AudioLibrary, lib_id)
 
     try:
         assert all(common.should_cancel(j) for j in job_ids)
@@ -151,7 +100,7 @@ def test_image_delete_removes_rows_detections_and_thumbnails_and_keeps_the_pictu
     _add(lib_env, ImageDetection(image_id=image_id, label="FACE_FEMALE", confidence=0.9))
     thumb = _write(lib_env.root / "image-thumbnails" / f"{image_id}.jpg")
 
-    assert lib_env.client.delete(f"{IMAGE}/{lib_id}").status_code == 204
+    assert _remove(lib_env, ImageLibrary, lib_id).status_code == 204
 
     s = lib_env.Session()
     assert s.get(ImageLibrary, lib_id) is None
@@ -162,27 +111,26 @@ def test_image_delete_removes_rows_detections_and_thumbnails_and_keeps_the_pictu
     assert lib_env.events == [("unwatch", "image", lib_id)]
 
     (again,) = _add(lib_env, ImageLibrary(name="Pics again", path=str(root)))
-    lib_env.client.delete(f"{IMAGE}/{again}?delete_leftovers=true")
+    _remove(lib_env, ImageLibrary, again, delete_leftovers=True)
     assert not os.path.exists(root / "_originals") and os.path.exists(picture)
-    assert lib_env.client.delete(f"{IMAGE}/999").status_code == 404
 
 
 @pytest.mark.parametrize(
-    "delete_url,library_model,foreign_jobs",
+    "library_model,foreign_jobs",
     [
-        (AUDIO, AudioLibrary, [JobType.SCAN, JobType.IMAGE_SCAN]),
-        (IMAGE, ImageLibrary, [JobType.SCAN, JobType.AUDIO_SCAN]),
+        (AudioLibrary, [JobType.SCAN, JobType.IMAGE_SCAN]),
+        (ImageLibrary, [JobType.SCAN, JobType.AUDIO_SCAN]),
     ],
 )
 def test_deleting_a_library_leaves_other_kinds_jobs_with_the_same_id_alone(
-    lib_env, delete_url, library_model, foreign_jobs
+    lib_env, library_model, foreign_jobs
 ):
     root = lib_env.root / "x"
     root.mkdir()
     _add(lib_env, library_model(id=7, name="L", path=str(root)))
     foreign = [_job(lib_env, t, 7) for t in foreign_jobs]
 
-    lib_env.client.delete(f"{delete_url}/7")
+    _remove(lib_env, library_model, 7)
 
     try:
         assert not any(common.should_cancel(j) for j in foreign)
@@ -192,24 +140,6 @@ def test_deleting_a_library_leaves_other_kinds_jobs_with_the_same_id_alone(
     finally:
         for j in foreign:
             common.clear_cancel(j)
-
-
-@pytest.mark.parametrize(
-    "api,model,kind",
-    [(AUDIO, AudioLibrary, "audio"), (IMAGE, ImageLibrary, "image")],
-)
-def test_leftovers_counts_the_kinds_backup_folder(lib_env, api, model, kind):
-    dirname = f"_originals/{kind}"
-    root = lib_env.root / "lib"
-    _write(root / dirname / "a.bin", 100)
-    _write(root / "sub" / dirname / "b.bin", 50)
-    _write(root / "live.bin", 999)
-    (lib_id,) = _add(lib_env, model(name="L", path=str(root)))
-
-    body = lib_env.client.get(f"{api}/{lib_id}/leftovers").json()
-
-    assert body == {"has_leftovers": True, "dir_name": dirname, "count": 2, "total_bytes": 150}
-    assert lib_env.client.get(f"{api}/999/leftovers").status_code == 404
 
 
 def test_audio_scan_and_duplicates_triggers(lib_env):

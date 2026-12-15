@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { Link } from "react-router";
+import { Button } from "@/components/ui/button";
 import { ToolbarSearch, type ViewMode } from "@/components/DataToolbar";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
@@ -81,8 +83,13 @@ export function ShellBody<T, S extends string>({
     return (
       <EmptyState
         icon={icon}
-        title="No files found"
-        description="Add a library and run a scan to populate this view."
+        title="No folders yet"
+        description="Add a folder in Settings, or tick this type on one you already added."
+        action={
+          <Button asChild>
+            <Link to="/settings?tab=libraries">Add a folder</Link>
+          </Button>
+        }
       />
     );
   }

@@ -16,6 +16,7 @@ from app.models.observatory import ObsEntry
 from app.models.settings import Setting, set_setting
 from app.observatory_db import get_obs_db
 from app.services import media_serve_common, observatory_roots, playback_copy
+from app.services.library_folders import attach_folder
 from app.services.observatory_keys import name_key
 from tests.audio_samples import (
     HEADERLESS_S,
@@ -276,14 +277,15 @@ def test_the_audio_library_stream_sends_m4a(lib_env, library):
     with lib_env.Session() as db:
         lib = AudioLibrary(name="L", path=str(library))
         db.add(lib)
+        attach_folder(db, lib)
         db.flush()
         row = AudioFile(library_id=lib.id, path=src, filename="a.opus")
         db.add(row)
         db.commit()
-        file_id, library_id = row.id, lib.id
+        file_id, folder_id = row.id, lib.folder_id
     _check_served(lib_env.client, f"/api/audio-files/{file_id}/stream", src)
 
-    assert lib_env.client.delete(f"/api/audio-libraries/{library_id}").status_code == 204
+    assert lib_env.client.delete(f"/api/library-folders/{folder_id}").status_code == 204
     assert not os.path.exists(playback_copy.PLAY_DIR)
 
 

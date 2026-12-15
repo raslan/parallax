@@ -12,19 +12,6 @@ function jobQuery(library_id?: number, scope?: ScopeOptions): string {
 export const imageApi = {
   listLibraries: () => req<ImageLibrary[]>("/image-libraries"),
 
-  createLibrary: (body: { name?: string; path: string }) =>
-    req<ImageLibrary>("/image-libraries", {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-
-  deleteLibrary: (id: number, delete_leftovers = false) =>
-    req<void>(`/image-libraries/${id}?delete_leftovers=${delete_leftovers}`, { method: "DELETE" }),
-  libraryLeftovers: (id: number) =>
-    req<{ has_leftovers: boolean; dir_name: string; count: number; total_bytes: number }>(
-      `/image-libraries/${id}/leftovers`,
-    ),
-
   scanLibrary: (id: number, opts: ImageScanRequest) =>
     req<{ job_id: number }>(`/image-libraries/${id}/scan`, {
       method: "POST",

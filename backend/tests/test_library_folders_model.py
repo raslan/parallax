@@ -85,3 +85,25 @@ def test_backfill_is_idempotent_and_joins_new_libraries(db, tmp_path):
     db.expire_all()
     assert db.query(LibraryFolder).count() == 1
     assert db.query(AudioLibrary).one().folder_id == db.query(Library).one().folder_id
+
+
+def test_a_folder_left_with_no_library_is_listed_as_removed_and_restores_what_it_holds(
+    lib_env, tmp_path
+):
+    from app.models.library_folder import LibraryFolder
+    from app.services.library_folders import backfill_library_folders
+
+    media = tmp_path / "media"
+    media.mkdir()
+    (media / "a.mp3").write_bytes(b"x")
+    with lib_env.Session() as s:
+        s.add(LibraryFolder(name="Old", path=str(media)))
+        s.commit()
+        backfill_library_folders(s)
+
+    assert lib_env.client.get("/api/library-folders").json() == []
+    (old,) = lib_env.client.get("/api/library-folders", params={"removed": True}).json()
+
+    back = lib_env.client.post(f"/api/library-folders/{old['id']}/restore")
+
+    assert [lib["kind"] for lib in back.json()["libraries"]] == ["audio"]

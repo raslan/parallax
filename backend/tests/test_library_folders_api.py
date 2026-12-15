@@ -1,3 +1,8 @@
+from datetime import datetime
+
+import pytest
+
+
 def _add(env, path, kinds, **extra):
     body = {"path": str(path), "kinds": kinds, **extra}
     return env.client.post("/api/library-folders", json=body)
@@ -72,17 +77,6 @@ def test_a_missing_path_is_a_400(lib_env, tmp_path):
     assert _add(lib_env, tmp_path / "nope", ["video"]).status_code == 400
 
 
-def test_libraries_made_through_the_per_kind_routes_join_a_folder(lib_env, tmp_path):
-    media = tmp_path / "media"
-    media.mkdir()
-    lib_env.client.post("/api/libraries", json={"name": "V", "path": str(media)})
-    lib_env.client.post("/api/image-libraries", json={"path": str(media)})
-
-    folders = lib_env.client.get("/api/library-folders").json()
-    assert len(folders) == 1
-    assert {lib["kind"] for lib in folders[0]["libraries"]} == {"video", "image"}
-
-
 def test_patch_renames_and_validates_the_base_folders(lib_env, tmp_path):
     media = tmp_path / "media"
     (media / "gallery").mkdir(parents=True)
@@ -124,3 +118,199 @@ def test_preview_counts_each_kind_like_the_scanners_do(lib_env, tmp_path):
 def test_preview_of_a_missing_folder_is_a_400(lib_env, tmp_path):
     resp = lib_env.client.get("/api/library-folders/preview", params={"path": str(tmp_path / "x")})
     assert resp.status_code == 400
+
+
+def _folder_with_kinds(env, tmp_path, kinds):
+    media = tmp_path / "media"
+    media.mkdir(exist_ok=True)
+    return media, _add(env, media, kinds).json()
+
+
+def test_removing_a_folder_deletes_its_libraries_and_the_media_stays(lib_env, tmp_path):
+    media, folder = _folder_with_kinds(lib_env, tmp_path, ["video", "audio"])
+    (media / "a.mp4").write_bytes(b"x")
+
+    resp = lib_env.client.delete(f"/api/library-folders/{folder['id']}")
+
+    assert resp.status_code == 204
+    assert lib_env.client.get("/api/library-folders").json() == []
+    assert lib_env.client.get("/api/library-folders", params={"removed": True}).json() == []
+    assert lib_env.client.get("/api/libraries").json() == []
+    assert lib_env.client.get("/api/audio-libraries").json() == []
+    assert (media / "a.mp4").exists()
+    assert {e[:2] for e in lib_env.events if e[0] == "unwatch"} == {
+        ("unwatch", "video"),
+        ("unwatch", "audio"),
+    }
+
+
+def test_a_kept_folder_waits_in_removed_and_restore_brings_back_its_types(lib_env, tmp_path):
+    _media, folder = _folder_with_kinds(lib_env, tmp_path, ["video", "image"])
+    lib_env.client.patch(f"/api/library-folders/{folder['id']}", json={"name": "Holidays"})
+
+    lib_env.client.delete(f"/api/library-folders/{folder['id']}", params={"keep": True})
+
+    assert lib_env.client.get("/api/library-folders").json() == []
+    removed = lib_env.client.get("/api/library-folders", params={"removed": True}).json()
+    assert [(f["name"], f["removed_kinds"], f["libraries"]) for f in removed] == [
+        ("Holidays", ["video", "image"], [])
+    ]
+    assert lib_env.client.patch(f"/api/library-folders/{folder['id']}", json={}).status_code == 404
+
+    back = lib_env.client.post(f"/api/library-folders/{folder['id']}/restore")
+
+    assert back.status_code == 200
+    assert {lib["kind"] for lib in back.json()["libraries"]} == {"video", "image"}
+    assert back.json()["name"] == "Holidays"
+    assert lib_env.client.get("/api/library-folders", params={"removed": True}).json() == []
+
+
+def test_adding_a_kept_path_again_revives_the_same_folder(lib_env, tmp_path):
+    media, folder = _folder_with_kinds(lib_env, tmp_path, ["video"])
+    lib_env.client.delete(f"/api/library-folders/{folder['id']}", params={"keep": True})
+
+    again = _add(lib_env, media, ["audio"])
+
+    assert again.status_code == 201
+    assert again.json()["id"] == folder["id"]
+    assert lib_env.client.get("/api/library-folders", params={"removed": True}).json() == []
+
+
+def test_forgetting_a_kept_folder_removes_it_and_a_live_one_is_refused(lib_env, tmp_path):
+    _media, folder = _folder_with_kinds(lib_env, tmp_path, ["video"])
+    url = f"/api/library-folders/{folder['id']}/data"
+
+    assert lib_env.client.delete(url).status_code == 409
+    lib_env.client.delete(f"/api/library-folders/{folder['id']}", params={"keep": True})
+    assert lib_env.client.delete(url).status_code == 204
+    assert lib_env.client.get("/api/library-folders", params={"removed": True}).json() == []
+    assert lib_env.client.post(f"/api/library-folders/{folder['id']}/restore").status_code == 404
+
+
+def test_leftovers_list_only_the_kinds_that_have_originals(lib_env, tmp_path):
+    media, folder = _folder_with_kinds(lib_env, tmp_path, ["video", "audio"])
+    url = f"/api/library-folders/{folder['id']}/leftovers"
+    assert lib_env.client.get(url).json() == []
+
+    backups = media / "_originals" / "video"
+    backups.mkdir(parents=True)
+    (backups / "old.mp4").write_bytes(b"12345")
+
+    found = lib_env.client.get(url).json()
+    assert [(f["kind"], f["count"], f["total_bytes"]) for f in found] == [("video", 1, 5)]
+
+    lib_env.client.delete(f"/api/library-folders/{folder['id']}", params={"delete_leftovers": True})
+    assert not (backups / "old.mp4").exists()
+
+
+def _video_row(env, library_id, path, **cols):
+    from app.models.file import File
+
+    s = env.Session()
+    row = File(library_id=library_id, path=str(path), filename=path.name, **cols)
+    s.add(row)
+    s.commit()
+    row_id = row.id
+    s.close()
+    return row_id
+
+
+def _video_cols(env, row_id, *names):
+    from app.models.file import File
+
+    s = env.Session()
+    row = s.get(File, row_id)
+    got = {n: getattr(row, n) for n in names}
+    s.close()
+    return got
+
+
+def test_deleting_a_measurement_clears_it_only_for_the_folder_in_scope(lib_env, tmp_path):
+    media, folder = _folder_with_kinds(lib_env, tmp_path, ["video"])
+    (media / "a").mkdir()
+    (media / "b").mkdir()
+    lib_id = folder["libraries"][0]["id"]
+    in_a = _video_row(lib_env, lib_id, media / "a" / "1.mp4", phash=7, byte_hash="x")
+    in_b = _video_row(lib_env, lib_id, media / "b" / "2.mp4", phash=9, byte_hash="y")
+
+    resp = lib_env.client.delete(
+        f"/api/library-folders/{folder['id']}/measurements/phash",
+        params={"kind": "video", "folder": "a", "recurse": True},
+    )
+
+    assert resp.status_code == 204
+    assert _video_cols(lib_env, in_a, "phash", "byte_hash") == {"phash": None, "byte_hash": "x"}
+    assert _video_cols(lib_env, in_b, "phash", "byte_hash") == {"phash": 9, "byte_hash": "y"}
+
+    lib_env.client.delete(
+        f"/api/library-folders/{folder['id']}/measurements/phash", params={"kind": "video"}
+    )
+    assert _video_cols(lib_env, in_b, "phash") == {"phash": None}
+
+
+def test_deleting_image_detections_clears_the_marker_and_the_found_labels(lib_env, tmp_path):
+    from app.models.image import ImageDetection, ImageFile
+
+    media, folder = _folder_with_kinds(lib_env, tmp_path, ["image"])
+    lib_id = folder["libraries"][0]["id"]
+    s = lib_env.Session()
+    img = ImageFile(
+        library_id=lib_id, path=str(media / "p.jpg"), filename="p.jpg", extension=".jpg", size=1
+    )
+    img.content_scanned_at = datetime(2026, 1, 1)
+    s.add(img)
+    s.flush()
+    s.add(ImageDetection(image_id=img.id, label="face", confidence=0.9))
+    s.commit()
+    s.close()
+
+    resp = lib_env.client.delete(
+        f"/api/library-folders/{folder['id']}/measurements/detections", params={"kind": "image"}
+    )
+
+    assert resp.status_code == 204
+    s = lib_env.Session()
+    assert s.query(ImageDetection).count() == 0
+    assert s.query(ImageFile).one().content_scanned_at is None
+    s.close()
+
+
+def test_a_measurement_the_kind_does_not_have_or_a_busy_library_is_refused(lib_env, tmp_path):
+    from app.models.job import Job, JobStatus, JobType
+
+    _media, folder = _folder_with_kinds(lib_env, tmp_path, ["video"])
+    url = f"/api/library-folders/{folder['id']}/measurements"
+
+    assert lib_env.client.delete(f"{url}/detections", params={"kind": "video"}).status_code == 404
+    assert lib_env.client.delete(f"{url}/phash", params={"kind": "audio"}).status_code == 404
+    assert (
+        lib_env.client.delete(f"{url}/phash", params={"kind": "video", "folder": "/x"}).status_code
+        == 400
+    )
+    s = lib_env.Session()
+    s.add(
+        Job(
+            type=JobType.DUPLICATES,
+            status=JobStatus.RUNNING,
+            library_id=folder["libraries"][0]["id"],
+        )
+    )
+    s.commit()
+    s.close()
+    assert lib_env.client.delete(f"{url}/phash", params={"kind": "video"}).status_code == 409
+
+
+@pytest.mark.parametrize("kind", ["video", "image", "audio"])
+def test_a_folder_that_meets_a_library_of_its_kind_is_refused_however_it_is_spelled(
+    lib_env, tmp_path, kind
+):
+    outer = tmp_path / "media"
+    (outer / "inner").mkdir(parents=True)
+    (tmp_path / "media2").mkdir()
+    assert _add(lib_env, outer, [kind]).status_code == 201
+
+    for path in (str(outer) + "/", str(outer) + "/.", outer / "inner", tmp_path):
+        resp = _add(lib_env, path, [kind])
+        assert resp.status_code == 409, path
+        assert "overlaps" in resp.json()["detail"]
+    assert _add(lib_env, tmp_path / "media2", [kind]).status_code == 201

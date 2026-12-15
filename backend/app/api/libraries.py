@@ -13,13 +13,9 @@ from app.queue import enqueue
 from app.schemas import (
     DeleteDuplicatesRequest,
     DuplicateCriteriaRequest,
-    LibraryCreate,
     LibraryRead,
-    LibraryUpdate,
 )
 from app.services import originals, originals_catalogue, stats
-from app.services.common import library_overlap
-from app.services.library_folders import attach_folder
 from app.services.scanner import clear_thumbnail_failed_marker, scan_library, thumbnail_path
 from app.services.scope import resolve_scope
 
@@ -48,71 +44,6 @@ def _with_counts(libs: list[Library], db: Session) -> list[LibraryRead]:
 def list_libraries(db: Session = Depends(get_db)):
     libs = db.query(Library).order_by(Library.created_at).all()
     return _with_counts(libs, db)
-
-
-@router.post("", response_model=list[LibraryRead], status_code=201)
-def create_library(body: LibraryCreate, db: Session = Depends(get_db)):
-    if body.split_into_sublibraries:
-        try:
-            subdirs = sorted(
-                e.path
-                for e in os.scandir(body.path)
-                if e.is_dir(follow_symlinks=True) and not e.name.startswith(".")
-            )
-        except (PermissionError, FileNotFoundError, NotADirectoryError) as exc:
-            raise HTTPException(400, f"Cannot read directory: {exc}") from exc
-        if not subdirs:
-            raise HTTPException(422, "No subdirectories found at the selected path")
-        from app.services import fs_watcher
-
-        created = []
-        covered = [p for (p,) in db.query(Library.path)]
-        for subdir in subdirs:
-            if library_overlap(covered, subdir):
-                continue
-            lib = Library(name=os.path.basename(subdir), path=subdir)
-            db.add(lib)
-            attach_folder(db, lib)
-            db.commit()
-            db.refresh(lib)
-            covered.append(lib.path)
-            created.append(lib)
-            fs_watcher.watch_library(lib.id, lib.path, kind="video")
-        return _with_counts(created, db)
-    if not os.path.isdir(body.path):
-        raise HTTPException(400, "Path does not exist or is not a directory")
-    overlapping = library_overlap([p for (p,) in db.query(Library.path)], body.path)
-    if overlapping:
-        raise HTTPException(400, f"This folder overlaps the existing library at {overlapping}")
-    lib = Library(name=body.name, path=body.path)
-    db.add(lib)
-    attach_folder(db, lib)
-    db.commit()
-    db.refresh(lib)
-    from app.services import fs_watcher
-
-    fs_watcher.watch_library(lib.id, lib.path, kind="video")
-    return [lib]
-
-
-@router.get("/{library_id}", response_model=LibraryRead)
-def get_library(library_id: int, db: Session = Depends(get_db)):
-    lib = db.get(Library, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    return lib
-
-
-@router.patch("/{library_id}", response_model=LibraryRead)
-def update_library(library_id: int, body: LibraryUpdate, db: Session = Depends(get_db)):
-    lib = db.get(Library, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    for field, value in body.model_dump(exclude_unset=True).items():
-        setattr(lib, field, value)
-    db.commit()
-    db.refresh(lib)
-    return lib
 
 
 def _remove_files(db: Session, library_id: int, file_ids: list[int]) -> None:
@@ -151,16 +82,6 @@ def _remove_files(db: Session, library_id: int, file_ids: list[int]) -> None:
         raise HTTPException(500, "Could not move: " + ", ".join(failed))
 
 
-@router.get("/{library_id}/leftovers")
-def library_leftovers(library_id: int, db: Session = Depends(get_db)):
-    """The originals kept for this library's files."""
-    lib = db.get(Library, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    return originals_catalogue.leftovers(db, "video", lib.path)
-
-
-@router.delete("/{library_id}", status_code=204)
 def delete_library(library_id: int, delete_leftovers: bool = False, db: Session = Depends(get_db)):
     from app.models.schedule import Schedule
     from app.services.common import request_cancel

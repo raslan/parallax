@@ -9,10 +9,9 @@ from app.database import DATA_DIR, get_db
 from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import IMAGE_LIBRARY_JOB_TYPES, Job, JobStatus, JobType
-from app.schemas import ImageLibraryCreate, ImageLibraryRead, ImageScanRequest
+from app.schemas import ImageLibraryRead, ImageScanRequest
 from app.services import originals_catalogue
-from app.services.common import library_overlap, request_cancel
-from app.services.library_folders import attach_folder
+from app.services.common import request_cancel
 
 router = APIRouter(prefix="/image-libraries", tags=["image-libraries"])
 
@@ -50,35 +49,6 @@ def list_image_libraries(db: Session = Depends(get_db)):
     return _with_counts(libs, db)
 
 
-@router.post("", response_model=ImageLibraryRead, status_code=201)
-def create_image_library(body: ImageLibraryCreate, db: Session = Depends(get_db)):
-    if not os.path.isdir(body.path):
-        raise HTTPException(400, "Path does not exist or is not a directory")
-    overlapping = library_overlap([p for (p,) in db.query(ImageLibrary.path)], body.path)
-    if overlapping:
-        raise HTTPException(409, f"This folder overlaps the existing library at {overlapping}")
-    name = body.name or os.path.basename(body.path.rstrip("/"))
-    lib = ImageLibrary(name=name, path=body.path)
-    db.add(lib)
-    attach_folder(db, lib)
-    db.commit()
-    db.refresh(lib)
-    from app.services import fs_watcher
-
-    fs_watcher.watch_library(lib.id, lib.path, kind="image")
-    return _to_read(lib, db)
-
-
-@router.get("/{library_id}/leftovers")
-def image_library_leftovers(library_id: int, db: Session = Depends(get_db)):
-    """The originals kept for this library's files."""
-    lib = db.get(ImageLibrary, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    return originals_catalogue.leftovers(db, "image", lib.path)
-
-
-@router.delete("/{library_id}", status_code=204)
 def delete_image_library(
     library_id: int, delete_leftovers: bool = False, db: Session = Depends(get_db)
 ):
