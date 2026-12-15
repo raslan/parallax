@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.library_folder import LibraryFolder
 from app.services import catalogue
+from app.services.catalogue_heavy import HEAVY_FIELDS, heavy_rows
 
 router = APIRouter(prefix="/catalogue", tags=["catalogue"])
 
@@ -30,6 +31,11 @@ class CatalogueRow(BaseModel):
     orientation: int | None = None
     live_clip: str | None = None
     codec: str | None = None
+    bitrate: int | None = None
+    fps: float | None = None
+    status: str | None = None
+    scanned: bool | None = None
+    disk_rel_path: str | None = None
     has_thumbnail: bool = False
     has: list[str]
     missing: list[str]
@@ -51,3 +57,30 @@ def get_catalogue(
     if not folder:
         raise HTTPException(404, "Folder not found")
     return JSONResponse(catalogue.rows_for(db, folder, kind))
+
+
+@router.get("/heavy", response_model=None)
+def get_catalogue_heavy(
+    folder_id: int,
+    kind: Literal["video", "image", "audio"],
+    fields: str,
+    folder: str | None = None,
+    recurse: bool | None = None,
+    db: Session = Depends(get_db),
+):
+    """Per-file values too big for the slim rows, for the asked fields only and one folder scope.
+
+    `fields` is comma separated. Files lacking a value leave it out. Join to the slim rows by `id`.
+    """
+    parent = db.get(LibraryFolder, folder_id)
+    if not parent:
+        raise HTTPException(404, "Folder not found")
+    asked = [f for f in fields.split(",") if f]
+    unknown = [f for f in asked if f not in HEAVY_FIELDS[kind]]
+    if unknown:
+        raise HTTPException(422, f"Unknown field for {kind}: {', '.join(unknown)}")
+    try:
+        rows = heavy_rows(db, parent, kind, asked, folder, recurse)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return JSONResponse(rows)

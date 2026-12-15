@@ -18,8 +18,16 @@ _LIBRARIES = {"video": Library, "image": ImageLibrary, "audio": AudioLibrary}
 
 def _rel_path(path: str, root: str) -> str:
     prefix = root.rstrip(os.sep) + os.sep
-    rel = path[len(prefix) :] if path.startswith(prefix) else path
-    return unicodedata.normalize("NFC", rel)
+    return path[len(prefix) :] if path.startswith(prefix) else path
+
+
+def _nfc(text: str) -> str:
+    return unicodedata.normalize("NFC", text)
+
+
+def _disk_rel_path(path: str, root: str) -> str | None:
+    rel = _rel_path(path, root)
+    return rel if rel != _nfc(rel) else None
 
 
 def _thumbs(directory: str) -> set[str]:
@@ -49,7 +57,9 @@ def _base(kind: str, lib, f, thumbs: set[str]) -> dict:
         "id": f.id,
         "kind": kind,
         "library_id": lib.id,
-        "rel_path": _rel_path(f.path, lib.path),
+        "rel_path": _nfc(_rel_path(f.path, lib.path)),
+        # Only when the disk's spelling differs from the NFC one, so the real path can be rebuilt.
+        "disk_rel_path": _disk_rel_path(f.path, lib.path),
         "name": f.filename,
         "size": f.size,
         "mtime": f.file_mtime,
@@ -80,6 +90,10 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
         File.file_height,
         File.duration,
         File.codec_name,
+        File.video_bitrate,
+        File.file_fps,
+        File.status,
+        File.scanned_at.isnot(None).label("scanned"),
         File.byte_hash.isnot(None).label("byte_hash"),
         File.phash.isnot(None).label("phash"),
         File.phash_frames.isnot(None).label("phash_frames"),
@@ -92,6 +106,10 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
             height=f.file_height,
             duration=f.duration,
             codec=f.codec_name,
+            bitrate=f.video_bitrate,
+            fps=f.file_fps,
+            status=f.status,
+            scanned=f.scanned,
             **_flags(
                 byte_hash=f.byte_hash,
                 phash=f.phash,
@@ -130,7 +148,7 @@ def _image_rows(db: Session, lib: ImageLibrary) -> list[dict]:
             width=f.height if turned else f.width,
             height=f.width if turned else f.height,
             orientation=f.orientation,
-            live_clip=_rel_path(f.live_clip, lib.path) if f.live_clip else None,
+            live_clip=_nfc(_rel_path(f.live_clip, lib.path)) if f.live_clip else None,
             codec=f.extension,
             **_flags(phash=f.phash, detections=f.detections),
         )

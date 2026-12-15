@@ -327,6 +327,30 @@ def _image_state(f) -> tuple:
     )
 
 
+def _repair_live_clips(db, library_id: int, changed: frozenset[str], clip_events: frozenset[str]):
+    """Pair once per batch every photo that changed or shares a stem with a clip event."""
+    from app.models.image import ImageFile
+    from app.services.image_scanner import pair_live_clips
+
+    def key(path: str) -> tuple[str, str]:
+        return os.path.dirname(path), os.path.splitext(os.path.basename(path))[0].lower()
+
+    stems = {key(p) for p in clip_events}
+    rows = [
+        f
+        for f in db.query(ImageFile).filter(ImageFile.library_id == library_id)
+        if f.path in changed or key(f.path) in stems
+    ]
+    if not rows:
+        return
+    before = {f.id: f.live_clip for f in rows}
+    pair_live_clips(rows)
+    if any(f.live_clip != before[f.id] for f in rows):
+        db.commit()
+    else:
+        db.rollback()
+
+
 def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.database import SessionLocal
     from app.models.image import ImageDetection, ImageFile
@@ -335,11 +359,14 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.services.image_scanner import (
         _thumbnail_path,
         collect_image_paths,
-        pair_live_clips,
     )
     from app.services.image_scanner import (
         generate_thumbnail as img_thumb,
     )
+    from app.services.live_photo import CLIP_EXTENSION
+
+    clip_events = frozenset(p for p in changed if p.lower().endswith(CLIP_EXTENSION))
+    changed = changed - clip_events
 
     db = SessionLocal()
     try:
@@ -390,7 +417,6 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     f.exif_gps = meta["exif_gps"]
                     f.exif_camera = meta["exif_camera"]
                     f.orientation = meta["orientation"]
-                    pair_live_clips([f])
                     after = _image_state(f)
                     if before != after:
                         f.scanned_at = now()
@@ -422,7 +448,6 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                         status=ImageStatus.SCANNED,
                         scanned_at=now(),
                     )
-                    pair_live_clips([f])
                     db.add(f)
                     db.commit()
                     db.refresh(f)
@@ -431,6 +456,8 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                 # One bad image costs only itself, not the rest of the batch.
                 db.rollback()
                 logger.exception("Watcher: could not refresh %s", path)
+
+        _repair_live_clips(db, library_id, changed, clip_events)
 
         if changed or pruned:
             logger.info(
@@ -636,7 +663,10 @@ class _Handler:
         name = os.path.basename(norm)
         if name.startswith(".") or ".compressing" in name or ".transcoding" in name:
             return False
-        return os.path.splitext(name)[1].lower() in self.valid_exts
+        return os.path.splitext(name)[1].lower() in self.valid_exts or self._is_clip(path)
+
+    def _is_clip(self, path: str) -> bool:
+        return self.kind == "image" and path.lower().endswith(".mov")
 
     def _record(self, path: str, deleted: bool) -> None:
         if not self._is_relevant(path):
@@ -644,7 +674,8 @@ class _Handler:
         key: _Key = (self.kind, self.library_id)
         with _lock:
             p = _pending.setdefault(key, _Pending())
-            if deleted:
+            # A clip is never a row: its add or removal both mean "re-pair the photo".
+            if deleted and not self._is_clip(path):
                 p.deleted.add(path)
                 p.changed.discard(path)
             else:

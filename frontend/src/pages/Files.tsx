@@ -1,570 +1,224 @@
-import { useEffect, useState } from "react";
-import { SortDirButton } from "@/components/SortDir";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Film, Folder, ChevronRight as Caret } from "lucide-react";
-import { ToolbarSearch, ViewToggle } from "@/components/DataToolbar";
-import { FileListHeader, FileListRow, FileRowName } from "@/components/FileSelectGrid";
-import { Card, CardContent } from "@/components/ui/card";
+import { useMemo, useState } from "react";
+import { Film, Loader2, Trash2 } from "lucide-react";
+import { ToolbarSearch } from "@/components/DataToolbar";
 import { EmptyState } from "@/components/EmptyState";
-import { RelativeTime } from "@/components/RelativeTime";
-import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
-import { buildRowActions } from "@/lib/rowActions";
-import { QueryError } from "@/components/QueryError";
-import { GridSkeleton } from "@/components/Skeletons";
-import { api, qk } from "@/lib/api";
-import type { VideoFile } from "@/types/file";
-import type { Library, BrowseResponse } from "@/types/library";
-import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VideoThumbnail } from "@/components/VideoThumbnail";
-import { PageGrid } from "@/components/PageGrid";
-import { formatSize, formatDuration, formatBitrate, formatUnixDate } from "@/lib/format";
-import { SectionHeader } from "@/components/SectionHeader";
-import { GridSizeControl } from "@/components/GridSizeControl";
-import { useGridSize } from "@/hooks/useGridSize";
-import { useLiveFiles } from "@/hooks/useLiveFiles";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { PageTitle } from "@/components/PageTitle";
-import { FlowGrid } from "@/components/FlowGrid";
-import { useBreakpointColumns } from "@/hooks/useBreakpointColumns";
-
-function ThumbnailCard({ file, onPlay }: { file: VideoFile; onPlay: () => void }) {
-  const actions = buildRowActions({ onPlay, path: file.path });
-  return (
-    <RowContextMenu actions={actions}>
-      <Card
-        className="overflow-hidden cursor-pointer group transition-shadow hover:ring-1 hover:ring-primary"
-        onClick={onPlay}
-      >
-        <div className="aspect-4/3 bg-muted relative flex items-center justify-center">
-          <VideoThumbnail
-            fileId={file.id}
-            scannedAt={file.scanned_at}
-            alt={file.filename}
-            imgClassName="w-full h-full object-cover"
-          />
-          <div className="absolute bottom-1.5 left-1.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 touch:opacity-100">
-            <RowMoreMenu actions={actions} className="bg-black/60 text-white hover:bg-black/80" />
-          </div>
-        </div>
-        <CardContent className="p-2.5 space-y-0.5 border-t border-border bg-px-elevated">
-          <p className="text-xs font-medium truncate" title={file.filename}>
-            {file.filename}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {formatSize(file.size)}
-            {file.duration ? ` · ${formatDuration(file.duration)}` : ""}
-            {file.codec_name ? ` · ${file.codec_name.toUpperCase()}` : ""}
-            {file.video_bitrate ? ` · ${formatBitrate(file.video_bitrate)}` : ""}
-          </p>
-        </CardContent>
-      </Card>
-    </RowContextMenu>
-  );
-}
-
-/**
- * Secondary columns drop away on a narrow desktop window so the name stays readable. A stacked
- * row puts them all under the name, where there is room.
- */
-function VideoColumns({ file }: { file: VideoFile }) {
-  return (
-    <>
-      <span
-        role="cell"
-        className="hidden md:block stacked:block w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
-      >
-        {file.codec_name ? file.codec_name.toUpperCase() : "—"}
-      </span>
-      <span
-        role="cell"
-        className="w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
-      >
-        {formatDuration(file.duration)}
-      </span>
-      <span
-        role="cell"
-        className="hidden md:block stacked:block w-20 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono"
-      >
-        {file.video_bitrate ? formatBitrate(file.video_bitrate) : "—"}
-      </span>
-      {/* Stacked, no header stands over a date to say which one it is. */}
-      <span
-        role="cell"
-        className="hidden lg:block stacked:block w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono stacked:before:content-['content:_']"
-      >
-        {formatUnixDate(file.file_date)}
-      </span>
-      <span
-        role="cell"
-        className="hidden lg:block stacked:block w-24 shrink-0 text-right tabular-nums text-xs text-muted-foreground font-mono stacked:before:content-['modified:_']"
-      >
-        <RelativeTime unix={file.file_mtime} fallback="—" inControl />
-      </span>
-      <span
-        role="cell"
-        className="w-16 shrink-0 text-right tabular-nums text-xs text-muted-foreground"
-      >
-        {formatSize(file.size)}
-      </span>
-    </>
-  );
-}
-
-function VideoListRow({ file, onPlay }: { file: VideoFile; onPlay: () => void }) {
-  return (
-    <FileListRow
-      role="row"
-      file={file}
-      selectable={false}
-      clickAction="play"
-      selected={false}
-      onToggle={() => {}}
-      onPlay={onPlay}
-      thumbnail={
-        <VideoThumbnail
-          fileId={file.id}
-          scannedAt={file.scanned_at}
-          alt={file.filename}
-          imgClassName="h-8 w-14 object-cover rounded"
-          iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
-          fallbackClassName="h-8 w-14 bg-muted rounded"
-        />
-      }
-      name={<FileRowName filename={file.filename} path={file.path} />}
-      columns={<VideoColumns file={file} />}
-      // The list measures its rows, so a stacked one takes the height its lines need.
-      className="pl-3 pr-3 border-border hover:bg-muted/20 stacked:h-auto stacked:py-2"
-    />
-  );
-}
-
-function VideoListHeader() {
-  return (
-    <div role="row">
-      <FileListHeader
-        selectable={false}
-        className="px-3 py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider rounded-t-lg"
-      >
-        <div role="columnheader" className="flex-1">
-          Filename
-        </div>
-        <div role="columnheader" className="hidden md:block stacked:block w-16 shrink-0 text-right">
-          Codec
-        </div>
-        <div role="columnheader" className="w-16 shrink-0 text-right">
-          Duration
-        </div>
-        <div role="columnheader" className="hidden md:block stacked:block w-20 shrink-0 text-right">
-          Bitrate
-        </div>
-        <div role="columnheader" className="hidden lg:block stacked:block w-24 shrink-0 text-right">
-          Content date
-        </div>
-        <div role="columnheader" className="hidden lg:block stacked:block w-24 shrink-0 text-right">
-          Date modified
-        </div>
-        <div role="columnheader" className="w-16 shrink-0 text-right">
-          Size
-        </div>
-      </FileListHeader>
-    </div>
-  );
-}
-
-function DirCard({ name, onClick }: { name: string; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-sm hover:bg-accent transition-colors text-left w-full pointer-coarse:min-h-11"
-    >
-      <Folder className="h-4 w-4 shrink-0 text-muted-foreground" />
-      <span className="truncate flex-1">{name}</span>
-      <Caret className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-    </button>
-  );
-}
-
-function Breadcrumb({
-  library,
-  path,
-  onNavigate,
-}: {
-  library: Library;
-  path: string;
-  onNavigate: (p: string) => void;
-}) {
-  const parts = path ? path.split("/") : [];
-  return (
-    <nav className="flex items-center gap-1 text-sm flex-wrap">
-      <button
-        onClick={() => onNavigate("")}
-        className="text-primary hover:underline font-medium truncate max-w-[160px] pointer-coarse:min-h-11"
-        title={library.name}
-      >
-        {library.name}
-      </button>
-      {parts.map((part, i) => {
-        const segPath = parts.slice(0, i + 1).join("/");
-        const isLast = i === parts.length - 1;
-        return (
-          <span key={segPath} className="flex items-center gap-1">
-            <Caret className="h-3.5 w-3.5 text-muted-foreground" />
-            {isLast ? (
-              <span className="text-foreground truncate max-w-[200px]">{part}</span>
-            ) : (
-              <button
-                onClick={() => onNavigate(segPath)}
-                className="text-primary hover:underline truncate max-w-[200px] pointer-coarse:min-h-11"
-              >
-                {part}
-              </button>
-            )}
-          </span>
-        );
-      })}
-    </nav>
-  );
-}
-
-function LibraryBrowser({
-  library,
-  sortBy,
-  sortDir,
-  viewMode,
-  gridSize,
-  search,
-  onPlay,
-}: {
-  library: Library;
-  sortBy: string;
-  sortDir: string;
-  viewMode: "grid" | "list";
-  gridSize: number;
-  search: string;
-  onPlay: (f: VideoFile) => void;
-}) {
-  const [path, setPath] = useState("");
-  const dirColumns = useBreakpointColumns(1, 2, 3, 4);
-
-  useEffect(() => {
-    // Prop-sync reset: clear the sub-path when the selected library changes
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPath("");
-  }, [library.id]);
-
-  const {
-    data: browse,
-    isLoading: loading,
-    error: browseError,
-    refetch: refetchBrowse,
-  } = useQuery<BrowseResponse>({
-    queryKey: qk.libraryBrowse(library.id, path, sortBy, sortDir),
-    queryFn: () => api.browseLibrary(library.id, path, undefined, sortBy, sortDir),
-  });
-
-  const navigate = (subdir: string) => setPath(subdir ? (path ? `${path}/${subdir}` : subdir) : "");
-
-  return (
-    <div className="md:h-full flex flex-col gap-4">
-      <Breadcrumb library={library} path={path} onNavigate={setPath} />
-      {loading ? (
-        <GridSkeleton />
-      ) : browseError ? (
-        <QueryError error={browseError} onRetry={() => void refetchBrowse()} />
-      ) : !browse || (browse.dirs.length === 0 && browse.files.length === 0) ? (
-        <EmptyState icon={Film} title="No files in this folder" size="sm" />
-      ) : (
-        <div className="flex-1 min-h-0 flex flex-col gap-4">
-          {browse.dirs.length > 0 && (
-            <div className="shrink-0">
-              <FlowGrid
-                mode="grid"
-                dynamicHeight
-                items={browse.dirs}
-                getKey={(dir) => dir}
-                columns={dirColumns}
-                gap={6}
-                itemHeight={42}
-                renderItem={(dir) => <DirCard name={dir} onClick={() => navigate(dir)} />}
-              />
-            </div>
-          )}
-          {browse.files.length > 0 && (
-            <div className="flex-1 min-h-0 flex flex-col gap-4">
-              {browse.dirs.length > 0 && (
-                <div className="border-t pt-4 shrink-0">
-                  <SectionHeader>Files in this folder</SectionHeader>
-                </div>
-              )}
-              {(() => {
-                const visibleFiles = search.trim()
-                  ? browse.files.filter((f) =>
-                      f.filename.toLowerCase().includes(search.toLowerCase()),
-                    )
-                  : browse.files;
-                return viewMode === "grid" ? (
-                  <div className="flex-1 min-h-0">
-                    <PageGrid
-                      items={visibleFiles}
-                      getKey={(f) => f.id}
-                      mode="grid"
-                      itemHeight={200}
-                      itemAspectRatio={4 / 3}
-                      itemChromeHeight={58}
-                      dynamicHeight
-                      minColumnWidth={gridSize}
-                      resetKey={`${library.id}-${path}-${sortBy}-${sortDir}-${search}-${gridSize}`}
-                      renderItem={(f) => <ThumbnailCard file={f} onPlay={() => onPlay(f)} />}
-                    />
-                  </div>
-                ) : (
-                  <div
-                    role="table"
-                    aria-label="Files"
-                    className="flex-1 min-h-0 flex flex-col rounded-lg border border-border overflow-hidden"
-                  >
-                    <VideoListHeader />
-                    <div className="flex-1 min-h-0">
-                      <PageGrid
-                        items={visibleFiles}
-                        getKey={(f) => f.id}
-                        mode="list"
-                        itemHeight={54}
-                        dynamicHeight
-                        resetKey={`${library.id}-${path}-${sortBy}-${sortDir}-${search}`}
-                        renderItem={(f) => <VideoListRow file={f} onPlay={() => onPlay(f)} />}
-                      />
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function FlatView({
-  sortBy,
-  sortDir,
-  viewMode,
-  gridSize,
-  search,
-  onPlay,
-}: {
-  sortBy: string;
-  sortDir: string;
-  viewMode: "grid" | "list";
-  gridSize: number;
-  search: string;
-  onPlay: (f: VideoFile) => void;
-}) {
-  const {
-    data: files = [],
-    isLoading: loading,
-    error,
-    refetch,
-  } = useQuery({
-    queryKey: qk.files({ sortBy, sortDir }),
-    queryFn: () => api.getFiles({ sort_by: sortBy, sort_dir: sortDir }),
-  });
-
-  if (loading) return <GridSkeleton />;
-  if (error) return <QueryError error={error} onRetry={() => void refetch()} />;
-
-  const visibleFiles = search.trim()
-    ? files.filter((f) => f.filename.toLowerCase().includes(search.toLowerCase()))
-    : files;
-
-  if (visibleFiles.length === 0)
-    return (
-      <EmptyState
-        icon={Film}
-        title="No files found"
-        description={
-          search.trim()
-            ? "No files match your search."
-            : "Add a library and run a scan to populate this view."
-        }
-      />
-    );
-
-  return (
-    <div className="md:h-full flex flex-col gap-3">
-      {viewMode === "grid" ? (
-        <div className="flex-1 min-h-0">
-          {/* TODO(anim): useAutoAnimate here once this grid moves off PageGrid */}
-          <PageGrid
-            items={visibleFiles}
-            getKey={(f) => f.id}
-            mode="grid"
-            itemHeight={200}
-            itemAspectRatio={4 / 3}
-            itemChromeHeight={58}
-            dynamicHeight
-            minColumnWidth={gridSize}
-            resetKey={`${sortBy}-${sortDir}-${search}-${gridSize}`}
-            renderItem={(f) => <ThumbnailCard file={f} onPlay={() => onPlay(f)} />}
-          />
-        </div>
-      ) : (
-        <div
-          role="table"
-          aria-label="Files"
-          className="flex-1 min-h-0 flex flex-col rounded-lg border border-border overflow-hidden"
-        >
-          <VideoListHeader />
-          <div className="flex-1 min-h-0">
-            <PageGrid
-              items={visibleFiles}
-              getKey={(f) => f.id}
-              mode="list"
-              itemHeight={54}
-              dynamicHeight
-              resetKey={`${sortBy}-${sortDir}-${search}`}
-              renderItem={(f) => <VideoListRow file={f} onPlay={() => onPlay(f)} />}
-            />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-const SORT_OPTIONS = [
-  { value: "filename", label: "Name" },
-  { value: "extension", label: "Extension" },
-  { value: "size", label: "Size" },
-  { value: "duration", label: "Duration" },
-  { value: "video_bitrate", label: "Bitrate" },
-  { value: "file_date", label: "Content date" },
-  { value: "created_at", label: "Added to library" },
-  { value: "file_mtime", label: "Date modified" },
-];
+import { QueryError } from "@/components/QueryError";
+import { SectionHeader } from "@/components/SectionHeader";
+import { SelectionBar } from "@/components/SelectionBar";
+import { GridSkeleton } from "@/components/Skeletons";
+import { VideoPlayerModal } from "@/components/VideoPlayerModal";
+import { LibraryBrowse } from "@/components/browse/LibraryBrowse";
+import { LibraryCards } from "@/components/browse/LibraryCards";
+import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
+import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
+import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
+import { Button } from "@/components/ui/button";
+import { useDeleteVideoFiles } from "@/hooks/useDeleteVideoFiles";
+import { useGridSize } from "@/hooks/useGridSize";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
+import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
+import { useSort } from "@/hooks/useSort";
+import { useScanMissing } from "@/hooks/useScanMissing";
+import { useVideoFiles } from "@/hooks/useVideoFiles";
+import { api } from "@/lib/api";
+import { countUnmeasured, scopeLabel } from "@/lib/unmeasured";
+import { sumSizeOf } from "@/lib/format";
+import type { FolderSortKey } from "@/lib/organizeSort";
+import { videoFields } from "@/lib/videoFields";
+import { VIDEO_SORT_OPTIONS, type VideoItem, type VideoSortKey } from "@/lib/videoRows";
 
 export function Files() {
-  const queryClient = useQueryClient();
-  const [selectedLibraryId, setSelectedLibraryId] = useState<number | "all">("all");
-  const [sortBy, setSortBy] = useState("filename");
+  const [sortBy, setSortBy] = useState<VideoSortKey>("filename");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(180);
   const [search, setSearch] = useState("");
-  const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
+  const [playing, setPlaying] = useState<VideoItem | null>(null);
+  const [scroller, pageRef] = useScrollParent();
+  const folderSort = useSort<FolderSortKey>("name");
 
-  const { data: libraries = [] } = useQuery<Library[]>({
-    queryKey: qk.libraries(),
-    queryFn: () => api.getLibraries(),
-  });
+  const desktop = useIsDesktop();
+  const builder = useQueryBuilder(videoFields);
+  const { foldersQ, folders, cards, current, browse, view, items, videoLibraryId } = useVideoFiles(
+    search,
+    sortBy,
+    sortDir,
+    builder.evaluate,
+  );
 
-  const selectedLibrary = libraries.find((l) => l.id === selectedLibraryId) ?? null;
+  // A file added, removed or changed in the open library: read its rows again.
+  useLiveCatalogue("video", videoLibraryId);
 
-  useLiveFiles("video", selectedLibrary?.id ?? null, () => {
-    void queryClient.invalidateQueries({ queryKey: qk.files() });
-    if (selectedLibrary) {
-      void queryClient.invalidateQueries({ queryKey: ["libraries", selectedLibrary.id, "browse"] });
-    }
-  });
+  const { selected, toggle, selectAll, selectNone, setOrder, marqueeProps } = useSelection();
+  const orderedIds = useMemo(() => items.map((f) => f.id), [items]);
+  useSelectionOrder(setOrder, orderedIds);
+  // Only what is on screen counts as picked: a scope or search change drops the rest from view.
+  const picked = useMemo(
+    () => new Set(orderedIds.filter((id) => selected.has(id))),
+    [orderedIds, selected],
+  );
+
+  const { deleting, deletePicked } = useDeleteVideoFiles(items, picked, selectNone);
+  const scanMissing = useScanMissing(current?.libraries, browse.folder, browse.scope);
+
+  const linkTo = (path: string | null) => {
+    const next = new URLSearchParams();
+    if (path !== null && browse.library !== null) next.set("lib", String(browse.library));
+    if (path) next.set("path", path);
+    return { search: next.toString() ? `?${next}` : "" };
+  };
+
+  const query = browse.catalogue;
+  let body;
+  if (foldersQ.isLoading) {
+    body = <GridSkeleton />;
+  } else if (foldersQ.error) {
+    body = <QueryError error={foldersQ.error} onRetry={() => void foldersQ.refetch()} />;
+  } else if (!folders || folders.length === 0) {
+    body = (
+      <EmptyState
+        icon={Film}
+        title="No files found"
+        description="Add a library and run a scan to populate this view."
+      />
+    );
+  } else if (browse.library === null) {
+    body = <LibraryCards libraries={cards} linkTo={(id) => ({ search: `?lib=${id}` })} />;
+  } else if (query.error) {
+    body = <QueryError error={query.error} onRetry={() => void query.refetch()} />;
+  } else {
+    body = (
+      <LibraryBrowse
+        libraryName={current?.name ?? ""}
+        hasLibraryList={folders.length > 1}
+        folder={browse.folder}
+        scope={browse.scope}
+        onScope={browse.setScope}
+        view={view}
+        linkTo={linkTo}
+        viewMode={viewMode}
+        cardSize={gridSize}
+        scrollElement={scroller}
+        sortKey={folderSort.sortKey}
+        sortDir={folderSort.sortDir}
+        onSort={folderSort.toggleSort}
+        actions={
+          <div className="flex items-center gap-2">
+            {desktop && (
+              <ToolbarSearch
+                value={search}
+                onChange={setSearch}
+                placeholder="Filter by name…"
+                className="w-56"
+              />
+            )}
+            <ViewFilterSheet
+              viewMode={viewMode}
+              onViewMode={setViewMode}
+              cardSize={gridSize}
+              onCardSize={setGridSize}
+              sortOptions={VIDEO_SORT_OPTIONS}
+              sortKey={sortBy}
+              onSortKey={setSortBy}
+              sortDir={sortDir}
+              onSortDir={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              search={search}
+              onSearch={setSearch}
+              registry={videoFields}
+              builder={builder}
+            />
+          </div>
+        }
+      >
+        {view && (
+          <ScanMissingBar
+            count={countUnmeasured(view.files, "phash")}
+            what="a visual fingerprint"
+            where={scopeLabel(browse.scope, browse.folder)}
+            running={scanMissing.running}
+            onScan={scanMissing.scan}
+          />
+        )}
+        {!view ? (
+          <GridSkeleton />
+        ) : view.files.length > 0 && items.length === 0 ? (
+          <EmptyState
+            icon={Film}
+            title="No files found"
+            description="No files match your filters."
+            size="sm"
+          />
+        ) : (
+          items.length > 0 && (
+            <div className="space-y-3">
+              <SectionHeader>Files · {items.length.toLocaleString()}</SectionHeader>
+              <VideoFileBrowser
+                items={items}
+                viewMode={viewMode}
+                cardSize={gridSize}
+                scrollElement={scroller}
+                selected={picked}
+                onToggle={toggle}
+                onPlay={setPlaying}
+                marquee={marqueeProps}
+              />
+            </div>
+          )
+        )}
+      </LibraryBrowse>
+    );
+  }
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
-      <div className="shrink-0">
+    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
+      <div>
         <PageTitle>Files</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
           Browse and manage video files across all libraries.
         </p>
       </div>
 
-      {/* In a narrow column the library and search share a line, the sort stretches across the
-          next, and the view switch and card size stand at the two edges of the last. */}
-      <div className="@container shrink-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={selectedLibraryId === "all" ? "all" : String(selectedLibraryId)}
-            onValueChange={(v) => setSelectedLibraryId(v === "all" ? "all" : Number(v))}
-          >
-            <SelectTrigger className="h-8 w-52 text-xs @max-3xl:w-0 @max-3xl:min-w-0 @max-3xl:flex-1">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All libraries (flat)</SelectItem>
-              {libraries.map((l) => (
-                <SelectItem key={l.id} value={String(l.id)}>
-                  {l.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      {body}
 
-          <ToolbarSearch
-            value={search}
-            onChange={setSearch}
-            className="w-44 @max-3xl:w-0 @max-3xl:flex-1"
-          />
+      <SelectionBar count={picked.size} bytes={sumSizeOf(items, picked)} onClear={selectNone}>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={deleting || picked.size === items.length}
+          onClick={() => selectAll(orderedIds)}
+        >
+          Select all
+        </Button>
+        <Button
+          variant="destructive"
+          size="sm"
+          disabled={deleting}
+          onClick={() => void deletePicked()}
+        >
+          {deleting ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+              Deleting…
+            </>
+          ) : (
+            <>
+              <Trash2 className="h-3.5 w-3.5 mr-2" />
+              Delete
+            </>
+          )}
+        </Button>
+      </SelectionBar>
 
-          <div className="flex flex-wrap items-center gap-1 ml-auto @max-3xl:w-full">
-            <Select value={sortBy} onValueChange={setSortBy}>
-              {/* Takes nearly all the spare width, so what shares its line keeps its own size. */}
-              <SelectTrigger className="h-8 w-36 text-xs @max-3xl:grow-[999]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SORT_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <SortDirButton
-              dir={sortDir}
-              onToggle={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-            />
-            <div className="flex items-center gap-1 @max-3xl:grow @max-3xl:justify-between">
-              <ViewToggle value={viewMode} onChange={setViewMode} />
-              {viewMode === "grid" && <GridSizeControl value={gridSize} onChange={setGridSize} />}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-1 min-h-0">
-        {selectedLibrary ? (
-          <LibraryBrowser
-            library={selectedLibrary}
-            sortBy={sortBy}
-            sortDir={sortDir}
-            viewMode={viewMode}
-            gridSize={gridSize}
-            search={search}
-            onPlay={setPlayingFile}
-          />
-        ) : (
-          <FlatView
-            sortBy={sortBy}
-            sortDir={sortDir}
-            viewMode={viewMode}
-            gridSize={gridSize}
-            search={search}
-            onPlay={setPlayingFile}
-          />
-        )}
-      </div>
-
-      {playingFile && (
+      {playing && (
         <VideoPlayerModal
-          file={playingFile}
-          streamUrl={api.streamUrl(playingFile.id)}
-          subtitleTracksUrl={api.subtitleTracksUrl(playingFile.id)}
-          onClose={() => setPlayingFile(null)}
+          file={playing}
+          streamUrl={api.streamUrl(playing.id)}
+          subtitleTracksUrl={api.subtitleTracksUrl(playing.id)}
+          onClose={() => setPlaying(null)}
         />
       )}
     </div>

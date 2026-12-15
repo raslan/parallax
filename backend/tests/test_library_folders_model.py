@@ -50,6 +50,25 @@ def test_libraries_sharing_a_path_get_one_folder(db, tmp_path):
     assert folders[audio.folder_id].path == str(lone)
 
 
+def test_a_retargeted_link_reuses_its_folder_row_instead_of_colliding(db, tmp_path):
+    from app.services.library_folders import _find_or_create
+
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(first)
+    row = _find_or_create(db, str(link), "Link")
+    db.commit()
+
+    link.unlink()
+    link.symlink_to(second)
+
+    assert _find_or_create(db, str(link), "Link").id == row.id
+    assert db.query(LibraryFolder).count() == 1
+
+
 def test_backfill_is_idempotent_and_joins_new_libraries(db, tmp_path):
     folder = tmp_path / "media"
     folder.mkdir()

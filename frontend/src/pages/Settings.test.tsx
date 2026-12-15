@@ -85,9 +85,9 @@ describe("Settings and the #account link", () => {
     const scrolled = vi.spyOn(Element.prototype, "scrollLeft", "set");
 
     at("/settings?tab=credits");
-    expect(scrolled).toHaveBeenLastCalledWith(750);
+    expect(scrolled).toHaveBeenLastCalledWith(870);
     fireEvent.click(screen.getByRole("button", { name: "AI Models" }));
-    expect(scrolled).toHaveBeenLastCalledWith(390);
+    expect(scrolled).toHaveBeenLastCalledWith(510);
 
     scrolled.mockRestore();
     for (const name of ["offsetLeft", "offsetWidth", "clientWidth"]) {
@@ -143,6 +143,7 @@ describe("Settings on a phone", () => {
     fireEvent.keyDown(picker(), { key: "ArrowDown" });
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "General",
+      "Libraries",
       "Transcoder",
       "Subtitles",
       "Keys & Accounts",

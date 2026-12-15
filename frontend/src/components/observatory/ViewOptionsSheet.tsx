@@ -110,7 +110,8 @@ export function ViewOptionsSheet({
           }
         }}
       >
-        <QuickSearch value={search} onChange={onSearch} />
+        {/* On desktop the page's control row holds this box beside the button. */}
+        {phone && <QuickSearch value={search} onChange={onSearch} />}
       </div>
       {pinned && (
         <p className="text-xs text-muted-foreground">

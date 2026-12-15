@@ -9,6 +9,7 @@ from app.models.settings import get_setting
 from app.services.byte_hash import compute_byte_hash
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
 from app.services.phash_scanner import _Cancelled, _extract_phash_frames
+from app.services.scope import Scope, in_scope
 from app.services.shared_audio import (
     compute_shared_audio,
     describe_plan,
@@ -188,7 +189,9 @@ def scope_extraction_groups(files: list[dict], criteria: dict) -> list[list[dict
     return groups
 
 
-def find_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
+def find_duplicates(
+    library_id: int, job_id: int, criteria: dict, scope: Scope | None = None
+) -> None:
     """Extraction-only: no comparison, no cached result. Scopes ffmpeg work
     to files that survive the free-tier funnel first (Task 4), then
     extracts whichever of byte-hash / pHash are enabled and not already
@@ -211,14 +214,16 @@ def find_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
             db.commit()
             arm_cancel(job_id)
 
-        all_files = (
-            db.query(File)
+        all_files = [
+            f
+            for f in db.query(File)
             .filter(
                 File.library_id == library_id,
                 File.status.in_([FileStatus.DONE, FileStatus.UNKNOWN]),
             )
             .all()
-        )
+            if in_scope(f.path, scope)
+        ]
         by_id = {f.id: f for f in all_files}
 
         plain = [

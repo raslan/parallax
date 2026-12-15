@@ -8,7 +8,7 @@ from app.models.image import ImageFile
 ALWAYS = {"id", "kind", "library_id", "rel_path", "name", "has_thumbnail", "has", "missing"}
 ALLOWED = ALWAYS | {
     "size", "mtime", "added_at", "taken_at", "width", "height", "duration", "orientation",
-    "live_clip", "codec",
+    "live_clip", "codec", "bitrate", "fps", "disk_rel_path", "status", "scanned",
 }  # fmt: skip
 
 
@@ -29,6 +29,8 @@ def _seed(env, root, libs):
                 size=10,
                 duration=5.0,
                 codec_name="h264",
+                video_bitrate=4_000_000,
+                file_fps=29.97,
                 file_width=640,
                 file_height=360,
                 file_date=100.0,
@@ -128,6 +130,10 @@ def test_fields_map_per_kind(lib_env, tmp_path):
         5.0,
         "h264",
     )
+    assert clip["bitrate"] == 4_000_000
+    assert "bitrate" not in by_name["bare.mp4"]
+    assert clip["fps"] == 29.97
+    assert "fps" not in by_name["bare.mp4"]
     assert clip["added_at"].startswith("2026-01-02")
     pic = by_name["pic.jpg"]
     assert (pic["taken_at"], pic["width"], pic.get("duration")) == (50.0, 10, None)
@@ -149,6 +155,24 @@ def test_rel_path_is_nfc(lib_env, tmp_path):
     row = lib_env.client.get("/api/catalogue", params={"folder_id": fid}).json()[0]
 
     assert row["rel_path"] == unicodedata.normalize("NFC", "café.mp3")
+    assert row["disk_rel_path"] == nfd
+
+
+def test_disk_rel_path_is_left_out_when_nfc_already_matches(lib_env, tmp_path):
+    (tmp_path / "m").mkdir()
+    fid, libs = _folder(lib_env, tmp_path / "m", ["audio"])
+    name = unicodedata.normalize("NFC", "café.mp3")
+    with lib_env.Session() as s:
+        s.add(
+            AudioFile(
+                library_id=libs["audio"], path=str(tmp_path / "m" / name), filename=name, size=1
+            )
+        )
+        s.commit()
+
+    row = lib_env.client.get("/api/catalogue", params={"folder_id": fid}).json()[0]
+
+    assert "disk_rel_path" not in row
 
 
 def test_thumbnail_flag_and_unknown_folder(lib_env, tmp_path):
@@ -167,3 +191,66 @@ def test_thumbnail_flag_and_unknown_folder(lib_env, tmp_path):
 
     assert row["has_thumbnail"] is True
     assert lib_env.client.get("/api/catalogue", params={"folder_id": 99999}).status_code == 404
+
+
+def test_video_rows_carry_status_and_scanned(lib_env, tmp_path):
+    (tmp_path / "m").mkdir()
+    fid, libs = _folder(lib_env, tmp_path / "m", ["video"])
+    with lib_env.Session() as s:
+        s.add(File(library_id=libs["video"], path=str(tmp_path / "m" / "a.mp4"), filename="a.mp4",
+                   size=1, status="done", scanned_at=datetime(2026, 1, 2)))  # fmt: skip
+        s.add(File(library_id=libs["video"], path=str(tmp_path / "m" / "b.mp4"), filename="b.mp4",
+                   size=1, status="unknown"))  # fmt: skip
+        s.commit()
+    got = lib_env.client.get("/api/catalogue", params={"folder_id": fid}).json()
+    rows = {r["name"]: r for r in got}
+    assert (rows["a.mp4"]["status"], rows["a.mp4"]["scanned"]) == ("done", True)
+    assert (rows["b.mp4"]["status"], rows["b.mp4"]["scanned"]) == ("unknown", False)
+
+
+def _heavy_seed(lib_env, root):
+    fid, libs = _folder(lib_env, root, ["video", "image"])
+    big = 2**62 + 1
+    with lib_env.Session() as s:
+        s.add(File(library_id=libs["video"], path=str(root / "top.mp4"), filename="top.mp4", size=1,
+                   phash=big, byte_hash="ab", audio_tracks='[{"codec": "aac"}]'))  # fmt: skip
+        s.add(File(library_id=libs["video"], path=str(root / "d" / "in.mp4"), filename="in.mp4",
+                   size=1))  # fmt: skip
+        s.add(File(library_id=libs["video"], path=str(root / "d" / "e" / "deep.mp4"),
+                   filename="deep.mp4", size=1, shared_audio="[[1, 0.5]]"))  # fmt: skip
+        s.commit()
+    return fid, lambda **p: lib_env.client.get(
+        "/api/catalogue/heavy", params={"folder_id": fid, "kind": "video", **p}
+    )
+
+
+def test_heavy_returns_only_asked_fields_and_leaves_out_nulls(lib_env, tmp_path):
+    (tmp_path / "m").mkdir()
+    _, get = _heavy_seed(lib_env, tmp_path / "m")
+    resp = get(fields="phash,audio_tracks")
+    assert resp.status_code == 200
+    rows = resp.json()
+    top = next(r for r in rows if "phash" in r)
+    assert top["phash"] == str(2**62 + 1)
+    assert top["audio_tracks"] == [{"codec": "aac"}]
+    assert set(top) == {"id", "phash", "audio_tracks"}
+    assert all(set(r) == {"id"} for r in rows if r["id"] != top["id"])
+
+
+def test_heavy_honours_folder_and_recurse(lib_env, tmp_path):
+    (tmp_path / "m" / "d" / "e").mkdir(parents=True)
+    _, get = _heavy_seed(lib_env, tmp_path / "m")
+    assert len(get(fields="byte_hash", folder="d", recurse="true").json()) == 2
+    assert len(get(fields="byte_hash", folder="d", recurse="false").json()) == 1
+    assert len(get(fields="byte_hash").json()) == 3
+    assert get(fields="byte_hash", folder="../x").status_code == 400
+
+
+def test_heavy_refuses_unknown_fields_and_folders(lib_env, tmp_path):
+    (tmp_path / "m").mkdir()
+    fid, get = _heavy_seed(lib_env, tmp_path / "m")
+    assert get(fields="path").status_code == 422
+    assert get(fields="phash", kind="image").status_code == 422
+    missing = {"folder_id": 999, "kind": "video", "fields": "phash"}
+    resp = lib_env.client.get("/api/catalogue/heavy", params=missing)
+    assert resp.status_code == 404

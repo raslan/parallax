@@ -11,6 +11,8 @@ import { identifyApi } from "./identify";
 import { downloadsApi } from "./downloads";
 import { galleriesApi } from "./galleries";
 import { organizeApi } from "./organize";
+import { catalogueApi } from "./catalogue";
+import { libraryFoldersApi } from "./libraryFolders";
 
 export const api = {
   ...librariesApi,
@@ -26,6 +28,8 @@ export const api = {
   ...downloadsApi,
   ...galleriesApi,
   ...organizeApi,
+  ...catalogueApi,
+  ...libraryFoldersApi,
 };
 
 export { qk } from "./queryKeys";

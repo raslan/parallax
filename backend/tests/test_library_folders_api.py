@@ -105,3 +105,22 @@ def test_patch_renames_and_validates_the_base_folders(lib_env, tmp_path):
     assert cleared.json()["obs_media_start"] is None
     assert lib_env.client.patch(url, json={"name": " "}).status_code == 400
     assert lib_env.client.patch("/api/library-folders/9999", json={}).status_code == 404
+
+
+def test_preview_counts_each_kind_like_the_scanners_do(lib_env, tmp_path):
+    for name in ["a.mp4", "b.mkv", "sub/c.mp3", "sub/d.jpg", "sub/e.png", "f.txt", ".hidden.mp4"]:
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"x")
+    (tmp_path / "_originals").mkdir()
+    (tmp_path / "_originals" / "old.mp4").write_bytes(b"x")
+
+    resp = lib_env.client.get("/api/library-folders/preview", params={"path": str(tmp_path)})
+
+    assert resp.status_code == 200
+    assert resp.json() == {"video": 2, "image": 2, "audio": 1}
+
+
+def test_preview_of_a_missing_folder_is_a_400(lib_env, tmp_path):
+    resp = lib_env.client.get("/api/library-folders/preview", params={"path": str(tmp_path / "x")})
+    assert resp.status_code == 400

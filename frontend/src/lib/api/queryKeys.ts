@@ -9,6 +9,7 @@
  * invalidation.
  */
 
+import type { CatalogueKind } from "@/types/catalogue";
 import type { ImageCompressFormat } from "@/types/imageCompress";
 import type { ObsFolderOptions } from "@/types/observatory";
 
@@ -20,6 +21,10 @@ export const qk = {
   statsSummary: (days: number) => ["stats", "summary", days] as const,
   statsTimeseries: (bucket: string, days: number) => ["stats", "timeseries", bucket, days] as const,
   statsBreakdown: (by: string, days: number) => ["stats", "breakdown", by, days] as const,
+
+  libraryFolders: () => ["library-folders"] as const,
+  libraryFolderPreview: (path: string) => ["library-folders", "preview", path] as const,
+  catalogue: (folderId: number, kind: CatalogueKind) => ["catalogue", folderId, kind] as const,
 
   libraries: () => ["libraries"] as const,
   libraryStats: () => ["libraries", "stats"] as const,

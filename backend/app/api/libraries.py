@@ -26,6 +26,7 @@ from app.services.common import library_overlap
 from app.services.library_folders import attach_folder
 from app.services.originals_common import move_to_originals
 from app.services.scanner import clear_thumbnail_failed_marker, scan_library, thumbnail_path
+from app.services.scope import resolve_scope
 
 router = APIRouter(prefix="/libraries", tags=["libraries"])
 
@@ -361,15 +362,25 @@ def browse_library(
     )
 
 
+def _scope_or_400(lib: Library, folder: str | None, recurse: bool | None):
+    try:
+        return resolve_scope(lib.path, folder, recurse)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
 @router.post("/{library_id}/phash-scan", status_code=202)
 async def trigger_phash_scan(
     library_id: int,
     reset: bool = False,
+    folder: str | None = None,
+    recurse: bool | None = None,
     db: Session = Depends(get_db),
 ):
     lib = db.get(Library, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
+    scope = _scope_or_400(lib, folder, recurse)
     file_count = db.query(func.count(File.id)).filter(File.library_id == library_id).scalar()
     if file_count == 0:
         raise HTTPException(
@@ -383,7 +394,7 @@ async def trigger_phash_scan(
     db.add(job)
     db.commit()
     db.refresh(job)
-    await enqueue(job.id, scan_phash_library, library_id, job.id, reset)
+    await enqueue(job.id, scan_phash_library, library_id, job.id, reset, scope)
     return {"job_id": job.id, "message": "pHash scan queued"}
 
 
@@ -391,11 +402,14 @@ async def trigger_phash_scan(
 async def find_duplicates_endpoint(
     library_id: int,
     body: DuplicateCriteriaRequest = Body(default=DuplicateCriteriaRequest()),
+    folder: str | None = None,
+    recurse: bool | None = None,
     db: Session = Depends(get_db),
 ):
     lib = db.get(Library, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
+    scope = _scope_or_400(lib, folder, recurse)
     file_count = db.query(func.count(File.id)).filter(File.library_id == library_id).scalar()
     if file_count == 0:
         raise HTTPException(
@@ -409,7 +423,7 @@ async def find_duplicates_endpoint(
     db.add(job)
     db.commit()
     db.refresh(job)
-    await enqueue(job.id, find_duplicates, library_id, job.id, body.model_dump())
+    await enqueue(job.id, find_duplicates, library_id, job.id, body.model_dump(), scope)
     return {"job_id": job.id, "message": "Duplicate extraction queued"}
 
 

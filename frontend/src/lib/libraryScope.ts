@@ -6,6 +6,9 @@ export type Scope = "all" | "folder" | "recurse";
 export interface FolderView {
   folders: FolderNodeInfo[];
   files: CatalogueRow[];
+  /** Everything in the open folder and below, and only the files directly in it. */
+  total: Counts;
+  direct: Counts;
 }
 
 const COUNT_KEY: Record<CatalogueKind, "videos" | "images" | "audio"> = {
@@ -15,8 +18,19 @@ const COUNT_KEY: Record<CatalogueKind, "videos" | "images" | "audio"> = {
 };
 
 /** A folder path as the rows write it: NFC, no leading, trailing or doubled slashes. */
-function clean(folder: string): string {
+export function cleanFolder(folder: string): string {
   return folder.normalize("NFC").split("/").filter(Boolean).join("/");
+}
+
+/** The deepest folder at or above `folder` that still holds a row; "" (the root) if none does. */
+export function nearestFolder(rows: CatalogueRow[], folder: string): string {
+  let path = cleanFolder(folder);
+  while (path) {
+    const prefix = `${path}/`;
+    if (rows.some((r) => r.rel_path.startsWith(prefix))) return path;
+    path = path.slice(0, Math.max(0, path.lastIndexOf("/")));
+  }
+  return "";
 }
 
 function emptyCounts(): Counts {
@@ -35,8 +49,16 @@ function add(counts: Counts, row: CatalogueRow) {
  * Folder and Recurse both offer a card per immediate subfolder.
  */
 export function folderView(rows: CatalogueRow[], folder: string, scope: Scope): FolderView {
-  if (scope === "all") return { folders: [], files: rows };
-  const base = clean(folder);
+  const total = emptyCounts();
+  const direct = emptyCounts();
+  if (scope === "all") {
+    for (const row of rows) {
+      add(total, row);
+      add(direct, row);
+    }
+    return { folders: [], files: rows, total, direct };
+  }
+  const base = cleanFolder(folder);
   const prefix = base ? `${base}/` : "";
   const files: CatalogueRow[] = [];
   const cards = new Map<string, FolderNodeInfo>();
@@ -45,7 +67,11 @@ export function folderView(rows: CatalogueRow[], folder: string, scope: Scope): 
     const rest = row.rel_path.slice(prefix.length);
     const slash = rest.indexOf("/");
     if (slash === -1 || scope === "recurse") files.push(row);
-    if (slash === -1) continue;
+    add(total, row);
+    if (slash === -1) {
+      add(direct, row);
+      continue;
+    }
     const name = rest.slice(0, slash);
     let card = cards.get(name);
     if (!card) {
@@ -55,5 +81,5 @@ export function folderView(rows: CatalogueRow[], folder: string, scope: Scope): 
     add(card.total, row);
     if (rest.indexOf("/", slash + 1) === -1) add(card.direct, row);
   }
-  return { folders: [...cards.values()], files };
+  return { folders: [...cards.values()], files, total, direct };
 }

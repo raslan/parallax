@@ -619,6 +619,69 @@ def test_image_new_and_missing_files_are_reconciled(image_env, tmp_path):
     assert list(_images(image_env, lib_id)) == [keep]
 
 
+def _pair_by_stem(monkeypatch):
+    """Pairs a photo with a same-stem .mov and records how many times pairing ran."""
+    from app.services import live_photo
+
+    calls = []
+
+    def find_clips(paths):
+        calls.append(list(paths))
+        found = {}
+        for p in paths:
+            clip = os.path.splitext(p)[0] + ".mov"
+            if os.path.exists(clip):
+                found[p] = live_photo.ClipInfo(clip, 1, False)
+        return found
+
+    monkeypatch.setattr(live_photo, "find_clips", find_clips)
+    return calls
+
+
+def test_image_clip_added_then_removed_repairs_the_photo(image_env, monkeypatch, tmp_path):
+    _pair_by_stem(monkeypatch)
+    root = tmp_path / "pics"
+    photo = _png(root / "IMG_1.png")
+    lib_id = _image_library(image_env, root)
+    fs_watcher._apply_image_changes(lib_id, frozenset())
+    assert _images(image_env, lib_id)[photo].live_clip is None
+
+    clip = _touch(root / "IMG_1.mov")
+    fs_watcher._apply_image_changes(lib_id, frozenset({clip}))
+    assert _images(image_env, lib_id)[photo].live_clip == clip
+    assert list(_images(image_env, lib_id)) == [photo]
+
+    os.remove(clip)
+    fs_watcher._apply_image_changes(lib_id, frozenset({clip}))
+    assert _images(image_env, lib_id)[photo].live_clip is None
+
+
+def test_image_batch_pairs_once_not_per_photo(image_env, monkeypatch, tmp_path):
+    calls = _pair_by_stem(monkeypatch)
+    root = tmp_path / "pics"
+    paths = [_png(root / f"{i}.png") for i in range(4)]
+    lib_id = _image_library(image_env, root)
+
+    fs_watcher._apply_image_changes(lib_id, frozenset(paths))
+
+    assert len(calls) == 1
+    assert sorted(calls[0]) == sorted(paths)
+
+
+def test_image_watcher_hears_about_clips_even_when_they_are_deleted(monkeypatch):
+    handler = fs_watcher._Handler(7, kind="image")
+    assert handler._is_relevant("/pics/IMG_1.MOV")
+    assert not fs_watcher._Handler(7, kind="audio")._is_relevant("/pics/IMG_1.mov")
+
+    monkeypatch.setattr(fs_watcher, "_arm_timer", lambda *a: None)
+    fs_watcher._pending.clear()
+    handler._record("/pics/IMG_1.mov", deleted=True)
+    pending = fs_watcher._pending[("image", 7)]
+    assert pending.changed == {"/pics/IMG_1.mov"}
+    assert not pending.deleted
+    fs_watcher._pending.clear()
+
+
 def test_image_library_whose_folder_vanished_keeps_its_rows(image_env, tmp_path):
     root = tmp_path / "pics"
     p = _png(root / "a.png")

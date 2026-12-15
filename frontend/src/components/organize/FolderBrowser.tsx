@@ -52,6 +52,7 @@ export function FolderBrowser({
   onDeleteOpen,
   leaving,
   redact = false,
+  emptyDescription,
 }: {
   folder: OrganizeFolder | undefined;
   viewMode: ViewMode;
@@ -68,6 +69,8 @@ export function FolderBrowser({
   /** Subfolder paths playing their delete exit animation. */
   leaving?: ReadonlySet<string>;
   redact?: boolean;
+  /** Replaces the Organize wording of the empty-folder message. */
+  emptyDescription?: string;
 }) {
   const cardWidth = folderCardWidth(cardSize);
 
@@ -140,7 +143,10 @@ export function FolderBrowser({
           <EmptyState
             icon={FolderTree}
             title="This folder is empty"
-            description={`${redact ? REDACTED_FOLDER : folder.name} has no files or subfolders that Organize can see (hidden entries are skipped).`}
+            description={
+              emptyDescription ??
+              `${redact ? REDACTED_FOLDER : folder.name} has no files or subfolders that Organize can see (hidden entries are skipped).`
+            }
           />
         )
       ) : viewMode === "grid" ? (

@@ -28,6 +28,17 @@ const ROWS = [
 ];
 const names = (rows: CatalogueRow[]) => rows.map((r) => r.rel_path);
 
+describe("folderView totals", () => {
+  it("counts everything below in total and only own files in direct, in every scope", () => {
+    for (const scope of ["folder", "recurse"] as const) {
+      const view = folderView(ROWS, "a", scope);
+      expect(view.total.files).toBe(4);
+      expect(view.direct.files).toBe(2);
+    }
+    expect(folderView(ROWS, "a", "all").total.files).toBe(ROWS.length);
+  });
+});
+
 describe("folderView", () => {
   it("All lists every row and no folder cards", () => {
     const view = folderView(ROWS, "a", "all");
@@ -62,8 +73,11 @@ describe("folderView", () => {
   });
 
   it("returns nothing for an empty or unknown folder", () => {
-    expect(folderView(ROWS, "nope", "recurse")).toEqual({ folders: [], files: [] });
-    expect(folderView([], "", "folder")).toEqual({ folders: [], files: [] });
+    for (const view of [folderView(ROWS, "nope", "recurse"), folderView([], "", "folder")]) {
+      expect(view.folders).toEqual([]);
+      expect(view.files).toEqual([]);
+      expect(view.total.files).toBe(0);
+    }
   });
 
   it("does not treat a name prefix as the folder", () => {

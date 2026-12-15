@@ -42,7 +42,7 @@ def _read(folder: LibraryFolder, db: Session) -> LibraryFolderRead:
         id=folder.id,
         name=folder.name,
         path=folder.path,
-        libraries=svc.folder_libraries(db, folder),
+        libraries=[LibraryRef.model_validate(lib) for lib in svc.folder_libraries(db, folder)],
         obs_media_start=folder.obs_media_start,
         obs_audio_start=folder.obs_audio_start,
     )
@@ -53,6 +53,21 @@ def list_library_folders(db: Session = Depends(get_db)):
     """Every added folder with the video, image and audio libraries it holds."""
     folders = db.query(LibraryFolder).order_by(LibraryFolder.created_at, LibraryFolder.id).all()
     return [_read(f, db) for f in folders]
+
+
+class MediaCounts(BaseModel):
+    video: int
+    image: int
+    audio: int
+
+
+@router.get("/preview", response_model=MediaCounts)
+def preview_library_folder(path: str):
+    """Count the video, image and audio files under a folder, before it is added."""
+    try:
+        return svc.count_media(path)
+    except svc.FolderInvalid as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.post("", response_model=LibraryFolderRead, status_code=201)

@@ -1,7 +1,18 @@
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
-import { Palette, KeyRound, Cpu, Clapperboard, Download, Heart, Captions, Zap } from "lucide-react";
+import {
+  Palette,
+  KeyRound,
+  Cpu,
+  Clapperboard,
+  Download,
+  FolderTree,
+  Heart,
+  Captions,
+  Zap,
+} from "lucide-react";
 import { GeneralTab } from "@/components/settings/GeneralTab";
+import { LibrariesTab } from "@/components/settings/LibrariesTab";
 import { TranscodingTab } from "@/components/settings/TranscodingTab";
 import { SubtitlesTab } from "@/components/settings/SubtitlesTab";
 import { CredentialsTab } from "@/components/settings/CredentialsTab";
@@ -21,6 +32,7 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 
 const TABS = [
   { id: "general", label: "General", icon: Palette },
+  { id: "libraries", label: "Libraries", icon: FolderTree },
   { id: "transcoder", label: "Transcoder", icon: Clapperboard },
   { id: "subtitles", label: "Subtitles", icon: Captions },
   { id: "credentials", label: "Keys & Accounts", icon: KeyRound },
@@ -131,6 +143,7 @@ export function Settings() {
       )}
 
       {activeTab === "general" && <GeneralTab />}
+      {activeTab === "libraries" && <LibrariesTab />}
       {activeTab === "transcoder" && <TranscodingTab />}
       {activeTab === "subtitles" && <SubtitlesTab />}
       {activeTab === "credentials" && <CredentialsTab />}

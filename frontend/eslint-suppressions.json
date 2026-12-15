@@ -442,11 +442,6 @@
       "count": 1
     }
   },
-  "src/pages/Files.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    }
-  },
   "src/pages/Galleries.tsx": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 3

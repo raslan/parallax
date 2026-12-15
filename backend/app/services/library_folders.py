@@ -7,7 +7,8 @@ from app.models.audio_library import AudioLibrary
 from app.models.image_library import ImageLibrary
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
-from app.services.common import library_overlap
+from app.services.common import EXCLUDED_DIRS, is_ignored_media_name, library_overlap
+from app.services.sandbox_common import kind_of
 
 Kind = Literal["video", "image", "audio"]
 
@@ -32,6 +33,9 @@ def folder_key(path: str) -> str:
 
 
 def _find_or_create(db: Session, path: str, name: str) -> LibraryFolder:
+    same_text = db.query(LibraryFolder).filter(LibraryFolder.path == path).first()
+    if same_text:
+        return same_text
     key = folder_key(path)
     for folder in db.query(LibraryFolder).all():
         if folder_key(folder.path) == key:
@@ -61,6 +65,23 @@ def folder_libraries(db: Session, folder: LibraryFolder) -> list[dict]:
         for kind, model in _MODELS.items()
         for lib in db.query(model).filter(model.folder_id == folder.id).order_by(model.id)
     ]
+
+
+def count_media(path: str) -> dict[str, int]:
+    """How many video, image and audio files a library over `path` would index.
+
+    Skips what the scanners skip (`_originals`, `_quarantine`, temp and hidden files).
+    """
+    if not os.path.isdir(path):
+        raise FolderInvalid("Path does not exist or is not a directory")
+    counts = {"video": 0, "image": 0, "audio": 0}
+    for _root, dirs, files in os.walk(path):
+        dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS]
+        for name in files:
+            kind = kind_of(name)
+            if kind in counts and not is_ignored_media_name(name):
+                counts[kind] += 1
+    return counts
 
 
 def add_folder(

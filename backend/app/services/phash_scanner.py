@@ -10,6 +10,7 @@ from app.models.file import File, FileStatus
 from app.models.job import Job, JobStatus
 from app.models.library import Library
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
+from app.services.scope import Scope, in_scope
 from app.services.video_analyzer import (
     _calc_scaled_size,
     _hwaccel_args,
@@ -119,6 +120,7 @@ def scan_phash_library(
     library_id: int,
     job_id: int,
     reset: bool = False,
+    scope: Scope | None = None,
 ) -> None:
     db = SessionLocal()
     job = None
@@ -136,7 +138,11 @@ def scan_phash_library(
         db.commit()
 
         if reset:
-            files = db.query(File).filter(File.library_id == library_id).all()
+            files = [
+                f
+                for f in db.query(File).filter(File.library_id == library_id).all()
+                if in_scope(f.path, scope)
+            ]
             for f in files:
                 f.phash = None
                 f.phash_frames = None
@@ -144,15 +150,17 @@ def scan_phash_library(
             db.commit()
             log(db, job_id, f"Reset: cleared pHash data for {len(files)} files")
 
-        candidates = (
-            db.query(File)
+        candidates = [
+            f
+            for f in db.query(File)
             .filter(
                 File.library_id == library_id,
                 File.status.in_([FileStatus.DONE, FileStatus.UNKNOWN]),
                 File.phash_scanned_at.is_(None),
             )
             .all()
-        )
+            if in_scope(f.path, scope)
+        ]
 
         total = len(candidates)
         job.total_files = total

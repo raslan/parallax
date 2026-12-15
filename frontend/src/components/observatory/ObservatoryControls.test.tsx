@@ -105,6 +105,13 @@ describe("the control row", () => {
     expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
   });
 
+  it("shows the name box in the row on desktop, and it counts in the badge", () => {
+    media.desktop = true;
+    render(<Page />);
+    fireEvent.change(nameBox(), { target: { value: "beach" } });
+    expect(screen.getByRole("button", { name: "View & Filter, 1 active" })).toBeTruthy();
+  });
+
   it("has Feed only where the page says so, and pressing it asks the page to start it", () => {
     const onFeed = vi.fn();
     const { unmount } = render(<Page onFeed={onFeed} />);
@@ -122,8 +129,10 @@ describe("View & Filter sheet", () => {
     render(<Page />);
     const sheet = await openViewOptions();
     expect(groups(sheet)).toEqual(["Show", "Tile size"]);
+    // On desktop the name box sits in the control row, not in the sheet.
+    expect(within(sheet).queryByRole("textbox") === null).toBe(desktop);
     const inOrder = [
-      nameBox(),
+      ...(desktop ? [] : [nameBox()]),
       within(sheet).getByRole("radiogroup", { name: "Show" }),
       within(sheet).getByRole("radiogroup", { name: "Tile size" }),
       within(sheet).getByRole("combobox", { name: "Sort" }),
@@ -262,7 +271,7 @@ describe("naming a file on a phone", () => {
     media.desktop = true;
     const sheet = await open();
     const before = sheet.className;
-    fireEvent.focus(nameBox());
+    fireEvent.focus(screen.getByRole("textbox", { name: "Filter by file name", hidden: true }));
     expect(sheet.className).toBe(before);
     expect(dim()).toBeTruthy();
     expect(screen.queryByText(HINT)).toBeNull();

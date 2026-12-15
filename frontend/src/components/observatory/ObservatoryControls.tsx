@@ -1,11 +1,13 @@
 import { GalleryVertical, LayoutGrid, SlidersHorizontal, Star } from "lucide-react";
 import { Sheet, SheetTrigger } from "@/components/ui/sheet";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { OB_CONTROL } from "@/lib/observatoryControls";
 import { activeFilterCount } from "@/lib/observatoryViewOptions";
 import type { LibraryBrowse, ObsViewOptions } from "@/types/observatory";
 import { cn } from "@/lib/utils";
 import { ObButton } from "./ObButton";
 import { PillSwitch } from "./PillSwitch";
+import { QuickSearch } from "./QuickSearch";
 import { ViewOptionsSheet } from "./ViewOptionsSheet";
 
 const ROW_BUTTON = cn(
@@ -33,6 +35,7 @@ export function ObservatoryControls({
   // The favorites layout is only a choice while the favorites are showing.
   const view = browse === "favorites" ? options : { ...options, favoritesLayout: undefined };
   const active = activeFilterCount(view);
+  const desktop = useIsDesktop();
   return (
     <div className="flex items-center justify-between gap-2">
       <PillSwitch
@@ -46,6 +49,11 @@ export function ObservatoryControls({
         ]}
       />
       <div className="flex items-center gap-2">
+        {desktop && (
+          <div className="w-56">
+            <QuickSearch value={options.search} onChange={options.onSearch} />
+          </div>
+        )}
         {feed && (
           <ObButton
             type="button"
