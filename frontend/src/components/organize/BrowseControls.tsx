@@ -42,7 +42,7 @@ export function BrowseControls<F extends string, G extends string>({
     <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-b bg-background/85 px-4 py-2 backdrop-blur-sm md:-mx-8 md:px-8">
       {folderSort && <SortSelect {...folderSort} />}
       {fileSort && <SortSelect {...fileSort} />}
-      {/* As in `FileToolbar`: on a line of its own below `sm` the group takes the line, with
+      {/* On a line of its own below `sm` the group takes the line, with
           the view switch on the left edge in both views and the other control on the right. */}
       <div className="flex items-center gap-3 max-sm:grow max-sm:justify-between">
         {viewMode === "list" && tagColumns && (

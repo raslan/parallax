@@ -26,7 +26,7 @@ export function ObservatoryCacheCard() {
         type="button"
         size="sm"
         variant="outline"
-        className="shrink-0"
+        className="shrink-0 pointer-coarse:h-11"
         disabled={clear.isPending}
         onClick={() => clear.mutate()}
       >

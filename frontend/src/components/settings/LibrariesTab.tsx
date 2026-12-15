@@ -95,7 +95,12 @@ export function LibrariesTab() {
         <p className="text-sm text-muted-foreground">
           A folder can be a library of videos, images and audio at once. Add it here, once.
         </p>
-        <Button type="button" size="sm" className="shrink-0" onClick={() => setAdding(true)}>
+        <Button
+          type="button"
+          size="sm"
+          className="shrink-0 pointer-coarse:h-11"
+          onClick={() => setAdding(true)}
+        >
           <FolderPlus className="mr-2 h-4 w-4" />
           Add folder
         </Button>

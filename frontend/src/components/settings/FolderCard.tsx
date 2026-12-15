@@ -43,30 +43,32 @@ export function FolderCard({
               {path}
             </p>
           </div>
-          <div className="flex shrink-0 gap-1 pointer-coarse:*:size-11">
+          <div className="flex flex-wrap gap-1 max-md:w-full max-md:justify-between max-md:gap-0 md:shrink-0 pointer-coarse:*:h-11 pointer-coarse:*:min-w-11">
             <Button
               type="button"
               size="icon"
               variant="ghost"
-              className="h-8 w-8"
+              className="h-8 w-8 max-md:w-auto max-md:px-2 max-md:text-xs"
               title="Refresh: look for new, changed and removed files"
               aria-label={`Refresh ${name}`}
               disabled={scanning}
               onClick={onRefresh}
             >
               <RefreshCw className={`h-4 w-4 ${scanning ? "animate-spin" : ""}`} />
+              <span className="md:hidden">Refresh</span>
             </Button>
             <Button
               type="button"
               size="icon"
               variant="ghost"
-              className="h-8 w-8"
+              className="h-8 w-8 max-md:w-auto max-md:px-2 max-md:text-xs"
               title="Rescan: read every file again, slower"
               aria-label={`Rescan ${name}`}
               disabled={scanning}
               onClick={onRescan}
             >
               <ScanSearch className="h-4 w-4" />
+              <span className="md:hidden">Rescan</span>
             </Button>
             <Button
               type="button"
