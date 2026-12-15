@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.utils import active_job_exists
 from app.database import DATA_DIR, get_db
-from app.models.image import ImageDetection, ImageFile
+from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.models.job import IMAGE_LIBRARY_JOB_TYPES, Job, JobStatus, JobType
 from app.schemas import ImageLibraryCreate, ImageLibraryRead, ImageScanRequest
@@ -22,7 +22,7 @@ def _with_counts(libs: list[ImageLibrary], db: Session) -> list[ImageLibraryRead
         return []
     counts = dict(
         db.query(ImageFile.library_id, func.count(ImageFile.id))
-        .filter(ImageFile.library_id.in_(ids))
+        .filter(ImageFile.library_id.in_(ids), ImageFile.status != ImageStatus.QUARANTINED)
         .group_by(ImageFile.library_id)
         .all()
     )

@@ -25,7 +25,7 @@ const renderSheet = (sectionId: "videos" | "images" | "tools" | null, onOpenChan
 describe("SectionSheet", () => {
   it("lists the target section's pages plus Jobs and Settings", () => {
     renderSheet("images");
-    expect(screen.getByRole("link", { name: /Content Review/ })).toBeDefined();
+    expect(screen.getByRole("link", { name: /Upscale/ })).toBeDefined();
     expect(screen.getByRole("link", { name: /^Jobs$/ })).toBeDefined();
     expect(screen.getByRole("link", { name: /^Settings$/ })).toBeDefined();
     expect(screen.queryByRole("link", { name: /^Files$/ })).toBeNull();
@@ -33,12 +33,12 @@ describe("SectionSheet", () => {
 
   it("renders nothing navigable when sectionId is null", () => {
     renderSheet(null);
-    expect(screen.queryByRole("link", { name: /Content Review/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Upscale/ })).toBeNull();
   });
 
   it("closes when a page link is clicked", () => {
     const onOpenChange = renderSheet("images");
-    fireEvent.click(screen.getByRole("link", { name: /Content Review/ }));
+    fireEvent.click(screen.getByRole("link", { name: /Upscale/ }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

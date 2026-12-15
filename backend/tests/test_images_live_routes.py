@@ -69,6 +69,11 @@ def make(engine, tmp_path, monkeypatch):
     db.close()
 
 
+def _filenames(engine, ids):
+    with Session(engine) as s:
+        return [f.filename for f in s.query(ImageFile).filter(ImageFile.id.in_(ids))]
+
+
 def _paired(exif, *stems):
     for stem in stems:
         exif["ids"][f"{stem}.HEIC"] = stem
@@ -305,7 +310,7 @@ def test_bulk_restore_keeps_going_and_commits_on_failure(
 
 
 def test_bulk_delete_keeps_going_and_commits_on_failure(
-    client, make, exif, calls, tmp_path, monkeypatch
+    client, make, engine, exif, calls, tmp_path, monkeypatch
 ):
     ids = _three(make)
     _fail_on(monkeypatch, os, "remove", "p1.jpg")
@@ -314,12 +319,11 @@ def test_bulk_delete_keeps_going_and_commits_on_failure(
     assert "p1.jpg" in r.json()["detail"]
     assert os.listdir(tmp_path) == ["p1.jpg"]
     assert calls == [("removal", "image", 2, 40)]
-    rest = client.get("/api/images").json()
-    assert [i["filename"] for i in rest if i["id"] in ids] == ["p1.jpg"]
+    assert _filenames(engine, ids) == ["p1.jpg"]
 
 
 def test_bulk_delete_survives_a_thumbnail_that_will_not_go(
-    client, make, exif, calls, tmp_path, monkeypatch
+    client, make, engine, exif, calls, tmp_path, monkeypatch
 ):
     ids = _three(make)
     thumbs = tmp_path / "thumbs"
@@ -333,8 +337,7 @@ def test_bulk_delete_survives_a_thumbnail_that_will_not_go(
     assert r.json() == {"deleted": 3}
     assert [p for p in os.listdir(tmp_path) if p != "thumbs"] == []
     assert calls == [("removal", "image", 3, 60)]
-    rest = client.get("/api/images").json()
-    assert [i for i in rest if i["id"] in ids] == []
+    assert _filenames(engine, ids) == []
 
 
 def _shared(exif, make):

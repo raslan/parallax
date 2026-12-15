@@ -1,11 +1,10 @@
 import { useId, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
-import type { Library } from "@/types/library";
 import type { ResolutionPreset } from "@/types/compress";
 import type { ImageCompressFormat } from "@/types/imageCompress";
 import { FORMAT_LABEL, type CompressTotals } from "@/lib/imageCompress";
-import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
+import { KeepOriginalsToggle } from "@/components/LibraryBar";
 import { RadioToggle } from "@/components/RadioToggle";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
 import { Slider } from "@/components/ui/slider";
@@ -22,9 +21,6 @@ import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 
 export function ImageCompressPanel({
-  libraries,
-  libraryId,
-  onLibraryChange,
   keepOriginal,
   onKeepOriginalChange,
   format,
@@ -38,19 +34,16 @@ export function ImageCompressPanel({
   onStripChange,
   loaded,
   fileCount,
-  libraryBytes,
+  viewBytes,
   selectedCount,
   selectedBytes,
   selection,
-  library,
+  view,
   sampleCount,
   budgetExhausted = false,
   estimating,
   stale,
 }: {
-  libraries: Pick<Library, "id" | "name" | "path">[];
-  libraryId: number | null;
-  onLibraryChange: (id: number) => void;
   keepOriginal: boolean;
   onKeepOriginalChange: (v: boolean) => void;
   format: ImageCompressFormat;
@@ -65,11 +58,11 @@ export function ImageCompressPanel({
   onStripChange: (v: boolean) => void;
   loaded: boolean;
   fileCount: number;
-  libraryBytes: number;
+  viewBytes: number;
   selectedCount: number;
   selectedBytes: number;
   selection: CompressTotals;
-  library: CompressTotals;
+  view: CompressTotals;
   sampleCount: number | null;
   budgetExhausted?: boolean;
   estimating: boolean;
@@ -82,7 +75,7 @@ export function ImageCompressPanel({
   const lossy = format !== "png";
 
   const useSelected = selectedCount > 0;
-  const totals = useSelected ? selection : library;
+  const totals = useSelected ? selection : view;
   const haveEstimate = sampleCount !== null && totals.sizeIn > 0;
   const diff = totals.sizeIn - totals.sizeOut;
   const pct = totals.sizeIn > 0 ? Math.round((Math.abs(diff) / totals.sizeIn) * 100) : 0;
@@ -90,8 +83,8 @@ export function ImageCompressPanel({
 
   const cards: { label: string; value: string; sub: string; accent?: boolean; warn?: boolean }[] = [
     {
-      label: "Library",
-      value: formatSize(libraryBytes),
+      label: "In view",
+      value: formatSize(viewBytes),
       sub: `${fileCount} image${fileCount !== 1 ? "s" : ""}`,
     },
     {
@@ -122,17 +115,10 @@ export function ImageCompressPanel({
   return (
     <TooltipProvider delayDuration={150}>
       <div className="shrink-0 space-y-3">
-        <LibraryBar
-          libraries={libraries}
-          libraryId={libraryId}
-          onLibraryChange={onLibraryChange}
-          right={
-            <KeepOriginalsToggle
-              checked={keepOriginal}
-              onChange={onKeepOriginalChange}
-              hint="The original goes to _quarantine/. Restore it from Quarantined to put it back in place of the new file"
-            />
-          }
+        <KeepOriginalsToggle
+          checked={keepOriginal}
+          onChange={onKeepOriginalChange}
+          hint="The original goes to _quarantine/. Restore it from Quarantined to put it back in place of the new file"
         />
 
         <Sheet open={open} onOpenChange={setOpen} modal={false}>

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
 from app.models.file import File
-from app.models.image import ImageFile
+from app.models.image import ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
@@ -137,9 +137,13 @@ def _image_rows(db: Session, lib: ImageLibrary) -> list[dict]:
         ImageFile.extension,
         ImageFile.orientation,
         ImageFile.live_clip,
+        ImageFile.status,
+        ImageFile.scanned_at.isnot(None).label("scanned"),
+        ImageFile.scan_error.isnot(None).label("scan_error"),
+        ImageFile.exif_camera,
         ImageFile.phash.isnot(None).label("phash"),
         ImageFile.content_scanned_at.isnot(None).label("detections"),
-    ).filter(ImageFile.library_id == lib.id):
+    ).filter(ImageFile.library_id == lib.id, ImageFile.status != ImageStatus.QUARANTINED):
         row = _base("image", lib, f, thumbs)
         # EXIF 5-8 turn the picture a quarter turn, so the shown size swaps the stored one.
         turned = f.orientation in (5, 6, 7, 8)
@@ -150,6 +154,10 @@ def _image_rows(db: Session, lib: ImageLibrary) -> list[dict]:
             orientation=f.orientation,
             live_clip=_nfc(_rel_path(f.live_clip, lib.path)) if f.live_clip else None,
             codec=f.extension,
+            status=f.status,
+            scanned=f.scanned,
+            scan_error=True if f.scan_error else None,
+            camera=f.exif_camera,
             **_flags(phash=f.phash, detections=f.detections),
         )
         rows.append(_slim(row))

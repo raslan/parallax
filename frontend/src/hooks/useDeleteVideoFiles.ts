@@ -8,19 +8,15 @@ import { describeSelection, sumSizeOf } from "@/lib/format";
 import type { VideoFile } from "@/types/file";
 
 /**
- * Moves the picked video files to their library's `_originals/` after one confirmation. The
- * server takes one library at a time, so a pick that spans libraries goes in one call each.
+ * Moves video files to their library's `_originals/` after one confirmation. The server takes
+ * one library at a time, so ids that span libraries go in one call each.
  */
-export function useDeleteVideoFiles(
-  items: VideoFile[],
-  picked: ReadonlySet<number>,
-  onDone: () => void,
-) {
+export function useDeleteVideoFiles(items: VideoFile[]) {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [deleting, setDeleting] = useState(false);
 
-  async function deletePicked() {
+  async function deleteFiles(picked: ReadonlySet<number>) {
     if (picked.size === 0) return;
     const ok = await confirm({
       title: "Move to originals?",
@@ -40,11 +36,11 @@ export function useDeleteVideoFiles(
         await api.deleteCleanupFiles(libraryId, ids);
         // The rows leave the screen now; the refetch below only confirms it.
         const gone = new Set(ids);
-        queryClient.setQueriesData<{ id: number }[]>({ queryKey: ["catalogue"] }, (rows) =>
-          rows?.filter((r) => !gone.has(r.id)),
+        queryClient.setQueriesData<{ id: number; kind: string }[]>(
+          { queryKey: ["catalogue"] },
+          (rows) => rows?.filter((r) => !(r.kind === "video" && gone.has(r.id))),
         );
       }
-      onDone();
     } catch (e) {
       toast.error(getErrorMessage(e, "Delete failed"));
     } finally {
@@ -54,5 +50,5 @@ export function useDeleteVideoFiles(
     }
   }
 
-  return { deleting, deletePicked };
+  return { deleting, deleteFiles };
 }

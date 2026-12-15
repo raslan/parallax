@@ -9,13 +9,18 @@ import contextlib
 import json
 import logging
 import os
+import threading
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from PIL import Image
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import SessionLocal
 from app.models.image import ImageFile, ImageStatus
 from app.models.job import Job, JobStatus
+from app.models.settings import get_setting
 from app.services import (
     fs_watcher,
     image_compress_io,
@@ -28,6 +33,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    log,
     now,
     should_cancel,
     temp_sibling_path,
@@ -162,6 +168,81 @@ def _compress_one(
     return result
 
 
+def _log(job_id: int, message: str, level: str = "info") -> None:
+    """One line on the Jobs page; like progress, a failed write never stops the batch."""
+    try:
+        db = SessionLocal()
+        try:
+            log(db, job_id, message, level)
+        finally:
+            db.close()
+    except SQLAlchemyError:
+        logger.warning("could not write a log line for job %s", job_id, exc_info=True)
+
+
+def _log_outcome(job_id: int, name: str, result: dict) -> None:
+    if result["error"]:
+        _log(job_id, f"Failed: {name} — {result['error']}", "error")
+    elif result["skipped"]:
+        _log(job_id, f"Skipped: {name} — {result['skipped']}", "warning")
+    else:
+        _log(job_id, f"Done: {name}")
+
+
+class _Batch:
+    """Runs the files on up to `workers` threads; results keep the order of `file_ids`."""
+
+    def __init__(
+        self,
+        job_id: int,
+        rows: dict[int, _Source],
+        total: int,
+        compress: Callable[[_Source], dict],
+    ) -> None:
+        self.job_id = job_id
+        self.rows = rows
+        self.total = total
+        self.compress = compress
+        self.lock = threading.Lock()
+        self.running: dict[int, str] = {}
+        self.done = 0
+
+    def run(self, file_ids: list[int], workers: int) -> list[dict]:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return [r for r in pool.map(self._one, file_ids) if r is not None]
+
+    def _one(self, fid: int) -> dict | None:
+        """None when the job was cancelled before this file started."""
+        if should_cancel(self.job_id):
+            return None
+        s = self.rows.get(fid)
+        name = os.path.basename(s.path) if s else f"file {fid}"
+        if s is None:
+            result = {
+                "id": fid,
+                "output": None,
+                "skipped": "image no longer in the library",
+                "error": None,
+                "clip": None,
+            }
+        else:
+            with self.lock:
+                self.running[fid] = name
+                _progress(self.job_id, current_file=" · ".join(self.running.values()))
+            _log(self.job_id, f"Compressing: {name}")
+            result = self.compress(s)
+        _log_outcome(self.job_id, name, result)
+        with self.lock:
+            self.running.pop(fid, None)
+            self.done += 1
+            _progress(
+                self.job_id,
+                processed_files=self.done,
+                progress=min(self.done / self.total * 100.0, 99.0),
+            )
+        return result
+
+
 def run_image_compress_job(
     job_id: int,
     file_ids: list[int],
@@ -187,6 +268,7 @@ def run_image_compress_job(
             sources = [rows[i] for i in file_ids if i in rows]
             job.total_files = len(file_ids)  # an id whose row is gone still gets a result entry
             existing = json.loads(job.settings) if job.settings else {}
+            workers = max(1, int(get_setting(db, "max_concurrent_image_compress", "1")))
             db.commit()
         finally:
             db.close()
@@ -195,47 +277,25 @@ def run_image_compress_job(
         runnable = [s.path for s in sources if s.status != ImageStatus.QUARANTINED]
         clips = live_photo.find_clips(runnable) if runnable else {}
 
+        def compress(s: _Source) -> dict:
+            return _compress_one(
+                s,
+                clips.get(s.path),
+                job_id,
+                fmt,
+                quality,
+                max_resolution,
+                strip_metadata,
+                keep_original,
+                live_photos,
+            )
+
         arm_cancel(job_id)
-        results: list[dict] = []
-        cancelled = False
         try:
-            for fid in file_ids:
-                if should_cancel(job_id):
-                    cancelled = True
-                    break
-                s = rows.get(fid)
-                if s is None:
-                    results.append(
-                        {
-                            "id": fid,
-                            "output": None,
-                            "skipped": "image no longer in the library",
-                            "error": None,
-                            "clip": None,
-                        }
-                    )
-                else:
-                    _progress(job_id, current_file=os.path.basename(s.path))
-                    results.append(
-                        _compress_one(
-                            s,
-                            clips.get(s.path),
-                            job_id,
-                            fmt,
-                            quality,
-                            max_resolution,
-                            strip_metadata,
-                            keep_original,
-                            live_photos,
-                        )
-                    )
-                _progress(
-                    job_id,
-                    processed_files=len(results),
-                    progress=min(len(results) / len(file_ids) * 100.0, 99.0),
-                )
+            results = _Batch(job_id, rows, len(file_ids), compress).run(file_ids, workers)
         finally:
             clear_cancel(job_id)
+        cancelled = len(results) < len(file_ids)
 
         ok = [r for r in results if r["output"]]
         if ok:
@@ -266,6 +326,8 @@ def run_image_compress_job(
             reasons = "; ".join((r["error"] or r["skipped"] or "failed") for r in bad[:3])
             fields["error"] = f"{len(bad)} file(s) not compressed: {reasons}"[:512]
         _set_job(job_id, **fields)
+        verdict = "cancelled" if cancelled else "complete"
+        _log(job_id, f"Compress {verdict} — {len(ok)} succeeded, {len(bad)} not compressed")
     except Exception as exc:
         logger.exception("image compress job %s crashed", job_id)
         clear_cancel(job_id)

@@ -85,10 +85,10 @@ const QUICK_START: readonly QuickStartItem[] = [
     hint: "Opus, AAC or MP3 at a target bitrate.",
   },
   {
-    to: "/content-review",
+    to: "/images",
     icon: ShieldAlert,
     title: "Review images",
-    hint: "Flag and quarantine by detected content.",
+    hint: "Filter by detected content, then quarantine.",
   },
   {
     to: "/subtitles",

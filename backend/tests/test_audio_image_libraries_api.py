@@ -97,6 +97,27 @@ def test_audio_list_update_and_counts(lib_env):
     assert lib_env.client.patch(f"{AUDIO}/999", json={"name": "x"}).status_code == 404
 
 
+def test_image_count_leaves_quarantined_files_out(lib_env):
+    root = lib_env.root / "counted"
+    root.mkdir()
+    (lib_id,) = _add(lib_env, ImageLibrary(name="Counted", path=str(root)))
+    for name, status in (("a.png", "scanned"), ("b.png", "quarantined")):
+        path = _write(root / name)
+        _add(
+            lib_env,
+            ImageFile(
+                library_id=lib_id,
+                path=path,
+                filename=name,
+                extension="png",
+                size=1,
+                status=status,
+            ),
+        )
+
+    assert [lib["image_count"] for lib in lib_env.client.get(IMAGE).json()] == [1]
+
+
 def test_audio_delete_removes_rows_stops_the_watcher_and_keeps_the_music(lib_env):
     root = lib_env.root / "music"
     track = _write(root / "a.mp3")

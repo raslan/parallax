@@ -5437,109 +5437,6 @@
         }
       }
     },
-    "/api/images": {
-      "get": {
-        "tags": ["images"],
-        "summary": "List Images",
-        "operationId": "list_images_api_images_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Library Id"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "name": "has_detections",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Has Detections"
-            }
-          },
-          {
-            "name": "sort_by",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "filename",
-              "title": "Sort By"
-            }
-          },
-          {
-            "name": "sort_dir",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "asc",
-              "title": "Sort Dir"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ImageRead"
-                  },
-                  "title": "Response List Images Api Images Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/images/quarantined": {
       "get": {
         "tags": ["images"],
@@ -5563,163 +5460,11 @@
         }
       }
     },
-    "/api/images/detections": {
-      "get": {
-        "tags": ["images"],
-        "summary": "Filter By Detections",
-        "operationId": "filter_by_detections_api_images_detections_get",
-        "parameters": [
-          {
-            "name": "labels",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Comma-separated NudeNet labels",
-              "title": "Labels"
-            },
-            "description": "Comma-separated NudeNet labels"
-          },
-          {
-            "name": "min_confidence",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "maximum": 1.0,
-              "minimum": 0.0,
-              "default": 0.7,
-              "title": "Min Confidence"
-            }
-          },
-          {
-            "name": "exclude",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "description": "Return images that do NOT match the criteria",
-              "default": false,
-              "title": "Exclude"
-            },
-            "description": "Return images that do NOT match the criteria"
-          },
-          {
-            "name": "library_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ImageRead"
-                  },
-                  "title": "Response Filter By Detections Api Images Detections Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/images/duplicates": {
-      "get": {
-        "tags": ["images"],
-        "summary": "Get Image Duplicates",
-        "operationId": "get_image_duplicates_api_images_duplicates_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Library Id"
-            }
-          },
-          {
-            "name": "threshold",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 64,
-              "minimum": 0,
-              "default": 10,
-              "title": "Threshold"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer"
-                    }
-                  },
-                  "title": "Response Get Image Duplicates Api Images Duplicates Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/images/extract-phash": {
       "post": {
         "tags": ["images"],
         "summary": "Extract Image Phash Endpoint",
-        "description": "On-demand pHash extraction for images that lack it \u2014 mirrors video's\nPOST /libraries/{id}/find-duplicates. The Duplicates page (not\nlibrary-scoped \u2192 no library_id) calls this, polls the job, then re-reads\nGET /images/duplicates.",
+        "description": "On-demand pHash extraction for images that lack it. The Duplicates page\ncalls this, polls the job, then re-reads the fingerprints and compares\nthem itself.",
         "operationId": "extract_image_phash_endpoint_api_images_extract_phash_post",
         "parameters": [
           {
@@ -5736,6 +5481,38 @@
                 }
               ],
               "title": "Library Id"
+            }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "recurse",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recurse"
             }
           }
         ],
@@ -5765,7 +5542,7 @@
       "post": {
         "tags": ["images"],
         "summary": "Scan Image Content Endpoint",
-        "description": "On-demand NudeNet scan for images with no detections yet \u2014 Content Review\ncalls this (no library_id \u2192 all image libraries), polls the job, then\nre-reads its filtered list.",
+        "description": "On-demand NudeNet scan for images with no detections yet. A detection\nfilter's scan bar calls this, polls the job, then\nre-reads the detections.",
         "operationId": "scan_image_content_endpoint_api_images_scan_content_post",
         "parameters": [
           {
@@ -5782,6 +5559,38 @@
                 }
               ],
               "title": "Library Id"
+            }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "recurse",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recurse"
             }
           }
         ],
@@ -10738,6 +10547,28 @@
             ],
             "title": "Scanned"
           },
+          "camera": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera"
+          },
+          "scan_error": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Error"
+          },
           "disk_rel_path": {
             "anyOf": [
               {
@@ -15654,6 +15485,10 @@
             "type": "integer",
             "title": "Max Concurrent Audio Transcodes"
           },
+          "max_concurrent_image_compress": {
+            "type": "integer",
+            "title": "Max Concurrent Image Compress"
+          },
           "tmdb_api_key": {
             "type": "string",
             "title": "Tmdb Api Key"
@@ -15738,6 +15573,7 @@
           "max_concurrent_transcodes",
           "max_concurrent_jobs",
           "max_concurrent_audio_transcodes",
+          "max_concurrent_image_compress",
           "tmdb_api_key",
           "nudenet_model",
           "speech_model",
@@ -15798,6 +15634,19 @@
               }
             ],
             "title": "Max Concurrent Audio Transcodes"
+          },
+          "max_concurrent_image_compress": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 32.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent Image Compress"
           },
           "tmdb_api_key": {
             "anyOf": [

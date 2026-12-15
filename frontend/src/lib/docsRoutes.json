@@ -24,7 +24,6 @@
     "/originals": "features/originals",
     "/audio-originals": "features/originals",
     "/image-quarantined": "features/originals",
-    "/content-review": "features/content-review",
     "/image-upscale": "features/image-upscale",
     "/image-compress": "features/image-compress",
     "/organize": "tools/organize",

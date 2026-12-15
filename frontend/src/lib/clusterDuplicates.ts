@@ -76,7 +76,7 @@ function parsePhashFrames(json: string | null): bigint[] {
   }
 }
 
-function splitByKey<T extends { id: number }>(
+export function splitByKey<T extends { id: number }>(
   groups: T[][],
   getKey: (item: T) => string | number | null,
 ): T[][] {
@@ -95,7 +95,7 @@ function splitByKey<T extends { id: number }>(
   return next;
 }
 
-function splitByTolerance<T extends { id: number }>(
+export function splitByTolerance<T extends { id: number }>(
   groups: T[][],
   getValue: (item: T) => number | null,
   tolerance: number,
@@ -121,7 +121,7 @@ function splitByTolerance<T extends { id: number }>(
   return next;
 }
 
-function splitByPairwise<T extends { id: number }>(
+export function splitByPairwise<T extends { id: number }>(
   groups: T[][],
   distance: (a: T, b: T) => number,
   maxDistance: number,

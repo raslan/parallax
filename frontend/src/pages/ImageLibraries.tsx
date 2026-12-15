@@ -21,7 +21,7 @@ const DEFAULT_SCAN_OPTS: ImageScanRequest = {
 
 const SCAN_TOGGLES = [
   ["run_phash", "Duplicates (pHash)"],
-  ["run_nudenet", "Content review (NudeNet)"],
+  ["run_nudenet", "Content detection (NudeNet)"],
 ] as const;
 
 function ImageScanControl({ libraryId, scanning, onScanned }: ScanControlProps) {

@@ -3,9 +3,11 @@ import os
 import pytest
 
 from app.models.file import File, FileStatus
+from app.models.image import ImageFile
+from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
-from app.services import phash_scanner
+from app.services import image_extract, image_scanner, phash_scanner
 from app.services.scope import in_scope, resolve_scope
 
 API = "/api/libraries"
@@ -119,4 +121,94 @@ def test_a_scoped_phash_scan_touches_only_the_files_in_scope(fs_db, monkeypatch)
     assert run(("/m/a", False)) == {"/m/a/in.mp4"}
     assert run(("/m/a", True)) == {"/m/a/in.mp4", "/m/a/b/deep.mp4"}
     assert len(run(None)) == 4
+    s.close()
+
+
+IMAGE_ROUTES = ["extract-phash", "scan-content"]
+
+
+def _image_library(env, names, status="scanned"):
+    root = env.root / "p"
+    root.mkdir(exist_ok=True)
+    s = env.Session()
+    lib = ImageLibrary(name="Pics", path=str(root))
+    s.add(lib)
+    s.commit()
+    lib_id = lib.id
+    for n in names:
+        s.add(
+            ImageFile(
+                library_id=lib_id,
+                path=str(root / n),
+                filename=os.path.basename(n),
+                extension="jpg",
+                size=1,
+                status=status,
+            )
+        )
+    s.commit()
+    s.close()
+    return lib_id, str(root)
+
+
+@pytest.mark.parametrize("route", IMAGE_ROUTES)
+def test_the_image_job_gets_the_folder_and_counts_inside_it(lib_env, route):
+    lib_id, root = _image_library(lib_env, ["top.jpg", "sub/in.jpg", "sub/deep/x.jpg"])
+
+    def post(**params):
+        s = lib_env.Session()
+        s.query(Job).delete()
+        s.commit()
+        s.close()
+        r = lib_env.client.post(f"/api/images/{route}", params={"library_id": lib_id, **params})
+        assert r.status_code == 202
+        return lib_env.enqueued[-1][2][-1], r.json()["missing"]
+
+    assert post() == (None, 3)
+    assert post(folder="sub") == ((os.path.join(root, "sub"), True), 2)
+    assert post(folder="sub", recurse=False) == ((os.path.join(root, "sub"), False), 1)
+
+
+@pytest.mark.parametrize("route", IMAGE_ROUTES)
+def test_an_image_folder_needs_its_library_and_stays_inside_it(lib_env, route):
+    lib_id, _ = _image_library(lib_env, ["a.jpg"])
+    url = f"/api/images/{route}"
+
+    assert lib_env.client.post(url, params={"folder": "sub"}).status_code == 400
+    escaped = lib_env.client.post(url, params={"library_id": lib_id, "folder": ".."})
+    assert escaped.status_code == 400
+    assert lib_env.enqueued == []
+
+
+def test_a_scoped_image_phash_job_touches_only_the_files_in_scope(fs_db, monkeypatch):
+    monkeypatch.setattr(image_extract, "SessionLocal", fs_db)
+    monkeypatch.setattr(image_scanner, "_load_image_for_scan", lambda *a: ({}, None))
+    monkeypatch.setattr(image_scanner, "_phash_from_array", lambda arr: 7)
+    s = fs_db()
+    lib = ImageLibrary(name="Pics", path="/m")
+    s.add(lib)
+    s.commit()
+    for n in ["top.jpg", "a/in.jpg", "a/b/deep.jpg"]:
+        s.add(
+            ImageFile(
+                library_id=lib.id,
+                path=f"/m/{n}",
+                filename=os.path.basename(n),
+                extension="jpg",
+                size=1,
+            )
+        )
+    s.commit()
+
+    def run(scope):
+        job = Job(type=JobType.IMAGE_DUPLICATES, status=JobStatus.PENDING, library_id=lib.id)
+        s.add(job)
+        s.commit()
+        image_extract.extract_image_phash(lib.id, job.id, scope)
+        s.expire_all()
+        return {f.path for f in s.query(ImageFile).filter(ImageFile.phash.isnot(None))}
+
+    assert run(("/m/a", False)) == {"/m/a/in.jpg"}
+    assert run(("/m/a", True)) == {"/m/a/in.jpg", "/m/a/b/deep.jpg"}
+    assert len(run(None)) == 3
     s.close()

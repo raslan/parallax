@@ -29,9 +29,12 @@ export interface CatalogueRow {
   bitrate?: number;
   /** Frames per second (video rows only). */
   fps?: number;
-  /** Video rows: the scan state (`done`, `unknown`, ...) and whether the probe has run. */
+  /** Video and image rows: the scan state and whether the probe or scan has run. */
   status?: string;
   scanned?: boolean;
+  /** Image rows: the last scan of this file failed, and the camera that took it. */
+  scan_error?: boolean;
+  camera?: string;
   has_thumbnail: boolean;
   /** Measurements this file has. */
   has: Measurement[];
@@ -47,6 +50,7 @@ export interface CatalogueHeavy {
   phash_frames?: string;
   byte_hash?: string;
   shared_audio?: string;
+  detections?: { label: string; confidence: number }[];
 }
 
 export type HeavyField = Exclude<keyof CatalogueHeavy, "id">;

@@ -24,7 +24,7 @@ describe("BottomBar", () => {
   });
 
   it("marks the active section from the current route", () => {
-    at("/content-review");
+    at("/image-quarantined");
     expect(screen.getByRole("button", { name: "Images" }).getAttribute("data-active")).toBe("true");
     expect(screen.getByRole("button", { name: "Videos" }).getAttribute("data-active")).toBe(
       "false",

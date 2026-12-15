@@ -401,11 +401,6 @@
       "count": 1
     }
   },
-  "src/pages/ContentReview.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/pages/Downloads.tsx": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -457,7 +452,7 @@
   },
   "src/pages/ImageCompress.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 3
+      "count": 2
     },
     "complexity": {
       "count": 1
@@ -470,9 +465,6 @@
     }
   },
   "src/pages/ImageDuplicates.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -487,16 +479,11 @@
   },
   "src/pages/ImageUpscale.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
+      "count": 1
     },
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/pages/Images.tsx": {
     "max-lines-per-function": {
       "count": 1
     }

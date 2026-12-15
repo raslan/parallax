@@ -100,8 +100,7 @@
     "BLE001": 2,
     "C901": 1,
     "PLR0912": 1,
-    "PLR0913": 1,
-    "PLR0915": 1
+    "PLR0913": 1
   },
   "backend/app/services/image_extract.py": {
     "C901": 1,

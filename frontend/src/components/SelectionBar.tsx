@@ -109,7 +109,7 @@ export function SelectionBar({
       // One line as wide as its content; content wider than the screen wraps, so no action
       // is ever pushed off it.
       className={cn(
-        "fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 md:gap-y-2 rounded-xl border border-border bg-card px-4 py-2 md:py-2.5 shadow-xl pointer-coarse:[&_button]:min-h-11",
+        "fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 md:gap-y-2 rounded-xl border-2 border-primary/60 bg-popover px-4 py-2 md:py-2.5 shadow-2xl ring-4 ring-primary/10 pointer-coarse:[&_button]:min-h-11",
         !isDesktop && "sm:flex-nowrap",
       )}
     >

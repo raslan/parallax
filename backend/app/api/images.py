@@ -6,7 +6,7 @@ from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import asc, desc, func, nullslast
+from sqlalchemy import func
 from sqlalchemy.orm import Query as OrmQuery
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -23,6 +23,7 @@ from app.schemas import (
     LiveClipsResponse,
 )
 from app.services import live_photo, stats
+from app.services.image_extract import extract_image_phash, pending_images, scan_image_content
 from app.services.image_formats import AVIF_EXTENSION, is_heif, render_jpeg
 from app.services.image_quarantine import (
     RestoreConflict,
@@ -34,6 +35,7 @@ from app.services.image_quarantine import (
 )
 from app.services.image_scanner import get_or_create_image_thumbnail
 from app.services.live_photo import ClipInfo
+from app.services.scope import Scope, resolve_scope
 
 
 class BulkQuarantineRequest(BaseModel):
@@ -45,17 +47,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/images", tags=["images"])
 
 THUMBNAIL_DIR = os.path.join(DATA_DIR, "image-thumbnails")
-
-_SORT_COLUMNS = {
-    "filename": ImageFile.filename,
-    "size": ImageFile.size,
-    # The content date; a photo with no embedded date is placed by its mtime, as in Observatory.
-    "date": func.coalesce(ImageFile.exif_date, ImageFile.file_mtime),
-    "created_at": ImageFile.created_at,
-    "file_mtime": ImageFile.file_mtime,
-    "width": ImageFile.width,
-    "height": ImageFile.height,
-}
 
 
 @router.get("/stream")
@@ -148,111 +139,39 @@ def _to_image_read(f: ImageFile, detections: list[ImageDetectionRead]) -> ImageR
     )
 
 
-@router.get("", response_model=list[ImageRead])
-def list_images(
-    library_id: int | None = Query(None),
-    status: str | None = Query(None),
-    has_detections: str | None = Query(None),
-    sort_by: str = Query("filename"),
-    sort_dir: str = Query("asc"),
-    db: Session = Depends(get_db),
-):
-    q = db.query(ImageFile)
-    if library_id is not None:
-        q = q.filter(ImageFile.library_id == library_id)
-    if status:
-        q = q.filter(ImageFile.status == status)
-    else:
-        q = q.filter(ImageFile.status != ImageStatus.QUARANTINED)
-    if has_detections == "any":
-        q = q.filter(ImageFile.id.in_(db.query(ImageDetection.image_id).distinct()))
-    elif has_detections == "exposed":
-        exposed_labels = [
-            "FEMALE_BREAST_EXPOSED",
-            "MALE_GENITALIA_EXPOSED",
-            "FEMALE_GENITALIA_EXPOSED",
-            "BUTTOCKS_EXPOSED",
-        ]
-        q = q.filter(
-            ImageFile.id.in_(
-                db.query(ImageDetection.image_id)
-                .filter(ImageDetection.label.in_(exposed_labels))
-                .distinct()
-            )
-        )
-    elif has_detections == "none":
-        q = q.filter(~ImageFile.id.in_(db.query(ImageDetection.image_id).distinct()))
-
-    col = _SORT_COLUMNS.get(sort_by, ImageFile.filename)
-    order = nullslast(desc(col)) if sort_dir == "desc" else nullslast(asc(col))
-    return _image_reads(q, order, db)
-
-
 @router.get("/quarantined", response_model=list[ImageRead])
 def list_quarantined(db: Session = Depends(get_db)):
     q = db.query(ImageFile).filter(ImageFile.status == ImageStatus.QUARANTINED)
     return _image_reads(q, ImageFile.filename, db)
 
 
-@router.get("/detections", response_model=list[ImageRead])
-def filter_by_detections(
-    labels: str = Query(..., description="Comma-separated NudeNet labels"),
-    min_confidence: float = Query(0.7, ge=0.0, le=1.0),
-    exclude: bool = Query(False, description="Return images that do NOT match the criteria"),
-    library_id: int | None = Query(None),
-    db: Session = Depends(get_db),
-):
-    label_list = [label.strip() for label in labels.split(",") if label.strip()]
-    if not label_list:
-        raise HTTPException(400, "At least one label is required")
-
-    matching_ids = (
-        db.query(ImageDetection.image_id)
-        .filter(
-            ImageDetection.label.in_(label_list),
-            ImageDetection.confidence >= min_confidence,
-        )
-        .distinct()
-        .subquery()
-    )
-
-    id_filter = ImageFile.id.notin_(matching_ids) if exclude else ImageFile.id.in_(matching_ids)
-    q = db.query(ImageFile).filter(id_filter, ImageFile.status != ImageStatus.QUARANTINED)
-    if library_id is not None:
-        q = q.filter(ImageFile.library_id == library_id)
-
-    return _image_reads(q, ImageFile.filename, db)
-
-
-@router.get("/duplicates", response_model=list[list[int]])
-def get_image_duplicates(
-    library_id: int | None = Query(None),
-    threshold: int = Query(10, ge=0, le=64),
-    db: Session = Depends(get_db),
-):
-    from app.services.image_duplicates import cluster_by_phash
-
-    q = db.query(ImageFile.id, ImageFile.phash).filter(
-        ImageFile.phash.isnot(None),
-        ImageFile.status == ImageStatus.SCANNED,
-    )
-    if library_id is not None:
-        q = q.filter(ImageFile.library_id == library_id)
-    images = [{"id": row[0], "phash": row[1]} for row in q.all()]
-    return cluster_by_phash(images, threshold=threshold)
+def _image_scope(
+    db: Session, library_id: int | None, folder: str | None, recurse: bool | None
+) -> Scope | None:
+    library = db.get(ImageLibrary, library_id) if library_id is not None else None
+    if library_id is not None and not library:
+        raise HTTPException(404, "Library not found")
+    if folder is None:
+        return None
+    if library is None:
+        raise HTTPException(400, "A folder needs its library")
+    try:
+        return resolve_scope(library.path, folder, recurse)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @router.post("/extract-phash", status_code=202)
 async def extract_image_phash_endpoint(
     library_id: int | None = Query(None),
+    folder: str | None = None,
+    recurse: bool | None = None,
     db: Session = Depends(get_db),
 ):
-    """On-demand pHash extraction for images that lack it — mirrors video's
-    POST /libraries/{id}/find-duplicates. The Duplicates page (not
-    library-scoped → no library_id) calls this, polls the job, then re-reads
-    GET /images/duplicates."""
-    if library_id is not None and not db.get(ImageLibrary, library_id):
-        raise HTTPException(404, "Library not found")
+    """On-demand pHash extraction for images that lack it. The Duplicates page
+    calls this, polls the job, then re-reads the fingerprints and compares
+    them itself."""
+    scope = _image_scope(db, library_id, folder, recurse)
     already = (
         db.query(Job.id)
         .filter(
@@ -264,13 +183,7 @@ async def extract_image_phash_endpoint(
     if already:
         raise HTTPException(409, "A pHash extraction is already running")
 
-    missing_q = db.query(func.count(ImageFile.id)).filter(
-        ImageFile.phash.is_(None),
-        ImageFile.status != ImageStatus.QUARANTINED,
-    )
-    if library_id is not None:
-        missing_q = missing_q.filter(ImageFile.library_id == library_id)
-    missing = missing_q.scalar()
+    missing = len(pending_images(db, ImageFile.phash.is_(None), library_id, scope))
 
     job = Job(type=JobType.IMAGE_DUPLICATES, status=JobStatus.PENDING, library_id=library_id)
     db.add(job)
@@ -278,22 +191,22 @@ async def extract_image_phash_endpoint(
     db.refresh(job)
 
     from app.queue import enqueue
-    from app.services.image_extract import extract_image_phash
 
-    await enqueue(job.id, extract_image_phash, library_id, job.id)
+    await enqueue(job.id, extract_image_phash, library_id, job.id, scope)
     return {"job_id": job.id, "missing": missing}
 
 
 @router.post("/scan-content", status_code=202)
 async def scan_image_content_endpoint(
     library_id: int | None = Query(None),
+    folder: str | None = None,
+    recurse: bool | None = None,
     db: Session = Depends(get_db),
 ):
-    """On-demand NudeNet scan for images with no detections yet — Content Review
-    calls this (no library_id → all image libraries), polls the job, then
-    re-reads its filtered list."""
-    if library_id is not None and not db.get(ImageLibrary, library_id):
-        raise HTTPException(404, "Library not found")
+    """On-demand NudeNet scan for images with no detections yet. A detection
+    filter's scan bar calls this, polls the job, then
+    re-reads the detections."""
+    scope = _image_scope(db, library_id, folder, recurse)
     already = (
         db.query(Job.id)
         .filter(
@@ -305,13 +218,7 @@ async def scan_image_content_endpoint(
     if already:
         raise HTTPException(409, "A content scan is already running")
 
-    missing_q = db.query(func.count(ImageFile.id)).filter(
-        ImageFile.status != ImageStatus.QUARANTINED,
-        ImageFile.content_scanned_at.is_(None),
-    )
-    if library_id is not None:
-        missing_q = missing_q.filter(ImageFile.library_id == library_id)
-    missing = missing_q.scalar()
+    missing = len(pending_images(db, ImageFile.content_scanned_at.is_(None), library_id, scope))
 
     job = Job(type=JobType.IMAGE_CONTENT_SCAN, status=JobStatus.PENDING, library_id=library_id)
     db.add(job)
@@ -319,9 +226,8 @@ async def scan_image_content_endpoint(
     db.refresh(job)
 
     from app.queue import enqueue
-    from app.services.image_extract import scan_image_content
 
-    await enqueue(job.id, scan_image_content, library_id, job.id)
+    await enqueue(job.id, scan_image_content, library_id, job.id, scope)
     return {"job_id": job.id, "missing": missing}
 
 

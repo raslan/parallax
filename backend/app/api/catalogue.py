@@ -35,6 +35,8 @@ class CatalogueRow(BaseModel):
     fps: float | None = None
     status: str | None = None
     scanned: bool | None = None
+    camera: str | None = None
+    scan_error: bool | None = None
     disk_rel_path: str | None = None
     has_thumbnail: bool = False
     has: list[str]

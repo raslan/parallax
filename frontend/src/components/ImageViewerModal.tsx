@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { imageApi } from "@/lib/api";
 import { useLiveClips } from "@/hooks/useLiveClips";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { DetectionList } from "@/components/images/Detections";
 import type { ImageFile } from "@/types/image";
 import { formatSize } from "@/lib/format";
 import { LivePhoto, LiveToggle } from "@/components/LivePhoto";
@@ -14,14 +16,15 @@ import { ZoomStage } from "@/components/ZoomStage";
 export function ImageViewerModal({
   img,
   src,
-  detail,
   onClose,
 }: {
-  img: Pick<ImageFile, "id" | "path" | "filename" | "width" | "height" | "size">;
+  img: Pick<ImageFile, "id" | "path" | "filename" | "width" | "height" | "size"> &
+    Partial<Pick<ImageFile, "detections">>;
   src?: string;
-  detail?: React.ReactNode;
   onClose: () => void;
 }) {
+  // Without hover the card's badge list is out of reach.
+  const hoverless = useMediaQuery("(hover: none)");
   const [playing, setPlaying] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const { clips } = useLiveClips(src ? [] : [img.id]);
@@ -82,7 +85,7 @@ export function ImageViewerModal({
           {img.width && img.height ? `${img.width}×${img.height} · ` : ""}
           {formatSize(img.size)} · {img.path}
         </p>
-        {detail}
+        {hoverless && !!img.detections?.length && <DetectionList detections={img.detections} />}
       </div>
     </div>
   );

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Images as ImagesIcon, Loader2, SearchX, Sparkles } from "lucide-react";
-import { api, imageApi, qk, upscaleApi } from "@/lib/api";
+import { api, qk, upscaleApi } from "@/lib/api";
 import { useJobPoll } from "@/hooks/useJobPoll";
-import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useGridSize } from "@/hooks/useGridSize";
-import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
+import { useImageBrowse } from "@/hooks/useImageBrowse";
+import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { useSort } from "@/hooks/useSort";
 import type { ImageFile } from "@/types/image";
 import type {
@@ -14,36 +16,37 @@ import type {
   UpscaleSkipped,
   UpscaleTierId,
 } from "@/types/upscale";
-import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
-import { QueryError } from "@/components/QueryError";
-import { FileToolbar } from "@/components/FileToolbar";
+import { EmptyState } from "@/components/EmptyState";
+import { GridSkeleton } from "@/components/Skeletons";
+import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
+import { ShellBody } from "@/components/browse/ShellBody";
+import { ImageFileBrowser } from "@/components/images/ImageFileBrowser";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { countGoingClips, liveClipDeletedNote, liveClipNote } from "@/lib/liveClips";
-import { LibraryBar } from "@/components/LibraryBar";
 import { RadioToggle } from "@/components/RadioToggle";
-import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
-import { PageGrid } from "@/components/PageGrid";
 import { SkippedImages } from "@/components/SkippedImages";
+import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { UpscalePanel } from "@/components/image-upscale/UpscalePanel";
-import {
-  ColHeader,
-  FileGridCard,
-  FileListHeader,
-  FileListRow,
-  type SortDir,
-} from "@/components/FileSelectGrid";
-import { applySortDir, filterByFilename } from "@/lib/fileGrid";
+import type { SortDir } from "@/components/FileSelectGrid";
+import { applySortDir } from "@/lib/fileGrid";
+import { imageFields } from "@/lib/imageFields";
 import { Button } from "@/components/ui/button";
-import { describeSelection, formatSize, sumSizeOf } from "@/lib/format";
+import { describeSelection, sumSizeOf } from "@/lib/format";
 import { countConvertedToJpeg } from "@/lib/imageFormats";
 import { exceedsCap, outputDims } from "@/lib/upscale";
 import { PageTitle } from "@/components/PageTitle";
 
 type SortKey = "filename" | "size" | "pixels";
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "filename", label: "Name" },
+  { value: "pixels", label: "Dimensions" },
+  { value: "size", label: "Size" },
+];
 
 const UPSCALE_LABELS = {
   done: "Upscale complete",
@@ -67,11 +70,8 @@ function sortImages(files: ImageFile[], key: SortKey, dir: SortDir): ImageFile[]
   return applySortDir(sorted, dir);
 }
 
-const dimsLabel = (f: ImageFile) => (f.width && f.height ? `${f.width}×${f.height}` : "—");
-
 export function ImageUpscale() {
   const qc = useQueryClient();
-  const [libraryId, setLibraryId] = useState<number | null>(null);
   const [tier, setTier] = useState<UpscaleTierId>("fast");
   const [scale, setScale] = useState<UpscaleScale>(4);
   const [resizeMode, setResizeMode] = useState<UpscaleResizeMode>("size");
@@ -84,17 +84,23 @@ export function ImageUpscale() {
 
   const { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps } =
     useSelection<number>();
-  const { sortKey, sortDir, toggleSort } = useSort<SortKey>("filename");
+  const { sortKey, setSortKey, sortDir, setSortDir } = useSort<SortKey>("filename");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
   const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<ImageFile | null>(null);
-  const [skipped, setSkipped] = useState<UpscaleSkipped[]>([]);
-
-  const { data: libraries = [] } = useQuery({
-    queryKey: qk.imageLibraries(),
-    queryFn: () => imageApi.listLibraries(),
+  // Kept with the library it came from, so another library's page does not show it.
+  const [skipped, setSkipped] = useState<{ library: number | null; list: UpscaleSkipped[] }>({
+    library: null,
+    list: [],
   });
+  const [scroller, pageRef] = useScrollParent();
+  const { shell, view, files, matching, libraryId, builder, error, scanBar } = useImageBrowse(
+    "image-upscale",
+    search,
+  );
+  useLiveCatalogue("image", libraryId);
+
   const { data: tierData } = useQuery({
     queryKey: qk.upscaleTiers(),
     queryFn: () => upscaleApi.tiers(),
@@ -103,54 +109,13 @@ export function ImageUpscale() {
   const tiers = tierData?.tiers ?? [];
   const gpuAvailable = tierData?.gpu_available ?? false;
 
-  useEffect(() => {
-    if (libraryId == null && libraries.length > 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLibraryId(libraries[0]!.id);
-    }
-  }, [libraries, libraryId]);
-
-  const {
-    data: files = null,
-    isLoading: loadingFiles,
-    error: filesError,
-    refetch: refetchFiles,
-  } = useQuery({
-    queryKey: qk.images({ upscaleLibrary: libraryId }),
-    queryFn: () =>
-      imageApi.listImages({
-        library_id: libraryId as number,
-        sort_by: "filename",
-        sort_dir: "asc",
-      }),
-    enabled: libraryId != null,
-  });
-
-  const changeLibrary = (id: number) => {
-    setLibraryId(id);
-    setSelected(new Set());
-    setSkipped([]);
-  };
-
-  useEffect(() => {
-    if (!files) return;
-    setSelected((prev) => {
-      const ids = new Set(files.map((f) => f.id));
-      const next = new Set([...prev].filter((id) => ids.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [files, setSelected]);
-
-  useLiveFiles("image", libraryId, () => {
-    void qc.invalidateQueries({ queryKey: qk.images() });
-  });
-
   const filteredFiles = useMemo(
-    () => (files ? filterByFilename(sortImages(files, sortKey, sortDir), search) : null),
-    [files, sortKey, sortDir, search],
+    () => (matching ? sortImages(matching, sortKey, sortDir) : null),
+    [matching, sortKey, sortDir],
   );
   const orderedIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
   useSelectionOrder(setOrder, orderedIds);
+  useDropHiddenPicks(setSelected, orderedIds);
 
   const selectedFiles = useMemo(
     () => (filteredFiles ?? []).filter((f) => selected.has(f.id)),
@@ -158,14 +123,47 @@ export function ImageUpscale() {
   );
   const selectedBytes = sumSizeOf(selectedFiles, selected);
   const convertedCount = countConvertedToJpeg(selectedFiles);
-  // A not-ready lookup counts as none: never block or prompt on it.
-  const { clips: liveClips, ready: liveReady } = useLiveClips(selectedFiles.map((f) => f.id));
+  // `ready`: every lookup answered. `settled`: none is still pending, though one may have failed.
+  const {
+    clips: liveClips,
+    ready: liveReady,
+    settled: liveSettled,
+  } = useLiveClips(selectedFiles.map((f) => f.id));
   const goingClips = liveReady
     ? countGoingClips(
         selectedFiles.map((f) => f.id),
         liveClips,
       )
     : 0;
+
+  const smartOptions: SmartSelectOption[] = useMemo(() => {
+    const all = filteredFiles ?? [];
+    const set = (id: string, label: string, hint: string, picked: ImageFile[]) => {
+      const ids = picked.map((f) => f.id);
+      return {
+        id,
+        label,
+        hint,
+        count: ids.length,
+        bytes: picked.reduce((s, f) => s + f.size, 0),
+        active: ids.length > 0 && ids.length === selected.size && ids.every((i) => selected.has(i)),
+        onSelect: () => setSelected(new Set(ids)),
+      };
+    };
+    const below = (cap: number, label: string) =>
+      set(
+        label,
+        `smaller than ${label}`,
+        `Images whose short side is under ${cap} pixels`,
+        all.filter((f) => f.width && f.height && Math.min(f.width, f.height) < cap),
+      );
+    return [
+      { ...set("all", "shown", "Every image shown", all), heading: "Select all" },
+      below(720, "720p"),
+      below(1080, "1080p"),
+      below(2160, "4K"),
+    ];
+  }, [filteredFiles, selected, setSelected]);
 
   // The largest selected image decides the "→ W×H" line and the 150 MP guard.
   const largest = useMemo(
@@ -197,7 +195,9 @@ export function ImageUpscale() {
     resume: resumeJobPoll,
   } = useJobPoll({
     onTerminal: () => {
+      void qc.invalidateQueries({ queryKey: ["catalogue"] });
       void qc.invalidateQueries({ queryKey: qk.images() });
+      void qc.invalidateQueries({ queryKey: qk.imageLibraries() });
     },
   });
 
@@ -223,7 +223,7 @@ export function ImageUpscale() {
         force_cpu: forceCpu,
       }),
     onSuccess: (res) => {
-      setSkipped(res.skipped);
+      setSkipped({ library: libraryId, list: res.skipped });
       startJobPoll(res.job_id);
     },
   });
@@ -280,10 +280,10 @@ export function ImageUpscale() {
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
+    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       {viewing && <ImageViewerModal img={viewing} onClose={() => setViewing(null)} />}
 
-      <div className="shrink-0">
+      <div>
         <PageTitle>Upscale</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
           Make bigger copies of your images. Each copy is saved next to its original, which is never
@@ -291,36 +291,29 @@ export function ImageUpscale() {
         </p>
       </div>
 
-      <div className="shrink-0 space-y-3">
-        <LibraryBar
-          libraries={libraries}
-          libraryId={libraryId}
-          onLibraryChange={changeLibrary}
-          right={
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="shrink-0 text-sm text-muted-foreground">Originals</span>
-                <RadioToggle
-                  value={originals}
-                  onChange={setOriginals}
-                  options={[
-                    { id: "keep", label: "Keep both" },
-                    { id: "quarantine", label: "Replace" },
-                    { id: "overwrite", label: "Overwrite" },
-                  ]}
-                />
-              </div>
-              <span className="text-2xs leading-tight text-muted-foreground/60">
-                {originals === "keep" &&
-                  "The upscaled copy is saved next to each original, which is not changed"}
-                {originals === "quarantine" &&
-                  "The copy takes the original's place; the original goes to _quarantine/ and can be restored"}
-                {originals === "overwrite" &&
-                  "The copy takes the original's place; the original is permanently deleted"}
-              </span>
-            </div>
-          }
-        />
+      <div className="space-y-3">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="shrink-0 text-sm text-muted-foreground">Originals</span>
+            <RadioToggle
+              value={originals}
+              onChange={setOriginals}
+              options={[
+                { id: "keep", label: "Keep both" },
+                { id: "quarantine", label: "Replace" },
+                { id: "overwrite", label: "Overwrite" },
+              ]}
+            />
+          </div>
+          <span className="text-2xs leading-tight text-muted-foreground/60">
+            {originals === "keep" &&
+              "The upscaled copy is saved next to each original, which is not changed"}
+            {originals === "quarantine" &&
+              "The copy takes the original's place; the original goes to _quarantine/ and can be restored"}
+            {originals === "overwrite" &&
+              "The copy takes the original's place; the original is permanently deleted"}
+          </span>
+        </div>
         <UpscalePanel
           tiers={tiers}
           tier={tier}
@@ -352,143 +345,56 @@ export function ImageUpscale() {
         />
       )}
 
-      {skipped.length > 0 && <SkippedImages skipped={skipped} files={files ?? []} />}
-
-      {loadingFiles && (
-        <div className="flex items-center gap-3 text-muted-foreground/60 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading images…
-        </div>
+      {skipped.library === libraryId && skipped.list.length > 0 && (
+        <SkippedImages skipped={skipped.list} files={files ?? []} />
       )}
-      {filesError && <QueryError error={filesError} onRetry={() => void refetchFiles()} />}
 
-      {filteredFiles && !loadingFiles && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <FileToolbar
-            count={filteredFiles.length}
-            noun="image"
-            dragHint
-            onAll={() => selectAll(filteredFiles.map((f) => f.id))}
-            onNone={selectNone}
-            search={search}
-            onSearchChange={setSearch}
-            view={{
-              mode: viewMode,
-              onModeChange: setViewMode,
-              gridSize,
-              onGridSizeChange: setGridSize,
-            }}
+      <ShellBody
+        shell={shell}
+        scroller={scroller}
+        icon={ImagesIcon}
+        layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+        sort={{
+          options: SORT_OPTIONS,
+          key: sortKey,
+          onKey: setSortKey,
+          dir: sortDir,
+          onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
+        }}
+        search={search}
+        onSearch={setSearch}
+        registry={imageFields}
+        builder={builder}
+        error={error}
+      >
+        {scanBar && <ScanMissingBar {...scanBar} />}
+        {!view || !filteredFiles ? (
+          <GridSkeleton />
+        ) : filteredFiles.length === 0 ? (
+          <EmptyState
+            icon={view.files.length > 0 ? SearchX : ImagesIcon}
+            title="No files found"
+            description={
+              view.files.length > 0 ? "No files match your filters." : "No files in this folder."
+            }
+            size="sm"
           />
-
-          {filteredFiles.length === 0 ? (
-            <EmptyState
-              icon={search.trim() ? SearchX : ImagesIcon}
-              title={search.trim() ? "No images match your search" : "No images in this library"}
+        ) : (
+          <div className="space-y-3">
+            <SmartSelect options={smartOptions} />
+            <ImageFileBrowser
+              items={filteredFiles}
+              viewMode={viewMode}
+              cardSize={gridSize}
+              scrollElement={scroller}
+              selected={selected}
+              onToggle={toggle}
+              onOpen={setViewing}
+              marquee={marqueeProps}
             />
-          ) : viewMode === "grid" ? (
-            <div className="flex-1 min-h-[200px]">
-              <PageGrid
-                {...marqueeProps}
-                items={filteredFiles}
-                getKey={(f) => f.id}
-                mode="grid"
-                itemHeight={180}
-                itemAspectRatio={4 / 3}
-                itemChromeHeight={48}
-                minColumnWidth={gridSize}
-                resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}-${gridSize}`}
-                renderItem={(f) => (
-                  <FileGridCard
-                    file={f}
-                    selected={selected.has(f.id)}
-                    onToggle={() => toggle(f.id)}
-                    onPlay={() => setViewing(f)}
-                    thumbnail={
-                      <ImageThumbnail
-                        imageId={f.id}
-                        scannedAt={f.scanned_at}
-                        alt={f.filename}
-                        imgClassName="w-full h-full object-cover"
-                      />
-                    }
-                    footer={
-                      <div className="flex items-center gap-2 text-3xs text-muted-foreground">
-                        <span className="font-mono">{dimsLabel(f)}</span>
-                        <span>{formatSize(f.size)}</span>
-                      </div>
-                    }
-                  />
-                )}
-              />
-            </div>
-          ) : (
-            <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-                <ColHeader
-                  label="Filename"
-                  sortKey="filename"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="flex-1"
-                />
-                <ColHeader
-                  label="Dimensions"
-                  sortKey="pixels"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-24 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Size"
-                  sortKey="size"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-16 justify-end shrink-0"
-                />
-              </FileListHeader>
-              <div className="flex-1 min-h-[200px]">
-                <PageGrid
-                  {...marqueeProps}
-                  items={filteredFiles}
-                  getKey={(f) => f.id}
-                  mode="list"
-                  itemHeight={50}
-                  resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}`}
-                  renderItem={(f) => (
-                    <FileListRow
-                      file={f}
-                      selected={selected.has(f.id)}
-                      onToggle={() => toggle(f.id)}
-                      onPlay={() => setViewing(f)}
-                      thumbnail={
-                        <ImageThumbnail
-                          imageId={f.id}
-                          scannedAt={f.scanned_at}
-                          alt={f.filename}
-                          imgClassName="h-8 w-14 rounded object-cover"
-                          iconClassName="h-4 w-4 text-muted-foreground/40"
-                        />
-                      }
-                      columns={
-                        <>
-                          <span className="text-xs text-muted-foreground/60 shrink-0 w-24 text-right font-mono">
-                            {dimsLabel(f)}
-                          </span>
-                          <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
-                            {formatSize(f.size)}
-                          </span>
-                        </>
-                      }
-                    />
-                  )}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </ShellBody>
 
       <SelectionBar
         count={selectedFiles.length}
@@ -516,9 +422,17 @@ export function ImageUpscale() {
         }
       >
         <Button
+          variant="outline"
+          size="sm"
+          disabled={selectedFiles.length === orderedIds.length}
+          onClick={() => selectAll(orderedIds)}
+        >
+          Select all
+        </Button>
+        <Button
           size="sm"
           onClick={() => void handleStart()}
-          disabled={isRunning || start.isPending || overCap || tiers.length === 0}
+          disabled={isRunning || start.isPending || overCap || tiers.length === 0 || !liveSettled}
         >
           {start.isPending ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -528,8 +442,6 @@ export function ImageUpscale() {
           Upscale {selectedFiles.length}
         </Button>
       </SelectionBar>
-
-      {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="image" />}
     </div>
   );
 }

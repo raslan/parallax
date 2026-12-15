@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 import types
 
 import pytest
@@ -7,7 +8,8 @@ from PIL import Image
 
 from app.models.image import ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
-from app.models.job import Job, JobStatus, JobType
+from app.models.job import Job, JobLog, JobStatus, JobType
+from app.models.settings import set_setting
 from app.services import common, image_compress_io, image_compressor, image_replace, stats
 from app.services.live_photo import ClipInfo
 
@@ -448,3 +450,36 @@ def test_the_name_taking_between_check_and_swap_refuses_the_swap(env, monkeypatc
     assert not (env.dir / "a_1.jpg").exists() and not (env.dir / "_quarantine").exists()
     assert env.row(fid)[1] != ImageStatus.QUARANTINED
     _no_temp(env.dir)
+
+
+def test_files_run_side_by_side_up_to_the_setting(env, fs_db, monkeypatch):
+    with fs_db() as db:
+        set_setting(db, "max_concurrent_image_compress", "2")
+    a, _ = env.add("a.jpg")
+    b, _ = env.add("b.jpg")
+    real = image_compress_io.encode_image
+    together = threading.Barrier(2, timeout=10)
+
+    def meeting(*args, **kw):
+        together.wait()  # passes only while both files are being encoded at once
+        return real(*args, **kw)
+
+    monkeypatch.setattr(image_compressor.image_compress_io, "encode_image", meeting)
+    job = env.run([a, b])
+    assert job.status == JobStatus.COMPLETED
+    assert [r["id"] for r in _results(job)] == [a, b]
+    assert all(r["output"] for r in _results(job))
+
+
+def test_every_file_is_logged_with_its_outcome(env, fs_db):
+    good, _ = env.add("good.jpg")
+    bad, _ = env.add("bad.jpg", data=b"not a picture")
+    job = env.run([good, bad, 9999])
+    with fs_db() as db:
+        rows = db.query(JobLog).filter(JobLog.job_id == job.id).order_by(JobLog.id).all()
+        lines = [(r.level, r.message) for r in rows]
+    assert ("info", "Compressing: good.jpg") in lines
+    assert ("info", "Done: good.jpg") in lines
+    assert any(m.startswith("Skipped: bad.jpg") for _, m in lines)
+    assert any("image no longer in the library" in m for _, m in lines)
+    assert lines[-1] == ("info", "Compress complete — 1 succeeded, 2 not compressed")

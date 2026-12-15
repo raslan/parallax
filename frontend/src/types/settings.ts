@@ -7,6 +7,7 @@ export interface Settings {
   max_concurrent_transcodes: number;
   max_concurrent_jobs: number;
   max_concurrent_audio_transcodes: number;
+  max_concurrent_image_compress: number;
   tmdb_api_key: string;
   nudenet_model: string;
   speech_model: string;
@@ -30,6 +31,7 @@ export interface UpdateSettingsBody {
   max_concurrent_transcodes?: number;
   max_concurrent_jobs?: number;
   max_concurrent_audio_transcodes?: number;
+  max_concurrent_image_compress?: number;
   tmdb_api_key?: string;
   nudenet_model?: string;
   speech_model?: string;

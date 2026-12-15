@@ -1,5 +1,3 @@
-from sqlalchemy import event
-
 from app.models.file import File
 from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
@@ -48,39 +46,6 @@ def test_every_video_is_listed(lib_env):
     names = [f["filename"] for f in lib_env.client.get("/api/files").json()]
     assert len(names) == MANY
     assert names[-1] == f"{MANY - 1:05}.mp4"
-
-
-def test_every_image_is_listed_with_its_detections(lib_env, engine):
-    lib_id = _images(lib_env, MANY)
-    detection_reads = []
-
-    def count(conn, cursor, statement, *args):
-        if "FROM image_detections" in statement and statement.startswith("SELECT image_det"):
-            detection_reads.append(statement)
-
-    event.listen(engine, "before_cursor_execute", count)
-    try:
-        for path, params in [
-            ("/api/images", {}),
-            ("/api/images", {"library_id": lib_id}),
-            ("/api/images/detections", {"labels": "FEET_EXPOSED", "exclude": True}),
-        ]:
-            r = lib_env.client.get(path, params=params)
-            assert r.status_code == 200
-            items = r.json()
-            if "labels" in params:
-                assert len(items) == MANY - 1
-                assert all(i["detections"] == [] for i in items)
-            else:
-                assert len(items) == MANY
-                assert [d["label"] for d in items[-1]["detections"]] == [
-                    "FEET_EXPOSED",
-                    "BELLY_EXPOSED",
-                ]
-                assert items[0]["detections"] == []
-    finally:
-        event.remove(engine, "before_cursor_execute", count)
-    assert len(detection_reads) == 3
 
 
 def test_every_quarantined_image_is_listed(lib_env):

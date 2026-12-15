@@ -1,6 +1,11 @@
 import type { FieldDef } from "@/hooks/useQueryBuilder";
 import type { ImageFile } from "@/types/image";
-import { createdAtSeconds, dateField, filenameField } from "@/lib/fileFieldFactories";
+import {
+  createdAtSeconds,
+  dateField,
+  filenameField,
+  resolutionField,
+} from "@/lib/fileFieldFactories";
 
 const LABEL_GROUPS: { label: string; labels: string[] }[] = [
   {
@@ -43,6 +48,7 @@ function labelField(label: string, group: string): FieldDef<ImageFile> {
   return {
     key: `label:${label}`,
     label,
+    needs: "detections",
     category: "label",
     group,
     valueType: "percent",
@@ -50,6 +56,7 @@ function labelField(label: string, group: string): FieldDef<ImageFile> {
     defaultOperator: "gte",
     defaultValue: 70,
     test: (row, operator, value) => {
+      if (row.content_scanned === false) return false;
       const threshold = (value as number) / 100;
       const match = row.detections.find((d) => d.label === label);
       const confidence = match?.confidence ?? 0;
@@ -108,6 +115,7 @@ const generalFields: FieldDef<ImageFile>[] = [
   {
     key: "no_detections",
     label: "No detections at all",
+    needs: "detections",
     category: "label",
     group: "Quick filters",
     valueType: "boolean",
@@ -115,11 +123,64 @@ const generalFields: FieldDef<ImageFile>[] = [
     defaultOperator: "eq",
     defaultValue: true,
     // A face alone says nothing about the picture, so it does not count as a detection.
-    test: (row) => row.detections.every((d) => d.label.startsWith("FACE_")),
+    test: (row) =>
+      row.content_scanned !== false && row.detections.every((d) => d.label.startsWith("FACE_")),
   },
 ];
 
-export const contentReviewFields: FieldDef<ImageFile>[] = [
+const EXPOSED = new Set([
+  "FEMALE_BREAST_EXPOSED",
+  "FEMALE_GENITALIA_EXPOSED",
+  "MALE_GENITALIA_EXPOSED",
+  "BUTTOCKS_EXPOSED",
+]);
+
+const statusField: FieldDef<ImageFile> = {
+  key: "status",
+  label: "Scan status",
+  category: "numeric",
+  valueType: "select",
+  operators: ["eq"],
+  defaultOperator: "eq",
+  defaultValue: "failed",
+  options: [
+    { label: "Scanned", value: "scanned" },
+    { label: "Failed", value: "failed" },
+  ],
+  test: (row, _operator, value) => row.status === value,
+};
+
+const detectionsField: FieldDef<ImageFile> = {
+  key: "detections",
+  label: "Detections",
+  needs: "detections",
+  category: "label",
+  group: "Quick filters",
+  valueType: "select",
+  operators: ["eq"],
+  defaultOperator: "eq",
+  defaultValue: "any",
+  options: [
+    { label: "Has detections", value: "any" },
+    { label: "Exposed only", value: "exposed" },
+    { label: "No detections", value: "none" },
+  ],
+  test: (row, _operator, value) => {
+    if (row.content_scanned === false) return false;
+    if (value === "none") return row.detections.length === 0;
+    if (value === "exposed") return row.detections.some((d) => EXPOSED.has(d.label));
+    return row.detections.length > 0;
+  },
+};
+
+/** The filters every image page offers. */
+export const imageFields: FieldDef<ImageFile>[] = [
   ...generalFields,
   ...LABEL_GROUPS.flatMap((g) => g.labels.map((label) => labelField(label, g.label))),
+  resolutionField(
+    (r) => r.width,
+    (r) => r.height,
+  ),
+  statusField,
+  detectionsField,
 ];

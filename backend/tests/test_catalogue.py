@@ -3,12 +3,13 @@ from datetime import datetime
 
 from app.models.audio_file import AudioFile
 from app.models.file import File
-from app.models.image import ImageFile
+from app.models.image import ImageDetection, ImageFile
 
 ALWAYS = {"id", "kind", "library_id", "rel_path", "name", "has_thumbnail", "has", "missing"}
 ALLOWED = ALWAYS | {
     "size", "mtime", "added_at", "taken_at", "width", "height", "duration", "orientation",
     "live_clip", "codec", "bitrate", "fps", "disk_rel_path", "status", "scanned",
+    "camera", "scan_error",
 }  # fmt: skip
 
 
@@ -250,7 +251,67 @@ def test_heavy_refuses_unknown_fields_and_folders(lib_env, tmp_path):
     (tmp_path / "m").mkdir()
     fid, get = _heavy_seed(lib_env, tmp_path / "m")
     assert get(fields="path").status_code == 422
-    assert get(fields="phash", kind="image").status_code == 422
+    assert get(fields="phash", kind="audio").status_code == 422
     missing = {"folder_id": 999, "kind": "video", "fields": "phash"}
     resp = lib_env.client.get("/api/catalogue/heavy", params=missing)
     assert resp.status_code == 404
+
+
+def _image(lib_id, path, **values):
+    return ImageFile(
+        library_id=lib_id, path=str(path), filename=path.name, extension="jpg", size=1, **values
+    )
+
+
+def test_image_rows_skip_quarantined_and_carry_state(lib_env, tmp_path):
+    root = tmp_path / "m"
+    root.mkdir()
+    fid, libs = _folder(lib_env, root, ["image"])
+    lib = libs["image"]
+    with lib_env.Session() as s:
+        s.add(_image(lib, root / "ok.jpg", status="scanned", scanned_at=datetime(2026, 1, 2),
+                     exif_camera="Cam X"))  # fmt: skip
+        s.add(_image(lib, root / "bad.jpg", status="failed", scan_error="cannot read"))
+        s.add(_image(lib, root / "gone.jpg", status="quarantined"))
+        s.commit()
+
+    got = lib_env.client.get("/api/catalogue", params={"folder_id": fid}).json()
+
+    rows = {r["name"]: r for r in got}
+    assert set(rows) == {"ok.jpg", "bad.jpg"}
+    assert (rows["ok.jpg"]["status"], rows["ok.jpg"]["scanned"]) == ("scanned", True)
+    assert rows["ok.jpg"]["camera"] == "Cam X"
+    assert "scan_error" not in rows["ok.jpg"]
+    assert (rows["bad.jpg"]["scan_error"], rows["bad.jpg"]["scanned"]) == (True, False)
+
+
+def test_heavy_image_values(lib_env, tmp_path):
+    root = tmp_path / "m"
+    (root / "d").mkdir(parents=True)
+    fid, libs = _folder(lib_env, root, ["image"])
+    lib = libs["image"]
+    with lib_env.Session() as s:
+        hit = _image(lib, root / "d" / "hit.jpg", phash=2**62 + 1)
+        plain = _image(lib, root / "plain.jpg")
+        gone = _image(lib, root / "gone.jpg", phash=1, status="quarantined")
+        s.add_all([hit, plain, gone])
+        s.flush()
+        s.add(ImageDetection(image_id=hit.id, label="FACE_FEMALE", confidence=0.9, bbox_json="[]"))
+        s.add(ImageDetection(image_id=gone.id, label="FACE_MALE", confidence=0.5))
+        s.commit()
+        hit_id, plain_id = hit.id, plain.id
+
+    def get(**params):
+        base = {"folder_id": fid, "kind": "image", "fields": "phash,detections"}
+        return lib_env.client.get("/api/catalogue/heavy", params={**base, **params}).json()
+
+    rows = {r["id"]: r for r in get()}
+
+    assert set(rows) == {hit_id, plain_id}
+    assert rows[hit_id] == {
+        "id": hit_id,
+        "phash": str(2**62 + 1),
+        "detections": [{"label": "FACE_FEMALE", "confidence": 0.9}],
+    }
+    assert rows[plain_id] == {"id": plain_id}
+    assert [r["id"] for r in get(folder="d", recurse="false")] == [hit_id]

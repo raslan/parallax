@@ -340,8 +340,7 @@ export function ImageQuarantined() {
         <div>
           <PageTitle>Quarantine</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            Images moved to quarantine from content review. Restore to return them, or delete
-            permanently.
+            Images you moved to quarantine. Restore to return them, or delete permanently.
           </p>
         </div>
         <IconButton
@@ -370,7 +369,7 @@ export function ImageQuarantined() {
         <EmptyState
           icon={FolderX}
           title="No quarantined images"
-          description="Images flagged in content review will appear here. You can restore or permanently delete them."
+          description="Images you quarantine will appear here. You can restore or permanently delete them."
         />
       ) : (
         <div className="space-y-3">

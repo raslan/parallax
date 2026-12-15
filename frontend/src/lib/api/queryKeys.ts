@@ -75,10 +75,6 @@ export const qk = {
     ] as const,
   upscaleTiers: () => ["image-upscale", "tiers"] as const,
   credits: () => ["credits"] as const,
-  imageDuplicates: (libraryId: number, params?: unknown) =>
-    params === undefined
-      ? (["image-duplicates", libraryId] as const)
-      : (["image-duplicates", libraryId, params] as const),
 
   jobs: () => ["jobs"] as const,
   job: (id: number) => ["jobs", id] as const,

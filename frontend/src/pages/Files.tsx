@@ -8,7 +8,6 @@ import { GridSkeleton } from "@/components/Skeletons";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
 import { ShellBody } from "@/components/browse/ShellBody";
-import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { Button } from "@/components/ui/button";
 import { useDeleteVideoFiles } from "@/hooks/useDeleteVideoFiles";
 import { useGridSize } from "@/hooks/useGridSize";
@@ -16,10 +15,8 @@ import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
-import { useScanMissing } from "@/hooks/useScanMissing";
 import { useVideoFiles } from "@/hooks/useVideoFiles";
 import { api } from "@/lib/api";
-import { countUnmeasured, scopeLabel } from "@/lib/unmeasured";
 import { sumSizeOf } from "@/lib/format";
 import { videoFields } from "@/lib/videoFields";
 import { VIDEO_SORT_OPTIONS, type VideoSortKey } from "@/lib/videoRows";
@@ -34,7 +31,7 @@ export function Files() {
   const [playing, setPlaying] = useState<VideoFile | null>(null);
   const [scroller, pageRef] = useScrollParent();
   const builder = useQueryBuilder(videoFields);
-  const { shell, browse, view, items, videoLibraryId } = useVideoFiles(
+  const { shell, view, items, videoLibraryId } = useVideoFiles(
     "video-files",
     search,
     sortBy,
@@ -58,9 +55,7 @@ export function Files() {
   useSelectionOrder(setOrder, orderedIds);
   useDropHiddenPicks(setSelected, orderedIds);
 
-  const { deleting, deletePicked } = useDeleteVideoFiles(items, picked, selectNone);
-  const scanMissing = useScanMissing(shell.current?.libraries, browse.folder, browse.scope);
-
+  const { deleting, deleteFiles } = useDeleteVideoFiles(items);
   const body = (
     <ShellBody
       shell={shell}
@@ -79,15 +74,6 @@ export function Files() {
       registry={videoFields}
       builder={builder}
     >
-      {view && (
-        <ScanMissingBar
-          count={countUnmeasured(view.files, "phash")}
-          what="a visual fingerprint"
-          where={scopeLabel(browse.scope, browse.folder)}
-          running={scanMissing.running}
-          onScan={scanMissing.scan}
-        />
-      )}
       {!view ? (
         <GridSkeleton />
       ) : view.files.length > 0 && items.length === 0 ? (
@@ -109,6 +95,7 @@ export function Files() {
               selected={picked}
               onToggle={toggle}
               onPlay={setPlaying}
+              onDelete={(f) => void deleteFiles(new Set([f.id]))}
               marquee={marqueeProps}
             />
           </div>
@@ -141,7 +128,7 @@ export function Files() {
           variant="destructive"
           size="sm"
           disabled={deleting}
-          onClick={() => void deletePicked()}
+          onClick={() => void deleteFiles(picked)}
         >
           {deleting ? (
             <>

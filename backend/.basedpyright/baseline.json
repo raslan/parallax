@@ -140,24 +140,6 @@
                 }
             }
         ],
-        "./app/api/images.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 36,
-                    "endColumn": 48,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 83,
-                    "endColumn": 95,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/api/libraries.py": [
             {
                 "code": "reportCallIssue",

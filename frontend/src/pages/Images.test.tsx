@@ -3,24 +3,37 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
-import type { ImageFile } from "@/types/image";
+import type { CatalogueRow } from "@/types/catalogue";
+
+const calls = vi.hoisted(() => ({
+  catalogue: vi.fn(),
+  quarantine: vi.fn(),
+}));
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
+    api: {
+      ...actual.api,
+      getLibraryFolders: () =>
+        Promise.resolve([
+          { id: 1, name: "Photos", path: "/media/photos", libraries: [{ kind: "image", id: 7 }] },
+        ]),
+      getCatalogue: (...a: unknown[]) => calls.catalogue(...a) as unknown,
+    },
     imageApi: {
       ...actual.imageApi,
-      listImages: vi.fn(),
-      quarantineBulk: vi.fn(),
-      quarantineImage: vi.fn(),
+      listLibraries: () =>
+        Promise.resolve([{ id: 7, name: "Photos", path: "/media/photos", image_count: 2 }]),
+      quarantineBulk: (...a: unknown[]) => calls.quarantine(...a) as unknown,
     },
   };
 });
 vi.mock("@/hooks/useLiveClips", () => ({
   useLiveClips: vi.fn(() => ({ clips: {}, ready: true, settled: true })),
 }));
-vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: vi.fn() }));
+vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: () => {} }));
 vi.mock("@/components/VirtualizedGrid", () => ({
   VirtualizedGrid: <T,>({
     items,
@@ -29,56 +42,16 @@ vi.mock("@/components/VirtualizedGrid", () => ({
     items: T[];
     renderItem: (i: T) => React.ReactNode;
   }) => (
-    <div data-testid="grid" data-count={items.length}>
-      {items.slice(0, 20).map((i, n) => (
+    <div>
+      {items.map((i, n) => (
         <div key={n}>{renderItem(i)}</div>
       ))}
     </div>
   ),
 }));
-vi.mock("@/components/ImageThumbnail", () => ({ ImageThumbnail: () => <div /> }));
-
-import { imageApi } from "@/lib/api";
-import { useLiveClips } from "@/hooks/useLiveClips";
-import { Images } from "./Images";
-import { ConfirmProvider } from "@/components/ConfirmProvider";
-import { liveClipNote } from "@/lib/liveClips";
-
-const mockUseLiveClips = vi.mocked(useLiveClips);
-
-function image(id: number, filename: string): ImageFile {
-  return {
-    id,
-    library_id: 1,
-    path: `/p/${filename}`,
-    filename,
-    extension: "jpg",
-    size: 10,
-    width: null,
-    height: null,
-    exif_date: null,
-    exif_gps: null,
-    exif_camera: null,
-    file_mtime: null,
-    status: "scanned",
-    scan_error: null,
-    scanned_at: null,
-    created_at: "2026-01-01",
-    has_thumbnail: false,
-    detections: [],
-  };
-}
-
-const wrap = (ui: React.ReactNode) => {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter>
-        <ConfirmProvider>{ui}</ConfirmProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-};
+vi.mock("@/components/ImageThumbnail", () => ({
+  ImageThumbnail: ({ live }: { live?: boolean }) => <div>{live ? "LIVE" : ""}</div>,
+}));
 
 class ResizeObserverStub {
   observe() {}
@@ -86,128 +59,124 @@ class ResizeObserverStub {
   disconnect() {}
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
-Element.prototype.scrollTo = () => {};
+Element.prototype.scrollIntoView = () => {};
 
+import { useLiveClips } from "@/hooks/useLiveClips";
+import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { liveClipNote } from "@/lib/liveClips";
+import { Images } from "./Images";
+
+const mockUseLiveClips = vi.mocked(useLiveClips);
+
+const row = (id: number, name: string, extra: Partial<CatalogueRow> = {}): CatalogueRow => ({
+  id,
+  kind: "image",
+  library_id: 7,
+  rel_path: name,
+  name,
+  size: 10,
+  status: "scanned",
+  has_thumbnail: false,
+  has: ["phash"],
+  missing: ["detections"],
+  ...extra,
+});
+
+function renderPage(url = "/images?lib=1") {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <ConfirmProvider>
+        <MemoryRouter initialEntries={[url]}>
+          <Images />
+        </MemoryRouter>
+      </ConfirmProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const lookup = (clips: Record<number, { shared: boolean }>, ready = true) =>
+  mockUseLiveClips.mockReturnValue({
+    clips: Object.fromEntries(
+      Object.entries(clips).map(([id, c]) => [id, { clip_name: "x.mov", clip_size: 1, ...c }]),
+    ),
+    ready,
+    settled: true,
+  });
+
+beforeEach(() => {
+  localStorage.clear();
+  lookup({});
+  calls.catalogue.mockReset();
+  calls.quarantine.mockReset();
+  calls.quarantine.mockResolvedValue({ moved: 1 });
+  calls.catalogue.mockResolvedValue([
+    row(1, "cat.jpg", { live_clip: "cat.mov" }),
+    row(2, "dog.jpg"),
+  ]);
+});
 afterEach(() => {
   cleanup();
   mockUseLiveClips.mockClear();
 });
 
+async function quarantineCat() {
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Select cat.jpg" }));
+  fireEvent.click(screen.getByRole("button", { name: "Quarantine" }));
+}
+
+const confirmQuarantine = () =>
+  fireEvent.click(screen.getByRole("button", { name: /^Quarantine$/, hidden: false }));
+
 describe("Images page", () => {
-  it("passes every loaded id to useLiveClips, whatever the search term", async () => {
-    vi.mocked(imageApi.listImages).mockResolvedValue([image(1, "cat.jpg"), image(2, "dog.jpg")]);
-    wrap(<Images />);
-    await waitFor(() => expect(mockUseLiveClips).toHaveBeenLastCalledWith([1, 2]));
-    fireEvent.change(screen.getByPlaceholderText("Search images…"), { target: { value: "cat" } });
-    await screen.findByDisplayValue("cat");
-    expect(mockUseLiveClips).toHaveBeenLastCalledWith([1, 2]);
-    for (const [ids] of mockUseLiveClips.mock.calls) {
-      expect(ids.length === 0 || ids.join() === "1,2").toBe(true);
-    }
+  it("badges Live Photos and looks up only their clips", async () => {
+    renderPage();
+    await screen.findByText("cat.jpg");
+    expect(screen.getAllByText("LIVE")).toHaveLength(1);
+    expect(mockUseLiveClips).toHaveBeenLastCalledWith([1]);
   });
-});
 
-describe("Images page: large libraries", () => {
-  it("asks for the whole list, never a page of it, and shows every image", async () => {
-    const many = Array.from({ length: 10_001 }, (_, i) => image(i + 1, `${i}.jpg`));
-    vi.mocked(imageApi.listImages).mockResolvedValue(many);
-    wrap(<Images />);
-    await waitFor(() => expect(mockUseLiveClips.mock.lastCall?.[0]).toHaveLength(10_001));
-    expect(vi.mocked(imageApi.listImages).mock.lastCall?.[0]).toEqual({
-      sort_by: "filename",
-      sort_dir: "asc",
-    });
-    expect(screen.getByTestId("grid").dataset.count).toBe("10001");
-    expect(screen.queryByText(/Showing first/)).toBeNull();
+  it("offers a measurement only once an added filter needs it", async () => {
+    calls.catalogue.mockResolvedValue([row(1, "cat.jpg", { missing: ["phash", "detections"] })]);
+    renderPage();
+    await screen.findByText("cat.jpg");
+    expect(screen.queryByText(/lacks/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /View & Filter/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add filter" }));
+    fireEvent.click(await screen.findByText("No detections at all"));
+
+    expect(await screen.findByText(/1 file lacks content detections/)).toBeDefined();
+    expect(screen.queryByText(/visual fingerprint/)).toBeNull();
   });
-});
 
-describe("Images page: quarantine and Live Photo clips", () => {
-  const lookup = (clips: Record<number, { shared: boolean }>, ready = true) =>
-    mockUseLiveClips.mockReturnValue({
-      clips: Object.fromEntries(
-        Object.entries(clips).map(([id, c]) => [id, { clip_name: "x.mov", clip_size: 1, ...c }]),
-      ),
-      ready,
-      settled: true,
-    });
-
-  beforeEach(() => {
-    mockUseLiveClips.mockReturnValue({ clips: {}, ready: true, settled: true });
-    vi.mocked(imageApi.listImages).mockResolvedValue([image(1, "cat.jpg"), image(2, "dog.jpg")]);
-    vi.mocked(imageApi.quarantineBulk).mockResolvedValue({} as never);
-    vi.mocked(imageApi.quarantineImage).mockResolvedValue({} as never);
-  });
-  afterEach(() => vi.clearAllMocks());
-
-  async function selectCatAndQuarantine() {
-    wrap(<Images />);
-    fireEvent.click(await screen.findByRole("button", { name: "Select" }));
-    fireEvent.click(await screen.findByText("cat.jpg"));
-    fireEvent.click(screen.getByRole("button", { name: "Quarantine" }));
-  }
-
-  it("asks with the clip note before a bulk quarantine, then quarantines on confirm", async () => {
+  it("asks with the clip note, then quarantines and drops the row at once", async () => {
     lookup({ 1: { shared: false } });
-    await selectCatAndQuarantine();
+    await quarantineCat();
     expect(await screen.findByText(new RegExp(liveClipNote(1)))).toBeDefined();
-    expect(imageApi.quarantineBulk).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /^Quarantine$/, hidden: false }));
-    await waitFor(() => expect(imageApi.quarantineBulk).toHaveBeenCalledWith([1]));
+    expect(calls.quarantine).not.toHaveBeenCalled();
+    calls.catalogue.mockReturnValue(new Promise(() => {}));
+    confirmQuarantine();
+    await waitFor(() => expect(screen.queryByText("cat.jpg")).toBeNull());
+    expect(calls.quarantine).toHaveBeenCalledWith([1]);
+    expect(screen.getByText("dog.jpg")).toBeDefined();
   });
 
   it("cancelling the ask quarantines nothing and keeps the selection", async () => {
-    lookup({ 1: { shared: false } });
-    await selectCatAndQuarantine();
+    await quarantineCat();
     fireEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
-    await waitFor(() => expect(screen.queryByText(new RegExp(liveClipNote(1)))).toBeNull());
-    expect(imageApi.quarantineBulk).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByText(/Quarantine 1 image/)).toBeNull());
+    expect(calls.quarantine).not.toHaveBeenCalled();
     expect(screen.getByText(/1 selected/i)).toBeDefined();
   });
 
-  async function asksWithoutAClipNote() {
+  it.each([
+    ["a shared clip", { 1: { shared: true } }, true],
+    ["a lookup that is not ready", {}, false],
+  ])("names no clip for %s", async (_name, clips, ready) => {
+    lookup(clips, ready);
+    await quarantineCat();
     expect(await screen.findByText("Quarantine 1 image (10.0 B)?")).toBeDefined();
-    expect(imageApi.quarantineBulk).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /^Quarantine$/, hidden: false }));
-    await waitFor(() => expect(imageApi.quarantineBulk).toHaveBeenCalledWith([1]));
-  }
-
-  it("asks without a clip note when nothing selected is a Live Photo", async () => {
-    lookup({ 2: { shared: false } });
-    await selectCatAndQuarantine();
-    await asksWithoutAClipNote();
-  });
-
-  it("leaves a shared clip out of the ask", async () => {
-    lookup({ 1: { shared: true } });
-    await selectCatAndQuarantine();
-    await asksWithoutAClipNote();
-  });
-
-  it("names no clip while the lookup is not ready", async () => {
-    lookup({}, false);
-    await selectCatAndQuarantine();
-    await asksWithoutAClipNote();
-  });
-
-  it("a tile's own Quarantine asks the same way", async () => {
-    lookup({ 1: { shared: false } });
-    wrap(<Images />);
-    await screen.findByText("cat.jpg");
-    fireEvent.click(screen.getAllByRole("button", { name: "Quarantine" })[0]!);
-    expect(await screen.findByText(new RegExp(liveClipNote(1)))).toBeDefined();
-    expect(imageApi.quarantineImage).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /^Quarantine$/, hidden: false }));
-    await waitFor(() => expect(imageApi.quarantineImage).toHaveBeenCalledWith(1));
-  });
-
-  it("a tile's own Quarantine asks for a photo without a clip too", async () => {
-    wrap(<Images />);
-    await screen.findByText("cat.jpg");
-    fireEvent.click(screen.getAllByRole("button", { name: "Quarantine" })[0]!);
-    expect(await screen.findByText("Quarantine 1 image (10.0 B)?")).toBeDefined();
-    expect(imageApi.quarantineImage).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /^Quarantine$/, hidden: false }));
-    await waitFor(() => expect(imageApi.quarantineImage).toHaveBeenCalledWith(1));
   });
 });

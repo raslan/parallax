@@ -8,11 +8,17 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    api: { ...actual.api, getJobs: vi.fn(), getJob: vi.fn(), cancelJob: vi.fn() },
+    api: {
+      ...actual.api,
+      getJobs: vi.fn(),
+      getJob: vi.fn(),
+      cancelJob: vi.fn(),
+      getLibraryFolders: vi.fn(),
+      getCatalogue: vi.fn(),
+    },
     imageApi: {
       ...actual.imageApi,
       listLibraries: vi.fn(),
-      listImages: vi.fn(),
       liveClips: vi.fn(),
     },
     compressApi: { ...actual.compressApi, resolutions: vi.fn() },
@@ -50,20 +56,23 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 const img = (id: number, name: string, extension: string, size: number, w = 4000, h = 3000) => ({
   id,
+  kind: "image" as const,
   library_id: 1,
-  path: `/lib/${name}`,
-  filename: name,
-  extension,
+  rel_path: name,
+  name,
+  codec: extension,
   size,
   width: w,
   height: h,
-  scanned_at: null,
+  has_thumbnail: false,
+  has: [],
+  missing: [],
 });
 
 const MB = 1024 * 1024;
 
 function mockImages(items: ReturnType<typeof img>[]) {
-  vi.mocked(imageApi.listImages).mockResolvedValue(items as never);
+  vi.mocked(api.getCatalogue).mockResolvedValue(items as never);
 }
 
 function renderPage() {
@@ -74,7 +83,7 @@ function renderPage() {
 function renderUi(qc: QueryClient) {
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/image-compress?lib=1"]}>
         <TooltipProvider>
           <ConfirmProvider>
             <ImageCompress />
@@ -91,6 +100,9 @@ const heicGroup = { sampled: 3, files: 3, size_in: 1000, size_out: 1300, estimat
 beforeEach(() => {
   vi.mocked(imageApi.listLibraries).mockResolvedValue([
     { id: 1, name: "Photos", path: "/lib" },
+  ] as never);
+  vi.mocked(api.getLibraryFolders).mockResolvedValue([
+    { id: 1, name: "Photos", path: "/lib", libraries: [{ kind: "image", id: 1 }] },
   ] as never);
   mockImages([img(1, "a.jpg", ".jpg", 3 * MB), img(2, "b.png", ".png", 6 * MB)]);
   vi.mocked(compressApi.resolutions).mockResolvedValue([
@@ -287,10 +299,10 @@ describe("ImageCompress", () => {
     fireEvent.click(await screen.findByText("a.jpg"));
     await screen.findAllByText("-50%");
     await waitFor(() => expect(screen.queryByTestId("estimate-spinner")).toBeNull());
-    const listCalls = vi.mocked(imageApi.listImages).mock.calls.length;
+    const listCalls = vi.mocked(api.getCatalogue).mock.calls.length;
     mockImages([img(1, "a.jpg", ".jpg", 3 * MB + 1), img(2, "b.png", ".png", 6 * MB)]);
-    await qc.invalidateQueries({ queryKey: qk.images() });
-    expect(vi.mocked(imageApi.listImages).mock.calls.length).toBeGreaterThan(listCalls);
+    await qc.invalidateQueries({ queryKey: ["catalogue"] });
+    expect(vi.mocked(api.getCatalogue).mock.calls.length).toBeGreaterThan(listCalls);
     await new Promise((r) => setTimeout(r, 100));
     expect(screen.queryByTestId("estimate-spinner")).toBeNull();
     const estimateCalls = vi.mocked(imageCompressApi.estimate).mock.calls.length;
@@ -374,7 +386,12 @@ describe("ImageCompress", () => {
     renderPage();
     fireEvent.click(await screen.findByText("a.jpg"));
     fireEvent.click(screen.getByText("b.png"));
-    fireEvent.change(screen.getByPlaceholderText("Search images…"), { target: { value: "b.png" } });
+    // jsdom is phone width, where the name box lives in the sheet.
+    fireEvent.click(screen.getByRole("button", { name: /View & Filter/ }));
+    fireEvent.change(screen.getByPlaceholderText("Filter by name…"), {
+      target: { value: "b.png" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() =>
       expect(imageCompressApi.estimate).toHaveBeenLastCalledWith(
         expect.objectContaining({ file_ids: [2] }),
@@ -502,7 +519,8 @@ describe("ImageCompress", () => {
           : Promise.resolve({ clips: {} })) as never);
       renderPage();
       await screen.findByText("p1.jpg");
-      fireEvent.click(screen.getByRole("button", { name: "All" }));
+      fireEvent.click(screen.getByText("p1.jpg"));
+      fireEvent.click(screen.getByRole("button", { name: "Select all" }));
       const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
       await waitFor(() => expect(imageApi.liveClips).toHaveBeenCalledTimes(2));
       await new Promise((r) => setTimeout(r, 20));

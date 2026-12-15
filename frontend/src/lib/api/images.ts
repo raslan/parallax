@@ -1,5 +1,13 @@
 import { req } from "./client";
+import { scopeQuery, type ScopeOptions } from "./scopeQuery";
 import type { ImageFile, ImageLibrary, ImageScanRequest, LiveClip } from "@/types/image";
+
+function jobQuery(library_id?: number, scope?: ScopeOptions): string {
+  const q = new URLSearchParams(scopeQuery(scope));
+  if (library_id != null) q.set("library_id", String(library_id));
+  const text = q.toString();
+  return text ? `?${text}` : "";
+}
 
 export const imageApi = {
   listLibraries: () => req<ImageLibrary[]>("/image-libraries"),
@@ -25,31 +33,16 @@ export const imageApi = {
 
   // On-demand extraction — mirrors video's find-duplicates: kicks a job, caller
   // polls it, then refetches the read endpoint.
-  extractPhash: (library_id?: number) =>
+  // `scope` needs a library_id: a folder is relative to one library's root.
+  extractPhash: (library_id?: number, scope?: ScopeOptions) =>
     req<{ job_id: number; missing: number }>(
-      `/images/extract-phash${library_id != null ? `?library_id=${library_id}` : ""}`,
+      `/images/extract-phash${jobQuery(library_id, scope)}`,
       { method: "POST" },
     ),
-  scanContent: (library_id?: number) =>
-    req<{ job_id: number; missing: number }>(
-      `/images/scan-content${library_id != null ? `?library_id=${library_id}` : ""}`,
-      { method: "POST" },
-    ),
-
-  /** Every image that matches: the list is never paged. */
-  listImages: (params: {
-    library_id?: number;
-    status?: string;
-    has_detections?: "any" | "exposed" | "none";
-    sort_by?: string;
-    sort_dir?: "asc" | "desc";
-  }) => {
-    const p = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined) p.set(k, String(v));
-    });
-    return req<ImageFile[]>(`/images?${p}`);
-  },
+  scanContent: (library_id?: number, scope?: ScopeOptions) =>
+    req<{ job_id: number; missing: number }>(`/images/scan-content${jobQuery(library_id, scope)}`, {
+      method: "POST",
+    }),
 
   thumbnailUrl: (id: number, version?: string | number | null) =>
     `/api/images/${id}/thumbnail${version ? `?v=${encodeURIComponent(String(version))}` : ""}`,
@@ -91,27 +84,4 @@ export const imageApi = {
       method: "POST",
       body: JSON.stringify({ ids }),
     }),
-
-  filterByDetections: (params: {
-    labels: string[];
-    min_confidence: number;
-    exclude?: boolean;
-    library_id?: number;
-  }) => {
-    const p = new URLSearchParams({
-      labels: params.labels.join(","),
-      min_confidence: String(params.min_confidence),
-    });
-    if (params.exclude) p.set("exclude", "true");
-    if (params.library_id) p.set("library_id", String(params.library_id));
-    return req<ImageFile[]>(`/images/detections?${p}`);
-  },
-
-  duplicates: (library_id?: number, threshold?: number) => {
-    const params = new URLSearchParams();
-    if (library_id != null) params.set("library_id", String(library_id));
-    if (threshold != null) params.set("threshold", String(threshold));
-    const p = params.toString() ? `?${params}` : "";
-    return req<number[][]>(`/images/duplicates${p}`);
-  },
 };

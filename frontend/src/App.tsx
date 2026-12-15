@@ -34,7 +34,6 @@ const Images = page(() => import("@/pages/Images"), "Images");
 const ImageDuplicates = page(() => import("@/pages/ImageDuplicates"), "ImageDuplicates");
 const ImageCompress = page(() => import("@/pages/ImageCompress"), "ImageCompress");
 const ImageUpscale = page(() => import("@/pages/ImageUpscale"), "ImageUpscale");
-const ContentReview = page(() => import("@/pages/ContentReview"), "ContentReview");
 const ImageQuarantined = page(() => import("@/pages/ImageQuarantined"), "ImageQuarantined");
 const AudioLibraries = page(() => import("@/pages/AudioLibraries"), "AudioLibraries");
 const AudioFiles = page(() => import("@/pages/AudioFiles"), "AudioFiles");
@@ -91,7 +90,6 @@ export default function App() {
                   <Route path="/image-duplicates" element={<ImageDuplicates />} />
                   <Route path="/image-compress" element={<ImageCompress />} />
                   <Route path="/image-upscale" element={<ImageUpscale />} />
-                  <Route path="/content-review" element={<ContentReview />} />
                   <Route path="/image-quarantined" element={<ImageQuarantined />} />
                   <Route path="/audio-libraries" element={<AudioLibraries />} />
                   <Route path="/audio-files" element={<AudioFiles />} />

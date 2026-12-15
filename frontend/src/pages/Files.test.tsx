@@ -121,6 +121,19 @@ describe("Files", () => {
     await waitFor(() => expect(calls.del).toHaveBeenCalledWith(10, [1]));
   });
 
+  it("deletes one file from its menu and keeps the other picks", async () => {
+    renderPage("/files?lib=1");
+    fireEvent.click(await screen.findByRole("radio", { name: "Recurse" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Select deep.mp4" }));
+    fireEvent.contextMenu(screen.getByText("top.mp4"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    calls.catalogue.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+    await waitFor(() => expect(screen.queryByText("top.mp4")).toBeNull());
+    expect(calls.del).toHaveBeenCalledWith(10, [1]);
+    expect(screen.getByText(/1 selected/)).toBeTruthy();
+  });
+
   it("drops a pick that is no longer on screen", async () => {
     renderPage("/files?lib=1");
     fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));

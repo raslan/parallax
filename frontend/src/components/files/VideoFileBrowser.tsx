@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Trash2 } from "lucide-react";
+import type { RowAction } from "@/components/RowMenu";
 import {
   FileGridCard,
   FileListHeader,
@@ -121,7 +123,10 @@ export function VideoFileBrowser({
   listHeader,
   cells,
   trailing,
+  onDelete,
 }: {
+  /** Adds Delete to each file's menu. Only the Files page deletes from here. */
+  onDelete?: (file: VideoFile) => void;
   /**
    * A page's own extras. `cardBadge`: a corner badge on each card. `listHeader` alone swaps the
    * list to the row's plain codec, duration and size cells with `trailing` after them (Compress's
@@ -146,6 +151,8 @@ export function VideoFileBrowser({
 }) {
   const [stacked, listRef] = useStackedList(0);
   const plain = listHeader !== undefined && cells === undefined;
+  const actions = (f: VideoFile): RowAction[] | undefined =>
+    onDelete && [{ label: "Delete", icon: Trash2, onSelect: () => onDelete(f), destructive: true }];
 
   if (viewMode === "grid") {
     return (
@@ -166,6 +173,7 @@ export function VideoFileBrowser({
             onToggle={() => onToggle(f.id)}
             onPlay={() => onPlay(f)}
             badge={cardBadge?.(f)}
+            actions={actions(f)}
           />
         )}
       />
@@ -207,6 +215,7 @@ export function VideoFileBrowser({
             name={plain ? undefined : <FileRowName filename={f.filename} path={f.path} />}
             columns={plain ? undefined : cells ? cells(f) : <VideoColumns file={f} />}
             trailing={trailing?.(f)}
+            actions={actions(f)}
             className="pl-3 pr-3 hover:bg-muted/20 stacked:h-20"
           />
         )}

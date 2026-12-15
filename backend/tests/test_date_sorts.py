@@ -1,8 +1,6 @@
 from datetime import datetime
 
 from app.models.file import File
-from app.models.image import ImageFile
-from app.models.image_library import ImageLibrary
 from app.models.library import Library
 
 
@@ -60,43 +58,3 @@ def test_files_sort_by_each_date(lib_env):
     assert by("file_mtime", "desc") == ["b.mp4", "c.mp4", "a.mp4", "d.mp4"]
     assert by("created_at", "asc") == ["b.mp4", "c.mp4", "a.mp4", "d.mp4"]
     assert by("created_at", "desc") == ["d.mp4", "a.mp4", "c.mp4", "b.mp4"]
-
-
-def test_images_sort_by_each_date(lib_env):
-    s = lib_env.Session()
-    try:
-        lib = ImageLibrary(name="i", path=str(lib_env.root / "i"))
-        s.add(lib)
-        s.commit()
-        for name, content, modified, seen in [
-            ("a.jpg", 300.0, 100.0, datetime(2026, 1, 3)),
-            ("b.jpg", 100.0, 300.0, datetime(2026, 1, 1)),
-            ("c.jpg", None, 150.0, datetime(2026, 1, 2)),
-            ("d.jpg", None, None, datetime(2026, 1, 4)),
-        ]:
-            s.add(
-                ImageFile(
-                    library_id=lib.id,
-                    path=f"/i/{name}",
-                    filename=name,
-                    extension="jpg",
-                    size=1,
-                    exif_date=content,
-                    file_mtime=modified,
-                    created_at=seen,
-                )
-            )
-        s.commit()
-        lib_id = lib.id
-    finally:
-        s.close()
-
-    def by(key, direction="asc"):
-        return _names(
-            lib_env.client, "/api/images", library_id=lib_id, sort_by=key, sort_dir=direction
-        )
-
-    assert by("date") == ["b.jpg", "c.jpg", "a.jpg", "d.jpg"]
-    assert by("file_mtime") == ["a.jpg", "c.jpg", "b.jpg", "d.jpg"]
-    assert by("created_at") == ["b.jpg", "c.jpg", "a.jpg", "d.jpg"]
-    assert by("created_at", "desc") == ["d.jpg", "a.jpg", "c.jpg", "b.jpg"]

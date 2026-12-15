@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { contentReviewFields } from "./contentReviewFields";
+import { imageFields } from "./imageFields";
 import type { ImageFile } from "@/types/image";
 
-const filename = contentReviewFields.find((f) => f.key === "filename");
+const filename = imageFields.find((f) => f.key === "filename");
 
 const row = (name: string) => ({ filename: name, detections: [] }) as unknown as ImageFile;
 const test = (name: string, operator: string, text: string) =>
   filename!.test!(row(name), operator as never, { text });
 
-describe("Content Review filename filter", () => {
+describe("image filename filter", () => {
   it("is offered, with the same operators as Cleanup", () => {
     expect(filename).toBeDefined();
     expect(filename!.operators).toEqual(["contains", "not_contains", "fuzzy_contains"]);
@@ -32,8 +32,8 @@ describe("Content Review filename filter", () => {
   });
 });
 
-describe("Content Review dates", () => {
-  const byKey = Object.fromEntries(contentReviewFields.map((f) => [f.key, f]));
+describe("image dates", () => {
+  const byKey = Object.fromEntries(imageFields.map((f) => [f.key, f]));
   const NOW = Math.floor(Date.now() / 1000);
   const recent = { n: 7, unit: "days" };
 

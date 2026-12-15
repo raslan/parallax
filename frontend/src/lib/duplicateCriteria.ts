@@ -39,14 +39,18 @@ export function defaultCriteria(): DuplicateCriteria {
  * shared-audio dials) get that field's default instead of `undefined`. Unreadable or missing
  * saved data gives the defaults.
  */
-export function loadCriteria(storage: Pick<Storage, "getItem"> = localStorage): DuplicateCriteria {
+export function loadCriteria(
+  storage: Pick<Storage, "getItem"> = localStorage,
+  key: string = CRITERIA_KEY,
+  defaults: () => DuplicateCriteria = defaultCriteria,
+): DuplicateCriteria {
   try {
-    const stored = storage.getItem(CRITERIA_KEY);
-    if (stored) return { ...defaultCriteria(), ...JSON.parse(stored) };
+    const stored = storage.getItem(key);
+    if (stored) return { ...defaults(), ...JSON.parse(stored) };
   } catch {
     // fall through to defaults
   }
-  return defaultCriteria();
+  return defaults();
 }
 
 /**
