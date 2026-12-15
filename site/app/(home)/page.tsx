@@ -58,7 +58,7 @@ const BEATS = [
   },
   {
     id: "cleanup",
-    name: "Cleanup",
+    name: "Tidy up",
     title: "Stack filters until only the files you mean are left.",
     text: "Duration, size, resolution, name, date. Join them with AND or OR, and watch the list narrow as you go.",
     docs: "/docs/features/cleanup",

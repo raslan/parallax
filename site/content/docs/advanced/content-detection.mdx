@@ -1,13 +1,13 @@
 ---
 title: Content detection
-description: How Content Review recognises things in pictures, and how to tune it.
+description: How Parallax recognises things in pictures, and how to tune it.
 ---
 
-[Content Review](/docs/features/content-review) is powered by a small detection model that looks at each picture and lists what it can recognise, with a confidence for each. It is built to spot things like exposed body parts, which makes it useful for finding and filtering potentially inappropriate content in a large collection of images. The model is NudeNet, an open-source detector, and it runs entirely on your machine.
+The [picture filters on Images](/docs/features/content-review) are powered by a small detection model that looks at each picture and lists what it can recognise, with a confidence for each. It is built to spot things like exposed body parts, which makes it useful for finding and filtering potentially inappropriate content in a large collection of images. The model is NudeNet, an open-source detector, and it runs entirely on your machine.
 
 ## What it can recognise
 
-The Content Review filter lists the labels in three groups:
+The detection filter lists the labels in three groups:
 
 - **Exposed**: female breast, female genitalia, male genitalia, male breast, buttocks and anus, when they are uncovered.
 - **Covered**: female breast, female genitalia, male genitalia, buttocks and anus, when they are covered, for example by clothing or swimwear.
@@ -28,7 +28,7 @@ Pick one in the **Content Detection** card of that tab: click **Download** on **
 
 ## What it reports
 
-Each detection is one of the labels above, a confidence between 0 and 100 percent, and where in the picture it is. The Content Review filter lets you choose a label and set how confident Parallax has to be before a picture counts as a match.
+Each detection is one of the labels above, a confidence between 0 and 100 percent, and where in the picture it is. The detection filter lets you choose a label and set how confident Parallax has to be before a picture counts as a match.
 
 ## Speed and memory
 
@@ -47,5 +47,5 @@ The model runs in a separate worker process, not inside the main app. That keeps
 
 Pictures are checked in one of two ways:
 
-- When you scan an image library with **Content review (NudeNet)** ticked in the scan menu.
-- Automatically, the first time you add a detection label to a filter in Content Review. Parallax finds every picture that has never been checked, including ones added by the folder watcher, and checks them in the background. A picture that has been checked once is not checked again, even if nothing was found in it.
+- When you add a detection label to a filter on **Images** (or in Observatory's Photos view). A bar counts the pictures in the folder you are looking at that have never been checked, including ones added by the folder watcher, and asks you to confirm before it checks them in the background. A picture that has been checked once is not checked again, even if nothing was found in it.
+- From **Settings → Libraries**: click **What is computed** on a folder and use **Compute** on **Content detection**. **Delete** there makes Parallax forget the results, so pictures are checked again the next time a filter needs them.

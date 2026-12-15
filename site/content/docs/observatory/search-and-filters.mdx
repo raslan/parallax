@@ -30,18 +30,23 @@ Search covers the whole current library, at every depth. To search another libra
 
 ## Filters
 
-Filters live on the [Library page](/docs/observatory/library), the [Folders page](/docs/observatory/folders) and the [Audio page](/docs/observatory/audio), in **View & Filter** above the files. The button shows a count of what is narrowing the page.
+Filters live on the [Library page](/docs/observatory/library), the [Folders page](/docs/observatory/folders) and the [Audio page](/docs/observatory/audio), in **View & Filter** above the files. It is the same panel as on Parallax's [Files](/docs/features/files) pages. The button shows a count of what is narrowing the page.
 
-On a wide screen View & Filter opens on the right. On a phone it slides up from the bottom. At the top is a quick **Filter by name** box for the simple case, then the choices about how the page looks, and at the bottom **Filters**. There you build a list of conditions, and the files shown must match all of them:
+On a wide screen View & Filter opens on the right. On a phone it slides up from the bottom. At the top are the choices about how the page looks: **Show** (all, photos or videos), the tile size, and how favorites are laid out. Then a **Filter by name** box, then **Sort**, and at the bottom **Filters**. There you build a list of conditions, and the files shown must match all of them. On a wide screen the name box also sits in the top row, next to the button. On a phone, while you type in it, the panel shrinks to that box so you can see the results.
 
-- **Name**: contains, doesn't contain, or roughly matches (shown as ~contains, with a threshold you can set).
-- **Kind** (photos and videos): a video or an image.
-- **File size**: in MB, with quick presets such as 100 MB.
-- **Content date**, **Added to library** and **Date modified**: each is before or after a date, or a number of days ago. Content date is the date stored inside the file (when a photo was taken, a video was uploaded or a recording was made). Added to library is when Observatory first saw the file. Date modified is the file's own date on disk. A file with no content date is judged by its date modified.
-- **Duration**: in seconds, over or under.
-- **Resolution** (photos and videos): compares the short side of the picture or video in pixels, with presets such as 4K/UHD and 1080p.
-- **Orientation** (photos and videos): portrait, landscape or square.
+The fields depend on what you are looking at, and are the same ones Parallax uses:
+
+- **All** offers the fields every kind has: **Filename**, **File size**, **Content date**, **Added to library** and **Date modified**.
+- **Videos** adds **Duration**, **Framerate**, **Resolution** and **Orientation**.
+- **Photos** adds **Resolution**, **Orientation**, **Scan status** and the **Detections** and detection labels, such as **No detections at all**. See [Finding pictures by what is in them](/docs/features/content-review).
+- **Audio** has **Duration** as well as the shared ones.
+
+Names can be tested with contains, doesn't contain, or roughly matches. Content date is the date stored inside the file (when a photo was taken, a video was uploaded or a recording was made), Added to library is when Parallax first saw the file, and Date modified is the file's own date on disk. See [Filters](/docs/general-concepts/filters) for how conditions combine.
+
+If you switch **Show** to a kind that lacks a field you were filtering on, that condition is dropped and a message says so.
 
 Add a condition, choose the field and the test, and type or pick a value. The list updates as you go. **Clear filters** removes them all.
 
-Filters only use information Observatory already has from its scan, so they answer immediately and never start a scan of their own. They narrow the open folder, or the Favorites list while it is showing, and never the search results.
+Most filters use information Parallax already has from its scan, so they answer immediately. A detection filter is the exception: pictures that have never been checked do not match it, so when you add one, a bar says how many pictures in the open folder have not been checked and asks you to confirm before it checks them. Nothing is checked until you confirm.
+
+Filters narrow the open folder, or the Favorites list while it is showing, and never the search results.

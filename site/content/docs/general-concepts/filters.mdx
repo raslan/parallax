@@ -1,9 +1,9 @@
 ---
 title: Filters
-description: How the filter builder works, which Cleanup, Content Review and Organize all share.
+description: How the filter builder works, which the Files pages, Duplicates and Organize all share.
 ---
 
-Several pages let you describe what you are looking for by stacking up conditions: [Cleanup](/docs/features/cleanup) (video and audio), [Content Review](/docs/features/content-review) and [Organize](/docs/tools/organize). They all use the same filter builder, so once you know one you know them all.
+Several pages let you describe what you are looking for by stacking up conditions: the [Files](/docs/features/files) pages for video, images and audio, [Duplicates](/docs/features/duplicates), Compress and the other pages that work on files, [Observatory](/docs/observatory), and [Organize](/docs/tools/organize). They all use the same filter builder, so once you know one you know them all. On the Files pages it lives in **View & Filter**.
 
 <Shot id="app/filters/builder" />
 
@@ -21,7 +21,7 @@ Most conditions have two parts after the name, which is how to compare and what 
 - **Dates** use **is after** or **is before**. You can say "30 days ago" or pick a date from the calendar.
 - **Names** use **contains**, **doesn't contain**, or **roughly matches**. Roughly matches also catches names that are spelled a little differently.
 - **Choices** like orientation or file type are picked from a short list.
-- **Percentages**, used by detection labels in Content Review, use **at least** or **under** a confidence level.
+- **Percentages**, used by detection labels on the Images page, use **at least** or **under** a confidence level.
 
 Results update live as you change anything, and the page tells you how many things match.
 
@@ -36,6 +36,7 @@ Click the switch to flip it. Each switch works on the pair next to it, so you ca
 
 ## Where it shows up
 
-- **Cleanup** uses it to find files to delete, with a different set of fields for video and audio.
-- **Content Review** adds detection labels, so you can look for specific things in pictures.
+- **The Files pages** use it to find files to delete or work on, with a different set of fields for video, images and audio. See [Tidying a library](/docs/features/cleanup).
+- **Images** adds detection labels, so you can look for specific things in pictures. See [Finding pictures by what is in them](/docs/features/content-review).
+- **Observatory** has the same fields for its photos, videos and audio.
 - **Organize** uses it on any folder, with extra fields such as extension and type, and a row of common names to filter on with one click.

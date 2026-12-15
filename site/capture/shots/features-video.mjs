@@ -2,10 +2,23 @@ export default [
   {
     id: "features/libraries/overview",
     kind: "still",
-    route: "/libraries",
-    alt: "The Libraries page with one library card showing its folder, file count and when it was last scanned, plus refresh and delete buttons.",
-    waitFor: [/Last scanned/],
-    crop: { rect: { x: 240, y: 80, width: 1184, height: 270 } },
+    route: "/settings?tab=libraries",
+    alt: "Settings, Libraries tab: a card for the Library folder with its path, the file count and last scan of its videos, images and audio, and the Refresh, Rescan, What is computed, Edit and Remove buttons.",
+    waitFor: [/scanned/],
+    crop: { rect: { x: 240, y: 200, width: 1184, height: 330 } },
+  },
+  {
+    id: "features/files/view-filter",
+    kind: "still",
+    route: "/files",
+    alt: "The View & Filter panel on the Files page: layout and sort at the top, a name box, and Add filter below.",
+    waitFor: [/Big Buck Bunny/],
+    setup: async (page) => {
+      await page.getByRole("button", { name: /^View & Filter/ }).click();
+      await page.getByRole("dialog").waitFor({ timeout: 15000 });
+      await page.waitForTimeout(600);
+    },
+    crop: { rect: { x: 1056, y: 0, width: 384, height: 300 } },
   },
   {
     id: "features/files/list",
@@ -14,7 +27,10 @@ export default [
     alt: "The Files page in list view, with filename, codec, duration, bitrate, dates and size in columns.",
     waitFor: [/Big Buck Bunny/],
     setup: async (page) => {
+      await page.getByRole("button", { name: /^View & Filter/ }).click();
       await page.getByTitle("List view").click();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached", timeout: 15000 });
       await page.getByText("Filename").first().waitFor();
     },
     crop: { rect: { x: 240, y: 80, width: 1184, height: 455 } },
@@ -95,8 +111,10 @@ export default [
     alt: "The merge drawer listing three videos in order, a notice that they can be joined without re-encoding, an output name and a one-chapter-per-file switch.",
     waitFor: [/Join videos into one new file/i, /Tears of Steel/],
     setup: async (page) => {
-      await page.getByPlaceholder("Search files…").fill("Part");
-      await page.getByRole("button", { name: "All", exact: true }).click();
+      await page.getByPlaceholder("Filter by name…").fill("Part");
+      const cards = page.locator("main img");
+      await cards.nth(2).waitFor();
+      for (const i of [0, 1, 2]) await cards.nth(i).click();
       await page.getByRole("button", { name: /^merge$/i }).click();
       await page
         .getByText(/Stream copy/)

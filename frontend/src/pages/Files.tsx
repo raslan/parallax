@@ -97,9 +97,7 @@ export function Files() {
     <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       <div>
         <PageTitle>Files</PageTitle>
-        <p className="text-sm text-muted-foreground mt-1">
-          Browse and manage video files across all libraries.
-        </p>
+        <p className="text-sm text-muted-foreground mt-1">Browse, filter and tidy your videos.</p>
       </div>
 
       {body}

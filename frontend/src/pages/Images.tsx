@@ -98,9 +98,7 @@ export function Images() {
     <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       <div>
         <PageTitle>Images</PageTitle>
-        <p className="text-sm text-muted-foreground mt-1">
-          Browse and manage images across all libraries.
-        </p>
+        <p className="text-sm text-muted-foreground mt-1">Browse, filter and tidy your images.</p>
       </div>
 
       {body}

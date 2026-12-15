@@ -7,12 +7,14 @@ Duplicates finds files that are really the same thing, even when they look diffe
 
 It lives in **Videos → Duplicates**, **Images → Duplicates** and **Audio → Duplicates**. They share the same idea, with different ways of deciding what counts as "the same".
 
+Like the [Files](/docs/features/files) pages, each one takes its library, folder and **All / Folder / Recurse** switch from the trail above the results. Extract and the matching work on the folder and scope you have open, so you can look for duplicates in one folder, or across the whole library. **View & Filter** holds the same chips as the bar on the page, plus the usual filters.
+
 <Tabs items={["Videos", "Images", "Audio"]}>
 <Tab value="Videos">
 
 <Shot id="features/duplicates/results" />
 
-You pick a library and choose what counts as "the same". Each choice is a chip in a row, and **a pair of videos is only matched when every chip agrees**. Click a chip to adjust it, the × to remove it, or **Add criterion** to bring in another.
+You choose what counts as "the same". Each choice is a chip in a row, and **a pair of videos is only matched when every chip agrees**. Click a chip to adjust it, the × to remove it, or **Add criterion** to bring in another.
 
 The ones that look at details Parallax already knows are instant:
 
@@ -21,7 +23,7 @@ The ones that look at details Parallax already knows are instant:
 - **Resolution** and **Orientation** need the picture size and shape (landscape, portrait or square) to match.
 - **Content date** or **Date modified** looks for videos whose date is within a window of days. In the **Add** menu it is called **Date**. Click the chip to choose which date to compare, **Content date** (when the video was made or uploaded) or **Date modified** (the file's own date), and how many days. The chip shows the one you chose.
 - **Bitrate** allows a percentage difference in how much data each second of video holds.
-- **Filename** matches names that are similar, not just identical, with a similarity you set by clicking the chip.
+- **Filename** matches names that share most of their words, ignoring the file type, with a similarity you set by clicking the chip (starting at 60%). So `Holiday 2021 beach.mp4` and `Holiday 2021 beach copy.mkv` match.
 
 Three more look inside the files, so they need a short preparation step first:
 
@@ -36,9 +38,9 @@ You start with Exact size, Duration and Visual switched on. Because all of them 
 
 <Shot id="features/duplicates/images" />
 
-Images are matched by how they look, so a picture saved at a different size or with different compression still counts. There is one setting, **Min similarity**. A higher number only matches pictures that are almost identical, and a lower number catches looser look-alikes.
+Images are matched by how they look, so a picture saved at a different size or with different compression still counts. As with video, each choice is a chip and a pair is only matched when every chip agrees. You start with **Visual** alone, which has a **Min similarity** setting: a higher number only matches pictures that are almost identical, and a lower number catches looser look-alikes. You can add **Exact size**, **Resolution**, **Content date**, **Orientation** and **Filename** to narrow it down.
 
-Click **Find Duplicates**. If some images have not been prepared for comparison yet, a short background job does that first, and then the groups appear.
+Click **Extract**. If some images in the folder you have open have not been prepared for comparison yet, a short background job does that first, and then the groups appear.
 
 </Tab>
 <Tab value="Audio">
@@ -54,7 +56,7 @@ Click **Find duplicates** to compare the sound, and the groups appear when it fi
 
 ## Preparing files
 
-For video and audio, the criteria that look inside the files need information that Parallax collects first. For video this is the **Extract** button, and for audio it is **Find duplicates**. It starts a background job, and you can watch it on the [Jobs](/docs/getting-started/how-parallax-works#jobs) page.
+The criteria that look inside the files need information that Parallax collects first. For video and images this is the **Extract** button, and for audio it is **Find duplicates**. It starts a background job, and you can watch it on the [Jobs](/docs/getting-started/how-parallax-works#jobs) page.
 
 It is as lazy as it can be. It uses the instant checks first to rule out files that cannot possibly match and only does the slow work on the ones left. It also skips anything it has already done, so running it again later only handles new files or new settings.
 
@@ -62,7 +64,7 @@ Shared audio is the one exception to skipping finished work. It listens to the w
 
 **Turning those chips off makes Shared audio much slower.** Without Exact size, Duration or another chip that splits the library into groups, every file is compared with every other file, and the number of comparisons grows with the square of the library. For two hour films, we measured about 20 milliseconds per comparison and about 1.4 MB of memory per film. A library of 1,000 films would be roughly half a million comparisons, around three hours of comparing and over a gigabyte of memory, on top of listening to each film once (about 20 seconds each on a fast disk, longer on a slow or network drive). Songs are far quicker, at about a fifth of a millisecond per comparison. When you can, keep a chip that splits the library into smaller groups, such as Filename or Content date. The job's log (click the job on the [Jobs](/docs/general-concepts/jobs) page) says at the start how many files and comparisons it has to do, and warns when there are more than 50,000.
 
-Once it has finished, changing chips updates the results straight away with no waiting. If files change, or you add a chip that needs more preparation than you have done, a yellow banner tells you the results may be incomplete and offers to run it again. The same banner appears when **Sounds alike** or **Shared for at least** no longer match the settings the last run used, whichever way you moved them. Parallax remembers those settings with the run, so the banner still shows after you reload the page, as long as there are groups on screen. The video page also remembers your chips and sliders between visits. The audio page does not, so its sliders start from the defaults each time you open it, and the banner will tell you if that differs from what was last measured.
+Once it has finished, changing chips updates the results straight away with no waiting. If files change, or you add a chip that needs more preparation than you have done, a yellow banner tells you the results may be incomplete and offers to run it again. The banner is on all three pages. The same banner appears when **Sounds alike** or **Shared for at least** no longer match the settings the last run used, whichever way you moved them. Parallax remembers those settings with the run, so the banner still shows after you reload the page, as long as there are groups on screen. Each page remembers your chips and sliders between visits.
 
 ## Shared audio
 
@@ -83,7 +85,7 @@ For example, say you have a 90 second clip and a 15 minute stream by the same pe
 | A highlight reel stitched from three 30 second pieces         | Each piece is long enough, so all of it counts. **Grouped.** With the stretch set to 45 seconds the pieces are too short, so it would not be.            |
 | A clip recorded off a speaker                                 | The sound may not match closely enough at 75%. Lowering **Sounds alike** a little (it stops at 65%) may group it, with a higher chance of false matches. |
 
-**Min shared** works differently from the other two. Moving it regroups at once. **Sounds alike** and **Shared for at least** change what is measured, so after changing either one, press **Extract** (video) or **Find duplicates** (audio) again. That only repeats the comparing, because the listening was remembered.
+**Min shared** works differently from the other two. Moving it regroups at once. **Sounds alike** and **Shared for at least** change what is measured, so after changing either one, press **Extract** (video and images) or **Find duplicates** (audio) again. That only repeats the comparing, because the listening was remembered.
 
 If the result is not what you expect:
 
@@ -115,9 +117,8 @@ When copies are identical in every way Parallax can see, it keeps the first one 
 
 With Shared audio, the longer file is usually the one to keep and the shorter one is ticked, because the longer one is the complete copy. Look before you delete. A short clip that is part of a long video is not always something you want gone, and an extended edition is not a copy of the theatrical cut.
 
-You can change the ticks however you like. If you tick or untick a copy and then change a chip or the files change, your choices stay as you left them while you are on the page. Only the copies you did not touch follow the new suggestions. Picking another library starts fresh.
+You can change the ticks however you like. If you tick or untick a copy and then change a chip or the files change, your choices stay as you left them while you are on the page. Only the copies you did not touch follow the new suggestions. Picking another library or folder starts fresh.
 
 The bar above the groups shows how many files are selected and how much space you would get back.
 
-- For video and audio, **Delete selected** asks you to confirm and then moves those files into an `_originals` folder next to where each one was, and removes them from the library. They are not gone for good until you delete them from the [Originals](/docs/features/originals) page, so you can still change your mind.
-- For images, **Quarantine** sets the selected pictures aside in a `_quarantine` folder instead. You can restore or permanently delete them from the [Quarantine page](/docs/features/originals#quarantined-images).
+**Delete selected** asks you to confirm and then moves those files into an `_originals` folder next to where each one was, and removes them from the library. They are not gone for good until you delete them from the [Originals](/docs/features/originals) page, so you can still change your mind. This works the same for video, images and audio.

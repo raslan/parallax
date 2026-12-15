@@ -1,12 +1,12 @@
 // Subtitles: the search job, automatic save, Last search, Remove subtitles. All of it is driven
 // through the real page against the demo's generated show folders (`seed.py` writes them into
-// /media/shows). Order matters: the shots that only read come first, the automatic save (which
+// /work/shows). Order matters: the shots that only read come first, the automatic save (which
 // writes subtitles beside the demo videos) last, then Remove subtitles, which needs them.
 //
 // The sources are asked for real, so a first run needs the demo's network. A search is cached
 // for ten minutes inside the container, so film these right after the demo (re)starts.
 
-const SHOWS = "/media/shows";
+const SHOWS = "/work/shows";
 const route = (folder) => `/subtitles?path=${encodeURIComponent(folder)}`;
 const ST = `${SHOWS}/Pioneer One (2010)`;
 const FILM = `${SHOWS}/Sintel (2010)`;

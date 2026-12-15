@@ -3,7 +3,7 @@ title: Settings
 description: Every setting in Parallax, tab by tab.
 ---
 
-Open Settings from the cog in the top bar. It has eight tabs. Each tab has its own **Save changes** button, so changes you make on one tab are not saved until you press it on that tab. (The theme is the exception. It applies as soon as you click it.)
+Open Settings from the cog in the top bar. It has nine tabs. Most tabs have their own **Save changes** button, so changes you make on one tab are not saved until you press it on that tab. (The theme and everything on the Libraries tab are the exceptions. They apply as soon as you click.)
 
 <Shot id="app/settings/ai-models" />
 
@@ -15,10 +15,21 @@ Open Settings from the cog in the top bar. It has eight tabs. Each tab has its o
 - **Statistics** has **Clear statistics**, which wipes the totals on the Home page. It does not touch your libraries or files. See [Home and statistics](/docs/general-concepts/home).
 - **Danger Zone** has **Purge all library data**, with a confirmation. It removes every library, the list of files, thumbnails and the other things Parallax keeps about them. Your settings, downloaded AI models and statistics stay, and **your files on disk are not touched**. You can add libraries again afterwards.
 
+## Libraries
+
+This is where you add and manage the folders Parallax and Observatory look after. See [Libraries](/docs/general-concepts/libraries) for the details.
+
+- **Add folder** adds a folder and lets you tick whether it holds videos, images and audio.
+- Each folder's card has **Refresh** (look for new, changed and removed files), **Rescan** (read every file again), **What is computed**, **Edit** (the name, and where Observatory starts) and **Remove**.
+- **Removed** lists folders you removed and kept the favorites of, with **Restore** and **Delete for good**.
+- **Library check** is how often Parallax compares every folder with the disk for changes it was not told about: every 5 minutes, 15 minutes, hour, 6 hours or once a day. The default is every hour. Changes Parallax does hear about show up within seconds whatever this is set to.
+- **Observatory cache** has **Clear cache**, which deletes the thumbnails and converted audio Observatory made. They are made again as you browse.
+
 ## Transcoder
 
 - **Concurrent video transcodes (per GPU)** is how many files each graphics card works on at once during Compress and Toolbox. Without a graphics card it applies to the processor.
 - **Concurrent audio transcodes** is how many audio files are processed at once. Audio always uses the processor.
+- **Concurrent image compressions** is how many pictures [Image Compress](/docs/features/image-compress) works on at once. The default is 1.
 
 The text on this tab also tells you which graphics cards Parallax found. See [Hardware acceleration](/docs/advanced/hardware-acceleration).
 
@@ -36,7 +47,7 @@ The text on this tab also tells you which graphics cards Parallax found. See [Ha
 
 ## AI Models
 
-- **Scan batch size** is how many images are checked in one go by Content Review. Higher is faster and uses more memory.
+- **Scan batch size** is how many images are checked in one go when detecting things in pictures. Higher is faster and uses more memory.
 - **Scan prefetch** is how many batches are loaded ahead of time while the current one is being checked. Higher keeps things moving and uses more memory.
 - **Content Detection (NudeNet)** lists the available models. The standard one (**320n**) is built in. The larger one (**640m**) can be downloaded here with **Download**, and **Use** chooses which one is active. See [Content detection](/docs/advanced/content-detection).
 

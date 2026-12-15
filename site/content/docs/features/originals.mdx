@@ -1,65 +1,61 @@
 ---
 title: Originals
-description: The safety net behind Compress, Toolbox, Cleanup and Duplicates. Restore a backup, or delete it to get the space back.
+description: The safety net behind Compress, Toolbox, Upscale, Duplicates and deleting. Restore a backup, or delete it to get the space back.
 ---
 
 Whenever Parallax changes or removes a file for you, it keeps the untouched version in a folder called `_originals`, right next to where the file was. The Originals page is where you look after those backups. Nothing in Parallax is final until you delete a backup here.
 
-It is on **Videos → Originals** and **Audio → Originals**. Images have a similar page called Quarantine, which is covered [further down](#quarantined-images).
+It is on **Videos → Originals**, **Images → Originals** and **Audio → Originals**, and the three work the same way.
 
 <Shot id="features/originals/list" />
 
+Inside `_originals`, each type has its own folder (`video`, `audio` and `image`). Parallax also puts a small marker file in them so that Jellyfin and Plex do not list your backups as media.
+
 ## What you see
 
-The top of the page adds up how many backups you have, how much space they use, and how much space you would get back by deleting them. Below that, backups are grouped by library, and each row shows the file name, its size before and after, and how much was saved.
+The top of the page adds up how many backups you have, how much space they use, and how much space you would get back by deleting them. Once compressing has saved some space, a **Space saved** card shows how much. Below that, backups are grouped by library, and each row shows the file name, its size before and after, and how much was saved.
 
 Backups come from:
 
-- **Compress** and **Toolbox**, which keep the old version when **Keep originals** is on.
+- **Compress**, **Toolbox** and **Upscale**, which keep the old version when **Keep originals** is on (or **Replace** is chosen for Upscale).
 - **Splice**, which always keeps the files you merged.
-- **Cleanup** and **Duplicates**, which move the files you delete here instead of erasing them. These show a note saying the modified file is missing, because nothing took their place.
+- **Deleting files** from the Files and Images pages, and removing pictures or files in Duplicates, which move the files into `_originals` instead of erasing them. These show a note saying the modified file is missing, because nothing took their place.
 
 ## Restoring
 
-The restore button on a row puts the original back where it was, after asking you to confirm. **Restore all** does this for a whole library. For a file removed with Cleanup or Duplicates, the file simply comes back.
+The restore button on a row puts the original back where it was, after asking you to confirm. **Restore all** does this for a whole library. For a file you deleted, the file simply comes back.
 
 Restore is careful not to lose anything:
 
-- If the compressed or fixed version has **exactly the same name** as the original, and this is the only backup of that file, the original takes its place.
-- If the current version has a **different name or file type** (for example you compressed a `.flac` to Opus), it is moved into `_originals` instead of being deleted. Delete it there when you are sure you do not need it.
-- If a file has **several backups**, the current version is also moved into `_originals`. **Restore all** brings back the oldest one, which is your true original, and leaves the others listed.
-- If Parallax cannot tell which file a backup belongs to, it changes nothing and says why.
+- If a job made a new file from the original (a compressed copy, say) and that file is still exactly as the job left it, the original takes its place and the new file is removed.
+- If you changed that new file since, or something else now has the original's name, nothing is overwritten. Parallax shows the name that is taken and offers **Restore as** a numbered name next to it, so you keep both.
+- If a file has **several backups**, **Restore all** brings back the oldest one, which is your true original, and leaves the others listed.
+- If the backup file is missing or has changed since it was saved, Parallax changes nothing and says why.
 
 If anything cannot be restored or deleted, a message names it and the reason.
 
 ## Deleting
 
-When you are happy with the results, delete the backups to free up the space. The delete button on a row removes that one, and **Delete all** removes every backup in the library. Both ask you to confirm first, because this is permanent.
+When you are happy with the results, delete the backups to free up the space. The delete button on a row removes that one, and **Delete all** removes every backup in the library. Both ask you to confirm first, because this is permanent. A file sitting in an `_originals` folder that Parallax has no record of is listed too, and you can delete it the same way.
 
-## Quarantined images
-
-Images do not use `_originals`. When you set a picture aside from [Content Review](/docs/features/content-review), [Duplicates](/docs/features/duplicates) or the Images page, Parallax asks you to confirm, then moves it to a `_quarantine` folder instead, and it shows up on **Images → Quarantine**.
-
-<Shot id="features/originals/quarantined" />
-
-The page works the same way: restore a picture to put it back in its library, or delete it permanently. Deleting from here cannot be undone.
-
-If [Compress](/docs/features/image-compress) or [Upscale](/docs/features/image-upscale) replaced the picture with a new one, restoring the original puts it back and removes that new picture, just like restoring a video. **Restore** and **Restore all** ask you to confirm first and say so. A picture counts as the new one when it sits in the same folder with the same name apart from the file type (for example `IMG_1.heic` and `IMG_1.jpg`).
-
-### Live Photos
+## Live Photos
 
 An iPhone Live Photo is a picture with a short video clip saved right beside it. When Parallax finds the pair, the picture gets a **LIVE** badge on the **Images** page and on this page. To be sure a clip really belongs to a picture, Parallax checks that they share the same name and the same ID that Apple saves inside both files. A video that only has a similar name is never treated as a clip.
 
 The clip stays with its picture:
 
-- **Quarantine** moves the clip into the `_quarantine` folder together with the picture. If any picture you chose has a clip, the confirmation says how many clips go along.
+- **Delete** on the Images page moves the clip into `_originals` together with the picture. If any picture you chose has a clip, the confirmation says how many clips go along.
 - **Restore** and **Restore all** put both back.
-- **Delete** and **Delete all** remove both for good. The confirmation tells you how many clips go along with the pictures.
+- **Delete** and **Delete all** on this page remove both for good. The confirmation tells you how many clips go along with the pictures.
 
-If a restore finds a file with the same name in the original folder that is not a picture in your library (or a clip that is already taken), it puts back neither the picture nor the clip. Restoring one picture shows a message with the name that is taken, and **Restore all** leaves that picture in quarantine, carries on with the rest and tells you how many it skipped. Move or rename the other file and try again. If two pictures share one clip, the clip stays where it is, so the other picture keeps it.
+If a restore finds a file with the same name that is not the picture or its clip, it puts back neither, so a picture and its clip are never split. Restoring one picture shows the name that is taken, and **Restore all** skips that picture, carries on with the rest and tells you how many it skipped. Move or rename the other file and try again. If two pictures share one clip, the clip stays where it is, so the other picture keeps it.
 
 Parallax never edits or re-encodes the clip, because that would break the link Apple's apps use to play it with the picture. [Upscale](/docs/features/image-upscale) makes a new picture beside the original and leaves the clip alone. Only **Replace** and **Overwrite** involve it, and they tell you first when a clip goes with its picture.
 
+## Removing a folder
+
+When you remove a folder from **Settings → Libraries**, Parallax tells you how many backups it has, and you choose whether to delete them from disk too. If you keep them, they stay listed under their full path, so any library you add later that covers the folder shows them again. See [Libraries](/docs/general-concepts/libraries#removing-a-folder).
+
 ## Leaving them alone
 
-Parallax ignores `_originals` and `_quarantine` folders when it scans, so backups never show up as extra files in your library or get compressed again.
+Parallax ignores `_originals` folders when it scans, so backups never show up as extra files in your library or get compressed again.

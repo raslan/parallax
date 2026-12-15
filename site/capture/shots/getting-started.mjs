@@ -1,27 +1,40 @@
 const openAddDialog = async (page) => {
   await page
-    .getByRole("button", { name: /^add library$/i })
+    .getByRole("button", { name: /^add folder$/i })
     .first()
     .click();
-  await page.getByText("Scan after creation").waitFor();
+  await page.getByText("Add it as").waitFor();
+};
+
+// Typing a folder counts what is inside it, which is what the dialog is for. Nothing is added.
+const countFolder = async (page) => {
+  await page.locator("#add-folder-path").fill("/field");
+  await page.keyboard.press("Tab");
+  await page
+    .getByText(/3 files/)
+    .first()
+    .waitFor({ timeout: 15000 });
 };
 
 export default [
   {
     id: "getting-started/first-scan/add-library",
     kind: "still",
-    route: "/libraries",
-    alt: "The Add Library dialog: a path field with a folder-browse button, a split-into-sub-libraries option and a scan-after-creation option.",
-    waitFor: [/Libraries/],
-    setup: openAddDialog,
+    route: "/settings?tab=libraries",
+    alt: "The Add a folder dialog: a path field with a folder-browse button, and tick boxes to add the folder as videos, images and audio, each with the number of files found.",
+    waitFor: [/Add folder/],
+    setup: async (page) => {
+      await openAddDialog(page);
+      await countFolder(page);
+    },
     crop: { selectors: [".fixed.inset-0 > .relative.z-50"], pad: 2 },
   },
   {
     id: "getting-started/first-scan/folder-picker",
     kind: "still",
-    route: "/libraries",
+    route: "/settings?tab=libraries",
     alt: "The folder picker listing the folders mounted into the container under /media.",
-    waitFor: [/Libraries/],
+    waitFor: [/Add folder/],
     setup: async (page) => {
       await openAddDialog(page);
       await page.getByTitle("Browse").click();

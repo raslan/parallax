@@ -1,17 +1,17 @@
 ---
-title: Cleanup
+title: Tidying a library
 description: Find files that match rules you set, such as very short, small or old, and clear them out in bulk.
 ---
 
-Cleanup helps you get rid of files you do not want. You describe what you are looking for, Parallax shows everything that matches, and you delete the ones you choose.
+There is no separate page for clearing out files. You do it on the Files pages: describe what you do not want with filters, pick the files, and delete them.
 
-It is on **Videos → Cleanup** and **Audio → Cleanup**. (Images have [Content Review](/docs/features/content-review) for the same job.)
+It works on **Videos → Files**, **Images → Images** and **Audio → Files**. For pictures that show certain things, see [Finding pictures by what is in them](/docs/features/content-review).
 
 <Shot id="features/cleanup/duration-filter" />
 
 ## Building a filter
 
-Pick a library, then click **Add filter** and choose what to filter on.
+Open the page, choose the folder you want to tidy, and decide how far to look with the switch next to the trail of folders (**Folder** for just that folder, **Recurse** for it and everything below, or **All**). Then click **View & Filter**, then **Add filter**, and choose what to filter on. See [Files](/docs/features/files#view--filter) for the panel itself.
 
 <Tabs items={["Videos", "Audio"]}>
 <Tab value="Videos">
@@ -41,19 +41,17 @@ They work the same as the video versions.
 </Tab>
 </Tabs>
 
-Results update as you build the filter, and the list shows how many files match. You can add as many filters as you like.
-
-By default **every filter has to match**. Click the word between two filters to switch it from AND to OR, which makes a file match if it passes either one.
+Results update as you build the filter. You can add as many filters as you like. [Filters](/docs/general-concepts/filters) explains how conditions combine.
 
 <Callout title="The three dates">
-  Content date comes from the information stored in the file and falls back to the file's date on
-  disk. Added to library is when Parallax first saw the file. Date modified is the file's date on
-  disk. You can sort the results by any of the three.
+  Content date comes from the information stored in the file. Added to library is when Parallax
+  first saw the file. Date modified is the file's date on disk. You can sort the results by any of
+  the three.
 </Callout>
 
 ## Choosing and deleting
 
-The results appear as a grid or a list for video, and a list for audio. You can sort them, tick the files you want, use **Select all**, or drag a box around them. A bar at the bottom shows how many you have picked and how much space they take.
+Tick the files you want, use **Select all**, or drag a box around them. A bar at the bottom shows how many you have picked and how much space they take. If you change a filter so that some of your picks are no longer shown, those picks are dropped, so you never delete something you cannot see.
 
 Click **Delete** to finish. Parallax asks you to confirm, telling you how many files and how much space is involved. The files are then moved into an `_originals` folder next to where each one was, and removed from the library. Nothing is gone for good until you delete the backups from the [Originals](/docs/features/originals) page, so you can still change your mind.
 
@@ -61,4 +59,4 @@ Space you free up this way is added to the total on your Home page.
 
 ## Before you start
 
-The library has to have been scanned, so Cleanup has files to look at. If it has not, you will be asked to scan it first.
+The library has to have been added and scanned, so there are files to look at. See [Libraries](/docs/general-concepts/libraries).

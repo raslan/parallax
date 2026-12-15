@@ -12,12 +12,14 @@ export default [
   {
     id: "features/cleanup/duration-filter",
     kind: "clip",
-    route: "/cleanup",
-    alt: "Adding a duration filter on the Cleanup page narrows thirteen files down to the short ones.",
-    waitFor: [/13\s*files match/i],
-    crop: { rect: { x: 240, y: 240, width: 1184, height: 630 } },
+    route: "/files",
+    alt: "On the Files page, View & Filter opens and a duration filter is added, narrowing the list of videos down to the short ones.",
+    waitFor: [/Big Buck Bunny/],
+    crop: { rect: { x: 240, y: 80, width: 1200, height: 700 } },
     steps: async (page, { sleep }) => {
       await sleep(600);
+      await page.getByRole("button", { name: /^View & Filter/ }).click();
+      await sleep(700);
       await page.getByRole("button", { name: /add filter/i }).click();
       await sleep(700);
       await page.getByRole("option", { name: "Duration" }).click(); // defaults to "is under 30 seconds"

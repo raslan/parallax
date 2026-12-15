@@ -29,7 +29,6 @@
     "/galleries": "tools/galleries",
     "/observatory": "observatory/library",
     "/observatory/folders": "observatory/folders",
-    "/observatory/audio": "observatory/audio",
-    "/observatory/settings": "observatory/libraries"
+    "/observatory/audio": "observatory/audio"
   }
 }

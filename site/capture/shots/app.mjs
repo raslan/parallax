@@ -66,10 +66,11 @@ export default [
   {
     id: "app/filters/builder",
     kind: "still",
-    route: "/cleanup",
-    alt: "The filter builder on Cleanup with two conditions, duration and file size, joined with AND, and the count of files that match.",
-    waitFor: [/Add filter/],
+    route: "/files",
+    alt: "The filter builder in View & Filter on the Files page, with two conditions, duration and file size, joined with AND.",
+    waitFor: [/View & Filter/],
     setup: async (page) => {
+      await page.getByRole("button", { name: /^View & Filter/ }).click();
       await page.getByRole("button", { name: /add filter/i }).click();
       await page.getByRole("option", { name: "Duration" }).click();
       await page.keyboard.press("Escape");
@@ -81,7 +82,7 @@ export default [
       await page.mouse.move(5, 5);
       await page.waitForTimeout(600);
     },
-    crop: { rect: { x: 240, y: 215, width: 1184, height: 110 } },
+    crop: { rect: { x: 1056, y: 0, width: 384, height: 380 } },
   },
   {
     id: "app/player/open",

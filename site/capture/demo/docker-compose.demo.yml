@@ -28,7 +28,10 @@ services:
     volumes:
       # Media, settings and models live in the gitignored docs/demo/, not in site/.
       - ../../../docs/demo/data:/app/data
+      # /media is one library of videos, images and audio. Organize's sandbox, Identify's incoming
+      # episodes and the show fixtures live in /work, outside it.
       - ../../../docs/demo/library:/media
+      - ../../../docs/demo/work:/work
       # The second Observatory library (never inside /media, so the two do not overlap).
       - ../../../docs/demo/field:/field
     user: "1000:1000"

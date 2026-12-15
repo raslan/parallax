@@ -23,6 +23,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[3] / "docs" / "demo"
 PRISTINE = HERE / "pristine"
 LIBRARY = HERE / "library"
+# Folders the apps work in that must not be part of the library (mounted at /work): Organize's
+# sandbox, Identify's incoming episodes and the generated show fixtures. /media is one library of
+# videos, images and audio, so anything beside them in /media would be scanned as media.
+WORK = HERE / "work"
+WORK_DIRS = ["organize-sandbox", "identify-incoming"]
 # A second, small Observatory library (mounted at /field) so the switcher and settings shots have
 # two to show. Built from pristine/ audio only; it never overlaps /media.
 FIELD = HERE / "field"
@@ -47,16 +52,21 @@ def main() -> None:
             sys.exit("pristine/ missing")
         LIBRARY.mkdir(exist_ok=True)
         # No -H: hard links in pristine/ become real separate files, as a scanner expects.
-        subprocess.run(["rsync", "-a", "--delete", "--exclude", ".placeholder.mkv",
+        excludes = [arg for d in WORK_DIRS for arg in ("--exclude", f"/{d}")]
+        subprocess.run(["rsync", "-a", "--delete", "--exclude", ".placeholder.mkv", *excludes,
                         f"{PRISTINE}/", f"{LIBRARY}/"], check=True)
+        WORK.mkdir(exist_ok=True)
+        for d in WORK_DIRS:
+            subprocess.run(["rsync", "-a", "--delete", "--exclude", ".placeholder.mkv",
+                            f"{PRISTINE / d}/", f"{WORK / d}/"], check=True)
         for src, dest in FIELD_FILES:
             (FIELD / dest).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(PRISTINE / src, FIELD / dest)
-        print(f"library/ ready ({size(LIBRARY)}) at {LIBRARY}; field/ ready at {FIELD}")
+        print(f"library/ ready ({size(LIBRARY)}) at {LIBRARY}; work/ and field/ ready beside it")
     elif cmd == "clean":
-        shutil.rmtree(LIBRARY, ignore_errors=True)
-        shutil.rmtree(FIELD, ignore_errors=True)
-        print("library/ and field/ removed")
+        for folder in (LIBRARY, WORK, FIELD):
+            shutil.rmtree(folder, ignore_errors=True)
+        print("library/, work/ and field/ removed")
     elif cmd == "reset-auth":
         # Forget the demo account (and its sessions) so the setup page can be filmed again.
         db = HERE / "data" / "transcoder.db"

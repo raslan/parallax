@@ -67,7 +67,7 @@ export function AudioFiles() {
       <div>
         <PageTitle>Files</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
-          Browse and manage audio files across all libraries.
+          Browse, filter and tidy your audio files.
         </p>
       </div>
 

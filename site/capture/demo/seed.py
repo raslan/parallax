@@ -2,10 +2,10 @@
 """Seed the running demo instance (idempotent). Usage: python3 -P site/capture/demo/seed.py [--url URL]
 
 Reads TMDB_API_KEY from docs/demo/.env (never printed), sets key + theme, creates the three
-libraries if missing and starts a scan of each, points Organize at the media root, and gives
-Observatory two libraries (/media and a small /field) with an alias and cover, a known set of favorites, and
-warm thumbnails and waveforms so a capture never films a spinner. Stdlib only. Paths are as seen
-*inside* the container (library/ is mounted at /media).
+folders if missing (each a library of its own type) and
+scans them, points Organize at the media root, and gives Observatory names, covers and a known set of
+favorites, with warm thumbnails and waveforms so a capture never films a spinner. Stdlib only. Paths are as seen
+*inside* the container (library/ is mounted at /media, work/ at /work).
 """
 
 from __future__ import annotations
@@ -25,13 +25,6 @@ from pathlib import Path
 # The tooling is committed (site/capture/demo/); .env stays in the gitignored docs/demo/.
 HERE = Path(__file__).resolve().parents[3] / "docs" / "demo"
 URL = (sys.argv[sys.argv.index("--url") + 1] if "--url" in sys.argv else "http://localhost:7898").rstrip("/")
-
-LIBRARIES = [
-    ("video", "/api/libraries", "/media/videos", "Videos"),
-    ("image", "/api/image-libraries", "/media/images", "Images"),
-    ("audio", "/api/audio-libraries", "/media/audio", "Audio"),
-]
-
 
 def call(method: str, path: str, body: dict | None = None, *, tolerate: tuple[int, ...] = ()):
     data = json.dumps(body).encode() if body is not None else None
@@ -126,7 +119,7 @@ def seed_subtitle_files() -> None:
 # for the Subtitles shots that search a whole show: they only need the right names and runtimes
 # (a real episode is 20 to 50 minutes, so a subtitle's length fits). Each shows a frame cut from
 # one of the demo's own open films, so thumbnails and the player are not blank boxes. Written
-# into library/shows (never pristine/); skipped if present. Needs ffmpeg on the host.
+# into work/shows (never pristine/); skipped if present. Needs ffmpeg on the host.
 # (folder, file name stem, episodes, seconds, source video under library/videos)
 SHOW_FIXTURES = [
     # Only openly licensed titles (Creative Commons shows and films), never someone's catalogue.
@@ -141,9 +134,10 @@ SHOW_FIXTURES = [
 
 
 def seed_show_fixtures() -> None:
-    root = HERE / "library" / "shows"
+    root = HERE / "work" / "shows"
     if not (HERE / "library").exists():
         return
+    (HERE / "work").mkdir(exist_ok=True)
     made = 0
     frames = Path(tempfile.mkdtemp(prefix="demo-frames-"))
     for folder, pattern, episodes, seconds, source in SHOW_FIXTURES:
@@ -177,141 +171,100 @@ def seed_show_fixtures() -> None:
 
 
 # ---------------------------------------------------------------- Observatory
-# The shots in site/capture/shots/observatory.mjs show these folders. The demo's observatory.db
-# is kept between runs and may carry data from an earlier, manual look (a root, a favorite, an
-# alias, a cover), so the seed converges it: the root, a display name and cover, and a known set
-# of favorites are written every run (all idempotent PUTs). Other favorites are left alone: the
-# shots tolerate an extra one. Thumbnails and waveforms are warmed so a capture never films a
-# spinner.
-OBS_ROOT = "/media"
-OBS_ALIASES = {"images/Travel": "Trips 2023", "showcase": "Weekend mix"}
+# Observatory shows the same libraries as Parallax (the folders added in Settings → Libraries), so
+# the seed adds each folder once and Observatory's own data (names, covers, favorites) is written
+# against the folder's id. The shots in site/capture/shots/observatory.mjs name a library as
+# `{lib:Images}` and run.mjs turns that into the folder's id. The demo's observatory.db is kept
+# between runs, so every write here is an idempotent PUT. Thumbnails and waveforms are warmed so
+# a capture never films a spinner.
+OBS_ALIASES = {
+    "Library": {"images/Travel": "Trips 2023", "images/People": "Weekend mix"},
+    "Field recordings": {"Evenings": "Quiet evenings"},
+}
 OBS_COVERS = {
     # A photo with a strong colour, so the hero's glow is clearly its own, not the accent's.
-    "images/Travel": "images/Travel/omar-elsharawy-SSMJBkF7q28-unsplash.jpg",
-    "showcase": "showcase/Desert afternoon.jpg",
+    "Library": {
+        "images/Travel": "images/Travel/omar-elsharawy-SSMJBkF7q28-unsplash.jpg",
+        "images/People": "images/People/photo-1510867759970-3d2ca293be77.jpg",
+    },
 }
-# Photos and videos only: both favorites views filter out audio (the Library has none to show,
-# the Audio page has its own), and no shot films the Audio favorites view. The audio stars an
-# earlier run left behind are unstarred, so the stored set matches what the views show.
-OBS_FAVORITES = [
-    "images/Travel/omar-elsharawy-JkRloh8YN_4-unsplash.jpg",
-    "images/Travel/omar-elsharawy-SSMJBkF7q28-unsplash.jpg",
-    "images/Travel/IMG_0042.jpg",
-    "images/People/photo-1510867759970-3d2ca293be77.jpg",
-    "images/People/photo-1530735038726-a73fd6e6a349.jpg",
-    "videos/Movies/Big Buck Bunny (2008).mp4",
-    "videos/Movies/Sintel (2010).mkv",
+# Both favorites views show photos and videos only, so the audio stars an earlier run left behind
+# are unstarred and the stored set matches what the views show.
+OBS_FAVORITES = {
+    "Library": [
+        "images/Travel/omar-elsharawy-JkRloh8YN_4-unsplash.jpg",
+        "images/Travel/omar-elsharawy-SSMJBkF7q28-unsplash.jpg",
+        "images/Travel/IMG_0042.jpg",
+        "images/People/photo-1510867759970-3d2ca293be77.jpg",
+        "images/People/photo-1530735038726-a73fd6e6a349.jpg",
+        "videos/Movies/Big Buck Bunny (2008).mp4",
+        "videos/Movies/Sintel (2010).mkv",
+    ],
+    "Field recordings": ["Evenings/Disquiet.mp3"],
+}
+OBS_UNFAVORITES = {
+    "Library": ["audio/Kevin MacLeod/Floating Cities.mp3", "audio/Freesound/ambient_piano.flac"],
+}
+# What the shots show: folders whose tiles are warmed, the audio folder whose waveforms are, and
+# the search the modal shot types.
+OBS_THUMB_FOLDERS = ["images/Travel", "images/People", "videos/Movies"]
+OBS_AUDIO = ("Library", "audio/Kevin MacLeod")
+OBS_SEARCH = ("Library", "tears")
+
+# /media is one library of videos, images and audio (what Observatory's Library page is for), and
+# /field is a second, audio-only one so the library switcher has two to show. The first folder is
+# the one every Observatory shot without `{lib:...}` shows.
+FOLDERS = [
+    ("Library", "/media", ["video", "image", "audio"]),
+    ("Field recordings", "/field", ["audio"]),
 ]
-OBS_UNFAVORITES = [
-    "audio/Kevin MacLeod/Floating Cities.mp3",
-    "audio/Freesound/ambient_piano.flac",
-]
-# Folders whose tiles the shots show, and the search the modal shot types.
-OBS_THUMB_FOLDERS = ["images/Travel", "videos/Movies", "images/People", "showcase"]
-OBS_AUDIO_FOLDER = "audio/Kevin MacLeod"
-OBS_SEARCH = "tears"
-
-# A plain folder at the root with photos and videos straight inside it: the demo tree has no
-# such folder (each top-level one holds only subfolders), and the entry-tile shot needs one.
-# It sits outside /media/videos, /media/images and /media/audio, so the libraries' own scans
-# (and their duplicate detection) never see these copies. Written into library/, skipped when
-# present; the copies are the source of the tiles, so only small files are used.
-OBS_SHOWCASE = "showcase"
-OBS_SHOWCASE_FILES = [
-    ("images/Travel/omar-elsharawy-9Qq2RmXXdrM-unsplash.jpg", "Blue mosque.jpg"),
-    ("images/Travel/omar-elsharawy-OlWHSxgGMEE-unsplash.jpg", "City skyline.jpg"),
-    ("images/Travel/omar-elsharawy-QvefpsF9FTo-unsplash.jpg", "Crashing waves.jpg"),
-    ("images/Travel/omar-elsharawy-cmeVnGyT7pg-unsplash.jpg", "Desert afternoon.jpg"),
-    ("videos/Movies/Elephants Dream (2006) HEVC.mkv", "Elephants Dream (2006) clip.mkv"),
-    ("images/Travel/omar-elsharawy-h6roNGOhJvo-unsplash.jpg", "Modern roof.jpg"),
-    ("images/Travel/omar-elsharawy--yzs1Mcy6zI-unsplash.jpg", "Night harbour.jpg"),
-    ("videos/Clips/Sintel Timelapse (15fps).mp4", "Sintel timelapse.mp4"),
-]
+KIND_PREFIX = {"video": "/api/libraries", "image": "/api/image-libraries", "audio": "/api/audio-libraries"}
+SCAN_TIMEOUT_S = 600
 
 
-def seed_observatory_media() -> None:
-    """Give the Observatory shots a folder with photos and videos directly inside it."""
-    root = HERE / "library"
-    if not root.exists():
-        return
-    made = 0
-    for src_rel, name in OBS_SHOWCASE_FILES:
-        src = root / src_rel
-        dest = root / OBS_SHOWCASE / name
-        if not src.exists() or dest.exists():
-            continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dest)
-        made += 1
-    print(f"observatory showcase: {made} file(s) written")
-
-
-OBS_SCAN_TIMEOUT_S = 600
-
-
-def obs_wait_scan(job_id: int | None) -> None:
-    """Wait until the scan's job settles (without one, until no library is scanning)."""
-    deadline = time.time() + OBS_SCAN_TIMEOUT_S
-    while time.time() < deadline:
-        if job_id is not None:
-            status, job = request("GET", f"/api/jobs/{job_id}")
-            if status == 200 and job and job["status"] in ("completed", "failed", "cancelled"):
-                if job["status"] != "completed":
-                    sys.exit(f"observatory scan {job['status']}: {job.get('error')}")
-                return
-        else:
-            status, roots = request("GET", "/api/observatory/roots")
-            if status == 200 and not any(r["scanActive"] for r in roots):
-                return
-        time.sleep(2)
-    sys.exit("observatory: the scan did not finish in time")
-
-
-OBS_LIBRARIES = [("/media", "Library"), ("/field", "Field recordings")]
-
-
-def obs_set_libraries() -> None:
-    """Make sure both Observatory libraries exist and are scanned, in this order (the first is the
-    one every shot without `?root=` shows). Adding a folder that was removed revives it. Waits for
-    every scan to settle."""
-    status, roots = request("GET", "/api/observatory/roots")
+def seed_folders() -> dict[str, dict]:
+    """Add every demo folder once (a library of each ticked type), scan it, and return the folders
+    by name. A stray folder an earlier manual look added is removed first."""
+    status, folders = request("GET", "/api/library-folders")
     if status != 200:
-        sys.exit(f"observatory: GET /roots -> {status}")
-    wanted = {path for path, _ in OBS_LIBRARIES}
-    for stray in [r for r in roots if r["path"] not in wanted]:
-        # A library an earlier manual look added (it may overlap the two below): remove it.
-        status, _ = request("DELETE", f"/api/observatory/roots/{stray['id']}?keep=false")
+        sys.exit(f"library-folders: GET -> {status}")
+    status, removed = request("GET", "/api/library-folders?removed=true")
+    for old in removed if status == 200 and isinstance(removed, list) else []:
+        request("DELETE", f"/api/library-folders/{old['id']}/data")  # kept data of an earlier removal
+    wanted = {path for _, path, _ in FOLDERS}
+    for stray in [f for f in folders if f["path"] not in wanted]:
+        status, _ = request("DELETE", f"/api/library-folders/{stray['id']}")
         if status != 204:
-            sys.exit(f"observatory: DELETE /roots/{stray['id']} -> {status}")
-        print(f"observatory: removed stray library {stray['path']}")
-    status, removed = request("GET", "/api/observatory/roots?removed=true")
-    for old in removed if status == 200 else []:  # kept data of an earlier removal: forget it
-        request("DELETE", f"/api/observatory/roots/{old['id']}/data")
-    have = {r["path"]: r for r in roots if r["path"] in wanted}
-    jobs: list[int] = []
-    for path, name in OBS_LIBRARIES:
-        if path in have:
-            status, res = request("POST", f"/api/observatory/scan?root={have[path]['id']}", {})
-            if status == 200:
-                jobs.append(res["jobId"])
-            elif status != 409:  # 409: a scan of it is already running
-                sys.exit(f"observatory: POST /scan {path} -> {status}: {res}")
-            print(f"observatory: {path} (already)")
+            sys.exit(f"library-folders: DELETE {stray['path']} -> {status}")
+        print(f"folders: removed stray {stray['path']}")
+    by_path = {f["path"]: f for f in folders if f["path"] in wanted}
+    for name, path, kinds in FOLDERS:
+        if path in by_path:
+            print(f"folders: exists {path}")
             continue
-        status, res = request("POST", "/api/observatory/roots", {"path": path, "name": name})
-        if status != 200:
-            sys.exit(f"observatory: POST /roots {path} -> {status}: {res}")
-        jobs.append(res["jobId"])
-        print(f"observatory: added {path}")
-    for job in jobs:
-        obs_wait_scan(job)
-    deadline = time.time() + OBS_SCAN_TIMEOUT_S
+        status, created = request("POST", "/api/library-folders", {"name": name, "path": path, "kinds": kinds})
+        if status != 201:
+            sys.exit(f"library-folders: POST {path} -> {status}: {created}")
+        by_path[path] = created
+        print(f"folders: added {path}")
+    by_name = {}
+    for name, path, _ in FOLDERS:
+        folder = by_path[path]
+        if folder["name"] != name:
+            request("PATCH", f"/api/library-folders/{folder['id']}", {"name": name})
+        for lib in folder["libraries"]:
+            # 409: a scan is already running (adding the folder queued one), which is fine.
+            call("POST", f"{KIND_PREFIX[lib['kind']]}/{lib['id']}/scan", {}, tolerate=(409,))
+        by_name[name] = folder
+    deadline = time.time() + SCAN_TIMEOUT_S
     while time.time() < deadline:
-        status, roots = request("GET", "/api/observatory/roots")
-        if status == 200 and not any(r["scanActive"] for r in roots):
-            break
+        status, jobs = request("GET", "/api/jobs")
+        active = [j for j in (jobs if status == 200 else []) if j["status"] in ("pending", "running")]
+        if not active:
+            print("folders: scans finished")
+            return by_name
         time.sleep(2)
-    print("observatory: scans finished")
+    sys.exit("folders: the scans did not finish in time")
 
 
 def obs_put(path: str, body: dict, label: str) -> None:
@@ -320,26 +273,25 @@ def obs_put(path: str, body: dict, label: str) -> None:
         sys.exit(f"observatory: PUT {path} ({label}) -> {status}: {res}")
 
 
-def obs_folder_entries(folder: str) -> list[dict]:
-    q = urllib.parse.quote(folder, safe="")
-    status, view = request("GET", f"/api/observatory/folder?path={q}")
+def obs_rows(folder: dict, kind: str) -> list[dict]:
+    status, rows = request("GET", f"/api/catalogue?folder_id={folder['id']}&kind={kind}")
     if status != 200:
-        sys.exit(f"observatory: GET folder {folder!r} -> {status}: {view}")
-    return view["entries"]
+        sys.exit(f"catalogue: {folder['name']} {kind} -> {status}")
+    return rows
 
 
-def obs_warm_thumbnail(path: str, size: int) -> None:
+def obs_warm_thumbnail(library: int, path: str, size: int) -> None:
     q = urllib.parse.quote(path, safe="")
-    status, _ = request("GET", f"/api/observatory/thumbnail?path={q}&size={size}")
+    status, _ = request("GET", f"/api/observatory/thumbnail?library={library}&path={q}&size={size}")
     if status != 200:
         sys.exit(f"observatory: thumbnail {path!r} ({size}) -> {status}")
 
 
-def obs_warm_peaks(path: str) -> None:
+def obs_warm_peaks(library: int, path: str) -> None:
     """The first request queues the waveform job (202); poll until it is stored (200)."""
     q = urllib.parse.quote(path, safe="")
     for _ in range(120):
-        status, _ = request("GET", f"/api/observatory/peaks?path={q}")
+        status, _ = request("GET", f"/api/observatory/peaks?library={library}&path={q}")
         if status == 200:
             return
         if status != 202:
@@ -348,119 +300,106 @@ def obs_warm_peaks(path: str) -> None:
     sys.exit(f"observatory: peaks for {path!r} were not ready in time")
 
 
-def obs_field_data() -> None:
-    status, roots = request("GET", "/api/observatory/roots")
-    field = next((r for r in roots if r["path"] == "/field"), None) if status == 200 else None
-    if field is None:
-        sys.exit("observatory: the /field library is missing")
-    obs_put("favorites", {"path": "Evenings/Disquiet.mp3", "on": True, "root": field["id"]}, "field favorite")
-    obs_put("aliases", {"folder": "Evenings", "name": "Quiet evenings", "root": field["id"]}, "field name")
+def obs_user_data(folders: dict[str, dict]) -> None:
+    for name, aliases in OBS_ALIASES.items():
+        for folder, alias in aliases.items():
+            obs_put("aliases", {"library": folders[name]["id"], "folder": folder, "name": alias}, f"alias {folder}")
+    for name, covers in OBS_COVERS.items():
+        for folder, cover in covers.items():
+            obs_put("covers", {"library": folders[name]["id"], "folder": folder, "path": cover}, f"cover {folder}")
+    for name, paths in OBS_FAVORITES.items():
+        for path in paths:
+            obs_put("favorites", {"library": folders[name]["id"], "path": path, "on": True}, f"favorite {path}")
+    for name, paths in OBS_UNFAVORITES.items():
+        for path in paths:
+            obs_put("favorites", {"library": folders[name]["id"], "path": path, "on": False}, f"unfavorite {path}")
+    print("observatory: names, covers and favorites written")
 
 
-def obs_user_data() -> None:
-    obs_field_data()
-    for folder, name in OBS_ALIASES.items():
-        obs_put("aliases", {"folder": folder, "name": name}, f"alias {folder}")
-    for folder, cover in OBS_COVERS.items():
-        obs_put("covers", {"folder": folder, "path": cover}, f"cover {folder}")
-    for path in OBS_FAVORITES:
-        obs_put("favorites", {"path": path, "on": True}, f"favorite {path}")
-    for path in OBS_UNFAVORITES:
-        obs_put("favorites", {"path": path, "on": False}, f"unfavorite {path}")
-    print(f"observatory: {len(OBS_ALIASES)} alias(es), {len(OBS_COVERS)} cover(s), "
-          f"{len(OBS_FAVORITES)} favorites")
-
-
-def obs_warm() -> None:
+def obs_warm(folders: dict[str, dict]) -> None:
     """Decode every thumbnail and waveform the shots show, so captures film finished tiles."""
     thumbs = 0
-    for folder in OBS_THUMB_FOLDERS:
-        for entry in obs_folder_entries(folder):
-            if entry["kind"] in ("image", "video") and not entry["missing"]:
-                # 480 is the grid tile, 240 the filmstrip and the favorites collage.
-                obs_warm_thumbnail(entry["relPath"], 240)
-                obs_warm_thumbnail(entry["relPath"], 480)
+    library = folders["Library"]
+    covers = {c for per in OBS_COVERS.values() for c in per.values()}
+    for kind in ("image", "video"):
+        for row in obs_rows(library, kind):
+            path = row["rel_path"]
+            if any(path.startswith(f"{w}/") for w in OBS_THUMB_FOLDERS) or path in covers:
+                for size in (240, 480, 960):  # filmstrip and collage, grid tile, hero
+                    obs_warm_thumbnail(library["id"], path, size)
                 thumbs += 1
-    # The root's folder cards show each subfolder's picked cover or newest file.
-    status, root_view = request("GET", "/api/observatory/folder?path=")
-    if status != 200:
-        sys.exit(f"observatory: GET folder root -> {status}: {root_view}")
-    for sub in root_view["subfolders"]:
-        if sub["cover"]:
-            obs_warm_thumbnail(sub["cover"], 480)
-            thumbs += 1
-    # The root hero shows the root's own newest file.
-    if root_view["folder"]["cover"]:
-        obs_warm_thumbnail(root_view["folder"]["cover"], 960)
-        thumbs += 1
-    for cover in OBS_COVERS.values():
-        obs_warm_thumbnail(cover, 960)  # the folder hero shows its cover large
-        thumbs += 1
-    # The favorites views: collage cells at 240, the All gallery at 480.
-    status, favorites = request("GET", "/api/observatory/favorites")
-    if status != 200:
-        sys.exit(f"observatory: GET favorites -> {status}")
-    for entry in favorites:
-        if entry["kind"] in ("image", "video") and not entry["missing"]:
-            obs_warm_thumbnail(entry["relPath"], 240)
-            obs_warm_thumbnail(entry["relPath"], 480)
-            thumbs += 1
     # The search modal's own results: their tiles must be warm too.
-    q = urllib.parse.quote(OBS_SEARCH, safe="")
-    status, found = request("GET", f"/api/observatory/search?q={q}")
-    if status != 200:
-        sys.exit(f"observatory: search {OBS_SEARCH!r} -> {status}")
-    for entry in found["video"] + found["image"]:
-        obs_warm_thumbnail(entry["relPath"], 480)
-        thumbs += 1
-
-    audio = [e["relPath"] for e in obs_folder_entries(OBS_AUDIO_FOLDER) if e["kind"] == "audio"]
+    name, term = OBS_SEARCH
+    for row in obs_rows(folders[name], "video"):
+        if term in row["rel_path"].lower():
+            obs_warm_thumbnail(folders[name]["id"], row["rel_path"], 480)
+            thumbs += 1
+    name, sub = OBS_AUDIO
+    audio = [r["rel_path"] for r in obs_rows(folders[name], "audio") if r["rel_path"].startswith(f"{sub}/")]
     for path in audio:
-        obs_warm_peaks(path)
+        obs_warm_peaks(folders[name]["id"], path)
     print(f"observatory: {thumbs} thumbnail(s), {len(audio)} waveform(s) warm")
 
 
-def seed_observatory() -> None:
-    obs_set_libraries()
-    obs_user_data()
-    obs_warm()
+def seed_observatory(folders: dict[str, dict]) -> None:
+    obs_user_data(folders)
+    obs_warm(folders)
+
+
+# The Originals shot needs a backup to show: a copy of one clip is added to the library and then
+# deleted through the app, which moves it into `_originals/video/` with a record.
+ORIGINAL_SOURCE = ("videos/Clips/Sintel Timelapse (15fps).mp4", "Old export.mp4")
+
+
+def has_demo_original() -> bool:
+    status, found = request("GET", "/api/originals?kind=video")
+    return status == 200 and bool(found["entries"])
+
+
+def seed_demo_original_file() -> None:
+    root = HERE / "library"
+    src = root / ORIGINAL_SOURCE[0]
+    dest = src.parent / ORIGINAL_SOURCE[1]
+    if root.exists() and src.exists() and not dest.exists() and not has_demo_original():
+        shutil.copy2(src, dest)
+        print(f"originals: wrote {dest.name}")
+
+
+def seed_demo_original(folders: dict[str, dict]) -> None:
+    """Delete the copy through the app so its backup shows on the Originals page."""
+    if has_demo_original():
+        return
+    folder = folders["Library"]
+    library = next(lib["id"] for lib in folder["libraries"] if lib["kind"] == "video")
+    rows = [r for r in obs_rows(folder, "video") if r["rel_path"].endswith(ORIGINAL_SOURCE[1])]
+    if not rows:
+        print("originals: the copy is not in the library, skipped")
+        return
+    status, res = request("DELETE", f"/api/libraries/{library}/cleanup", {"file_ids": [rows[0]["id"]]})
+    if status != 204:
+        sys.exit(f"originals: delete -> {status}: {res}")
+    print("originals: one backup made")
 
 
 def main() -> None:
     seed_subtitle_files()
     seed_show_fixtures()
-    seed_observatory_media()
     key = read_key()
     wait_healthy()
     # nudenet 640m: the model copied into docs/demo/data/models (default is 320n).
     call("PATCH", "/api/settings", {"tmdb_api_key": key, "theme": "parallax", "nudenet_model": "640m"})
     print("settings: TMDB key set, theme=parallax, nudenet_model=640m")
 
-    for kind, prefix, path, name in LIBRARIES:
-        existing = call("GET", prefix) or []
-        lib = next((x for x in existing if x["path"] == path), None)
-        if lib is not None and not (lib.get("name") or "").strip():
-            # Created by an earlier seed run without a name; there's no rename endpoint, so recreate.
-            call("DELETE", f"{prefix}/{lib['id']}")
-            print(f"{kind}: removed unnamed library {path}")
-            lib = None
-        if lib is None:
-            created = call("POST", prefix, {"name": name, "path": path})
-            lib = created[0] if isinstance(created, list) else created
-            print(f"{kind}: created {path}")
-        else:
-            print(f"{kind}: exists {path}")
-        # Image scan requires a JSON body (defaults = pHash + content detection); the others ignore it.
-        # 409 = a scan is already running (e.g. creating the library queued one) — fine.
-        call("POST", f"{prefix}/{lib['id']}/scan", {}, tolerate=(409,))
-        print(f"{kind}: scan started (or already running)")
+    seed_demo_original_file()
+    folders = seed_folders()
+    seed_demo_original(folders)
 
-    call("PUT", "/api/organize/root", {"path": "/media"})
-    print("organize: root=/media")
+    call("PUT", "/api/organize/root", {"path": "/work"})
+    print("organize: root=/work")
 
-    seed_observatory()
+    seed_observatory(folders)
 
-    print("done. Identify folder to pick in the UI: /media/identify-incoming")
+    print("done. Identify folder to pick in the UI: /work/identify-incoming")
 
 
 if __name__ == "__main__":

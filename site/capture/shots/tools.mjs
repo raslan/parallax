@@ -1,9 +1,15 @@
+// The folders these shots use are in /work, outside the picker's starting folder, so the path is typed.
 const pickFolder = async (page, ...path) => {
   await page
     .getByRole("button", { name: /browse/i })
     .first()
     .click();
-  for (const part of path) await page.getByText(part, { exact: true }).click();
+  await page.getByPlaceholder("Or type a path…").fill(`/work/${path.join("/")}`);
+  await page.keyboard.press("Enter");
+  await page
+    .getByText(`/work/${path.join("/")}`, { exact: true })
+    .first()
+    .waitFor();
   await page.getByRole("button", { name: /^Select/ }).click();
 };
 
@@ -87,7 +93,7 @@ export default [
   {
     id: "tools/organize/folders",
     kind: "still",
-    route: "/organize?path=%2Fmedia%2Forganize-sandbox",
+    route: "/organize?path=%2Fwork%2Forganize-sandbox",
     alt: "Organize showing a folder as cards, each with its file count and size, with breadcrumbs above and sort controls beside them.",
     waitFor: [/Organizing/],
     crop: { rect: { x: 240, y: 80, width: 1184, height: 560 } },
