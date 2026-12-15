@@ -1,4 +1,5 @@
 import { BASE, req } from "./client";
+import { scopeQuery, type ScopeOptions } from "./scopeQuery";
 import type { VideoFile } from "@/types/file";
 
 export const filesApi = {
@@ -21,14 +22,11 @@ export const filesApi = {
   streamUrl: (id: number) => `${BASE}/files/${id}/stream`,
   subtitleTracksUrl: (id: number) => `${BASE}/files/${id}/subtitle-tracks`,
   /** `folder` is relative to the library root; leave it out for the whole library. */
-  triggerPhashScan: (library_id: number, opts: { folder?: string; recurse?: boolean } = {}) => {
-    const q = new URLSearchParams();
-    if (opts.folder !== undefined) q.set("folder", opts.folder);
-    if (opts.recurse !== undefined) q.set("recurse", String(opts.recurse));
-    return req<{ job_id: number; message: string }>(`/libraries/${library_id}/phash-scan?${q}`, {
-      method: "POST",
-    });
-  },
+  triggerPhashScan: (library_id: number, opts: ScopeOptions = {}) =>
+    req<{ job_id: number; message: string }>(
+      `/libraries/${library_id}/phash-scan${scopeQuery(opts)}`,
+      { method: "POST" },
+    ),
   filesStreamUrl: (library_id?: number | null) =>
     `${BASE}/files/stream${library_id != null ? `?library_id=${library_id}` : ""}`,
 };

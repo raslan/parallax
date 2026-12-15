@@ -427,25 +427,6 @@ async def find_duplicates_endpoint(
     return {"job_id": job.id, "message": "Duplicate extraction queued"}
 
 
-@router.get("/{library_id}/duplicate-files", response_model=list[FileRead])
-def get_duplicate_files(library_id: int, db: Session = Depends(get_db)):
-    from app.models.file import FileStatus
-
-    lib = db.get(Library, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    files = (
-        db.query(File)
-        .filter(
-            File.library_id == library_id,
-            File.status.in_([FileStatus.DONE, FileStatus.UNKNOWN]),
-        )
-        .order_by(File.filename)
-        .all()
-    )
-    return [FileRead.model_validate(f) for f in files]
-
-
 @router.delete("/{library_id}/duplicates", status_code=204)
 def delete_duplicates_endpoint(
     library_id: int,
@@ -456,48 +437,6 @@ def delete_duplicates_endpoint(
     if not lib:
         raise HTTPException(404, "Library not found")
     _remove_files(db, library_id, body.file_ids)
-
-
-@router.get("/{library_id}/cleanup", response_model=list[FileRead])
-def get_cleanup_files(
-    library_id: int,
-    db: Session = Depends(get_db),
-):
-    lib = db.get(Library, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-
-    file_count = db.query(func.count(File.id)).filter(File.library_id == library_id).scalar()
-    if file_count == 0:
-        raise HTTPException(422, "Scan the library first to index files before using cleanup")
-
-    files = db.query(File).filter(File.library_id == library_id).order_by(File.filename).all()
-
-    return [
-        FileRead(
-            id=f.id,
-            library_id=f.library_id,
-            path=f.path,
-            filename=f.filename,
-            size=f.size,
-            duration=f.duration,
-            codec_name=f.codec_name,
-            video_bitrate=f.video_bitrate,
-            status=f.status,
-            scan_error=f.scan_error,
-            scanned_at=f.scanned_at,
-            transcoded_at=f.transcoded_at,
-            created_at=f.created_at,
-            has_thumbnail=os.path.exists(thumbnail_path(f.id)),
-            file_width=f.file_width,
-            file_height=f.file_height,
-            file_fps=f.file_fps,
-            file_date=f.file_date,
-            file_mtime=f.file_mtime,
-        )
-        for f in files
-        if os.path.exists(f.path)
-    ]
 
 
 @router.delete("/{library_id}/cleanup", status_code=204)

@@ -1,25 +1,28 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Film, Wrench, Loader2, SearchX } from "lucide-react";
-import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
-import { QueryError } from "@/components/QueryError";
-import { FileToolbar } from "@/components/FileToolbar";
+import { EmptyState } from "@/components/EmptyState";
+import { GridSkeleton } from "@/components/Skeletons";
+import { ShellBody } from "@/components/browse/ShellBody";
+import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
 import { toolboxApi, api, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import type { VideoFile } from "@/types/file";
 import type { SortDir } from "@/components/FileSelectGrid";
-import { FileGridCard, FileListHeader, FileListRow, ColHeader } from "@/components/FileSelectGrid";
+import { FileListHeader, ColHeader } from "@/components/FileSelectGrid";
 import { applySortDir, filterByFilename } from "@/lib/fileGrid";
-import { useLiveFiles } from "@/hooks/useLiveFiles";
+import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useJobPoll } from "@/hooks/useJobPoll";
-import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
+import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
+import { useShellVideoFiles } from "@/hooks/useShellFiles";
 import { useSort } from "@/hooks/useSort";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VideoThumbnail } from "@/components/VideoThumbnail";
-import { PageGrid } from "@/components/PageGrid";
+import { videoFields } from "@/lib/videoFields";
 import { useGridSize } from "@/hooks/useGridSize";
 import { ToolboxFixChips, type FixKey, type FixValues } from "@/components/toolbox/ToolboxFixChips";
-import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
+import { KeepOriginalsToggle } from "@/components/LibraryBar";
 import { SelectionBar } from "@/components/SelectionBar";
 import { TapHint } from "@/components/TapHint";
 import { CompressProgress } from "@/components/compress/CompressProgress";
@@ -29,6 +32,13 @@ import { canRetryCpu } from "@/lib/retryCpu";
 import { PageTitle } from "@/components/PageTitle";
 
 type SortKey = "filename" | "codec" | "duration" | "size";
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "filename", label: "Name" },
+  { value: "codec", label: "Codec" },
+  { value: "duration", label: "Duration" },
+  { value: "size", label: "Size" },
+];
 
 const FIX_LABELS = {
   done: "Fix complete",
@@ -72,7 +82,10 @@ function sortFiles(files: VideoFile[], key: SortKey, dir: SortDir): VideoFile[] 
 
 export function Toolbox() {
   const queryClient = useQueryClient();
-  const [libraryId, setLibraryId] = useState<number | null>(null);
+  const [scroller, pageRef] = useScrollParent();
+  const builder = useQueryBuilder(videoFields);
+  const { evaluate } = builder;
+  const { shell, libraryId, files } = useShellVideoFiles("toolbox");
 
   const [activeFixes, setActiveFixes] = useState<Set<FixKey>>(() => new Set());
   const [fixValues, setFixValues] = useState<FixValues>(FIX_DEFAULTS);
@@ -98,53 +111,32 @@ export function Toolbox() {
   } = useSelection();
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const { sortKey, sortDir, toggleSort: handleSort } = useSort<SortKey>("filename");
+  const {
+    sortKey,
+    setSortKey,
+    sortDir,
+    setSortDir,
+    toggleSort: handleSort,
+  } = useSort<SortKey>("filename");
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
 
   const [search, setSearch] = useState("");
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
-  const { data: libraries = [] } = useQuery({
-    queryKey: qk.libraries(),
-    queryFn: () => api.getLibraries(),
-  });
-
-  useEffect(() => {
-    if (libraryId == null && libraries.length > 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLibraryId(libraries[0]!.id);
-    }
-  }, [libraries, libraryId]);
-
-  const {
-    data: files = null,
-    isLoading: loadingFiles,
-    error: filesError,
-    refetch: refetchFiles,
-  } = useQuery({
-    queryKey: qk.toolboxFiles(libraryId ?? -1),
-    queryFn: () => toolboxApi.libraryFiles(libraryId as number),
-    enabled: libraryId != null,
-  });
-
-  // Clear selection when switching libraries.
-  useEffect(() => {
-    setSelected(new Set());
-  }, [libraryId, setSelected]);
-
-  // Prune selection to still-existing files after a live refetch.
-  useEffect(() => {
-    if (!files) return;
-    setSelected((prev) => {
-      const next = new Set([...prev].filter((id) => files.some((f) => f.id === id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [files, setSelected]);
+  // A file added, removed or changed in the open library: read its rows again.
+  useLiveCatalogue("video", libraryId);
 
   const displayFiles = useMemo(
-    () => (files ? sortFiles(files, sortKey, sortDir) : null),
-    [files, sortKey, sortDir],
+    () =>
+      files
+        ? sortFiles(
+            files.filter((f) => evaluate(f)),
+            sortKey,
+            sortDir,
+          )
+        : null,
+    [files, evaluate, sortKey, sortDir],
   );
   const filteredFiles = useMemo(
     () => (displayFiles ? filterByFilename(displayFiles, search) : null),
@@ -152,19 +144,12 @@ export function Toolbox() {
   );
   const orderedIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
   useSelectionOrder(setOrder, orderedIds);
-
-  const selectAll = () => filteredFiles && selectAllIds(filteredFiles.map((f) => f.id));
+  useDropHiddenPicks(setSelected, orderedIds);
 
   const selectedFiles = useMemo(
     () => (filteredFiles ?? []).filter((f) => selected.has(f.id)),
     [filteredFiles, selected],
   );
-
-  useLiveFiles("video", libraryId, () => {
-    if (libraryId != null) {
-      void queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(libraryId) });
-    }
-  });
 
   const {
     jobId,
@@ -177,8 +162,8 @@ export function Toolbox() {
     resume: resumeJobPoll,
   } = useJobPoll({
     onTerminal: (job) => {
-      if (job.status === "completed" && job.library_id != null) {
-        void queryClient.invalidateQueries({ queryKey: qk.toolboxFiles(job.library_id) });
+      if (job.status === "completed") {
+        void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
       }
     },
   });
@@ -229,11 +214,75 @@ export function Toolbox() {
     }
   };
 
+  const sortHeader = (label: string, key: SortKey, className: string) => (
+    <ColHeader
+      label={label}
+      sortKey={key}
+      current={sortKey}
+      dir={sortDir}
+      onSort={handleSort}
+      className={className}
+    />
+  );
+  const listHeader = (
+    <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
+      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
+      {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
+      {sortHeader("Size", "size", "w-16 justify-end shrink-0")}
+    </FileListHeader>
+  );
+
+  const body = (
+    <ShellBody
+      shell={shell}
+      scroller={scroller}
+      icon={Film}
+      layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+      sort={{
+        options: SORT_OPTIONS,
+        key: sortKey,
+        onKey: setSortKey,
+        dir: sortDir,
+        onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
+      }}
+      search={search}
+      onSearch={setSearch}
+      registry={videoFields}
+      builder={builder}
+    >
+      {!filteredFiles ? (
+        <GridSkeleton />
+      ) : filteredFiles.length === 0 ? (
+        <EmptyState
+          icon={files && files.length > 0 ? SearchX : Film}
+          title="No files found"
+          description={
+            files && files.length > 0 ? "No files match your filters." : "No files in this folder."
+          }
+          size="sm"
+        />
+      ) : (
+        <VideoFileBrowser
+          items={filteredFiles}
+          viewMode={viewMode}
+          cardSize={gridSize}
+          scrollElement={scroller}
+          selected={selected}
+          onToggle={toggleFile}
+          onPlay={setPlayingFile}
+          marquee={marqueeProps}
+          listHeader={listHeader}
+        />
+      )}
+    </ShellBody>
+  );
+
   const isRunning = jobStatus === "running" || jobStatus === "pending";
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
+    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       {playingFile && (
         <VideoPlayerModal
           file={playingFile}
@@ -253,12 +302,9 @@ export function Toolbox() {
       </div>
 
       <div className="shrink-0 space-y-3">
-        <LibraryBar
-          libraries={libraries}
-          libraryId={libraryId}
-          onLibraryChange={setLibraryId}
-          right={<KeepOriginalsToggle checked={keepOriginal} onChange={setKeepOriginal} />}
-        />
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <KeepOriginalsToggle checked={keepOriginal} onChange={setKeepOriginal} />
+        </div>
         <div className="rounded-lg border bg-card p-4">
           <ToolboxFixChips
             active={activeFixes}
@@ -287,131 +333,21 @@ export function Toolbox() {
         />
       )}
 
-      {loadingFiles && (
-        <div className="flex items-center gap-3 text-muted-foreground/60 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading library files…
-        </div>
-      )}
-      {filesError && <QueryError error={filesError} onRetry={() => void refetchFiles()} />}
-
-      {filteredFiles && !loadingFiles && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <FileToolbar
-            count={filteredFiles.length}
-            noun="file"
-            onAll={selectAll}
-            onNone={selectNone}
-            search={search}
-            onSearchChange={setSearch}
-            view={{
-              mode: viewMode,
-              onModeChange: setViewMode,
-              gridSize,
-              onGridSizeChange: setGridSize,
-            }}
-          />
-
-          {filteredFiles.length === 0 ? (
-            <EmptyState
-              icon={search.trim() ? SearchX : Film}
-              title={search.trim() ? "No files match your search" : "No files in this library"}
-            />
-          ) : viewMode === "grid" ? (
-            <div className="flex-1 min-h-[200px]">
-              <PageGrid
-                {...marqueeProps}
-                items={filteredFiles}
-                getKey={(f) => f.id}
-                mode="grid"
-                itemHeight={180}
-                itemAspectRatio={4 / 3}
-                itemChromeHeight={48}
-                minColumnWidth={gridSize}
-                resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}-${gridSize}`}
-                renderItem={(f) => (
-                  <FileGridCard
-                    file={f}
-                    selected={selected.has(f.id)}
-                    onToggle={() => toggleFile(f.id)}
-                    onPlay={() => setPlayingFile(f)}
-                  />
-                )}
-              />
-            </div>
-          ) : (
-            <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-                <ColHeader
-                  label="Filename"
-                  sortKey="filename"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="flex-1"
-                />
-                <ColHeader
-                  label="Codec"
-                  sortKey="codec"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-14 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Duration"
-                  sortKey="duration"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-14 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Size"
-                  sortKey="size"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-16 justify-end shrink-0"
-                />
-              </FileListHeader>
-              <div className="flex-1 min-h-[200px]">
-                <PageGrid
-                  {...marqueeProps}
-                  items={filteredFiles}
-                  getKey={(f) => f.id}
-                  mode="list"
-                  itemHeight={50}
-                  resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}`}
-                  renderItem={(f) => (
-                    <FileListRow
-                      file={f}
-                      selected={selected.has(f.id)}
-                      onToggle={() => toggleFile(f.id)}
-                      onPlay={() => setPlayingFile(f)}
-                      thumbnail={
-                        <VideoThumbnail
-                          fileId={f.id}
-                          scannedAt={f.scanned_at}
-                          alt={f.filename}
-                          imgClassName="h-8 w-14 object-cover rounded"
-                          iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
-                          fallbackClassName="h-8 w-14 bg-muted rounded"
-                        />
-                      }
-                    />
-                  )}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {body}
 
       <SelectionBar
         count={selected.size}
         bytes={sumSizeOf(filteredFiles ?? [], selected)}
         onClear={selectNone}
       >
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={selected.size === orderedIds.length}
+          onClick={() => selectAllIds(orderedIds)}
+        >
+          Select all
+        </Button>
         <TapHint content={hasFix ? undefined : "Pick at least one fix"}>
           <Button
             size="sm"
@@ -428,8 +364,6 @@ export function Toolbox() {
           </Button>
         </TapHint>
       </SelectionBar>
-
-      {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="video" />}
     </div>
   );
 }

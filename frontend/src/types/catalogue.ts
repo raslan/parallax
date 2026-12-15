@@ -1,3 +1,5 @@
+import type { AudioTrack } from "@/types/file";
+
 export type CatalogueKind = "video" | "image" | "audio";
 
 export type Measurement = "byte_hash" | "phash" | "phash_frames" | "detections" | "fingerprint";
@@ -27,9 +29,24 @@ export interface CatalogueRow {
   bitrate?: number;
   /** Frames per second (video rows only). */
   fps?: number;
+  /** Video rows: the scan state (`done`, `unknown`, ...) and whether the probe has run. */
+  status?: string;
+  scanned?: boolean;
   has_thumbnail: boolean;
   /** Measurements this file has. */
   has: Measurement[];
   /** Measurements this kind supports that this file lacks. A kind's other measurements are in neither. */
   missing: Measurement[];
 }
+
+/** Per-file values too big for the slim row, asked for by name. A file without a value leaves it out. */
+export interface CatalogueHeavy {
+  id: number;
+  audio_tracks?: AudioTrack[];
+  phash?: string;
+  phash_frames?: string;
+  byte_hash?: string;
+  shared_audio?: string;
+}
+
+export type HeavyField = Exclude<keyof CatalogueHeavy, "id">;

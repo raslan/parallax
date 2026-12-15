@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   FileGridCard,
   FileListHeader,
@@ -9,7 +10,7 @@ import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { useStackedList } from "@/hooks/useStackedList";
 import { formatBitrate, formatDuration, formatSize, formatUnixDate } from "@/lib/format";
-import type { VideoItem } from "@/lib/videoRows";
+import type { VideoFile } from "@/types/file";
 
 // Real heights of the shared card footer and list row, as Organize's browser uses them.
 const CARD_CHROME = 48;
@@ -22,11 +23,20 @@ const CELL = "shrink-0 text-right tabular-nums text-xs text-muted-foreground fon
  * Secondary columns drop away on a narrow desktop window so the name stays readable. A stacked
  * row puts them all under the name, where there is room.
  */
-function VideoColumns({ file }: { file: VideoItem }) {
+function VideoColumns({ file }: { file: VideoFile }) {
   return (
     <>
       <span role="cell" className={`hidden md:block stacked:block w-16 ${CELL}`}>
         {file.codec_name ? file.codec_name.toUpperCase() : "—"}
+      </span>
+      <span role="cell" className={`hidden md:block stacked:block w-20 ${CELL}`}>
+        {file.file_width && file.file_height ? `${file.file_width}×${file.file_height}` : "—"}
+      </span>
+      <span
+        role="cell"
+        className={`hidden lg:block stacked:block w-14 ${CELL} stacked:after:content-['_fps']`}
+      >
+        {file.file_fps != null ? file.file_fps.toFixed(2) : "—"}
       </span>
       <span role="cell" className={`w-16 ${CELL}`}>
         {formatDuration(file.duration)}
@@ -67,6 +77,12 @@ function VideoListHeader() {
         <div role="columnheader" className="hidden md:block stacked:block w-16 shrink-0 text-right">
           Codec
         </div>
+        <div role="columnheader" className="hidden md:block stacked:block w-20 shrink-0 text-right">
+          Resolution
+        </div>
+        <div role="columnheader" className="hidden lg:block stacked:block w-14 shrink-0 text-right">
+          FPS
+        </div>
         <div role="columnheader" className="w-16 shrink-0 text-right">
           Duration
         </div>
@@ -101,14 +117,27 @@ export function VideoFileBrowser({
   onToggle,
   onPlay,
   marquee,
+  cardBadge,
+  listHeader,
+  cells,
+  trailing,
 }: {
-  items: VideoItem[];
+  /**
+   * A page's own extras. `cardBadge`: a corner badge on each card. `listHeader` alone swaps the
+   * list to the row's plain codec, duration and size cells with `trailing` after them (Compress's
+   * estimate); with `cells` too, the rows keep the name and path and show `cells` as their columns.
+   */
+  cardBadge?: (file: VideoFile) => ReactNode;
+  listHeader?: ReactNode;
+  cells?: (file: VideoFile) => ReactNode;
+  trailing?: (file: VideoFile) => ReactNode;
+  items: VideoFile[];
   viewMode: "grid" | "list";
   cardSize: number;
   scrollElement: HTMLElement | null;
   selected: ReadonlySet<number>;
   onToggle: (id: number) => void;
-  onPlay: (file: VideoItem) => void;
+  onPlay: (file: VideoFile) => void;
   /** Drag-to-select handlers (`marqueeProps` from `useSelection`). */
   marquee: {
     onMarqueeStart: (additive: boolean) => void;
@@ -116,6 +145,7 @@ export function VideoFileBrowser({
   };
 }) {
   const [stacked, listRef] = useStackedList(0);
+  const plain = listHeader !== undefined && cells === undefined;
 
   if (viewMode === "grid") {
     return (
@@ -135,6 +165,7 @@ export function VideoFileBrowser({
             selected={selected.has(f.id)}
             onToggle={() => onToggle(f.id)}
             onPlay={() => onPlay(f)}
+            badge={cardBadge?.(f)}
           />
         )}
       />
@@ -148,7 +179,7 @@ export function VideoFileBrowser({
       aria-label="Files"
       className="overflow-hidden rounded-lg border bg-px-elevated"
     >
-      <VideoListHeader />
+      {listHeader ?? <VideoListHeader />}
       <VirtualizedGrid
         items={items}
         getKey={(f) => f.id}
@@ -173,8 +204,9 @@ export function VideoFileBrowser({
                 fallbackClassName="h-8 w-14 bg-muted rounded"
               />
             }
-            name={<FileRowName filename={f.filename} path={f.path} />}
-            columns={<VideoColumns file={f} />}
+            name={plain ? undefined : <FileRowName filename={f.filename} path={f.path} />}
+            columns={plain ? undefined : cells ? cells(f) : <VideoColumns file={f} />}
+            trailing={trailing?.(f)}
             className="pl-3 pr-3 hover:bg-muted/20 stacked:h-20"
           />
         )}

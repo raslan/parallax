@@ -1,5 +1,7 @@
 import type { FieldDef } from "@/hooks/useQueryBuilder";
+import type { VideoFile } from "@/types/file";
 import {
+  createdAtSeconds,
   dateField,
   durationField,
   filenameField,
@@ -7,14 +9,8 @@ import {
   resolutionField,
   sizeField,
 } from "@/lib/fileFieldFactories";
-import { parseServerDate } from "@/lib/format";
-import type { VideoItem } from "@/lib/videoRows";
 
-/**
- * The filters Video Files offers: the fields a catalogue row carries for a video, which is every
- * field Cleanup filters videos on.
- */
-export const videoFields: FieldDef<VideoItem>[] = [
+export const videoFields: FieldDef<VideoFile>[] = [
   durationField((r) => r.duration),
   {
     key: "fps",
@@ -26,15 +22,13 @@ export const videoFields: FieldDef<VideoItem>[] = [
     defaultValue: 24,
     unitLabel: "fps",
     test: (row, operator, value) => {
-      if (row.fps == null) return false;
+      if (row.file_fps == null) return false;
       const v = value as number;
-      return operator === "gt" ? row.fps > v : row.fps < v;
+      return operator === "gt" ? row.file_fps > v : row.file_fps < v;
     },
   },
   dateField("date", "Content date", (r) => r.file_date),
-  dateField("added", "Added to library", (r) =>
-    r.added_at === null ? null : parseServerDate(r.added_at).getTime() / 1000,
-  ),
+  dateField("added", "Added to library", createdAtSeconds),
   dateField("file_modified", "Date modified", (r) => r.file_mtime),
   sizeField((r) => r.size, {
     defaultValue: 500,
@@ -46,12 +40,12 @@ export const videoFields: FieldDef<VideoItem>[] = [
     ],
   }),
   orientationField(
-    (r) => r.width,
-    (r) => r.height,
+    (r) => r.file_width,
+    (r) => r.file_height,
   ),
   resolutionField(
-    (r) => r.width,
-    (r) => r.height,
+    (r) => r.file_width,
+    (r) => r.file_height,
   ),
   filenameField((r) => r.filename),
 ];

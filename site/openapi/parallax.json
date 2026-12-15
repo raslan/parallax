@@ -789,50 +789,6 @@
         }
       }
     },
-    "/api/libraries/{library_id}/duplicate-files": {
-      "get": {
-        "tags": ["libraries"],
-        "summary": "Get Duplicate Files",
-        "operationId": "get_duplicate_files_api_libraries__library_id__duplicate_files_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FileRead"
-                  },
-                  "title": "Response Get Duplicate Files Api Libraries  Library Id  Duplicate Files Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/libraries/{library_id}/duplicates": {
       "delete": {
         "tags": ["libraries"],
@@ -877,48 +833,6 @@
       }
     },
     "/api/libraries/{library_id}/cleanup": {
-      "get": {
-        "tags": ["libraries"],
-        "summary": "Get Cleanup Files",
-        "operationId": "get_cleanup_files_api_libraries__library_id__cleanup_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FileRead"
-                  },
-                  "title": "Response Get Cleanup Files Api Libraries  Library Id  Cleanup Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "tags": ["libraries"],
         "summary": "Delete Cleanup Files",
@@ -7941,45 +7855,6 @@
             "content": {
               "application/json": {
                 "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/compress/library-files": {
-      "get": {
-        "tags": ["compress"],
-        "summary": "Library Files",
-        "description": "Return all files in a library, no pagination cap.",
-        "operationId": "library_files_api_compress_library_files_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
               }
             }
           }

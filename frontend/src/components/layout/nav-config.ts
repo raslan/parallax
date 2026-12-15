@@ -37,7 +37,6 @@ export const SECTIONS: Section[] = [
       { to: "/libraries", icon: Library, label: "Libraries" },
       { to: "/files", icon: Film, label: "Files" },
       { to: "/duplicates", icon: Copy, label: "Duplicates" },
-      { to: "/cleanup", icon: Scissors, label: "Cleanup" },
       { to: "/compress", icon: Minimize2, label: "Compress" },
       { to: "/toolbox", icon: Wrench, label: "Toolbox" },
       { to: "/splice", icon: Combine, label: "Splice" },

@@ -86,6 +86,24 @@ export function useSelection<T = number>() {
   return { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps };
 }
 
+/**
+ * A pick the page stops showing (a filter, search, folder or scope change, a library switch, a
+ * file leaving the library) stops being picked. Filtering comes before picking, so nothing hidden
+ * stays selected behind the user's back.
+ */
+export function useDropHiddenPicks<T>(
+  setSelected: (update: (prev: Set<T>) => Set<T>) => void,
+  visible: readonly T[],
+) {
+  useEffect(() => {
+    const keep = new Set(visible);
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => keep.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [setSelected, visible]);
+}
+
 export function useSelectionOrder<T>(setOrder: (ids: readonly T[]) => void, ids: readonly T[]) {
   useEffect(() => {
     setOrder(ids);

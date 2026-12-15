@@ -29,8 +29,8 @@ describe("DocsLink", () => {
 
 describe("PageTitle", () => {
   it("puts the link right beside the page's heading", () => {
-    at("/cleanup", <PageTitle>Cleanup</PageTitle>);
-    const heading = screen.getByRole("heading", { level: 1, name: "Cleanup" });
+    at("/duplicates", <PageTitle>Duplicates</PageTitle>);
+    const heading = screen.getByRole("heading", { level: 1, name: "Duplicates" });
     expect(heading.nextElementSibling?.textContent).toBe("Documentation");
   });
 });

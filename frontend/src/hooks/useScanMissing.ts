@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
-import type { Scope } from "@/lib/libraryScope";
+import { scopeOptions, type Scope } from "@/lib/libraryScope";
 
 /**
  * Runs the pHash measurement for the open folder of one library: the folder alone, the folder and
@@ -27,8 +27,7 @@ export function useScanMissing(
   const scan = useCallback(async () => {
     if (libraryId === null) return;
     try {
-      const opts = scope === "all" ? {} : { folder, recurse: scope === "recurse" };
-      poll.start((await api.triggerPhashScan(libraryId, opts)).job_id);
+      poll.start((await api.triggerPhashScan(libraryId, scopeOptions(scope, folder))).job_id);
     } catch (e) {
       toast.error(getErrorMessage(e));
     }

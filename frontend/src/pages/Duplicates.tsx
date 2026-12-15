@@ -3,7 +3,14 @@ import { Check, Copy, Loader2, ShieldCheck, Trash2, Play } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
 import { buildRowActions } from "@/lib/rowActions";
-import { QueryError } from "@/components/QueryError";
+import { ShellBody } from "@/components/browse/ShellBody";
+import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useShellVideoFiles } from "@/hooks/useShellFiles";
+import { scopeOptions } from "@/lib/libraryScope";
+import { videoFields } from "@/lib/videoFields";
+import type { HeavyField } from "@/types/catalogue";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api/client";
@@ -27,7 +34,6 @@ import type { VideoFile } from "@/types/file";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { DuplicateCriteriaPanel } from "@/components/duplicates/DuplicateCriteriaPanel";
-import { LibraryBar } from "@/components/LibraryBar";
 import {
   formatSize,
   formatDuration,
@@ -38,7 +44,6 @@ import {
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
-import { PageGrid } from "@/components/PageGrid";
 import { WorkingState } from "@/components/WorkingState";
 import { useClusterDuplicates } from "@/hooks/useClusterDuplicates";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -204,22 +209,31 @@ function DuplicatesWorkingState({
   );
 }
 
+// The values clustering reads; the slim catalogue row carries only whether a file has them.
+const DUPLICATE_HEAVY: HeavyField[] = ["phash", "phash_frames", "byte_hash", "shared_audio"];
+
 export function Duplicates() {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
-  const { data: libraries = [], isSuccess: librariesLoaded } = useQuery({
-    queryKey: qk.libraries(),
-    queryFn: () => api.getLibraries(),
-  });
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [scroller, pageRef] = useScrollParent();
+  const builder = useQueryBuilder(videoFields);
+  const { evaluate } = builder;
+  const {
+    shell,
+    browse,
+    libraryId: selectedId,
+    files: scoped,
+    heavyQ,
+  } = useShellVideoFiles("duplicates", DUPLICATE_HEAVY);
   const [deleting, setDeleting] = useState(false);
+  const [search, setSearch] = useState("");
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
   const [criteria, setCriteria] = useState<DuplicateCriteria>(loadCriteria);
   const [resultsStale, setResultsStale] = useState(false);
   // Criteria the last successful extraction was scoped with — if the current
   // criteria could now include a pair that wasn't a candidate then, results
   // may be incomplete until Extract runs again. Plain state rather than a
-  // ref: both writers (extract-completion callback, library-switch handler)
+  // ref: both writers (extract-completion callback, scope-change reset)
   // already trigger a re-render via other state changes, and reading a ref
   // during render (even indirectly, inside a useMemo) trips the React
   // Compiler's ref-safety analysis once the derived expression gets big
@@ -239,12 +253,6 @@ export function Duplicates() {
     localStorage.setItem(CRITERIA_KEY, JSON.stringify(criteria));
   }, [criteria]);
 
-  useEffect(() => {
-    if (selectedId != null || !librariesLoaded) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (libraries.length > 0) setSelectedId(libraries[0]!.id);
-  }, [libraries, librariesLoaded, selectedId]);
-
   const { data: allJobs } = useQuery({
     queryKey: qk.jobs(),
     queryFn: () => api.getJobs(100),
@@ -261,7 +269,7 @@ export function Duplicates() {
     onTerminal: (job) => {
       quietUntil.current = Date.now() + LIVE_QUIET_MS;
       if (job.status === "completed" && selectedId != null) {
-        void queryClient.invalidateQueries({ queryKey: qk.duplicateFiles(selectedId) });
+        void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
         setResultsStale(false);
         setLastExtractedCriteria(sentCriteria.current ?? criteria);
       }
@@ -278,16 +286,19 @@ export function Duplicates() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, allJobs]);
 
-  const {
-    data: files = EMPTY_FILES,
-    isLoading: filesLoading,
-    error: filesError,
-    refetch: refetchFiles,
-  } = useQuery({
-    queryKey: qk.duplicateFiles(selectedId ?? -1),
-    queryFn: () => api.getDuplicateFiles(selectedId as number),
-    enabled: selectedId != null,
-  });
+  // Files that scanned (or were never scanned), in the open folder and scope, past the filters and
+  // the name box. A file still queued, transcoding or failed has no signals to compare.
+  const files = useMemo(
+    () =>
+      (scoped ?? EMPTY_FILES).filter(
+        (f) =>
+          (f.status === "done" || f.status === "unknown") &&
+          evaluate(f) &&
+          f.filename.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+    [scoped, evaluate, search],
+  );
+  const filesLoading = !scoped || heavyQ.isLoading;
 
   useLiveFiles("video", selectedId, () => {
     if (ignoreLiveStream(extracting, quietUntil.current, Date.now())) return;
@@ -314,11 +325,25 @@ export function Duplicates() {
     reset: resetDelete,
   } = useSeededSelection(seed, visible);
 
+  // Another library, folder or scope is another set of files: its picks and its extraction baseline
+  // do not carry over.
+  const scopeKey = `${browse.library}|${browse.folder}|${browse.scope}`;
+  const [seenScope, setSeenScope] = useState(scopeKey);
+  if (seenScope !== scopeKey) {
+    setSeenScope(scopeKey);
+    resetDelete();
+    setLastExtractedCriteria(null);
+  }
+
   const handleExtract = async () => {
     if (!selectedId) return;
     sentCriteria.current = criteria;
     try {
-      const { job_id } = await api.findDuplicates(selectedId, criteria);
+      const { job_id } = await api.findDuplicates(
+        selectedId,
+        criteria,
+        scopeOptions(browse.scope, browse.folder),
+      );
       start(job_id);
     } catch (e) {
       toast.error(getErrorMessage(e));
@@ -339,12 +364,14 @@ export function Duplicates() {
     setDeleting(true);
     try {
       await api.deleteDuplicates(selectedId, [...deleteIds]);
-      queryClient.setQueryData<VideoFile[]>(qk.duplicateFiles(selectedId), (prev) =>
-        prev ? prev.filter((f) => !deleteIds.has(f.id)) : prev,
+      queryClient.setQueriesData<{ id: number }[]>({ queryKey: ["catalogue"] }, (rows) =>
+        rows?.filter((r) => !deleteIds.has(r.id)),
       );
       clearDelete();
     } finally {
       setDeleting(false);
+      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
+      void queryClient.invalidateQueries({ queryKey: qk.libraries() });
     }
   };
 
@@ -372,15 +399,154 @@ export function Duplicates() {
     0,
   );
 
+  // The criteria are one state shown twice: on the page, and in the sheet with the filters.
+  const onCriteria = (patch: Partial<DuplicateCriteria>) =>
+    setCriteria((prev) => ({ ...prev, ...patch }));
+
+  const body = (
+    <ShellBody
+      shell={shell}
+      scroller={scroller}
+      icon={Copy}
+      search={search}
+      onSearch={setSearch}
+      registry={videoFields}
+      builder={builder}
+      sheetChildren={
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">Duplicate criteria</p>
+          <DuplicateCriteriaPanel criteria={criteria} onChange={onCriteria} />
+        </div>
+      }
+      error={heavyQ.error ? { error: heavyQ.error, retry: () => void heavyQ.refetch() } : null}
+    >
+      <div className="space-y-4">
+        {jobError && (
+          <div className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm text-destructive">
+            {jobError}
+          </div>
+        )}
+
+        {showStaleBanner && groups.length > 0 && (
+          <div className="flex items-center justify-between gap-x-3 gap-y-2 max-sm:flex-wrap rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
+            <span className="text-amber-400">
+              {resultsStale || criteriaOutgrewExtraction
+                ? `Results may be incomplete — ${resultsStale ? "files changed" : "criteria now reach further than the last extract"}.`
+                : "Shared audio was measured with different Sounds alike / Shared for at least settings than the ones set now."}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleExtract}
+              disabled={extracting}
+              className="ml-auto shrink-0 pointer-coarse:h-11"
+            >
+              Extract
+            </Button>
+          </div>
+        )}
+
+        {groups.length > 0 && (
+          // On a phone the counts take the card's width and the button sits under them, at its own
+          // size on the right.
+          <div className="flex items-center justify-between gap-3 max-sm:flex-wrap rounded-lg border border-border bg-card px-4 py-3">
+            <p className="text-sm max-sm:w-full">
+              <span className="font-semibold tabular-nums font-mono">{groups.length}</span>{" "}
+              duplicate group{groups.length !== 1 ? "s" : ""} found
+              {clustering && (
+                <span className="text-muted-foreground ml-2 inline-flex items-center gap-1">
+                  <Loader2 className="h-3 w-3 animate-spin" /> recomputing…
+                </span>
+              )}
+              {deleteIds.size > 0 && (
+                <span className="text-muted-foreground ml-2">
+                  ·{" "}
+                  <span className="font-mono font-semibold text-foreground">{deleteIds.size}</span>{" "}
+                  selected for deletion
+                  {recoverable > 0 && <span> · {formatSize(recoverable)} recoverable</span>}
+                </span>
+              )}
+            </p>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={handleDelete}
+              disabled={deleting || deleteIds.size === 0}
+              className="ml-auto shrink-0 pointer-coarse:h-11"
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                  Deleting…
+                </>
+              ) : (
+                <>
+                  <Trash2 className="h-3.5 w-3.5 mr-2" />
+                  Delete {deleteIds.size > 0 ? deleteIds.size : ""} Selected
+                </>
+              )}
+            </Button>
+          </div>
+        )}
+
+        {filesLoading && <ListSkeleton rows={6} />}
+
+        {!filesLoading && files.length > 0 && groups.length === 0 && (extracting || clustering) && (
+          <DuplicatesWorkingState extracting={extracting} progress={progress} />
+        )}
+
+        {!filesLoading && files.length > 0 && groups.length === 0 && !extracting && !clustering && (
+          <EmptyState
+            icon={Copy}
+            title="No duplicates found"
+            description="No files match every enabled criterion. Adjust criteria above, or Extract if a signal is missing."
+          />
+        )}
+
+        {!filesLoading && files.length === 0 && (
+          <EmptyState
+            icon={Copy}
+            title="No files to compare"
+            description="Nothing in this folder and scope, or the filters hide it all."
+            size="sm"
+          />
+        )}
+
+        {groups.length > 0 && (
+          <VirtualizedGrid
+            mode="list"
+            dynamicHeight
+            items={groups}
+            getKey={(group) => group.keep_id}
+            itemHeight={220}
+            scrollElement={scroller}
+            // A list adds no gap between its rows, so each card brings its own.
+            renderItem={(group) => (
+              <div className="pb-4">
+                <GroupCard
+                  group={group}
+                  deleteIds={deleteIds}
+                  onToggle={toggleDelete}
+                  onPlay={setPlayingFile}
+                />
+              </div>
+            )}
+          />
+        )}
+      </div>
+    </ShellBody>
+  );
+
   return (
-    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
+    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       {/* On a phone the button takes its own line, so the text keeps the width. */}
-      <div className="flex items-start justify-between gap-4 shrink-0 max-sm:flex-wrap">
+      <div className="flex items-start justify-between gap-4 max-sm:flex-wrap">
         <div>
           <PageTitle>Duplicates</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
             Toggle criteria below — matching recomputes instantly. Extract fills in the
-            visual/audio/byte-hash signals those criteria need.
+            visual/audio/byte-hash signals those criteria need, for the folder and scope you have
+            open.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:*:flex-1 pointer-coarse:*:h-11">
@@ -400,132 +566,11 @@ export function Duplicates() {
         </div>
       </div>
 
-      {libraries.length > 0 && (
-        <LibraryBar
-          libraries={libraries}
-          libraryId={selectedId}
-          onLibraryChange={(id) => {
-            setSelectedId(id);
-            resetDelete();
-            setLastExtractedCriteria(null);
-          }}
-        />
-      )}
-
-      <div className="shrink-0 rounded-lg border bg-card p-4">
-        <DuplicateCriteriaPanel
-          criteria={criteria}
-          onChange={(patch) => setCriteria((prev) => ({ ...prev, ...patch }))}
-        />
+      <div className="rounded-lg border bg-card p-4">
+        <DuplicateCriteriaPanel criteria={criteria} onChange={onCriteria} />
       </div>
 
-      {jobError && (
-        <div className="shrink-0 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm text-destructive">
-          {jobError}
-        </div>
-      )}
-
-      {showStaleBanner && groups.length > 0 && (
-        <div className="shrink-0 flex items-center justify-between gap-x-3 gap-y-2 max-sm:flex-wrap rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
-          <span className="text-amber-400">
-            {resultsStale || criteriaOutgrewExtraction
-              ? `Results may be incomplete — ${resultsStale ? "files changed" : "criteria now reach further than the last extract"}.`
-              : "Shared audio was measured with different Sounds alike / Shared for at least settings than the ones set now."}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleExtract}
-            disabled={extracting}
-            className="ml-auto shrink-0 pointer-coarse:h-11"
-          >
-            Extract
-          </Button>
-        </div>
-      )}
-
-      {groups.length > 0 && (
-        // On a phone the counts take the card's width and the button sits under them, at its own
-        // size on the right.
-        <div className="shrink-0 flex items-center justify-between gap-3 max-sm:flex-wrap rounded-lg border border-border bg-card px-4 py-3">
-          <p className="text-sm max-sm:w-full">
-            <span className="font-semibold tabular-nums font-mono">{groups.length}</span> duplicate
-            group{groups.length !== 1 ? "s" : ""} found
-            {clustering && (
-              <span className="text-muted-foreground ml-2 inline-flex items-center gap-1">
-                <Loader2 className="h-3 w-3 animate-spin" /> recomputing…
-              </span>
-            )}
-            {deleteIds.size > 0 && (
-              <span className="text-muted-foreground ml-2">
-                · <span className="font-mono font-semibold text-foreground">{deleteIds.size}</span>{" "}
-                selected for deletion
-                {recoverable > 0 && <span> · {formatSize(recoverable)} recoverable</span>}
-              </span>
-            )}
-          </p>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={handleDelete}
-            disabled={deleting || deleteIds.size === 0}
-            className="ml-auto shrink-0 pointer-coarse:h-11"
-          >
-            {deleting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                Deleting…
-              </>
-            ) : (
-              <>
-                <Trash2 className="h-3.5 w-3.5 mr-2" />
-                Delete {deleteIds.size > 0 ? deleteIds.size : ""} Selected
-              </>
-            )}
-          </Button>
-        </div>
-      )}
-
-      <div className="flex-1 min-h-0 flex flex-col">
-        {filesLoading && <ListSkeleton rows={6} />}
-        {filesError && <QueryError error={filesError} onRetry={() => void refetchFiles()} />}
-
-        {!filesLoading && files.length > 0 && groups.length === 0 && (extracting || clustering) && (
-          <DuplicatesWorkingState extracting={extracting} progress={progress} />
-        )}
-
-        {!filesLoading && files.length > 0 && groups.length === 0 && !extracting && !clustering && (
-          <EmptyState
-            icon={Copy}
-            title="No duplicates found"
-            description="No files match every enabled criterion. Adjust criteria above, or Extract if a signal is missing."
-          />
-        )}
-
-        {groups.length > 0 && (
-          <div className="flex-1 min-h-0">
-            <PageGrid
-              mode="list"
-              dynamicHeight
-              items={groups}
-              getKey={(group) => group.keep_id}
-              itemHeight={220}
-              resetKey={`${selectedId}-${groups.length}`}
-              // A list adds no gap between its rows, so each card brings its own.
-              renderItem={(group) => (
-                <div className="pb-4">
-                  <GroupCard
-                    group={group}
-                    deleteIds={deleteIds}
-                    onToggle={toggleDelete}
-                    onPlay={setPlayingFile}
-                  />
-                </div>
-              )}
-            />
-          </div>
-        )}
-      </div>
+      {body}
 
       {playingFile && (
         <VideoPlayerModal

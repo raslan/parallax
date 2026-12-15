@@ -23,9 +23,6 @@ function renderPanel(
   const noop = vi.fn();
   render(
     <CompressEstimatePanel
-      libraries={[]}
-      libraryId={null}
-      onLibraryChange={noop}
       codecs={[]}
       codec="hevc"
       onCodecChange={noop}
@@ -45,13 +42,13 @@ function renderPanel(
       onAudioChange={noop}
       files={null}
       selectedCount={0}
-      libraryTotalSize={0}
-      libraryEstSize={0}
-      librarySavingsPct={0}
+      viewTotalSize={0}
+      viewEstSize={0}
+      viewSavingsPct={0}
       totalSourceSize={0}
       totalEstSize={0}
       totalSavingsPct={0}
-      libraryRoughFiles={0}
+      viewRoughFiles={0}
       totalRoughFiles={0}
       {...over}
     />,
@@ -77,9 +74,9 @@ describe("CompressEstimatePanel savings card", () => {
   it("says the output is about the same, without a warning, inside the band", () => {
     renderPanel(true, {
       files: ONE_FILE,
-      libraryTotalSize: 1000,
-      libraryEstSize: 1100,
-      librarySavingsPct: -10,
+      viewTotalSize: 1000,
+      viewEstSize: 1100,
+      viewSavingsPct: -10,
     });
     expect(screen.getByText(/About the same size/)).toBeTruthy();
     expect(screen.queryByText(/would grow/)).toBeNull();
@@ -88,9 +85,9 @@ describe("CompressEstimatePanel savings card", () => {
   it("warns when the files would grow outside the band", () => {
     renderPanel(true, {
       files: ONE_FILE,
-      libraryTotalSize: 1000,
-      libraryEstSize: 1500,
-      librarySavingsPct: -50,
+      viewTotalSize: 1000,
+      viewEstSize: 1500,
+      viewSavingsPct: -50,
     });
     expect(screen.getByText(/Files would grow 50%/)).toBeTruthy();
   });
@@ -98,10 +95,10 @@ describe("CompressEstimatePanel savings card", () => {
   it("says when some of the figures are rough guesses", () => {
     renderPanel(true, {
       files: ONE_FILE,
-      libraryTotalSize: 1000,
-      libraryEstSize: 400,
-      librarySavingsPct: 60,
-      libraryRoughFiles: 1,
+      viewTotalSize: 1000,
+      viewEstSize: 400,
+      viewSavingsPct: 60,
+      viewRoughFiles: 1,
     });
     expect(screen.getByText(/60% reduction/)).toBeTruthy();
     expect(screen.getByText(/includes rough guesses/)).toBeTruthy();

@@ -383,18 +383,6 @@ def test_removal_404s_for_an_unknown_library(lib_env, removal):
     assert removal(999, [1]).status_code == 404
 
 
-def test_cleanup_lists_only_files_still_on_disk_and_needs_an_indexed_library(lib_env):
-    root, lib_id, (a, gone) = _library_with_files(lib_env, "a.mp4", "gone.mp4")
-    os.remove(root / "gone.mp4")
-
-    ids = [f["id"] for f in lib_env.client.get(f"{API}/{lib_id}/cleanup").json()]
-    assert ids == [a]
-
-    empty = _library(lib_env, lib_env.root / "empty", name="Empty")
-    assert lib_env.client.get(f"{API}/{empty}/cleanup").status_code == 422
-    assert lib_env.client.get(f"{API}/999/cleanup").status_code == 404
-
-
 def _browse(env, lib_id, **params):
     return env.client.get(f"{API}/{lib_id}/browse", params=params).json()
 

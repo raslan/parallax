@@ -21,7 +21,6 @@ const Jobs = page(() => import("@/pages/Jobs"), "Jobs");
 const Settings = page(() => import("@/pages/Settings"), "Settings");
 const Originals = page(() => import("@/pages/Originals"), "Originals");
 const Duplicates = page(() => import("@/pages/Duplicates"), "Duplicates");
-const Cleanup = page(() => import("@/pages/Cleanup"), "Cleanup");
 const Identify = page(() => import("@/pages/Identify"), "Identify");
 const Subtitles = page(() => import("@/pages/Subtitles"), "Subtitles");
 const Downloads = page(() => import("@/pages/Downloads"), "Downloads");
@@ -79,7 +78,6 @@ export default function App() {
                   <Route path="/files" element={<Files />} />
                   <Route path="/originals" element={<Originals />} />
                   <Route path="/duplicates" element={<Duplicates />} />
-                  <Route path="/cleanup" element={<Cleanup />} />
                   <Route path="/identify" element={<Identify />} />
                   <Route path="/subtitles" element={<Subtitles />} />
                   <Route path="/downloads" element={<Downloads />} />

@@ -25,6 +25,8 @@ export const qk = {
   libraryFolders: () => ["library-folders"] as const,
   libraryFolderPreview: (path: string) => ["library-folders", "preview", path] as const,
   catalogue: (folderId: number, kind: CatalogueKind) => ["catalogue", folderId, kind] as const,
+  catalogueHeavy: (folderId: number, kind: CatalogueKind, fields: string[], scope = "") =>
+    ["catalogue", "heavy", folderId, kind, fields.join(","), scope] as const,
 
   libraries: () => ["libraries"] as const,
   libraryStats: () => ["libraries", "stats"] as const,
@@ -82,10 +84,6 @@ export const qk = {
   job: (id: number) => ["jobs", id] as const,
   jobLogs: (id: number) => ["jobs", id, "logs"] as const,
 
-  duplicateFiles: (libraryId: number) => ["duplicate-files", libraryId] as const,
-
-  cleanupFiles: (libraryId: number) => ["cleanup", libraryId] as const,
-
   originals: (libraryId?: number) =>
     libraryId === undefined ? (["originals"] as const) : (["originals", libraryId] as const),
 
@@ -133,11 +131,6 @@ export const qk = {
   compressResolutions: () => ["compress", "resolutions"] as const,
   compressAudioOptions: () => ["compress", "audio-options"] as const,
   compressEncoderFamilies: () => ["compress", "encoder-families"] as const,
-  compressFiles: (libraryId: number) => ["compress", "files", libraryId] as const,
-
-  toolboxFiles: (libraryId: number) => ["toolbox", "files", libraryId] as const,
-
-  spliceFiles: (libraryId: number) => ["splice", "files", libraryId] as const,
   splicePreflight: (ids: number[], referenceId: number | null, name: string, codec: string) =>
     ["splice", "preflight", ids.join(","), referenceId, name, codec] as const,
 

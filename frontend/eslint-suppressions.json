@@ -191,7 +191,7 @@
   },
   "src/components/splice/MergeTab.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
+      "count": 1
     },
     "complexity": {
       "count": 1
@@ -390,25 +390,11 @@
       "count": 1
     }
   },
-  "src/pages/Cleanup.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/pages/Compress.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "complexity": {
       "count": 1
     },
-    "max-lines": {
+    "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
@@ -433,7 +419,7 @@
   },
   "src/pages/Duplicates.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
+      "count": 1
     },
     "complexity": {
       "count": 1
@@ -546,9 +532,6 @@
   },
   "src/pages/Toolbox.tsx": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "complexity": {
       "count": 1
     },
     "max-lines-per-function": {

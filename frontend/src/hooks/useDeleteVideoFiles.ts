@@ -5,14 +5,14 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { api, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { describeSelection, sumSizeOf } from "@/lib/format";
-import type { VideoItem } from "@/lib/videoRows";
+import type { VideoFile } from "@/types/file";
 
 /**
  * Moves the picked video files to their library's `_originals/` after one confirmation. The
  * server takes one library at a time, so a pick that spans libraries goes in one call each.
  */
 export function useDeleteVideoFiles(
-  items: VideoItem[],
+  items: VideoFile[],
   picked: ReadonlySet<number>,
   onDone: () => void,
 ) {
@@ -36,7 +36,14 @@ export function useDeleteVideoFiles(
     }
     setDeleting(true);
     try {
-      for (const [libraryId, ids] of byLibrary) await api.deleteCleanupFiles(libraryId, ids);
+      for (const [libraryId, ids] of byLibrary) {
+        await api.deleteCleanupFiles(libraryId, ids);
+        // The rows leave the screen now; the refetch below only confirms it.
+        const gone = new Set(ids);
+        queryClient.setQueriesData<{ id: number }[]>({ queryKey: ["catalogue"] }, (rows) =>
+          rows?.filter((r) => !gone.has(r.id)),
+        );
+      }
       onDone();
     } catch (e) {
       toast.error(getErrorMessage(e, "Delete failed"));

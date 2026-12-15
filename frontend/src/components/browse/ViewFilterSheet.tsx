@@ -47,30 +47,28 @@ function Section({
  * on desktop the page shows that box beside the button). The badge counts filters only. `children` is for a page's own settings, shown between the two parts.
  */
 export function ViewFilterSheet<T, S extends string>({
-  viewMode,
-  onViewMode,
-  cardSize,
-  onCardSize,
-  sortOptions,
-  sortKey,
-  onSortKey,
-  sortDir,
-  onSortDir,
+  layout,
+  sort,
   search,
   onSearch,
   registry,
   builder,
   children,
 }: {
-  viewMode: ViewMode;
-  onViewMode: (v: ViewMode) => void;
-  cardSize: number;
-  onCardSize: (v: number) => void;
-  sortOptions: { value: S; label: string }[];
-  sortKey: S;
-  onSortKey: (key: S) => void;
-  sortDir: "asc" | "desc";
-  onSortDir: () => void;
+  /** The View part's layout and sort. A page with neither (Duplicates) leaves the part out. */
+  layout?: {
+    mode: ViewMode;
+    onMode: (v: ViewMode) => void;
+    size: number;
+    onSize: (v: number) => void;
+  };
+  sort?: {
+    options: { value: S; label: string }[];
+    key: S;
+    onKey: (key: S) => void;
+    dir: "asc" | "desc";
+    onDir: () => void;
+  };
   search: string;
   onSearch: (v: string) => void;
   registry: FieldDef<T>[];
@@ -116,30 +114,36 @@ export function ViewFilterSheet<T, S extends string>({
           </SheetDescription>
         </SheetHeader>
 
-        <Section title="Layout">
-          <div className="flex items-center justify-between gap-3">
-            <ViewToggle value={viewMode} onChange={onViewMode} />
-            {viewMode === "grid" && <GridSizeControl value={cardSize} onChange={onCardSize} />}
-          </div>
-        </Section>
+        {layout && (
+          <Section title="Layout">
+            <div className="flex items-center justify-between gap-3">
+              <ViewToggle value={layout.mode} onChange={layout.onMode} />
+              {layout.mode === "grid" && (
+                <GridSizeControl value={layout.size} onChange={layout.onSize} />
+              )}
+            </div>
+          </Section>
+        )}
 
-        <Section title="Sort">
-          <div className="flex gap-2">
-            <Select value={sortKey} onValueChange={(v) => onSortKey(v as S)}>
-              <SelectTrigger aria-label="Sort" className="h-8 min-w-0 flex-1 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {sortOptions.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <SortDirButton dir={sortDir} onToggle={onSortDir} />
-          </div>
-        </Section>
+        {sort && (
+          <Section title="Sort">
+            <div className="flex gap-2">
+              <Select value={sort.key} onValueChange={(v) => sort.onKey(v as S)}>
+                <SelectTrigger aria-label="Sort" className="h-8 min-w-0 flex-1 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {sort.options.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <SortDirButton dir={sort.dir} onToggle={sort.onDir} />
+            </div>
+          </Section>
+        )}
 
         {children}
 

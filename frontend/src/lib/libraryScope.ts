@@ -17,6 +17,11 @@ const COUNT_KEY: Record<CatalogueKind, "videos" | "images" | "audio"> = {
   audio: "audio",
 };
 
+/** The job options for a browse scope: none for All, else the open folder and whether to go below it. */
+export function scopeOptions(scope: Scope, folder: string): { folder?: string; recurse?: boolean } {
+  return scope === "all" ? {} : { folder, recurse: scope === "recurse" };
+}
+
 /** A folder path as the rows write it: NFC, no leading, trailing or doubled slashes. */
 export function cleanFolder(folder: string): string {
   return folder.normalize("NFC").split("/").filter(Boolean).join("/");

@@ -39,15 +39,14 @@ function Page() {
   const builder = useQueryBuilder(videoFields);
   return (
     <ViewFilterSheet
-      viewMode={viewMode}
-      onViewMode={setViewMode}
-      cardSize={size}
-      onCardSize={setSize}
-      sortOptions={VIDEO_SORT_OPTIONS}
-      sortKey={sortKey}
-      onSortKey={setSortKey}
-      sortDir={dir}
-      onSortDir={() => setDir((d) => (d === "asc" ? "desc" : "asc"))}
+      layout={{ mode: viewMode, onMode: setViewMode, size, onSize: setSize }}
+      sort={{
+        options: VIDEO_SORT_OPTIONS,
+        key: sortKey,
+        onKey: setSortKey,
+        dir,
+        onDir: () => setDir((d) => (d === "asc" ? "desc" : "asc")),
+      }}
       search={search}
       onSearch={setSearch}
       registry={videoFields}

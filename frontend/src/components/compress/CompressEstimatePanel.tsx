@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
-import type { Library } from "@/types/library";
 import type { VideoFile } from "@/types/file";
 import type { CompressAudioOptions, CompressCodec, ResolutionPreset } from "@/types/compress";
 import type { AudioPick } from "@/lib/compressAudio";
-import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
+import { KeepOriginalsToggle } from "@/components/LibraryBar";
 import { RadioToggle } from "@/components/RadioToggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Slider } from "@/components/ui/slider";
@@ -76,9 +75,6 @@ const AUDIO_QUALITY_LABELS: Record<string, string> = {
 };
 
 export function CompressEstimatePanel({
-  libraries,
-  libraryId,
-  onLibraryChange,
   codecs,
   codec,
   onCodecChange,
@@ -98,18 +94,15 @@ export function CompressEstimatePanel({
   onAudioChange,
   files,
   selectedCount,
-  libraryTotalSize,
-  libraryEstSize,
-  librarySavingsPct,
+  viewTotalSize,
+  viewEstSize,
+  viewSavingsPct,
   totalSourceSize,
   totalEstSize,
   totalSavingsPct,
-  libraryRoughFiles,
+  viewRoughFiles,
   totalRoughFiles,
 }: {
-  libraries: Library[];
-  libraryId: number | null;
-  onLibraryChange: (id: number) => void;
   codecs: CompressCodec[];
   codec: string;
   onCodecChange: (id: string) => void;
@@ -130,13 +123,13 @@ export function CompressEstimatePanel({
   onAudioChange: (a: AudioPick) => void;
   files: VideoFile[] | null;
   selectedCount: number;
-  libraryTotalSize: number;
-  libraryEstSize: number;
-  librarySavingsPct: number;
+  viewTotalSize: number;
+  viewEstSize: number;
+  viewSavingsPct: number;
   totalSourceSize: number;
   totalEstSize: number;
   totalSavingsPct: number;
-  libraryRoughFiles: number;
+  viewRoughFiles: number;
   totalRoughFiles: number;
 }) {
   const [open, setOpen] = useState(false);
@@ -153,8 +146,8 @@ export function CompressEstimatePanel({
   }[] = files
     ? [
         {
-          label: "Library",
-          value: formatSize(libraryTotalSize),
+          label: "In view",
+          value: formatSize(viewTotalSize),
           sub: `${files.length} file${files.length !== 1 ? "s" : ""}`,
         },
         {
@@ -164,18 +157,18 @@ export function CompressEstimatePanel({
         },
         {
           label: "Estimated output",
-          value: selectedCount > 0 ? formatSize(totalEstSize) : formatSize(libraryEstSize),
+          value: selectedCount > 0 ? formatSize(totalEstSize) : formatSize(viewEstSize),
           sub: selectedCount > 0 ? "for selection" : "if all selected",
         },
         (() => {
           const useSelection = selectedCount > 0;
-          const src = useSelection ? totalSourceSize : libraryTotalSize;
-          const est = useSelection ? totalEstSize : libraryEstSize;
+          const src = useSelection ? totalSourceSize : viewTotalSize;
+          const est = useSelection ? totalEstSize : viewEstSize;
           const diff = src - est;
-          const pct = useSelection ? totalSavingsPct : librarySavingsPct;
+          const pct = useSelection ? totalSavingsPct : viewSavingsPct;
           // The same wording as each row: a small change reads "About the same", not a warning.
           const tone = estimateLabel(est, src).tone;
-          const rough = (useSelection ? totalRoughFiles : libraryRoughFiles) > 0;
+          const rough = (useSelection ? totalRoughFiles : viewRoughFiles) > 0;
           const base =
             tone === "grow"
               ? `Files would grow ${Math.abs(pct)}% — try a higher CRF`
@@ -196,18 +189,13 @@ export function CompressEstimatePanel({
   return (
     <TooltipProvider delayDuration={150}>
       <div className="shrink-0 space-y-3">
-        <LibraryBar
-          libraries={libraries}
-          libraryId={libraryId}
-          onLibraryChange={onLibraryChange}
-          right={
-            <KeepOriginalsToggle
-              checked={keepOriginal}
-              onChange={onKeepOriginalChange}
-              hint="Move source to _originals/ before replacing — restore or free space later"
-            />
-          }
-        />
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <KeepOriginalsToggle
+            checked={keepOriginal}
+            onChange={onKeepOriginalChange}
+            hint="Move source to _originals/ before replacing — restore or free space later"
+          />
+        </div>
 
         {/* Trigger — current output at a glance; opens the non-modal settings drawer
             (page stays interactive, so the estimate keeps updating as files are selected) */}
@@ -235,7 +223,7 @@ export function CompressEstimatePanel({
             <SheetHeader>
               <SheetTitle>Encoding settings</SheetTitle>
               <SheetDescription>
-                Codec, speed, and quality — with a live size estimate for this library.
+                Codec, speed, and quality — with a live size estimate for the files in view.
               </SheetDescription>
             </SheetHeader>
 
