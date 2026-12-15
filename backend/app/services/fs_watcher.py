@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.services.audio_scanner import AUDIO_EXTENSIONS
-from app.services.common import EXCLUDED_DIRS, apply_lock, scan_active
+from app.services.common import EXCLUDED_DIRS, apply_lock, in_ignored_dir, scan_active
 from app.services.image_scanner import SUPPORTED_EXTENSIONS as _IMAGE_EXTS
 from app.services.scanner import VIDEO_EXTENSIONS as _VIDEO_EXTS
 
@@ -224,7 +224,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
         # actually keeps the DB in step with the disk.
         pruned = 0
         for f in db.query(File).filter(File.library_id == library_id).all():
-            if os.path.exists(f.path):
+            if os.path.exists(f.path) and not in_ignored_dir(library.path, f.path):
                 continue
             try:
                 os.remove(thumbnail_path(f.id))
@@ -380,7 +380,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
         # move, or delete-and-recreate, so stat every row in the library.
         pruned = 0
         for f in db.query(ImageFile).filter(ImageFile.library_id == library_id).all():
-            if os.path.exists(f.path):
+            if os.path.exists(f.path) and not in_ignored_dir(library.path, f.path):
                 continue
             db.query(ImageDetection).filter(ImageDetection.image_id == f.id).delete()
             try:
@@ -564,7 +564,7 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
         # actually keeps the DB in step with the disk.
         pruned = 0
         for f in db.query(AudioFile).filter(AudioFile.library_id == library_id).all():
-            if os.path.exists(f.path):
+            if os.path.exists(f.path) and not in_ignored_dir(library.path, f.path):
                 continue
             db.delete(f)
             pruned += 1
@@ -649,9 +649,10 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
 
 
 class _Handler:
-    def __init__(self, library_id: int, kind: Kind) -> None:
+    def __init__(self, library_id: int, kind: Kind, root: str | None = None) -> None:
         self.library_id = library_id
         self.kind = kind
+        self.root = root
         self.valid_exts = {
             "video": _VIDEO_EXTS,
             "image": _IMAGE_EXTS,
@@ -663,6 +664,8 @@ class _Handler:
         for d in EXCLUDED_DIRS:
             if f"/{d}/" in norm or norm.endswith(f"/{d}"):
                 return False
+        if self.root and in_ignored_dir(self.root, path):
+            return False
         name = os.path.basename(norm)
         if name.startswith(".") or ".compressing" in name or ".transcoding" in name:
             return False
@@ -712,7 +715,7 @@ def watch_library(library_id: int, path: str, kind: Kind = "video") -> None:
     with _lock:
         if key in _handles:
             return
-        handler = _Handler(library_id, kind)
+        handler = _Handler(library_id, kind, path)
         handle = _observer.schedule(handler, path, recursive=True)
         _handles[key] = handle
     logger.info("Watching %s library %d → %s", kind, library_id, path)

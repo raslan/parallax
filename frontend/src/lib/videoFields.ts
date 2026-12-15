@@ -47,5 +47,5 @@ export const videoFields: FieldDef<VideoFile>[] = [
     (r) => r.file_width,
     (r) => r.file_height,
   ),
-  filenameField((r) => r.filename),
+  filenameField((r) => r.filename, { nfc: true }),
 ];

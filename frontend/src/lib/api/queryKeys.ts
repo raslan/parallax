@@ -11,7 +11,6 @@
 
 import type { CatalogueKind } from "@/types/catalogue";
 import type { ImageCompressFormat } from "@/types/imageCompress";
-import type { ObsFolderOptions } from "@/types/observatory";
 
 export const qk = {
   // ── auth (who is signed in; drives AuthGate) ──
@@ -152,28 +151,16 @@ export const qk = {
 
   observatory: {
     all: () => ["observatory"] as const,
-    roots: () => ["observatory", "roots"] as const,
-    removedRoots: () => ["observatory", "removedRoots"] as const,
-    // The root id is the LAST element of each key (null or undefined while no library is chosen yet), so the kind
-    // stays at index 1 and the path at index 2, which the favorite patching relies on.
-    folder: (path?: string, opts?: ObsFolderOptions, rootId?: number | null) =>
-      path === undefined
-        ? (["observatory", "folder"] as const)
-        : (["observatory", "folder", path, opts ?? {}, rootId] as const),
-    search: (q: string, rootId?: number | null) => ["observatory", "search", q, rootId] as const,
-    favorites: (rootId?: number | null) => ["observatory", "favorites", rootId] as const,
-    favoriteFolders: (rootId?: number | null) =>
-      ["observatory", "favoriteFolders", rootId] as const,
-    allFiles: (
-      kind: string | undefined,
-      sort: string,
-      dir: string | undefined,
-      rootId?: number | null,
-    ) => ["observatory", "allFiles", kind, sort, dir, rootId] as const,
+    // What you chose in one library (favorites, names, covers); every screen's view is built from it
+    // and the library's catalogue rows.
+    data: (folderId?: number | null) =>
+      folderId === undefined
+        ? (["observatory", "data"] as const)
+        : (["observatory", "data", folderId] as const),
+    coverColor: (folderId: number, folder: string, path: string) =>
+      ["observatory", "coverColor", folderId, folder, path] as const,
     peaks: (relPath: string, rootId?: number | null, size?: number, mtime?: number) =>
       ["observatory", "peaks", relPath, rootId, size, mtime] as const,
-    liveClip: (relPath: string, rootId?: number | null) =>
-      ["observatory", "liveClip", relPath, rootId] as const,
     subtitles: (relPath: string, rootId?: number | null) =>
       ["observatory", "subtitles", relPath, rootId] as const,
   },

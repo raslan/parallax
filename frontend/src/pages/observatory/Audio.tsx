@@ -31,7 +31,7 @@ import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { OB_ICON_CONTROL } from "@/lib/observatoryControls";
 import { countParts } from "@/lib/observatoryCounts";
 import { cn } from "@/lib/utils";
-import { audioFields } from "@/lib/observatoryFields";
+import { audioEntryFields } from "@/lib/observatoryFields";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
 import type { ObsEntry, ObsFolder } from "@/types/observatory";
@@ -297,7 +297,7 @@ export function Audio() {
         showSort={
           v.browse === "browse" ? folder.data.entries.length > 0 : v.favoriteEntries.length > 0
         }
-        registry={audioFields}
+        registry={audioEntryFields}
         builder={v.builder}
       />
 

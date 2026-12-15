@@ -380,6 +380,7 @@ def test_a_rescan_updates_rows_in_place_and_prunes_the_vanished(
     open(scanner._thumbnail_failed_marker_path(first[gone].id), "w").close()
 
     os.remove(gone)
+    _touch(keep, b"y" * 20)
     probes[keep] = video_probe(duration=99.0)
     scanner.scan_library(lib_id)
 
@@ -720,3 +721,71 @@ def test_the_real_probe_reads_creation_time_and_ignores_a_file_without_one(tmp_p
     plain = _make_video(tmp_path / "b.mp4", "", "mp4", "libx264")
     meta = scanner.probe_metadata(plain)
     assert meta["file_date"] == meta["file_mtime"]
+
+
+def test_a_rescan_does_not_probe_a_file_that_has_not_changed(
+    fs_db, probes, warm_calls, monkeypatch, tmp_path
+):
+    root = tmp_path / "lib"
+    same = _touch(root / "same.mp4")
+    edited = _touch(root / "edited.mp4")
+    probes[same] = probes[edited] = video_probe(duration=10.0, size=10)
+    lib_id = _library(fs_db, root)
+    scanner.scan_library(lib_id)
+    _touch(edited, b"y" * 30)
+    probed = []
+    real = scanner.probe_file
+    monkeypatch.setattr(scanner, "probe_file", lambda p: probed.append(p) or real(p))
+
+    scanner.scan_library(lib_id)
+
+    assert probed == [edited]
+    assert _scan_job(fs_db).total_files == 1
+
+
+def test_a_rescan_retries_a_file_whose_probe_failed(
+    fs_db, probes, warm_calls, monkeypatch, tmp_path
+):
+    root = tmp_path / "lib"
+    p = _touch(root / "a.mp4")
+    lib_id = _library(fs_db, root)
+    scanner.scan_library(lib_id)
+    probes[p] = video_probe(duration=7.0)
+
+    scanner.scan_library(lib_id)
+
+    assert _rows(fs_db, lib_id)[p].duration == 7.0
+
+
+def test_hidden_folders_are_never_scanned_and_their_rows_are_pruned(
+    fs_db, probes, warm_calls, tmp_path
+):
+    root = tmp_path / "lib"
+    shown = _touch(root / "shown.mp4")
+    hidden = _touch(root / ".cache" / "inside.mp4")
+    probes[shown] = probes[hidden] = video_probe(duration=10.0)
+    lib_id = _library(fs_db, root)
+    db = fs_db()
+    db.add(File(library_id=lib_id, path=hidden, filename="inside.mp4"))
+    db.commit()
+    db.close()
+
+    scanner.scan_library(lib_id)
+
+    assert list(_rows(fs_db, lib_id)) == [shown]
+
+
+def test_a_full_rescan_probes_every_file_again(fs_db, probes, warm_calls, monkeypatch, tmp_path):
+    root = tmp_path / "lib"
+    a = _touch(root / "a.mp4")
+    b = _touch(root / "b.mp4")
+    probes[a] = probes[b] = video_probe(duration=10.0, size=10)
+    lib_id = _library(fs_db, root)
+    scanner.scan_library(lib_id)
+    probed = []
+    real = scanner.probe_file
+    monkeypatch.setattr(scanner, "probe_file", lambda p: probed.append(p) or real(p))
+
+    scanner.scan_library(lib_id, full=True)
+
+    assert sorted(probed) == sorted([a, b])

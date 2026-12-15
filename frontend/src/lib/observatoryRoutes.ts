@@ -1,12 +1,12 @@
-export const SETTINGS_PATH = "/observatory/settings";
+/** Where Observatory's libraries are managed: the folders added in Parallax's Settings. */
+export const LIBRARIES_SETTINGS_PATH = "/settings?tab=libraries";
 
-export type ObservatorySection = "library" | "folders" | "audio" | "settings";
+export type ObservatorySection = "library" | "folders" | "audio";
 
 const BASE: Record<ObservatorySection, string> = {
   library: "/observatory",
   folders: "/observatory/folders",
   audio: "/observatory/audio",
-  settings: SETTINGS_PATH,
 };
 
 function search(params: [string, string | null][]): string {
@@ -16,9 +16,8 @@ function search(params: [string, string | null][]): string {
     : `?${set.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&")}`;
 }
 
-/** An Observatory page. Settings is not scoped to a library, so its link never carries `root`. */
+/** An Observatory page in one library. */
 export function observatoryHref(rootId: number | null, section: ObservatorySection): string {
-  if (section === "settings") return BASE.settings;
   return BASE[section] + search([["root", rootId === null ? null : String(rootId)]]);
 }
 

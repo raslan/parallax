@@ -1,5 +1,6 @@
 import type { FieldDef, useQueryBuilder } from "@/hooks/useQueryBuilder";
 import type { GridSize } from "@/lib/observatoryGrid";
+import type { CatalogueRow } from "@/types/catalogue";
 
 export type ObsKind = "video" | "image" | "audio";
 
@@ -56,10 +57,10 @@ export type ObsEntry = {
   /** The file is gone from disk. A missing entry keeps its favorite flag. */
   missing: boolean;
   favorite: boolean;
-  /** A Live Photo's clip (an entry path the Library hides). Null or absent: none, or not looked for yet. */
+  /** A Live Photo's clip (an entry path the Library hides). Null or absent: none. */
   liveClip?: string | null;
-  /** False for a photo whose clip has not been looked for yet (`liveClips` answers it); absent counts as checked. */
-  liveChecked?: boolean;
+  /** The catalogue row the entry was made from, which the shared filters read. Null for a favorite whose file is gone. */
+  row?: CatalogueRow | null;
 };
 
 /** `GET /observatory/all`: an entry plus the folder it sits in. */
@@ -78,9 +79,6 @@ export type ObsSubtitleTracks = {
   machineMade: boolean;
   url: string;
 }[];
-
-/** `POST /live-clips`: each asked path to its Live Photo clip's path, or null. */
-export type ObsLiveClips = { clips: Record<string, string | null> };
 
 export type ObsFolder = {
   relPath: string;
@@ -115,38 +113,28 @@ export type ObsSearchResult = {
   audio: ObsEntry[];
 };
 
-/** One media folder (library) Observatory browses (`GET /api/observatory/roots`). Every API call names its `id`. */
+/** One library Observatory browses: a folder added in Settings. Every API call names its `id`. */
 export type ObsRoot = {
   id: number;
   path: string;
   name: string;
-  position: number;
-  lastScanAt: string | null;
-  lastScanStatus: ObsScanStatus | null;
-  scanActive: boolean;
+  /** The folder the Library and Folders pages open in; null for the library's top. */
+  mediaStart: string | null;
   /** The folder the Audio page opens in; null for the library's top. */
   audioStart: string | null;
-  fileCount: number;
-  /** What a removal could keep: favorites and folder names stored for this library. */
-  favorites: number;
-  names: number;
+  /** The types the folder is a library of, and each one's library id. */
+  libraries: { kind: ObsKind; id: number }[];
+  /** A scan of any of its types is running. */
+  scanActive: boolean;
 };
 
-/** `POST /roots/{id}/restore`: the revived library plus the scan it started. */
-export type ObsRootAdded = ObsRoot & { jobId: number };
-
-/** A removed library and what is kept for it (`GET /roots?removed=true`). */
-export type ObsRemovedRoot = {
-  id: number;
-  path: string;
-  name: string;
-  favorites: number;
-  names: number;
+/** `GET /observatory/data`: what you chose in one library; the screens join it to the files. */
+export type ObsUserData = {
+  /** Newest first. */
+  favorites: { path: string; createdAt: string }[];
+  aliases: { folder: string; name: string }[];
+  covers: { folder: string; path: string | null; color: string | null }[];
 };
-
-type ObsScanStatus = "ok" | "unavailable" | "root_changed";
-
-export type ObsScanStarted = { jobId: number };
 
 export type ObsFavoriteResult = { relPath: string; favorite: boolean };
 

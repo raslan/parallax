@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
-import { libraryFields } from "@/lib/observatoryFields";
 import type { LibraryBrowse, LibraryKind } from "@/types/observatory";
-import { useEntryFilter } from "./useEntryFilter";
+import { useKindFilter } from "./useKindFilter";
 import { useEntrySort } from "./useEntrySort";
 import { useObservatoryAll } from "./useObservatoryAll";
 import { useCurrentRoot } from "./useCurrentRoot";
@@ -19,7 +18,7 @@ export function useAllFilesView() {
   const { rootId } = useCurrentRoot();
   // The quick text belongs to one library: switching library clears it, so a leftover query
   // never hides the new library's files.
-  const filter = useEntryFilter(libraryFields, String(rootId ?? ""));
+  const filter = useKindFilter(kind, setKind, String(rootId ?? ""), rootId);
   // The server narrows by kind too, so Photos or Videos never downloads the other kind.
   const all = useObservatoryAll(kind === "all" ? undefined : kind, { sort, dir }, rootId);
 
@@ -36,7 +35,10 @@ export function useAllFilesView() {
     all,
     entries,
     kind,
-    setKind,
+    setKind: filter.changeKind,
+    registry: filter.offered,
+    detections: filter.detections,
+    needsDetections: filter.needsDetections,
     sort,
     sortDir: dir,
     setSort,

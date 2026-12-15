@@ -314,3 +314,25 @@ def test_a_folder_that_meets_a_library_of_its_kind_is_refused_however_it_is_spel
         assert resp.status_code == 409, path
         assert "overlaps" in resp.json()["detail"]
     assert _add(lib_env, tmp_path / "media2", [kind]).status_code == 201
+
+
+def test_observatory_data_is_kept_with_the_folder_and_forgotten_with_it(lib_env, tmp_path):
+    from app.observatory_db import ObsSession
+    from app.services import observatory_data as data
+
+    _media, folder = _folder_with_kinds(lib_env, tmp_path, ["image"])
+    fid = folder["id"]
+    with ObsSession() as obs:
+        data.forget(fid)
+        data.set_favorite(obs, fid, "a.jpg", True)
+        data.set_alias(obs, fid, "a", "Alpha")
+
+    def kept():
+        with ObsSession() as obs:
+            return len(data.favorites(obs, fid)), data.aliases(obs, fid)
+
+    lib_env.client.delete(f"/api/library-folders/{fid}", params={"keep": True})
+    assert kept() == (1, {"a": "Alpha"})
+
+    lib_env.client.delete(f"/api/library-folders/{fid}/data")
+    assert kept() == (0, {})

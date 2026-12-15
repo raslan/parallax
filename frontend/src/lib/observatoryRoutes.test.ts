@@ -25,12 +25,10 @@ describe("observatoryHref", () => {
     expect(observatoryHref(4, "library")).toBe("/observatory?root=4");
     expect(observatoryHref(4, "folders")).toBe("/observatory/folders?root=4");
     expect(observatoryHref(4, "audio")).toBe("/observatory/audio?root=4");
-    expect(observatoryHref(4, "settings")).toBe("/observatory/settings");
   });
 
   it("is the bare page without a library", () => {
     expect(observatoryHref(null, "library")).toBe("/observatory");
     expect(observatoryHref(null, "folders")).toBe("/observatory/folders");
-    expect(observatoryHref(null, "settings")).toBe("/observatory/settings");
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { audioFields } from "@/lib/observatoryFields";
+import { audioEntryFields } from "@/lib/observatoryFields";
 import type { ObsEntry, ObsFolder } from "@/types/observatory";
 import { useEntryFilter } from "./useEntryFilter";
 
@@ -18,17 +18,29 @@ const rec = (name: string, size = 1024 * 1024): ObsEntry => ({
   takenAt: null,
   missing: false,
   favorite: false,
+  row: {
+    id: 1,
+    kind: "audio",
+    library_id: 1,
+    rel_path: `Audio/${name}`,
+    name,
+    size,
+    duration: 60,
+    has_thumbnail: false,
+    has: [],
+    missing: [],
+  },
 });
 
 describe("useEntryFilter", () => {
   it("passes everything with no quick text and no conditions", () => {
-    const { result } = renderHook(() => useEntryFilter(audioFields, "a"));
+    const { result } = renderHook(() => useEntryFilter(audioEntryFields, "a"));
     expect(result.current.matches(rec("anything.mp3"))).toBe(true);
     expect(result.current.active).toBe(false);
   });
 
   it("the quick text narrows by name", () => {
-    const { result } = renderHook(() => useEntryFilter(audioFields, "a"));
+    const { result } = renderHook(() => useEntryFilter(audioEntryFields, "a"));
     act(() => result.current.setQuickText("rain"));
     expect(result.current.quickText).toBe("rain");
     expect(result.current.matches(rec("rain on tin roof.flac"))).toBe(true);
@@ -37,7 +49,7 @@ describe("useEntryFilter", () => {
   });
 
   it("the quick text and the filter conditions both have to match", () => {
-    const { result } = renderHook(() => useEntryFilter(audioFields, "a"));
+    const { result } = renderHook(() => useEntryFilter(audioEntryFields, "a"));
     act(() => result.current.setQuickText("rain"));
     act(() => {
       const id = result.current.builder.addClause("size");
@@ -51,7 +63,7 @@ describe("useEntryFilter", () => {
   });
 
   it("forgets the quick text when the folder changes", () => {
-    const { result, rerender } = renderHook(({ k }) => useEntryFilter(audioFields, k), {
+    const { result, rerender } = renderHook(({ k }) => useEntryFilter(audioEntryFields, k), {
       initialProps: { k: "Audio/A" },
     });
     act(() => result.current.setQuickText("rain"));
@@ -71,7 +83,7 @@ describe("useEntryFilter", () => {
       counts: { video: 0, image: 0, audio: 1, folders: 0 },
       inside: { video: 0, image: 0, audio: 1 },
     });
-    const { result } = renderHook(() => useEntryFilter(audioFields, "a"));
+    const { result } = renderHook(() => useEntryFilter(audioEntryFields, "a"));
     act(() => result.current.setQuickText("birds"));
     expect(result.current.folderMatches(folder("Field recordings", "Birds of the marsh"))).toBe(
       true,

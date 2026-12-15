@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
-import { observatoryApi } from "@/lib/api";
+import { api } from "@/lib/api";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { useCurrentRoot } from "./useCurrentRoot";
@@ -112,23 +112,8 @@ describe("useCurrentRoot", () => {
     expect(result.current.loc.search).toBe("?root=2");
   });
 
-  it("select from the settings page opens the Library page", async () => {
-    const { result } = setup("/observatory/settings");
-    await ready(result);
-    act(() => result.current.cur.select(2));
-    await waitFor(() => expect(result.current.loc.pathname).toBe("/observatory"));
-    expect(result.current.loc.search).toBe("?root=2");
-  });
-
-  it("leaves the settings URL without a root", async () => {
-    const { result } = setup("/observatory/settings");
-    await ready(result);
-    expect(result.current.cur.rootId).toBe(1);
-    expect(result.current.loc.search).toBe("");
-  });
-
   it("has no current library when there are none", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([]);
+    vi.spyOn(api, "getLibraryFolders").mockResolvedValue([]);
     const { result } = setup("/observatory?root=1");
     await ready(result);
     expect(result.current.cur.rootId).toBeNull();

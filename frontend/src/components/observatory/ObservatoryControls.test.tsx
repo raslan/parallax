@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
-import { libraryFields } from "@/lib/observatoryFields";
+import { fieldsFor } from "@/lib/observatoryFields";
 import type { GridSize } from "@/lib/observatoryGrid";
 import { closeViewOptions, openViewOptions } from "@/test/viewOptions";
 import type {
@@ -55,7 +55,8 @@ function Page({
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<ObsSort>("added");
   const [dir, setDir] = useState<ObsSortDir>("desc");
-  const builder = useQueryBuilder(libraryFields);
+  const registry = useMemo(() => fieldsFor("all", new Map()), []);
+  const builder = useQueryBuilder(registry);
   return (
     <ObservatoryControls
       browse={browse}
@@ -78,7 +79,7 @@ function Page({
       }}
       onSortDir={() => setDir((d) => (d === "asc" ? "desc" : "asc"))}
       showSort={showSort}
-      registry={libraryFields}
+      registry={registry}
       builder={builder}
     />
   );

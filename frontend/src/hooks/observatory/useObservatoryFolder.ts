@@ -1,14 +1,19 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
-import { observatoryApi, qk } from "@/lib/api";
+import { useMemo } from "react";
+import { folderView } from "@/lib/observatoryCatalogue";
 import type { ObsFolderOptions } from "@/types/observatory";
+import { useCoverColors } from "./useCoverColors";
+import { asView, useObservatoryLibrary } from "./useObservatoryLibrary";
 
 /** One folder of an Observatory library: its crumbs, subfolders and entries. Idle while `rootId` is null. */
 export function useObservatoryFolder(path: string, opts: ObsFolderOptions, rootId: number | null) {
-  return useQuery({
-    queryKey: qk.observatory.folder(path, opts, rootId),
-    queryFn: rootId === null ? skipToken : () => observatoryApi.folder(path, opts, rootId),
-    // A new sort keeps the same folder on screen; opening another folder, or another library, starts pending.
-    placeholderData: (prev, prevQuery) =>
-      prevQuery?.queryKey[2] === path && prevQuery.queryKey[4] === rootId ? prev : undefined,
-  });
+  const lib = useObservatoryLibrary(rootId);
+  const { kind, sort, dir } = opts;
+  const view = useMemo(
+    () => (lib.library ? folderView(lib.library, path, { kind, sort, dir }) : undefined),
+    [lib.library, path, kind, sort, dir],
+  );
+  const [open] = useCoverColors(view ? [view.folder] : [], rootId);
+  const shown = useMemo(() => (view && open ? { ...view, folder: open } : undefined), [view, open]);
+  const gone = lib.library !== null && lib.userData !== undefined && view === null;
+  return asView(lib, shown, gone ? "Folder not found" : undefined);
 }

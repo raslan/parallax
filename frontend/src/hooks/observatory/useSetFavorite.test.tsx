@@ -121,11 +121,8 @@ describe("useSetFavorite", () => {
   });
 
   it("keeps a separate cache per root", () => {
-    expect(qk.observatory.favorites()).not.toEqual(qk.observatory.favorites(2));
-    expect(qk.observatory.search("a", 1)).not.toEqual(qk.observatory.search("a", 2));
-    expect(qk.observatory.folder("x", {}, 1)).not.toEqual(qk.observatory.folder("x", {}, 2));
+    expect(qk.observatory.data(1)).not.toEqual(qk.observatory.data(2));
     expect(qk.observatory.peaks("x", 1)).not.toEqual(qk.observatory.peaks("x", 2));
-    expect(qk.observatory.folder("x", {}, 2).slice(0, 3)).toEqual(["observatory", "folder", "x"]);
   });
 
   it("rolls back and invalidates when the request fails", async () => {
@@ -141,7 +138,7 @@ describe("useSetFavorite", () => {
     expect(starred(result)).toBe(false);
     expect(inFavorites(result)).toBeFalsy();
     expect(invalidate).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: qk.observatory.all() }),
+      expect.objectContaining({ queryKey: qk.observatory.data() }),
     );
   });
 
@@ -159,11 +156,11 @@ describe("useSetFavorite", () => {
     const unsubscribe = observer.subscribe(() => {});
     await waitFor(() => expect(observer.getCurrentResult().isSuccess).toBe(true));
     expect(peaks).toHaveBeenCalledTimes(1);
-    const folder = vi.spyOn(observatoryApi, "folder");
+    const data = vi.spyOn(observatoryApi, "data");
 
     act(() => result.current.set.mutate({ relPath: TORII, on: true }));
     await waitFor(() => expect(result.current.set.isSuccess).toBe(true));
-    await waitFor(() => expect(folder).toHaveBeenCalled());
+    await waitFor(() => expect(data).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 50));
     expect(peaks).toHaveBeenCalledTimes(1);
     unsubscribe();

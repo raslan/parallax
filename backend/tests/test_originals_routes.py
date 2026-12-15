@@ -20,7 +20,7 @@ def env(lib_env, tmp_path, monkeypatch):
     seen = SimpleNamespace(rescans=[], restores=[], renames=[])
     monkeypatch.setattr("app.services.stats.record_restore", lambda *a: seen.restores.append(a))
     monkeypatch.setattr(
-        "app.services.observatory_user_data.follow_rename",
+        "app.services.observatory_data.follow_rename",
         lambda *a: seen.renames.append(a),
     )
     from app.api import originals as api

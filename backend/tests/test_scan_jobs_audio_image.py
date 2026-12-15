@@ -132,3 +132,84 @@ def test_a_reset_scan_of_a_library_with_detections_rebuilds_it(
     assert sorted(r.path for r in s.query(ImageFile)) == sorted(paths)
     assert s.query(ImageDetection).count() == 0
     s.close()
+
+
+def test_an_audio_rescan_probes_only_what_changed_and_prunes_hidden_folders(
+    fs_db, audio_probes, no_followup, monkeypatch, tmp_path
+):
+    root = tmp_path / "music"
+    same, edited, hidden = (
+        root / "same.mp3",
+        root / "edited.mp3",
+        root / ".trash" / "gone.mp3",
+    )
+    for p in (same, edited, hidden):
+        os.makedirs(p.parent, exist_ok=True)
+        p.write_bytes(b"x" * 10)
+        audio_probes[str(p)] = audio_probe(size=10)
+    (lib_id,) = _add(fs_db, AudioLibrary(name="Music", path=str(root)))
+    s = fs_db()
+    s.add(AudioFile(library_id=lib_id, path=str(hidden), filename="gone.mp3"))
+    s.commit()
+    s.close()
+    audio_scanner.scan_audio_library(lib_id, _job(fs_db, JobType.AUDIO_SCAN, lib_id))
+    edited.write_bytes(b"y" * 30)
+    probed = []
+    real = audio_scanner.probe_audio_metadata_guarded
+    monkeypatch.setattr(
+        audio_scanner,
+        "probe_audio_metadata_guarded",
+        lambda p, known=None: probed.append(p) or real(p, known),
+    )
+
+    audio_scanner.scan_audio_library(lib_id, _job(fs_db, JobType.AUDIO_SCAN, lib_id))
+
+    s = fs_db()
+    assert sorted(r.path for r in s.query(AudioFile)) == sorted([str(same), str(edited)])
+    s.close()
+    assert probed == [str(edited)]
+
+
+def test_the_image_walk_and_the_folder_count_skip_hidden_folders(tmp_path):
+    from app.services.library_folders import count_media
+
+    _png(tmp_path / "a.png")
+    _png(tmp_path / ".cache" / "b.png")
+    _png(tmp_path / "x" / ".thumbs" / "c.png")
+
+    assert image_scanner.collect_image_paths(str(tmp_path)) == [str(tmp_path / "a.png")]
+    assert count_media(str(tmp_path))["image"] == 1
+
+
+def test_the_watcher_ignores_hidden_folders_below_its_root_only(tmp_path):
+    from app.services import fs_watcher
+
+    root = tmp_path / ".mounted" / "lib"
+    handler = fs_watcher._Handler(1, "video", str(root))
+
+    assert handler._is_relevant(str(root / "a.mp4"))
+    assert not handler._is_relevant(str(root / ".cache" / "a.mp4"))
+
+
+def test_a_full_audio_rescan_probes_every_file_again(
+    fs_db, audio_probes, no_followup, monkeypatch, tmp_path
+):
+    root = tmp_path / "music"
+    os.makedirs(root)
+    tracks = [root / "a.mp3", root / "b.mp3"]
+    for p in tracks:
+        p.write_bytes(b"x" * 10)
+        audio_probes[str(p)] = audio_probe(size=10)
+    (lib_id,) = _add(fs_db, AudioLibrary(name="Music", path=str(root)))
+    audio_scanner.scan_audio_library(lib_id, _job(fs_db, JobType.AUDIO_SCAN, lib_id))
+    probed = []
+    real = audio_scanner.probe_audio_metadata_guarded
+    monkeypatch.setattr(
+        audio_scanner,
+        "probe_audio_metadata_guarded",
+        lambda p, known=None: probed.append(p) or real(p, known),
+    )
+
+    audio_scanner.scan_audio_library(lib_id, _job(fs_db, JobType.AUDIO_SCAN, lib_id), full=True)
+
+    assert sorted(probed) == sorted(str(p) for p in tracks)

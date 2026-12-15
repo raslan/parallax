@@ -142,13 +142,15 @@ def delete_library(library_id: int, delete_leftovers: bool = False, db: Session 
 
 
 @router.post("/{library_id}/scan", status_code=202)
-async def trigger_scan(library_id: int, db: Session = Depends(get_db)):
+async def trigger_scan(library_id: int, full: bool = False, db: Session = Depends(get_db)):
+    """Look for new, changed and removed files. A file whose size and date are unchanged keeps its
+    metadata; with `full` every file is read again."""
     lib = db.get(Library, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
     if active_job_exists(db, library_id, JobType.SCAN):
         raise HTTPException(409, "A scan is already running for this library")
-    await enqueue(None, scan_library, library_id)
+    await enqueue(None, scan_library, library_id, full)
     return {"message": "Scan queued"}
 
 

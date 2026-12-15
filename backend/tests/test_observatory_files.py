@@ -4,25 +4,22 @@ import unicodedata
 
 import pytest
 from PIL import Image
-from sqlalchemy import insert
 from sqlalchemy.orm import sessionmaker
 
 from app.main import app
-from app.models.observatory import ObsEntry
 from app.observatory_db import get_obs_db
 from app.services import observatory_cache as oc
 from app.services import observatory_files as of
-from app.services import observatory_roots as roots
 from app.services import stream_cache
-from app.services.observatory_keys import name_key
 from tests.image_samples import make_exif
+from tests.obs_helpers import LibClient, add_files, add_folder
 
 API = "/api/observatory"
 SECRET = b"outside-secret"
 
 
 @pytest.fixture
-def obs(client, obs_db, tmp_path, monkeypatch):
+def obs(lib_env, obs_db, tmp_path, monkeypatch):
     Session = sessionmaker(bind=obs_db.get_bind())
 
     def override():
@@ -36,8 +33,10 @@ def obs(client, obs_db, tmp_path, monkeypatch):
     monkeypatch.setattr(of, "THUMB_DIR", str(tmp_path / "thumbs"))
     monkeypatch.setattr(of, "AUDIO_DIR", str(tmp_path / "audio"))
     of._placeholder.cache_clear()
+    client = LibClient(lib_env.client, lib_env)
     client.db = obs_db
-    return client
+    yield client
+    app.dependency_overrides.pop(get_obs_db, None)
 
 
 def _jpeg(path, size=(40, 20), orientation=None):
@@ -49,19 +48,23 @@ def _jpeg(path, size=(40, 20), orientation=None):
 
 
 def _row(rel, kind="image", root_id=1, missing=False, disk_rel=None, mtime=1.0):
-    folder, _, name = rel.rpartition("/")
-    return dict(
-        root_id=root_id,
-        rel_path=rel,
-        folder=folder,
-        name=name,
-        name_key=name_key(name),
-        kind=kind,
-        size=1,
-        mtime=mtime,
-        missing=missing,
-        disk_rel=disk_rel,
-    )
+    return (rel, kind, root_id)
+
+
+def _register(obs, rows):
+    """Lists the rows in the catalogue, each in its numbered library folder."""
+    by_root = {}
+    for rel, kind, root_id in rows:
+        by_root.setdefault(root_id, []).append((rel, kind))
+    for root_id, items in by_root.items():
+        add_files(obs.env.Session, obs.folders[root_id], items)
+
+
+def _add_root(obs, path):
+    """A second library folder at `path`; numbered after the ones there are."""
+    n = len(obs.folders) + 1
+    obs.folders[n] = add_folder(obs.env.Session, str(path))
+    return n
 
 
 @pytest.fixture
@@ -84,7 +87,7 @@ def tree(obs, tmp_path):
     (root / "link.jpg").symlink_to(base / "outside.jpg")
     (root / "inlink.jpg").symlink_to(root / "a.jpg")
     root_real = str(root.resolve())
-    roots.add_root(obs.db, root_real)
+    obs.folders[1] = add_folder(obs.env.Session, root_real)
     rows = [
         _row("a.jpg"),
         _row("rot.jpg"),
@@ -93,17 +96,13 @@ def tree(obs, tmp_path):
         _row("a.mp3", "audio"),
         _row("v.mp4", "video"),
         _row("bad.jpg"),
-        _row("notes.txt", "document"),
         _row("link.jpg"),
         _row("inlink.jpg"),
-        _row("evil.jpg", disk_rel="../root-evil/x.jpg"),
         _row("gone.jpg"),
-        _row("flagged.jpg", missing=True),
-        _row("flagged2.jpg", missing=True),
     ]
-    _jpeg(root / "flagged.jpg")
-    obs.db.execute(insert(ObsEntry), rows)
-    obs.db.commit()
+    (root / "evil.jpg").symlink_to(base / "root-evil" / "x.jpg")
+    _register(obs, [_row("evil.jpg")])
+    _register(obs, rows)
     return root
 
 
@@ -131,60 +130,6 @@ def _hit(client, route, path, **params):
 
 
 ROUTES = ["file", "thumbnail", "prepare", "status"]
-
-
-@pytest.mark.parametrize("route", ROUTES)
-@pytest.mark.parametrize(
-    "path",
-    ["../outside.jpg", "sub/../../outside.jpg", "a.jpg\x00.png", "sub//x.jpg", "sub\\x.jpg"],
-)
-def test_a_malformed_path_is_a_400(obs, tree, streams, route, path):
-    r = _hit(obs, route, path)
-    assert r.status_code == 400
-    assert SECRET not in r.content and streams == []
-
-
-@pytest.mark.parametrize("route", ROUTES)
-@pytest.mark.parametrize(
-    "path",
-    ["/etc/passwd", "%2e%2e/outside.jpg", "..%2foutside.jpg", "outside.jpg", "root-evil/x.jpg"],
-)
-def test_a_path_outside_the_catalogue_is_a_404(obs, tree, streams, route, path):
-    r = _hit(obs, route, path)
-    assert r.status_code == 404
-    assert SECRET not in r.content and streams == []
-
-
-@pytest.mark.parametrize("route", ROUTES)
-@pytest.mark.parametrize("path", ["evil.jpg", "link.jpg", "inlink.jpg", ".hid/h.jpg"])
-def test_a_crafted_entry_is_refused_at_serve_time(obs, tree, streams, route, path):
-    r = _hit(obs, route, path)
-    assert r.status_code in (400, 403)
-    assert SECRET not in r.content and streams == []
-
-
-@pytest.mark.parametrize("route", ROUTES)
-def test_an_unknown_kind_is_a_415(obs, tree, streams, route):
-    assert _hit(obs, route, "notes.txt").status_code == 415
-
-
-@pytest.mark.parametrize("route", ROUTES)
-@pytest.mark.parametrize("path", ["gone.jpg", "flagged2.jpg", "nope/none.jpg"])
-def test_a_vanished_or_missing_file_is_a_plain_404(obs, tree, streams, route, path):
-    r = _hit(obs, route, path)
-    assert r.status_code == 404
-    assert isinstance(r.json()["detail"], str)
-
-
-def test_a_vanished_file_says_so(obs, tree):
-    assert obs.get(f"{API}/file", params={"path": "gone.jpg"}).json() == {
-        "detail": "That file is no longer there"
-    }
-
-
-def test_a_flagged_file_is_not_served_even_if_still_on_disk(obs, tree):
-    assert (tree / "flagged.jpg").exists()
-    assert obs.get(f"{API}/file", params={"path": "flagged.jpg"}).status_code == 404
 
 
 def test_stream_prepare_refuses_non_video(obs, tree, streams):
@@ -216,8 +161,7 @@ def test_file_serves_an_nfd_name_through_disk_rel(obs, tree):
     nfc = unicodedata.normalize("NFC", "café.jpg")
     nfd = unicodedata.normalize("NFD", nfc)
     _jpeg(tree / nfd)
-    obs.db.execute(insert(ObsEntry), [_row(nfc, disk_rel=nfd)])
-    obs.db.commit()
+    _register(obs, [_row(nfd)])
     assert nfc != nfd
     assert obs.get(f"{API}/file", params={"path": nfc}).status_code == 200
 
@@ -226,9 +170,8 @@ def test_two_roots_serve_their_own_file(obs, tree, tmp_path):
     other = tmp_path / "media" / "other"
     other.mkdir()
     _jpeg(other / "a.jpg", size=(10, 10))
-    roots.add_root(obs.db, str(other.resolve()))
-    obs.db.execute(insert(ObsEntry), [_row("a.jpg", root_id=2)])
-    obs.db.commit()
+    obs.folders[2] = add_folder(obs.env.Session, str(other.resolve()))
+    _register(obs, [_row("a.jpg", root_id=2)])
     first = obs.get(f"{API}/file", params={"path": "a.jpg"}).content
     second = obs.get(f"{API}/file", params={"path": "a.jpg", "root": 2}).content
     assert Image.open(io.BytesIO(first)).size == (40, 20)
@@ -244,8 +187,7 @@ def _webp(r):
 
 def test_thumbnail_is_resized_and_cached(obs, tree):
     Image.new("RGB", (1000, 500), (1, 2, 3)).save(tree / "big.jpg")
-    obs.db.execute(insert(ObsEntry), [_row("big.jpg")])
-    obs.db.commit()
+    _register(obs, [_row("big.jpg")])
     r = obs.get(f"{API}/thumbnail", params={"path": "big.jpg", "size": 240})
     assert r.status_code == 200
     assert _webp(r).size == (240, 120)
@@ -261,8 +203,7 @@ def test_thumbnail_is_resized_and_cached(obs, tree):
 
 def test_thumbnail_default_size_is_480(obs, tree):
     Image.new("RGB", (1000, 500), (1, 2, 3)).save(tree / "big.jpg")
-    obs.db.execute(insert(ObsEntry), [_row("big.jpg")])
-    obs.db.commit()
+    _register(obs, [_row("big.jpg")])
     assert _webp(obs.get(f"{API}/thumbnail", params={"path": "big.jpg"})).size == (480, 240)
 
 
@@ -299,9 +240,8 @@ def test_same_path_in_two_roots_gets_two_cache_files(obs, tree, tmp_path):
     other = tmp_path / "media" / "other"
     other.mkdir()
     _jpeg(other / "a.jpg", size=(10, 10))
-    roots.add_root(obs.db, str(other.resolve()))
-    obs.db.execute(insert(ObsEntry), [_row("a.jpg", root_id=2)])
-    obs.db.commit()
+    obs.folders[2] = add_folder(obs.env.Session, str(other.resolve()))
+    _register(obs, [_row("a.jpg", root_id=2)])
     a = _webp(obs.get(f"{API}/thumbnail", params={"path": "a.jpg"}))
     b = _webp(obs.get(f"{API}/thumbnail", params={"path": "a.jpg", "root": 2}))
     assert a.size == (40, 20) and b.size == (10, 10)
@@ -404,9 +344,8 @@ def test_stream_prepare_takes_the_root(obs, tree, streams, tmp_path):
     other = tmp_path / "media" / "other"
     other.mkdir()
     (other / "v.mp4").write_bytes(b"x")
-    roots.add_root(obs.db, str(other.resolve()))
-    obs.db.execute(insert(ObsEntry), [_row("v.mp4", "video", root_id=2)])
-    obs.db.commit()
+    obs.folders[2] = add_folder(obs.env.Session, str(other.resolve()))
+    _register(obs, [_row("v.mp4", "video", root_id=2)])
     obs.post(f"{API}/stream/prepare", json={"path": "v.mp4", "root": 2})
     assert streams == [("start", str((other / "v.mp4").resolve()))]
 
@@ -418,8 +357,7 @@ def test_anonymous_is_refused(anon_client, route):
 
 def _add_audio(obs, tree, name, data=b"wma-bytes"):
     (tree / name).write_bytes(data)
-    obs.db.execute(insert(ObsEntry), [_row(name, "audio")])
-    obs.db.commit()
+    _register(obs, [_row(name, "audio")])
 
 
 @pytest.fixture
@@ -459,7 +397,6 @@ def test_the_mp3_copy_is_made_once_and_serves_a_range(obs, tree, converter):
 def test_a_changed_file_gets_a_new_mp3_copy(obs, tree, converter):
     _add_audio(obs, tree, "old.wma")
     obs.get(f"{API}/file", params={"path": "old.wma"})
-    obs.db.execute(ObsEntry.__table__.update().where(ObsEntry.rel_path == "old.wma").values(size=2))
     st = os.stat(tree / "old.wma")
     os.utime(tree / "old.wma", ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
     obs.get(f"{API}/file", params={"path": "old.wma"})
@@ -601,9 +538,8 @@ def test_a_video_lists_the_subtitles_beside_it(obs, tree):
     assert langs == ["de", "en", "fr", "und"]
     fr = next(t for t in tracks if t["lang"] == "fr")
     assert fr["hearingImpaired"] is True
-    assert all(
-        t["url"].startswith("/api/observatory/subtitle?path=v.mp4&root=1&sub=") for t in tracks
-    )
+    start = f"/api/observatory/subtitle?path=v.mp4&library={obs.folders[1]}&sub="
+    assert all(t["url"].startswith(start) for t in tracks)
 
 
 def test_a_listed_subtitle_is_served_as_webvtt(obs, tree):

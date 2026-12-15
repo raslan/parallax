@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.original import Backup
-from app.services import fs_watcher, observatory_user_data, originals, stats
+from app.services import fs_watcher, observatory_data, originals, stats
 from app.services.common import apply_lock
 from app.services.image_scanner import forget_image_row, generate_thumbnail
 from app.services.scanner import grab_frame
@@ -153,7 +153,7 @@ def _put_back(kind: Kind, db: Session, record: Backup, numbered: bool) -> origin
     with apply_lock:  # not while a swap or the watcher is working on the same files
         done = originals.restore(db, record, numbered)
     if done.removed_result and done.removed_result != done.path:
-        observatory_user_data.follow_rename(done.removed_result, done.path)
+        observatory_data.follow_rename(done.removed_result, done.path)
     # After the commit: the stat has its own session and must not contend for the lock.
     stats.record_restore(kind.name, original_size, done.result_size)
     return done

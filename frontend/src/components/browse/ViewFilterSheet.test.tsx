@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { videoFields } from "@/lib/videoFields";
 import { VIDEO_SORT_OPTIONS, type VideoSortKey } from "@/lib/videoRows";
@@ -30,7 +30,13 @@ afterEach(() => {
   media.desktop = true;
 });
 
-function Page() {
+function Page(extra: {
+  before?: ReactNode;
+  className?: string;
+  triggerClassName?: string;
+  searchLabel?: string;
+  extraActive?: number;
+}) {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [size, setSize] = useState(180);
   const [sortKey, setSortKey] = useState<VideoSortKey>("filename");
@@ -51,6 +57,7 @@ function Page() {
       onSearch={setSearch}
       registry={videoFields}
       builder={builder}
+      {...extra}
     />
   );
 }
@@ -119,5 +126,81 @@ describe("ViewFilterSheet", () => {
     render(<Page />);
     const desktop = await openViewOptions();
     expect(desktop.className).toContain("right-0");
+  });
+
+  it("puts a page's own settings above the view part, and adds its classes", async () => {
+    render(
+      <Page before={<p>Own setting</p>} className="own-sheet" triggerClassName="own-trigger" />,
+    );
+    expect(screen.getByRole("button", { name: "View & Filter" }).className).toContain(
+      "own-trigger",
+    );
+    const sheet = await openViewOptions();
+    expect(sheet.className).toContain("own-sheet");
+    const own = within(sheet).getByText("Own setting");
+    const sort = within(sheet).getByRole("combobox", { name: "Sort" });
+    expect(own.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("counts what the page narrows besides the name and the conditions", () => {
+    render(<Page extraActive={1} />);
+    expect(screen.getByRole("button", { name: "View & Filter, 1 active" })).toBeTruthy();
+  });
+
+  it("clears the name box with its button or Escape, and takes a page's own label", async () => {
+    media.desktop = false;
+    render(<Page searchLabel="Filter by file name" />);
+    await openViewOptions();
+    const box = screen.getByRole("textbox", { name: "Filter by file name" });
+    fireEvent.change(box, { target: { value: "rain" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect((box as HTMLInputElement).value).toBe("");
+
+    fireEvent.change(box, { target: { value: "rain" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect((box as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("dialog", { name: "View & Filter" })).toBeTruthy();
+  });
+
+  describe("naming a file on a phone", () => {
+    const nameBox = () => screen.getByLabelText("Filter by name…");
+
+    it("pins the sheet to the top with no dimming, leaving only the name box", async () => {
+      media.desktop = false;
+      render(<Page />);
+      const sheet = await openViewOptions();
+      expect(sheet.className).toContain("bottom-0");
+
+      act(() => nameBox().focus());
+      expect(sheet.className).toContain("top-0");
+      expect(screen.getByText(/Press Done on the keyboard/)).toBeTruthy();
+      expect(within(sheet).queryByRole("combobox", { name: "Sort" })).toBeNull();
+      expect(document.querySelector(".fixed.inset-0[class*='bg-black']")).toBeNull();
+
+      fireEvent.blur(nameBox());
+      expect(sheet.className).not.toContain("top-0");
+      expect(within(sheet).getByRole("combobox", { name: "Sort" })).toBeTruthy();
+    });
+
+    it("keeps the filters it holds while pinned", async () => {
+      media.desktop = false;
+      render(<Page />);
+      const sheet = await openViewOptions();
+      fireEvent.click(within(sheet).getByRole("button", { name: "Add filter" }));
+      fireEvent.click(await screen.findByText("Duration"));
+
+      act(() => nameBox().focus());
+      fireEvent.blur(nameBox());
+
+      expect(within(sheet).getByText("Duration")).toBeTruthy();
+    });
+
+    it("never moves the side sheet on desktop", async () => {
+      render(<Page />);
+      const sheet = await openViewOptions();
+      expect(sheet.className).toContain("right-0");
+      expect(screen.queryByText(/Press Done on the keyboard/)).toBeNull();
+    });
   });
 });

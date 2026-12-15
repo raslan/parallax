@@ -7,6 +7,7 @@ import { AddFolderDialog } from "@/components/settings/AddFolderDialog";
 import { EditFolderDialog } from "@/components/settings/EditFolderDialog";
 import { FolderCard } from "@/components/settings/FolderCard";
 import { MeasureView } from "@/components/settings/MeasureView";
+import { ObservatoryCacheCard } from "@/components/settings/ObservatoryCacheCard";
 import { RemoveFolderDialog } from "@/components/settings/RemoveFolderDialog";
 import { RemovedFolders } from "@/components/settings/RemovedFolders";
 import { EmptyState } from "@/components/EmptyState";
@@ -14,16 +15,10 @@ import { QueryError } from "@/components/QueryError";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useLibraryFolders } from "@/hooks/useLibraryFolders";
-import { api, audioLibrariesApi, imageApi, qk } from "@/lib/api";
+import { api, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
+import { scanFolderLibraries } from "@/lib/folderScan";
 import type { LibraryFolder } from "@/types/libraryFolder";
-
-/** A listing scan only: it makes the files appear. Hashes and detections wait until they are asked for. */
-function startScan({ kind, id }: LibraryFolder["libraries"][number]) {
-  if (kind === "video") return api.scanLibrary(id);
-  if (kind === "audio") return audioLibrariesApi.scanLibrary(id);
-  return imageApi.scanLibrary(id, { run_phash: false, run_nudenet: false, reset: false });
-}
 
 /** Settings → Libraries: every added folder and the types it is a library of; add, scan, edit, remove. */
 export function LibrariesTab() {
@@ -49,8 +44,8 @@ export function LibrariesTab() {
     );
 
   /** Starts the listing scan of each type; one that is already running (409) is fine. */
-  const scan = async (folder: LibraryFolder, announce: string) => {
-    const results = await Promise.allSettled(folder.libraries.map(startScan));
+  const scan = async (folder: LibraryFolder, announce: string, full = false) => {
+    const results = await scanFolderLibraries(folder.libraries, full);
     const failed = results.find(
       (r) => r.status === "rejected" && !String(r.reason).includes("409"),
     );
@@ -123,7 +118,8 @@ export function LibrariesTab() {
                 path={f.path}
                 summaries={summaries(f)}
                 scanning={isScanning(f)}
-                onScan={() => void scan(f, "")}
+                onRefresh={() => void scan(f, "")}
+                onRescan={() => void scan(f, "", true)}
                 onEdit={() => setEditing(f)}
                 onCoverage={() => setParams({ tab: "libraries", measure: String(f.id) })}
                 onRemove={() => setRemoving(f)}
@@ -138,6 +134,8 @@ export function LibrariesTab() {
         onRestore={(f) => void restore(f)}
         onForget={(f) => void forget(f)}
       />
+
+      <ObservatoryCacheCard />
 
       <AddFolderDialog
         open={adding}

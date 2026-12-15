@@ -6,18 +6,18 @@ import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useObservatoryScan } from "@/hooks/observatory/useObservatoryScan";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { OB_CONTROL, OB_HEADER_CONTROL, OB_ICON_CONTROL } from "@/lib/observatoryControls";
-import { observatoryHref } from "@/lib/observatoryRoutes";
+import { LIBRARIES_SETTINGS_PATH, observatoryHref } from "@/lib/observatoryRoutes";
 import { cn } from "@/lib/utils";
 import { LibrarySheet } from "./LibrarySheet";
 import { LibrarySwitcher } from "./LibrarySwitcher";
 import { ObservatoryMark } from "./ObservatoryMark";
 import { ParallaxMark } from "./ParallaxMark";
-import { RescanButton } from "./RescanButton";
+import { RefreshButton } from "./RefreshButton";
 import { observatoryTab, observatoryTabs } from "./observatory-nav";
 
 /**
  * Fixed 56px bar in the shape of Parallax's own header: mark and name, sliding tabs, the library
- * switcher (two or more libraries), Rescan (the only one), search, the settings gear, and the way
+ * switcher (two or more libraries), Refresh (the only one), search, the settings gear, and the way
  * back (on a phone the bottom bar carries it). Every link names the current library. It stays
  * mounted across pages, so it is what follows the running scan.
  */
@@ -26,8 +26,12 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
   const { rootId, roots, select } = useCurrentRoot();
   const desktop = useIsDesktop();
   const { scanning, progress, scan } = useObservatoryScan();
-  const manageHref = observatoryHref(rootId, "settings");
-  const switcher = { roots, currentId: rootId, onSelect: select, manageHref };
+  const switcher = {
+    roots,
+    currentId: rootId,
+    onSelect: select,
+    manageHref: LIBRARIES_SETTINGS_PATH,
+  };
 
   return (
     <header className="app-header flex shrink-0 items-center gap-3 border-b border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))]">
@@ -63,11 +67,11 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
       <div className="ml-auto flex min-w-0 items-center gap-1">
         {desktop ? <LibrarySwitcher {...switcher} /> : <LibrarySheet {...switcher} />}
         {rootId !== null && (
-          <RescanButton
+          <RefreshButton
             scanning={scanning}
             progress={progress}
             pending={scan.isPending}
-            onRescan={() => scan.mutate()}
+            onRefresh={() => scan.mutate()}
           />
         )}
         <button
@@ -85,8 +89,8 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
           Search your library
         </button>
         <Link
-          to={manageHref}
-          aria-label="Observatory settings"
+          to={LIBRARIES_SETTINGS_PATH}
+          aria-label="Library settings"
           className={cn(
             OB_ICON_CONTROL,
             OB_HEADER_CONTROL,

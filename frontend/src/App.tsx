@@ -41,7 +41,6 @@ const AudioOriginals = page(() => import("@/pages/AudioOriginals"), "AudioOrigin
 const ObservatoryLibrary = page(() => import("@/pages/observatory/Library"), "Library");
 const ObservatoryFolders = page(() => import("@/pages/observatory/Folders"), "Folders");
 const ObservatoryAudio = page(() => import("@/pages/observatory/Audio"), "Audio");
-const ObservatorySettings = page(() => import("@/pages/observatory/Settings"), "Settings");
 
 // Dev-only: keeps the devtools bundle out of the production build entirely.
 const Devtools = import.meta.env.DEV
@@ -101,7 +100,6 @@ export default function App() {
                   <Route path="/observatory" element={<ObservatoryLibrary />} />
                   <Route path="/observatory/folders" element={<ObservatoryFolders />} />
                   <Route path="/observatory/audio" element={<ObservatoryAudio />} />
-                  <Route path="/observatory/settings" element={<ObservatorySettings />} />
                 </Route>
               </Routes>
             </AuthGate>

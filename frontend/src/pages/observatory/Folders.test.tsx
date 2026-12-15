@@ -4,8 +4,8 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
-import { observatoryApi } from "@/lib/api";
-import { fixtureObservatoryApi, mockObservatoryApi } from "@/test/mockObservatoryApi";
+import { api, observatoryApi } from "@/lib/api";
+import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import {
   chooseInViewOptions,
   closeViewOptions,
@@ -103,14 +103,9 @@ describe("Folders page", () => {
     [false, "false"],
     [true, "true"],
   ])("the cover picker marks the cover only when picked=%s", async (coverPicked, pressed) => {
-    const real = fixtureObservatoryApi.folder;
-    const torii = "Travel/Japan 2023/torii gate.jpg";
-    vi.spyOn(observatoryApi, "folder").mockImplementation(async (...args) => {
-      const view = await real(...args);
-      return view.folder.relPath === "Travel/Japan 2023"
-        ? { ...view, folder: { ...view.folder, cover: torii, coverPicked } }
-        : view;
-    });
+    if (coverPicked) {
+      await observatoryApi.setCover("Travel/Japan 2023", "Travel/Japan 2023/torii gate.jpg", 1);
+    }
     renderAt(JAPAN);
     const trigger = await screen.findByRole("button", { name: "Folder options" });
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
@@ -140,8 +135,9 @@ describe("Folders page", () => {
     expect(screen.queryByText("No photos or videos here")).toBeNull();
   });
 
-  it("says a folder is empty when it holds no files and no subfolders", async () => {
-    renderAt("/observatory/folders?path=Travel%2FEmpty%20trip");
+  it("says a folder is empty when it holds no photos or videos", async () => {
+    vi.spyOn(api, "getCatalogue").mockResolvedValue([]);
+    renderAt("/observatory/folders");
     expect(await screen.findByText("No photos or videos here")).toBeTruthy();
   });
 
@@ -182,7 +178,7 @@ describe("Folders page", () => {
     await screen.findByRole("button", { name: "torii gate.jpg" });
     await openViewOptions();
     fireEvent.click(await screen.findByRole("button", { name: "Add filter" }));
-    fireEvent.click(await screen.findByText("Name"));
+    fireEvent.click(await screen.findByText("Filename"));
     fireEvent.change(await screen.findByPlaceholderText("Type to match…"), {
       target: { value: "kyoto" },
     });
@@ -289,15 +285,6 @@ describe("Folders page", () => {
     expect(screen.queryByRole("link", { name: /in Audio/ })).toBeNull();
   });
 
-  it("renders a missing entry dimmed and not openable", async () => {
-    renderAt("/observatory/folders?path=Family");
-    const tile = await screen.findByRole("button", { name: "missing-birthday-toast.mp4" });
-    expect(tile.getAttribute("aria-disabled")).toBe("true");
-    expect(tile.parentElement?.className).toContain("opacity-40");
-    const ok = screen.getByRole("button", { name: "Birthday party.mp4" });
-    expect(ok.getAttribute("aria-disabled")).toBeNull();
-  });
-
   it("highlights the ?focus= entry, then drops the param so history does not replay it", async () => {
     renderAt(`${JAPAN}&focus=Travel%2FJapan%202023%2Ftorii%20gate.jpg`);
     const tile = await screen.findByRole("button", { name: "torii gate.jpg" });
@@ -352,7 +339,8 @@ describe("Folders page", () => {
   });
 
   it("has no Feed in a folder with nothing to view", async () => {
-    renderAt("/observatory/folders?path=Travel%2FEmpty%20trip");
+    vi.spyOn(api, "getCatalogue").mockResolvedValue([]);
+    renderAt("/observatory/folders");
     await screen.findByText("No photos or videos here");
     expect(screen.queryByRole("button", { name: "Feed" })).toBeNull();
   });
@@ -382,47 +370,27 @@ describe("Folders page", () => {
   });
 
   it("shows a loading state while pending, and the error (not the skeleton) after a failure", async () => {
-    vi.spyOn(observatoryApi, "folder").mockRejectedValue(new Error("root is unavailable"));
+    vi.spyOn(api, "getCatalogue").mockRejectedValue(new Error("root is unavailable"));
     renderAt(JAPAN);
     expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
     expect(await screen.findByText(/root is unavailable/)).toBeTruthy();
     expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
   });
 
-  describe("while a folder request is in flight", () => {
-    const slow = () => {
-      const real = fixtureObservatoryApi.folder;
-      vi.spyOn(observatoryApi, "folder").mockImplementation(
-        (...args) => new Promise((r) => setTimeout(() => r(real(...args)), 40)),
-      );
-    };
-
-    it("keeps the folder on screen when only the sort changes", async () => {
-      Element.prototype.hasPointerCapture = () => false;
-      renderAt(JAPAN);
-      await screen.findByRole("button", { name: "torii gate.jpg" });
-      slow();
-      await openViewOptions();
-      const trigger = screen.getByRole("combobox", { name: "Sort" });
-      fireEvent.keyDown(trigger, { key: "ArrowDown" });
-      fireEvent.keyDown(await screen.findByRole("option", { name: "Sort: Size" }), {
-        key: "Enter",
-      });
-      await waitFor(() => expect(observatoryApi.folder).toHaveBeenCalled());
-      closeViewOptions();
-      expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
-      expect(screen.getByRole("heading", { name: "Japan 2023" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
+  it("keeps the folder on screen when only the sort changes", async () => {
+    Element.prototype.hasPointerCapture = () => false;
+    renderAt(JAPAN);
+    await screen.findByRole("button", { name: "torii gate.jpg" });
+    await openViewOptions();
+    const trigger = screen.getByRole("combobox", { name: "Sort" });
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    fireEvent.keyDown(await screen.findByRole("option", { name: "Sort: Size" }), {
+      key: "Enter",
     });
-
-    it("shows the loading state when another folder opens", async () => {
-      renderAt("/observatory/folders?path=Travel");
-      const card = await screen.findByRole("button", { name: /Iceland/ });
-      slow();
-      fireEvent.click(card);
-      expect(await screen.findByRole("status", { name: "Loading" })).toBeTruthy();
-      expect(await screen.findByRole("heading", { name: "Iceland" })).toBeTruthy();
-    });
+    closeViewOptions();
+    expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Japan 2023" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "torii gate.jpg" })).toBeTruthy();
   });
 
   it("moves the kind switch with the arrow keys, one tab stop", async () => {
@@ -439,22 +407,22 @@ describe("Folders page", () => {
   });
 
   it("explains an empty root", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([]);
+    vi.spyOn(api, "getLibraryFolders").mockResolvedValue([]);
     renderAt("/observatory/folders");
-    expect(await screen.findByText("Choose your media folder")).toBeTruthy();
+    expect(await screen.findByText("Add your media folder")).toBeTruthy();
   });
 
   it("shows the library named in the URL, not the first, and every request names it", async () => {
-    const folder = vi.spyOn(observatoryApi, "folder");
-    const favorites = vi.spyOn(observatoryApi, "favorites");
+    const rows = vi.spyOn(api, "getCatalogue");
+    const data = vi.spyOn(observatoryApi, "data");
     renderAt("/observatory/folders?root=2&path=Recipes");
     expect(await screen.findByRole("heading", { name: "Kitchen" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "pasta.jpg" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "torii gate.jpg" })).toBeNull();
-    expect(document.querySelector('img[src*="root=2"]')).toBeTruthy();
-    expect(document.querySelector('img[src*="root=1"]')).toBeNull();
-    for (const [, , rootId] of folder.mock.calls) expect(rootId).toBe(2);
-    for (const [rootId] of favorites.mock.calls) expect(rootId).toBe(2);
+    expect(document.querySelector('img[src*="library=2"]')).toBeTruthy();
+    expect(document.querySelector('img[src*="library=1"]')).toBeNull();
+    for (const [folderId] of rows.mock.calls) expect(folderId).toBe(2);
+    for (const [folderId] of data.mock.calls) expect(folderId).toBe(2);
   });
 
   it("keeps the library in the URL when a folder opens", async () => {

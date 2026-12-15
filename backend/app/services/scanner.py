@@ -13,13 +13,15 @@ from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
 from app.models.settings import get_setting
 from app.services.common import (
-    EXCLUDED_DIRS,
     arm_cancel,
     clear_cancel,
+    enter_scan_guard,
     fail_job,
+    in_ignored_dir,
+    is_ignored_dir,
     is_ignored_media_name,
-    library_scan_active,
     should_cancel,
+    unchanged_since_scan,
 )
 from app.services.date_reader import CONTAINER_CREATION_TAGS, collect, content_date
 from app.services.thumbnail_common import (
@@ -471,7 +473,7 @@ def rescan_file(db, file_obj: File) -> None:
 def _find_video_files(library_path: str) -> list[str]:
     paths = []
     for root, dirs, files in os.walk(library_path):
-        dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS]
+        dirs[:] = [d for d in dirs if not is_ignored_dir(d)]
         for name in files:
             if is_ignored_media_name(name):
                 continue
@@ -485,8 +487,9 @@ def _log(db, job_id: int, message: str, level: str = "info"):
     db.commit()
 
 
-def scan_library(library_id: int):
-    """Background task: discover files, probe metadata, generate thumbnails."""
+def scan_library(library_id: int, full: bool = False):
+    """Background task: discover files and probe metadata. A refresh keeps the metadata of a file
+    whose size and date are unchanged; `full` probes every file again."""
     db = SessionLocal()
     job = None
     scan_guard = contextlib.ExitStack()
@@ -514,7 +517,7 @@ def scan_library(library_id: int):
 
         # The filesystem watcher leaves this library alone until we finish — see
         # common.library_scan_active. Registered before the row snapshot below.
-        scan_guard.enter_context(library_scan_active("video", library_id))
+        enter_scan_guard(scan_guard, db, job, "video", library_id)
 
         _log(db, job.id, f"Scanning library: {library.path}")
         video_paths = _find_video_files(library.path)
@@ -598,7 +601,15 @@ def scan_library(library_id: int):
         # subprocess.run releases the GIL while ffprobe is running, so a small
         # thread pool still parallelizes real wall-clock work — same pattern
         # (and same setting) as duplicates.py's pHash extraction.
-        work_items = [(fid, f.path) for fid, f in by_id.items()]
+        # A file whose size and date are what the last probe saw keeps its metadata: a rescan
+        # then costs a stat per file, not an ffprobe. A failed probe (no duration) is retried.
+        work_items = [
+            (fid, f.path)
+            for fid, f in by_id.items()
+            if full or f.duration is None or not unchanged_since_scan(f, f.path)
+        ]
+        job.total_files = len(work_items)
+        db.commit()
         n_concurrent = max(1, int(get_setting(db, "scan_prefetch", "4")))
 
         def _scan_one(file_id: int, path: str) -> tuple[int, dict | None, str | None]:
@@ -656,7 +667,7 @@ def scan_library(library_id: int):
         clear_cancel(job.id)
 
         for path, file_obj in existing.items():
-            if not os.path.exists(path):
+            if not os.path.exists(path) or in_ignored_dir(library.path, path):
                 try:
                     os.remove(thumbnail_path(file_obj.id))
                 except FileNotFoundError:

@@ -7,7 +7,8 @@ from app.models.audio_library import AudioLibrary
 from app.models.image_library import ImageLibrary
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
-from app.services.common import EXCLUDED_DIRS, is_ignored_media_name, library_overlap, now
+from app.services import observatory_data
+from app.services.common import is_ignored_dir, is_ignored_media_name, library_overlap, now
 from app.services.sandbox_common import kind_of
 
 Kind = Literal["video", "image", "audio"]
@@ -60,10 +61,15 @@ def backfill_library_folders(db: Session) -> None:
     for model in _MODELS.values():
         for lib in db.query(model).filter(model.folder_id.is_(None)).order_by(model.id):
             attach_folder(db, lib)
-    for folder in db.query(LibraryFolder).filter(LibraryFolder.removed_at.is_(None)):
-        if not folder_libraries(db, folder):
+    db.flush()
+    for folder in db.query(LibraryFolder):
+        has_libraries = bool(folder_libraries(db, folder))
+        if folder.removed_at is None and not has_libraries:
             folder.removed_at = now()
             folder.removed_kinds = ""
+        elif folder.removed_at is not None and has_libraries:
+            folder.removed_at = None
+            folder.removed_kinds = None
     db.commit()
 
 
@@ -84,7 +90,7 @@ def count_media(path: str) -> dict[str, int]:
         raise FolderInvalid("Path does not exist or is not a directory")
     counts = {"video": 0, "image": 0, "audio": 0}
     for _root, dirs, files in os.walk(path):
-        dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS]
+        dirs[:] = [d for d in dirs if not is_ignored_dir(d)]
         for name in files:
             kind = kind_of(name)
             if kind in counts and not is_ignored_media_name(name):
@@ -165,8 +171,11 @@ def mark_removed(db: Session, folder: LibraryFolder, kinds: list[str]) -> None:
     folder.removed_at = now()
     folder.removed_kinds = ",".join(kinds)
     db.commit()
+    observatory_data.drop_derived(folder.id)
 
 
 def forget_folder(db: Session, folder: LibraryFolder) -> None:
+    observatory_data.forget(folder.id)
+    observatory_data.drop_derived(folder.id)
     db.delete(folder)
     db.commit()

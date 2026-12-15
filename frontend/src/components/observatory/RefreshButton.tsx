@@ -3,28 +3,28 @@ import { OB_HEADER_CONTROL, OB_HEIGHT } from "@/lib/observatoryControls";
 import { cn } from "@/lib/utils";
 
 /**
- * The header's Rescan of the current library. While its scan runs the button waits, its icon turns
+ * The header's Refresh of the current library. While its scan runs the button waits, its icon turns
  * and it shows the percentage when one is known. The word shows only on wide screens.
  */
-export function RescanButton({
+export function RefreshButton({
   scanning,
   progress,
   pending,
-  onRescan,
+  onRefresh,
 }: {
   scanning: boolean;
   progress: number | null;
   pending: boolean;
-  onRescan: () => void;
+  onRefresh: () => void;
 }) {
   const status = scanning ? "Scanning your folder" : "";
   return (
     <>
       <button
         type="button"
-        onClick={onRescan}
+        onClick={onRefresh}
         disabled={scanning || pending}
-        aria-label={!scanning ? "Rescan" : progress === null ? status : `${status}: ${progress}%`}
+        aria-label={!scanning ? "Refresh" : progress === null ? status : `${status}: ${progress}%`}
         className={cn(
           OB_HEIGHT,
           OB_HEADER_CONTROL,
@@ -36,7 +36,7 @@ export function RescanButton({
           aria-hidden
         />
         {!scanning ? (
-          <span className="hidden lg:inline">Rescan</span>
+          <span className="hidden lg:inline">Refresh</span>
         ) : (
           progress !== null && <span>{progress}%</span>
         )}

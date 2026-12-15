@@ -2,8 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { useNavigate } from "react-router";
-import { observatoryApi } from "@/lib/api";
-import type { ObsAllEntry } from "@/types/observatory";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { observatoryWrapper } from "@/test/observatoryWrapper";
 import { useAllFilesView } from "./useAllFilesView";
@@ -20,8 +18,6 @@ function setup(url = "/observatory?root=1") {
   const { wrapper } = observatoryWrapper(url);
   return renderHook(() => ({ v: useAllFilesView(), navigate: useNavigate() }), { wrapper });
 }
-
-const never = () => new Promise<ObsAllEntry[]>(() => {});
 
 describe("useAllFilesView", () => {
   it("shows video and image only, newest added first by default", async () => {
@@ -65,7 +61,8 @@ describe("useAllFilesView", () => {
     expect(result.current.v.entries.map((e) => e.name)).toEqual(["Kyoto rain.mp4"]);
     act(() => result.current.v.setSearch(""));
     act(() => {
-      result.current.v.builder.addClause("size");
+      const id = result.current.v.builder.addClause("size");
+      result.current.v.builder.updateClause(id!, { value: 50 });
     });
     await waitFor(() => expect(result.current.v.entries.length).toBeGreaterThan(0));
     expect(result.current.v.entries.every((e) => e.size > 50 * 1024 * 1024)).toBe(true);
@@ -98,22 +95,20 @@ describe("useAllFilesView", () => {
     });
   });
 
-  it("a sort change keeps the grid while the new order loads", async () => {
+  it("a sort change reorders the grid at once", async () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.v.all.isSuccess).toBe(true));
     const before = result.current.v.entries.map((e) => e.relPath);
-    vi.spyOn(observatoryApi, "allFiles").mockImplementation(never);
     act(() => result.current.v.setSort("size"));
-    expect(result.current.v.all.isPlaceholderData).toBe(true);
-    expect(result.current.v.entries.map((e) => e.relPath)).toEqual(before);
+    expect(result.current.v.all.isSuccess).toBe(true);
+    expect(result.current.v.entries.map((e) => e.relPath)).not.toEqual(before);
   });
 
-  it("a kind change starts pending instead of showing the other kind", async () => {
+  it("a kind change narrows the grid at once", async () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.v.all.isSuccess).toBe(true));
-    vi.spyOn(observatoryApi, "allFiles").mockImplementation(never);
     act(() => result.current.v.setKind("video"));
-    expect(result.current.v.all.isPending).toBe(true);
-    expect(result.current.v.all.data).toBeUndefined();
+    expect(result.current.v.entries.length).toBeGreaterThan(0);
+    expect(result.current.v.entries.every((e) => e.kind === "video")).toBe(true);
   });
 });

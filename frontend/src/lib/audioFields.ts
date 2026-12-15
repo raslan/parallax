@@ -22,5 +22,5 @@ export const audioFields: FieldDef<AudioFile>[] = [
       { label: "500 MB", value: 500 },
     ],
   }),
-  filenameField((r) => r.filename),
+  filenameField((r) => r.filename, { nfc: true }),
 ];

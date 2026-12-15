@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent, act, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ObsEntry } from "@/types/observatory";
-import { observatoryApi } from "@/lib/api/observatory";
 
 vi.mock("@/components/VideoJsPlayer", () => ({
   default: () => <div data-testid="player" className="video-js" tabIndex={0} />,
@@ -30,7 +29,7 @@ const photo = (over: Partial<ObsEntry> = {}): ObsEntry => ({
   ...over,
 });
 
-const live = photo({ liveClip: "trip/a.MOV", liveChecked: true });
+const live = photo({ liveClip: "trip/a.MOV" });
 
 function open(entry: ObsEntry) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -176,31 +175,8 @@ describe("Live Photos", () => {
   });
 
   it("a photo with no clip is unchanged: no toggle", () => {
-    open(photo({ liveChecked: true }));
+    open(photo());
     expect(screen.queryByRole("button", { name: "Play Live Photo" })).toBeNull();
     expect(screen.getByRole("img", { name: "a.jpg" })).toBeTruthy();
-  });
-
-  it("asks the server once for a photo it has not checked, then offers the clip", async () => {
-    const ask = vi
-      .spyOn(observatoryApi, "liveClips")
-      .mockResolvedValue({ clips: { "trip/a.jpg": "trip/a.MOV" } });
-    open(photo({ liveChecked: false }));
-    expect(ask).toHaveBeenCalledWith(["trip/a.jpg"], 1);
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Play Live Photo" })).toBeTruthy(),
-    );
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(200);
-    });
-    expect(ask).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not ask for a checked photo or for a video", () => {
-    const ask = vi.spyOn(observatoryApi, "liveClips");
-    open(photo({ liveChecked: true }));
-    cleanup();
-    open(photo({ kind: "video", relPath: "v.mp4", name: "v.mp4" }));
-    expect(ask).not.toHaveBeenCalled();
   });
 });

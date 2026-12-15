@@ -94,6 +94,17 @@ describe("LibrariesTab", () => {
     expect(await screen.findByText("12")).toBeTruthy();
   });
 
+  it("Refresh keeps what is unchanged and Rescan reads every file again", async () => {
+    a.scanLibrary.mockResolvedValue({} as never);
+    open();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh Holidays" }));
+    await waitFor(() => expect(a.scanLibrary).toHaveBeenLastCalledWith(4, false));
+    fireEvent.click(await screen.findByRole("button", { name: "Rescan Holidays" }));
+
+    await waitFor(() => expect(a.scanLibrary).toHaveBeenLastCalledWith(4, true));
+  });
+
   it("Remove asks first and nothing is removed until a button is pressed", async () => {
     a.removeLibraryFolder.mockResolvedValue(undefined);
     open();
@@ -137,7 +148,7 @@ describe("LibrariesTab", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Restore Old dump" }));
 
     await waitFor(() => expect(a.restoreLibraryFolder).toHaveBeenCalledWith(9));
-    await waitFor(() => expect(a.scanLibrary).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(a.scanLibrary).toHaveBeenCalledWith(7, false));
   });
 
   it("Delete for good forgets a removed folder after a confirm", async () => {

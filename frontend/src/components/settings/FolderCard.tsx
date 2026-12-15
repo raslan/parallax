@@ -1,4 +1,4 @@
-import { BarChart3, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { BarChart3, Pencil, RefreshCw, ScanSearch, Trash2 } from "lucide-react";
 import { RelativeTime } from "@/components/RelativeTime";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,13 +11,14 @@ export interface KindSummary {
   scannedAt: string | null;
 }
 
-/** One added folder: what it holds per type, and Scan, Edit, what is computed, Remove. */
+/** One added folder: what it holds per type, and Refresh, Rescan, what is computed, Edit, Remove. */
 export function FolderCard({
   name,
   path,
   summaries,
   scanning,
-  onScan,
+  onRefresh,
+  onRescan,
   onEdit,
   onCoverage,
   onRemove,
@@ -26,7 +27,8 @@ export function FolderCard({
   path: string;
   summaries: KindSummary[];
   scanning: boolean;
-  onScan: () => void;
+  onRefresh: () => void;
+  onRescan: () => void;
   onEdit: () => void;
   onCoverage: () => void;
   onRemove: () => void;
@@ -47,12 +49,24 @@ export function FolderCard({
               size="icon"
               variant="ghost"
               className="h-8 w-8"
-              title="Scan for new and removed files"
-              aria-label={`Scan ${name}`}
+              title="Refresh: look for new, changed and removed files"
+              aria-label={`Refresh ${name}`}
               disabled={scanning}
-              onClick={onScan}
+              onClick={onRefresh}
             >
               <RefreshCw className={`h-4 w-4 ${scanning ? "animate-spin" : ""}`} />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              title="Rescan: read every file again, slower"
+              aria-label={`Rescan ${name}`}
+              disabled={scanning}
+              onClick={onRescan}
+            >
+              <ScanSearch className="h-4 w-4" />
             </Button>
             <Button
               type="button"

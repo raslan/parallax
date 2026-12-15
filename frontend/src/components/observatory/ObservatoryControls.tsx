@@ -1,14 +1,15 @@
-import { GalleryVertical, LayoutGrid, SlidersHorizontal, Star } from "lucide-react";
-import { Sheet, SheetTrigger } from "@/components/ui/sheet";
+import { GalleryVertical, LayoutGrid, Star } from "lucide-react";
+import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
+import { ToolbarSearch } from "@/components/DataToolbar";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { OB_CONTROL } from "@/lib/observatoryControls";
-import { activeFilterCount } from "@/lib/observatoryViewOptions";
-import type { LibraryBrowse, ObsViewOptions } from "@/types/observatory";
+import { GRID_SIZES, type GridSize } from "@/lib/observatoryGrid";
+import { SORT_OPTIONS } from "@/lib/observatorySort";
+import { KIND_OPTIONS } from "@/lib/observatoryViewOptions";
+import type { LibraryBrowse, ObsSort, ObsViewOptions } from "@/types/observatory";
 import { cn } from "@/lib/utils";
 import { ObButton } from "./ObButton";
 import { PillSwitch } from "./PillSwitch";
-import { QuickSearch } from "./QuickSearch";
-import { ViewOptionsSheet } from "./ViewOptionsSheet";
 
 const ROW_BUTTON = cn(
   OB_CONTROL,
@@ -16,9 +17,21 @@ const ROW_BUTTON = cn(
 );
 const ROW_LABEL = "max-md:hidden";
 
+const SORTS = SORT_OPTIONS.map((o) => ({ value: o.value, label: `Sort: ${o.label}` }));
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs text-muted-foreground">{title}</p>
+      {children}
+    </div>
+  );
+}
+
 /**
  * The control row of Library, Folders and Audio: Browse/Favorites, Feed where the page has it, and
- * "View & Filter", whose sheet holds everything else. Its badge counts what narrows the page.
+ * the shared "View & Filter" sheet, which holds everything else. Observatory's own settings (kind,
+ * tile size, favorites layout) sit above the shared ones; its badge counts what narrows the page.
  */
 export function ObservatoryControls({
   browse,
@@ -32,10 +45,8 @@ export function ObservatoryControls({
   feed: boolean;
   onFeed?: () => void;
 }) {
-  // The favorites layout is only a choice while the favorites are showing.
-  const view = browse === "favorites" ? options : { ...options, favoritesLayout: undefined };
-  const active = activeFilterCount(view);
   const desktop = useIsDesktop();
+  const { kind, onKind, gridSize, onGridSize, favoritesLayout, onFavoritesLayout } = options;
   return (
     <div className="flex items-center justify-between gap-2">
       <PillSwitch
@@ -50,9 +61,13 @@ export function ObservatoryControls({
       />
       <div className="flex items-center gap-2">
         {desktop && (
-          <div className="w-56">
-            <QuickSearch value={options.search} onChange={options.onSearch} />
-          </div>
+          <ToolbarSearch
+            value={options.search}
+            onChange={options.onSearch}
+            placeholder="Filter by name…"
+            label="Filter by file name"
+            className="w-56"
+          />
         )}
         {feed && (
           <ObButton
@@ -66,28 +81,62 @@ export function ObservatoryControls({
             <span className={ROW_LABEL}>Feed</span>
           </ObButton>
         )}
-        <Sheet>
-          <SheetTrigger asChild>
-            <ObButton
-              type="button"
-              variant="outline"
-              aria-label={active > 0 ? `View & Filter, ${active} active` : "View & Filter"}
-              className={cn(ROW_BUTTON, "relative")}
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden />
-              <span className={ROW_LABEL}>View & Filter</span>
-              {active > 0 && (
-                <span
-                  aria-hidden
-                  className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-3xs font-semibold tabular-nums text-primary-foreground"
-                >
-                  {active}
-                </span>
+        <ViewFilterSheet
+          search={options.search}
+          onSearch={options.onSearch}
+          searchLabel="Filter by file name"
+          registry={options.registry}
+          builder={options.builder}
+          extraActive={kind !== undefined && kind !== "all" ? 1 : 0}
+          sort={
+            options.showSort
+              ? {
+                  options: SORTS,
+                  key: options.sort,
+                  onKey: (key) => options.onSort(key as ObsSort),
+                  dir: options.sortDir,
+                  onDir: options.onSortDir,
+                }
+              : undefined
+          }
+          className="ob-shell outline-hidden"
+          triggerClassName={cn(ROW_BUTTON, "relative")}
+          before={
+            <>
+              {kind !== undefined && onKind && (
+                <Section title="Show">
+                  <PillSwitch label="Show" value={kind} onChange={onKind} options={KIND_OPTIONS} />
+                </Section>
               )}
-            </ObButton>
-          </SheetTrigger>
-          <ViewOptionsSheet {...view} />
-        </Sheet>
+              {gridSize !== undefined && onGridSize && (
+                <Section title="Tile size">
+                  <PillSwitch
+                    label="Tile size"
+                    value={gridSize}
+                    onChange={onGridSize}
+                    options={(Object.keys(GRID_SIZES) as GridSize[]).map((id) => ({
+                      id,
+                      label: GRID_SIZES[id].label,
+                    }))}
+                  />
+                </Section>
+              )}
+              {browse === "favorites" && favoritesLayout !== undefined && onFavoritesLayout && (
+                <Section title="Favorites layout">
+                  <PillSwitch
+                    label="Favorites layout"
+                    value={favoritesLayout}
+                    onChange={onFavoritesLayout}
+                    options={[
+                      { id: "folders", label: "By folder" },
+                      { id: "all", label: "All" },
+                    ]}
+                  />
+                </Section>
+              )}
+            </>
+          }
+        />
       </div>
     </div>
   );

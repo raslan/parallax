@@ -1,77 +1,71 @@
 import type { FieldDef } from "@/hooks/useQueryBuilder";
-import type { ObsEntry } from "@/types/observatory";
-import {
-  dateField,
-  durationField,
-  filenameField,
-  orientationField,
-  resolutionField,
-  sizeField,
-} from "@/lib/fileFieldFactories";
+import { audioFields } from "@/lib/audioFields";
+import { catalogueToAudioFile } from "@/lib/audioFile";
+import { catalogueToImageFile } from "@/lib/imageFile";
+import { imageFields } from "@/lib/imageFields";
+import { catalogueToVideoFile } from "@/lib/videoFile";
+import { videoFields } from "@/lib/videoFields";
+import type { CatalogueHeavy } from "@/types/catalogue";
+import type { LibraryKind, ObsEntry } from "@/types/observatory";
 
-/** The stored size is already the displayed one (the scanner swaps it for EXIF 5-8). */
-const shownWidth = (e: ObsEntry) => e.width;
-const shownHeight = (e: ObsEntry) => e.height;
+/** The heavy values filters read, by catalogue row id (content detections of the photos). */
+export type Heavy = ReadonlyMap<number, CatalogueHeavy>;
 
-/** The three dates: what the file says, when a scan first saw it, the file's own mtime. A file
- * with no content date or no scan time yet is judged by its modified time, as the sorts do. */
-const dateFields: FieldDef<ObsEntry>[] = [
-  dateField("takenAt", "Content date", (e) => e.takenAt ?? e.mtime),
-  dateField("addedAt", "Added to library", (e) => e.addedAt ?? e.mtime),
-  dateField("mtime", "Date modified", (e) => e.mtime),
-];
+/**
+ * A field list written for one file shape, offered over entries: each test runs on the entry's
+ * catalogue row turned into that shape. An entry with no row (a favorite whose file is gone)
+ * fails every test, as a file with no value does.
+ */
+function over<F>(fields: FieldDef<F>[], toFile: (e: ObsEntry) => F | null): FieldDef<ObsEntry>[] {
+  return fields.map((field) => ({
+    ...field,
+    getRowId: undefined,
+    test:
+      field.test &&
+      ((e: ObsEntry, operator, value) => {
+        const file = toFile(e);
+        return file !== null && field.test!(file, operator, value);
+      }),
+  }));
+}
 
-/** Filters over the cheap catalogue fields only; nothing here needs a probe or a scan. */
-export const observatoryFields: FieldDef<ObsEntry>[] = [
-  filenameField((e) => e.name, { label: "Name", nfc: true }),
-  {
-    key: "kind",
-    label: "Kind",
-    category: "numeric",
-    valueType: "select",
-    operators: ["eq"],
-    defaultOperator: "eq",
-    defaultValue: "video",
-    options: [
-      { label: "Video", value: "video" },
-      { label: "Image", value: "image" },
-      { label: "Audio", value: "audio" },
-    ],
-    test: (e, _op, value) => e.kind === value,
-  },
-  sizeField((e) => e.size, {
-    defaultValue: 50,
-    presets: [
-      { label: "10 MB", value: 10 },
-      { label: "100 MB", value: 100 },
-      { label: "1 GB", value: 1024 },
-    ],
-  }),
-  ...dateFields,
-  durationField((e) => e.duration),
-  resolutionField(shownWidth, shownHeight),
-  orientationField(shownWidth, shownHeight),
-];
+const videoOf = (e: ObsEntry) => (e.row ? catalogueToVideoFile(e.row, "") : null);
+const audioOf = (e: ObsEntry) => (e.row ? catalogueToAudioFile(e.row, "") : null);
+const imageOf = (heavy: Heavy) => (e: ObsEntry) =>
+  e.row ? catalogueToImageFile(e.row, "", heavy.get(e.row.id)) : null;
 
-/** The Library drops audio (it has its own page), so its Kind filter does not offer it. */
-export const libraryFields: FieldDef<ObsEntry>[] = observatoryFields.map((f) =>
-  f.key === "kind" ? { ...f, options: f.options?.filter((o) => o.value !== "audio") } : f,
-);
+/** The fields every kind of the mixed Library has: those the video and image lists share. */
+function shared(video: FieldDef<ObsEntry>[], image: FieldDef<ObsEntry>[]): FieldDef<ObsEntry>[] {
+  const imageByKey = new Map(image.map((f) => [f.key, f]));
+  return video.flatMap((v) => {
+    const i = imageByKey.get(v.key);
+    if (!i?.test || !v.test) return [];
+    const [testVideo, testImage] = [v.test, i.test];
+    return [
+      {
+        ...v,
+        test: (e: ObsEntry, op: Parameters<typeof testVideo>[1], value: unknown) =>
+          (e.kind === "image" ? testImage : testVideo)(e, op, value),
+      },
+    ];
+  });
+}
 
-/** What a recording has to filter on (no dimensions): the Audio page's sheet. */
-export const audioFields: FieldDef<ObsEntry>[] = [
-  filenameField((e) => e.name, { label: "Name", nfc: true }),
-  sizeField((e) => e.size, {
-    defaultValue: 10,
-    presets: [
-      { label: "5 MB", value: 5 },
-      { label: "50 MB", value: 50 },
-      { label: "500 MB", value: 500 },
-    ],
-  }),
-  ...dateFields,
-  durationField((e) => e.duration),
-];
+/**
+ * What the sheet offers for the Library's kind switch: All has what photos and videos share,
+ * Videos adds the video fields, Photos the image fields (including the content detections,
+ * which read `heavy` once it is loaded).
+ */
+export function fieldsFor(kind: LibraryKind, heavy: Heavy): FieldDef<ObsEntry>[] {
+  const video = over(videoFields, videoOf);
+  const image = over(imageFields, imageOf(heavy));
+  if (kind === "video") return video;
+  if (kind === "image") return image;
+  return shared(video, image);
+}
+
+/** What a recording has to filter on: the Audio page's sheet. */
+export const audioEntryFields: FieldDef<ObsEntry>[] = over(audioFields, audioOf);
 
 export function nameMatches(name: string, query: string): boolean {
   const q = query.normalize("NFC").trim().toLowerCase();

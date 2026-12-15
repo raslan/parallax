@@ -104,7 +104,11 @@ def delete_audio_library(
 
 
 @router.post("/{library_id}/scan", status_code=202)
-async def scan_audio_library_endpoint(library_id: int, db: Session = Depends(get_db)):
+async def scan_audio_library_endpoint(
+    library_id: int, full: bool = False, db: Session = Depends(get_db)
+):
+    """Look for new, changed and removed files. A file whose size and date are unchanged keeps its
+    metadata; with `full` every file is read again."""
     lib = db.get(AudioLibrary, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
@@ -120,7 +124,7 @@ async def scan_audio_library_endpoint(library_id: int, db: Session = Depends(get
     from app.queue import enqueue
     from app.services.audio_scanner import scan_audio_library
 
-    await enqueue(job.id, scan_audio_library, library_id, job.id)
+    await enqueue(job.id, scan_audio_library, library_id, job.id, full)
     return {"job_id": job.id}
 
 

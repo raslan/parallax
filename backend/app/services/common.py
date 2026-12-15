@@ -37,6 +37,29 @@ def is_ignored_media_name(name: str) -> bool:
     return name.startswith(".") or ".compressing" in name or ".transcoding" in name
 
 
+def is_ignored_dir(name: str) -> bool:
+    """True for a folder name a library walk never enters: `_originals` and hidden `.folders`."""
+    return name in EXCLUDED_DIRS or name.startswith(".")
+
+
+def in_ignored_dir(root: str, path: str) -> bool:
+    """True when `path` sits inside a folder the walks skip, counted below the library `root`."""
+    rel = os.path.relpath(path, root)
+    if rel.startswith(".."):
+        return False
+    return any(is_ignored_dir(part) for part in rel.split(os.sep)[:-1])
+
+
+def unchanged_since_scan(row, path: str) -> bool:
+    """True when a scanned file still has the size and modified time its row recorded, so a
+    rescan can keep its metadata instead of probing it again."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    return row.scanned_at is not None and row.file_mtime == st.st_mtime and row.size == st.st_size
+
+
 def library_overlap(existing_paths, path: str) -> str | None:
     """The existing library folder that `path` equals, sits inside, or contains — else None.
 
@@ -188,8 +211,25 @@ _active_scans: Counter[tuple[str, int]] = Counter()
 _active_scans_guard = threading.Lock()
 
 
+WATCHER_WAIT_NOTE = "Waiting for the file watcher to finish importing this library"
+
+
+def enter_scan_guard(stack: contextlib.ExitStack, db, job, kind: str, library_id: int) -> None:
+    """Register `job`'s scan of a library (see `library_scan_active`); while the watcher is busy
+    with that library the job says so, where it would otherwise sit at 0 / 0."""
+
+    def note() -> None:
+        job.current_file = WATCHER_WAIT_NOTE
+        db.commit()
+
+    stack.enter_context(library_scan_active(kind, library_id, on_wait=note))
+    if job.current_file == WATCHER_WAIT_NOTE:
+        job.current_file = None
+        db.commit()
+
+
 @contextlib.contextmanager
-def library_scan_active(kind: str, library_id: int):
+def library_scan_active(kind: str, library_id: int, on_wait: Callable[[], None] | None = None):
     """Mark a library (`kind` = "video" | "image" | "audio") as mid-scan.
 
     The filesystem watcher's whole-library reconcile inserts rows for every
@@ -200,9 +240,15 @@ def library_scan_active(kind: str, library_id: int):
     that arrived meanwhile.
     """
     key = (kind, library_id)
-    with apply_lock:  # waits out an in-flight watcher apply on this library
+    if not apply_lock.acquire(blocking=False):
+        if on_wait:
+            on_wait()
+        apply_lock.acquire()
+    try:  # the lock waits out an in-flight watcher apply on this library
         with _active_scans_guard:
             _active_scans[key] += 1
+    finally:
+        apply_lock.release()
     try:
         yield
     finally:

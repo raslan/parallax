@@ -11,15 +11,17 @@ from app.models.file import FileStatus
 from app.models.job import Job, JobStatus
 from app.services import media_length
 from app.services.common import (
-    EXCLUDED_DIRS,
     arm_cancel,
     clear_cancel,
+    enter_scan_guard,
     fail_job,
+    in_ignored_dir,
+    is_ignored_dir,
     is_ignored_media_name,
-    library_scan_active,
     log,
     now,
     should_cancel,
+    unchanged_since_scan,
 )
 from app.services.date_reader import CONTAINER_CREATION_TAGS, collect, content_date
 
@@ -217,7 +219,7 @@ def probe_audio_metadata(path: str, known: tuple | None = None) -> dict:
 def _find_audio_files(library_path: str) -> list[str]:
     paths = []
     for root, dirs, files in os.walk(library_path):
-        dirs[:] = [d for d in dirs if d not in EXCLUDED_DIRS]
+        dirs[:] = [d for d in dirs if not is_ignored_dir(d)]
         for name in files:
             if is_ignored_media_name(name):
                 continue
@@ -268,7 +270,7 @@ def rescan_audio_file(db, audio_file: AudioFile) -> None:
     db.commit()
 
 
-def scan_audio_library(library_id: int, job_id: int) -> None:
+def scan_audio_library(library_id: int, job_id: int, full: bool = False) -> None:
     """Job body: discover audio files, probe metadata, upsert `AudioFile` rows.
 
     The endpoint (see the libraries router) already created the `Job` row as
@@ -305,7 +307,7 @@ def scan_audio_library(library_id: int, job_id: int) -> None:
 
         # The filesystem watcher leaves this library alone until we finish — see
         # common.library_scan_active. Registered before the row snapshot below.
-        scan_guard.enter_context(library_scan_active("audio", library_id))
+        enter_scan_guard(scan_guard, db, job, "audio", library_id)
 
         log(db, job_id, f"Scanning audio library: {library.path}")
         audio_paths = _find_audio_files(library.path)
@@ -354,6 +356,10 @@ def scan_audio_library(library_id: int, job_id: int) -> None:
                 db.add(row)
                 existing[path] = row
 
+            if not full and row.status == FileStatus.DONE and unchanged_since_scan(row, path):
+                completed += 1
+                continue
+
             try:
                 known = (row.size, row.file_mtime, row.duration) if row.length_checked else None
                 meta = probe_audio_metadata_guarded(path, known)
@@ -393,7 +399,7 @@ def scan_audio_library(library_id: int, job_id: int) -> None:
             return
 
         for path, row in list(existing.items()):
-            if not os.path.exists(path):
+            if not os.path.exists(path) or in_ignored_dir(library.path, path):
                 db.delete(row)
         db.commit()
 

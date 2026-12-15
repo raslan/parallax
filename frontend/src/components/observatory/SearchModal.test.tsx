@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeAll } from "vitest";
 import { render, screen, cleanup, within, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { observatoryApi } from "@/lib/api";
+import { api } from "@/lib/api";
 import { AudioEngine } from "@/lib/audio/engine";
 import { fakeAudio } from "@/lib/audio/testFakes";
 import { Folders } from "@/pages/observatory/Folders";
@@ -194,25 +194,23 @@ describe("Observatory search modal", () => {
 
   it("caps long lists and shows the rest on request", async () => {
     const many = Array.from({ length: 70 }, (_, i) => ({
-      relPath: `Clips/clip ${i}.mp4`,
-      name: `clip ${i}.mp4`,
+      id: i + 1,
       kind: "video" as const,
+      library_id: 11,
+      rel_path: `Clips/clip ${i}.mp4`,
+      name: `clip ${i}.mp4`,
       size: 1,
       mtime: 0,
       width: 1920,
       height: 1080,
       duration: 5,
-      orientation: null,
-      takenAt: null,
-      missing: false,
-      favorite: false,
+      has_thumbnail: true,
+      has: [],
+      missing: [],
     }));
-    vi.spyOn(observatoryApi, "search").mockResolvedValue({
-      folders: [],
-      video: many,
-      image: [],
-      audio: [],
-    });
+    vi.spyOn(api, "getCatalogue").mockImplementation(async (_id, kind) =>
+      kind === "video" ? many : [],
+    );
     renderApp();
     await openAndType("clip");
     const dialog = await screen.findByRole("dialog", { name: "Search" });
@@ -220,15 +218,6 @@ describe("Observatory search modal", () => {
     expect(dialog.querySelectorAll("[data-ob-entry]")).toHaveLength(60);
     fireEvent.click(within(dialog).getByRole("button", { name: "Show all 70" }));
     expect(dialog.querySelectorAll("[data-ob-entry]")).toHaveLength(70);
-  });
-
-  it("dims a missing result and does not open it", async () => {
-    renderApp();
-    await openAndType("birthday");
-    const tile = await screen.findByRole("button", { name: "missing-birthday-toast.mp4" });
-    expect(tile.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(tile);
-    expect(screen.queryByRole("button", { name: "Close viewer" })).toBeNull();
   });
 
   it("path segments link to the folder and close the modal", async () => {

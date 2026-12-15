@@ -16,7 +16,6 @@ import { ViewerFooter, ViewerTitleBar } from "@/components/observatory/ViewerBar
 import { ViewerVideo } from "@/components/observatory/ViewerVideo";
 import { ZoomStage } from "@/components/ZoomStage";
 import { useFeedStep } from "@/hooks/observatory/useFeedStep";
-import { useLiveClip } from "@/hooks/observatory/useLiveClip";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 import { useViewerOverlay } from "@/hooks/observatory/useViewerOverlay";
 import { flipFrom } from "@/lib/flip";
@@ -146,7 +145,7 @@ function ViewerBody({
     };
   }, []);
 
-  const clip = useLiveClip(entry, rootId);
+  const clip = entry.kind === "image" && !entry.missing ? (entry.liveClip ?? null) : null;
   const [livePlaying, setLivePlaying] = useState<string | null>(null);
   const playing = clip !== null && livePlaying === entry.relPath;
   const setPlaying = useCallback((on: boolean) => setLivePlaying(on ? latest.current : null), []);

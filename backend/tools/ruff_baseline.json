@@ -143,17 +143,7 @@
     "BLE001": 2
   },
   "backend/app/services/observatory_peaks_job.py": {
-    "PLR0915": 1,
-    "S110": 1
-  },
-  "backend/app/services/observatory_scan_job.py": {
     "PLR0915": 1
-  },
-  "backend/app/services/observatory_scanner.py": {
-    "C901": 1,
-    "PLR0912": 1,
-    "PLR0915": 1,
-    "TID251": 2
   },
   "backend/app/services/organize_files.py": {
     "BLE001": 2
@@ -170,10 +160,6 @@
   },
   "backend/app/services/organize_tag_write.py": {
     "TID251": 1
-  },
-  "backend/app/services/phash_scanner.py": {
-    "BLE001": 2,
-    "PLR0915": 1
   },
   "backend/app/services/scanner.py": {
     "BLE001": 6,

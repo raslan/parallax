@@ -1,18 +1,9 @@
 import { beforeEach, vi } from "vitest";
+import { api, audioLibrariesApi, imageApi } from "@/lib/api";
 import { observatoryApi } from "@/lib/api/observatory";
-import type {
-  ObsAllEntry,
-  ObsBreadcrumb,
-  ObsEntry,
-  ObsFolder,
-  ObsFolderOptions,
-  ObsFolderView,
-  ObsRemovedRoot,
-  ObsRoot,
-  ObsSearchResult,
-  ObsSubtitleTracks,
-  ObsSort,
-} from "@/types/observatory";
+import type { CatalogueKind, CatalogueRow } from "@/types/catalogue";
+import type { LibraryFolder } from "@/types/libraryFolder";
+import type { ObsEntry, ObsSubtitleTracks, ObsUserData } from "@/types/observatory";
 import type { StreamPrepareStatus } from "@/types/stream";
 import {
   buildObservatoryFixtures,
@@ -34,47 +25,35 @@ const dbs = new Map<number, ObservatoryFixtures>([
   [2, buildSecondLibraryFixtures()],
 ]);
 
-const LIBRARY_BASE = {
-  lastScanAt: null,
-  lastScanStatus: null,
-  scanActive: false,
-  audioStart: null,
-  favorites: 0,
-  names: 0,
-};
-const initialRoots = (): ObsRoot[] => [
+const FOLDERS = (): LibraryFolder[] => [
   {
     id: 1,
-    path: "/media/observatory",
     name: "Observatory",
-    position: 0,
-    fileCount: 7000,
-    ...LIBRARY_BASE,
-    favorites: 3,
-    names: 2,
+    path: "/media/observatory",
+    libraries: [
+      { kind: "video", id: 11 },
+      { kind: "image", id: 12 },
+      { kind: "audio", id: 13 },
+    ],
+    removed_kinds: [],
+    obs_media_start: null,
+    obs_audio_start: null,
   },
   {
     id: 2,
-    path: "/media/podcasts",
     name: "Podcasts",
-    position: 1,
-    fileCount: 4,
-    ...LIBRARY_BASE,
-    favorites: 38,
-    names: 12,
+    path: "/media/podcasts",
+    libraries: [
+      { kind: "video", id: 21 },
+      { kind: "image", id: 22 },
+      { kind: "audio", id: 23 },
+    ],
+    removed_kinds: [],
+    obs_media_start: null,
+    obs_audio_start: null,
   },
 ];
-const initialRemoved = (): ObsRemovedRoot[] => [
-  { id: 3, path: "/media/phone", name: "Old phone dump", favorites: 2, names: 1 },
-];
-let roots = initialRoots();
-let removed = initialRemoved();
-
-function dbOf(rootId: number): ObservatoryFixtures {
-  const db = dbs.get(rootId);
-  if (!db || !roots.some((r) => r.id === rootId)) throw notFound("library not found");
-  return db;
-}
+let folders = FOLDERS();
 
 const SUBTITLES: Record<string, ObsSubtitleTracks> = {
   "Travel/clip.mp4": [
@@ -94,279 +73,124 @@ const LIVE_PAIRS: Record<string, string> = {
 
 const notFound = (what: string) => new Error(`404: ${JSON.stringify({ detail: what })}`);
 
-const parentOf = (relPath: string) => relPath.slice(0, Math.max(0, relPath.lastIndexOf("/")));
-const baseName = (relPath: string) => relPath.slice(relPath.lastIndexOf("/") + 1);
-
-function folderOf(db: ObservatoryFixtures, relPath: string): ObsFolder {
-  const meta = db.folders.get(relPath);
-  if (!meta) throw notFound("folder not found");
-  const counts = { video: 0, image: 0, audio: 0, folders: 0 };
-  for (const e of db.entries) if (parentOf(e.relPath) === relPath) counts[e.kind]++;
-  for (const p of db.folders.keys()) if (p !== "" && parentOf(p) === relPath) counts.folders++;
-  const inside = { video: 0, image: 0, audio: 0 };
-  for (const e of db.entries) {
-    const clip = Object.values(LIVE_PAIRS).includes(e.relPath);
-    if (!clip && (relPath === "" || e.relPath.startsWith(`${relPath}/`))) inside[e.kind]++;
-  }
-  const coverPicked = meta.cover !== null;
-  const liveClips = new Set(Object.values(LIVE_PAIRS));
-  const newest = db.entries
-    .filter(
-      (e) =>
-        (relPath === "" || e.relPath.startsWith(`${relPath}/`)) &&
-        (e.kind === "image" || e.kind === "video") &&
-        !e.missing &&
-        !liveClips.has(e.relPath),
-    )
-    .sort((a, b) => (b.takenAt ?? b.mtime) - (a.takenAt ?? a.mtime))[0];
-  return {
-    relPath,
-    name: relPath === "" ? "Library" : baseName(relPath),
-    ...meta,
-    cover: meta.cover ?? newest?.relPath ?? null,
-    coverPicked,
-    counts,
-    inside,
-  };
+function dbOf(folderId: number): ObservatoryFixtures {
+  const db = dbs.get(folderId);
+  if (!db || !folders.some((f) => f.id === folderId)) throw notFound("library not found");
+  return db;
 }
 
-function breadcrumbsOf(db: ObservatoryFixtures, relPath: string): ObsBreadcrumb[] {
-  const crumbs: ObsBreadcrumb[] = [{ relPath: "", name: folderOf(db, "").name }];
-  const parts = relPath === "" ? [] : relPath.split("/");
-  for (let i = 1; i <= parts.length; i++) {
-    const p = parts.slice(0, i).join("/");
-    const f = folderOf(db, p);
-    crumbs.push({ relPath: p, name: f.alias ?? f.name });
-  }
-  return crumbs;
-}
-
-const byName = (a: ObsEntry, b: ObsEntry) =>
-  a.name.localeCompare(b.name, undefined, { numeric: true });
-
-function sortValue(e: ObsEntry, sort: ObsSort): number | string | null {
-  if (sort === "extension") return e.name.slice(e.name.lastIndexOf(".")).toLowerCase();
-  if (sort === "size") return e.size;
-  if (sort === "duration") return e.duration;
-  if (sort === "bitrate") return e.duration ? (e.size * 8) / e.duration : null;
-  if (sort === "added") return e.addedAt ?? e.mtime;
-  if (sort === "modified") return e.mtime;
-  return e.takenAt ?? e.mtime;
-}
-
-function sortEntries(list: ObsEntry[], { sort = "name", dir }: ObsFolderOptions): ObsEntry[] {
-  const desc = (dir ?? (sort === "name" || sort === "extension" ? "asc" : "desc")) === "desc";
-  const byNameFirst = [...list].sort(byName);
-  if (sort === "name") return desc ? byNameFirst.reverse() : byNameFirst;
-  const valued = byNameFirst.filter((e) => sortValue(e, sort) !== null);
-  const missing = byNameFirst.filter((e) => sortValue(e, sort) === null);
-  valued.sort((x, y) => {
-    const a = sortValue(x, sort)!;
-    const b = sortValue(y, sort)!;
-    const order = a < b ? -1 : a > b ? 1 : 0;
-    return desc ? -order : order;
-  });
-  return [...valued, ...missing];
-}
-
-const norm = (s: string) => s.normalize("NFC").toLowerCase();
-const copy = (e: ObsEntry): ObsEntry => ({ ...e });
 const find = (db: ObservatoryFixtures, relPath: string) => {
   const e = db.entries.find((x) => x.relPath === relPath);
   if (!e) throw notFound("file not found");
   return e;
 };
 
-const asItem = (r: ObsRoot): ObsRoot => ({ ...r });
+/** The catalogue row the shared endpoint would answer for a fixture entry. */
+function rowOf(folderId: number, e: ObsEntry, id: number): CatalogueRow {
+  return {
+    id,
+    kind: e.kind,
+    library_id: folderId * 10 + (e.kind === "video" ? 1 : e.kind === "image" ? 2 : 3),
+    rel_path: e.relPath,
+    name: e.name,
+    size: e.size,
+    mtime: e.mtime,
+    ...(e.addedAt != null ? { added_at: new Date(e.addedAt * 1000).toISOString() } : {}),
+    ...(e.takenAt != null ? { taken_at: e.takenAt } : {}),
+    ...(e.width != null ? { width: e.width } : {}),
+    ...(e.height != null ? { height: e.height } : {}),
+    ...(e.duration != null ? { duration: e.duration } : {}),
+    ...(e.orientation != null ? { orientation: e.orientation } : {}),
+    ...(LIVE_PAIRS[e.relPath] ? { live_clip: LIVE_PAIRS[e.relPath] } : {}),
+    has_thumbnail: true,
+    has: [],
+    missing: [],
+  };
+}
+
+/** What the screens read for one library: its stored choices as the data route answers them. */
+function userDataOf(db: ObservatoryFixtures): ObsUserData {
+  return {
+    favorites: db.entries
+      .filter((e) => e.favorite)
+      .map((e) => ({ path: e.relPath, createdAt: "2024-01-01T00:00:00Z" })),
+    aliases: [...db.folders]
+      .filter(([, m]) => m.alias)
+      .map(([folder, m]) => ({ folder, name: m.alias as string })),
+    covers: [...db.folders]
+      .filter(([, m]) => m.cover)
+      .map(([folder, m]) => ({ folder, path: m.cover, color: m.color })),
+  };
+}
 
 export const fixtureObservatoryApi: typeof observatoryApi = {
-  roots: async () => roots.map(asItem),
-  removedRoots: async () => removed.map((r) => ({ ...r })),
-  addRoot: async (path) => {
-    const id = Math.max(0, ...roots.map((r) => r.id), ...removed.map((r) => r.id)) + 1;
-    const item: ObsRoot = {
-      id,
-      path,
-      name: baseName(path) || path,
-      position: roots.length,
-      fileCount: 0,
-      ...LIBRARY_BASE,
-      scanActive: true,
-    };
-    roots = [...roots, item];
-    if (!dbs.has(id)) dbs.set(id, buildSecondLibraryFixtures());
-    return { ...item, jobId: 1 };
-  },
-  removeRoot: async (id, keep) => {
-    const gone = roots.find((r) => r.id === id);
-    if (!gone) throw notFound("library not found");
-    roots = roots.filter((r) => r.id !== id);
-    if (keep)
-      removed = [
-        ...removed,
-        {
-          id,
-          path: gone.path,
-          name: gone.name,
-          favorites: gone.favorites,
-          names: gone.names,
-        },
-      ];
-  },
-  removeAllRoots: async (keep) => {
-    const count = roots.length;
-    if (keep) {
-      removed = [
-        ...removed,
-        ...roots.map((r) => ({
-          id: r.id,
-          path: r.path,
-          name: r.name,
-          favorites: r.favorites,
-          names: r.names,
-        })),
-      ];
-    }
-    roots = [];
-    return { removed: count };
-  },
-  restoreRoot: async (id) => {
-    const back = removed.find((r) => r.id === id);
-    if (!back) throw notFound("library not found");
-    removed = removed.filter((r) => r.id !== id);
-    const item: ObsRoot = {
-      id,
-      path: back.path,
-      name: back.name,
-      position: roots.length,
-      fileCount: 0,
-      ...LIBRARY_BASE,
-      favorites: back.favorites,
-      names: back.names,
-    };
-    roots = [...roots, item];
-    return { ...item, jobId: 1 };
-  },
-  deleteRootData: async (id) => {
-    if (!removed.some((r) => r.id === id)) throw notFound("library not found");
-    removed = removed.filter((r) => r.id !== id);
-  },
-  patchRoot: async (id, body) => {
-    const root = roots.find((r) => r.id === id);
-    if (!root) throw notFound("library not found");
-    root.audioStart = body.audioStart || null;
-    return asItem(root);
-  },
+  data: async (folderId) => userDataOf(dbOf(folderId)),
+  coverColor: async (folder, _path, folderId) => ({
+    color: dbOf(folderId).folders.get(folder)?.color ?? null,
+  }),
   clearCache: async () => ({ removed: 0 }),
-  scan: async (rootId) => {
-    dbOf(rootId);
-    return { jobId: 1 };
-  },
-  refresh: async (rootId) => {
-    dbOf(rootId);
-    return { jobId: 2 };
-  },
-  folder: async (path, opts, rootId): Promise<ObsFolderView> => {
-    const db = dbOf(rootId);
-    const folder = folderOf(db, path);
-    const subfolders = [...db.folders.keys()]
-      .filter((p) => p !== "" && parentOf(p) === path)
-      .map((p) => folderOf(db, p))
-      .sort((a, b) => (a.alias ?? a.name).localeCompare(b.alias ?? b.name));
-    const direct = db.entries.filter(
-      (e) => parentOf(e.relPath) === path && (!opts.kind || e.kind === opts.kind),
-    );
-    return {
-      folder,
-      breadcrumbs: breadcrumbsOf(db, path),
-      subfolders,
-      entries: sortEntries(direct, opts).map(copy),
-    };
-  },
-  allFiles: async (kind, opts, rootId): Promise<ObsAllEntry[]> => {
-    const db = dbOf(rootId);
-    const files = db.entries.filter((e) => e.kind !== "audio" && (!kind || e.kind === kind));
-    return sortEntries(files, { sort: opts.sort, dir: opts.dir }).map((e) => {
-      const folder = parentOf(e.relPath);
-      const meta = db.folders.get(folder);
-      const name = folder === "" ? "Library" : baseName(folder);
-      return { ...e, folder, folderName: meta?.alias ?? name };
-    });
-  },
-  search: async (q, rootId): Promise<ObsSearchResult> => {
-    const db = dbOf(rootId);
-    const needle = norm(q.trim());
-    const result: ObsSearchResult = { folders: [], video: [], image: [], audio: [] };
-    if (!needle) return result;
-    for (const e of [...db.entries].sort(byName)) {
-      if (norm(e.name).includes(needle)) result[e.kind].push(copy(e));
-    }
-    for (const p of db.folders.keys()) {
-      if (p === "") continue;
-      const f = folderOf(db, p);
-      if (norm(f.alias ?? f.name).includes(needle) || norm(f.name).includes(needle))
-        result.folders.push(f);
-    }
-    return result;
-  },
-  favorites: async (rootId) =>
-    dbOf(rootId)
-      .entries.filter((e) => e.favorite)
-      .map(copy),
-  favoriteFolders: async (rootId) => {
-    const db = dbOf(rootId);
-    const paths = new Set(db.entries.filter((e) => e.favorite).map((e) => parentOf(e.relPath)));
-    return [...paths].filter((p) => db.folders.has(p)).map((p) => folderOf(db, p));
-  },
-  setFavorite: async (relPath, on, rootId) => {
-    find(dbOf(rootId), relPath).favorite = on;
+  setFavorite: async (relPath, on, folderId) => {
+    find(dbOf(folderId), relPath).favorite = on;
     return { relPath, favorite: on };
   },
-  setAlias: async (folder, name, rootId) => {
-    const db = dbOf(rootId);
-    const meta = db.folders.get(folder);
+  setAlias: async (folder, name, folderId) => {
+    const meta = dbOf(folderId).folders.get(folder);
     if (!meta) throw notFound("folder not found");
     meta.alias = name?.trim() ? name.trim() : null;
-    return folderOf(db, folder);
+    return { folder, name: meta.alias ?? "" };
   },
-  setCover: async (folder, relPath, rootId) => {
-    const db = dbOf(rootId);
+  setCover: async (folder, relPath, folderId) => {
+    const db = dbOf(folderId);
     const meta = db.folders.get(folder);
     if (!meta) throw notFound("folder not found");
     if (relPath !== null) find(db, relPath);
     meta.cover = relPath;
-    return folderOf(db, folder);
+    return { folder, path: relPath, color: meta.color };
   },
-  liveClips: async (paths, rootId) => {
-    dbOf(rootId);
-    return {
-      clips: Object.fromEntries(paths.map((p) => [p, LIVE_PAIRS[p] ?? null])),
-    };
-  },
-  subtitleTracks: async (relPath, rootId) => {
-    dbOf(rootId);
+  subtitleTracks: async (relPath, folderId) => {
+    dbOf(folderId);
     return SUBTITLES[relPath] ?? [];
   },
-  streamPrepare: async (_relPath, rootId) => {
-    dbOf(rootId);
+  streamPrepare: async (_relPath, folderId) => {
+    dbOf(folderId);
     return READY_DIRECT;
   },
-  streamStatus: async (_relPath, rootId) => {
-    dbOf(rootId);
+  streamStatus: async (_relPath, folderId) => {
+    dbOf(folderId);
     return READY_DIRECT;
   },
-  peaks: async (relPath, rootId) => {
-    if (find(dbOf(rootId), relPath).kind !== "audio") throw notFound("not an audio file");
+  peaks: async (relPath, folderId) => {
+    if (find(dbOf(folderId), relPath).kind !== "audio") throw notFound("not an audio file");
     return fixturePeaks(relPath);
   },
   prepareFile: async () => {},
 };
 
+/** Rows of one kind of a fixture library, as `GET /catalogue` answers them. */
+function fixtureRows(folderId: number, kind: CatalogueKind): CatalogueRow[] {
+  return dbOf(folderId)
+    .entries.filter((e) => e.kind === kind && !e.missing)
+    .map((e, i) => rowOf(folderId, e, i + 1));
+}
+
+/** Library folders the mock lists: change them in a test to add, remove or scan one. */
+export function fixtureFolders(): LibraryFolder[] {
+  return folders;
+}
+
 export function mockObservatoryApi(): void {
   beforeEach(() => {
-    roots = initialRoots();
-    removed = initialRemoved();
+    folders = FOLDERS();
     for (const id of [...dbs.keys()]) if (id > 2) dbs.delete(id);
+    vi.spyOn(api, "getLibraryFolders").mockImplementation(async () => folders);
+    vi.spyOn(api, "getRemovedLibraryFolders").mockResolvedValue([]);
+    vi.spyOn(api, "getLibraries").mockResolvedValue([]);
+    vi.spyOn(imageApi, "listLibraries").mockResolvedValue([]);
+    vi.spyOn(audioLibrariesApi, "listLibraries").mockResolvedValue([]);
+    vi.spyOn(api, "getJobs").mockResolvedValue([]);
+    vi.spyOn(api, "getCatalogue").mockImplementation(async (folderId, kind) =>
+      fixtureRows(folderId, kind),
+    );
     for (const key of Object.keys(fixtureObservatoryApi) as (keyof typeof observatoryApi)[]) {
       vi.spyOn(observatoryApi, key).mockImplementation(
         fixtureObservatoryApi[key] as (...args: never[]) => never,

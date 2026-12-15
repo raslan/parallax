@@ -1,21 +1,26 @@
+"""The one key form for Observatory paths: relative to the library folder, NFC, "/" separated."""
+
 import unicodedata
 
-from sqlalchemy import and_, or_, true
+MAX_REL_LENGTH = 4096
 
 
-def name_key(text: str) -> str:
-    """Case- and accent-insensitive form of a name: NFC, casefolded, combining marks dropped."""
-    folded = unicodedata.normalize("NFC", text).casefold()
-    stripped = "".join(
-        c for c in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(c)
-    )
-    return unicodedata.normalize("NFC", stripped)
+class InvalidRelPath(ValueError):
+    """A relative path that is not a clean POSIX path under the root (routes map it to 400)."""
 
 
-def under(column, rel: str):
-    """`column` is the folder `rel` or a path beneath it (everything, for the root ""). A range,
-    not LIKE: it is case-sensitive and uses the index ("rel0" is the first string after every
-    "rel/...")."""
-    if rel == "":
-        return true()
-    return or_(column == rel, and_(column >= rel + "/", column < rel + "0"))
+def normalize_rel(path: str) -> str:
+    """The one key form: NFC, "/" separators trimmed at both ends, "" for the root.
+
+    Raises InvalidRelPath for a "." or ".." segment, an empty middle segment (`a//b`), a
+    backslash, a control character (below 0x20, NUL included) or more than 4096 characters,
+    so a key can never point outside the root or be written two ways.
+    """
+    rel = unicodedata.normalize("NFC", path).strip("/")
+    if len(rel) > MAX_REL_LENGTH:
+        raise InvalidRelPath("relative path is too long")
+    if "\\" in rel or any(ord(c) < 0x20 for c in rel):
+        raise InvalidRelPath("relative path has a backslash or control character")
+    if rel and any(seg in ("", ".", "..") for seg in rel.split("/")):
+        raise InvalidRelPath("relative path has an empty, '.' or '..' segment")
+    return rel

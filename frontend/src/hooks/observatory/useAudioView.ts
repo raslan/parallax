@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { httpStatus } from "@/lib/api/client";
-import { audioFields } from "@/lib/observatoryFields";
+import { audioEntryFields } from "@/lib/observatoryFields";
 import { groupByFolder } from "@/lib/observatoryGroups";
 import type { FavoritesLayout, LibraryBrowse } from "@/types/observatory";
 import { useEntryFilter } from "./useEntryFilter";
@@ -45,7 +45,7 @@ export function useAudioView() {
     setFavoritesLayoutState(v);
     setFavoritesIn(null);
   }, []);
-  const filter = useEntryFilter(audioFields, path);
+  const filter = useEntryFilter(audioEntryFields, path);
   const favorites = useObservatoryFavorites(rootId);
 
   const { matches } = filter;

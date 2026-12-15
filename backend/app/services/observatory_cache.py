@@ -14,11 +14,11 @@ from app.services import playback_copy
 
 
 def thumb_dir(root_id: int) -> str:
-    return os.path.join(files.THUMB_DIR, str(root_id))
+    return os.path.join(files.THUMB_DIR, f"lib{root_id}")
 
 
 def audio_dir(root_id: int) -> str:
-    return os.path.join(files.AUDIO_DIR, str(root_id))
+    return os.path.join(files.AUDIO_DIR, f"lib{root_id}")
 
 
 def _count_files(folder: str) -> int:
@@ -38,6 +38,13 @@ def remove_library_cache(root_id: int) -> None:
     playback_copy.clear()  # its copies are not told apart by library; the rest are made again
 
 
+def _stray_dir(name: str, active: set[int]) -> bool:
+    """An old numbered folder (from before folders were shared) or one of a library that is gone."""
+    if name.isdecimal():
+        return True
+    return name.startswith("lib") and name[3:].isdecimal() and int(name[3:]) not in active
+
+
 def sweep_strays(active_root_ids: set[int]) -> int:
     """Delete cache-named files directly in the old flat base folders and every per-library
     folder whose id is not active. Returns the number of files removed; never raises."""
@@ -55,9 +62,8 @@ def sweep_strays(active_root_ids: set[int]) -> int:
                     if pattern.fullmatch(entry.name):
                         os.remove(entry.path)
                         removed += 1
-                elif entry.is_dir() and entry.name.isdecimal():
-                    if int(entry.name) not in active_root_ids:
-                        removed += _remove_folder(entry.path)
+                elif entry.is_dir() and _stray_dir(entry.name, active_root_ids):
+                    removed += _remove_folder(entry.path)
     return removed
 
 

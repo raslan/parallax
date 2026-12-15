@@ -206,13 +206,17 @@ def _sweep_observatory_cache():
     so a failure never wipes a live library's cache."""
 
     def run():
-        from app.observatory_db import ObsSession
+        from app.models.library_folder import LibraryFolder
         from app.services import observatory_cache
-        from app.services.observatory_roots import list_roots
 
         try:
-            with ObsSession() as db:
-                active = {r.id for r in list_roots(db)}
+            with SessionLocal() as db:
+                active = {
+                    i
+                    for (i,) in db.query(LibraryFolder.id).filter(
+                        LibraryFolder.removed_at.is_(None)
+                    )
+                }
             observatory_cache.sweep_strays(active)
         except Exception:
             logging.getLogger(__name__).exception("Observatory cache sweep skipped")

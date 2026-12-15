@@ -436,3 +436,43 @@ def test_load_image_for_scan_header_only(tmp_path):
     assert arr is None and meta["width"] == 64 and meta["height"] == 48
     meta, arr = _load_image_for_scan(p, 400)
     assert isinstance(arr, np.ndarray)
+
+
+def test_a_scan_held_up_by_the_watcher_says_so_and_clears_it_after():
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    job = SimpleNamespace(current_file=None)
+    seen = []
+    db = SimpleNamespace(commit=lambda: seen.append(job.current_file))
+    common.apply_lock.acquire()
+    stack = ExitStack()
+    t = threading.Thread(
+        target=lambda: common.enter_scan_guard(stack, db, job, "image", 41), daemon=True
+    )
+    t.start()
+    deadline = threading.Event()
+    while job.current_file != common.WATCHER_WAIT_NOTE and not deadline.wait(0.01):
+        pass
+    common.apply_lock.release()
+    t.join(timeout=5)
+
+    assert seen == [common.WATCHER_WAIT_NOTE, None]
+    assert job.current_file is None
+    assert common.scan_active("image", 41)
+    stack.close()
+    assert not common.scan_active("image", 41)
+
+
+def test_a_scan_that_is_not_held_up_leaves_the_job_note_alone():
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    job = SimpleNamespace(current_file=None)
+    commits = []
+    db = SimpleNamespace(commit=lambda: commits.append(1))
+    with ExitStack() as stack:
+        common.enter_scan_guard(stack, db, job, "image", 42)
+
+        assert commits == []
+        assert job.current_file is None

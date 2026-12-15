@@ -111,7 +111,7 @@ const generalFields: FieldDef<ImageFile>[] = [
   dateField("date", "Content date", (r) => r.exif_date ?? r.file_mtime),
   dateField("added", "Added to library", createdAtSeconds),
   dateField("file_modified", "Date modified", (r) => r.file_mtime),
-  filenameField((r) => r.filename),
+  filenameField((r) => r.filename, { nfc: true }),
   {
     key: "no_detections",
     label: "No detections at all",

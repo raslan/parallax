@@ -7,17 +7,15 @@ import tracemalloc
 import wave
 
 import pytest
-from sqlalchemy import insert
 from sqlalchemy.orm import sessionmaker
 
 from app.main import app
 from app.models.job import Job, JobStatus, JobType
-from app.models.observatory import ObsEntry, ObsPeaks
+from app.models.observatory import ObsLibPeaks
 from app.observatory_db import get_obs_db
 from app.services import observatory_peaks as op
 from app.services import observatory_peaks_job as pj
-from app.services import observatory_roots as roots
-from app.services.observatory_keys import name_key
+from tests.obs_helpers import add_files, add_folder
 
 API = "/api/observatory/peaks"
 BUCKETS = 1024
@@ -179,7 +177,8 @@ def test_cancel_stops_the_decode(tmp_path):
 
 
 @pytest.fixture
-def pk(client, engine, obs_db, tmp_path, monkeypatch):
+def pk(lib_env, engine, obs_db, tmp_path, monkeypatch):
+    client = lib_env.client
     Session = sessionmaker(bind=obs_db.get_bind())
 
     def override():
@@ -211,7 +210,10 @@ def pk(client, engine, obs_db, tmp_path, monkeypatch):
     client.db = obs_db
     client.base = base
     client.engine = engine
+    client.env = lib_env
+    client.first = None
     yield client
+    app.dependency_overrides.pop(get_obs_db, None)
     s = sessionmaker(bind=engine)()
     s.query(Job).filter(Job.type == JobType.OBSERVATORY_PEAKS).delete()
     s.commit()
@@ -221,29 +223,14 @@ def pk(client, engine, obs_db, tmp_path, monkeypatch):
 def _add_root(c, name="root"):
     d = c.base / name
     d.mkdir(exist_ok=True)
-    return roots.add_root(c.db, str(d.resolve())).id, d
+    folder_id = add_folder(c.env.Session, str(d.resolve()))
+    c.first = c.first or folder_id
+    return folder_id, d
 
 
-def _entry(c, rid, rel, kind="audio", missing=False, duration=None):
-    folder, _, name = rel.rpartition("/")
-    c.db.execute(
-        insert(ObsEntry),
-        [
-            dict(
-                root_id=rid,
-                rel_path=rel,
-                folder=folder,
-                name=name,
-                name_key=name_key(name),
-                kind=kind,
-                size=1,
-                mtime=1.0,
-                missing=missing,
-                duration=duration,
-            )
-        ],
-    )
-    c.db.commit()
+def _entry(c, rid, rel, kind="audio", duration=None):
+    extra = {rel: {"duration": duration}} if kind != "image" else {}
+    add_files(c.env.Session, rid, [(rel, kind)], **extra)
 
 
 def _run_queued(c):
@@ -253,9 +240,7 @@ def _run_queued(c):
 
 
 def _get(c, path, root=None):
-    params = {"path": path}
-    if root is not None:
-        params["root"] = root
+    params = {"path": path, "library": root if root is not None else c.first}
     return c.get(API, params=params)
 
 
@@ -295,7 +280,7 @@ def test_one_request_per_file_in_a_folder_creates_one_job(pk):
         assert _get(pk, f"{n}.wav").status_code == 202
     jobs = _jobs(pk)
     assert len(jobs) == 1
-    assert json.loads(jobs[0].settings) == {"root_id": rid, "folder": ""}
+    assert json.loads(jobs[0].settings) == {"library_id": rid, "folder": ""}
 
 
 def test_the_batch_stores_every_file_and_finishes_at_100(pk):
@@ -307,7 +292,7 @@ def test_the_batch_stores_every_file_and_finishes_at_100(pk):
         _get(pk, f"{n}.wav")
     _run_queued(pk)
     for n in "abcde":
-        row = pk.db.get(ObsPeaks, (rid, f"{n}.wav"))
+        row = pk.db.get(ObsLibPeaks, (rid, f"{n}.wav"))
         assert row is not None and row.failed is False and len(row.buckets) == 1024, n
     job = _jobs(pk)[0]
     assert job.status == JobStatus.COMPLETED
@@ -343,8 +328,8 @@ def test_a_decode_failure_marks_only_that_file_and_continues(pk):
     assert _get(pk, "bad.mp3").status_code == 202
     _run_queued(pk)
 
-    bad = pk.db.get(ObsPeaks, (rid, "bad.mp3"))
-    good = pk.db.get(ObsPeaks, (rid, "good.wav"))
+    bad = pk.db.get(ObsLibPeaks, (rid, "bad.mp3"))
+    good = pk.db.get(ObsLibPeaks, (rid, "good.wav"))
     assert bad.failed is True and bad.buckets is None
     assert good is not None and good.failed is False and len(good.buckets) == 1024
     assert _jobs(pk)[0].status == JobStatus.COMPLETED
@@ -366,20 +351,16 @@ def test_a_vanished_file_is_404_and_leaves_no_marker(pk):
     assert _get(pk, "a.wav").status_code == 202
     os.remove(d / "a.wav")
     _run_queued(pk)
-    assert pk.db.get(ObsPeaks, (rid, "a.wav")) is None
+    assert pk.db.get(ObsLibPeaks, (rid, "a.wav")) is None
     assert _get(pk, "a.wav").status_code == 404
     assert _jobs(pk)[0].status == JobStatus.COMPLETED
 
 
-def test_missing_flagged_and_other_kinds_are_404(pk):
+def test_other_kinds_and_unknown_files_are_404(pk):
     rid, d = _add_root(pk)
-    _wav(d / "m.wav")
-    _entry(pk, rid, "m.wav", missing=True)
     (d / "p.jpg").write_bytes(b"x")
     _entry(pk, rid, "p.jpg", kind="image")
-    (d / "n.txt").write_bytes(b"x")
-    _entry(pk, rid, "n.txt", kind="document")
-    for rel in ("m.wav", "p.jpg", "n.txt", "unknown.wav"):
+    for rel in ("p.jpg", "unknown.wav"):
         assert _get(pk, rel).status_code == 404, rel
     assert pk.queued == []
 
@@ -425,8 +406,8 @@ def test_a_fresh_folder_creates_no_job_and_answers_at_once(pk):
     _entry(pk, rid, "a.wav")
     st = os.lstat(d / "a.wav")
     pk.db.add(
-        ObsPeaks(
-            root_id=rid,
+        ObsLibPeaks(
+            folder_id=rid,
             rel_path="a.wav",
             buckets=bytes(1024),
             failed=False,
@@ -452,7 +433,7 @@ def test_two_roots_keep_separate_folder_jobs(pk):
     assert _get(pk, "sub/a.wav", r1).status_code == 202
     assert _get(pk, "sub/a.wav", r2).status_code == 202
     jobs = _jobs(pk)
-    assert {json.loads(j.settings)["root_id"] for j in jobs} == {r1, r2}
+    assert {json.loads(j.settings)["library_id"] for j in jobs} == {r1, r2}
     assert all(json.loads(j.settings)["folder"] == "sub" for j in jobs)
     _run_queued(pk)
     assert _get(pk, "sub/a.wav", r1).content == bytes(1024)
@@ -478,9 +459,9 @@ def test_cancelling_mid_batch_keeps_the_finished_files(pk, monkeypatch):
     _run_queued(pk)
 
     assert sorted(stored) == ["a.wav", "b.wav"]
-    assert pk.db.get(ObsPeaks, (rid, "a.wav")) is not None
-    assert pk.db.get(ObsPeaks, (rid, "b.wav")) is not None
-    assert pk.db.get(ObsPeaks, (rid, "c.wav")) is None
+    assert pk.db.get(ObsLibPeaks, (rid, "a.wav")) is not None
+    assert pk.db.get(ObsLibPeaks, (rid, "b.wav")) is not None
+    assert pk.db.get(ObsLibPeaks, (rid, "c.wav")) is None
     assert _jobs(pk)[0].status == JobStatus.CANCELLED
     assert _get(pk, "c.wav").status_code == 202
 
@@ -492,7 +473,7 @@ def test_job_settings_carry_root_and_folder(pk):
     _entry(pk, rid, "sub/a.wav")
     _get(pk, "sub/a.wav")
     job = _jobs(pk)[0]
-    assert json.loads(job.settings) == {"root_id": rid, "folder": "sub"}
+    assert json.loads(job.settings) == {"library_id": rid, "folder": "sub"}
 
 
 def test_two_batch_jobs_decode_through_the_two_slots(pk, monkeypatch):
@@ -523,22 +504,3 @@ def test_two_batch_jobs_decode_through_the_two_slots(pk, monkeypatch):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert high[0] == 2
-
-
-def test_a_database_made_before_the_source_columns_gains_them(tmp_path):
-    from sqlalchemy import inspect
-
-    from app.observatory_db import SCHEMA_VERSION, init_observatory_db
-    from app.services.sqlite_common import make_sqlite_engine
-
-    e = make_sqlite_engine(str(tmp_path / "old.db"))
-    with e.begin() as conn:
-        conn.exec_driver_sql(
-            "CREATE TABLE obs_peaks (root_id INTEGER, rel_path TEXT, buckets BLOB, failed BOOLEAN,"
-            " PRIMARY KEY (root_id, rel_path))"
-        )
-        conn.exec_driver_sql(f"PRAGMA user_version = {SCHEMA_VERSION}")
-    assert init_observatory_db(e)
-    cols = {c["name"] for c in inspect(e).get_columns("obs_peaks")}
-    assert {"src_size", "src_mtime_ns"} <= cols
-    e.dispose()

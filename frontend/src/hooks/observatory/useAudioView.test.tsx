@@ -2,8 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { useLocation } from "react-router";
-import { observatoryApi } from "@/lib/api";
-import { mockObservatoryApi } from "@/test/mockObservatoryApi";
+import { fixtureFolders, mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { observatoryWrapper } from "@/test/observatoryWrapper";
 import { useAudioView } from "./useAudioView";
 
@@ -16,7 +15,7 @@ afterEach(() => {
 });
 
 async function setup(url: string, audioStart: string | null) {
-  await observatoryApi.patchRoot(2, { audioStart });
+  fixtureFolders()[1]!.obs_audio_start = audioStart;
   const { wrapper } = observatoryWrapper(url);
   return renderHook(() => ({ v: useAudioView(), loc: useLocation() }), { wrapper });
 }

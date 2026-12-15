@@ -2,20 +2,19 @@ import { useCallback, useMemo, useState } from "react";
 import { ArrowLeft, FolderOpen } from "lucide-react";
 import { ObButton } from "@/components/observatory/ObButton";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
-import { ScanStatus } from "@/components/observatory/ScanStatus";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { AliasEditor } from "@/components/observatory/AliasEditor";
 import { CoverPicker } from "@/components/observatory/CoverPicker";
 import { EntryTile } from "@/components/observatory/EntryTile";
 import { FavoriteFolderTile } from "@/components/observatory/FavoriteFolderTile";
-import { libraryFields } from "@/lib/observatoryFields";
 import { FolderCard } from "@/components/observatory/FolderCard";
 import { FolderHero } from "@/components/observatory/FolderHero";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
 import { useGridSize } from "@/hooks/observatory/useGridSize";
 import { FlowGrid } from "@/components/FlowGrid";
 import { FOLDER_GAP, folderColumnCount, GRID_SIZES } from "@/lib/observatoryGrid";
+import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
@@ -27,6 +26,7 @@ import { useFolderCover } from "@/hooks/observatory/useFolderCover";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
 import { useLibraryView } from "@/hooks/observatory/useLibraryView";
 import { usePageScrollTop } from "@/hooks/observatory/usePageScrollTop";
+import { useDetectionsBar } from "@/hooks/observatory/useDetectionsBar";
 import { useViewer } from "@/hooks/observatory/useViewer";
 import { folderLabel, parentOf } from "@/lib/observatoryGroups";
 import { entryAspect } from "@/lib/observatoryMedia";
@@ -52,7 +52,7 @@ export function Folders() {
   const topRef = usePageScrollTop(v.path);
   const [aliasOpen, setAliasOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
-  const { root, rootId, isLoading, error, refetch } = useCurrentRoot();
+  const { rootId, isLoading, error, refetch } = useCurrentRoot();
   const { folder } = v;
   const setFavorite = useSetFavorite();
   const setAlias = useFolderAlias();
@@ -98,6 +98,12 @@ export function Folders() {
   ]);
   const viewer = useViewer(viewable);
   const focusId = useFocusEntry(rows, v.folder.data !== undefined);
+  const detectionsBar = useDetectionsBar(
+    v.needsDetections,
+    v.folder.data?.entries,
+    v.path,
+    "folder",
+  );
 
   const [gridSize, setGridSize] = useGridSize();
   const grid = GRID_SIZES[gridSize];
@@ -140,7 +146,6 @@ export function Folders() {
 
   return (
     <div ref={topRef} className={SHELL}>
-      {root && <ScanStatus root={root} />}
       <FolderHero
         folder={open}
         rootId={rootId}
@@ -194,9 +199,11 @@ export function Folders() {
             ? all.some((e) => e.kind !== "audio")
             : (v.favorites.data?.length ?? 0) > 0
         }
-        registry={libraryFields}
+        registry={v.registry}
         builder={v.builder}
       />
+
+      {detectionsBar && <ScanMissingBar {...detectionsBar} />}
 
       {v.browse === "browse" ? (
         <>

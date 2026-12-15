@@ -25,8 +25,8 @@ def _touch(path):
 
 def test_each_library_gets_its_own_folders_under_the_base(bases):
     thumbs, audio = bases
-    assert oc.thumb_dir(1) == os.path.join(str(thumbs), "1")
-    assert oc.audio_dir(1) == os.path.join(str(audio), "1")
+    assert oc.thumb_dir(1) == os.path.join(str(thumbs), "lib1")
+    assert oc.audio_dir(1) == os.path.join(str(audio), "lib1")
     assert oc.thumb_dir(1) != oc.thumb_dir(2) and oc.audio_dir(1) != oc.audio_dir(2)
 
 
@@ -64,11 +64,12 @@ def test_sweep_strays_keeps_active_libraries_and_deletes_the_rest(bases):
     stray_mp3 = _touch(str(audio / f"{KEY}.mp3"))
     stray_marker = _touch(str(thumbs / f"{KEY}.webp.failed"))
     other = _touch(str(thumbs / "notes.txt"))
+    old_numbered = _touch(str(thumbs / "1" / f"{KEY}.webp"))
     live = _touch(os.path.join(oc.thumb_dir(1), f"{KEY}.webp"))
     gone_a = _touch(os.path.join(oc.thumb_dir(2), f"{KEY}.webp"))
     gone_b = _touch(os.path.join(oc.audio_dir(2), f"{KEY}.mp3"))
-    assert oc.sweep_strays({1}) == 5
-    for p in (stray_thumb, stray_mp3, stray_marker, gone_a, gone_b):
+    assert oc.sweep_strays({1}) == 6
+    for p in (stray_thumb, stray_mp3, stray_marker, gone_a, gone_b, old_numbered):
         assert not os.path.exists(p), p
     assert not os.path.exists(oc.thumb_dir(2)) and not os.path.exists(oc.audio_dir(2))
     assert os.path.exists(live) and os.path.exists(other)

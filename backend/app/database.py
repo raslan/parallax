@@ -174,20 +174,6 @@ def init_db():
                 "WHERE updated_at IS NULL"
             )
         )
-        # Before the filesystem watcher, every image row came from a full scan
-        # (which always ran NudeNet) — treat those as content-scanned so this
-        # change doesn't force a huge one-time rescan. The watcher inserts rows
-        # with file_mtime NULL and never runs NudeNet, so those are left NULL
-        # and get picked up by the on-demand content scan
-        # (image_extract.scan_image_content).
-        conn.execute(
-            text(
-                "UPDATE images SET content_scanned_at = scanned_at "
-                "WHERE content_scanned_at IS NULL AND status = 'scanned' "
-                "AND file_mtime IS NOT NULL"
-            )
-        )
-
         # Belt-and-braces orphan sweep: any gallery download still marked running
         # at DB-init time was killed by a container restart. The primary sweep is
         # main._reap_orphaned_galleries(); both are idempotent.

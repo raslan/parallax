@@ -1,8 +1,8 @@
 """Observatory's file, thumbnail and stream serving: read-only, and only for what the catalogue
-lists. A requested path is a catalogue key; it is looked up in `obs_entry` (the allow-list), turned
-into its on-disk name (`disk_rel or rel_path`) and re-validated against the root at serve time,
-so a changed or tampered catalogue still cannot reach outside the folder, a symlink or a hidden
-entry. The observatory session is closed before any filesystem or ffmpeg work.
+lists. A requested path is a catalogue key; it is looked up in the shared file tables (the
+allow-list) and re-validated against the library folder at serve time, so a changed or tampered
+catalogue still cannot reach outside the folder, a symlink or a hidden entry. The database session
+is closed before any filesystem or ffmpeg work.
 """
 
 import contextlib
@@ -19,11 +19,10 @@ from PIL import Image, ImageOps
 from sqlalchemy.orm import Session
 
 from app.config import DATA_DIR
-from app.models.observatory import ObsEntry
 from app.services import image_formats  # noqa: F401  (registers HEIC/HEIF/AVIF with Pillow)
 from app.services.media_serve_common import convert_to_mp3, is_native_audio
-from app.services.observatory_roots import CatalogueError, find_root
-from app.services.observatory_user_data import normalize_rel
+from app.services.observatory_keys import normalize_rel
+from app.services.observatory_library import CatalogueError, find_file, find_library
 from app.services.sandbox_common import InvalidPath, PathNotFound, resolve_inside
 from app.services.scanner import grab_frame
 from app.services.thumbnail_common import (
@@ -114,7 +113,7 @@ class BadSize(CatalogueError):
 
 @dataclass
 class Served:
-    root_id: int
+    library_id: int
     rel: str
     kind: str
     real: str
@@ -122,24 +121,24 @@ class Served:
     mtime_ns: int
 
 
-def resolve(db: Session, root: int | None, path: str) -> Served:
-    """The catalogued file at `path` under `root`, validated on disk. Closes `db`.
+def resolve(db: Session, library: int | None, path: str) -> Served:
+    """The catalogued file at `path` under a library, validated on disk. Closes `db`.
 
     400 for a malformed path (`..`, NUL, backslash) or a refused one (hidden, symlink), 403 for a
-    path that resolves outside the root, 404 for an unknown, missing-flagged or vanished file.
+    path that resolves outside the library, 404 for an unknown or vanished file.
     """
     rel = normalize_rel(path)
-    obs_root = find_root(db, root)
-    entry = db.get(ObsEntry, (obs_root.id, rel)) if obs_root is not None and rel else None
-    if obs_root is None or entry is None or entry.missing:
+    try:
+        folder = find_library(db, library)
+        found = find_file(db, folder.path, rel) if rel else None
+        library_id, root_path = folder.id, folder.path
+    finally:
         db.close()
+    if found is None:
         raise NotServable("That file is not in Observatory")
-    root_id, root_path, kind = obs_root.id, obs_root.path, entry.kind
-    disk_rel = entry.disk_rel or entry.rel_path
-    db.close()
+    kind, joined = found
     if kind not in MEDIA_KINDS:
         raise NotMedia("Not a media file")
-    joined = os.path.join(root_path, disk_rel)
     try:
         real = resolve_inside(root_path, joined)
     except PathNotFound:
@@ -152,11 +151,11 @@ def resolve(db: Session, root: int | None, path: str) -> Served:
         raise NotServable("That file is no longer there") from None
     if not stat.S_ISREG(st.st_mode):
         raise NotServable("That file is no longer there")
-    return Served(root_id, rel, kind, real, st.st_size, st.st_mtime_ns)
+    return Served(library_id, rel, kind, real, st.st_size, st.st_mtime_ns)
 
 
-def streamable(db: Session, root: int | None, path: str) -> str:
-    served = resolve(db, root, path)
+def streamable(db: Session, library: int | None, path: str) -> str:
+    served = resolve(db, library, path)
     if served.kind != "video":
         raise NotMedia("Not a video file")
     return served.real
@@ -168,8 +167,8 @@ def check_size(size: int) -> int:
     return size
 
 
-def cache_key(root_id: int, rel: str, size: int, mtime_ns: int) -> str:
-    raw = f"{root_id}|{rel}|{size}|{mtime_ns}".encode("utf-8", "surrogateescape")
+def cache_key(library_id: int, rel: str, size: int, mtime_ns: int) -> str:
+    raw = f"{library_id}|{rel}|{size}|{mtime_ns}".encode("utf-8", "surrogateescape")
     return hashlib.sha1(raw, usedforsecurity=False).hexdigest()
 
 
@@ -220,12 +219,14 @@ def thumbnail_file(served: Served, size: int) -> tuple[str, str] | None:
         raise NotServable("Audio has no thumbnail; the UI draws a waveform instead")
     from app.services.observatory_cache import thumb_dir
 
-    key = cache_key(served.root_id, served.rel, size, served.mtime_ns)
-    folder = thumb_dir(served.root_id)
+    key = cache_key(served.library_id, served.rel, size, served.mtime_ns)
+    folder = thumb_dir(served.library_id)
     out = os.path.join(folder, f"{key}.webp")
     failed = f"{out}.failed"
     expire_failed(failed, FAILED_TTL)
-    start_sweep_if_due(_thumb_sweeps.setdefault(served.root_id, SweepState()), folder, THUMB_NAME)
+    start_sweep_if_due(
+        _thumb_sweeps.setdefault(served.library_id, SweepState()), folder, THUMB_NAME
+    )
 
     def generate() -> bool:
         os.makedirs(folder, exist_ok=True)
@@ -275,13 +276,13 @@ def audio_mp3_file(served: Served) -> str | None:
     first request for a long recording waits for the whole conversion. Blocking."""
     from app.services.observatory_cache import audio_dir
 
-    key = cache_key(served.root_id, served.rel, served.size, served.mtime_ns)
-    folder = audio_dir(served.root_id)
+    key = cache_key(served.library_id, served.rel, served.size, served.mtime_ns)
+    folder = audio_dir(served.library_id)
     out = os.path.join(folder, f"{key}.mp3")
     failed = f"{out}.failed"
     expire_failed(failed, FAILED_TTL)
     start_sweep_if_due(
-        _audio_sweeps.setdefault(served.root_id, SweepState()),
+        _audio_sweeps.setdefault(served.library_id, SweepState()),
         folder,
         AUDIO_NAME,
         max_bytes=AUDIO_MAX_BYTES,

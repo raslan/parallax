@@ -3,15 +3,17 @@ import subprocess
 import mutagen
 import pytest
 from mutagen.mp4 import MP4
+from sqlalchemy.orm import sessionmaker
 
 from app.api.originals import KINDS
 from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
-from app.models.observatory import ObsFavorite, ObsRoot
+from app.models.library_folder import LibraryFolder
+from app.models.observatory import ObsLibFavorite
 from app.models.original import Backup
 from app.services import audio_compressor as ac
 from app.services import audio_toolbox as at
-from app.services import observatory_user_data as user_data
+from app.services import observatory_data as user_data
 from app.services import originals_catalogue
 from tests.audio_samples import needs_ffmpeg, stated_length, tone
 from tests.test_audio_cover_art import _attach, _covers
@@ -29,8 +31,9 @@ def db(fs_db, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def stars(obs_db, monkeypatch):
-    monkeypatch.setattr(user_data, "ObsSession", lambda: obs_db)
+def stars(obs_db, fs_db, monkeypatch):
+    monkeypatch.setattr(user_data, "ObsSession", sessionmaker(bind=obs_db.get_bind()))
+    monkeypatch.setattr(user_data, "SessionLocal", fs_db)
     return obs_db
 
 
@@ -174,18 +177,17 @@ def test_compress_can_write_opus_into_m4a(db, tmp_path):
 def test_a_star_follows_the_new_file_name(db, stars, tmp_path):
     src = _opus(tmp_path)
     _catalogue(db, src)
-    stars.add(ObsRoot(path=str(tmp_path.resolve()), name="r", position=0))
-    stars.commit()
-    root_id = stars.query(ObsRoot.id).scalar()
-    user_data.set_favorite(stars, root_id, "take.opus", True)
-    stars.commit()
+    with db() as session:
+        session.add(LibraryFolder(id=5, name="r", path=str(tmp_path.resolve())))
+        session.commit()
+    user_data.set_favorite(stars, 5, "take.opus", True)
 
     ok, error = at._toolbox_fix_one(src, {"to_m4a": True}, True, 1)
 
     assert ok, error
-    assert [f.rel_path for f in stars.query(ObsFavorite)] == ["take.m4a"]
+    assert [f.rel_path for f in stars.query(ObsLibFavorite)] == ["take.m4a"]
 
     with db() as session:
         originals_catalogue.restore(KINDS["audio"], session, session.query(Backup).one())
 
-    assert [f.rel_path for f in stars.query(ObsFavorite)] == ["take.opus"]
+    assert [f.rel_path for f in stars.query(ObsLibFavorite)] == ["take.opus"]

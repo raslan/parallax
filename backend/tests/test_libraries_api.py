@@ -287,7 +287,9 @@ def test_scan_queues_a_scan_and_refuses_a_second_one(lib_env):
     lib_id = _library(lib_env, root)
 
     assert lib_env.client.post(f"{API}/{lib_id}/scan").status_code == 202
-    assert lib_env.enqueued == [(None, "scan_library", (lib_id,))]
+    assert lib_env.enqueued == [(None, "scan_library", (lib_id, False))]
+    assert lib_env.client.post(f"{API}/{lib_id}/scan?full=true").status_code == 202
+    assert lib_env.enqueued[-1] == (None, "scan_library", (lib_id, True))
 
     s = lib_env.Session()
     s.add(Job(type=JobType.SCAN, status=JobStatus.RUNNING, library_id=lib_id))

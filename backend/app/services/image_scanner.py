@@ -20,8 +20,9 @@ from app.services import (
 from app.services.common import (
     arm_cancel,
     clear_cancel,
+    enter_scan_guard,
     fail_job,
-    library_scan_active,
+    is_ignored_dir,
     log,
     now,
     should_cancel,
@@ -41,7 +42,7 @@ THUMBNAIL_SIZE = (400, 400)
 def collect_image_paths(root: str) -> list[str]:
     paths = []
     for dirpath, dirs, files in os.walk(root):
-        dirs[:] = [d for d in dirs if not d.startswith("_")]
+        dirs[:] = [d for d in dirs if not d.startswith("_") and not is_ignored_dir(d)]
         for filename in files:
             if os.path.splitext(filename)[1].lower() in SUPPORTED_EXTENSIONS:
                 paths.append(os.path.join(dirpath, filename))
@@ -278,7 +279,7 @@ def scan_image_library(
         # From here the filesystem watcher leaves this library alone until we
         # finish (it would insert the paths we haven't reached yet). Registered
         # before the existing-paths snapshot below so the two can't interleave.
-        scan_guard.enter_context(library_scan_active("image", library_id))
+        enter_scan_guard(scan_guard, db, job, "image", library_id)
 
         if reset:
             existing = db.query(ImageFile).filter(ImageFile.library_id == library_id).all()

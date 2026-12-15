@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
-import { observatoryApi } from "@/lib/api";
+import { api, imageApi } from "@/lib/api";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import { CurrentRootProvider } from "./CurrentRootProvider";
 import { ObservatoryHeader } from "./ObservatoryHeader";
@@ -42,60 +42,56 @@ function renderHeader(url = "/observatory?root=1") {
 }
 
 const oneLibrary = () =>
-  vi.spyOn(observatoryApi, "roots").mockResolvedValue([
+  vi.spyOn(api, "getLibraryFolders").mockResolvedValue([
     {
       id: 4,
-      path: "/media/only",
       name: "Only",
-      position: 0,
-      lastScanAt: null,
-      lastScanStatus: null,
-      scanActive: false,
-      audioStart: null,
-      fileCount: 1,
-      favorites: 0,
-      names: 0,
+      path: "/media/only",
+      libraries: [{ kind: "image", id: 41 }],
+      removed_kinds: [],
+      obs_media_start: null,
+      obs_audio_start: null,
     },
   ]);
 
-describe("ObservatoryHeader Rescan", () => {
+describe("ObservatoryHeader Refresh", () => {
   it.each([true, false])("is there with only one library (desktop: %s)", async (desktop) => {
     media.desktop = desktop;
     oneLibrary();
-    const scan = vi.spyOn(observatoryApi, "scan");
+    const scan = vi.spyOn(imageApi, "scanLibrary").mockResolvedValue({ job_id: 1 } as never);
     renderHeader("/observatory?root=4");
-    fireEvent.click(await screen.findByRole("button", { name: "Rescan" }));
-    await waitFor(() => expect(scan).toHaveBeenCalledWith(4));
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(scan).toHaveBeenCalledWith(41, expect.anything()));
   });
 
-  it("is there on a library that was never scanned, and on the settings page", async () => {
+  it("is there on a library that was never scanned", async () => {
     oneLibrary();
-    renderHeader("/observatory/settings");
-    expect(await screen.findByRole("button", { name: "Rescan" })).toBeTruthy();
+    renderHeader("/observatory?root=4");
+    expect(await screen.findByRole("button", { name: "Refresh" })).toBeTruthy();
   });
 
   it("is not there before any library exists", async () => {
-    const roots = vi.spyOn(observatoryApi, "roots").mockResolvedValue([]);
+    const roots = vi.spyOn(api, "getLibraryFolders").mockResolvedValue([]);
     renderHeader("/observatory");
     await waitFor(() => expect(roots).toHaveBeenCalled());
-    expect(screen.queryByRole("button", { name: "Rescan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
   });
 });
 
 describe("ObservatoryHeader libraries", () => {
-  it("always has the gear, linking to settings, even with one library and no switcher", async () => {
+  it("always has the gear, linking to Settings → Libraries, even with one library and no switcher", async () => {
     oneLibrary();
     renderHeader("/observatory?root=4");
-    const gear = await screen.findByRole("link", { name: "Observatory settings" });
-    await waitFor(() => expect(gear.getAttribute("href")).toBe("/observatory/settings"));
+    const gear = await screen.findByRole("link", { name: "Library settings" });
+    await waitFor(() => expect(gear.getAttribute("href")).toBe("/settings?tab=libraries"));
     expect(screen.queryByRole("button", { name: "Switch library" })).toBeNull();
   });
 
   it("the gear is there before any library exists", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([]);
+    vi.spyOn(api, "getLibraryFolders").mockResolvedValue([]);
     renderHeader("/observatory");
-    const gear = await screen.findByRole("link", { name: "Observatory settings" });
-    expect(gear.getAttribute("href")).toBe("/observatory/settings");
+    const gear = await screen.findByRole("link", { name: "Library settings" });
+    expect(gear.getAttribute("href")).toBe("/settings?tab=libraries");
   });
 
   it("every link names the current library", async () => {
@@ -146,6 +142,6 @@ describe("ObservatoryHeader libraries", () => {
     expect(within(sheet).getByRole("button", { name: /Observatory/ })).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: /Podcasts/ }));
     await waitFor(() => expect(screen.getByTestId("loc").textContent).toBe("/observatory?root=2"));
-    expect(screen.getByRole("link", { name: "Observatory settings" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Library settings" })).toBeTruthy();
   });
 });
