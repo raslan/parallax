@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FolderX, Images as ImagesIcon, Loader2 } from "lucide-react";
+import { Images as ImagesIcon, Loader2, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { PageTitle } from "@/components/PageTitle";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useImageBrowse } from "@/hooks/useImageBrowse";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
-import { useQuarantineImages } from "@/hooks/useQuarantineImages";
+import { useDeleteImageFiles } from "@/hooks/useDeleteImageFiles";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
 import { sumSizeOf } from "@/lib/format";
@@ -52,7 +52,7 @@ export function Images() {
   useSelectionOrder(setOrder, orderedIds);
   useDropHiddenPicks(setSelected, orderedIds);
 
-  const { quarantining, quarantine } = useQuarantineImages(items);
+  const { deleting, deleteFiles } = useDeleteImageFiles(items);
 
   const body = (
     <ShellBody
@@ -95,7 +95,7 @@ export function Images() {
               selected={picked}
               onToggle={toggle}
               onOpen={setViewing}
-              onQuarantine={(f) => void quarantine(new Set([f.id]))}
+              onDelete={(f) => void deleteFiles(new Set([f.id]))}
               marquee={marqueeProps}
             />
           </div>
@@ -119,7 +119,7 @@ export function Images() {
         <Button
           variant="outline"
           size="sm"
-          disabled={quarantining || picked.size === items.length}
+          disabled={deleting || picked.size === items.length}
           onClick={() => selectAll(orderedIds)}
         >
           Select all
@@ -127,15 +127,20 @@ export function Images() {
         <Button
           variant="destructive"
           size="sm"
-          disabled={quarantining}
-          onClick={() => void quarantine(picked)}
+          disabled={deleting}
+          onClick={() => void deleteFiles(picked)}
         >
-          {quarantining ? (
-            <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+          {deleting ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+              Deleting…
+            </>
           ) : (
-            <FolderX className="h-3.5 w-3.5 mr-2" />
+            <>
+              <Trash2 className="h-3.5 w-3.5 mr-2" />
+              Delete
+            </>
           )}
-          Quarantine
         </Button>
       </SelectionBar>
 

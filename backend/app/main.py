@@ -14,7 +14,6 @@ from starlette.concurrency import run_in_threadpool
 from app.api.audio_compress import router as audio_compress_router
 from app.api.audio_files import router as audio_files_router
 from app.api.audio_libraries import router as audio_libraries_router
-from app.api.audio_originals import router as audio_originals_router
 from app.api.audio_toolbox import router as audio_toolbox_router
 from app.api.auth import auth_error_handler
 from app.api.auth import router as auth_router
@@ -57,7 +56,7 @@ from app.config import GALLERY_DL_DIR
 from app.database import SessionLocal, init_db
 from app.observatory_db import init_observatory_db
 from app.queue import start_worker
-from app.services import gpu_accel
+from app.services import gpu_accel, originals
 from app.services.auth import AuthError
 from app.services.common import spawn
 from app.services.encoder import detect_encoder
@@ -313,6 +312,8 @@ async def lifespan(app: FastAPI):
     _seed_max_concurrent_jobs()
     _sweep_orphaned_thumbnails()
     _reap_orphaned_jobs()
+    with SessionLocal() as db:
+        originals.recover(db)  # back-ups a stop interrupted
     _reap_orphaned_downloads()
     _reap_orphaned_galleries()
     from app.services.subtitle_preview import sweep_previews
@@ -328,7 +329,6 @@ async def lifespan(app: FastAPI):
 
     playback_copy.clear()
     detect_encoder()
-    from app.database import SessionLocal
     from app.models.settings import get_setting
     from app.queue import init_queue
 
@@ -426,7 +426,7 @@ _OPENAPI_TAGS = [
     {"name": "splice", "description": "Join several videos into one new file."},
     {
         "name": "originals",
-        "description": "Backups kept in `_originals` folders for video: list, restore, delete.",
+        "description": "Backups kept in `_originals` folders: list, restore, delete.",
     },
     {
         "name": "audio-libraries",
@@ -441,15 +441,11 @@ _OPENAPI_TAGS = [
         "name": "audio-toolbox",
         "description": "Audio fixes: trim, channel fix and loudness normalization.",
     },
-    {
-        "name": "audio-originals",
-        "description": "Backups kept in `_originals` folders for audio: list, restore, delete.",
-    },
     {"name": "image-libraries", "description": "Image libraries: add, scan and remove."},
     {
         "name": "images",
         "description": (
-            "Browse images, content detections, duplicates, the quarantine "
+            "Browse images, content detections, duplicates, "
             "and the Live Photo clips paired with photos."
         ),
     },
@@ -529,7 +525,6 @@ app.include_router(settings_router, prefix="/api")
 app.include_router(originals_router, prefix="/api")
 app.include_router(organize_router, prefix="/api")
 app.include_router(observatory_router, prefix="/api")
-app.include_router(audio_originals_router, prefix="/api")
 app.include_router(identify_router, prefix="/api")
 app.include_router(image_libraries_router, prefix="/api")
 app.include_router(images_router, prefix="/api")

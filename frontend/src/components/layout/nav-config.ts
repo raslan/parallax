@@ -10,7 +10,6 @@ import {
   Wrench,
   Archive,
   Images,
-  FolderX,
   Wand2,
   Captions,
   Combine,
@@ -52,7 +51,7 @@ export const SECTIONS: Section[] = [
       { to: "/image-duplicates", icon: Copy, label: "Duplicates" },
       { to: "/image-compress", icon: Minimize2, label: "Compress" },
       { to: "/image-upscale", icon: Maximize2, label: "Upscale" },
-      { to: "/image-quarantined", icon: FolderX, label: "Quarantined" },
+      { to: "/image-originals", icon: Archive, label: "Originals" },
     ],
   },
   {

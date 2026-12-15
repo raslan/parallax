@@ -133,7 +133,7 @@ describe("ImageDuplicates", () => {
       settled: true,
     });
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Quarantine 1 Selected" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete 1 Selected" }));
     expect(await screen.findByText(new RegExp(liveClipNote(1)))).toBeTruthy();
   });
 

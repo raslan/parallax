@@ -1,6 +1,6 @@
 import { req } from "./client";
 import { scopeQuery, type ScopeOptions } from "./scopeQuery";
-import type { ImageFile, ImageLibrary, ImageScanRequest, LiveClip } from "@/types/image";
+import type { ImageLibrary, ImageScanRequest, LiveClip } from "@/types/image";
 
 function jobQuery(library_id?: number, scope?: ScopeOptions): string {
   const q = new URLSearchParams(scopeQuery(scope));
@@ -51,36 +51,15 @@ export const imageApi = {
   streamUrl: (library_id?: number | null) =>
     `/api/images/stream${library_id != null ? `?library_id=${library_id}` : ""}`,
 
-  quarantineImage: (id: number) =>
-    req<{ message: string }>(`/images/${id}/quarantine`, { method: "POST" }),
-
-  quarantineBulk: (ids: number[]) =>
-    req<{ moved: number }>("/images/quarantine-bulk", {
-      method: "POST",
-      body: JSON.stringify({ ids }),
-    }),
-
-  listQuarantined: () => req<ImageFile[]>("/images/quarantined"),
-
-  restoreImage: (id: number) =>
-    req<{ message: string }>(`/images/${id}/restore`, { method: "POST" }),
-
-  restoreBulk: (ids: number[]) =>
-    req<{ restored: number; skipped: number }>("/images/restore-bulk", {
+  /** Moves the files to Originals. */
+  deleteFiles: (ids: number[]) =>
+    req<{ moved: number }>("/images/remove", {
       method: "POST",
       body: JSON.stringify({ ids }),
     }),
 
   liveClips: (ids: number[]) =>
     req<{ clips: Record<number, LiveClip> }>("/images/live-clips", {
-      method: "POST",
-      body: JSON.stringify({ ids }),
-    }),
-
-  deleteImage: (id: number) => req<void>(`/images/${id}`, { method: "DELETE" }),
-
-  deleteBulk: (ids: number[]) =>
-    req<{ deleted: number }>("/images/delete-bulk", {
       method: "POST",
       body: JSON.stringify({ ids }),
     }),

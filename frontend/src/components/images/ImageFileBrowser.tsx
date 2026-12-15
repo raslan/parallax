@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FolderX } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import {
   FileGridCard,
   FileListHeader,
@@ -106,7 +106,7 @@ export function ImageFileBrowser({
   selected,
   onToggle,
   onOpen,
-  onQuarantine,
+  onDelete,
   marquee,
   cardBadge,
   listHeader,
@@ -123,8 +123,8 @@ export function ImageFileBrowser({
   selected: ReadonlySet<number>;
   onToggle: (id: number) => void;
   onOpen: (file: ImageFile) => void;
-  /** Adds Quarantine to each file's menu, on the pages that remove files from here. */
-  onQuarantine?: (file: ImageFile) => void;
+  /** Adds Delete to each file's menu, on the pages that remove files from here. */
+  onDelete?: (file: ImageFile) => void;
   marquee: {
     onMarqueeStart: (additive: boolean) => void;
     onMarquee: (keys: readonly (string | number)[]) => void;
@@ -137,9 +137,7 @@ export function ImageFileBrowser({
     cardBadge?.(f) ??
     (f.detections.length > 0 ? <DetectionBadge detections={f.detections} /> : null);
   const actions = (f: ImageFile): RowAction[] | undefined =>
-    onQuarantine && [
-      { label: "Quarantine", icon: FolderX, onSelect: () => onQuarantine(f), destructive: true },
-    ];
+    onDelete && [{ label: "Delete", icon: Trash2, onSelect: () => onDelete(f), destructive: true }];
 
   if (viewMode === "grid") {
     return (

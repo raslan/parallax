@@ -2,9 +2,22 @@ import os
 import subprocess
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
+from app.models.original import Backup
 from app.services.gpu_pool import GPUDevice
 from app.services.splice import SpliceCancelled, perform_merge, probe_facts
+
+
+@pytest.fixture(autouse=True)
+def sessions(tmp_path_factory, monkeypatch):
+    """The backup records, outside `tmp_path`, whose listing the tests compare."""
+    engine = create_engine(f"sqlite:///{tmp_path_factory.mktemp('records') / 'r.db'}")
+    Backup.metadata.create_all(engine, tables=[Backup.__table__])
+    monkeypatch.setattr("app.services.splice.SessionLocal", sessionmaker(bind=engine))
+    yield
+    engine.dispose()
 
 
 def _clip(path, size="320x240", audio=True, tags=()):
@@ -62,7 +75,10 @@ def test_copy_merge_joins_moves_sources_and_names_output(tmp_path):
     assert 1.8 < probe_facts(out).duration < 2.3
     assert probe_facts(out).has_audio
     assert not (tmp_path / "a.mp4").exists() and not (tmp_path / "b.mp4").exists()
-    assert sorted(os.listdir(tmp_path / "_originals")) == ["a.mp4", "b.mp4"]
+    assert sorted(set(os.listdir(tmp_path / "_originals/video")) - {".plexignore"}) == [
+        "a.mp4",
+        "b.mp4",
+    ]
     assert [p for p in os.listdir(tmp_path) if p.startswith(".")] == []
 
 
@@ -114,21 +130,22 @@ def test_output_may_reuse_first_source_name(tmp_path):
     _clip(tmp_path / "b.mp4")
     out = _run(tmp_path, ["a.mp4", "b.mp4"], _settings(name="a"))
     assert out == str(tmp_path / "a.mp4") and os.path.exists(out)
-    assert os.path.exists(tmp_path / "_originals" / "a.mp4")
+    assert os.path.exists(tmp_path / "_originals/video/a.mp4")
 
 
-def test_originals_collision_gets_the_file_id_suffix(tmp_path):
+def test_originals_collision_takes_the_next_number(tmp_path):
     _clip(tmp_path / "a.mp4")
     _clip(tmp_path / "b.mp4")
-    (tmp_path / "_originals").mkdir()
-    (tmp_path / "_originals" / "a.mp4").write_bytes(b"old")
-    (tmp_path / "_originals" / "a_7.mp4").write_bytes(b"older")
+    folder = tmp_path / "_originals" / "video"
+    folder.mkdir(parents=True)
+    (folder / "a.mp4").write_bytes(b"old")
+    (folder / "a_1.mp4").write_bytes(b"older")
     paths = [str(tmp_path / "a.mp4"), str(tmp_path / "b.mp4")]
     perform_merge([7, 8], paths, _settings(), lambda f: None, lambda: False)
-    assert sorted(os.listdir(tmp_path / "_originals")) == [
+    assert sorted(set(os.listdir(folder)) - {".plexignore"}) == [
         "a.mp4",
-        "a_7.mp4",
-        "a_7_1.mp4",
+        "a_1.mp4",
+        "a_2.mp4",
         "b.mp4",
     ]
 
@@ -155,16 +172,16 @@ def test_second_move_failure_rolls_back_first(tmp_path, monkeypatch):
     _clip(tmp_path / "b.mp4")
     import app.services.splice as sp
 
-    real = sp.move_to_originals
+    real = sp.keep_aside
     calls = {"n": 0}
 
-    def flaky(path, filename, file_id):
+    def flaky(*args):
         calls["n"] += 1
         if calls["n"] == 2:
             raise OSError("disk full")
-        return real(path, filename, file_id)
+        return real(*args)
 
-    monkeypatch.setattr(sp, "move_to_originals", flaky)
+    monkeypatch.setattr(sp, "keep_aside", flaky)
     with pytest.raises(RuntimeError):
         _run(tmp_path, ["a.mp4", "b.mp4"], _settings())
     assert (tmp_path / "a.mp4").exists() and (tmp_path / "b.mp4").exists()
@@ -307,26 +324,26 @@ def test_failed_rollback_names_the_files_left_in_originals(tmp_path, monkeypatch
 
     _clip(tmp_path / "a.mp4")
     _clip(tmp_path / "b.mp4")
-    real_originals = sp.move_to_originals
+    real_originals = sp.keep_aside
     real_move = sp.shutil.move
     calls = {"n": 0}
 
-    def flaky(path, filename, file_id):
+    def flaky(*args):
         calls["n"] += 1
         if calls["n"] == 2:
             raise OSError("disk full")
-        return real_originals(path, filename, file_id)
+        return real_originals(*args)
 
     def move(src, dst):
-        if str(src).endswith("_originals/a.mp4"):
+        if str(src).endswith("_originals/video/a.mp4"):
             raise OSError("cannot restore")
         return real_move(src, dst)
 
-    monkeypatch.setattr(sp, "move_to_originals", flaky)
+    monkeypatch.setattr(sp, "keep_aside", flaky)
     monkeypatch.setattr(sp.shutil, "move", move)
     with pytest.raises(RuntimeError) as exc:
         _run(tmp_path, ["a.mp4", "b.mp4"], _settings())
-    assert "_originals/a.mp4" in str(exc.value)
+    assert "_originals/video/a.mp4" in str(exc.value)
 
 
 def test_failed_final_move_leaves_no_partial_output_and_restores_sources(tmp_path, monkeypatch):
@@ -347,5 +364,4 @@ def test_failed_final_move_leaves_no_partial_output_and_restores_sources(tmp_pat
     monkeypatch.setattr(sp.shutil, "move", move)
     with pytest.raises(RuntimeError):
         _run(tmp_path, ["a.mp4", "b.mp4"], _settings())
-    assert sorted(os.listdir(tmp_path)) == ["_originals", "a.mp4", "b.mp4"]
-    assert os.listdir(tmp_path / "_originals") == []
+    assert sorted(os.listdir(tmp_path)) == ["a.mp4", "b.mp4"]

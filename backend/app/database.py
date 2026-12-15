@@ -39,6 +39,7 @@ def init_db():
         job,
         library,
         library_folder,
+        original,
         schedule,
         settings,
         stats,
@@ -144,9 +145,6 @@ def init_db():
             "ALTER TABLE audio_files ADD COLUMN length_checked BOOLEAN",
             "ALTER TABLE gallery_downloads ADD COLUMN log_tail TEXT",
             "ALTER TABLE images ADD COLUMN content_scanned_at DATETIME",
-            "ALTER TABLE images ADD COLUMN restore_result_path TEXT",
-            "ALTER TABLE images ADD COLUMN restore_result_size INTEGER",
-            "ALTER TABLE images ADD COLUMN restore_result_hash VARCHAR(64)",
             "ALTER TABLE images ADD COLUMN orientation INTEGER",
             "ALTER TABLE images ADD COLUMN live_clip TEXT",
             *(

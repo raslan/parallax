@@ -31,13 +31,14 @@ describe("Sidebar", () => {
   it("shows only the videos section items on a video route", () => {
     at("/files");
     expect(screen.getByRole("link", { name: /Compress/ })).toBeDefined();
-    expect(screen.queryByRole("link", { name: /Quarantined/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /Originals/ }).getAttribute("href")).toBe("/originals");
   });
 
   it("shows only the images section items on an image route", () => {
-    at("/image-quarantined");
-    expect(screen.getByRole("link", { name: /Quarantined/ })).toBeDefined();
-    expect(screen.queryByRole("link", { name: /Originals/ })).toBeNull();
+    at("/image-originals");
+    expect(screen.getByRole("link", { name: /Originals/ }).getAttribute("href")).toBe(
+      "/image-originals",
+    );
   });
 
   it("has no Jobs or Settings link", () => {

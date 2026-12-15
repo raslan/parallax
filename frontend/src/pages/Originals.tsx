@@ -1,18 +1,12 @@
-import { api, qk } from "@/lib/api";
-import { OriginalsPage, type OriginalsKind } from "@/components/originals/OriginalsPage";
+import { OriginalsPage } from "@/components/originals/OriginalsPage";
+import { originalsKind } from "@/lib/originalsKind";
 
-const videoOriginalsKind: OriginalsKind = {
-  title: "Originals",
-  subtitle:
-    "Backup files kept from before modifications. Delete once you're happy, or restore to undo.",
-  listKey: qk.originals,
-  list: (libraryId) => api.getOriginals(libraryId),
-  restore: (path) => api.restoreOriginal(path),
-  restoreBatch: (paths) => api.restoreOriginalsBatch(paths),
-  deleteFile: (path) => api.deleteOriginal(path),
-  deleteLibraryOriginals: (libraryId) => api.deleteLibraryOriginals(libraryId),
-};
+const video = originalsKind(
+  "video",
+  "Originals",
+  "Videos you replaced or removed, kept until you delete them. Restore to get one back.",
+);
 
 export function Originals() {
-  return <OriginalsPage kind={videoOriginalsKind} />;
+  return <OriginalsPage kind={video} />;
 }

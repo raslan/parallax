@@ -46,10 +46,3 @@ def test_every_video_is_listed(lib_env):
     names = [f["filename"] for f in lib_env.client.get("/api/files").json()]
     assert len(names) == MANY
     assert names[-1] == f"{MANY - 1:05}.mp4"
-
-
-def test_every_quarantined_image_is_listed(lib_env):
-    _images(lib_env, MANY, status=ImageStatus.QUARANTINED)
-    items = lib_env.client.get("/api/images/quarantined").json()
-    assert len(items) == MANY
-    assert len(items[-1]["detections"]) == 2

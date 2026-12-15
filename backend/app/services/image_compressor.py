@@ -1,7 +1,7 @@
 """Image Compress job runner: the queue job body for the Image Compress page.
 
 Per file: encode to a temp sibling, verify it, then hand it to `image_replace.replace_original`
-(quarantine or overwrite the original, Live Photo clip following its photo). Never holds a DB
+(back up or overwrite the original, Live Photo clip following its photo). Never holds a DB
 session across encoding or file IO.
 """
 
@@ -18,7 +18,7 @@ from PIL import Image
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import SessionLocal
-from app.models.image import ImageFile, ImageStatus
+from app.models.image import ImageFile
 from app.models.job import Job, JobStatus
 from app.models.settings import get_setting
 from app.services import (
@@ -49,7 +49,6 @@ class _Source:
     id: int
     path: str
     library_id: int
-    status: str
 
 
 def _set_job(job_id: int, **fields) -> None:
@@ -95,9 +94,6 @@ def _compress_one(
     live_photos: str,
 ) -> dict:
     result = {"id": src.id, "output": None, "skipped": None, "error": None, "clip": None}
-    if src.status == ImageStatus.QUARANTINED:
-        result["skipped"] = "image is quarantined"
-        return result
     if not os.path.isfile(src.path):
         result["skipped"] = "source file no longer exists"
         return result
@@ -150,11 +146,11 @@ def _compress_one(
             if move_clip.shared:
                 result["clip"] = "shared clip kept"
             elif keep_original:
-                result["clip"] = "quarantined"
+                result["clip"] = "backed up"
             else:  # the helper only logs a failed delete, so look at the disk
                 result["clip"] = "delete failed" if os.path.exists(move_clip.path) else "deleted"
         # A clip that really left the library is refunded on restore, so count it going out.
-        clip_left = move_clip is not None and result.get("clip") in ("quarantined", "deleted")
+        clip_left = move_clip is not None and result.get("clip") in ("backed up", "deleted")
         with contextlib.suppress(Exception):
             stats.note_bytes(job_id, size_in + (move_clip.size if clip_left else 0), size_out, 0)
     except (UnsupportedImage, _NameTaken) as exc:
@@ -262,7 +258,7 @@ def run_image_compress_job(
             job.status = JobStatus.RUNNING
             job.started_at = now()
             rows = {
-                r.id: _Source(r.id, r.path, r.library_id, r.status)
+                r.id: _Source(r.id, r.path, r.library_id)
                 for r in db.query(ImageFile).filter(ImageFile.id.in_(file_ids)).all()
             }
             sources = [rows[i] for i in file_ids if i in rows]
@@ -274,7 +270,7 @@ def run_image_compress_job(
             db.close()
 
         # One exiftool pass for the whole job, with no DB session held (it never raises).
-        runnable = [s.path for s in sources if s.status != ImageStatus.QUARANTINED]
+        runnable = [s.path for s in sources]
         clips = live_photo.find_clips(runnable) if runnable else {}
 
         def compress(s: _Source) -> dict:

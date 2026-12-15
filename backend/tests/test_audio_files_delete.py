@@ -37,7 +37,7 @@ def test_delete_keep_original_moves_to_originals(client, seeded, engine):
     r = client.post("/api/audio-files/delete", json={"file_ids": [ids["a"]]})
     assert r.status_code == 204
     assert not (tmp_path / "a.mp3").exists()
-    assert (tmp_path / "_originals" / "a.mp3").exists()
+    assert (tmp_path / "_originals/audio/a.mp3").exists()
 
     Session = sessionmaker(bind=engine)
     db = Session()
@@ -56,16 +56,16 @@ def test_delete_hard_removes_file(client, seeded):
     assert not (tmp_path / "_originals").exists()
 
 
-def test_delete_collision_suffixes_with_id(client, seeded):
+def test_delete_collision_takes_the_next_number(client, seeded):
     tmp_path, _lib, ids = seeded
-    originals = tmp_path / "_originals"
-    originals.mkdir()
+    originals = tmp_path / "_originals" / "audio"
+    originals.mkdir(parents=True)
     (originals / "c.mp3").write_bytes(b"old")
 
     r = client.post("/api/audio-files/delete", json={"file_ids": [ids["c"]]})
     assert r.status_code == 204
     assert (originals / "c.mp3").read_bytes() == b"old"
-    assert (originals / f"c_{ids['c']}.mp3").exists()
+    assert (originals / "c_1.mp3").exists()
 
 
 def test_delete_skips_unknown_ids(client, seeded):

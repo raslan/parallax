@@ -70,24 +70,6 @@ class LibraryUpdate(BaseModel):
     name: str | None = None
 
 
-class OriginalEntry(BaseModel):
-    path: str
-    filename: str
-    library_id: int
-    library_name: str
-    original_size: int
-    current_path: str | None
-    current_size: int | None
-    savings_bytes: int | None  # negative means the transcode made it larger
-
-
-class OriginalsSummary(BaseModel):
-    entries: list[OriginalEntry]
-    total_original_bytes: int
-    total_current_bytes: int
-    total_savings_bytes: int
-
-
 class AudioTrack(BaseModel):
     """One audio stream of a video file, as the scan recorded it."""
 
@@ -618,7 +600,7 @@ class UpscaleStartRequest(BaseModel):
     # Percent of the original size to resize to *before* the model (100 = off); the model then runs
     # at its native scale, so the output is `prescaled × native`. Any value from 10 to 100 works.
     prescale: int = Field(100, ge=10, le=100)
-    # True: the new file takes the original's path. The original then goes to `_quarantine/`
+    # True: the new file takes the original's path. The original then goes to `_originals/image/`
     # (restorable) when `keep_original`, or is overwritten when not.
     replace: bool = False
     keep_original: bool = True
@@ -701,8 +683,8 @@ class ImageCompressStartRequest(BaseModel):
     keep_original: bool = Field(
         True,
         description=(
-            "Move the original to `_quarantine/` instead of overwriting it. Restoring it "
-            "from Quarantined puts it back in place of the new file."
+            "Move the original to Originals instead of overwriting it. Restoring it "
+            "from Originals puts it back in place of the new file."
         ),
     )
     live_photos: Literal["keep_clip", "skip", "remove_motion"] = Field(

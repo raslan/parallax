@@ -6,10 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.api.utils import active_job_exists
 from app.database import DATA_DIR, get_db
-from app.models.image import ImageDetection, ImageFile, ImageStatus
+from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import IMAGE_LIBRARY_JOB_TYPES, Job, JobStatus, JobType
 from app.schemas import ImageLibraryCreate, ImageLibraryRead, ImageScanRequest
+from app.services import originals_catalogue
 from app.services.common import library_overlap, request_cancel
 from app.services.library_folders import attach_folder
 
@@ -22,7 +23,7 @@ def _with_counts(libs: list[ImageLibrary], db: Session) -> list[ImageLibraryRead
         return []
     counts = dict(
         db.query(ImageFile.library_id, func.count(ImageFile.id))
-        .filter(ImageFile.library_id.in_(ids), ImageFile.status != ImageStatus.QUARANTINED)
+        .filter(ImageFile.library_id.in_(ids))
         .group_by(ImageFile.library_id)
         .all()
     )
@@ -70,27 +71,11 @@ def create_image_library(body: ImageLibraryCreate, db: Session = Depends(get_db)
 
 @router.get("/{library_id}/leftovers")
 def image_library_leftovers(library_id: int, db: Session = Depends(get_db)):
-    """Check for _quarantine/ directories inside the library path."""
+    """The originals kept for this library's files."""
     lib = db.get(ImageLibrary, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
-    count = 0
-    total_bytes = 0
-    for dirpath, dirnames, filenames in os.walk(lib.path):
-        if os.path.basename(dirpath) == "_quarantine":
-            for fname in filenames:
-                try:
-                    total_bytes += os.path.getsize(os.path.join(dirpath, fname))
-                    count += 1
-                except OSError:
-                    pass
-            dirnames.clear()
-    return {
-        "has_leftovers": count > 0,
-        "dir_name": "_quarantine",
-        "count": count,
-        "total_bytes": total_bytes,
-    }
+    return originals_catalogue.leftovers(db, "image", lib.path)
 
 
 @router.delete("/{library_id}", status_code=204)
@@ -149,12 +134,9 @@ def delete_image_library(
         image_ids = image_ids + lingering_ids
 
     if delete_leftovers:
-        import shutil
-
-        for dirpath, dirnames, _ in os.walk(lib_path):
-            if os.path.basename(dirpath) == "_quarantine":
-                shutil.rmtree(dirpath, ignore_errors=True)
-                dirnames.clear()
+        originals_catalogue.delete_under(db, "image", lib_path)
+    else:
+        originals_catalogue.drop_thumbnails(db, "image", lib_path)
 
     thumb_dir = os.path.join(DATA_DIR, "image-thumbnails")
     for image_id in image_ids:

@@ -12,8 +12,7 @@ from app.api.utils import player_file_response
 from app.database import SessionLocal, get_db
 from app.models.audio_file import AudioFile
 from app.schemas import AudioFileRead
-from app.services import stats
-from app.services.originals_common import move_to_originals
+from app.services import originals, stats
 
 router = APIRouter(prefix="/audio-files", tags=["audio-files"])
 
@@ -115,7 +114,7 @@ def delete_audio_files(body: AudioFileDeleteRequest, db: Session = Depends(get_d
         if os.path.isfile(row.path):
             try:
                 if body.keep_original:
-                    move_to_originals(row.path, row.filename, row.id)
+                    originals.back_up(db, "audio", row.path)
                 else:
                     try:
                         os.remove(row.path)

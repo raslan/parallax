@@ -446,7 +446,7 @@
       "get": {
         "tags": ["libraries"],
         "summary": "Library Leftovers",
-        "description": "Check for _originals/ directories inside the library path.",
+        "description": "The originals kept for this library's files.",
         "operationId": "library_leftovers_api_libraries__library_id__leftovers_get",
         "parameters": [
           {
@@ -1340,7 +1340,7 @@
       "get": {
         "tags": ["audio-libraries"],
         "summary": "Audio Library Leftovers",
-        "description": "Check for _originals/ directories inside the library path.",
+        "description": "The originals kept for this library's files.",
         "operationId": "audio_library_leftovers_api_audio_libraries__library_id__leftovers_get",
         "parameters": [
           {
@@ -2226,6 +2226,16 @@
         "operationId": "list_originals_api_originals_get",
         "parameters": [
           {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": ["video", "audio", "image"],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
             "name": "library_id",
             "in": "query",
             "required": false,
@@ -2266,16 +2276,154 @@
         }
       }
     },
-    "/api/originals/file": {
+    "/api/originals/restore-batch": {
+      "post": {
+        "tags": ["originals"],
+        "summary": "Restore Originals Batch",
+        "operationId": "restore_originals_batch_api_originals_restore_batch_post",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": ["video", "audio", "image"],
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreBatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreBatchResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/originals/{record_id}/restore": {
+      "post": {
+        "tags": ["originals"],
+        "summary": "Restore Original",
+        "description": "Put a backup back. A 409 for a name in use carries the free name to offer.",
+        "operationId": "restore_original_api_originals__record_id__restore_post",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Record Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/originals/{record_id}/thumbnail": {
+      "get": {
+        "tags": ["originals"],
+        "summary": "A thumbnail of a video or image original",
+        "operationId": "get_thumbnail_api_originals__record_id__thumbnail_get",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Record Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/originals/unrecorded": {
       "delete": {
         "tags": ["originals"],
-        "summary": "Delete Original",
-        "operationId": "delete_original_api_originals_file_delete",
+        "summary": "Delete Unrecorded",
+        "operationId": "delete_unrecorded_api_originals_unrecorded_delete",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OriginalPathRequest"
+                "$ref": "#/components/schemas/UnrecordedRequest"
               }
             }
           },
@@ -2284,80 +2432,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/originals/restore": {
-      "post": {
-        "tags": ["originals"],
-        "summary": "Restore Original",
-        "operationId": "restore_original_api_originals_restore_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OriginalPathRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/originals/restore-batch": {
-      "post": {
-        "tags": ["originals"],
-        "summary": "Restore Originals Batch",
-        "operationId": "restore_originals_batch_api_originals_restore_batch_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkOriginalPathsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
           },
           "422": {
             "description": "Validation Error",
@@ -2385,6 +2459,49 @@
             "schema": {
               "type": "integer",
               "title": "Library Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": ["video", "audio", "image"],
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/originals/{record_id}": {
+      "delete": {
+        "tags": ["originals"],
+        "summary": "Delete Original",
+        "operationId": "delete_original_api_originals__record_id__delete",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Record Id"
             }
           }
         ],
@@ -4682,192 +4799,6 @@
         }
       }
     },
-    "/api/audio-originals": {
-      "get": {
-        "tags": ["audio-originals"],
-        "summary": "List Originals",
-        "operationId": "list_originals_api_audio_originals_get",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OriginalsSummary"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/audio-originals/file": {
-      "delete": {
-        "tags": ["audio-originals"],
-        "summary": "Delete Original",
-        "operationId": "delete_original_api_audio_originals_file_delete",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OriginalPathRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/audio-originals/restore": {
-      "post": {
-        "tags": ["audio-originals"],
-        "summary": "Restore Original",
-        "operationId": "restore_original_api_audio_originals_restore_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OriginalPathRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/audio-originals/restore-batch": {
-      "post": {
-        "tags": ["audio-originals"],
-        "summary": "Restore Originals Batch",
-        "operationId": "restore_originals_batch_api_audio_originals_restore_batch_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkOriginalPathsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/audio-originals/library/{library_id}": {
-      "delete": {
-        "tags": ["audio-originals"],
-        "summary": "Delete Library Originals",
-        "operationId": "delete_library_originals_api_audio_originals_library__library_id__delete",
-        "parameters": [
-          {
-            "name": "library_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Library Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/identify/thumbnail": {
       "get": {
         "tags": ["identify"],
@@ -5265,7 +5196,7 @@
       "get": {
         "tags": ["image-libraries"],
         "summary": "Image Library Leftovers",
-        "description": "Check for _quarantine/ directories inside the library path.",
+        "description": "The originals kept for this library's files.",
         "operationId": "image_library_leftovers_api_image_libraries__library_id__leftovers_get",
         "parameters": [
           {
@@ -5437,29 +5368,6 @@
         }
       }
     },
-    "/api/images/quarantined": {
-      "get": {
-        "tags": ["images"],
-        "summary": "List Quarantined",
-        "operationId": "list_quarantined_api_images_quarantined_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ImageRead"
-                  },
-                  "type": "array",
-                  "title": "Response List Quarantined Api Images Quarantined Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/images/extract-phash": {
       "post": {
         "tags": ["images"],
@@ -5616,6 +5524,44 @@
         }
       }
     },
+    "/api/images/remove": {
+      "post": {
+        "tags": ["images"],
+        "summary": "Move images to Originals",
+        "description": "Take images out of the library, keeping each file (and a Live Photo's clip) in Originals.",
+        "operationId": "remove_images_api_images_remove_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveImagesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/images/live-clips": {
       "post": {
         "tags": ["images"],
@@ -5640,117 +5586,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/LiveClipsResponse"
                 }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/images/quarantine-bulk": {
-      "post": {
-        "tags": ["images"],
-        "summary": "Quarantine Bulk",
-        "operationId": "quarantine_bulk_api_images_quarantine_bulk_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkQuarantineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/images/restore-bulk": {
-      "post": {
-        "tags": ["images"],
-        "summary": "Restore Bulk",
-        "operationId": "restore_bulk_api_images_restore_bulk_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkQuarantineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/images/delete-bulk": {
-      "post": {
-        "tags": ["images"],
-        "summary": "Delete Bulk",
-        "operationId": "delete_bulk_api_images_delete_bulk_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkQuarantineRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           },
@@ -5868,115 +5703,6 @@
                 "schema": {}
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/images/{image_id}/quarantine": {
-      "post": {
-        "tags": ["images"],
-        "summary": "Quarantine Image",
-        "operationId": "quarantine_image_api_images__image_id__quarantine_post",
-        "parameters": [
-          {
-            "name": "image_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Image Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/images/{image_id}/restore": {
-      "post": {
-        "tags": ["images"],
-        "summary": "Restore Image",
-        "operationId": "restore_image_api_images__image_id__restore_post",
-        "parameters": [
-          {
-            "name": "image_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Image Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/images/{image_id}": {
-      "delete": {
-        "tags": ["images"],
-        "summary": "Delete Image",
-        "operationId": "delete_image_api_images__image_id__delete",
-        "parameters": [
-          {
-            "name": "image_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Image Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -7959,7 +7685,7 @@
       "post": {
         "tags": ["image-compress"],
         "summary": "Start an image compress job",
-        "description": "Queues a job that re-encodes the selected images with the chosen settings. Images that cannot be compressed (quarantined, unsupported format) are returned in `skipped`.",
+        "description": "Queues a job that re-encodes the selected images with the chosen settings. Images that cannot be compressed (an unsupported format) are returned in `skipped`.",
         "operationId": "start_image_compress_api_image_compress_start_post",
         "requestBody": {
           "content": {
@@ -10342,34 +10068,6 @@
         "required": ["path", "dirs", "files"],
         "title": "BrowseResponse"
       },
-      "BulkOriginalPathsRequest": {
-        "properties": {
-          "paths": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Paths"
-          }
-        },
-        "type": "object",
-        "required": ["paths"],
-        "title": "BulkOriginalPathsRequest"
-      },
-      "BulkQuarantineRequest": {
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Ids"
-          }
-        },
-        "type": "object",
-        "required": ["ids"],
-        "title": "BulkQuarantineRequest"
-      },
       "CatalogueRow": {
         "properties": {
           "id": {
@@ -12016,7 +11714,7 @@
           "keep_original": {
             "type": "boolean",
             "title": "Keep Original",
-            "description": "Move the original to `_quarantine/` instead of overwriting it. Restoring it from Quarantined puts it back in place of the new file.",
+            "description": "Move the original to Originals instead of overwriting it. Restoring it from Originals puts it back in place of the new file.",
             "default": true
           },
           "live_photos": {
@@ -12050,40 +11748,6 @@
         "type": "object",
         "required": ["job_id", "skipped"],
         "title": "ImageCompressStartResponse"
-      },
-      "ImageDetectionRead": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "image_id": {
-            "type": "integer",
-            "title": "Image Id"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "confidence": {
-            "type": "number",
-            "title": "Confidence"
-          },
-          "bbox_json": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bbox Json"
-          }
-        },
-        "type": "object",
-        "required": ["id", "image_id", "label", "confidence"],
-        "title": "ImageDetectionRead"
       },
       "ImageLibraryCreate": {
         "properties": {
@@ -12141,157 +11805,6 @@
         "type": "object",
         "required": ["id", "name", "path", "created_at"],
         "title": "ImageLibraryRead"
-      },
-      "ImageRead": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "library_id": {
-            "type": "integer",
-            "title": "Library Id"
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "filename": {
-            "type": "string",
-            "title": "Filename"
-          },
-          "extension": {
-            "type": "string",
-            "title": "Extension"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size"
-          },
-          "width": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Width"
-          },
-          "height": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Height"
-          },
-          "exif_date": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exif Date"
-          },
-          "exif_gps": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exif Gps"
-          },
-          "exif_camera": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exif Camera"
-          },
-          "file_mtime": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Mtime"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "scan_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scan Error"
-          },
-          "scanned_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scanned At"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "has_thumbnail": {
-            "type": "boolean",
-            "title": "Has Thumbnail",
-            "default": false
-          },
-          "detections": {
-            "items": {
-              "$ref": "#/components/schemas/ImageDetectionRead"
-            },
-            "type": "array",
-            "title": "Detections",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "library_id",
-          "path",
-          "filename",
-          "extension",
-          "size",
-          "status",
-          "created_at"
-        ],
-        "title": "ImageRead"
       },
       "ImageScanRequest": {
         "properties": {
@@ -12789,6 +12302,25 @@
           "active"
         ],
         "title": "ModelInfo"
+      },
+      "NameTakenItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "suggestion": {
+            "type": "string",
+            "title": "Suggestion"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "suggestion"],
+        "title": "NameTakenItem"
       },
       "NfoOp": {
         "properties": {
@@ -14740,9 +14272,31 @@
       },
       "OriginalEntry": {
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
           "path": {
             "type": "string",
             "title": "Path"
+          },
+          "original_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Path"
           },
           "filename": {
             "type": "string",
@@ -14759,6 +14313,10 @@
           "original_size": {
             "type": "integer",
             "title": "Original Size"
+          },
+          "replaced": {
+            "type": "boolean",
+            "title": "Replaced"
           },
           "current_path": {
             "anyOf": [
@@ -14792,31 +14350,33 @@
               }
             ],
             "title": "Savings Bytes"
+          },
+          "missing": {
+            "type": "boolean",
+            "title": "Missing"
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live"
           }
         },
         "type": "object",
         "required": [
+          "id",
           "path",
+          "original_path",
           "filename",
           "library_id",
           "library_name",
           "original_size",
+          "replaced",
           "current_path",
           "current_size",
-          "savings_bytes"
+          "savings_bytes",
+          "missing",
+          "live"
         ],
         "title": "OriginalEntry"
-      },
-      "OriginalPathRequest": {
-        "properties": {
-          "path": {
-            "type": "string",
-            "title": "Path"
-          }
-        },
-        "type": "object",
-        "required": ["path"],
-        "title": "OriginalPathRequest"
       },
       "OriginalsSummary": {
         "properties": {
@@ -15056,6 +14616,20 @@
         "required": ["video_paths"],
         "title": "RemoveCountsRequest"
       },
+      "RemoveImagesRequest": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": ["ids"],
+        "title": "RemoveImagesRequest"
+      },
       "RemoveRequest": {
         "properties": {
           "video_paths": {
@@ -15115,6 +14689,69 @@
         "required": ["video_path", "subtitle_path", "new_name"],
         "title": "RenameRequest"
       },
+      "RestoreBatchRequest": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ids"
+          },
+          "numbered": {
+            "type": "boolean",
+            "title": "Numbered",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["ids"],
+        "title": "RestoreBatchRequest"
+      },
+      "RestoreBatchResult": {
+        "properties": {
+          "restored": {
+            "type": "integer",
+            "title": "Restored"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/RestoreFailure"
+            },
+            "type": "array",
+            "title": "Failed"
+          },
+          "taken": {
+            "items": {
+              "$ref": "#/components/schemas/NameTakenItem"
+            },
+            "type": "array",
+            "title": "Taken"
+          }
+        },
+        "type": "object",
+        "required": ["restored", "failed", "taken"],
+        "title": "RestoreBatchResult"
+      },
+      "RestoreFailure": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "error"],
+        "title": "RestoreFailure"
+      },
       "RestoreOriginalRequest": {
         "properties": {
           "video_path": {
@@ -15129,6 +14766,17 @@
         "type": "object",
         "required": ["video_path", "subtitle_path"],
         "title": "RestoreOriginalRequest"
+      },
+      "RestoreRequest": {
+        "properties": {
+          "numbered": {
+            "type": "boolean",
+            "title": "Numbered",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "RestoreRequest"
       },
       "RunItem": {
         "properties": {
@@ -16420,6 +16068,22 @@
         "required": ["path"],
         "title": "UnmatchedRequest"
       },
+      "UnrecordedRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["video", "audio", "image"],
+            "title": "Kind"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": ["kind", "path"],
+        "title": "UnrecordedRequest"
+      },
       "UpscaleSkipped": {
         "properties": {
           "id": {
@@ -16882,7 +16546,7 @@
     },
     {
       "name": "originals",
-      "description": "Backups kept in `_originals` folders for video: list, restore, delete."
+      "description": "Backups kept in `_originals` folders: list, restore, delete."
     },
     {
       "name": "audio-libraries",
@@ -16901,16 +16565,12 @@
       "description": "Audio fixes: trim, channel fix and loudness normalization."
     },
     {
-      "name": "audio-originals",
-      "description": "Backups kept in `_originals` folders for audio: list, restore, delete."
-    },
-    {
       "name": "image-libraries",
       "description": "Image libraries: add, scan and remove."
     },
     {
       "name": "images",
-      "description": "Browse images, content detections, duplicates, the quarantine and the Live Photo clips paired with photos."
+      "description": "Browse images, content detections, duplicates, and the Live Photo clips paired with photos."
     },
     {
       "name": "image-upscale",

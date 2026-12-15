@@ -1,5 +1,4 @@
 import os
-import shutil
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import func
@@ -21,10 +20,9 @@ from app.schemas import (
     LibraryUpdate,
     StatsRead,
 )
-from app.services import stats
+from app.services import originals, originals_catalogue, stats
 from app.services.common import library_overlap
 from app.services.library_folders import attach_folder
-from app.services.originals_common import move_to_originals
 from app.services.scanner import clear_thumbnail_failed_marker, scan_library, thumbnail_path
 from app.services.scope import resolve_scope
 
@@ -152,7 +150,7 @@ def _remove_files(db: Session, library_id: int, file_ids: list[int]) -> None:
     """Move library files into their folder's `_originals/` and forget their rows — the whole of
     Cleanup's and Duplicates' delete.
 
-    A backup is never overwritten (`move_to_originals`). A file that cannot be moved (read-only
+    A backup is never overwritten (`originals.back_up`). A file that cannot be moved (read-only
     folder, permissions) stays on disk *and* in the library; the files that did move are
     committed first, so no row is left pointing at a path that no longer exists, and the failure
     is reported rather than aborting the batch half-way.
@@ -165,7 +163,7 @@ def _remove_files(db: Session, library_id: int, file_ids: list[int]) -> None:
             continue
         if os.path.exists(f.path):
             try:
-                move_to_originals(f.path, f.filename, f.id)
+                originals.back_up(db, "video", f.path)
             except OSError as exc:
                 failed.append(f"{f.filename} ({exc})")
                 continue
@@ -186,27 +184,11 @@ def _remove_files(db: Session, library_id: int, file_ids: list[int]) -> None:
 
 @router.get("/{library_id}/leftovers")
 def library_leftovers(library_id: int, db: Session = Depends(get_db)):
-    """Check for _originals/ directories inside the library path."""
+    """The originals kept for this library's files."""
     lib = db.get(Library, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
-    count = 0
-    total_bytes = 0
-    for dirpath, dirnames, filenames in os.walk(lib.path):
-        if os.path.basename(dirpath) == "_originals":
-            for fname in filenames:
-                try:
-                    total_bytes += os.path.getsize(os.path.join(dirpath, fname))
-                    count += 1
-                except OSError:
-                    pass
-            dirnames.clear()
-    return {
-        "has_leftovers": count > 0,
-        "dir_name": "_originals",
-        "count": count,
-        "total_bytes": total_bytes,
-    }
+    return originals_catalogue.leftovers(db, "video", lib.path)
 
 
 @router.delete("/{library_id}", status_code=204)
@@ -264,10 +246,9 @@ def delete_library(library_id: int, delete_leftovers: bool = False, db: Session 
         db.commit()
 
     if delete_leftovers:
-        for dirpath, dirnames, _ in os.walk(lib_path):
-            if os.path.basename(dirpath) == "_originals":
-                shutil.rmtree(dirpath, ignore_errors=True)
-                dirnames.clear()
+        originals_catalogue.delete_under(db, "video", lib_path)
+    else:
+        originals_catalogue.drop_thumbnails(db, "video", lib_path)
 
 
 @router.post("/{library_id}/scan", status_code=202)

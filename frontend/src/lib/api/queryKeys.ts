@@ -44,17 +44,11 @@ export const qk = {
   audioAboveTarget: (libraryId: number, codec: string, kbps: number) =>
     ["audio-files", libraryId, "above-target", codec, kbps] as const,
   audioCompressCodecs: () => ["audio-compress", "codecs"] as const,
-  audioOriginals: (libraryId?: number) =>
-    libraryId === undefined
-      ? (["audio-originals"] as const)
-      : (["audio-originals", libraryId] as const),
-
   files: (params?: unknown) =>
     params === undefined ? (["files"] as const) : (["files", params] as const),
 
   images: (params?: unknown) =>
     params === undefined ? (["images"] as const) : (["images", params] as const),
-  imageQuarantined: () => ["images", "quarantined"] as const,
   imageLiveClips: (ids: number[]) =>
     ["images", "live-clips", [...ids].sort((a, b) => a - b)] as const,
   imageCompressEstimate: (
@@ -80,8 +74,7 @@ export const qk = {
   job: (id: number) => ["jobs", id] as const,
   jobLogs: (id: number) => ["jobs", id, "logs"] as const,
 
-  originals: (libraryId?: number) =>
-    libraryId === undefined ? (["originals"] as const) : (["originals", libraryId] as const),
+  originals: (kind: string) => ["originals", kind] as const,
 
   downloads: () => ["downloads"] as const,
 

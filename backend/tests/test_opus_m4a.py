@@ -4,14 +4,15 @@ import mutagen
 import pytest
 from mutagen.mp4 import MP4
 
-from app.api.audio_originals import AUDIO_ORIGINALS
+from app.api.originals import KINDS
 from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
 from app.models.observatory import ObsFavorite, ObsRoot
+from app.models.original import Backup
 from app.services import audio_compressor as ac
 from app.services import audio_toolbox as at
 from app.services import observatory_user_data as user_data
-from app.services.originals_common import restore_one
+from app.services import originals_catalogue
 from tests.audio_samples import needs_ffmpeg, stated_length, tone
 from tests.test_audio_cover_art import _attach, _covers
 
@@ -185,6 +186,6 @@ def test_a_star_follows_the_new_file_name(db, stars, tmp_path):
     assert [f.rel_path for f in stars.query(ObsFavorite)] == ["take.m4a"]
 
     with db() as session:
-        restore_one(AUDIO_ORIGINALS, session, str(tmp_path / "_originals" / "take.opus"))
+        originals_catalogue.restore(KINDS["audio"], session, session.query(Backup).one())
 
     assert [f.rel_path for f in stars.query(ObsFavorite)] == ["take.opus"]

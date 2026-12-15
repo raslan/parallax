@@ -7,7 +7,7 @@ import { notifyUnauthorized } from "@/lib/api/client";
  * when libraryId is null/undefined, every library of that kind) and calls
  * onChange whenever the signature changes — i.e. whenever a file was
  * inserted, deleted, or had any tracked field updated by ANY code path
- * (scan, Compress, Toolbox, restore, delete, quarantine, the filesystem
+ * (scan, Compress, Toolbox, restore, delete, the filesystem
  * watcher). Does not call onChange for the initial connection snapshot —
  * only for changes seen after that baseline.
  *

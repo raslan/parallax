@@ -118,7 +118,7 @@ export function ImageCompressPanel({
         <KeepOriginalsToggle
           checked={keepOriginal}
           onChange={onKeepOriginalChange}
-          hint="The original goes to _quarantine/. Restore it from Quarantined to put it back in place of the new file"
+          hint="The original goes to _originals/. Restore it from Originals to put it back in place of the new file"
         />
 
         <Sheet open={open} onOpenChange={setOpen} modal={false}>

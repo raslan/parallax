@@ -6,11 +6,12 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from typing import Protocol
 
 from app.config import SCRATCH_DIR
 
 # Folders inside a library that scans and the watcher never index.
-EXCLUDED_DIRS: tuple[str, ...] = ("_originals", "_quarantine")
+EXCLUDED_DIRS: tuple[str, ...] = ("_originals",)
 
 # The event loop keeps only a weak reference to a task, so a fire-and-forget task nobody holds can
 # be garbage-collected while it runs.
@@ -110,14 +111,20 @@ def staged_beside(tmp: str, dst: str) -> Iterator[str]:
             os.remove(staged)
 
 
+class MovedAside(Protocol):
+    def undo(self) -> None: ...
+
+    def done(self, result_path: str) -> None: ...
+
+
 def replace_source(
-    tmp: str, src: str, dst: str, move_aside: Callable[[str], str] | None
+    tmp: str, src: str, dst: str, move_aside: Callable[[str], MovedAside] | None
 ) -> str | None:
     """Put the finished temp file `tmp` in `src`'s place, under the name `dst`.
 
-    `move_aside(src)` moves the source out of the way and returns where it went; None means the
-    source is deleted. Returns why nothing was done when another file has the name, and raises
-    when the swap fails. Either way the source is left as it was and no partial file stays."""
+    `move_aside(src)` backs the source up and returns the handle on it; None means the source is
+    deleted. Returns why nothing was done when another file has the name, and raises when the
+    swap fails. Either way the source is left as it was and no partial file stays."""
     with staged_beside(tmp, dst) as staged, output_lock:
         if taken := output_name_taken(src, dst):
             return taken
@@ -127,7 +134,7 @@ def replace_source(
             os.replace(staged, dst)
         except OSError:
             if kept:
-                shutil.move(kept, src)
+                kept.undo()
             raise
         if kept is None and not os.path.samefile(src, dst):
             try:
@@ -135,6 +142,8 @@ def replace_source(
             except OSError:
                 os.remove(dst)
                 raise
+    if kept:
+        kept.done(dst)  # hashes the file, so not under the lock
     return None
 
 

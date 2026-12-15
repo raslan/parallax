@@ -4,7 +4,7 @@ const rawMessage = (e: unknown): string =>
   e instanceof Error ? e.message : typeof e === "string" ? e : "";
 
 /** The parsed JSON body of an error thrown by `req()`, or null when it has none. */
-function errorBody(e: unknown): { detail?: unknown; code?: unknown } | null {
+export function errorBody(e: unknown): { detail?: unknown; code?: unknown } | null {
   const body = /^\d{3}: (.*)$/s.exec(rawMessage(e))?.[1];
   if (!body) return null;
   try {

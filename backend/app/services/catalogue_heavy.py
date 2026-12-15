@@ -4,7 +4,7 @@ from collections import defaultdict
 from sqlalchemy.orm import Session
 
 from app.models.file import File
-from app.models.image import ImageDetection, ImageFile, ImageStatus
+from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
@@ -20,7 +20,7 @@ HEAVY_FIELDS: dict[str, frozenset[str]] = {
 
 _SOURCES = {
     "video": (Library, File, ()),
-    "image": (ImageLibrary, ImageFile, (ImageFile.status != ImageStatus.QUARANTINED,)),
+    "image": (ImageLibrary, ImageFile, ()),
 }
 
 

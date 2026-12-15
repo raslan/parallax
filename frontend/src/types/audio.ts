@@ -46,21 +46,3 @@ export interface AudioCodec {
   bitrate_max: number;
   tiers: { max_kbps: number; label: string }[];
 }
-
-interface AudioOriginalEntry {
-  path: string;
-  filename: string;
-  library_id: number;
-  library_name: string;
-  original_size: number;
-  current_path: string | null;
-  current_size: number | null;
-  savings_bytes: number | null;
-}
-
-export interface AudioOriginalsSummary {
-  entries: AudioOriginalEntry[];
-  total_original_bytes: number;
-  total_current_bytes: number;
-  total_savings_bytes: number;
-}

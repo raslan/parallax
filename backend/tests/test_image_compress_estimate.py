@@ -172,7 +172,6 @@ def seeded(engine, tmp_path, monkeypatch):
     ids = []
     for name, status, make in [
         ("a.jpg", ImageStatus.SCANNED, True),
-        ("b.jpg", ImageStatus.QUARANTINED, True),
         ("c.jpg", ImageStatus.SCANNED, False),
     ]:
         p = tmp_path / name
@@ -281,7 +280,7 @@ def test_route_422_empty_and_unknown(client, seeded):
     assert r.json()["detail"] == "One or more file IDs not found"
 
 
-def test_route_skips_quarantined_and_missing(client, seeded, monkeypatch):
+def test_route_skips_missing(client, seeded, monkeypatch):
     monkeypatch.setattr(est, "encode_to_bytes", lambda *a: (4, (1, 1)))
     monkeypatch.setattr(est, "_pixels", lambda path: None)
     r = client.post("/api/image-compress/estimate", json={**BODY, "file_ids": seeded})

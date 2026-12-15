@@ -223,7 +223,7 @@ describe("ImageUpscale", () => {
     );
   });
 
-  it("replace originals keeps them in quarantine by default and needs no confirmation", async () => {
+  it("replace originals keeps the originals by default and needs no confirmation", async () => {
     renderPage();
     fireEvent.click(await screen.findByText("a.jpg"));
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));

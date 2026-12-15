@@ -483,7 +483,7 @@ export function ImageCompress() {
         <PageTitle>Compress</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
           Make images smaller by changing their format, quality or size. Originals go to{" "}
-          <code className="font-mono text-xs">_quarantine/</code> when enabled.
+          <code className="font-mono text-xs">_originals/</code> when enabled.
         </p>
       </div>
 

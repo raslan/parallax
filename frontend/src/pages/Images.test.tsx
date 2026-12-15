@@ -7,7 +7,7 @@ import type { CatalogueRow } from "@/types/catalogue";
 
 const calls = vi.hoisted(() => ({
   catalogue: vi.fn(),
-  quarantine: vi.fn(),
+  remove: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -26,7 +26,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       ...actual.imageApi,
       listLibraries: () =>
         Promise.resolve([{ id: 7, name: "Photos", path: "/media/photos", image_count: 2 }]),
-      quarantineBulk: (...a: unknown[]) => calls.quarantine(...a) as unknown,
+      deleteFiles: (...a: unknown[]) => calls.remove(...a) as unknown,
     },
   };
 });
@@ -108,8 +108,8 @@ beforeEach(() => {
   localStorage.clear();
   lookup({});
   calls.catalogue.mockReset();
-  calls.quarantine.mockReset();
-  calls.quarantine.mockResolvedValue({ moved: 1 });
+  calls.remove.mockReset();
+  calls.remove.mockResolvedValue({ moved: 1 });
   calls.catalogue.mockResolvedValue([
     row(1, "cat.jpg", { live_clip: "cat.mov" }),
     row(2, "dog.jpg"),
@@ -120,14 +120,14 @@ afterEach(() => {
   mockUseLiveClips.mockClear();
 });
 
-async function quarantineCat() {
+async function deleteCat() {
   renderPage();
   fireEvent.click(await screen.findByRole("button", { name: "Select cat.jpg" }));
-  fireEvent.click(screen.getByRole("button", { name: "Quarantine" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 }
 
-const confirmQuarantine = () =>
-  fireEvent.click(screen.getByRole("button", { name: /^Quarantine$/, hidden: false }));
+const confirmMove = () =>
+  fireEvent.click(screen.getByRole("button", { name: /^Move$/, hidden: false }));
 
 describe("Images page", () => {
   it("badges Live Photos and looks up only their clips", async () => {
@@ -151,23 +151,23 @@ describe("Images page", () => {
     expect(screen.queryByText(/visual fingerprint/)).toBeNull();
   });
 
-  it("asks with the clip note, then quarantines and drops the row at once", async () => {
+  it("asks with the clip note, then deletes and drops the row at once", async () => {
     lookup({ 1: { shared: false } });
-    await quarantineCat();
+    await deleteCat();
     expect(await screen.findByText(new RegExp(liveClipNote(1)))).toBeDefined();
-    expect(calls.quarantine).not.toHaveBeenCalled();
+    expect(calls.remove).not.toHaveBeenCalled();
     calls.catalogue.mockReturnValue(new Promise(() => {}));
-    confirmQuarantine();
+    confirmMove();
     await waitFor(() => expect(screen.queryByText("cat.jpg")).toBeNull());
-    expect(calls.quarantine).toHaveBeenCalledWith([1]);
+    expect(calls.remove).toHaveBeenCalledWith([1]);
     expect(screen.getByText("dog.jpg")).toBeDefined();
   });
 
-  it("cancelling the ask quarantines nothing and keeps the selection", async () => {
-    await quarantineCat();
+  it("cancelling the ask deletes nothing and keeps the selection", async () => {
+    await deleteCat();
     fireEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
-    await waitFor(() => expect(screen.queryByText(/Quarantine 1 image/)).toBeNull());
-    expect(calls.quarantine).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByText(/Move 1 image/)).toBeNull());
+    expect(calls.remove).not.toHaveBeenCalled();
     expect(screen.getByText(/1 selected/i)).toBeDefined();
   });
 
@@ -176,7 +176,9 @@ describe("Images page", () => {
     ["a lookup that is not ready", {}, false],
   ])("names no clip for %s", async (_name, clips, ready) => {
     lookup(clips, ready);
-    await quarantineCat();
-    expect(await screen.findByText("Quarantine 1 image (10.0 B)?")).toBeDefined();
+    await deleteCat();
+    expect(
+      await screen.findByText("Move 1 image (10.0 B) to _originals/ and remove from library?"),
+    ).toBeDefined();
   });
 });

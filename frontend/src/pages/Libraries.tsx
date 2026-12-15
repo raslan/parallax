@@ -96,7 +96,7 @@ const videoKind: LibraryKind<Library> = {
   entityLabel: "library",
   entityPlural: "libraries",
   recordNoun: "file records",
-  leftoverDir: "_originals/",
+  leftoverDir: "_originals/video/",
   leftoverFoundNoun: "original backups",
   leftoverReviewRoute: "/originals",
   leftoverButtons: {

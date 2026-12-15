@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { toast } from "sonner";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
-import { OriginalsPage, type OriginalsKind } from "./OriginalsPage";
+import { OriginalsPage } from "./OriginalsPage";
+import type { OriginalsKind } from "@/lib/originalsKind";
 import { stubLayout } from "@/test-layout";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
@@ -18,7 +19,11 @@ afterEach(() => {
 });
 
 const entry = {
-  path: "/lib/_originals/a.mp4",
+  id: 7,
+  path: "/lib/_originals/video/a.mp4",
+  original_path: "/lib/a.mp4",
+  replaced: true,
+  missing: false,
   filename: "a.mp4",
   library_id: 1,
   library_name: "L",
@@ -40,8 +45,9 @@ function renderPage(overrides: Partial<OriginalsKind> = {}) {
       total_savings_bytes: 10,
     }),
     restore: vi.fn().mockResolvedValue({}),
-    restoreBatch: vi.fn().mockResolvedValue({ restored: 1, failed: [] }),
+    restoreBatch: vi.fn().mockResolvedValue({ restored: 1, failed: [], taken: [] }),
     deleteFile: vi.fn(),
+    deleteUnrecorded: vi.fn().mockResolvedValue({}),
     deleteLibraryOriginals: vi.fn(),
     ...overrides,
   };
@@ -78,7 +84,7 @@ describe("OriginalsPage delete", () => {
     ).toBeTruthy();
     expect(kind.deleteFile).not.toHaveBeenCalled();
     await confirmWith("Delete");
-    await waitFor(() => expect(kind.deleteFile).toHaveBeenCalledWith(entry.path));
+    await waitFor(() => expect(kind.deleteFile).toHaveBeenCalledWith(entry.id));
   });
 
   it("deletes nothing on Cancel", async () => {
@@ -115,7 +121,7 @@ describe("OriginalsPage restore", () => {
     await askToRestoreOne();
     expect(
       await screen.findByText(
-        "Restore this original? The current version of the file is replaced. Where that might lose something, it is moved to _originals/ instead.",
+        'Put "a.mp4" back, removing the file made from it. A file changed since is left alone.',
       ),
     ).toBeTruthy();
   });
@@ -125,7 +131,7 @@ describe("OriginalsPage restore", () => {
     await askToRestoreAll();
     expect(
       await screen.findByText(
-        'Restore all 1 originals for "L"? Current versions are replaced, or moved to _originals/ where replacing might lose something. A file with several backups gets its oldest one back.',
+        'Restore all 1 originals for "L"? Files made from them are removed. A file with several backups gets its oldest one back.',
       ),
     ).toBeTruthy();
   });
@@ -144,7 +150,8 @@ describe("OriginalsPage restore", () => {
     renderPage({
       restoreBatch: vi.fn().mockResolvedValue({
         restored: 0,
-        failed: [{ path: entry.path, error: "Nothing was changed" }],
+        failed: [{ id: 7, name: "a.mp4", error: "Nothing was changed" }],
+        taken: [],
       }),
     });
     await askToRestoreAll();
@@ -172,5 +179,77 @@ describe("OriginalsPage restore", () => {
     await confirmWith("Restore all");
     await waitFor(() => expect(kind.list).toHaveBeenCalledTimes(2));
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+const taken = new Error('409: {"detail":{"name":"a.mp4","suggestion":"a (1).mp4"}}');
+
+describe("OriginalsPage name in use", () => {
+  it("offers the numbered name and restores under it only when accepted", async () => {
+    const kind = renderPage({
+      restore: vi.fn().mockRejectedValueOnce(taken).mockResolvedValue({}),
+    });
+    await askToRestoreOne();
+    await confirmWith("Restore");
+    await confirmWith("Restore as a (1).mp4");
+    await waitFor(() => expect(kind.restore).toHaveBeenLastCalledWith(7, true));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when the numbered name is turned down", async () => {
+    const kind = renderPage({ restore: vi.fn().mockRejectedValue(taken) });
+    await askToRestoreOne();
+    await confirmWith("Restore");
+    await confirmWith("Cancel");
+    await waitFor(() => expect(kind.list).toHaveBeenCalledTimes(2));
+    expect(kind.restore).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers numbered names for the rest after Restore all", async () => {
+    const kind = renderPage({
+      restoreBatch: vi
+        .fn()
+        .mockResolvedValueOnce({
+          restored: 0,
+          failed: [],
+          taken: [{ id: 7, name: "a.mp4", suggestion: "a (1).mp4" }],
+        })
+        .mockResolvedValue({ restored: 1, failed: [], taken: [] }),
+    });
+    await askToRestoreAll();
+    await confirmWith("Restore all");
+    await confirmWith("Restore with numbers");
+    await waitFor(() => expect(kind.restoreBatch).toHaveBeenLastCalledWith([7], true));
+  });
+});
+
+describe("OriginalsPage file with no record", () => {
+  const stray = {
+    ...entry,
+    id: null,
+    path: "/lib/_originals/video/stray.mp4",
+    original_path: null,
+    filename: "stray.mp4",
+    replaced: false,
+    current_path: null,
+    current_size: null,
+    savings_bytes: null,
+  };
+
+  it("can be deleted by path but not restored", async () => {
+    const kind = renderPage({
+      list: vi.fn().mockResolvedValue({
+        entries: [stray],
+        total_original_bytes: 20,
+        total_current_bytes: 0,
+        total_savings_bytes: 0,
+      }),
+    });
+    const restore = (await screen.findByLabelText("Restore original")) as HTMLButtonElement;
+    expect(restore.disabled).toBe(true);
+    expect(screen.getByText(/No record of where this came from/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Delete original"));
+    await confirmWith("Delete");
+    await waitFor(() => expect(kind.deleteUnrecorded).toHaveBeenCalledWith(stray.path));
   });
 });

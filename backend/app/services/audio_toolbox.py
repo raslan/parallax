@@ -37,7 +37,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.originals_common import back_up
+from app.services.originals import keep_aside
 
 logger = logging.getLogger(__name__)
 
@@ -379,7 +379,7 @@ def _toolbox_fix_one(
             if note_cb:
                 note_cb(note)
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
+        move_aside = partial(keep_aside, SessionLocal, "audio") if keep_original else None
         if taken := replace_source(tmp, src, final, move_aside):
             return False, taken
 

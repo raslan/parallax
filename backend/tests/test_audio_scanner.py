@@ -57,11 +57,11 @@ def test_probe_audio_metadata_falls_back_to_mtime_when_no_tag():
     assert meta["file_date"] == meta["file_mtime"] == 1_600_000_000.0
 
 
-def test_audio_scan_ignores_quarantine_folder(tmp_path):
+def test_audio_scan_ignores_originals_folder(tmp_path):
     (tmp_path / "a.mp3").write_bytes(b"x")
-    quarantine = tmp_path / "_quarantine"
-    quarantine.mkdir()
-    (quarantine / "b.mp3").write_bytes(b"x")
+    originals = tmp_path / "_originals"
+    originals.mkdir()
+    (originals / "b.mp3").write_bytes(b"x")
     assert audio_scanner._find_audio_files(str(tmp_path)) == [str(tmp_path / "a.mp3")]
 
 

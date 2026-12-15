@@ -18,10 +18,12 @@ import { QueryError } from "@/components/QueryError";
 import { ListSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { LiveBadge } from "@/components/LiveBadge";
 import { toast } from "sonner";
 import { errorDetail } from "@/lib/api/client";
+import { nameTaken } from "@/lib/api";
+import type { OriginalsKind } from "@/lib/originalsKind";
 import { toastFailureList } from "@/lib/failureToast";
-import { baseName } from "@/lib/path";
 import { formatSize, describeSelection } from "@/lib/format";
 import { StatPanel } from "@/components/StatPanel";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -33,28 +35,22 @@ import { PageTitle } from "@/components/PageTitle";
 import { FlowGrid } from "@/components/FlowGrid";
 import { cn } from "@/lib/utils";
 
-// ── Kind config ───────────────────────────────────────────────────────────────
-// A TS shape (API fns + copy) — NOT the backend `OriginalsKind` dataclass. The
-// video and audio Originals pages each pass one of these; the page body below is
-// identical between them. `OriginalEntry` (video's `Original`) is structurally
-// shared with the audio entry shape.
-
-export interface OriginalsKind {
-  title: string;
-  subtitle: string;
-  listKey: (libraryId?: number) => readonly unknown[];
-  list: (libraryId?: number) => Promise<{
-    entries: OriginalEntry[];
-    total_original_bytes: number;
-    total_current_bytes: number;
-    total_savings_bytes: number;
-  }>;
-  restore: (path: string) => Promise<unknown>;
-  restoreBatch: (
-    paths: string[],
-  ) => Promise<{ restored: number; failed: { path: string; error: string }[] }>;
-  deleteFile: (path: string) => Promise<unknown>;
-  deleteLibraryOriginals: (libraryId: number) => Promise<unknown>;
+function Thumbnail({ src }: { src: string | null }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="h-10 w-14 shrink-0 overflow-hidden rounded bg-muted">
+      {src && !failed && (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
 }
 
 function SavingsBadge({ bytes }: { bytes: number | null }) {
@@ -100,6 +96,8 @@ function LibraryGroup({
   const [deletingAll, setDeletingAll] = useState(false);
   const [restoringAll, setRestoringAll] = useState(false);
   const [busyPaths, setBusyPaths] = useState<Set<string>>(new Set());
+  // What Restore all can act on: a backup with a record and a file.
+  const restorable = entries.flatMap((e) => (e.id !== null && !e.missing ? [e.id] : []));
 
   const totalSavings = entries.reduce((s, e) => s + (e.savings_bytes ?? 0), 0);
   const totalOrigSize = entries.reduce((s, e) => s + e.original_size, 0);
@@ -116,68 +114,105 @@ function LibraryGroup({
     });
   };
 
-  const handleDelete = async (path: string) => {
+  const handleDelete = async (entry: OriginalEntry) => {
     if (
       !(await confirm({
         title: "Delete original?",
-        description: `Delete the original "${baseName(path)}" from _originals/? This cannot be undone.`,
+        description: `Delete the original "${entry.filename}" from _originals/? This cannot be undone.`,
         confirmText: "Delete",
         destructive: true,
       }))
     )
       return;
-    setPathBusy(path, true);
+    setPathBusy(entry.path, true);
     try {
-      await kind.deleteFile(path);
+      if (entry.id === null) await kind.deleteUnrecorded(entry.path);
+      else await kind.deleteFile(entry.id);
     } catch (e) {
       toast.error(errorDetail(e, "Could not delete the original"));
     } finally {
       // A failure can mean the list is out of date, so list again either way.
       onRefresh();
-      setPathBusy(path, false);
+      setPathBusy(entry.path, false);
     }
   };
 
-  const handleRestore = async (path: string) => {
+  /** Restore one, offering a numbered name when the file's own is in use. */
+  const restoreOne = async (id: number) => {
+    try {
+      await kind.restore(id, false);
+    } catch (e) {
+      const taken = nameTaken(e);
+      if (!taken) throw e;
+      const accepted = await confirm({
+        title: "That name is in use",
+        description: `Another file is called "${taken.name}". It stays as it is. Restore this one as "${taken.suggestion}" instead?`,
+        confirmText: `Restore as ${taken.suggestion}`,
+      });
+      if (accepted) await kind.restore(id, true);
+    }
+  };
+
+  const handleRestore = async (entry: OriginalEntry) => {
+    const { id } = entry;
     if (
+      id === null ||
       !(await confirm({
         title: "Restore original?",
-        description:
-          "Restore this original? The current version of the file is replaced. Where that might lose something, it is moved to _originals/ instead.",
+        description: entry.replaced
+          ? `Put "${entry.filename}" back, removing the file made from it. A file changed since is left alone.`
+          : `Put "${entry.filename}" back where it was.`,
         confirmText: "Restore",
       }))
     )
       return;
-    setPathBusy(path, true);
+    setPathBusy(entry.path, true);
     try {
-      await kind.restore(path);
+      await restoreOne(id);
     } catch (e) {
       toast.error(errorDetail(e, "Could not restore the original"));
     } finally {
       onRefresh();
-      setPathBusy(path, false);
+      setPathBusy(entry.path, false);
     }
+  };
+
+  const reportFailures = (failed: { id: number; name: string; error: string }[]) => {
+    if (failed.length === 0) return;
+    const were = failed.length === 1 ? "was" : "were";
+    toastFailureList(
+      `${describeSelection(failed.length, "backup")} ${were} not restored`,
+      failed.map((f) => ({ path: f.name, error: f.error })),
+      (name) => name,
+    );
   };
 
   const handleRestoreAll = async () => {
     if (
       !(await confirm({
         title: "Restore all originals?",
-        description: `Restore all ${entries.length} originals for "${libraryName}"? Current versions are replaced, or moved to _originals/ where replacing might lose something. A file with several backups gets its oldest one back.`,
+        description: `Restore all ${restorable.length} originals for "${libraryName}"? Files made from them are removed. A file with several backups gets its oldest one back.`,
         confirmText: "Restore all",
       }))
     )
       return;
     setRestoringAll(true);
     try {
-      const { failed } = await kind.restoreBatch(entries.map((e) => e.path));
-      if (failed.length > 0) {
-        const were = failed.length === 1 ? "was" : "were";
-        toastFailureList(
-          `${describeSelection(failed.length, "backup")} ${were} not restored`,
-          failed,
-          baseName,
+      const { failed, taken } = await kind.restoreBatch(restorable, false);
+      reportFailures(failed);
+      if (
+        taken.length > 0 &&
+        (await confirm({
+          title: "Some names are in use",
+          description: `${describeSelection(taken.length, "file")} could not go back under ${taken.length === 1 ? "its own name" : "their own names"}: ${taken.map((t) => t.name).join(", ")}. The files there stay as they are. Restore with numbered names instead?`,
+          confirmText: "Restore with numbers",
+        }))
+      ) {
+        const second = await kind.restoreBatch(
+          taken.map((t) => t.id),
+          true,
         );
+        reportFailures(second.failed);
       }
     } catch (e) {
       toast.error(errorDetail(e, "Could not restore the originals"));
@@ -250,7 +285,7 @@ function LibraryGroup({
             size="sm"
             variant="ghost"
             className="text-xs text-muted-foreground hover:text-foreground pointer-coarse:h-11"
-            disabled={restoringAll || deletingAll}
+            disabled={restoringAll || deletingAll || restorable.length === 0}
             onClick={handleRestoreAll}
           >
             {restoringAll ? (
@@ -288,21 +323,33 @@ function LibraryGroup({
               itemHeight={52}
               renderItem={(entry, i) => {
                 const busy = busyPaths.has(entry.path);
-                const missing = entry.current_path === null;
+                const restoreable = entry.id !== null && !entry.missing;
+                const note =
+                  entry.id === null
+                    ? "No record of where this came from"
+                    : entry.missing
+                      ? "Backup file missing"
+                      : entry.replaced && entry.current_path === null
+                        ? "The file made from it has moved"
+                        : null;
                 return (
                   <RowContextMenu
                     actions={buildRowActions({
                       path: entry.path,
                       extra: [
-                        {
-                          label: "Restore original",
-                          icon: RotateCcw,
-                          onSelect: () => void handleRestore(entry.path),
-                        },
+                        ...(restoreable
+                          ? [
+                              {
+                                label: "Restore original",
+                                icon: RotateCcw,
+                                onSelect: () => void handleRestore(entry),
+                              },
+                            ]
+                          : []),
                         {
                           label: "Delete original",
                           icon: Trash2,
-                          onSelect: () => void handleDelete(entry.path),
+                          onSelect: () => void handleDelete(entry),
                           destructive: true,
                           separatorBefore: true,
                         },
@@ -315,16 +362,30 @@ function LibraryGroup({
                         i > 0 && "border-t border-border",
                       )}
                     >
+                      {kind.thumbnailUrl && (
+                        <Thumbnail
+                          src={
+                            entry.id !== null && !entry.missing ? kind.thumbnailUrl(entry.id) : null
+                          }
+                        />
+                      )}
+
                       <div className="flex min-w-0 flex-1 flex-col gap-1 @xl:contents">
                         <div className="min-w-0 @xl:flex-1">
-                          <TapHint content={entry.path}>
-                            <p className="text-sm truncate" title={entry.path}>
-                              {entry.filename}
-                            </p>
-                          </TapHint>
-                          {missing && (
+                          <div className="flex min-w-0 items-center gap-2">
+                            <TapHint content={entry.original_path ?? entry.path}>
+                              <p
+                                className="text-sm truncate"
+                                title={entry.original_path ?? entry.path}
+                              >
+                                {entry.filename}
+                              </p>
+                            </TapHint>
+                            {entry.live && <LiveBadge className="shrink-0" />}
+                          </div>
+                          {note && (
                             <p className="text-xs text-amber-400 flex items-center gap-1 mt-0.5">
-                              <AlertTriangle className="h-3 w-3" /> Modified file missing
+                              <AlertTriangle className="h-3 w-3" /> {note}
                             </p>
                           )}
                         </div>
@@ -351,8 +412,8 @@ function LibraryGroup({
                             variant="ghost"
                             className="h-7 w-7 text-muted-foreground hover:text-foreground pointer-coarse:size-11"
                             aria-label="Restore original"
-                            disabled={busy}
-                            onClick={() => handleRestore(entry.path)}
+                            disabled={busy || !restoreable}
+                            onClick={() => handleRestore(entry)}
                           >
                             {busy ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -368,7 +429,7 @@ function LibraryGroup({
                             className="h-7 w-7 text-muted-foreground hover:text-destructive pointer-coarse:size-11"
                             aria-label="Delete original"
                             disabled={busy}
-                            onClick={() => handleDelete(entry.path)}
+                            onClick={() => handleDelete(entry)}
                           >
                             {busy ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />

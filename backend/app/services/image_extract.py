@@ -45,18 +45,16 @@ def _fail(db, job: Job | None, exc: Exception) -> None:
 
 
 def pending_images(db, unmeasured, library_id: int | None, scope: Scope | None) -> list:
-    """`(id, path)` of the non-quarantined images matching `unmeasured`, in one library or all,
+    """`(id, path)` of the images matching `unmeasured`, in one library or all,
     cut to a folder scope."""
-    q = db.query(ImageFile.id, ImageFile.path).filter(
-        unmeasured, ImageFile.status != ImageStatus.QUARANTINED
-    )
+    q = db.query(ImageFile.id, ImageFile.path).filter(unmeasured)
     if library_id is not None:
         q = q.filter(ImageFile.library_id == library_id)
     return [row for row in q.all() if in_scope(row.path, scope)]
 
 
 def extract_image_phash(library_id: int | None, job_id: int, scope: Scope | None = None) -> None:
-    """Compute `phash` for every non-quarantined image missing one. `library_id`
+    """Compute `phash` for every image missing one. `library_id`
     None → across every image library (the Image Duplicates page is not
     library-scoped)."""
     from app.services.image_scanner import _load_image_for_scan, _phash_from_array
@@ -113,7 +111,7 @@ def extract_image_phash(library_id: int | None, job_id: int, scope: Scope | None
 
 
 def scan_image_content(library_id: int | None, job_id: int, scope: Scope | None = None) -> None:
-    """Run NudeNet on every non-quarantined image with no `ImageDetection` rows
+    """Run NudeNet on every image with no `ImageDetection` rows
     yet, writing detections and marking the row SCANNED. `library_id=None`
     scans across every image library."""
     from app.services.image_analyzer import run_nudenet_batch_arrays

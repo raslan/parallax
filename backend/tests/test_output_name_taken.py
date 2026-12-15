@@ -52,7 +52,11 @@ def _source(path) -> str:
 
 
 def _files(folder) -> dict[str, bytes]:
-    return {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    return {
+        str(p.relative_to(folder)): p.read_bytes()
+        for p in folder.rglob("*")
+        if p.is_file() and p.name not in (".ignore", ".plexignore")
+    }
 
 
 @pytest.mark.parametrize("keep", [True, False], ids=["keep", "delete"])
@@ -99,4 +103,5 @@ def test_a_free_output_name_still_works(tmp_path, name, taken, job):
     ok, error = job(_source(folder / name), True)
 
     assert ok, error
-    assert sorted(_files(folder)) == sorted([taken, f"_originals/{name}"])
+    kind = "audio" if name.endswith((".mp3", ".opus", ".m4a", ".flac", ".wav")) else "video"
+    assert sorted(_files(folder)) == sorted([taken, f"_originals/{kind}/{name}"])

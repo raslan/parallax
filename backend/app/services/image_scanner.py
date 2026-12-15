@@ -7,6 +7,7 @@ import threading
 import imagehash
 import numpy as np
 from PIL import Image
+from sqlalchemy.orm import Session
 
 from app.database import DATA_DIR, SessionLocal
 from app.models.image import ImageDetection, ImageFile, ImageStatus
@@ -49,6 +50,14 @@ def collect_image_paths(root: str) -> list[str]:
 
 def _thumbnail_path(image_id: int) -> str:
     return os.path.join(THUMBNAIL_DIR, f"{image_id}.jpg")
+
+
+def forget_image_row(db: Session, f: ImageFile) -> None:
+    """Drop an image's row, detections and thumbnail (not the file itself). No commit."""
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(_thumbnail_path(f.id))
+    db.query(ImageDetection).filter(ImageDetection.image_id == f.id).delete()
+    db.delete(f)
 
 
 def _load_image_for_scan(

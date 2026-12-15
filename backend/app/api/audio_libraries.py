@@ -15,7 +15,7 @@ from app.schemas import (
     AudioLibraryRead,
     AudioLibraryUpdate,
 )
-from app.services import playback_copy
+from app.services import originals_catalogue, playback_copy
 from app.services.common import library_overlap, request_cancel
 from app.services.library_folders import attach_folder
 
@@ -119,27 +119,11 @@ def update_audio_library(library_id: int, body: AudioLibraryUpdate, db: Session 
 
 @router.get("/{library_id}/leftovers")
 def audio_library_leftovers(library_id: int, db: Session = Depends(get_db)):
-    """Check for _originals/ directories inside the library path."""
+    """The originals kept for this library's files."""
     lib = db.get(AudioLibrary, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
-    count = 0
-    total_bytes = 0
-    for dirpath, dirnames, filenames in os.walk(lib.path):
-        if os.path.basename(dirpath) == "_originals":
-            for fname in filenames:
-                try:
-                    total_bytes += os.path.getsize(os.path.join(dirpath, fname))
-                    count += 1
-                except OSError:
-                    pass
-            dirnames.clear()
-    return {
-        "has_leftovers": count > 0,
-        "dir_name": "_originals",
-        "count": count,
-        "total_bytes": total_bytes,
-    }
+    return originals_catalogue.leftovers(db, "audio", lib.path)
 
 
 @router.delete("/{library_id}", status_code=204)
@@ -190,12 +174,9 @@ def delete_audio_library(
     playback_copy.clear()  # no copy of a removed library's audio stays behind
 
     if delete_leftovers:
-        import shutil
-
-        for dirpath, dirnames, _ in os.walk(lib_path):
-            if os.path.basename(dirpath) == "_originals":
-                shutil.rmtree(dirpath, ignore_errors=True)
-                dirnames.clear()
+        originals_catalogue.delete_under(db, "audio", lib_path)
+    else:
+        originals_catalogue.drop_thumbnails(db, "audio", lib_path)
 
 
 @router.post("/{library_id}/scan", status_code=202)

@@ -88,7 +88,7 @@ const QUICK_START: readonly QuickStartItem[] = [
     to: "/images",
     icon: ShieldAlert,
     title: "Review images",
-    hint: "Filter by detected content, then quarantine.",
+    hint: "Filter by detected content, then delete.",
   },
   {
     to: "/subtitles",

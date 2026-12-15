@@ -77,7 +77,7 @@ export function ImageUpscale() {
   const [resizeMode, setResizeMode] = useState<UpscaleResizeMode>("size");
   const [prescale, setPrescale] = useState(50);
   const [forceCpu, setForceCpu] = useState(false);
-  const [originals, setOriginals] = useState<"keep" | "quarantine" | "overwrite">("keep");
+  const [originals, setOriginals] = useState<"keep" | "replace" | "overwrite">("keep");
   const replace = originals !== "keep";
   const keepOriginal = originals !== "overwrite";
   const confirm = useConfirm();
@@ -245,20 +245,20 @@ export function ImageUpscale() {
               ? ` ${liveClipDeletedNote(goingClips)}`
               : ""
             : " Any Live Photo clips beside these are deleted with them."
-        } Choose "Replace" instead to move them to quarantine.`,
+        } Choose "Replace" instead to move them to originals.`,
         confirmText: "Replace",
         destructive: true,
       }))
     )
       return;
-    // Replace (quarantine) moves each Live Photo's clip along with it, so say so.
+    // Replace moves each Live Photo's clip along with it, so say so.
     if (
       replace &&
       keepOriginal &&
       goingClips > 0 &&
       !(await confirm({
-        title: "Replace and quarantine clips too?",
-        description: `${liveClipNote(goingClips)} They go to _quarantine/ with their photos and can be restored.`,
+        title: "Move clips to originals too?",
+        description: `${liveClipNote(goingClips)} They go to _originals/ with their photos and can be restored.`,
         confirmText: "Replace",
         destructive: false,
       }))
@@ -300,7 +300,7 @@ export function ImageUpscale() {
               onChange={setOriginals}
               options={[
                 { id: "keep", label: "Keep both" },
-                { id: "quarantine", label: "Replace" },
+                { id: "replace", label: "Replace" },
                 { id: "overwrite", label: "Overwrite" },
               ]}
             />
@@ -308,8 +308,8 @@ export function ImageUpscale() {
           <span className="text-2xs leading-tight text-muted-foreground/60">
             {originals === "keep" &&
               "The upscaled copy is saved next to each original, which is not changed"}
-            {originals === "quarantine" &&
-              "The copy takes the original's place; the original goes to _quarantine/ and can be restored"}
+            {originals === "replace" &&
+              "The copy takes the original's place; the original goes to _originals/ and can be restored"}
             {originals === "overwrite" &&
               "The copy takes the original's place; the original is permanently deleted"}
           </span>

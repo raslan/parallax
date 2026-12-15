@@ -1,6 +1,7 @@
 import errno
 import os
 import shutil
+from types import SimpleNamespace
 
 import pytest
 
@@ -101,7 +102,11 @@ IDS = ["compress", "compress-remux", "toolbox", "audio", "audio-new-name", "audi
 
 
 def _files(folder) -> dict[str, bytes]:
-    return {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    return {
+        str(p.relative_to(folder)): p.read_bytes()
+        for p in folder.rglob("*")
+        if p.is_file() and p.name not in (".ignore", ".plexignore")
+    }
 
 
 @pytest.fixture
@@ -140,7 +145,16 @@ def test_a_result_from_the_scratch_disk_takes_the_sources_place(
 
     assert ok, error
     files = _files(media)
-    assert sorted(files) == sorted([result, f"_originals/{name}"] if keep else [result])
+    assert sorted(files) == sorted(
+        [
+            result,
+            f"_originals/video/{name}"
+            if not name.endswith((".mp3", ".opus", ".m4a", ".flac", ".wav"))
+            else f"_originals/audio/{name}",
+        ]
+        if keep
+        else [result]
+    )
     assert files[result] != original
     assert list(scratch.iterdir()) == []
 
@@ -149,7 +163,7 @@ def _move_aside(src):
     aside = os.path.join(os.path.dirname(src), "_originals", os.path.basename(src))
     os.makedirs(os.path.dirname(aside), exist_ok=True)
     os.rename(src, aside)
-    return aside
+    return SimpleNamespace(undo=lambda: os.rename(aside, src), done=lambda _result: None)
 
 
 def _pair(media, dst_name):

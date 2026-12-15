@@ -11,7 +11,6 @@ from collections.abc import Callable
 from functools import partial
 
 from app.database import SessionLocal
-from app.models.file import File
 from app.models.job import Job, JobStatus
 from app.services import file_props, media_length
 from app.services.common import (
@@ -51,7 +50,7 @@ from app.services.encoder import (
     hw_upload_filter,
 )
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
-from app.services.originals_common import back_up
+from app.services.originals import keep_aside
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed, software_encoder
 
 _HEVC_ENCODERS = {"libx265", "hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_vaapi"}
@@ -752,7 +751,7 @@ def _toolbox_fix_one(
                 return False, problem, None, False
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        move_aside = partial(back_up, SessionLocal, File) if keep_original else None
+        move_aside = partial(keep_aside, SessionLocal, "video") if keep_original else None
         if taken := replace_source(tmp, src, dst, move_aside):
             return False, taken, None, False
         return True, None, dst, False

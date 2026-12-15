@@ -263,7 +263,7 @@ def _image(lib_id, path, **values):
     )
 
 
-def test_image_rows_skip_quarantined_and_carry_state(lib_env, tmp_path):
+def test_image_rows_carry_state(lib_env, tmp_path):
     root = tmp_path / "m"
     root.mkdir()
     fid, libs = _folder(lib_env, root, ["image"])
@@ -272,7 +272,6 @@ def test_image_rows_skip_quarantined_and_carry_state(lib_env, tmp_path):
         s.add(_image(lib, root / "ok.jpg", status="scanned", scanned_at=datetime(2026, 1, 2),
                      exif_camera="Cam X"))  # fmt: skip
         s.add(_image(lib, root / "bad.jpg", status="failed", scan_error="cannot read"))
-        s.add(_image(lib, root / "gone.jpg", status="quarantined"))
         s.commit()
 
     got = lib_env.client.get("/api/catalogue", params={"folder_id": fid}).json()
@@ -293,11 +292,9 @@ def test_heavy_image_values(lib_env, tmp_path):
     with lib_env.Session() as s:
         hit = _image(lib, root / "d" / "hit.jpg", phash=2**62 + 1)
         plain = _image(lib, root / "plain.jpg")
-        gone = _image(lib, root / "gone.jpg", phash=1, status="quarantined")
-        s.add_all([hit, plain, gone])
+        s.add_all([hit, plain])
         s.flush()
         s.add(ImageDetection(image_id=hit.id, label="FACE_FEMALE", confidence=0.9, bbox_json="[]"))
-        s.add(ImageDetection(image_id=gone.id, label="FACE_MALE", confidence=0.5))
         s.commit()
         hit_id, plain_id = hit.id, plain.id
 

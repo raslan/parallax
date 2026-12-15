@@ -430,7 +430,7 @@ def _row(env, fid):
         s.close()
 
 
-def test_replace_keeps_original_in_quarantine(env):
+def test_replace_backs_up_the_original(env):
     fid, src = env.add_image("p.jpg", (40, 30))
     job_id = env.new_job()
 
@@ -438,10 +438,10 @@ def test_replace_keeps_original_in_quarantine(env):
 
     assert env.load_job(job_id).status == JobStatus.COMPLETED
     assert Image.open(src).size == (80, 60)
-    q = env.dir / "_quarantine" / "p.jpg"
+    q = env.dir / "_originals/image/p.jpg"
     assert Image.open(q).size == (40, 30)
-    assert _row(env, fid) == (str(q), "quarantined", "p.jpg")
-    assert sorted(os.listdir(env.dir)) == ["_quarantine", "p.jpg"]
+    assert _row(env, fid) is None
+    assert sorted(os.listdir(env.dir)) == ["_originals", "p.jpg"]
     res = _results(env.load_job(job_id))[0]
     assert res["output"] == str(src)
     assert env.applied and str(src) in env.applied[0][2]
@@ -458,18 +458,18 @@ def test_replace_without_keeping_overwrites_the_original(env):
     assert _row(env, fid) is None
 
 
-def test_replace_does_not_clobber_an_earlier_quarantined_copy(env):
+def test_replace_does_not_clobber_an_earlier_backup(env):
     fid, src = env.add_image("p.jpg", (40, 30))
-    (env.dir / "_quarantine").mkdir()
-    (env.dir / "_quarantine" / "p.jpg").write_bytes(b"older original")
+    backups = env.dir / "_originals" / "image"
+    backups.mkdir(parents=True)
+    (backups / "p.jpg").write_bytes(b"older original")
     job_id = env.new_job()
 
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)
 
-    assert (env.dir / "_quarantine" / "p.jpg").read_bytes() == b"older original"
+    assert (backups / "p.jpg").read_bytes() == b"older original"
+    assert Image.open(backups / "p_1.jpg").size == (40, 30)
     assert Image.open(src).size == (80, 60)
-    path, status, filename = _row(env, fid)
-    assert status == "quarantined" and filename == "p.jpg" and Image.open(path).size == (40, 30)
 
 
 def _fail_the_swap(monkeypatch) -> None:
@@ -493,8 +493,8 @@ def test_replace_puts_the_original_back_if_the_swap_fails(env, monkeypatch):
 
     assert src.read_bytes() == before
     path, status, _ = _row(env, fid)
-    assert path == str(src) and status != "quarantined"
-    assert not (env.dir / "_quarantine").exists() or not os.listdir(env.dir / "_quarantine")
+    assert path == str(src)
+    assert not (env.dir / "_originals").exists()
     assert not [f for f in os.listdir(env.dir) if f.startswith(".compressing")]
     assert _results(env.load_job(job_id))[0]["error"]
 
@@ -522,7 +522,7 @@ def test_heic_keep_both_writes_a_jpg_next_to_it(env):
     assert _results(env.load_job(job_id))[0]["output"] == str(out)
 
 
-def test_heic_replace_puts_a_jpg_at_the_stem_and_quarantines_the_original(env):
+def test_heic_replace_puts_a_jpg_at_the_stem_and_backs_up_the_original(env):
     fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
     job_id = env.new_job()
 
@@ -531,9 +531,9 @@ def test_heic_replace_puts_a_jpg_at_the_stem_and_quarantines_the_original(env):
     assert env.load_job(job_id).status == JobStatus.COMPLETED
     new = env.dir / "IMG_1.jpg"
     assert Image.open(new).format == "JPEG" and Image.open(new).size == (80, 60)
-    q = env.dir / "_quarantine" / "IMG_1.HEIC"
+    q = env.dir / "_originals/image/IMG_1.HEIC"
     assert q.exists() and not src.exists()
-    assert _row(env, fid) == (str(q), "quarantined", "IMG_1.HEIC")
+    assert _row(env, fid) is None
     assert _results(env.load_job(job_id))[0]["output"] == str(new)
     assert env.applied and str(new) in env.applied[0][2]
     assert not [f for f in os.listdir(env.dir) if f.startswith(".compressing")]
@@ -576,14 +576,14 @@ def test_failed_heic_replace_leaves_original_and_no_jpg(env, monkeypatch):
     assert _row(env, fid)[0] == str(src)
 
 
-def test_heic_replace_rolls_back_when_quarantining_fails_after_the_jpg_landed(env, monkeypatch):
+def test_heic_replace_rolls_back_when_the_back_up_fails_after_the_jpg_landed(env, monkeypatch):
     fid, src = env.add_image("IMG_1.HEIC", (40, 30), fmt="HEIF")
     before = src.read_bytes()
 
-    def failing_quarantine(row, clip=None):
-        raise OSError("quarantine disk full")
+    def failing_back_up(*args):
+        raise OSError("disk full")
 
-    monkeypatch.setattr(image_replace, "move_to_quarantine", failing_quarantine)
+    monkeypatch.setattr(image_replace.originals, "back_up", failing_back_up)
     job_id = env.new_job()
 
     up.run_image_upscale_job(job_id, [fid], "fast", 2, False, replace=True, keep_original=True)

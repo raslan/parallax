@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, FolderX, Loader2, ShieldCheck } from "lucide-react";
+import { Check, Copy, Loader2, Trash2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
@@ -19,7 +19,7 @@ import { useClusterImages } from "@/hooks/useClusterImages";
 import { useImageBrowse } from "@/hooks/useImageBrowse";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
-import { useQuarantineImages } from "@/hooks/useQuarantineImages";
+import { useDeleteImageFiles } from "@/hooks/useDeleteImageFiles";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
 import { api, imageApi, qk } from "@/lib/api";
@@ -131,7 +131,7 @@ function ClusterCard({
         <CardTitle className="text-sm font-normal text-muted-foreground">
           {group.files.length} copies
           {checkedCount > 0 && (
-            <span className="ml-2 text-destructive">{checkedCount} selected for quarantine</span>
+            <span className="ml-2 text-destructive">{checkedCount} selected for deletion</span>
           )}
         </CardTitle>
       </CardHeader>
@@ -166,7 +166,7 @@ export function ImageDuplicates() {
     localStorage.setItem(CRITERIA_KEY, JSON.stringify(criteria));
   }, [criteria]);
   const [resultsStale, setResultsStale] = useState(false);
-  // The extraction and a quarantine write image rows, and the live stream reports those a tick
+  // The extraction and a delete write image rows, and the live stream reports those a tick
   // or two later. They are not changes from outside, so the stream is ignored until then.
   const quietUntil = useRef(0);
   const { shell, browse, view, matching, libraryId, builder, error, scanBar } = useImageBrowse(
@@ -199,7 +199,7 @@ export function ImageDuplicates() {
     setResultsStale(false);
   }
 
-  const { quarantining, quarantine } = useQuarantineImages(files);
+  const { deleting, deleteFiles } = useDeleteImageFiles(files);
 
   const {
     status,
@@ -247,8 +247,8 @@ export function ImageDuplicates() {
     }
   };
 
-  const handleQuarantine = async () => {
-    await quarantine(deleteIds);
+  const handleDelete = async () => {
+    await deleteFiles(deleteIds);
     quietUntil.current = Date.now() + LIVE_QUIET_MS;
   };
 
@@ -316,7 +316,7 @@ export function ImageDuplicates() {
                 <span className="text-muted-foreground ml-2">
                   ·{" "}
                   <span className="font-mono font-semibold text-foreground">{deleteIds.size}</span>{" "}
-                  selected for quarantine
+                  selected for deletion
                   {recoverable > 0 && <span> · {formatSize(recoverable)} recoverable</span>}
                 </span>
               )}
@@ -324,16 +324,16 @@ export function ImageDuplicates() {
             <Button
               variant="destructive"
               size="sm"
-              onClick={() => void handleQuarantine()}
-              disabled={quarantining || deleteIds.size === 0}
+              onClick={() => void handleDelete()}
+              disabled={deleting || deleteIds.size === 0}
               className="ml-auto shrink-0 pointer-coarse:h-11"
             >
-              {quarantining ? (
+              {deleting ? (
                 <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
               ) : (
-                <FolderX className="h-3.5 w-3.5 mr-2" />
+                <Trash2 className="h-3.5 w-3.5 mr-2" />
               )}
-              {quarantining ? "Quarantining…" : `Quarantine ${deleteIds.size} Selected`}
+              {deleting ? "Deleting…" : `Delete ${deleteIds.size} Selected`}
             </Button>
           </div>
         )}

@@ -97,31 +97,10 @@ def test_audio_list_update_and_counts(lib_env):
     assert lib_env.client.patch(f"{AUDIO}/999", json={"name": "x"}).status_code == 404
 
 
-def test_image_count_leaves_quarantined_files_out(lib_env):
-    root = lib_env.root / "counted"
-    root.mkdir()
-    (lib_id,) = _add(lib_env, ImageLibrary(name="Counted", path=str(root)))
-    for name, status in (("a.png", "scanned"), ("b.png", "quarantined")):
-        path = _write(root / name)
-        _add(
-            lib_env,
-            ImageFile(
-                library_id=lib_id,
-                path=path,
-                filename=name,
-                extension="png",
-                size=1,
-                status=status,
-            ),
-        )
-
-    assert [lib["image_count"] for lib in lib_env.client.get(IMAGE).json()] == [1]
-
-
 def test_audio_delete_removes_rows_stops_the_watcher_and_keeps_the_music(lib_env):
     root = lib_env.root / "music"
     track = _write(root / "a.mp3")
-    backup = _write(root / "_originals" / "a.mp3")
+    backup = _write(root / "_originals" / "audio" / "a.mp3")
     (lib_id,) = _add(lib_env, AudioLibrary(name="Music", path=str(root)))
     _add(lib_env, AudioFile(library_id=lib_id, path=track, filename="a.mp3"))
 
@@ -163,7 +142,7 @@ def test_audio_delete_cancels_every_audio_job_type_not_just_scan_and_compress(li
 def test_image_delete_removes_rows_detections_and_thumbnails_and_keeps_the_pictures(lib_env):
     root = lib_env.root / "pics"
     picture = _write(root / "a.png")
-    quarantined = _write(root / "_quarantine" / "b.png")
+    backup = _write(root / "_originals" / "image" / "b.png")
     (lib_id,) = _add(lib_env, ImageLibrary(name="Pics", path=str(root)))
     (image_id,) = _add(
         lib_env,
@@ -179,12 +158,12 @@ def test_image_delete_removes_rows_detections_and_thumbnails_and_keeps_the_pictu
     assert s.query(ImageFile).count() == 0 and s.query(ImageDetection).count() == 0
     s.close()
     assert not os.path.exists(thumb)
-    assert os.path.exists(picture) and os.path.exists(quarantined)
+    assert os.path.exists(picture) and os.path.exists(backup)
     assert lib_env.events == [("unwatch", "image", lib_id)]
 
     (again,) = _add(lib_env, ImageLibrary(name="Pics again", path=str(root)))
     lib_env.client.delete(f"{IMAGE}/{again}?delete_leftovers=true")
-    assert not os.path.exists(root / "_quarantine") and os.path.exists(picture)
+    assert not os.path.exists(root / "_originals") and os.path.exists(picture)
     assert lib_env.client.delete(f"{IMAGE}/999").status_code == 404
 
 
@@ -216,10 +195,11 @@ def test_deleting_a_library_leaves_other_kinds_jobs_with_the_same_id_alone(
 
 
 @pytest.mark.parametrize(
-    "api,model,dirname",
-    [(AUDIO, AudioLibrary, "_originals"), (IMAGE, ImageLibrary, "_quarantine")],
+    "api,model,kind",
+    [(AUDIO, AudioLibrary, "audio"), (IMAGE, ImageLibrary, "image")],
 )
-def test_leftovers_counts_the_kinds_backup_folder(lib_env, api, model, dirname):
+def test_leftovers_counts_the_kinds_backup_folder(lib_env, api, model, kind):
+    dirname = f"_originals/{kind}"
     root = lib_env.root / "lib"
     _write(root / dirname / "a.bin", 100)
     _write(root / "sub" / dirname / "b.bin", 50)
@@ -300,17 +280,18 @@ def test_audio_delete_one_file_that_cannot_be_moved_does_not_strand_the_others(
 def test_audio_delete_never_overwrites_an_existing_backup(lib_env):
     root = lib_env.root / "music"
     (lib_id,) = _add(lib_env, AudioLibrary(name="Music", path=str(root)))
-    _write(root / "_originals" / "song.mp3", 3)
+    _write(root / "_originals/audio/song.mp3", 3)
     (file_id,) = _add(
         lib_env,
         AudioFile(library_id=lib_id, path=_write(root / "song.mp3", 10), filename="song.mp3"),
     )
-    _write(root / "_originals" / f"song_{file_id}.mp3", 5)
+    _write(root / "_originals/audio/song_1.mp3", 5)
 
     assert (
         lib_env.client.post("/api/audio-files/delete", json={"file_ids": [file_id]}).status_code
         == 204
     )
 
-    sizes = sorted(p.stat().st_size for p in (root / "_originals").iterdir())
+    folder = root / "_originals/audio"
+    sizes = sorted(p.stat().st_size for p in folder.iterdir() if p.name != ".plexignore")
     assert sizes == [3, 5, 10]

@@ -3,7 +3,6 @@ import { filesApi } from "./files";
 import { jobsApi } from "./jobs";
 import { duplicatesApi } from "./duplicates";
 import { cleanupApi } from "./cleanup";
-import { originalsApi } from "./originals";
 import { filesystemApi } from "./filesystem";
 import { settingsApi } from "./settings";
 import { ytdlpApi } from "./ytdlp";
@@ -20,7 +19,6 @@ export const api = {
   ...jobsApi,
   ...duplicatesApi,
   ...cleanupApi,
-  ...originalsApi,
   ...filesystemApi,
   ...settingsApi,
   ...ytdlpApi,
@@ -48,7 +46,7 @@ export { audioFilesApi } from "./audioFiles";
 export { audioDuplicatesApi } from "./audioDuplicates";
 export { audioCompressApi } from "./audioCompress";
 export { audioToolboxApi } from "./audioToolbox";
-export { audioOriginalsApi } from "./audioOriginals";
+export { originalsApi, nameTaken } from "./originals";
 export { upscaleApi } from "./upscale";
 export { imageCompressApi } from "./imageCompress";
 export { creditsApi } from "./credits";

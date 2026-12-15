@@ -56,7 +56,7 @@ describe("ImageCompressPanel", () => {
     expect(
       screen.getByRole("switch", { name: "Keep originals" }).getAttribute("aria-checked"),
     ).toBe("true");
-    expect(screen.getByText(/_quarantine\//)).toBeDefined();
+    expect(screen.getByText(/_originals\//)).toBeDefined();
   });
 
   it("says Restore puts the original back in place of the new file", () => {

@@ -157,14 +157,19 @@ def test_list_get_and_update(lib_env):
 
 def test_leftovers_counts_backups_in_every_originals_folder(lib_env):
     root = lib_env.root / "m"
-    _write(root / "_originals" / "a.mp4", 100)
-    _write(root / "sub" / "_originals" / "b.mp4", 50)
+    _write(root / "_originals/video/a.mp4", 100)
+    _write(root / "sub/_originals/video/b.mp4", 50)
     _write(root / "keep.mp4", 999)
     lib_id = _library(lib_env, root)
 
     body = lib_env.client.get(f"{API}/{lib_id}/leftovers").json()
 
-    assert body == {"has_leftovers": True, "dir_name": "_originals", "count": 2, "total_bytes": 150}
+    assert body == {
+        "has_leftovers": True,
+        "dir_name": "_originals/video",
+        "count": 2,
+        "total_bytes": 150,
+    }
 
 
 def test_leftovers_when_there_are_none_and_for_an_unknown_library(lib_env):
@@ -213,8 +218,8 @@ def test_delete_stops_the_watcher_before_anything_else(lib_env):
 def test_delete_keeps_originals_unless_asked_and_then_removes_only_those(lib_env):
     root = lib_env.root / "m"
     live = _write(root / "a.mp4")
-    backup = _write(root / "_originals" / "a.mp4")
-    nested = _write(root / "sub" / "_originals" / "b.mp4")
+    backup = _write(root / "_originals/video/a.mp4")
+    nested = _write(root / "sub/_originals/video/b.mp4")
     lib_id = _library(lib_env, root)
     other_id = _library(lib_env, lib_env.root / "other", name="Other")
 
@@ -304,7 +309,7 @@ def test_removal_moves_files_to_originals_forgets_rows_and_credits_stats(lib_env
 
     assert removal(lib_id, [a, b]).status_code == 204
 
-    assert (root / "_originals" / "a.mp4").exists() and (root / "_originals" / "b.mp4").exists()
+    assert (root / "_originals/video/a.mp4").exists() and (root / "_originals/video/b.mp4").exists()
     assert not (root / "a.mp4").exists() and (root / "keep.mp4").exists()
     assert _file_ids(lib_env, lib_id) == [keep]
     assert not os.path.exists(lib_env.thumbs / f"{a}.jpg")
@@ -313,24 +318,25 @@ def test_removal_moves_files_to_originals_forgets_rows_and_credits_stats(lib_env
 
 def test_removal_never_overwrites_an_existing_backup(lib_env, removal):
     root, lib_id, (movie,) = _library_with_files(lib_env, "movie.mp4")
-    _write(root / "_originals" / "movie.mp4", 3)
+    _write(root / "_originals/video" / "movie.mp4", 3)
 
     assert removal(lib_id, [movie]).status_code == 204
 
-    backups = sorted(os.listdir(root / "_originals"))
+    backups = sorted(set(os.listdir(root / "_originals/video")) - {".plexignore"})
     assert len(backups) == 2
-    assert (root / "_originals" / "movie.mp4").stat().st_size == 3
+    assert (root / "_originals/video/movie.mp4").stat().st_size == 3
     assert not (root / "movie.mp4").exists()
 
 
 def test_removal_survives_repeated_name_collisions(lib_env, removal):
     root, lib_id, (movie,) = _library_with_files(lib_env, "movie.mp4")
-    _write(root / "_originals" / "movie.mp4", 1)
-    _write(root / "_originals" / f"movie_{movie}.mp4", 2)
+    _write(root / "_originals/video/movie.mp4", 1)
+    _write(root / "_originals/video/movie_1.mp4", 2)
 
     assert removal(lib_id, [movie]).status_code == 204
 
-    sizes = sorted(p.stat().st_size for p in (root / "_originals").iterdir())
+    folder = root / "_originals/video"
+    sizes = sorted(p.stat().st_size for p in folder.iterdir() if p.name != ".plexignore")
     assert sizes == [1, 2, 10]
 
 

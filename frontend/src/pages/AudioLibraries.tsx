@@ -102,7 +102,7 @@ const audioKind: LibraryKind<AudioLibrary> = {
   entityLabel: "audio library",
   entityPlural: "audio libraries",
   recordNoun: "audio file records",
-  leftoverDir: "_originals/",
+  leftoverDir: "_originals/audio/",
   leftoverFoundNoun: "original backups",
   leftoverReviewRoute: "/audio-originals",
   leftoverButtons: {
