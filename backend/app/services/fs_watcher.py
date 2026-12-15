@@ -10,15 +10,24 @@ delete events for `rm -rf subdir/`, a trash move, or delete-and-recreate, so
 trusting delete events alone leaves stale rows forever.
 """
 
+import itertools
 import logging
 import os
 import threading
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Literal
 
 from app.services.audio_scanner import AUDIO_EXTENSIONS
-from app.services.common import EXCLUDED_DIRS, apply_lock, in_ignored_dir, scan_active
+from app.services.common import (
+    EXCLUDED_DIRS,
+    apply_lock,
+    in_ignored_dir,
+    scan_active,
+    watcher_applying,
+)
 from app.services.image_scanner import SUPPORTED_EXTENSIONS as _IMAGE_EXTS
+from app.services.image_scanner import image_state, index_new_image, repair_live_clips
 from app.services.scanner import VIDEO_EXTENSIONS as _VIDEO_EXTS
 
 logger = logging.getLogger(__name__)
@@ -91,9 +100,10 @@ def _apply(kind: Kind, library_id: int, changed: frozenset[str]) -> bool:
     """Run one library's reconcile under `_apply_lock`. Returns False (doing
     nothing) when a scan of that library is running: the scan owns its rows, and
     reconciling alongside it inserts paths the scan hasn't reached yet, which
-    its own INSERT then collides with (UNIQUE path)."""
-    with _apply_lock:
-        if scan_active(kind, library_id):
+    its own INSERT then collides with (UNIQUE path). A scan that starts meanwhile
+    stops the apply between files (`scan_active`); the rest waits for the next sweep."""
+    with _apply_lock, watcher_applying(kind, library_id) as free:
+        if not free:
             return False
         if kind == "image":
             _apply_image_changes(library_id, changed)
@@ -104,6 +114,11 @@ def _apply(kind: Kind, library_id: int, changed: frozenset[str]) -> bool:
         else:
             logger.warning("fs_watcher: unknown watch kind %r for library %s", kind, library_id)
     return True
+
+
+def _until_scan(kind: Kind, library_id: int, paths: frozenset[str]) -> Iterator[str]:
+    """`paths` one by one, ending when a scan takes the library (the next sweep does the rest)."""
+    return itertools.takewhile(lambda _p: not scan_active(kind, library_id), paths)
 
 
 def _arm_timer(key: _Key, p: _Pending) -> None:
@@ -282,7 +297,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
             for obj in new_objs:
                 existing_changed[obj.path] = obj
 
-        for path in changed:
+        for path in _until_scan("video", library_id, changed):
             if not os.path.exists(path):
                 continue
             f = existing_changed.get(path)
@@ -312,44 +327,6 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
         logger.exception("Watcher: error in video incremental scan for library %d", library_id)
     finally:
         db.close()
-
-
-def _image_state(f) -> tuple:
-    return (
-        f.size,
-        f.width,
-        f.height,
-        f.exif_date,
-        f.exif_gps,
-        f.exif_camera,
-        f.orientation,
-        f.live_clip,
-        f.file_mtime,
-    )
-
-
-def _repair_live_clips(db, library_id: int, changed: frozenset[str], clip_events: frozenset[str]):
-    """Pair once per batch every photo that changed or shares a stem with a clip event."""
-    from app.models.image import ImageFile
-    from app.services.image_scanner import pair_live_clips
-
-    def key(path: str) -> tuple[str, str]:
-        return os.path.dirname(path), os.path.splitext(os.path.basename(path))[0].lower()
-
-    stems = {key(p) for p in clip_events}
-    rows = [
-        f
-        for f in db.query(ImageFile).filter(ImageFile.library_id == library_id)
-        if f.path in changed or key(f.path) in stems
-    ]
-    if not rows:
-        return
-    before = {f.id: f.live_clip for f in rows}
-    pair_live_clips(rows)
-    if any(f.live_clip != before[f.id] for f in rows):
-        db.commit()
-    else:
-        db.rollback()
 
 
 def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
@@ -403,13 +380,13 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
         from app.models.image import ImageStatus
         from app.services.image_analyzer import get_image_metadata
 
-        for path in changed:
+        for path in _until_scan("image", library_id, changed):
             if not os.path.exists(path):
                 continue
             try:
                 f = db.query(ImageFile).filter(ImageFile.path == path).first()
                 if f:
-                    before = _image_state(f)
+                    before = image_state(f)
                     meta = get_image_metadata(path)
                     f.size = meta["size"]
                     f.width = meta["width"]
@@ -419,7 +396,8 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     f.exif_camera = meta["exif_camera"]
                     f.orientation = meta["orientation"]
                     f.file_mtime = os.path.getmtime(path)
-                    after = _image_state(f)
+                    f.status, f.scan_error = ImageStatus.SCANNED, None
+                    after = image_state(f)
                     if before != after:
                         f.scanned_at = now()
                         db.commit()
@@ -433,34 +411,13 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     db.expire(library)
                     if db.get(ImageLibrary, library_id) is None:
                         return
-                    meta = get_image_metadata(path)
-                    ext = os.path.splitext(path)[1].lower().lstrip(".")
-                    f = ImageFile(
-                        library_id=library_id,
-                        path=path,
-                        filename=os.path.basename(path),
-                        extension=ext,
-                        size=meta["size"],
-                        width=meta["width"],
-                        height=meta["height"],
-                        exif_date=meta["exif_date"],
-                        exif_gps=meta["exif_gps"],
-                        exif_camera=meta["exif_camera"],
-                        orientation=meta["orientation"],
-                        file_mtime=os.path.getmtime(path),
-                        status=ImageStatus.SCANNED,
-                        scanned_at=now(),
-                    )
-                    db.add(f)
-                    db.commit()
-                    db.refresh(f)
-                    img_thumb(path, _thumbnail_path(f.id))
+                    index_new_image(db, library_id, path, get_image_metadata, img_thumb)
             except Exception:
                 # One bad image costs only itself, not the rest of the batch.
                 db.rollback()
                 logger.exception("Watcher: could not refresh %s", path)
 
-        _repair_live_clips(db, library_id, changed, clip_events)
+        repair_live_clips(db, library_id, changed, clip_events)
 
         if changed or pruned:
             logger.info(
@@ -618,7 +575,7 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
             for obj in new_objs:
                 existing_changed[obj.path] = obj
 
-        for path in changed:
+        for path in _until_scan("audio", library_id, changed):
             if not os.path.exists(path):
                 continue
             f = existing_changed.get(path)
@@ -782,9 +739,8 @@ def reconcile_all() -> None:
     finally:
         db.close()
 
-    # One library per lock hold, not the whole sweep: a scan starting up waits on
-    # `_apply_lock` (see common.library_scan_active), so it should wait out one
-    # library's apply, not every library's.
+    # One library per lock hold, not the whole sweep: a swap waits on `_apply_lock`, so it
+    # should wait out one library's apply, not every library's.
     for kind, ids in (("video", videos), ("image", images), ("audio", audios)):
         for lid in ids:
             _apply(kind, lid, frozenset())

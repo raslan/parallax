@@ -31,7 +31,7 @@ class ImageFile(Base):
     live_clip: Mapped[str | None] = mapped_column(Text, nullable=True)
     phash: Mapped[int] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(32), default=ImageStatus.PENDING)
-    scan_error: Mapped[str] = mapped_column(Text, nullable=True)
+    scan_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     scanned_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
     # Set whenever a NudeNet pass runs on this row (clean or not), so an
     # on-demand content scan can skip rows already checked — a zero-detection

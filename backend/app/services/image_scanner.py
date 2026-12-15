@@ -515,3 +515,78 @@ def scan_image_library(
 
         release_sessions()
         db.close()
+
+
+def image_state(f) -> tuple:
+    return (
+        f.size,
+        f.width,
+        f.height,
+        f.exif_date,
+        f.exif_gps,
+        f.exif_camera,
+        f.orientation,
+        f.live_clip,
+        f.file_mtime,
+    )
+
+
+def repair_live_clips(db, library_id: int, changed: frozenset[str], clip_events: frozenset[str]):
+    """Pair once per batch every photo that changed or shares a stem with a clip event."""
+    if not changed and not clip_events:
+        return
+
+    def key(path: str) -> tuple[str, str]:
+        return os.path.dirname(path), os.path.splitext(os.path.basename(path))[0].lower()
+
+    stems = {key(p) for p in clip_events}
+    rows = [
+        f
+        for f in db.query(ImageFile).filter(ImageFile.library_id == library_id)
+        if f.path in changed or key(f.path) in stems
+    ]
+    if not rows:
+        return
+    before = {f.id: f.live_clip for f in rows}
+    pair_live_clips(rows)
+    if any(f.live_clip != before[f.id] for f in rows):
+        db.commit()
+    else:
+        db.rollback()
+
+
+def index_new_image(db, library_id: int, path: str, read, thumb) -> None:
+    """Index a file the watcher has not seen: its metadata row and thumbnail. One it cannot read is
+    recorded as failed, like the scan does, so each sweep does not decode it and log a traceback
+    again; a later change to the file reads it afresh."""
+    base = {
+        "library_id": library_id,
+        "path": path,
+        "filename": os.path.basename(path),
+        "extension": os.path.splitext(path)[1].lower().lstrip("."),
+    }
+    try:
+        meta = read(path)
+    except (OSError, ValueError):
+        db.add(
+            ImageFile(**base, size=0, status=ImageStatus.FAILED, scan_error="Failed to load image")
+        )
+        db.commit()
+        return
+    row = ImageFile(
+        **base,
+        size=meta["size"],
+        width=meta["width"],
+        height=meta["height"],
+        exif_date=meta["exif_date"],
+        exif_gps=meta["exif_gps"],
+        exif_camera=meta["exif_camera"],
+        orientation=meta["orientation"],
+        file_mtime=os.path.getmtime(path),
+        status=ImageStatus.SCANNED,
+        scanned_at=now(),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    thumb(path, _thumbnail_path(row.id))

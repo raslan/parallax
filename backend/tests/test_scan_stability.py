@@ -445,16 +445,17 @@ def test_a_scan_held_up_by_the_watcher_says_so_and_clears_it_after():
     job = SimpleNamespace(current_file=None)
     seen = []
     db = SimpleNamespace(commit=lambda: seen.append(job.current_file))
-    common.apply_lock.acquire()
     stack = ExitStack()
-    t = threading.Thread(
-        target=lambda: common.enter_scan_guard(stack, db, job, "image", 41), daemon=True
-    )
-    t.start()
-    deadline = threading.Event()
-    while job.current_file != common.WATCHER_WAIT_NOTE and not deadline.wait(0.01):
-        pass
-    common.apply_lock.release()
+    with common.watcher_applying("image", 41) as free:
+        assert free
+        t = threading.Thread(
+            target=lambda: common.enter_scan_guard(stack, db, job, "image", 41), daemon=True
+        )
+        t.start()
+        deadline = threading.Event()
+        while job.current_file != common.WATCHER_WAIT_NOTE and not deadline.wait(0.01):
+            pass
+        assert common.scan_active("image", 41)
     t.join(timeout=5)
 
     assert seen == [common.WATCHER_WAIT_NOTE, None]
@@ -462,6 +463,27 @@ def test_a_scan_held_up_by_the_watcher_says_so_and_clears_it_after():
     assert common.scan_active("image", 41)
     stack.close()
     assert not common.scan_active("image", 41)
+
+
+def test_a_scan_does_not_wait_for_the_watcher_on_another_library():
+    with common.watcher_applying("image", 51):
+        done = threading.Event()
+
+        def scan():
+            with common.library_scan_active("image", 52):
+                done.set()
+
+        threading.Thread(target=scan, daemon=True).start()
+
+        assert done.wait(timeout=5)
+
+
+def test_the_watcher_stands_down_for_a_library_a_scan_owns():
+    with common.library_scan_active("video", 61):
+        with common.watcher_applying("video", 61) as free:
+            assert free is False
+    with common.watcher_applying("video", 61) as free:
+        assert free is True
 
 
 def test_a_scan_that_is_not_held_up_leaves_the_job_note_alone():

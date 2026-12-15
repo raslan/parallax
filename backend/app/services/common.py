@@ -201,14 +201,16 @@ def fail_job(db, job, exc: Exception) -> None:
     db.commit()
 
 
-# Serializes filesystem-watcher applies against scan start-up. A scan takes it
-# just long enough to register itself (see `library_scan_active`), so a watcher
-# apply is either fully finished before the scan snapshots the library's rows,
-# or sees the scan registered and stands down. Never held for a scan's duration.
+# One watcher apply at a time, and never while a swap puts a new file in place (see
+# `image_replace`, `originals_catalogue`).
 apply_lock = threading.Lock()
 
+# Which libraries a scan owns and which the watcher is applying. A scan registers first and then
+# waits only for the watcher's apply of its own library, which notices the registration between
+# files and stops, so the wait is short however many files the watcher has left.
+_scan_state = threading.Condition()
 _active_scans: Counter[tuple[str, int]] = Counter()
-_active_scans_guard = threading.Lock()
+_applying: set[tuple[str, int]] = set()
 
 
 WATCHER_WAIT_NOTE = "Waiting for the file watcher to finish importing this library"
@@ -232,34 +234,50 @@ def enter_scan_guard(stack: contextlib.ExitStack, db, job, kind: str, library_id
 def library_scan_active(kind: str, library_id: int, on_wait: Callable[[], None] | None = None):
     """Mark a library (`kind` = "video" | "image" | "audio") as mid-scan.
 
-    The filesystem watcher's whole-library reconcile inserts rows for every
-    on-disk path it doesn't know yet. Run alongside a long scan it inserted the
-    paths the scan hadn't reached, and the scan's own INSERT then died on
-    UNIQUE(path). While registered here, the watcher leaves the library alone;
-    the scan owns it and the next reconcile after it finishes catches anything
-    that arrived meanwhile.
+    The filesystem watcher's whole-library reconcile inserts rows for every on-disk path it
+    doesn't know yet. Run alongside a long scan it inserted the paths the scan hadn't reached, and
+    the scan's own INSERT then died on UNIQUE(path). While registered here, the watcher leaves the
+    library alone; the scan owns it and the next reconcile after it finishes catches anything that
+    arrived meanwhile. Entering waits for a watcher apply of this library already under way, which
+    stops at its next file (`scan_active`), so the scan then snapshots the rows the watcher left.
     """
     key = (kind, library_id)
-    if not apply_lock.acquire(blocking=False):
-        if on_wait:
-            on_wait()
-        apply_lock.acquire()
-    try:  # the lock waits out an in-flight watcher apply on this library
-        with _active_scans_guard:
-            _active_scans[key] += 1
-    finally:
-        apply_lock.release()
+    with _scan_state:
+        _active_scans[key] += 1
+        blocked = key in _applying
     try:
+        if blocked and on_wait:
+            on_wait()
+        with _scan_state:
+            _scan_state.wait_for(lambda: key not in _applying)
         yield
     finally:
-        with _active_scans_guard:
+        with _scan_state:
             _active_scans[key] -= 1
             if _active_scans[key] <= 0:
                 del _active_scans[key]
 
 
+@contextlib.contextmanager
+def watcher_applying(kind: str, library_id: int):
+    """The watcher is applying changes to a library; yields False, and does nothing, when a scan
+    owns it. The caller stops between files when `scan_active` turns true."""
+    key = (kind, library_id)
+    with _scan_state:
+        free = _active_scans.get(key, 0) == 0
+        if free:
+            _applying.add(key)
+    try:
+        yield free
+    finally:
+        if free:
+            with _scan_state:
+                _applying.discard(key)
+                _scan_state.notify_all()
+
+
 def scan_active(kind: str, library_id: int) -> bool:
-    with _active_scans_guard:
+    with _scan_state:
         return _active_scans.get((kind, library_id), 0) > 0
 
 
