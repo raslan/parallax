@@ -26,37 +26,6 @@ def get_db():
         db.close()
 
 
-def _make_folder_ids_permanent(raw) -> None:
-    """Rebuild `library_folders` with AUTOINCREMENT when an older file made it without, so a
-    forgotten folder's id is never reused. Rows keep their ids; foreign keys are off for the swap.
-    """
-    from typing import cast
-
-    from sqlalchemy import MetaData, Table, insert, select
-    from sqlalchemy.dialects import sqlite
-    from sqlalchemy.schema import CreateTable
-
-    from app.models.library_folder import LibraryFolder
-
-    table = cast(Table, LibraryFolder.__table__)
-    cur = raw.cursor()
-    cur.execute("SELECT sql FROM sqlite_master WHERE name='library_folders'")
-    current = (cur.fetchone() or ("",))[0] or ""
-    if current and "AUTOINCREMENT" not in current.upper():
-        dialect = sqlite.dialect()
-        old = table.to_metadata(MetaData())
-        new = table.to_metadata(MetaData(), name="library_folders_new")
-        copy = insert(new).from_select([c.name for c in new.columns], select(old))
-        cur.execute("PRAGMA foreign_keys=OFF")
-        cur.execute(str(CreateTable(new).compile(dialect=dialect)))
-        cur.execute(str(copy.compile(dialect=dialect)))
-        cur.execute("DROP TABLE library_folders")
-        cur.execute("ALTER TABLE library_folders_new RENAME TO library_folders")
-        raw.commit()
-        cur.execute("PRAGMA foreign_keys=ON")
-    cur.close()
-
-
 def init_db():
     from app.models import (  # noqa: F401  # noqa: F401
         audio_file,
@@ -258,14 +227,6 @@ def init_db():
         conn.execute(
             text("DELETE FROM images WHERE library_id NOT IN (SELECT id FROM image_libraries)")
         )
-        # Images an older version quarantined have no place in the library any more.
-        conn.execute(
-            text(
-                "DELETE FROM image_detections WHERE image_id IN "
-                "(SELECT id FROM images WHERE status = 'quarantined')"
-            )
-        )
-        conn.execute(text("DELETE FROM images WHERE status = 'quarantined'"))
         conn.execute(
             text(
                 "DELETE FROM audio_files "
@@ -273,9 +234,11 @@ def init_db():
             )
         )
 
+    from app import compat
+
     raw = engine.raw_connection()
     try:
-        _make_folder_ids_permanent(raw)
+        compat.make_folder_ids_permanent(raw)
     finally:
         raw.close()
 
@@ -283,3 +246,4 @@ def init_db():
 
     with SessionLocal() as db:
         backfill_library_folders(db)
+        compat.adopt_quarantined_images(db)

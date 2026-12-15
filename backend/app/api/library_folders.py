@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import compat
 from app.api.audio_libraries import delete_audio_library
 from app.api.image_libraries import delete_image_library
 from app.api.libraries import delete_library
@@ -100,6 +101,7 @@ def create_library_folder(body: LibraryFolderCreate, db: Session = Depends(get_d
 
     for kind, library_id, path in created:
         fs_watcher.watch_library(library_id, path, kind=kind)
+    compat.for_new_folder(folder.id, folder.path)
     return _read(folder, db)
 
 
@@ -186,6 +188,7 @@ def restore_library_folder(folder_id: int, db: Session = Depends(get_db)):
 
     for kind, library_id, path in created:
         fs_watcher.watch_library(library_id, path, kind=kind)
+    compat.for_new_folder(folder.id, folder.path)
     return _read(folder, db)
 
 

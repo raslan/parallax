@@ -2,7 +2,7 @@ import sqlite3
 
 from sqlalchemy import create_engine
 
-from app.database import _make_folder_ids_permanent
+from app.compat import make_folder_ids_permanent
 
 OLD_TABLE = """CREATE TABLE library_folders (
     id INTEGER PRIMARY KEY, name VARCHAR(255) NOT NULL, path VARCHAR(1024) NOT NULL UNIQUE,
@@ -22,8 +22,8 @@ def test_an_old_folder_table_is_rebuilt_so_ids_are_never_reused(tmp_path):
     con.close()
     raw = create_engine(f"sqlite:///{path}").raw_connection()
     try:
-        _make_folder_ids_permanent(raw)
-        _make_folder_ids_permanent(raw)
+        make_folder_ids_permanent(raw)
+        make_folder_ids_permanent(raw)
     finally:
         raw.close()
 

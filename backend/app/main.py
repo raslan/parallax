@@ -301,6 +301,9 @@ async def lifespan(app: FastAPI):
     init_db()
     if init_observatory_db():
         _sweep_observatory_cache()
+    from app import compat
+
+    compat.at_start()  # what an older version left behind (`compat.py`)
     _boot_auth()
     gpu_accel.apply_env()  # before any worker is spawned
     os.makedirs(GALLERY_DL_DIR, exist_ok=True)

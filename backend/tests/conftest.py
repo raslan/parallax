@@ -72,6 +72,8 @@ def anon_client(engine, monkeypatch):
     monkeypatch.setattr("app.services.gallery_dl.install_gallerydl", lambda: None)
     monkeypatch.setattr("app.services.gallery_dl.ensure_deno", lambda: None)
     monkeypatch.setattr("app.services.length_backfill.start", lambda: None)
+    monkeypatch.setattr("app.compat.at_start", lambda: None)
+    monkeypatch.setattr("app.compat.for_new_folder", lambda *a: None)
     monkeypatch.setattr("app.auth.SessionLocal", Session)
     monkeypatch.delenv("PARALLAX_AUTH", raising=False)
 

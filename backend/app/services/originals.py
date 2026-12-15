@@ -128,19 +128,28 @@ def _forget(db: Session, record: Backup) -> None:
     db.commit()
 
 
-def back_up(db: Session, kind: str, path: str, clip_path: str | None = None) -> Backup:
+def back_up(
+    db: Session,
+    kind: str,
+    path: str,
+    clip_path: str | None = None,
+    original_path: str | None = None,
+) -> Backup:
     """Move `path` (and its clip) into `_originals/<kind>/` beside it, never overwriting.
 
     The record is saved first as pending, so a stop in between is resolved by `recover`.
+    `original_path` is where Restore puts it back when that is not `path`, for a file
+    an older version already moved aside (`compat.py`).
     """
     size = os.path.getsize(path)
-    folder = _ensure_folder(path, kind)
-    stem, ext = os.path.splitext(os.path.basename(path))
+    origin = original_path or path
+    folder = _ensure_folder(origin, kind)
+    stem, ext = os.path.splitext(os.path.basename(origin))
     clip_ext = os.path.splitext(clip_path)[1] if clip_path else None
     name = _free(folder, stem, [ext, clip_ext] if clip_ext else [ext], "{stem}_{n}")
     record = Backup(
         kind=kind,
-        original_path=path,
+        original_path=origin,
         backup_path=os.path.join(folder, name + ext),
         backup_size=size,
         clip_backup_path=os.path.join(folder, name + clip_ext) if clip_ext else None,
