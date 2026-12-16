@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Loader2, ShieldCheck } from "lucide-react";
+import { Copy, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
@@ -15,6 +15,7 @@ import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ShellBody } from "@/components/browse/ShellBody";
 import { DuplicateSummaryBar, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useClusterImages } from "@/hooks/useClusterImages";
 import { useImageBrowse } from "@/hooks/useImageBrowse";
@@ -68,30 +69,24 @@ function ImageCard({
             : "border-border hover:border-muted-foreground/50"
         }`}
       >
-        <ImageThumbnail
-          imageId={img.id}
-          scannedAt={img.scanned_at}
-          alt={img.filename}
-          imgClassName="object-cover"
-        />
+        {/* The card's click opens it; this gives the keyboard the same way in. */}
+        <button type="button" aria-label={`View ${img.filename}`} className="block h-full w-full">
+          <ImageThumbnail
+            imageId={img.id}
+            scannedAt={img.scanned_at}
+            alt={img.filename}
+            imgClassName="object-cover"
+          />
+        </button>
 
-        <div
-          role="checkbox"
-          aria-checked={isChecked}
+        <Checkbox
           aria-label={`Select ${img.filename}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggle();
-          }}
+          checked={isChecked}
+          onCheckedChange={onToggle}
+          onClick={(e) => e.stopPropagation()}
           // Further in on touch, so the card's clipped edge does not cut the hit area.
-          className={`touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer transition-colors z-10 ${
-            isChecked
-              ? "bg-destructive border-destructive"
-              : "bg-background/80 border-muted-foreground hover:border-foreground"
-          }`}
-        >
-          {isChecked && <Check className="h-3 w-3 text-white" />}
-        </div>
+          className="touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 z-10 h-5 w-5 border-2 bg-background/80 data-[state=checked]:border-destructive data-[state=checked]:bg-destructive data-[state=checked]:text-white"
+        />
 
         {isSuggested && (
           <div className="absolute top-1.5 right-1.5 bg-primary/90 text-primary-foreground text-3xs font-semibold px-1.5 py-0.5 rounded z-10">

@@ -429,6 +429,9 @@ function ExpandedClause<T>({
       }
     }
 
+    // Whatever opened the editor is gone by now, so keyboard focus moves into it.
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
+
     // Capture, so a control that stops its click still folds the editor.
     document.addEventListener("pointerdown", handlePress, true);
     document.addEventListener("click", handleClick, true);
@@ -444,6 +447,7 @@ function ExpandedClause<T>({
   return (
     <div
       ref={ref}
+      tabIndex={-1}
       className="flex w-fit min-w-[240px] max-w-[min(380px,calc(100vw-2rem))] flex-col gap-3 rounded-lg border-2 bg-px-elevated p-3.5"
       style={{
         borderColor: "var(--px-accent)",
@@ -460,6 +464,7 @@ function ExpandedClause<T>({
         </div>
         <button
           type="button"
+          aria-label="Done"
           onClick={() => onCollapse()}
           className="touch-target flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
         >
@@ -569,31 +574,35 @@ export function QueryBuilder<T>({
                 className="flex min-w-0 max-w-full cursor-pointer items-stretch overflow-hidden rounded-md border text-sm pointer-coarse:min-h-11"
                 style={{ borderLeft: `3px solid ${CATEGORY_COLOR[field.category]}` }}
               >
-                <span
-                  className={cn(
-                    "px-3 py-2 font-semibold",
-                    textValue ? "shrink-0" : "min-w-0 wrap-anywhere",
+                {/* Its click reaches the chip's handler; this is the keyboard's way to it. */}
+                <button type="button" className="flex min-w-0 items-stretch text-left">
+                  <span
+                    className={cn(
+                      "px-3 py-2 font-semibold",
+                      textValue ? "shrink-0" : "min-w-0 wrap-anywhere",
+                    )}
+                  >
+                    {field.label}
+                  </span>
+                  {field.valueType !== "boolean" && (
+                    <>
+                      <span className="border-l px-3 py-2 text-muted-foreground">
+                        {OPERATOR_LABEL[clause.operator]}
+                      </span>
+                      <span
+                        className={cn(
+                          "border-l px-3 py-2 font-mono",
+                          textValue ? "min-w-0 wrap-anywhere" : "shrink-0",
+                        )}
+                      >
+                        {formatValue(field, clause.operator, clause.value)}
+                      </span>
+                    </>
                   )}
-                >
-                  {field.label}
-                </span>
-                {field.valueType !== "boolean" && (
-                  <>
-                    <span className="border-l px-3 py-2 text-muted-foreground">
-                      {OPERATOR_LABEL[clause.operator]}
-                    </span>
-                    <span
-                      className={cn(
-                        "border-l px-3 py-2 font-mono",
-                        textValue ? "min-w-0 wrap-anywhere" : "shrink-0",
-                      )}
-                    >
-                      {formatValue(field, clause.operator, clause.value)}
-                    </span>
-                  </>
-                )}
+                </button>
                 <button
                   type="button"
+                  aria-label={`Remove ${field.label} filter`}
                   onClick={(e) => {
                     e.stopPropagation();
                     onRemove(clause.id);

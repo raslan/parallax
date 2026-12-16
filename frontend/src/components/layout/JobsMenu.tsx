@@ -82,39 +82,35 @@ export function JobsMenu() {
             </p>
           )}
           {active.map((j) => (
-            <button
+            <div
               key={j.id}
-              onClick={() => openJob(j.id)}
-              className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left hover:bg-[hsl(var(--sidebar-accent))] pointer-coarse:min-h-11"
+              className="flex items-center rounded-md pr-2 hover:bg-[hsl(var(--sidebar-accent))]"
             >
-              <StatusDot status={DOT[j.status] ?? "running"} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-medium">{label(j.type)}</span>
-                <span className="block text-2xs text-muted-foreground">
-                  {j.total_files > 0
-                    ? `${j.processed_files} / ${j.total_files} · ${Math.round(j.progress)}%`
-                    : `${Math.round(j.progress)}%`}
+              <button
+                type="button"
+                onClick={() => openJob(j.id)}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-2 text-left pointer-coarse:min-h-11"
+              >
+                <StatusDot status={DOT[j.status] ?? "running"} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-medium">{label(j.type)}</span>
+                  <span className="block text-2xs text-muted-foreground">
+                    {j.total_files > 0
+                      ? `${j.processed_files} / ${j.total_files} · ${Math.round(j.progress)}%`
+                      : `${Math.round(j.progress)}%`}
+                  </span>
                 </span>
-              </span>
-              <span
-                role="button"
-                tabIndex={0}
+              </button>
+              <button
+                type="button"
                 title="Stop this job"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void cancel(j.id);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.stopPropagation();
-                    void cancel(j.id);
-                  }
-                }}
+                aria-label="Stop this job"
+                onClick={() => void cancel(j.id)}
                 className="touch-target shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
               >
                 <Square className="h-3.5 w-3.5" />
-              </span>
-            </button>
+              </button>
+            </div>
           ))}
 
           {recent.length > 0 && (

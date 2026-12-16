@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Loader2, ShieldCheck, Play } from "lucide-react";
+import { Copy, Loader2, ShieldCheck, Play } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
 import { buildRowActions } from "@/lib/rowActions";
@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api/client";
 import { DuplicateSummaryBar, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ListSkeleton } from "@/components/Skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -94,20 +95,14 @@ function FileCard({
           <div className="absolute bottom-3 left-3 hidden touch:block">
             <RowMoreMenu actions={actions} className="bg-black/60 text-white hover:bg-black/80" />
           </div>
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggle();
-            }}
+          <Checkbox
+            aria-label={`Select ${file.filename}`}
+            checked={isChecked}
+            onCheckedChange={onToggle}
+            onClick={(e) => e.stopPropagation()}
             // Further in on touch, so the clipped edge does not cut the hit area.
-            className={`touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 h-5 w-5 rounded border-2 flex items-center justify-center cursor-pointer transition-colors z-10 ${
-              isChecked
-                ? "bg-destructive border-destructive"
-                : "bg-background/80 border-muted-foreground hover:border-foreground"
-            }`}
-          >
-            {isChecked && <Check className="h-3 w-3 text-white" />}
-          </div>
+            className="touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 z-10 h-5 w-5 border-2 bg-background/80 data-[state=checked]:border-destructive data-[state=checked]:bg-destructive data-[state=checked]:text-white"
+          />
           {isSuggested && (
             <div className="absolute top-1.5 right-1.5 bg-primary/90 text-primary-foreground text-3xs font-semibold px-1.5 py-0.5 rounded z-10">
               KEEP
