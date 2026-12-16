@@ -21,7 +21,7 @@ export function AliasEditor({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <FitDialogContent role="dialog" aria-label="Rename folder" className="max-w-sm">
+      <FitDialogContent className="max-w-sm">
         <AliasForm
           folderName={folderName}
           alias={alias}

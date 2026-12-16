@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { Activity, House, Palette, Settings } from "lucide-react";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   Command,
   CommandEmpty,
@@ -50,68 +50,68 @@ export function CommandPalette({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <Command
-        label="Command palette"
-        className="relative z-50 mx-4 h-auto w-full max-w-lg rounded-lg border bg-card shadow-lg"
-      >
-        <CommandInput placeholder="Jump to a page or run an action…" autoFocus />
-        <CommandList>
-          <CommandEmpty>No results.</CommandEmpty>
-          {SECTIONS.map((section) => (
-            <CommandGroup key={section.id} heading={section.label}>
-              {filterSectionItems(
-                section,
-                hasVideoLibraries,
-                hasImageLibraries,
-                hasAudioLibraries,
-              ).map((item) => (
+      <DialogContent className="mx-4 border-0 bg-transparent p-0 shadow-none">
+        <DialogTitle className="sr-only">Command palette</DialogTitle>
+        <Command label="Command palette" className="h-auto rounded-lg border bg-card shadow-lg">
+          <CommandInput placeholder="Jump to a page or run an action…" autoFocus />
+          <CommandList>
+            <CommandEmpty>No results.</CommandEmpty>
+            {SECTIONS.map((section) => (
+              <CommandGroup key={section.id} heading={section.label}>
+                {filterSectionItems(
+                  section,
+                  hasVideoLibraries,
+                  hasImageLibraries,
+                  hasAudioLibraries,
+                ).map((item) => (
+                  <CommandItem
+                    key={item.to}
+                    value={`${section.label} ${item.label}`}
+                    onSelect={() => run(() => navigate(item.to))}
+                  >
+                    <item.icon />
+                    {item.label}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
+            <CommandSeparator />
+            <CommandGroup heading="Actions">
+              <CommandItem value="Open Home overview" onSelect={() => run(() => navigate("/"))}>
+                <House />
+                Home
+              </CommandItem>
+              <CommandItem
+                value="Open Observatory"
+                onSelect={() => run(() => navigate("/observatory"))}
+              >
+                <ObservatoryMark size={16} />
+                Open Observatory
+              </CommandItem>
+              <CommandItem value="Open Jobs" onSelect={() => run(() => navigate("/jobs"))}>
+                <Activity />
+                Jobs
+              </CommandItem>
+              <CommandItem value="Open Settings" onSelect={() => run(() => navigate("/settings"))}>
+                <Settings />
+                Settings
+              </CommandItem>
+            </CommandGroup>
+            <CommandGroup heading="Theme">
+              {THEME_META.map((t) => (
                 <CommandItem
-                  key={item.to}
-                  value={`${section.label} ${item.label}`}
-                  onSelect={() => run(() => navigate(item.to))}
+                  key={t.id}
+                  value={`Switch theme ${t.label} ${t.id}`}
+                  onSelect={() => run(() => setTheme(t.id))}
                 >
-                  <item.icon />
-                  {item.label}
+                  <Palette />
+                  <span>{t.label}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
-          ))}
-          <CommandSeparator />
-          <CommandGroup heading="Actions">
-            <CommandItem value="Open Home overview" onSelect={() => run(() => navigate("/"))}>
-              <House />
-              Home
-            </CommandItem>
-            <CommandItem
-              value="Open Observatory"
-              onSelect={() => run(() => navigate("/observatory"))}
-            >
-              <ObservatoryMark size={16} />
-              Open Observatory
-            </CommandItem>
-            <CommandItem value="Open Jobs" onSelect={() => run(() => navigate("/jobs"))}>
-              <Activity />
-              Jobs
-            </CommandItem>
-            <CommandItem value="Open Settings" onSelect={() => run(() => navigate("/settings"))}>
-              <Settings />
-              Settings
-            </CommandItem>
-          </CommandGroup>
-          <CommandGroup heading="Theme">
-            {THEME_META.map((t) => (
-              <CommandItem
-                key={t.id}
-                value={`Switch theme ${t.label} ${t.id}`}
-                onSelect={() => run(() => setTheme(t.id))}
-              >
-                <Palette />
-                <span>{t.label}</span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        </CommandList>
-      </Command>
+          </CommandList>
+        </Command>
+      </DialogContent>
     </Dialog>
   );
 }

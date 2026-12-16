@@ -26,11 +26,10 @@ const rename = () => screen.getByRole("button", { name: "Rename" }) as HTMLButto
 const type = (v: string) => fireEvent.change(input(), { target: { value: v } });
 
 describe("SubtitleRenameDialog", () => {
-  it("sits in its own layer above a side sheet (a z-50 portal at the end of the page)", () => {
+  it("opens at the end of the page, so it sits above a side sheet", () => {
     setup();
-    const layer = input().closest("[data-rename-layer]") as HTMLElement;
-    expect(layer.parentElement).toBe(document.body);
-    expect(layer.className).toContain("z-[60]");
+    const overlay = screen.getByRole("dialog").parentElement;
+    expect(overlay?.parentElement).toBe(document.body);
   });
 
   it("selects the stem and leaves the extension out of the selection", () => {

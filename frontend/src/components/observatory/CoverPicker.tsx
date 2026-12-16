@@ -33,7 +33,7 @@ export function CoverPicker({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <FitDialogContent role="dialog" aria-label="Choose cover" className="max-w-2xl">
+      <FitDialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Choose cover</DialogTitle>
         </DialogHeader>

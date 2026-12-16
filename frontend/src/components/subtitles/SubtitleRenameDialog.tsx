@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { Loader2, Pencil } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
@@ -33,26 +32,21 @@ export function SubtitleRenameDialog({
   onSubmit: (newName: string) => Promise<void>;
   onOpenChange: (open: boolean) => void;
 }) {
-  // Portalled to the end of the page in a layer above the side sheets (z-50, also portalled):
-  // opened from the Manage sheet, an inline dialog would sit underneath it.
-  return createPortal(
-    <div data-rename-layer className="relative z-[60]">
-      <Dialog open={open && file !== null} onOpenChange={onOpenChange}>
-        <FitDialogContent className="max-w-lg" onClose={() => onOpenChange(false)}>
-          {/* The form lives inside the content, so it starts fresh on every open. */}
-          {file && (
-            <RenameForm
-              file={file}
-              videoName={videoName}
-              taken={taken}
-              onSubmit={onSubmit}
-              onClose={() => onOpenChange(false)}
-            />
-          )}
-        </FitDialogContent>
-      </Dialog>
-    </div>,
-    document.body,
+  return (
+    <Dialog open={open && file !== null} onOpenChange={onOpenChange}>
+      <FitDialogContent className="max-w-lg" onClose={() => onOpenChange(false)}>
+        {/* The form lives inside the content, so it starts fresh on every open. */}
+        {file && (
+          <RenameForm
+            file={file}
+            videoName={videoName}
+            taken={taken}
+            onSubmit={onSubmit}
+            onClose={() => onOpenChange(false)}
+          />
+        )}
+      </FitDialogContent>
+    </Dialog>
   );
 }
 
