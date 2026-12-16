@@ -10,6 +10,7 @@ import {
   Heart,
   Captions,
   Zap,
+  Wrench,
 } from "lucide-react";
 import { GeneralTab } from "@/components/settings/GeneralTab";
 import { LibrariesTab } from "@/components/settings/LibrariesTab";
@@ -20,6 +21,7 @@ import { HardwareTab } from "@/components/settings/HardwareTab";
 import { ModelsTab } from "@/components/settings/ModelsTab";
 import { DownloadsTab } from "@/components/settings/DownloadsTab";
 import { CreditsTab } from "@/components/settings/CreditsTab";
+import { MaintenanceTab } from "@/components/settings/MaintenanceTab";
 import { PageTitle } from "@/components/PageTitle";
 import {
   Select,
@@ -39,6 +41,7 @@ const TABS = [
   { id: "ai", label: "AI Models", icon: Cpu },
   { id: "hardware", label: "Hardware", icon: Zap },
   { id: "downloads", label: "Downloads", icon: Download },
+  { id: "maintenance", label: "Maintenance", icon: Wrench },
   { id: "credits", label: "Credits", icon: Heart },
 ] as const;
 
@@ -150,6 +153,7 @@ export function Settings() {
       {activeTab === "ai" && <ModelsTab />}
       {activeTab === "hardware" && <HardwareTab />}
       {activeTab === "downloads" && <DownloadsTab />}
+      {activeTab === "maintenance" && <MaintenanceTab />}
       {activeTab === "credits" && <CreditsTab />}
     </div>
   );

@@ -3,7 +3,7 @@ title: Settings
 description: Every setting in Parallax, tab by tab.
 ---
 
-Open Settings from the cog in the top bar. It has nine tabs. Most tabs have their own **Save changes** button, so changes you make on one tab are not saved until you press it on that tab. (The theme and everything on the Libraries tab are the exceptions. They apply as soon as you click.)
+Open Settings from the cog in the top bar. It has ten tabs. Most tabs have their own **Save changes** button, so changes you make on one tab are not saved until you press it on that tab. (The theme, everything on the Libraries tab and the Maintenance tab are the exceptions. They apply as soon as you click.)
 
 <Shot id="app/settings/ai-models" />
 
@@ -65,6 +65,13 @@ Video encoding with a graphics card is set on the Transcoder tab, and is not cha
 - **Default download directory** is where [Downloads](/docs/tools/downloads) saves things unless you pick another folder on the page.
 - **Max concurrent downloads** is how many links download at the same time.
 - The download tool itself is installed here with **Install** (and brought up to date with **Update**). **Release channel** lets you follow the **stable** or **nightly** release.
+
+## Maintenance
+
+Tasks that tidy up on demand. Each one lists what it found first and deletes nothing until you tick files and confirm. Nothing here runs by itself, and the lists load only when you press **Find**.
+
+- **Leftover download files** finds files that failed or cancelled downloads left in your library folders: unfinished files, and parts that were never merged into a video. A finished video that merely has a similar name is never listed.
+- **Kept backups of removed libraries** finds backups that were kept when you removed a library and that no library covers now. If a backup's file is not on disk, it is marked **File missing**. A drive may only be unplugged, so these are never cleared by themselves: tick one to clear its record. See [Originals](/docs/features/originals#removing-a-folder).
 
 ## Credits
 

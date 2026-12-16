@@ -69,6 +69,7 @@ export const qk = {
   jobLogs: (id: number) => ["jobs", id, "logs"] as const,
 
   originals: (kind: string) => ["originals", kind] as const,
+  maintenance: (task: string) => ["maintenance", task] as const,
 
   organizeRoot: () => ["organize", "root"] as const,
   organizeScan: () => ["organize", "scan"] as const,

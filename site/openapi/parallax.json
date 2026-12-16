@@ -1855,6 +1855,126 @@
         }
       }
     },
+    "/api/maintenance/download-leftovers": {
+      "get": {
+        "tags": ["maintenance"],
+        "summary": "List Download Leftovers",
+        "description": "Find the files interrupted downloads left in library folders. Nothing is deleted.",
+        "operationId": "list_download_leftovers_api_maintenance_download_leftovers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeftoverList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/maintenance/download-leftovers/delete": {
+      "post": {
+        "tags": ["maintenance"],
+        "summary": "Delete Download Leftovers",
+        "description": "Delete the chosen leftover files. A path that is not a leftover inside a library folder now\nis refused and listed in `failed`.",
+        "operationId": "delete_download_leftovers_api_maintenance_download_leftovers_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PathsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeftoverResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/maintenance/orphan-backups": {
+      "get": {
+        "tags": ["maintenance"],
+        "summary": "List Orphan Backups",
+        "description": "List the kept backups that no library of their type covers. Nothing is deleted.",
+        "operationId": "list_orphan_backups_api_maintenance_orphan_backups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrphanBackupList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/maintenance/orphan-backups/delete": {
+      "post": {
+        "tags": ["maintenance"],
+        "summary": "Delete Orphan Backups",
+        "description": "Delete the chosen backups and their records. A backup a library covers again is refused.",
+        "operationId": "delete_orphan_backups_api_maintenance_orphan_backups_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrphanDeleteResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/originals": {
       "get": {
         "tags": ["originals"],
@@ -9512,6 +9632,21 @@
         "required": ["title", "type"],
         "title": "IdentityModel"
       },
+      "IdsRequest": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": ["ids"],
+        "title": "IdsRequest"
+      },
       "ImageCompressEstimateRequest": {
         "properties": {
           "file_ids": {
@@ -9938,6 +10073,73 @@
         "type": "object",
         "required": ["kind", "dir_name", "count", "total_bytes"],
         "title": "KindLeftovers"
+      },
+      "LeftoverFile": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "folder": {
+            "type": "string",
+            "title": "Folder"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "`partial` (an unfinished download) or `piece` (an unmerged part)"
+          }
+        },
+        "type": "object",
+        "required": ["path", "name", "folder", "size", "kind"],
+        "title": "LeftoverFile"
+      },
+      "LeftoverList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LeftoverFile"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          }
+        },
+        "type": "object",
+        "required": ["items", "total_bytes"],
+        "title": "LeftoverList"
+      },
+      "LeftoverResult": {
+        "properties": {
+          "deleted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Deleted"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/PathFailure"
+            },
+            "type": "array",
+            "title": "Failed"
+          }
+        },
+        "type": "object",
+        "required": ["deleted", "failed"],
+        "title": "LeftoverResult"
       },
       "LibraryFolderCreate": {
         "properties": {
@@ -11578,6 +11780,78 @@
         ],
         "title": "OriginalsSummary"
       },
+      "OrphanBackup": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "original_path": {
+            "type": "string",
+            "title": "Original Path"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "missing": {
+            "type": "boolean",
+            "title": "Missing",
+            "description": "The backup file is not on disk (a drive may be unplugged)"
+          }
+        },
+        "type": "object",
+        "required": ["id", "kind", "name", "original_path", "size", "missing"],
+        "title": "OrphanBackup"
+      },
+      "OrphanBackupList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrphanBackup"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          }
+        },
+        "type": "object",
+        "required": ["items", "total_bytes"],
+        "title": "OrphanBackupList"
+      },
+      "OrphanDeleteResult": {
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "title": "Deleted"
+          },
+          "freed_bytes": {
+            "type": "integer",
+            "title": "Freed Bytes"
+          },
+          "refused": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Refused"
+          }
+        },
+        "type": "object",
+        "required": ["deleted", "freed_bytes", "refused"],
+        "title": "OrphanDeleteResult"
+      },
       "PackInfo": {
         "properties": {
           "lang": {
@@ -11663,6 +11937,36 @@
         "type": "object",
         "required": ["text"],
         "title": "ParsePastedRequest"
+      },
+      "PathFailure": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": ["path", "error"],
+        "title": "PathFailure"
+      },
+      "PathsRequest": {
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "title": "Paths"
+          }
+        },
+        "type": "object",
+        "required": ["paths"],
+        "title": "PathsRequest"
       },
       "PrepareRequest": {
         "properties": {
@@ -12981,11 +13285,13 @@
           },
           "trim_start": {
             "type": "number",
+            "minimum": 0.0,
             "title": "Trim Start",
             "default": 0
           },
           "trim_end": {
             "type": "number",
+            "minimum": 0.0,
             "title": "Trim End",
             "default": 0
           },
@@ -13641,6 +13947,10 @@
     {
       "name": "originals",
       "description": "Backups kept in `_originals` folders: list, restore, delete."
+    },
+    {
+      "name": "maintenance",
+      "description": "Server maintenance run on demand: leftover download files and kept backups of removed libraries. Each task lists first and deletes only what is chosen."
     },
     {
       "name": "audio-libraries",

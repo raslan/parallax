@@ -23,6 +23,9 @@ vi.mock("@/components/settings/HardwareTab", () => ({
 }));
 vi.mock("@/components/settings/ModelsTab", () => ({ ModelsTab: () => <div>ai models</div> }));
 vi.mock("@/components/settings/DownloadsTab", () => ({ DownloadsTab: () => <div>downloads</div> }));
+vi.mock("@/components/settings/MaintenanceTab", () => ({
+  MaintenanceTab: () => <div>maintenance</div>,
+}));
 vi.mock("@/components/settings/CreditsTab", () => ({ CreditsTab: () => <div>credits</div> }));
 
 const device = vi.hoisted(() => ({ desktop: true }));
@@ -85,7 +88,7 @@ describe("Settings and the #account link", () => {
     const scrolled = vi.spyOn(Element.prototype, "scrollLeft", "set");
 
     at("/settings?tab=credits");
-    expect(scrolled).toHaveBeenLastCalledWith(870);
+    expect(scrolled).toHaveBeenLastCalledWith(990);
     fireEvent.click(screen.getByRole("button", { name: "AI Models" }));
     expect(scrolled).toHaveBeenLastCalledWith(510);
 
@@ -150,6 +153,7 @@ describe("Settings on a phone", () => {
       "AI Models",
       "Hardware",
       "Downloads",
+      "Maintenance",
       "Credits",
     ]);
     fireEvent.keyDown(screen.getByRole("option", { name: "Hardware" }), { key: "Enter" });

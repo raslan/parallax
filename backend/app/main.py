@@ -33,6 +33,7 @@ from app.api.images import router as images_router
 from app.api.jobs import router as jobs_router
 from app.api.libraries import router as libraries_router
 from app.api.library_folders import router as library_folders_router
+from app.api.maintenance import router as maintenance_router
 from app.api.models import router as models_router
 from app.api.observatory import OBSERVATORY_ERRORS, observatory_error_handler
 from app.api.observatory import router as observatory_router
@@ -429,6 +430,11 @@ _OPENAPI_TAGS = [
         "description": "Backups kept in `_originals` folders: list, restore, delete.",
     },
     {
+        "name": "maintenance",
+        "description": "Server maintenance run on demand: leftover download files and kept "
+        "backups of removed libraries. Each task lists first and deletes only what is chosen.",
+    },
+    {
         "name": "audio-libraries",
         "description": "Audio libraries: add, scan, remove, and find duplicates.",
     },
@@ -522,6 +528,7 @@ app.include_router(files_router, prefix="/api")
 app.include_router(audio_files_router, prefix="/api")
 app.include_router(jobs_router, prefix="/api")
 app.include_router(settings_router, prefix="/api")
+app.include_router(maintenance_router, prefix="/api")
 app.include_router(originals_router, prefix="/api")
 app.include_router(organize_router, prefix="/api")
 app.include_router(observatory_router, prefix="/api")
