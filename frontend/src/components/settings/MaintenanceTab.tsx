@@ -1,3 +1,4 @@
+import { DeprecationsCard } from "./maintenance/DeprecationsCard";
 import { DownloadLeftoversCard } from "./maintenance/DownloadLeftoversCard";
 import { KeptBackupsCard } from "./maintenance/KeptBackupsCard";
 
@@ -7,6 +8,7 @@ export function MaintenanceTab() {
     <div className="space-y-4">
       <DownloadLeftoversCard />
       <KeptBackupsCard />
+      <DeprecationsCard />
     </div>
   );
 }

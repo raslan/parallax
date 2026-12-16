@@ -1986,6 +1986,66 @@
         }
       }
     },
+    "/api/maintenance/deprecations": {
+      "get": {
+        "tags": ["maintenance"],
+        "summary": "List Deprecations",
+        "description": "List what replaced features left in the data folder. Nothing is deleted.",
+        "operationId": "list_deprecations_api_maintenance_deprecations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeprecatedList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/maintenance/deprecations/delete": {
+      "post": {
+        "tags": ["maintenance"],
+        "summary": "Delete Deprecations",
+        "description": "Delete the chosen deprecated items. An id that names none is listed in `failed`.",
+        "operationId": "delete_deprecations_api_maintenance_deprecations_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeprecatedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeftoverResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/maintenance/orphan-backups": {
       "get": {
         "tags": ["maintenance"],
@@ -8987,6 +9047,66 @@
         "type": "object",
         "required": ["video_path", "subtitle_paths"],
         "title": "DeleteRequest"
+      },
+      "DeprecatedItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "reason", "path", "size"],
+        "title": "DeprecatedItem"
+      },
+      "DeprecatedList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeprecatedItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          }
+        },
+        "type": "object",
+        "required": ["items", "total_bytes"],
+        "title": "DeprecatedList"
+      },
+      "DeprecatedRequest": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": ["ids"],
+        "title": "DeprecatedRequest"
       },
       "DetectedGpu": {
         "properties": {

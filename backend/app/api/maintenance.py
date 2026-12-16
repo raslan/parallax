@@ -77,6 +77,40 @@ def delete_download_leftovers(body: PathsRequest, db: Session = Depends(get_db))
     return LeftoverResult(deleted=deleted, failed=[PathFailure(**f) for f in failed])
 
 
+class DeprecatedItem(BaseModel):
+    id: str
+    name: str
+    reason: str
+    path: str
+    size: int
+
+
+class DeprecatedList(BaseModel):
+    items: list[DeprecatedItem]
+    total_bytes: int
+
+
+class DeprecatedRequest(BaseModel):
+    ids: list[str] = Field(max_length=100)
+
+
+@router.get("/deprecations", response_model=DeprecatedList)
+def list_deprecations():
+    """List what replaced features left in the data folder. Nothing is deleted."""
+    items = [
+        DeprecatedItem(id=d.id, name=d.name, reason=d.reason, path=d.path, size=size)
+        for d, size in maintenance.find_deprecated()
+    ]
+    return DeprecatedList(items=items, total_bytes=sum(i.size for i in items))
+
+
+@router.post("/deprecations/delete", response_model=LeftoverResult)
+def delete_deprecations(body: DeprecatedRequest):
+    """Delete the chosen deprecated items. An id that names none is listed in `failed`."""
+    deleted, failed = maintenance.delete_deprecated(body.ids)
+    return LeftoverResult(deleted=deleted, failed=[PathFailure(**f) for f in failed])
+
+
 class OrphanBackup(BaseModel):
     id: int
     kind: str

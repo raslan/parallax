@@ -37,3 +37,16 @@ export interface OrphanDeleteResult {
   freed_bytes: number;
   refused: number[];
 }
+
+export interface DeprecatedItem {
+  id: string;
+  name: string;
+  reason: string;
+  path: string;
+  size: number;
+}
+
+export interface DeprecatedList {
+  items: DeprecatedItem[];
+  total_bytes: number;
+}
