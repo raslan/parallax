@@ -3,7 +3,7 @@ export default [
     id: "features/libraries/overview",
     kind: "still",
     route: "/settings?tab=libraries",
-    alt: "Settings, Libraries tab: a card for the Library folder with its path, the file count and last scan of its videos, images and audio, and the Refresh, Rescan, What is computed, Edit and Remove buttons.",
+    alt: "Settings, Libraries: a card for the Library folder with its path, the file count and last scan of its videos, images and audio, and the Refresh, Rescan, What is computed, Edit and Remove buttons.",
     waitFor: [/scanned/],
     crop: { rect: { x: 240, y: 200, width: 1184, height: 330 } },
   },
@@ -110,11 +110,11 @@ export default [
     waitFor: [/Add fix/, /Big Buck Bunny/],
     setup: async (page) => {
       await page.getByRole("button", { name: /add fix/i }).click();
-      await page.getByRole("button", { name: "Trim", exact: true }).click();
-      await page.keyboard.press("Escape"); // the menu stays open after picking
+      await page.getByRole("menuitem", { name: "Trim" }).click();
+      await page.keyboard.press("Escape"); // close the menu if picking left it open
       await page.waitForTimeout(300);
       await page.getByRole("button", { name: /add fix/i }).click();
-      await page.getByRole("button", { name: "Normalize volume" }).click();
+      await page.getByRole("menuitem", { name: "Normalize volume" }).click();
       await page.keyboard.press("Escape");
       await page.evaluate(() => document.activeElement?.blur());
       await page.mouse.move(5, 5);

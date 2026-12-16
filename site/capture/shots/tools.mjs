@@ -57,7 +57,7 @@ export default [
     waitFor: [/Identify & Rename/],
     setup: async (page) => {
       // Pick the mode first: in TV mode a search dialog opens as soon as a folder is chosen.
-      await page.getByRole("button", { name: "Custom", exact: true }).click();
+      await page.getByRole("radio", { name: "Custom", exact: true }).click();
       await pickFolder(page, "identify-incoming", "Backyard Astronomy, Seasoned", "Observing");
       await page
         .getByText(/Generic titles/)

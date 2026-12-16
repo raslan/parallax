@@ -261,7 +261,7 @@ export default [
     id: "observatory/libraries/settings",
     kind: "still",
     route: "/settings?tab=libraries",
-    alt: "Settings, Libraries tab: a card for each folder with its path, file counts and the Refresh, Rescan, What is computed, Edit and Remove buttons, then the Library check interval and the Observatory cache with its Clear cache button.",
+    alt: "Settings, Libraries: a card for each folder with its path, file counts and the Refresh, Rescan, What is computed, Edit and Remove buttons, then the Library check interval and the Observatory cache with its Clear cache button.",
     waitFor: [/Field recordings/, /Library check/],
     crop: { rect: { x: 240, y: 80, width: 1184, height: 820 } },
     settleMs: 900,
@@ -277,14 +277,14 @@ export default [
       await page.getByRole("button", { name: "Add folder" }).click();
       await page.getByText("Add it as").waitFor({ timeout: 15000 });
       await page.locator("#add-folder-path").fill("/field");
-      await page.keyboard.press("Tab");
+      await page.locator("#add-folder-path").blur(); // Tab would open the Browse tooltip
       await page
         .getByText(/3 files/)
         .first()
         .waitFor({ timeout: 15000 });
       await page.waitForTimeout(800);
     },
-    crop: { selectors: [".fixed.inset-0 > .relative.z-50"], pad: 16 },
+    crop: { selectors: ["[role=dialog]"], pad: 16 },
     settleMs: 400,
   },
   {
@@ -298,7 +298,7 @@ export default [
       await page.getByText("Remove everything").waitFor({ timeout: 15000 });
       await page.waitForTimeout(500);
     },
-    crop: { selectors: [".fixed.inset-0 > .relative.z-50"], pad: 16 },
+    crop: { selectors: ["[role=dialog]"], pad: 16 },
     settleMs: 400,
   },
   {

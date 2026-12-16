@@ -41,18 +41,18 @@
     "src": "getting-started/concepts/jobs.webp",
     "width": 1184,
     "height": 420,
-    "bytes": 47428,
+    "bytes": 44622,
     "quality": 90
   },
   "getting-started/hardware/transcoder-tab": {
     "id": "getting-started/hardware/transcoder-tab",
     "kind": "still",
-    "alt": "Settings, Transcoder tab: the detected GPU is named in the concurrent-transcodes hint, with a slider for files per GPU.",
+    "alt": "Settings, Transcoder: the detected GPU is named in the concurrent-transcodes hint, with a slider for files per GPU.",
     "route": "/settings?tab=transcoder",
     "src": "getting-started/hardware/transcoder-tab.webp",
     "width": 1176,
-    "height": 458,
-    "bytes": 88842,
+    "height": 464,
+    "bytes": 88392,
     "quality": 90
   },
   "getting-started/first-scan/add-library": {
@@ -63,7 +63,7 @@
     "src": "getting-started/first-scan/add-library.webp",
     "width": 516,
     "height": 394,
-    "bytes": 20784,
+    "bytes": 21294,
     "quality": 90
   },
   "getting-started/first-scan/folder-picker": {
@@ -74,18 +74,18 @@
     "src": "getting-started/first-scan/folder-picker.webp",
     "width": 516,
     "height": 332,
-    "bytes": 13728,
+    "bytes": 16108,
     "quality": 90
   },
   "features/libraries/overview": {
     "id": "features/libraries/overview",
     "kind": "still",
-    "alt": "Settings, Libraries tab: a card for the Library folder with its path, the file count and last scan of its videos, images and audio, and the Refresh, Rescan, What is computed, Edit and Remove buttons.",
+    "alt": "Settings, Libraries: a card for the Library folder with its path, the file count and last scan of its videos, images and audio, and the Refresh, Rescan, What is computed, Edit and Remove buttons.",
     "route": "/settings?tab=libraries",
     "src": "features/libraries/overview.webp",
     "width": 1184,
     "height": 330,
-    "bytes": 34834,
+    "bytes": 54618,
     "quality": 90
   },
   "features/files/list": {
@@ -140,7 +140,7 @@
     "src": "features/toolbox/fixes.webp",
     "width": 1184,
     "height": 520,
-    "bytes": 122758,
+    "bytes": 132012,
     "quality": 85
   },
   "features/splice/merge": {
@@ -272,7 +272,7 @@
     "src": "tools/identify/custom.webp",
     "width": 1184,
     "height": 760,
-    "bytes": 104850,
+    "bytes": 110024,
     "quality": 90
   },
   "tools/subtitles/scan": {
@@ -344,23 +344,23 @@
   "app/themes/picker": {
     "id": "app/themes/picker",
     "kind": "still",
-    "alt": "Settings, General tab: the colour theme picker with the five Parallax themes, then the colour and classic groups, each shown as a small preview.",
+    "alt": "Settings, General: the colour theme picker with the five Parallax themes, then the colour and classic groups, each shown as a small preview.",
     "route": "/settings",
     "src": "app/themes/picker.webp",
     "width": 1184,
     "height": 570,
-    "bytes": 48634,
+    "bytes": 39410,
     "quality": 90
   },
   "app/settings/ai-models": {
     "id": "app/settings/ai-models",
     "kind": "still",
-    "alt": "Settings, AI Models tab: scan batch size and prefetch sliders, and the content detection models with their download buttons.",
+    "alt": "Settings, AI Models: scan batch size and prefetch sliders, and the content detection models with their download buttons.",
     "route": "/settings?tab=ai",
     "src": "app/settings/ai-models.webp",
     "width": 1184,
     "height": 640,
-    "bytes": 64292,
+    "bytes": 59940,
     "quality": 90
   },
   "app/filters/builder": {
@@ -428,8 +428,8 @@
     "poster": "landing/beats/cleanup.poster.webp",
     "width": 2000,
     "height": 1166,
-    "bytes": 373626,
-    "duration": 11.73,
+    "bytes": 397824,
+    "duration": 11.67,
     "camera": [
       {
         "t": 0,
@@ -439,42 +439,42 @@
         "h": 1
       },
       {
-        "t": 1.58,
+        "t": 1.65,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 2.38,
+        "t": 2.45,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 8.32,
+        "t": 8.44,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 9.12,
+        "t": 9.24,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 10.22,
+        "t": 10.34,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 11.02,
+        "t": 11.14,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -920,8 +920,8 @@
     "poster": "landing/beats/cleanup.elegance.poster.webp",
     "width": 2000,
     "height": 1166,
-    "bytes": 376266,
-    "duration": 11.67,
+    "bytes": 383305,
+    "duration": 11.83,
     "camera": [
       {
         "t": 0,
@@ -931,42 +931,42 @@
         "h": 1
       },
       {
-        "t": 1.65,
+        "t": 1.61,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 2.45,
+        "t": 2.41,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 8.43,
+        "t": 8.44,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 9.23,
+        "t": 9.24,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 10.33,
+        "t": 10.34,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 11.13,
+        "t": 11.14,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -986,7 +986,7 @@
     "poster": "landing/beats/cleanup.graphite.poster.webp",
     "width": 2000,
     "height": 1166,
-    "bytes": 368919,
+    "bytes": 385743,
     "duration": 11.77,
     "camera": [
       {
@@ -997,42 +997,42 @@
         "h": 1
       },
       {
-        "t": 1.58,
+        "t": 1.62,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 2.38,
+        "t": 2.42,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 8.31,
+        "t": 8.44,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 9.11,
+        "t": 9.24,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 10.21,
+        "t": 10.34,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 11.01,
+        "t": 11.14,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -1052,8 +1052,8 @@
     "poster": "landing/beats/cleanup.rose.poster.webp",
     "width": 2000,
     "height": 1166,
-    "bytes": 378532,
-    "duration": 11.47,
+    "bytes": 386117,
+    "duration": 11.57,
     "camera": [
       {
         "t": 0,
@@ -1063,42 +1063,42 @@
         "h": 1
       },
       {
-        "t": 1.56,
+        "t": 1.59,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 2.36,
+        "t": 2.39,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 8.22,
+        "t": 8.32,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 9.02,
+        "t": 9.12,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 10.12,
+        "t": 10.22,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 10.92,
+        "t": 11.02,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -1118,8 +1118,8 @@
     "poster": "landing/beats/cleanup.oled.poster.webp",
     "width": 2000,
     "height": 1166,
-    "bytes": 374378,
-    "duration": 11.6,
+    "bytes": 384061,
+    "duration": 11.63,
     "camera": [
       {
         "t": 0,
@@ -1129,42 +1129,42 @@
         "h": 1
       },
       {
-        "t": 1.57,
+        "t": 1.6,
         "x": 0,
         "y": 0,
         "w": 1,
         "h": 1
       },
       {
-        "t": 2.37,
+        "t": 2.4,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 8.34,
+        "t": 8.38,
         "x": 0.66,
         "y": 0,
         "w": 0.34,
         "h": 0.4629
       },
       {
-        "t": 9.14,
+        "t": 9.18,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 10.24,
+        "t": 10.28,
         "x": 0,
         "y": 0.1371,
         "w": 0.6833,
         "h": 0.8629
       },
       {
-        "t": 11.04,
+        "t": 11.08,
         "x": 0,
         "y": 0,
         "w": 1,
@@ -2569,7 +2569,7 @@
     "src": "auth/account/setup.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 38394,
+    "bytes": 38724,
     "quality": 90
   },
   "auth/account/login": {
@@ -2580,18 +2580,18 @@
     "src": "auth/account/login.webp",
     "width": 1440,
     "height": 900,
-    "bytes": 35886,
+    "bytes": 36244,
     "quality": 90
   },
   "auth/account/settings": {
     "id": "auth/account/settings",
     "kind": "still",
-    "alt": "Settings, General tab: the Account card, where you change your username or password and can sign out everywhere.",
+    "alt": "Settings, General: the Account card, where you change your username or password and can sign out everywhere.",
     "route": "/settings",
     "src": "auth/account/settings.webp",
     "width": 606,
     "height": 626,
-    "bytes": 35632,
+    "bytes": 37496,
     "quality": 90
   },
   "tools/organize/tags": {
@@ -2630,23 +2630,23 @@
   "app/settings/subtitles": {
     "id": "app/settings/subtitles",
     "kind": "still",
-    "alt": "Settings, Subtitles tab: the starting languages, sync engine, the language packs with an Install button, and the speech-to-text models.",
+    "alt": "Settings, Subtitles: the starting languages, sync engine, the language packs with an Install button, and the speech-to-text models.",
     "route": "/settings?tab=subtitles",
     "src": "app/settings/subtitles.webp",
     "width": 1184,
     "height": 820,
-    "bytes": 125998,
+    "bytes": 132810,
     "quality": 90
   },
   "app/settings/hardware": {
     "id": "app/settings/hardware",
     "kind": "still",
-    "alt": "Settings, Hardware tab: the detected graphics card, the NVIDIA acceleration package with its Check, Update and remove buttons, and the Use GPU switch.",
+    "alt": "Settings, Hardware: the detected graphics card, the NVIDIA acceleration package with its Check, Update and remove buttons, and the Use GPU switch.",
     "route": "/settings?tab=hardware",
     "src": "app/settings/hardware.webp",
     "width": 1184,
     "height": 640,
-    "bytes": 83932,
+    "bytes": 65104,
     "quality": 90
   },
   "tools/subtitles/season-filter": {
@@ -3156,18 +3156,18 @@
     "src": "observatory/libraries/switcher.webp",
     "width": 800,
     "height": 260,
-    "bytes": 97280,
+    "bytes": 98094,
     "quality": 90
   },
   "observatory/libraries/settings": {
     "id": "observatory/libraries/settings",
     "kind": "still",
-    "alt": "Settings, Libraries tab: a card for each folder with its path, file counts and the Refresh, Rescan, What is computed, Edit and Remove buttons, then the Library check interval and the Observatory cache with its Clear cache button.",
+    "alt": "Settings, Libraries: a card for each folder with its path, file counts and the Refresh, Rescan, What is computed, Edit and Remove buttons, then the Library check interval and the Observatory cache with its Clear cache button.",
     "route": "/settings?tab=libraries",
     "src": "observatory/libraries/settings.webp",
     "width": 1184,
     "height": 820,
-    "bytes": 107306,
+    "bytes": 92216,
     "quality": 90
   },
   "observatory/libraries/add": {
@@ -3178,7 +3178,7 @@
     "src": "observatory/libraries/add.webp",
     "width": 544,
     "height": 422,
-    "bytes": 24252,
+    "bytes": 23200,
     "quality": 90
   },
   "observatory/libraries/remove": {
@@ -3189,7 +3189,7 @@
     "src": "observatory/libraries/remove.webp",
     "width": 544,
     "height": 322,
-    "bytes": 29708,
+    "bytes": 27466,
     "quality": 90
   },
   "observatory/library/tile-size": {
@@ -3244,18 +3244,18 @@
     "src": "features/libraries/computed.webp",
     "width": 1184,
     "height": 900,
-    "bytes": 88922,
+    "bytes": 72992,
     "quality": 90
   },
   "app/settings/maintenance": {
     "id": "app/settings/maintenance",
     "kind": "still",
-    "alt": "Settings, Maintenance tab: a card for leftover download files and a card for kept backups of removed libraries, each with a Find button.",
+    "alt": "Settings, Maintenance: a card for leftover download files and a card for kept backups of removed libraries, each with a Find button.",
     "route": "/settings?tab=maintenance",
     "src": "app/settings/maintenance.webp",
     "width": 1184,
     "height": 500,
-    "bytes": 74324,
+    "bytes": 57764,
     "quality": 90
   },
   "features/image-compress/live-photos": {

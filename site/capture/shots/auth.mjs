@@ -26,7 +26,7 @@ export default [
     kind: "still",
     auth: "account",
     route: "/settings",
-    alt: "Settings, General tab: the Account card, where you change your username or password and can sign out everywhere.",
+    alt: "Settings, General: the Account card, where you change your username or password and can sign out everywhere.",
     waitFor: [/Sign out everywhere/],
     setup: async (page) => {
       // Bring the whole card into view, clear of the page's sticky header.

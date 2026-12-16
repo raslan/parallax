@@ -47,14 +47,9 @@ export default [
       await page.getByPlaceholder(/type to match/i).fill("Tears");
       await page.keyboard.press("Enter");
       await sleep(1000);
-      // The AND/OR joiner is one button holding both labels; each click flips it.
-      const joiner = page
-        .locator("button")
-        .filter({ hasText: /^\s*ANDOR\s*$/ })
-        .first();
-      await joiner.click(); // to OR...
+      await page.getByRole("radio", { name: "OR" }).first().click();
       await sleep(1100);
-      await joiner.click(); // ...and back to AND
+      await page.getByRole("radio", { name: "AND" }).first().click();
       await sleep(900);
 
       await focus(LIST);

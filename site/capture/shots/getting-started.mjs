@@ -9,7 +9,7 @@ const openAddDialog = async (page) => {
 // Typing a folder counts what is inside it, which is what the dialog is for. Nothing is added.
 const countFolder = async (page) => {
   await page.locator("#add-folder-path").fill("/field");
-  await page.keyboard.press("Tab");
+  await page.locator("#add-folder-path").blur(); // Tab would open the Browse tooltip
   await page
     .getByText(/3 files/)
     .first()
@@ -27,7 +27,7 @@ export default [
       await openAddDialog(page);
       await countFolder(page);
     },
-    crop: { selectors: [".fixed.inset-0 > .relative.z-50"], pad: 2 },
+    crop: { selectors: ["[role=dialog]"], pad: 2 },
   },
   {
     id: "getting-started/first-scan/folder-picker",
@@ -37,10 +37,10 @@ export default [
     waitFor: [/Add folder/],
     setup: async (page) => {
       await openAddDialog(page);
-      await page.getByTitle("Browse").click();
+      await page.getByRole("button", { name: "Browse", exact: true }).click();
       await page.getByText("videos", { exact: true }).first().waitFor();
     },
-    crop: { selectors: [".fixed.inset-0 > .relative.z-50"], pad: 2 },
+    crop: { selectors: ["[role=dialog]"], pad: 2 },
   },
   {
     id: "getting-started/concepts/jobs",
@@ -54,7 +54,7 @@ export default [
     id: "getting-started/hardware/transcoder-tab",
     kind: "still",
     route: "/settings?tab=transcoder",
-    alt: "Settings, Transcoder tab: the detected GPU is named in the concurrent-transcodes hint, with a slider for files per GPU.",
+    alt: "Settings, Transcoder: the detected GPU is named in the concurrent-transcodes hint, with a slider for files per GPU.",
     waitFor: [/Concurrent video transcodes/],
     crop: { selectors: ["main .rounded-lg, main [class*='card']"], pad: 12 },
   },

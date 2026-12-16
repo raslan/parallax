@@ -251,7 +251,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       {
         href: "/docs/general-concepts/settings",
         title: "Settings",
-        summary: "Every setting in one place, tab by tab.",
+        summary: "Every setting in one place, section by section.",
       },
     ],
   },
