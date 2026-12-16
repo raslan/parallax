@@ -272,7 +272,6 @@ def purge_library_data(db: Session = Depends(get_db)):
     fs_watcher.shutdown()
     fs_watcher.init()
 
-    thumbs.clear_all()
     db.query(File).delete(synchronize_session=False)
     db.query(Schedule).delete(synchronize_session=False)
 
@@ -298,4 +297,5 @@ def purge_library_data(db: Session = Depends(get_db)):
     db.query(Library).delete(synchronize_session=False)
 
     db.commit()
+    thumbs.clear_all()
     playback_copy.clear()

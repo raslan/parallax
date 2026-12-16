@@ -295,7 +295,7 @@ def rescan_file(db, file_obj: File) -> None:
             setattr(file_obj, key, meta[key])
 
     file_obj.scanned_at = _now()
-    thumbs.forget_failure("video", file_obj.id)
+    thumbs.drop("video", file_obj.id)
     db.commit()
 
 
@@ -411,6 +411,7 @@ def scan_library(library_id: int, full: bool = False):
             db.commit()
             for obj in new_objs:
                 existing[obj.path] = obj
+                thumbs.drop("video", obj.id)  # row ids are reused: no earlier owner's thumbnail
 
         if should_cancel(job.id):
             job.status = JobStatus.CANCELLED

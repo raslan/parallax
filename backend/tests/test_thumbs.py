@@ -126,6 +126,18 @@ def test_a_file_that_changed_gets_a_new_thumbnail(tmp_path):
     assert _size(thumbs.get("image", 7, src)) == (240, 480)
 
 
+def test_a_file_rewritten_with_its_old_modified_time_gets_a_new_thumbnail(tmp_path):
+    src = _photo(tmp_path / "a.jpg", size=(1000, 500))
+    out = thumbs.get("image", 7, src)
+    stamp = os.path.getmtime(src)
+    old = os.path.getmtime(out) - 100
+    os.utime(out, (old, old))
+    _photo(tmp_path / "a.jpg", size=(500, 1000))
+    os.utime(src, (stamp - 1000, stamp - 1000))  # what Compress and Toolbox do after a rewrite
+
+    assert _size(thumbs.get("image", 7, src)) == (240, 480)
+
+
 def test_drop_removes_every_size_and_marker_of_one_file_only(tmp_path):
     src = _photo(tmp_path / "a.jpg")
     for size in thumbs.SIZES:

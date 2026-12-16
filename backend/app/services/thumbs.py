@@ -91,7 +91,10 @@ def get(kind: Kind, file_id: int, source: str, size: int = DEFAULT_SIZE) -> str 
     out = path_of(kind, file_id, size)
     failed = f"{out}.failed"
     with contextlib.suppress(OSError):
-        if os.path.getmtime(out) < os.path.getmtime(source):
+        # Compress, Toolbox and Restore copy the old modified time onto the new bytes, so the
+        # change time (always the moment of the write) counts too.
+        changed = os.stat(source)
+        if os.path.getmtime(out) < max(changed.st_mtime, changed.st_ctime):
             os.remove(out)  # the file changed since: make it again
     expire_failed(failed, FAILED_TTL)
     try:

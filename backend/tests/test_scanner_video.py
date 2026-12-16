@@ -532,6 +532,21 @@ def test_rescan_refreshes_metadata_but_not_the_added_dates(fs_db, probes, monkey
     db.close()
 
 
+def test_rescan_drops_the_thumbnail_of_a_file_rewritten_in_place(fs_db, probes, tmp_path):
+    root = tmp_path / "lib"
+    p = _touch(root / "a.mp4")
+    probes[p] = video_probe(duration=50.0, size=500, codec="hevc")
+    lib_id = _library(fs_db, root)
+    db, row = _row(fs_db, lib_id, p)
+    thumb = thumbs.path_of("video", row.id)
+    _touch(thumb)
+
+    scanner.rescan_file(db, row)
+
+    assert not os.path.exists(thumb)
+    db.close()
+
+
 def test_rescan_with_a_failed_probe_keeps_the_old_metadata(fs_db, probes, monkeypatch, tmp_path):
     root = tmp_path / "lib"
     p = _touch(root / "a.mp4", b"1234567")

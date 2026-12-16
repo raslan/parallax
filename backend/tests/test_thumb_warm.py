@@ -168,3 +168,14 @@ def test_a_file_that_just_failed_is_not_tried_again_until_forgotten(fs_db, image
     thumbs.drop("image", ids[0])
     thumb_warm.warm("image", lib_id)
     assert thumbs.present("image") == set(ids)
+
+
+def test_a_row_forgotten_during_the_run_leaves_no_thumbnail(fs_db, images, monkeypatch):
+    lib_id, ids, root = images
+    gone = _photo(root / "gone.jpg")
+    real = thumb_warm._missing
+    monkeypatch.setattr(thumb_warm, "_missing", lambda *a: [*real(*a), (9999, gone)])
+
+    thumb_warm.warm("image", lib_id)
+
+    assert thumbs.present("image") == set(ids)

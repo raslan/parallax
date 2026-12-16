@@ -54,9 +54,23 @@ def warm(
         job_id = job.id
         arm_cancel(job_id)
 
+        def alive(file_id: int, path: str) -> bool:
+            model = File if kind == "video" else ImageFile
+            with SessionLocal() as s:
+                return (
+                    s.query(model.id).filter(model.id == file_id, model.path == path).first()
+                    is not None
+                )
+
         def one(file_id: int, path: str) -> None:
+            # A row forgotten mid-run (Purge all, library removed, file pruned) must not keep a
+            # thumbnail that a later row with the same reused id would be served.
+            if not alive(file_id, path):
+                return
             with contextlib.suppress(OSError):
                 thumbs.get(kind, file_id, path)
+                if not alive(file_id, path):
+                    thumbs.drop(kind, file_id)
 
         completed = 0
         cancelled = False
