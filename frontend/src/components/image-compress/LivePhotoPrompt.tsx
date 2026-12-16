@@ -1,14 +1,5 @@
-import { useId, type ComponentProps } from "react";
-import { FitSheetContent } from "@/components/FitSheetContent";
+import { useId } from "react";
 import { RadioToggle } from "@/components/RadioToggle";
-import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
-import {
-  Sheet,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import type { ImageCompressLivePhotos } from "@/types/imageCompress";
 
 const KEEP_CLIP_HINT = "The photo is compressed and the clip stays beside it, still a Live Photo";
@@ -83,37 +74,6 @@ export function LivePhotoPrompt({
         </span>
       )}
       <span className="text-2xs text-muted-foreground/70">{ACTIVE_HINT[value]}.</span>
-    </div>
-  );
-}
-
-/**
- * The prompt on a phone, where it would take half the screen out of the selection bar: the bar
- * holds the current answer (and says when it was switched for the user) and opens the prompt.
- */
-export function LivePhotoSheet(props: ComponentProps<typeof LivePhotoPrompt>) {
-  const { count, value, fellBack } = props;
-  return (
-    // Fills its line, so the trigger ends where the bar's other rows do.
-    <div className="grow">
-      <Sheet>
-        <SheetTrigger asChild>
-          <SettingsSheetTrigger
-            value={livePhotoCount(count)}
-            details={[`${fellBack ? "Switched to " : ""}${LABEL[value]}`]}
-            action="Choose"
-          />
-        </SheetTrigger>
-        <FitSheetContent side="bottom" className="gap-3 rounded-t-xl">
-          <SheetHeader>
-            <SheetTitle>Live Photos</SheetTitle>
-            <SheetDescription className="sr-only">
-              Choose what happens to the motion clips of the selected Live Photos.
-            </SheetDescription>
-          </SheetHeader>
-          <LivePhotoPrompt {...props} />
-        </FitSheetContent>
-      </Sheet>
     </div>
   );
 }

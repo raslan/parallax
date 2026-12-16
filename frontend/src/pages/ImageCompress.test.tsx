@@ -423,27 +423,77 @@ describe("ImageCompress", () => {
       vi.stubGlobal("matchMedia", phoneMedia);
     });
 
-    it("shows the prompt only when a selected image is a Live Photo", async () => {
+    const closeSettings = async () => {
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    };
+    const heading = () => screen.queryByRole("heading", { name: "Live Photos" });
+    const liveDialog = async () => {
+      const title = await screen.findByRole("heading", { name: "Live Photos" });
+      const dialog = title.closest(".fixed") as HTMLElement;
+      return { dialog, group: within(dialog).getByRole("group", { name: "Live Photos" }) };
+    };
+
+    it("keeps the choice out of the bar and asks when Compress is pressed", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("b.png"));
+      fireEvent.click(await screen.findByText("a.jpg"));
       await screen.findByRole("region", { name: "Selection actions" });
       expect(screen.queryByRole("group", { name: "Live Photos" })).toBeNull();
-      fireEvent.click(screen.getByText("a.jpg"));
-      expect(await screen.findByRole("group", { name: "Live Photos" })).toBeDefined();
+      await clickCompress();
+      const { dialog } = await liveDialog();
+      expect(imageCompressApi.start).not.toHaveBeenCalled();
+      expect(
+        within(dialog)
+          .getByRole("button", { name: /Keep the clip/ })
+          .getAttribute("aria-pressed"),
+      ).toBe("true");
+      fireEvent.click(within(dialog).getByRole("button", { name: /Skip Live Photos/ }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Compress" }));
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ live_photos: "skip" }),
+        ),
+      );
+      await waitFor(() => expect(heading()).toBeNull());
+    });
+
+    it("does not ask when no selected image is a Live Photo", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("b.png"));
+      await clickCompress();
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ file_ids: [2], live_photos: "keep_clip" }),
+        ),
+      );
+      expect(heading()).toBeNull();
+    });
+
+    it("cancel starts nothing", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await clickCompress();
+      const { dialog } = await liveDialog();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(heading()).toBeNull());
+      expect(imageCompressApi.start).not.toHaveBeenCalled();
     });
 
     it("disables keep clip with Strip on and falls back to skip", async () => {
       renderPage();
       fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("group", { name: "Live Photos" });
+      await screen.findByRole("region", { name: "Selection actions" });
       openSettings();
       fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
-      const keep = (await screen.findByRole("button", {
+      await closeSettings();
+      await clickCompress();
+      const { dialog } = await liveDialog();
+      const keep = within(dialog).getByRole("button", {
         name: /Keep the clip/,
-      })) as HTMLButtonElement;
+      }) as HTMLButtonElement;
       expect(keep.disabled).toBe(true);
-      expect(screen.getByText(/Switched to Skip Live Photos/)).toBeDefined();
-      fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
+      expect(within(dialog).getByText(/Switched to Skip Live Photos/)).toBeDefined();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Compress" }));
       await waitFor(() =>
         expect(imageCompressApi.start).toHaveBeenCalledWith(
           expect.objectContaining({ live_photos: "skip", strip_metadata: true }),
@@ -454,45 +504,67 @@ describe("ImageCompress", () => {
     it("disables keep clip for a WebP or PNG result", async () => {
       renderPage();
       fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("group", { name: "Live Photos" });
+      await screen.findByRole("region", { name: "Selection actions" });
       openSettings();
       fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
-      const keep = (await screen.findByRole("button", {
+      await closeSettings();
+      await clickCompress();
+      const { dialog } = await liveDialog();
+      const keep = within(dialog).getByRole("button", {
         name: /Keep the clip/,
-      })) as HTMLButtonElement;
+      }) as HTMLButtonElement;
       expect(keep.disabled).toBe(true);
-      expect(screen.getByText(/needs a JPEG result/)).toBeDefined();
+      expect(within(dialog).getByText(/needs a JPEG result/)).toBeDefined();
     });
 
     it("gives both reasons in one sentence when Strip is on and the result is WebP", async () => {
       renderPage();
       fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("group", { name: "Live Photos" });
+      await screen.findByRole("region", { name: "Selection actions" });
       openSettings();
       fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
       fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
-      const keep = await screen.findByRole("button", { name: /Keep the clip/ });
+      await closeSettings();
+      await clickCompress();
+      const { dialog } = await liveDialog();
+      const keep = within(dialog).getByRole("button", { name: /Keep the clip/ });
       const note = document.getElementById(keep.getAttribute("aria-describedby") ?? "");
       expect(note?.textContent).toMatch(/Strip metadata is on, and it needs a JPEG result/);
     });
 
-    it("asks exactly one confirmation to remove the motion without keeping originals", async () => {
+    it("warns in the same dialog before removing the motion without keeping originals", async () => {
       renderPage();
       fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("group", { name: "Live Photos" });
+      await screen.findByRole("region", { name: "Selection actions" });
       fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
-      fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
-      fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
-      const dialog = await screen.findByRole("alertdialog");
+      await clickCompress();
+      const { dialog } = await liveDialog();
+      expect(within(dialog).queryByText(/permanently deleted/)).toBeNull();
+      fireEvent.click(within(dialog).getByRole("button", { name: /Remove the motion/ }));
       expect(
         within(dialog).getByText(/The motion clip of 1 Live Photo will be permanently deleted/),
       ).toBeDefined();
-      expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+      expect(heading()).not.toBeNull();
       expect(imageCompressApi.start).not.toHaveBeenCalled();
       fireEvent.click(within(dialog).getByRole("button", { name: /Delete and compress/ }));
       await waitFor(() =>
         expect(imageCompressApi.start).toHaveBeenCalledWith(
           expect.objectContaining({ live_photos: "remove_motion", keep_original: false }),
+        ),
+      );
+    });
+
+    it("does not warn about removing the motion while originals are kept", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await clickCompress();
+      const { dialog } = await liveDialog();
+      fireEvent.click(within(dialog).getByRole("button", { name: /Remove the motion/ }));
+      expect(within(dialog).queryByText(/permanently deleted/)).toBeNull();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Compress" }));
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ live_photos: "remove_motion", keep_original: true }),
         ),
       );
     });
@@ -529,142 +601,48 @@ describe("ImageCompress", () => {
       await waitFor(() => expect(btn.disabled).toBe(false));
     });
 
-    it("keeps the count-free confirm for remove-motion when the lookup failed", async () => {
+    it("starts without asking when the lookup failed", async () => {
       const { qc } = renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("group", { name: "Live Photos" });
-      fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
-      fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
       vi.mocked(imageApi.liveClips).mockRejectedValue(new Error("boom"));
-      fireEvent.click(screen.getByText("b.png"));
-      await waitFor(() =>
-        expect(qc.getQueryState(qk.imageLiveClips([1, 2]))?.status).toBe("error"),
-      );
-      const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
-      await waitFor(() => expect(btn.disabled).toBe(false));
-      fireEvent.click(btn);
-      const dialog = await screen.findByRole("alertdialog");
-      expect(
-        within(dialog).getByText("Any Live Photo clips beside these will be permanently deleted."),
-      ).toBeDefined();
-      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-      expect(imageCompressApi.start).not.toHaveBeenCalled();
-      fireEvent.click(btn);
-      fireEvent.click(
-        within(await screen.findByRole("alertdialog")).getByRole("button", {
-          name: /Delete and compress/,
-        }),
-      );
+      fireEvent.click(await screen.findByText("b.png"));
+      await waitFor(() => expect(qc.getQueryState(qk.imageLiveClips([2]))?.status).toBe("error"));
+      await clickCompress();
       await waitFor(() =>
         expect(imageCompressApi.start).toHaveBeenCalledWith(
-          expect.objectContaining({ keep_original: false, live_photos: "remove_motion" }),
+          expect.objectContaining({ live_photos: "keep_clip" }),
         ),
       );
+      expect(heading()).toBeNull();
     });
 
     it("keeps the Skip fallback after Strip goes off again, and says it switched", async () => {
       renderPage();
       fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("group", { name: "Live Photos" });
+      await screen.findByRole("region", { name: "Selection actions" });
       openSettings();
       const strip = screen.getByRole("switch", { name: "Strip metadata" });
       fireEvent.click(strip);
-      await screen.findByText(/Switched to Skip Live Photos/);
       fireEvent.click(strip);
-      const keep = (await screen.findByRole("button", {
+      await closeSettings();
+      await clickCompress();
+      const { dialog } = await liveDialog();
+      const keep = within(dialog).getByRole("button", {
         name: /Keep the clip/,
-      })) as HTMLButtonElement;
+      }) as HTMLButtonElement;
       expect(keep.disabled).toBe(false);
       expect(keep.getAttribute("aria-pressed")).toBe("false");
       expect(
-        screen.getByRole("button", { name: /Skip Live Photos/ }).getAttribute("aria-pressed"),
+        within(dialog)
+          .getByRole("button", { name: /Skip Live Photos/ })
+          .getAttribute("aria-pressed"),
       ).toBe("true");
-      expect(screen.getByText(/Switched to Skip Live Photos/)).toBeDefined();
-      fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
+      expect(within(dialog).getByText(/Switched to Skip Live Photos/)).toBeDefined();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Compress" }));
       await waitFor(() =>
         expect(imageCompressApi.start).toHaveBeenCalledWith(
           expect.objectContaining({ live_photos: "skip", strip_metadata: false }),
         ),
       );
-    });
-
-    it("sends the default choice, and no confirm, when no selected image is a Live Photo", async () => {
-      renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("group", { name: "Live Photos" });
-      fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
-      fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
-      fireEvent.click(screen.getByText("a.jpg"));
-      fireEvent.click(screen.getByText("b.png"));
-      const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
-      await waitFor(() => expect(btn.disabled).toBe(false));
-      expect(screen.queryByRole("group", { name: "Live Photos" })).toBeNull();
-      fireEvent.click(btn);
-      await waitFor(() =>
-        expect(imageCompressApi.start).toHaveBeenCalledWith(
-          expect.objectContaining({
-            file_ids: [2],
-            live_photos: "keep_clip",
-            keep_original: false,
-          }),
-        ),
-      );
-      expect(screen.queryByRole("alertdialog")).toBeNull();
-    });
-
-    it("does not confirm removing the motion while originals are kept", async () => {
-      renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("group", { name: "Live Photos" });
-      fireEvent.click(screen.getByRole("button", { name: /Remove the motion/ }));
-      fireEvent.click(screen.getByRole("button", { name: /^Compress$/ }));
-      await waitFor(() => expect(imageCompressApi.start).toHaveBeenCalledTimes(1));
-      expect(screen.queryByRole("alertdialog")).toBeNull();
-    });
-  });
-
-  describe("Live Photos on a phone", () => {
-    beforeEach(() => {
-      vi.mocked(imageApi.liveClips).mockResolvedValue({
-        clips: { 1: { clip_name: "a.mov", clip_size: 10, shared: false } },
-      });
-    });
-
-    const trigger = () => screen.findByRole("button", { name: /1 Live Photo.*Choose/ });
-
-    it("shows the current choice in the bar and keeps the prompt in a sheet", async () => {
-      renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      const open = await trigger();
-      expect(open.textContent).toContain("Keep the clip");
-      expect(screen.queryByRole("group", { name: "Live Photos" })).toBeNull();
-
-      fireEvent.click(open);
-      const sheet = await screen.findByRole("dialog", { name: "Live Photos" });
-      expect(within(sheet).getByRole("group", { name: "Live Photos" })).toBeDefined();
-      fireEvent.click(within(sheet).getByRole("button", { name: /Skip Live Photos/ }));
-      fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      expect((await trigger()).textContent).toContain("Skip Live Photos");
-
-      await clickCompress();
-      await waitFor(() =>
-        expect(imageCompressApi.start).toHaveBeenCalledWith(
-          expect.objectContaining({ live_photos: "skip" }),
-        ),
-      );
-    });
-
-    it("says in the bar that it switched the choice itself", async () => {
-      renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await trigger();
-      openSettings();
-      fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
-      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      expect((await trigger()).textContent).toContain("Switched to Skip Live Photos");
     });
   });
 

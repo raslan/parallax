@@ -19,7 +19,6 @@ import type {
   ImageCompressLivePhotos,
 } from "@/types/imageCompress";
 import { EmptyState } from "@/components/EmptyState";
-import { useConfirm } from "@/hooks/useConfirm";
 import { GridSkeleton } from "@/components/Skeletons";
 import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ShellBody } from "@/components/browse/ShellBody";
@@ -31,7 +30,7 @@ import { TapHint } from "@/components/TapHint";
 import { SkippedImages } from "@/components/SkippedImages";
 import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
-import { LivePhotoPrompt, LivePhotoSheet } from "@/components/image-compress/LivePhotoPrompt";
+import { LivePhotoDialog } from "@/components/image-compress/LivePhotoDialog";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { ColHeader, FileListHeader, type SortDir } from "@/components/FileSelectGrid";
 import { applySortDir } from "@/lib/fileGrid";
@@ -112,16 +111,14 @@ function spread(ids: number[], count: number): number[] {
 
 export function ImageCompress() {
   const qc = useQueryClient();
-  const confirm = useConfirm();
-  // The prompt sits in the selection bar on desktop; a phone's bar opens it in a sheet.
   const isDesktop = useIsDesktop();
-  const LiveChoice = isDesktop ? LivePhotoPrompt : LivePhotoSheet;
   const [format, setFormat] = useState<ImageCompressFormat>("same");
   const [quality, setQuality] = useState(80);
   const [maxResolution, setMaxResolution] = useState("original");
   const [strip, setStrip] = useState(false);
   const [keepOriginal, setKeepOriginal] = useState(true);
   const [livePref, setLivePref] = useState<ImageCompressLivePhotos>("keep_clip");
+  const [livePrompt, setLivePrompt] = useState(false);
   // Kept with the library it came from, so another library's page does not show it.
   const [skipped, setSkipped] = useState<{
     library: number | null;
@@ -329,7 +326,7 @@ export function ImageCompress() {
   });
 
   const start = useMutation({
-    mutationFn: () =>
+    mutationFn: (liveChoice: ImageCompressLivePhotos) =>
       imageCompressApi.start({
         file_ids: selectedFiles.map((f) => f.id),
         format,
@@ -337,7 +334,7 @@ export function ImageCompress() {
         max_resolution: maxShortSide,
         strip_metadata: strip,
         keep_original: keepOriginal,
-        live_photos: sendChoice,
+        live_photos: liveChoice,
       }),
     onSuccess: (res) => {
       setSkipped({ library: libraryId, list: res.skipped });
@@ -345,26 +342,20 @@ export function ImageCompress() {
     },
   });
 
-  const handleStart = async () => {
-    // Removing the motion without keeping originals deletes the clips for good: the only confirm.
-    // Always asked in that case; the lookup only decides whether the wording can carry a count.
-    const doomed = livePhotos.filter((f) => !clips[f.id]?.shared).length;
-    const description =
-      liveReady && doomed > 0
-        ? `The motion clip${doomed !== 1 ? "s" : ""} of ${doomed} Live Photo${doomed !== 1 ? "s" : ""} will be permanently deleted.`
-        : "Any Live Photo clips beside these will be permanently deleted.";
-    if (
-      sendChoice === "remove_motion" &&
-      !keepOriginal &&
-      !(await confirm({
-        title: "Delete the motion clips?",
-        description,
-        confirmText: "Delete and compress",
-        destructive: true,
-      }))
-    )
-      return;
-    start.mutate();
+  // With Live Photos selected, Compress first asks what happens to their clips, in one dialog that
+  // also carries the only warning (removing the motion without keeping originals deletes the clips).
+  const handleStart = () => {
+    if (liveReady && livePhotos.length > 0) setLivePrompt(true);
+    else start.mutate(sendChoice);
+  };
+  const doomed = livePhotos.filter((f) => !clips[f.id]?.shared).length;
+  const deleteNote = keepOriginal
+    ? null
+    : `The motion clip${doomed !== 1 ? "s" : ""} of ${doomed} Live Photo${doomed !== 1 ? "s" : ""} will be permanently deleted.`;
+  const confirmLive = (choice: ImageCompressLivePhotos) => {
+    changeLivePref(choice);
+    setLivePrompt(false);
+    start.mutate(choice);
   };
 
   const savingsBadge = (f: ImageFile) => {
@@ -589,21 +580,12 @@ export function ImageCompress() {
                 {toJpeg ? " (transparent areas turn white)" : ""}
               </span>
             )}
-            {livePhotos.length > 0 && (
-              <LiveChoice
-                count={livePhotos.length}
-                value={liveChoice}
-                onChange={changeLivePref}
-                keepClipDisabledReason={keepClipReason}
-                fellBack={fellBack}
-              />
-            )}
           </>
         }
       >
         <Button
           size="sm"
-          onClick={() => void handleStart()}
+          onClick={handleStart}
           disabled={bulk.isRunning || start.isPending || selectedFiles.length === 0 || !liveSettled}
           title={!liveSettled ? "Checking for Live Photos…" : undefined}
         >
@@ -615,6 +597,17 @@ export function ImageCompress() {
           Compress
         </Button>
       </SelectionBar>
+      {livePrompt && (
+        <LivePhotoDialog
+          count={livePhotos.length}
+          initial={liveChoice}
+          keepClipDisabledReason={keepClipReason}
+          fellBack={fellBack}
+          deleteNote={deleteNote}
+          onConfirm={confirmLive}
+          onClose={() => setLivePrompt(false)}
+        />
+      )}
     </div>
   );
 }
