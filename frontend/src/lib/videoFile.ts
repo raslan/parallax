@@ -6,6 +6,8 @@ function heavyValues(heavy?: CatalogueHeavy) {
     phash: heavy?.phash ?? null,
     phash_frames: heavy?.phash_frames ?? null,
     byte_hash: heavy?.byte_hash ?? null,
+    qp_mean: heavy?.qp_mean ?? null,
+    packet_share: heavy?.packet_share ?? null,
     shared_audio: heavy?.shared_audio ?? null,
     audio_tracks: heavy?.audio_tracks ?? null,
   };

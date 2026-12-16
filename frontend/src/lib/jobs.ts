@@ -17,6 +17,7 @@ const TYPE_LABEL: Record<string, string> = {
   subtitle_generate: "Speech-to-text",
   nvidia_package: "NVIDIA package",
   compress: "Compress",
+  compress_estimators: "Compression estimators",
   audio_scan: "Audio scan",
   audio_compress: "Audio Compress",
   audio_toolbox: "Audio Toolbox",

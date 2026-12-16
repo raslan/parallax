@@ -404,6 +404,77 @@
         }
       }
     },
+    "/api/libraries/{library_id}/measure-estimators": {
+      "post": {
+        "tags": ["libraries"],
+        "summary": "Measure Estimators Endpoint",
+        "description": "Measure the Compression Estimators of the files in scope that have none: two numbers read\nfrom each video's own stream that sharpen the Compress size estimate.",
+        "operationId": "measure_estimators_endpoint_api_libraries__library_id__measure_estimators_post",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Library Id"
+            }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder"
+            }
+          },
+          {
+            "name": "recurse",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recurse"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/libraries/{library_id}/duplicates": {
       "delete": {
         "tags": ["libraries"],

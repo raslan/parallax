@@ -7,6 +7,7 @@ export const COVERAGE: Record<CatalogueKind, { measurement: Measurement; label: 
   video: [
     { measurement: "byte_hash", label: "Exact-match hash" },
     { measurement: "phash", label: "Visual fingerprint" },
+    { measurement: "estimators", label: "Compression estimators" },
   ],
   image: [
     { measurement: "phash", label: "Visual fingerprint" },

@@ -17,6 +17,7 @@ class JobType:
     SUBTITLE_DOWNLOAD = "subtitle_download"
     SUBTITLE_SEARCH = "subtitle_search"
     COMPRESS = "compress"
+    COMPRESS_ESTIMATORS = "compress_estimators"
     PHASH_SCAN = "phash_scan"
     TOOLBOX_FIX = "toolbox_fix"
     THUMBNAIL_WARM = "thumbnail_warm"

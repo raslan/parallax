@@ -113,8 +113,14 @@ def test_has_flags_are_true_only_when_the_value_exists(lib_env, tmp_path):
         row = by_name[name]
         return sorted(row["has"]), sorted(row["missing"])
 
-    assert flags("clip.mp4") == (["phash", "phash_frames"], ["byte_hash", "fingerprint"])
-    assert flags("bare.mp4") == ([], ["byte_hash", "fingerprint", "phash", "phash_frames"])
+    assert flags("clip.mp4") == (
+        ["phash", "phash_frames"],
+        ["byte_hash", "estimators", "fingerprint"],
+    )
+    assert flags("bare.mp4") == (
+        [],
+        ["byte_hash", "estimators", "fingerprint", "phash", "phash_frames"],
+    )
     assert flags("pic.jpg") == (["phash"], ["detections"])
     assert flags("x.mp3") == (["fingerprint"], [])
 

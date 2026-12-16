@@ -27,6 +27,8 @@ function video(id: number, over: Partial<VideoFile> = {}): VideoFile {
     phash: null,
     phash_frames: null,
     byte_hash: null,
+    qp_mean: null,
+    packet_share: null,
     shared_audio: null,
     container: null,
     audio_tracks: null,

@@ -70,6 +70,8 @@ function estimate(f: VideoFile, enc: EncodeSettings): { bytes: number; rough: bo
       height: f.file_height,
       fps: f.file_fps,
       duration: f.duration,
+      qpMean: f.qp_mean,
+      packetShare: f.packet_share,
       targetCodec: enc.codec,
       crf: enc.crf,
       speed: enc.speed,
@@ -127,7 +129,7 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
 ];
 
 // The estimate reads each file's audio tracks, which the slim catalogue row does not carry.
-const COMPRESS_HEAVY: HeavyField[] = ["audio_tracks"];
+const COMPRESS_HEAVY: HeavyField[] = ["audio_tracks", "qp_mean", "packet_share"];
 
 function sortFiles(
   files: VideoFile[],

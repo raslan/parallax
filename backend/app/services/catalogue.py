@@ -91,6 +91,7 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
         File.phash.isnot(None).label("phash"),
         File.phash_frames.isnot(None).label("phash_frames"),
         File.shared_audio.isnot(None).label("fingerprint"),
+        File.estimator_version.isnot(None).label("estimators"),
     ).filter(File.library_id == lib.id):
         row = _base("video", lib, f, have)
         row.update(
@@ -108,6 +109,7 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
                 phash=f.phash,
                 phash_frames=f.phash_frames,
                 fingerprint=f.fingerprint,
+                estimators=f.estimators,
             ),
         )
         rows.append(_slim(row))

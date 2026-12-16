@@ -14,7 +14,17 @@ from app.services.scope import in_scope, resolve_scope
 
 # Per-file values too big or too page-specific for the slim catalogue row.
 HEAVY_FIELDS: dict[str, frozenset[str]] = {
-    "video": frozenset({"audio_tracks", "phash", "phash_frames", "byte_hash", "shared_audio"}),
+    "video": frozenset(
+        {
+            "audio_tracks",
+            "phash",
+            "phash_frames",
+            "byte_hash",
+            "shared_audio",
+            "qp_mean",
+            "packet_share",
+        }
+    ),
     "image": frozenset({"phash", "detections"}),
     "audio": frozenset({"shared_audio", "sample_rate", "channels"}),
 }

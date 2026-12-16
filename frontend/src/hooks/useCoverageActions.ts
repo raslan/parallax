@@ -14,6 +14,9 @@ function start(
   measurement: Measurement,
   scope: ScopeOptions,
 ) {
+  if (kind === "video" && measurement === "estimators") {
+    return api.measureEstimators(libraryId, scope);
+  }
   if (kind === "video") {
     return api.findDuplicates(
       libraryId,

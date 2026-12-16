@@ -174,7 +174,12 @@ def _folder_missing(kind: str, library) -> bool:
 
 def _refresh_video_file(db, f, path: str, *, is_new: bool) -> None:
     from app.services import thumbs
-    from app.services.scanner import PROBED_COLUMNS, _now, probe_metadata
+    from app.services.scanner import (
+        PROBED_COLUMNS,
+        _now,
+        forget_estimators_if_changed,
+        probe_metadata,
+    )
 
     def snapshot() -> tuple:
         return (f.size, f.file_date, f.file_mtime, *(getattr(f, k) for k in PROBED_COLUMNS))
@@ -182,6 +187,7 @@ def _refresh_video_file(db, f, path: str, *, is_new: bool) -> None:
     before = snapshot()
 
     meta = probe_metadata(path)
+    forget_estimators_if_changed(f, meta)
     if meta["size"] is not None:
         f.size = meta["size"]
     if meta["probe_ok"]:

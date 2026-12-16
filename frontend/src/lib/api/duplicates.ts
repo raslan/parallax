@@ -11,6 +11,12 @@ export const duplicatesApi = {
         body: JSON.stringify(criteria),
       },
     ),
+  /** Measure Compression Estimators for the files of a library (or a folder of it) that have none. */
+  measureEstimators: (id: number, opts: ScopeOptions = {}) =>
+    req<{ job_id: number; message: string }>(
+      `/libraries/${id}/measure-estimators${scopeQuery(opts)}`,
+      { method: "POST" },
+    ),
   deleteDuplicates: (id: number, file_ids: number[]) =>
     req<void>(`/libraries/${id}/duplicates`, {
       method: "DELETE",

@@ -41,6 +41,9 @@ export interface VideoFile {
   phash: string | null;
   phash_frames: string | null;
   byte_hash: string | null;
+  /** Compression Estimators; null until measured, or when the stream could not be read. */
+  qp_mean: number | null;
+  packet_share: number | null;
   /** JSON [[otherFileId, share of the shorter one found in the other], ...], set by Extract. */
   shared_audio: string | null;
   container: string | null;
