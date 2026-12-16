@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { fieldLabel, standardFieldFor } from "@/lib/organizeTagEdits";
+import { isEnter } from "@/lib/enterKey";
 
 const MAX_NAME = 100;
 
@@ -80,7 +81,7 @@ export function AddFieldMenu({
                 setProblem(null);
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") addTag();
+                if (isEnter(e)) addTag();
               }}
             />
             {problem && (

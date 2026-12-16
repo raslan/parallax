@@ -10,6 +10,7 @@ import { DirPicker } from "@/components/DirPicker";
 import { Tip } from "@/components/Tip";
 import { COMMON_LANGS, languageName } from "@/lib/subtitle-langs";
 import { cn } from "@/lib/utils";
+import { isEnter } from "@/lib/enterKey";
 import type { SubtitleProvider } from "@/types/subtitle";
 
 const SOURCES: { id: SubtitleProvider; label: string }[] = [
@@ -98,7 +99,7 @@ export function FolderStrip({
           placeholder="/media/Shows"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && draft.trim() && onOpen(draft)}
+          onKeyDown={(e) => isEnter(e) && draft.trim() && onOpen(draft)}
           // Its own line on a phone; beside both buttons everywhere else, a tablet included.
           className="min-w-0 flex-1 basis-36 font-mono text-sm max-sm:basis-full"
         />

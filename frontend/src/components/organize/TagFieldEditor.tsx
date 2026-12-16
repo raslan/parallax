@@ -7,6 +7,7 @@ import { Tip } from "@/components/Tip";
 import { TagFieldTools } from "@/components/organize/TagFieldTools";
 import type { TagEdits } from "@/hooks/useOrganizeTagEdits";
 import { cn } from "@/lib/utils";
+import { isEnter } from "@/lib/enterKey";
 import { describeText, mixedValue } from "@/lib/organizeTags";
 import { currentValue, effectiveValue, planOffers } from "@/lib/organizeTagEdits";
 import { toastStageResult } from "@/lib/organizeToast";
@@ -215,7 +216,7 @@ export function TagFieldEditor({
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
+            if (isEnter(e)) commit();
           }}
         />
       )}

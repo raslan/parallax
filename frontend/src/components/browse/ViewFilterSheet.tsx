@@ -23,6 +23,7 @@ import {
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import type { FieldDef, useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { activeFilterCount } from "@/lib/viewFilter";
+import { isEnter } from "@/lib/enterKey";
 import { cn } from "@/lib/utils";
 
 function Section({
@@ -168,9 +169,7 @@ export function ViewFilterSheet<T, S extends string>({
               if (!e.currentTarget.contains(e.relatedTarget)) setNaming(false);
             }}
             onKeyDown={(e) => {
-              if (pinned && e.key === "Enter" && e.target instanceof HTMLInputElement) {
-                if (!e.nativeEvent.isComposing) e.target.blur();
-              }
+              if (pinned && isEnter(e) && e.target instanceof HTMLInputElement) e.target.blur();
             }}
           >
             <ToolbarSearch

@@ -5,6 +5,7 @@ import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
+import { isEnter } from "@/lib/enterKey";
 import type { SearchResult } from "@/types/identify";
 
 type MediaType = "movie" | "tv";
@@ -111,7 +112,7 @@ export function MediaSearchDialog({
             value={query}
             autoFocus
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && doSearch(query, mediaType)}
+            onKeyDown={(e) => isEnter(e) && doSearch(query, mediaType)}
             placeholder="Breaking Bad…"
             className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary"
           />
@@ -122,7 +123,7 @@ export function MediaSearchDialog({
               value={year}
               aria-label="Year"
               onChange={(e) => setYear(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && doSearch(query, mediaType)}
+              onKeyDown={(e) => isEnter(e) && doSearch(query, mediaType)}
               placeholder="Year"
               className="w-20 rounded-md border border-input bg-background px-3 py-2 text-sm tabular-nums focus:outline-hidden focus:ring-1 focus:ring-primary"
             />

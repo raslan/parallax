@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { FlowGrid } from "@/components/FlowGrid";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
+import { isEnter } from "@/lib/enterKey";
 
 interface DirPickerProps {
   onSelect: (path: string) => void;
@@ -115,7 +116,7 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
           value={manualPath}
           onChange={(e) => setManualPath(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (isEnter(e)) {
               e.preventDefault();
               handleManualGo();
             }

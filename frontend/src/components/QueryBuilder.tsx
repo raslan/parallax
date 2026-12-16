@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/command";
 import type { Clause, FieldDef, Operator } from "@/hooks/useQueryBuilder";
 import { cn } from "@/lib/utils";
+import { isEnter } from "@/lib/enterKey";
 
 const CATEGORY_COLOR: Record<string, string> = {
   numeric: "var(--px-cat-1)",
@@ -423,7 +424,7 @@ function ExpandedClause<T>({
     }
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" || e.key === "Enter") {
+      if (isEnter(e) || (e.key === "Escape" && !e.isComposing)) {
         onCollapse();
       }
     }
