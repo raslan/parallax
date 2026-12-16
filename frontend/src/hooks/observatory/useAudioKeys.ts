@@ -2,9 +2,9 @@ import { useEffect } from "react";
 import { SEEK_TAIL } from "@/lib/audio/engine";
 import { audioBoundary } from "@/lib/audio/boundary";
 import type { AudioPlayer, AudioProgress } from "./useAudioPlayer";
+import { KEY_SEEK_S } from "@/lib/arrowSeek";
 
 /** Seconds an arrow seeks; the video viewer uses the same step. */
-const KEY_SEEK_S = 5;
 /** Seconds from the start that count as being at it. */
 const EDGE_S = 0.5;
 /** At the end, the engine parks a seek this far short, so the window must include it. */

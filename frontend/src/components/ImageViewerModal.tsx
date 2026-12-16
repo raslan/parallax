@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { imageApi } from "@/lib/api";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useModalFocus } from "@/hooks/useModalFocus";
 import { DetectionList } from "@/components/images/Detections";
 import type { ImageFile } from "@/types/image";
 import { formatSize } from "@/lib/format";
@@ -31,23 +32,31 @@ export function ImageViewerModal({
   const live = clips[img.id] !== undefined;
   const url = src ?? imageApi.fullUrl(img.id);
 
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+  const dialog = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useModalFocus(dialog, { onEscape: onClose });
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center" onClick={onClose}>
+    <div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center outline-hidden"
+      onClick={onClose}
+    >
       <div className="fixed inset-0 bg-black/80" />
       <div
         className="relative z-10 max-w-5xl w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <p className="min-w-0 text-white text-sm font-medium truncate pr-4" title={img.path}>
+          <p
+            id={titleId}
+            className="min-w-0 text-white text-sm font-medium truncate pr-4"
+            title={img.path}
+          >
             {img.filename}
           </p>
           <div className="flex shrink-0 items-center gap-2">
