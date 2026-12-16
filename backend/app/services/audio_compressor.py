@@ -36,6 +36,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    failure_message,
     kill_on_cancel,
     log,
     now,
@@ -397,7 +398,8 @@ def run_audio_compress_job(
         fracs_lock = threading.Lock()
         log_q: _queue.SimpleQueue = _queue.SimpleQueue()
         completed = 0
-        failed = 0
+        failures: list[tuple[str, str]] = []
+        results: list[dict] = []
         skipped: list[str] = []
         was_cancelled = False
 
@@ -465,7 +467,7 @@ def run_audio_compress_job(
             with fracs_lock:
                 in_flight = sum(fracs.values())
                 active_names = [os.path.basename(p) for p in fracs.keys()]
-            processed = completed + failed + len(skipped)
+            processed = completed + len(failures) + len(skipped)
             pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
             job.processed_files = processed
@@ -501,11 +503,13 @@ def run_audio_compress_job(
                     fname = os.path.basename(path)
                     if outcome == "ok":
                         completed += 1
+                        results.append({"path": path, "ok": True, "error": None})
                         log_q.put(("info", f"Done: {fname}"))
                     elif outcome == "skipped":
                         skipped.append(path)
                     elif outcome == "error":
-                        failed += 1
+                        failures.append((fname, err or "Unknown error"))
+                        results.append({"path": path, "ok": False, "error": err})
                         log_q.put(("error", f"Failed: {fname} — {err}"))
 
                 flush_to_db()
@@ -517,7 +521,9 @@ def run_audio_compress_job(
             except _queue.Empty:
                 break
 
+        failed = len(failures)
         summary = {
+            "results": results,
             "codec": codec,
             "bitrate_kbps": bitrate_kbps,
             "keep_original": keep_original,
@@ -548,7 +554,7 @@ def run_audio_compress_job(
             return
 
         if failed > 0:
-            job.error = f"{failed} of {total} file(s) failed"
+            job.error = failure_message(failures)
         job.status = JobStatus.FAILED if (failed > 0 and completed == 0) else JobStatus.COMPLETED
         job.progress = 100.0
         job.processed_files = completed + failed + len(skipped)

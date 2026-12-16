@@ -29,6 +29,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    failure_message,
     kill_on_cancel,
     log,
     now,
@@ -539,8 +540,8 @@ def run_audio_toolbox_job(
         existing["results"] = results
         job.settings = json.dumps(existing)
         if failed:
-            job.error = f"{len(failed)} file(s) failed: " + "; ".join(
-                f"{os.path.basename(r['path'])}: {r['error']}" for r in failed[:5]
+            job.error = failure_message(
+                [(os.path.basename(r["path"]), r["error"] or "Unknown error") for r in failed]
             )
         db.commit()
         write_notes()

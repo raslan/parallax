@@ -980,7 +980,7 @@ def test_a_file_that_raises_fails_alone_and_the_job_still_finishes(engine, tmp_p
     job = db.get(Job, job_id)
     assert job.status == JobStatus.COMPLETED
     assert job.processed_files == 2
-    assert "1 of 3" in (job.error or "")
+    assert "1 file(s) failed: v0.mp4: boom" in (job.error or "")
     db.close()
 
 

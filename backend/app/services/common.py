@@ -182,6 +182,43 @@ def log(db, job_id: int, message: str, level: str = "info") -> None:
     db.commit()
 
 
+def failure_message(failures: list[tuple[str, str]]) -> str:
+    """`N file(s) failed: name: reason; ...` for a job's `error`, naming the first five."""
+    shown = "; ".join(f"{name}: {reason}" for name, reason in failures[:5])
+    more = f"; and {len(failures) - 5} more" if len(failures) > 5 else ""
+    return f"{len(failures)} file(s) failed: {shown}{more}"
+
+
+class FileOutcomes:
+    """What each file of a bulk job came to: how many finished, a `{path, ok, error}` per file for
+    the job's `settings`, and the failures for its `error`. A cancelled file counts as neither."""
+
+    def __init__(self) -> None:
+        self.completed = 0
+        self.results: list[dict] = []
+        self.failures: list[tuple[str, str]] = []
+
+    def record(self, path: str, ok: bool, err: str | None, notes) -> None:
+        """Count one file and put its "Done" or "Failed" line on the `notes` queue."""
+        name = os.path.basename(path)
+        if ok:
+            self.completed += 1
+            notes.put(("info", f"Done: {name}"))
+        elif err != "Cancelled":
+            self.failures.append((name, err or "Unknown error"))
+            notes.put(("error", f"Failed: {name} — {err}"))
+        else:
+            return
+        self.results.append({"path": path, "ok": ok, "error": None if ok else err})
+
+    @property
+    def failed(self) -> int:
+        return len(self.failures)
+
+    def message(self) -> str:
+        return failure_message(self.failures)
+
+
 def fail_job(db, job, exc: Exception) -> None:
     """Mark `job` FAILED from an `except` handler.
 
