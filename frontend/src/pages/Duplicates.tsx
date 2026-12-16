@@ -36,19 +36,13 @@ import type { VideoFile } from "@/types/file";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { DuplicateCriteriaPanel } from "@/components/duplicates/DuplicateCriteriaPanel";
-import {
-  formatSize,
-  formatDuration,
-  formatBitrate,
-  describeSelection,
-  sumSizeOf,
-} from "@/lib/format";
+import { formatSize, formatDuration, formatBitrate } from "@/lib/format";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
 import { WorkingState } from "@/components/WorkingState";
 import { useClusterDuplicates } from "@/hooks/useClusterDuplicates";
-import { useConfirm } from "@/hooks/useConfirm";
+import { movePerLibrary, useMoveToOriginals } from "@/hooks/useMoveToOriginals";
 import { PageTitle } from "@/components/PageTitle";
 import { TapHint } from "@/components/TapHint";
 
@@ -216,7 +210,6 @@ const DUPLICATE_HEAVY: HeavyField[] = ["phash", "phash_frames", "byte_hash", "sh
 
 export function Duplicates() {
   const queryClient = useQueryClient();
-  const confirm = useConfirm();
   const [scroller, pageRef] = useScrollParent();
   const builder = useQueryBuilder(videoFields);
   const { evaluate } = builder;
@@ -227,7 +220,6 @@ export function Duplicates() {
     files: scoped,
     heavyQ,
   } = useShellVideoFiles("duplicates", DUPLICATE_HEAVY);
-  const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState("");
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
   const [criteria, setCriteria] = useState<DuplicateCriteria>(loadCriteria);
@@ -300,6 +292,12 @@ export function Duplicates() {
       ),
     [scoped, evaluate, search],
   );
+  const { deleting, deleteFiles } = useMoveToOriginals(files, {
+    kind: "video",
+    noun: "file",
+    move: (picked, drop) => movePerLibrary(files, picked, api.deleteDuplicates, drop),
+    refresh: [qk.libraries()],
+  });
   const filesLoading = !scoped || heavyQ.isLoading;
 
   useLiveFiles("video", selectedId, () => {
@@ -353,28 +351,7 @@ export function Duplicates() {
   };
 
   const handleDelete = async () => {
-    if (!selectedId || deleteIds.size === 0) return;
-    if (
-      !(await confirm({
-        title: "Move to originals?",
-        description: `Move ${describeSelection(deleteIds.size, "file", sumSizeOf(files, deleteIds))} to _originals/ and remove from library?`,
-        confirmText: "Move",
-        destructive: true,
-      }))
-    )
-      return;
-    setDeleting(true);
-    try {
-      await api.deleteDuplicates(selectedId, [...deleteIds]);
-      queryClient.setQueriesData<{ id: number }[]>({ queryKey: ["catalogue"] }, (rows) =>
-        rows?.filter((r) => !deleteIds.has(r.id)),
-      );
-      clearDelete();
-    } finally {
-      setDeleting(false);
-      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
-      void queryClient.invalidateQueries({ queryKey: qk.libraries() });
-    }
+    if (await deleteFiles(deleteIds)) clearDelete();
   };
 
   // Three causes for "results may be incomplete": files changed on disk (useLiveFiles above), the

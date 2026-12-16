@@ -279,6 +279,8 @@ export function Jobs() {
     try {
       await api.clearJobHistory();
       await loadAll();
+    } catch (e) {
+      toast.error(getErrorMessage(e, "Could not clear the history"));
     } finally {
       setClearing(false);
     }
