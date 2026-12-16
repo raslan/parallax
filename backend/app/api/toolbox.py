@@ -56,7 +56,7 @@ async def start_toolbox(req: ToolboxStartRequest):
             raise HTTPException(422, "All files must belong to one library")
         if req.trim_start > 0 or req.trim_end > 0:
             for f in files:
-                if req.trim_start + req.trim_end >= (f.duration or 0):
+                if f.duration is not None and req.trim_start + req.trim_end >= f.duration:
                     raise HTTPException(422, f"Trim leaves nothing of {f.filename}")
 
         video_paths = [f.path for f in files]

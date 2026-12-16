@@ -8,6 +8,14 @@ from app.services import maintenance, originals
 
 @pytest.fixture
 def lib(lib_env, tmp_path, monkeypatch):
+    from app.models.download import Download
+    from app.models.gallery_download import GalleryDownload
+
+    db = lib_env.Session()  # the shared test database may hold another test's running download
+    db.query(Download).delete()
+    db.query(GalleryDownload).delete()
+    db.commit()
+    db.close()
     root = tmp_path / "media"
     root.mkdir()
     resp = lib_env.client.post(
@@ -115,3 +123,25 @@ def test_a_backup_matches_only_a_library_of_its_own_type(lib, tmp_path):
     items = env.client.get("/api/maintenance/orphan-backups").json()["items"]
 
     assert [i["id"] for i in items] == [audio]
+
+
+def test_nothing_is_listed_or_deleted_while_a_download_runs(lib):
+    from app.models.download import Download
+
+    env, root, _ = lib
+    part = _touch(root / "Clip.mp4.part")
+    db = env.Session()
+    row = Download(url="u", output_dir=str(root), status="running")
+    db.add(row)
+    db.commit()
+    try:
+        assert env.client.get("/api/maintenance/download-leftovers").status_code == 409
+        resp = env.client.post(
+            "/api/maintenance/download-leftovers/delete", json={"paths": [str(part)]}
+        )
+        assert resp.status_code == 409
+        assert part.exists()
+    finally:
+        db.delete(row)
+        db.commit()
+        db.close()

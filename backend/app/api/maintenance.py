@@ -3,7 +3,7 @@ the user confirms."""
 
 import os
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -42,9 +42,18 @@ class LeftoverResult(BaseModel):
     failed: list[PathFailure]
 
 
+def _refuse_while_downloading(db: Session) -> None:
+    if maintenance.downloads_active(db):
+        raise HTTPException(
+            409, "A download is running. Wait for it to finish, then look for leftovers again."
+        )
+
+
 @router.get("/download-leftovers", response_model=LeftoverList)
 def list_download_leftovers(db: Session = Depends(get_db)):
-    """Find the files interrupted downloads left in library folders. Nothing is deleted."""
+    """Find the files interrupted downloads left in library folders. Nothing is deleted. Answers
+    409 while a download is running, because its unfinished files are not leftovers."""
+    _refuse_while_downloading(db)
     found = maintenance.find_leftovers(maintenance.library_roots(db))
     items = [
         LeftoverFile(
@@ -62,7 +71,8 @@ def list_download_leftovers(db: Session = Depends(get_db)):
 @router.post("/download-leftovers/delete", response_model=LeftoverResult)
 def delete_download_leftovers(body: PathsRequest, db: Session = Depends(get_db)):
     """Delete the chosen leftover files. A path that is not a leftover inside a library folder now
-    is refused and listed in `failed`."""
+    is refused and listed in `failed`. Answers 409 while a download is running."""
+    _refuse_while_downloading(db)
     deleted, failed = maintenance.delete_leftovers(maintenance.library_roots(db), body.paths)
     return LeftoverResult(deleted=deleted, failed=[PathFailure(**f) for f in failed])
 

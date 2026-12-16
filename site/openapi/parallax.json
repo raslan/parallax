@@ -1930,7 +1930,7 @@
       "get": {
         "tags": ["maintenance"],
         "summary": "List Download Leftovers",
-        "description": "Find the files interrupted downloads left in library folders. Nothing is deleted.",
+        "description": "Find the files interrupted downloads left in library folders. Nothing is deleted. Answers\n409 while a download is running, because its unfinished files are not leftovers.",
         "operationId": "list_download_leftovers_api_maintenance_download_leftovers_get",
         "responses": {
           "200": {
@@ -1950,7 +1950,7 @@
       "post": {
         "tags": ["maintenance"],
         "summary": "Delete Download Leftovers",
-        "description": "Delete the chosen leftover files. A path that is not a leftover inside a library folder now\nis refused and listed in `failed`.",
+        "description": "Delete the chosen leftover files. A path that is not a leftover inside a library folder now\nis refused and listed in `failed`. Answers 409 while a download is running.",
         "operationId": "delete_download_leftovers_api_maintenance_download_leftovers_delete_post",
         "requestBody": {
           "content": {

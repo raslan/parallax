@@ -14,6 +14,8 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from app.models.audio_library import AudioLibrary
+from app.models.download import Download
+from app.models.gallery_download import GalleryDownload
 from app.models.image_library import ImageLibrary
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
@@ -38,6 +40,16 @@ class Leftover:
     path: str
     size: int
     kind: LeftoverKind
+
+
+def downloads_active(db: Session) -> bool:
+    """Whether a download or gallery download is waiting or running: its unfinished files are
+    not leftovers yet."""
+    live = ("pending", "running")
+    return any(
+        db.query(model.id).filter(model.status.in_(live)).first() is not None
+        for model in (Download, GalleryDownload)
+    )
 
 
 def library_roots(db: Session) -> list[str]:

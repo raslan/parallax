@@ -42,7 +42,7 @@ async def start_audio_toolbox(req: AudioToolboxStartRequest, db: Session = Depen
     if len(library_ids) != 1:
         raise HTTPException(422, "All files must belong to one library")
     for f in files:
-        if trimming and req.trim_start + req.trim_end >= (f.duration or 0):
+        if trimming and f.duration is not None and req.trim_start + req.trim_end >= f.duration:
             raise HTTPException(422, f"Trim leaves nothing of {f.filename}")
 
     settings = {

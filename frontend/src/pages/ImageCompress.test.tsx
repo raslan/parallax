@@ -615,6 +615,31 @@ describe("ImageCompress", () => {
       expect(heading()).toBeNull();
     });
 
+    it("never sends an unconfirmed motion delete after the lookup failed", async () => {
+      vi.mocked(imageCompressApi.start).mockRejectedValueOnce(new Error("no job"));
+      const { qc } = renderPage();
+      fireEvent.click(await screen.findByText("a.jpg"));
+      await screen.findByRole("region", { name: "Selection actions" });
+      fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
+      await clickCompress();
+      const { dialog } = await liveDialog();
+      fireEvent.click(within(dialog).getByRole("button", { name: /Remove the motion/ }));
+      fireEvent.click(within(dialog).getByRole("button", { name: /Delete and compress/ }));
+      await waitFor(() => expect(imageCompressApi.start).toHaveBeenCalledTimes(1));
+      vi.mocked(imageCompressApi.start).mockClear();
+      vi.mocked(imageApi.liveClips).mockRejectedValue(new Error("boom"));
+      fireEvent.click(await screen.findByText("b.png"));
+      await waitFor(() =>
+        expect(qc.getQueryState(qk.imageLiveClips([1, 2]))?.status).toBe("error"),
+      );
+      await clickCompress();
+      await waitFor(() =>
+        expect(imageCompressApi.start).toHaveBeenCalledWith(
+          expect.objectContaining({ live_photos: "skip", keep_original: false }),
+        ),
+      );
+    });
+
     it("keeps the Skip fallback after Strip goes off again, and says it switched", async () => {
       renderPage();
       fireEvent.click(await screen.findByText("a.jpg"));
