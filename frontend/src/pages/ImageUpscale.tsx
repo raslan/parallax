@@ -267,7 +267,7 @@ export function ImageUpscale() {
               ]}
             />
           </div>
-          <span className="text-2xs leading-tight text-muted-foreground/60">
+          <span className="text-2xs leading-tight text-muted-foreground">
             {originals === "keep" &&
               "The upscaled copy is saved next to each original, which is not changed"}
             {originals === "replace" &&

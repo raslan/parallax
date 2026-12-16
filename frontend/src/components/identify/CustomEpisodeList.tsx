@@ -313,7 +313,7 @@ function SeasonHeader({
         onCommit={(n) => onSeasonNumberChange(group.folderName, n)}
       />
       {group.folderName && (
-        <span className="min-w-0 truncate text-xs normal-case tracking-normal text-muted-foreground/70">
+        <span className="min-w-0 truncate text-xs normal-case tracking-normal text-muted-foreground">
           {group.folderName}
         </span>
       )}

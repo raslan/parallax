@@ -88,7 +88,7 @@ export const AudioRow = memo(function AudioRow({
           favorite={entry.favorite}
           label={entry.name}
           onToggle={onToggleFavorite}
-          className={entry.favorite ? undefined : "text-muted-foreground/60"}
+          className={entry.favorite ? undefined : "text-muted-foreground"}
         />
       </span>
       {highlighted && (

@@ -21,7 +21,7 @@ export function AudioFolderRow({
       <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1 truncate text-sm">{folder.alias ?? folder.name}</span>
       <span className="shrink-0 text-xs text-muted-foreground">{detail ?? parts.join(", ")}</span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" aria-hidden />
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
     </button>
   );
 }

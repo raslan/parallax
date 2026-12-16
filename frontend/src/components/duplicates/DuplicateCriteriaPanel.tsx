@@ -281,7 +281,7 @@ export function DuplicateCriteriaPanel({
                   className="max-h-(--radix-popover-content-available-height) w-[20rem] overflow-y-auto p-3"
                 >
                   <p className="text-sm font-semibold">{def.label}</p>
-                  <p className="mb-3 mt-0.5 text-2xs text-muted-foreground/70">{def.hint}</p>
+                  <p className="mb-3 mt-0.5 text-2xs text-muted-foreground">{def.hint}</p>
                   {def.editor(criteria, onChange, images)}
                 </PopoverContent>
               </Popover>

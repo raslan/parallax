@@ -137,7 +137,7 @@ export function UpscalePanel({
               <div className="space-y-2 px-4 py-4">
                 <div>
                   <p className="text-xs font-medium text-foreground">Quality</p>
-                  <p className="mt-0.5 text-2xs text-muted-foreground/60">{current?.hint ?? ""}</p>
+                  <p className="mt-0.5 text-2xs text-muted-foreground">{current?.hint ?? ""}</p>
                 </div>
                 <RadioToggle
                   value={tier}
@@ -154,7 +154,7 @@ export function UpscalePanel({
               <div className="space-y-2 px-4 py-4">
                 <div>
                   <p className="text-xs font-medium text-foreground">Resize method</p>
-                  <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                  <p className="mt-0.5 text-2xs text-muted-foreground">
                     {prescaling
                       ? `Resizes the image to this percentage first, then the model rebuilds detail at ${native}×. Good for large but blurry images; a smaller percentage is faster but invents more.`
                       : "Makes the copy this much bigger than the original."}
@@ -223,7 +223,7 @@ export function UpscalePanel({
                       {out.w} × {out.h}
                     </span>
                     {prescaling && sampleDims && (
-                      <span className="text-muted-foreground/70">
+                      <span className="text-muted-foreground">
                         {` (${formatScale(overallScale(native, prescale))} the original)`}
                       </span>
                     )}
@@ -243,11 +243,11 @@ export function UpscalePanel({
                     Use CPU only
                   </label>
                 </div>
-                <p className="text-2xs text-muted-foreground/60">{gpuNote}</p>
+                <p className="text-2xs text-muted-foreground">{gpuNote}</p>
               </div>
             </div>
 
-            <p className="text-2xs text-muted-foreground/60">
+            <p className="text-2xs text-muted-foreground">
               <Link
                 to="/settings?tab=credits"
                 className="underline underline-offset-2 hover:text-foreground"

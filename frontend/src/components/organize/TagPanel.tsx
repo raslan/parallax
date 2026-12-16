@@ -50,7 +50,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-const DASH = <span className="text-sm text-muted-foreground/60">—</span>;
+const DASH = <span className="text-sm text-muted-foreground">—</span>;
 
 /** The tag names a field list may add or already stage, without repeats (case-insensitive). */
 function unique(names: string[]): string[] {

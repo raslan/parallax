@@ -40,9 +40,7 @@ const BROWSERS = [
 ];
 
 const Caption = ({ children }: { children: ReactNode }) => (
-  <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
-    {children}
-  </p>
+  <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">{children}</p>
 );
 
 /** "This list | All lists" — the one control both per-list overrides use. */
@@ -151,7 +149,7 @@ export function GalleryOptionsPanel({
         </div>
 
         {listDirScope && dirData?.override && (
-          <p className="text-3xs text-muted-foreground/70">
+          <p className="text-3xs text-muted-foreground">
             Overrides the global setting for this list ·{" "}
             <button
               type="button"
@@ -234,7 +232,7 @@ export function GalleryOptionsPanel({
           })}
         </div>
         {listTypeScope && listTypes.data?.override && (
-          <p className="text-3xs text-muted-foreground/70">
+          <p className="text-3xs text-muted-foreground">
             Overrides the global setting for this list ·{" "}
             <button
               type="button"
@@ -372,7 +370,7 @@ export function GalleryOptionsPanel({
               className="h-8 px-2 text-xs font-mono"
             />
             <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-3xs text-muted-foreground/60">
+              <span className="min-w-0 flex-1 truncate text-3xs text-muted-foreground">
                 {!archive
                   ? "…"
                   : !archive.exists

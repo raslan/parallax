@@ -234,12 +234,12 @@ export function CompressEstimatePanel({
                     <p className="text-xs font-medium text-foreground">
                       Target codec
                       {selectedCodec && (
-                        <span className="ml-2 font-mono text-3xs text-muted-foreground/40">
+                        <span className="ml-2 font-mono text-3xs text-muted-foreground">
                           via {selectedCodec.encoder}
                         </span>
                       )}
                     </p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground/60">Output video format</p>
+                    <p className="mt-0.5 text-2xs text-muted-foreground">Output video format</p>
                   </div>
                   <RadioToggle
                     value={codec}
@@ -253,7 +253,7 @@ export function CompressEstimatePanel({
                   <div className="space-y-2 px-4 py-4">
                     <div>
                       <p className="text-xs font-medium text-foreground">Encoding speed</p>
-                      <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                      <p className="mt-0.5 text-2xs text-muted-foreground">
                         Slower = smaller file, more time.
                       </p>
                     </div>
@@ -272,7 +272,7 @@ export function CompressEstimatePanel({
                 <div className="space-y-2 px-4 py-4">
                   <div>
                     <p className="text-xs font-medium text-foreground">Quality (CRF)</p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                    <p className="mt-0.5 text-2xs text-muted-foreground">
                       Lower = better quality, larger file. Each +6 roughly halves the bitrate.
                     </p>
                   </div>
@@ -300,7 +300,7 @@ export function CompressEstimatePanel({
                 <div className="space-y-2 px-4 py-4">
                   <div>
                     <p className="text-xs font-medium text-foreground">Max resolution</p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                    <p className="mt-0.5 text-2xs text-muted-foreground">
                       Downscale sources above this size (short side) — an approximation, not an
                       exact pixel match. Quality stays governed by CRF above.
                     </p>
@@ -316,7 +316,7 @@ export function CompressEstimatePanel({
                 <div className="space-y-3 px-4 py-4">
                   <div>
                     <p className="text-xs font-medium text-foreground">Audio</p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                    <p className="mt-0.5 text-2xs text-muted-foreground">
                       Decided per track, so a file with two languages keeps both. Everything else in
                       the file is kept as is.
                     </p>
@@ -329,7 +329,7 @@ export function CompressEstimatePanel({
                   {audio.mode !== "copy" && audioOptions && (
                     <>
                       <div className="space-y-2">
-                        <p className="text-2xs text-muted-foreground/60">
+                        <p className="text-2xs text-muted-foreground">
                           Converted tracks become AAC at this quality: per stereo track, double for
                           surround, and never above a track's own bitrate.
                         </p>
@@ -344,7 +344,7 @@ export function CompressEstimatePanel({
                         />
                       </div>
                       <div className="space-y-2">
-                        <p className="text-2xs text-muted-foreground/60">Surround tracks</p>
+                        <p className="text-2xs text-muted-foreground">Surround tracks</p>
                         <RadioToggle
                           value={audio.stereo ? "stereo" : "keep"}
                           onChange={(v) => onAudioChange({ ...audio, stereo: v === "stereo" })}

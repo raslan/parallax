@@ -141,7 +141,7 @@ function TagCell({
   const cls = cn(
     TAG_CELL,
     "animate-fade-in truncate text-xs",
-    value ? "text-muted-foreground" : "text-muted-foreground/60",
+    value ? "text-muted-foreground" : "text-muted-foreground",
     // A dash says nothing without its column's header.
     !value && "stacked:hidden",
   );
@@ -409,7 +409,7 @@ export function FileBrowser({
               className={cn(
                 cls,
                 "truncate text-right font-mono text-xs tabular-nums",
-                c.key === "size" ? "text-muted-foreground/70" : "text-muted-foreground/60",
+                c.key === "size" ? "text-muted-foreground" : "text-muted-foreground",
                 c.detail && "animate-fade-in",
                 // A dash says nothing without its column's header.
                 value === EMPTY_VALUE && "stacked:hidden",
@@ -455,7 +455,7 @@ export function FileBrowser({
             className={cn(
               TAG_HEAD,
               // Stacked, the header is a row of sort buttons, and this one cannot sort.
-              "items-center text-3xs uppercase tracking-wider text-muted-foreground/40 stacked:hidden",
+              "items-center text-3xs uppercase tracking-wider text-muted-foreground stacked:hidden",
             )}
           >
             {TAG_LABELS[id]}

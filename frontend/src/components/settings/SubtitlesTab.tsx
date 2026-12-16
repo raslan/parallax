@@ -51,7 +51,7 @@ export function SubtitlesTab() {
                 <p className="text-xs font-medium text-muted-foreground">
                   Languages the Subtitles page starts with
                 </p>
-                <p className="text-xs text-muted-foreground/70">
+                <p className="text-xs text-muted-foreground">
                   It only sets the chips you begin with.
                 </p>
                 <Controller
@@ -95,7 +95,7 @@ export function SubtitlesTab() {
             <CardContent className="pt-6 space-y-4">
               <div className="space-y-2">
                 <p className="text-xs font-medium text-muted-foreground">Subtitle sync engine</p>
-                <p className="text-xs text-muted-foreground/70">
+                <p className="text-xs text-muted-foreground">
                   Re-times subtitles against the video's audio (offset/framerate drift). Works
                   regardless of subtitle language. alass also handles inserted/removed sections
                   (e.g. ad breaks); ffsubsync doesn't.
@@ -126,7 +126,7 @@ export function SubtitlesTab() {
                   <p className="text-sm text-foreground">
                     Leave out sound notes and speaker names when translating
                   </p>
-                  <p className="text-xs text-muted-foreground/70">
+                  <p className="text-xs text-muted-foreground">
                     Subtitles for the hard of hearing include lines like [DISTANT EXPLOSION] and
                     names like FURY:. They are translated and kept unless you tick this.
                   </p>

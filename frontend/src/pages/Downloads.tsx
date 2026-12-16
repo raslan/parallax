@@ -331,7 +331,7 @@ export function Downloads() {
           <div className="space-y-4">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
-                <Link className="h-3.5 w-3.5 text-muted-foreground/50" />
+                <Link className="h-3.5 w-3.5 text-muted-foreground" />
                 <label className="text-xs font-medium text-muted-foreground">
                   URLs
                   {urlCount > 1 && (
@@ -371,7 +371,7 @@ export function Downloads() {
                 )}
                 {submitting ? "Adding…" : urlCount > 1 ? `Add ${urlCount} URLs` : "Add to queue"}
               </Button>
-              <span className="text-3xs text-muted-foreground/40">Ctrl+Enter to submit</span>
+              <span className="text-3xs text-muted-foreground">Ctrl+Enter to submit</span>
               {submitError && <span className="text-xs text-red-400 ml-auto">{submitError}</span>}
             </div>
 
@@ -403,14 +403,14 @@ export function Downloads() {
                 {/* Wraps between actions, never inside a label. */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 *:whitespace-nowrap pointer-coarse:gap-x-5 pointer-coarse:*:min-h-11">
                   {ytdlp.version && (
-                    <span className="text-3xs text-muted-foreground/40 font-mono pointer-coarse:content-center">
+                    <span className="text-3xs text-muted-foreground font-mono pointer-coarse:content-center">
                       yt-dlp {ytdlp.version}
                     </span>
                   )}
                   <button
                     onClick={ytdlp.update}
                     disabled={ytdlp.updating}
-                    className="text-xs text-muted-foreground/50 hover:text-primary transition-colors flex items-center gap-1"
+                    className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
                     title="Update yt-dlp to latest"
                   >
                     {ytdlp.updating ? (
@@ -423,7 +423,7 @@ export function Downloads() {
                   {hasFailed && (
                     <button
                       onClick={handleRetryAllFailed}
-                      className="text-xs text-muted-foreground/50 hover:text-primary transition-colors flex items-center gap-1"
+                      className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Retry all failed
@@ -432,7 +432,7 @@ export function Downloads() {
                   {activeCount > 0 && (
                     <button
                       onClick={handleStopAll}
-                      className="text-xs text-muted-foreground/50 hover:text-red-400 transition-colors flex items-center gap-1"
+                      className="text-xs text-muted-foreground hover:text-red-400 transition-colors flex items-center gap-1"
                     >
                       <StopCircle className="h-3 w-3" />
                       Stop all
@@ -441,7 +441,7 @@ export function Downloads() {
                   {hasCompleted && (
                     <button
                       onClick={handleClearCompleted}
-                      className="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors flex items-center gap-1"
+                      className="text-xs text-muted-foreground hover:text-muted-foreground transition-colors flex items-center gap-1"
                     >
                       <Trash2 className="h-3 w-3" />
                       Clear completed
@@ -450,7 +450,7 @@ export function Downloads() {
                   {hasFinished && (
                     <button
                       onClick={handleClearAll}
-                      className="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors flex items-center gap-1"
+                      className="text-xs text-muted-foreground hover:text-muted-foreground transition-colors flex items-center gap-1"
                     >
                       <Trash2 className="h-3 w-3" />
                       Clear all
@@ -467,14 +467,14 @@ export function Downloads() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-muted-foreground">No downloads yet</p>
-                      <p className="text-xs text-muted-foreground/50 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Paste a URL above to get started
                       </p>
                     </div>
                   </div>
                 ) : filteredDownloads.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
-                    <p className="text-sm text-muted-foreground/50">No {statusFilter} downloads</p>
+                    <p className="text-sm text-muted-foreground">No {statusFilter} downloads</p>
                   </div>
                 ) : (
                   <div>
@@ -534,7 +534,7 @@ export function Downloads() {
         <Card className="overflow-hidden border-border/50 sticky top-6">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
             <div className="flex items-center gap-2 text-sm font-medium">
-              <Settings2 className="h-3.5 w-3.5 text-muted-foreground/60" />
+              <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />
               Options
             </div>
             <button
@@ -543,7 +543,7 @@ export function Downloads() {
                 "relative flex items-center gap-1.5 px-2.5 py-1 rounded text-xs border transition-colors pointer-coarse:min-h-11",
                 activeCookies
                   ? "border-amber-500/50 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
-                  : "border-border/50 text-muted-foreground/60 hover:text-foreground hover:border-border",
+                  : "border-border/50 text-muted-foreground hover:text-foreground hover:border-border",
               )}
             >
               <ShieldCheck className="h-3 w-3" />

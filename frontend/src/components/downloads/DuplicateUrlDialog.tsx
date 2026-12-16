@@ -33,7 +33,7 @@ export function DuplicateUrlDialog({
           {urls.map((u) => (
             <li
               key={u}
-              className="text-xs font-mono text-muted-foreground/70 px-1 wrap-anywhere md:truncate"
+              className="text-xs font-mono text-muted-foreground px-1 wrap-anywhere md:truncate"
             >
               {u}
             </li>

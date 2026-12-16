@@ -57,7 +57,7 @@ export function MergeOrderRow({
           scannedAt={file.scanned_at}
           alt={file.filename}
           imgClassName="h-9 w-16 object-cover rounded"
-          iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
+          iconClassName="h-3.5 w-3.5 text-muted-foreground"
           fallbackClassName="h-9 w-16 bg-muted rounded"
         />
       </div>

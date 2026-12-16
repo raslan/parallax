@@ -63,7 +63,7 @@ export function SubtitleBadges({
       {missing.map((lang) => (
         <span
           key={lang}
-          className={cn(badge, "shrink-0 bg-muted/50 text-muted-foreground/50")}
+          className={cn(badge, "shrink-0 bg-muted/50 text-muted-foreground")}
           title={`No ${languageName(lang)} subtitle`}
         >
           {lang}

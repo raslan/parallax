@@ -133,7 +133,7 @@ export function ImageFileBrowser({
             scannedAt={f.scanned_at}
             alt={f.filename}
             imgClassName="h-8 w-14 rounded object-cover"
-            iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
+            iconClassName="h-3.5 w-3.5 text-muted-foreground"
           />
         </div>
       )}

@@ -70,9 +70,7 @@ export function OptionsPanel({
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
-        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
-          Mode
-        </p>
+        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">Mode</p>
         <ChoiceGroup
           label="Mode"
           value={opts.audioOnly}
@@ -105,7 +103,7 @@ export function OptionsPanel({
       {/* Quality — only for video */}
       {!opts.audioOnly && (
         <div className="space-y-1.5">
-          <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
+          <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
             Quality
           </p>
           <ChoiceGroup
@@ -119,7 +117,7 @@ export function OptionsPanel({
       )}
 
       <div className="space-y-1.5">
-        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
+        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
           {opts.audioOnly ? "Format" : "Codec"}
         </p>
         <ChoiceGroup
@@ -135,7 +133,7 @@ export function OptionsPanel({
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
+        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
           Parallel fragments
         </p>
         <div className="flex items-center gap-2">
@@ -147,7 +145,7 @@ export function OptionsPanel({
             {...register("concurrentFragments", { valueAsNumber: true })}
             className="w-16 h-8 px-2 text-xs font-mono"
           />
-          <span className="text-3xs text-muted-foreground/50">
+          <span className="text-3xs text-muted-foreground">
             per-file download connections · 4 default, higher = faster on fragmented sources
             (YouTube)
           </span>
@@ -155,9 +153,7 @@ export function OptionsPanel({
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
-          Trim
-        </p>
+        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">Trim</p>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-0.5">
             <Label htmlFor="download-trim-start" className="text-3xs text-muted-foreground">
@@ -187,11 +183,11 @@ export function OptionsPanel({
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
+        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
           Output directory
         </p>
         <div className="flex items-center gap-2 rounded border border-border/50 bg-muted/20 px-3 py-2">
-          <Folder className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
+          <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
           <TapHint content={opts.outputDir}>
             <span
               className="text-xs font-mono text-muted-foreground truncate flex-1"
@@ -228,7 +224,7 @@ export function OptionsPanel({
             onCheckedChange={(c) => set("downloadSubs", c === true)}
           />
           <span className="text-xs text-foreground flex items-center gap-1.5">
-            <Subtitles className="h-3.5 w-3.5 text-muted-foreground/60" />
+            <Subtitles className="h-3.5 w-3.5 text-muted-foreground" />
             Download subtitles
           </span>
         </label>
@@ -250,7 +246,7 @@ export function OptionsPanel({
             onCheckedChange={(c) => set("groupByUploader", c === true)}
           />
           <span className="text-xs text-foreground flex items-center gap-1.5">
-            <FolderTree className="h-3.5 w-3.5 text-muted-foreground/60" />
+            <FolderTree className="h-3.5 w-3.5 text-muted-foreground" />
             Group by uploader
           </span>
         </label>
@@ -265,10 +261,10 @@ export function OptionsPanel({
           />
           <span className="space-y-0.5">
             <span className="text-xs text-foreground flex items-center gap-1.5">
-              <Tag className="h-3.5 w-3.5 text-muted-foreground/60" />
+              <Tag className="h-3.5 w-3.5 text-muted-foreground" />
               Embed metadata
             </span>
-            <span className="block text-3xs text-muted-foreground/60">
+            <span className="block text-3xs text-muted-foreground">
               Writes the title, uploader, date and description into the file. Untick if a download
               fails or you do not want the source details kept in the file.
             </span>
@@ -282,10 +278,10 @@ export function OptionsPanel({
           />
           <span className="space-y-0.5">
             <span className="text-xs text-foreground flex items-center gap-1.5">
-              <Bookmark className="h-3.5 w-3.5 text-muted-foreground/60" />
+              <Bookmark className="h-3.5 w-3.5 text-muted-foreground" />
               Embed chapters
             </span>
-            <span className="block text-3xs text-muted-foreground/60">
+            <span className="block text-3xs text-muted-foreground">
               Writes chapter markers into the file so players can jump between them.
             </span>
           </span>
@@ -301,10 +297,10 @@ export function OptionsPanel({
           />
           <span className="space-y-0.5">
             <span className="text-xs text-foreground flex items-center gap-1.5">
-              <Eraser className="h-3.5 w-3.5 text-muted-foreground/60" />
+              <Eraser className="h-3.5 w-3.5 text-muted-foreground" />
               Fix disguised segments
             </span>
-            <span className="block text-3xs text-muted-foreground/60">
+            <span className="block text-3xs text-muted-foreground">
               For a stream address (ending in .m3u8) whose pieces are dressed up as images, which
               leaves glitches in the audio.
             </span>
@@ -323,7 +319,7 @@ export function OptionsPanel({
                 }
               />
               <span className="text-xs text-foreground flex items-center gap-1.5">
-                <Globe className="h-3.5 w-3.5 text-muted-foreground/60" />
+                <Globe className="h-3.5 w-3.5 text-muted-foreground" />
                 Impersonate browser
               </span>
             </label>
@@ -345,7 +341,7 @@ export function OptionsPanel({
         )}
 
         <div className="space-y-1.5">
-          <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
+          <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
             Anti-throttle
           </p>
           <ChoiceGroup
@@ -397,14 +393,14 @@ export function OptionsPanel({
               </SelectContent>
             </Select>
           </div>
-          <p className="text-3xs text-muted-foreground/50">
+          <p className="text-3xs text-muted-foreground">
             For sites (mainly YouTube) that stream fine but throttle the download partway. Try
             Referer + cookies first.
           </p>
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/40">
+          <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
             Extra yt-dlp args
           </p>
           <Textarea

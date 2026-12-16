@@ -105,7 +105,7 @@ const TONE_CLASS = {
   grow: "text-red-400",
   shrink: "text-green-400",
   same: "text-muted-foreground",
-  none: "text-muted-foreground/50",
+  none: "text-muted-foreground",
 } as const;
 const BADGE_TONE = {
   grow: "text-red-400 bg-red-400/10",
@@ -410,7 +410,7 @@ export function Compress() {
       {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
       {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
       {sortHeader("Current", "size", "w-16 justify-end shrink-0")}
-      <span className="w-16 text-right shrink-0 text-3xs uppercase tracking-wider text-muted-foreground/40">
+      <span className="w-16 text-right shrink-0 text-3xs uppercase tracking-wider text-muted-foreground">
         Estimated
       </span>
       {sortHeader("Savings", "savings", "w-24 justify-end shrink-0")}

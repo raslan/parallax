@@ -123,13 +123,13 @@ export function AudioEstimatePanel({
                   <p className="text-xs font-medium text-foreground">
                     Target codec
                     {selectedCodec && (
-                      <span className="ml-2 font-mono text-3xs text-muted-foreground/40">
+                      <span className="ml-2 font-mono text-3xs text-muted-foreground">
                         via {selectedCodec.encoder} ·{" "}
                         {codec === "opus" && m4a ? ".m4a" : selectedCodec.ext}
                       </span>
                     )}
                   </p>
-                  <p className="mt-0.5 text-2xs text-muted-foreground/60">Output audio format</p>
+                  <p className="mt-0.5 text-2xs text-muted-foreground">Output audio format</p>
                 </div>
                 <RadioToggle value={codec} onChange={onCodecChange} options={codecs} />
               </div>
@@ -138,7 +138,7 @@ export function AudioEstimatePanel({
                 <div className="space-y-2 px-4 py-4">
                   <div>
                     <p className="text-xs font-medium text-foreground">File type</p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                    <p className="mt-0.5 text-2xs text-muted-foreground">
                       The same audio either way. Files already at the target are skipped: Toolbox
                       can repackage those without re-encoding.
                     </p>
@@ -157,7 +157,7 @@ export function AudioEstimatePanel({
               <div className="space-y-2 px-4 py-4">
                 <div>
                   <p className="text-xs font-medium text-foreground">Bitrate</p>
-                  <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                  <p className="mt-0.5 text-2xs text-muted-foreground">
                     Higher = better quality, larger file. Output is never up-converted past the
                     source.
                   </p>
@@ -204,7 +204,7 @@ export function AudioEstimatePanel({
                   >
                     {value}
                   </p>
-                  <p className="mt-0.5 text-2xs text-muted-foreground/60">{sub}</p>
+                  <p className="mt-0.5 text-2xs text-muted-foreground">{sub}</p>
                 </div>
               ))}
             </div>

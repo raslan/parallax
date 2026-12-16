@@ -130,7 +130,7 @@ export function VideoFileBrowser({
           scannedAt={f.scanned_at}
           alt={f.filename}
           imgClassName="h-8 w-14 object-cover rounded"
-          iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
+          iconClassName="h-3.5 w-3.5 text-muted-foreground"
           fallbackClassName="h-8 w-14 bg-muted rounded"
         />
       )}

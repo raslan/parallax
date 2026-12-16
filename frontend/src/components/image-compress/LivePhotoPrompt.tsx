@@ -68,12 +68,12 @@ export function LivePhotoPrompt({
         ]}
       />
       {(disabled || fellBack) && (
-        <span id={noteId} className="text-2xs text-muted-foreground/70">
+        <span id={noteId} className="text-2xs text-muted-foreground">
           {fellBack ? "Switched to Skip Live Photos. " : ""}
           {disabled ? keepClipDisabledReason : ""}
         </span>
       )}
-      <span className="text-2xs text-muted-foreground/70">{ACTIVE_HINT[value]}.</span>
+      <span className="text-2xs text-muted-foreground">{ACTIVE_HINT[value]}.</span>
     </div>
   );
 }

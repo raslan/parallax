@@ -76,14 +76,14 @@ export function GalleryQueue({
         {/* Wraps between actions, never inside a label. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 *:whitespace-nowrap pointer-coarse:gap-x-5 pointer-coarse:*:min-h-11">
           {gdl.version && (
-            <span className="text-3xs text-muted-foreground/40 font-mono pointer-coarse:content-center">
+            <span className="text-3xs text-muted-foreground font-mono pointer-coarse:content-center">
               gallery-dl {gdl.version}
             </span>
           )}
           <button
             onClick={gdl.update}
             disabled={gdl.updating}
-            className="text-xs text-muted-foreground/50 hover:text-primary transition-colors flex items-center gap-1"
+            className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
             title="Update gallery-dl to latest nightly"
           >
             {gdl.updating ? (
@@ -96,7 +96,7 @@ export function GalleryQueue({
           {hasFailed && (
             <button
               onClick={onRetryAllFailed}
-              className="text-xs text-muted-foreground/50 hover:text-primary transition-colors flex items-center gap-1"
+              className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
             >
               <RotateCcw className="h-3 w-3" />
               Retry all failed
@@ -105,7 +105,7 @@ export function GalleryQueue({
           {activeCount > 0 && (
             <button
               onClick={onStopAll}
-              className="text-xs text-muted-foreground/50 hover:text-red-400 transition-colors flex items-center gap-1"
+              className="text-xs text-muted-foreground hover:text-red-400 transition-colors flex items-center gap-1"
             >
               <StopCircle className="h-3 w-3" />
               Stop all
@@ -114,7 +114,7 @@ export function GalleryQueue({
           {hasCompleted && (
             <button
               onClick={onClearCompleted}
-              className="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors flex items-center gap-1"
+              className="text-xs text-muted-foreground hover:text-muted-foreground transition-colors flex items-center gap-1"
             >
               <Trash2 className="h-3 w-3" />
               Clear completed
@@ -123,7 +123,7 @@ export function GalleryQueue({
           {hasFinished && (
             <button
               onClick={onClearAll}
-              className="text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors flex items-center gap-1"
+              className="text-xs text-muted-foreground hover:text-muted-foreground transition-colors flex items-center gap-1"
             >
               <Trash2 className="h-3 w-3" />
               Clear all
@@ -140,14 +140,14 @@ export function GalleryQueue({
             </div>
             <div>
               <p className="text-sm font-medium text-muted-foreground">No galleries yet</p>
-              <p className="text-xs text-muted-foreground/50 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Paste a gallery URL above to get started
               </p>
             </div>
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
-            <p className="text-sm text-muted-foreground/50">No {statusFilter} galleries</p>
+            <p className="text-sm text-muted-foreground">No {statusFilter} galleries</p>
           </div>
         ) : (
           <div ref={listRef}>

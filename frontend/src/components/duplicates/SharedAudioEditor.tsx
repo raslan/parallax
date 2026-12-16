@@ -42,7 +42,7 @@ export function SharedAudioEditor({
         max={SIMILARITY_MAX_PCT}
         onChange={(v) => onChange({ audio_similarity: clampSimilarityPct(v) / 100 })}
       />
-      <p className="-mt-2 text-2xs text-muted-foreground/70">
+      <p className="-mt-2 text-2xs text-muted-foreground">
         How closely a stretch of audio must match to count. Raise it for strict matches. Lower it a
         little for copies with worse sound; near the bottom of its range, unrelated tracks can start
         to match.
@@ -65,7 +65,7 @@ export function SharedAudioEditor({
           className="w-28"
         />
       </div>
-      <p className="-mt-2 text-2xs text-muted-foreground/70">
+      <p className="-mt-2 text-2xs text-muted-foreground">
         Matching audio only counts if it runs this long without a break. Raise it to ignore short
         snippets that merely sound similar. A clip shorter than this must match whole.
       </p>
@@ -74,10 +74,10 @@ export function SharedAudioEditor({
         value={Math.round(settings.audio_threshold * 100)}
         onChange={(v) => onChange({ audio_threshold: v / 100 })}
       />
-      <p className="-mt-2 text-2xs text-muted-foreground/70">
+      <p className="-mt-2 text-2xs text-muted-foreground">
         How much of the shorter file must be found in the other.
       </p>
-      <p className="border-t pt-2 text-2xs text-muted-foreground/70">
+      <p className="border-t pt-2 text-2xs text-muted-foreground">
         Changing Sounds alike or Shared for at least takes effect the next time you press {runLabel}
         .
       </p>

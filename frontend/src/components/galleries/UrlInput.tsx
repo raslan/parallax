@@ -52,7 +52,7 @@ export function UrlInput({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <LinkIcon className="h-3.5 w-3.5 text-muted-foreground/50" />
+        <LinkIcon className="h-3.5 w-3.5 text-muted-foreground" />
         <p className="text-xs font-medium text-muted-foreground">Gallery URLs</p>
       </div>
       <Tabs value={mode} onValueChange={(v) => onModeChange(v as "paste" | "file")}>
@@ -103,7 +103,7 @@ export function UrlInput({
                     {(lists ?? []).map((l) => (
                       <SelectItem key={l.name} value={l.name}>
                         {l.name}
-                        <span className="ml-2 font-mono text-3xs text-muted-foreground/50">
+                        <span className="ml-2 font-mono text-3xs text-muted-foreground">
                           {l.count}
                         </span>
                       </SelectItem>
@@ -128,7 +128,7 @@ export function UrlInput({
                   New list
                 </button>
                 {selected && (
-                  <span className="text-3xs text-muted-foreground/50">
+                  <span className="text-3xs text-muted-foreground">
                     {selected.count} URL{selected.count === 1 ? "" : "s"}
                   </span>
                 )}
@@ -141,7 +141,7 @@ export function UrlInput({
                   className="block w-full rounded-md border border-input bg-background/50 px-3 py-2 text-left font-mono text-xs text-muted-foreground transition-colors hover:border-border"
                 >
                   {previewLines.length === 0 ? (
-                    <span className="text-muted-foreground/40">Empty list — click to add URLs</span>
+                    <span className="text-muted-foreground">Empty list — click to add URLs</span>
                   ) : (
                     <>
                       {previewLines.slice(0, PREVIEW_LINES).map((l, i) => (
@@ -150,7 +150,7 @@ export function UrlInput({
                         </span>
                       ))}
                       {previewLines.length > PREVIEW_LINES && (
-                        <span className="block text-muted-foreground/40">
+                        <span className="block text-muted-foreground">
                           … {previewLines.length - PREVIEW_LINES} more
                         </span>
                       )}

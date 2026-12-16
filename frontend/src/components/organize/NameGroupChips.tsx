@@ -133,7 +133,7 @@ export function NameGroupChips({
             onChange={(e) => setTyped(e.target.value)}
             placeholder="Narrow groups…"
             aria-label="Narrow name groups"
-            className="h-7 w-44 rounded-md border bg-transparent pl-7 pr-2 text-xs outline-hidden transition-colors duration-100 placeholder:text-muted-foreground/70 focus-visible:border-primary/60"
+            className="h-7 w-44 rounded-md border bg-transparent pl-7 pr-2 text-xs outline-hidden transition-colors duration-100 placeholder:text-muted-foreground focus-visible:border-primary/60"
           />
         </div>
       </div>

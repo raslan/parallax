@@ -155,7 +155,7 @@ export function ColHeader<K extends string>({
       onClick={() => onSort(sortKey)}
       aria-label={`Sort by ${label}${active ? (dir === "asc" ? ", ascending" : ", descending") : ""}`}
       className={cn(
-        "touch-target flex items-center gap-1 text-3xs uppercase tracking-wider text-muted-foreground/40 hover:text-muted-foreground transition-colors",
+        "touch-target flex items-center gap-1 text-3xs uppercase tracking-wider text-muted-foreground hover:text-muted-foreground transition-colors",
         className,
       )}
     >
@@ -347,14 +347,14 @@ export function FileListRow({
               {columns ?? (
                 <>
                   {file.codec_name && (
-                    <span className="text-xs text-muted-foreground/60 font-mono shrink-0 w-14 text-right uppercase">
+                    <span className="text-xs text-muted-foreground font-mono shrink-0 w-14 text-right uppercase">
                       {file.codec_name}
                     </span>
                   )}
-                  <span className="text-xs text-muted-foreground/50 shrink-0 w-14 text-right">
+                  <span className="text-xs text-muted-foreground shrink-0 w-14 text-right">
                     {file.duration != null ? formatDuration(file.duration) : "—"}
                   </span>
-                  <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
+                  <span className="text-xs text-muted-foreground shrink-0 w-16 text-right font-mono">
                     {formatSize(file.size)}
                   </span>
                 </>

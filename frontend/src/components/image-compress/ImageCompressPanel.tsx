@@ -151,7 +151,7 @@ export function ImageCompressPanel({
                 <div className="space-y-2 px-4 py-4">
                   <div>
                     <p className="text-xs font-medium text-foreground">Format</p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                    <p className="mt-0.5 text-2xs text-muted-foreground">
                       HEIC, HEIF and AVIF are never written. With Same format they are saved as
                       JPEG.
                     </p>
@@ -176,7 +176,7 @@ export function ImageCompressPanel({
                   <div className="space-y-2 px-4 py-4">
                     <div>
                       <p className="text-xs font-medium text-foreground">Quality</p>
-                      <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                      <p className="mt-0.5 text-2xs text-muted-foreground">
                         Lower = smaller file, more visible loss.
                       </p>
                     </div>
@@ -202,7 +202,7 @@ export function ImageCompressPanel({
                 <div className="space-y-2 px-4 py-4">
                   <div>
                     <p className="text-xs font-medium text-foreground">Max resolution</p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground/60">
+                    <p className="mt-0.5 text-2xs text-muted-foreground">
                       Shrink images whose short side is above this. Smaller images are left alone.
                     </p>
                   </div>
@@ -225,7 +225,7 @@ export function ImageCompressPanel({
                       Strip metadata
                     </label>
                   </div>
-                  <p className="text-2xs text-muted-foreground/60">
+                  <p className="text-2xs text-muted-foreground">
                     Removes EXIF and GPS. The colour profile is kept.
                   </p>
                 </div>
@@ -257,11 +257,11 @@ export function ImageCompressPanel({
                         >
                           {value}
                         </p>
-                        <p className="mt-0.5 text-2xs text-muted-foreground/60">{sub}</p>
+                        <p className="mt-0.5 text-2xs text-muted-foreground">{sub}</p>
                       </div>
                     ))}
                   </div>
-                  <p className="flex items-center gap-2 text-2xs text-muted-foreground/70">
+                  <p className="flex items-center gap-2 text-2xs text-muted-foreground">
                     {estimating && (
                       <Loader2
                         className="h-3 w-3 shrink-0 animate-spin"
@@ -275,7 +275,7 @@ export function ImageCompressPanel({
                         `Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ${budgetExhausted ? ". Stopped at the time limit" : ""}`}
                   </p>
                   {!stale && sampleCount !== null && totals.notEstimated.length > 0 && (
-                    <p className="text-2xs text-muted-foreground/70">
+                    <p className="text-2xs text-muted-foreground">
                       Not estimated: {totals.notEstimated.map((g) => g.toUpperCase()).join(", ")}
                     </p>
                   )}

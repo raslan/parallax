@@ -112,7 +112,7 @@ export function UrlListEditorDialog({
               Delete list
             </Button>
           )}
-          <span className="mr-2 text-xs tabular-nums text-muted-foreground/60">
+          <span className="mr-2 text-xs tabular-nums text-muted-foreground">
             {countUrls(text)} URL{countUrls(text) === 1 ? "" : "s"}
           </span>
           <Button type="button" variant="outline" size="sm" onClick={onClose}>

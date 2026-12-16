@@ -27,9 +27,7 @@ const REFERER_MODES = [
 ] as const;
 
 const Caption = ({ children }: { children: ReactNode }) => (
-  <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
-    {children}
-  </p>
+  <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">{children}</p>
 );
 
 const inputCls = "h-8 px-2 text-xs font-mono";
@@ -118,7 +116,7 @@ export function YtdlOptionsSheet({
                 className="grid grid-cols-4"
                 options={VIDEO_QUALITIES.map((q) => ({ value: q.id, label: q.label }))}
               />
-              <p className="text-3xs text-muted-foreground/50">
+              <p className="text-3xs text-muted-foreground">
                 Caps the shorter side, so 1080p is 1920×1080 and a vertical video is 1080×1920.
               </p>
             </div>
@@ -149,7 +147,7 @@ export function YtdlOptionsSheet({
                 {...register("ytConcurrentFragments", { valueAsNumber: true })}
                 className={`${inputCls} w-16`}
               />
-              <span className="text-3xs text-muted-foreground/50">
+              <span className="text-3xs text-muted-foreground">
                 per-file download connections · 4 default, higher = faster on fragmented sources
                 (YouTube)
               </span>
@@ -163,7 +161,7 @@ export function YtdlOptionsSheet({
                 onCheckedChange={(c) => set("ytDownloadSubs", c === true)}
               />
               <span className="text-xs text-foreground flex items-center gap-1.5">
-                <Subtitles className="h-3.5 w-3.5 text-muted-foreground/60" />
+                <Subtitles className="h-3.5 w-3.5 text-muted-foreground" />
                 Download subtitles
               </span>
             </label>
@@ -191,7 +189,7 @@ export function YtdlOptionsSheet({
                   }
                 />
                 <span className="text-xs text-foreground flex items-center gap-1.5">
-                  <Globe className="h-3.5 w-3.5 text-muted-foreground/60" />
+                  <Globe className="h-3.5 w-3.5 text-muted-foreground" />
                   Impersonate browser
                 </span>
               </label>

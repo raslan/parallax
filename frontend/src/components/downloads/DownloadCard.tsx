@@ -53,7 +53,7 @@ export function DownloadCard({
             loading="lazy"
           />
         ) : (
-          <ImageOff className="h-5 w-5 text-muted-foreground/30" />
+          <ImageOff className="h-5 w-5 text-muted-foreground" />
         )}
         {canPlay && (
           <button
@@ -82,10 +82,10 @@ export function DownloadCard({
         </TapHint>
         <div className="flex items-center gap-2">
           {item.uploader && (
-            <span className="text-xs text-muted-foreground/60 truncate">{item.uploader}</span>
+            <span className="text-xs text-muted-foreground truncate">{item.uploader}</span>
           )}
           {item.duration != null && (
-            <span className="text-xs text-muted-foreground/40 shrink-0">
+            <span className="text-xs text-muted-foreground shrink-0">
               {formatDuration(item.duration)}
             </span>
           )}
@@ -99,7 +99,7 @@ export function DownloadCard({
               className="h-1"
             />
             <div className="flex items-center justify-between">
-              <span className="text-3xs text-muted-foreground/50 tabular-nums">
+              <span className="text-3xs text-muted-foreground tabular-nums">
                 {item.progress > 0
                   ? `${Math.round(item.progress)}%`
                   : item.status === "running"
@@ -107,7 +107,7 @@ export function DownloadCard({
                     : "Waiting…"}
               </span>
               {(item.speed || item.eta) && (
-                <span className="text-3xs text-muted-foreground/50 font-mono">
+                <span className="text-3xs text-muted-foreground font-mono">
                   {item.speed}
                   {item.speed && item.eta ? " · " : ""}
                   {item.eta ? `ETA ${item.eta}` : ""}
@@ -132,7 +132,7 @@ export function DownloadCard({
         {isCompleted && item.output_path && (
           <TapHint content={item.output_path}>
             <p
-              className="text-3xs text-muted-foreground/40 font-mono truncate"
+              className="text-3xs text-muted-foreground font-mono truncate"
               title={item.output_path}
             >
               {item.output_path}
@@ -147,7 +147,7 @@ export function DownloadCard({
 
         {confirmDelete ? (
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs text-muted-foreground/70">Delete file?</span>
+            <span className="text-xs text-muted-foreground">Delete file?</span>
             <button
               onClick={() => {
                 setConfirmDelete(false);

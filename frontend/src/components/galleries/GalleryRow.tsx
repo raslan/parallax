@@ -98,7 +98,7 @@ export function GalleryRow({
       <div>
         <button
           onClick={() => setLogExpanded((v) => !v)}
-          className="text-2xs text-muted-foreground/60 hover:text-muted-foreground inline-flex items-center gap-1 transition-colors pointer-coarse:min-h-11"
+          className="text-2xs text-muted-foreground hover:text-muted-foreground inline-flex items-center gap-1 transition-colors pointer-coarse:min-h-11"
         >
           <ChevronRight
             className={cn("h-3 w-3 transition-transform", logExpanded && "rotate-90")}
@@ -183,7 +183,7 @@ export function GalleryRow({
           )}
 
           {row.last_filename && (
-            <p className="text-3xs text-muted-foreground/40 font-mono truncate">
+            <p className="text-3xs text-muted-foreground font-mono truncate">
               last: {row.last_filename}
             </p>
           )}
@@ -221,7 +221,7 @@ export function GalleryRow({
             {recent.map((f, i) => (
               <p
                 key={`${f}-${i}`}
-                className="pl-5 text-2xs font-mono text-muted-foreground/40 truncate"
+                className="pl-5 text-2xs font-mono text-muted-foreground truncate"
               >
                 {f}
               </p>
@@ -238,9 +238,7 @@ export function GalleryRow({
               <Check className="h-4 w-4 shrink-0" />
               {row.files_done}
             </span>
-            <span className="text-3xs uppercase tracking-widest text-muted-foreground/60">
-              done
-            </span>
+            <span className="text-3xs uppercase tracking-widest text-muted-foreground">done</span>
           </div>
 
           {row.files_skipped > 0 && (
@@ -252,7 +250,7 @@ export function GalleryRow({
                 <SkipForward className="h-4 w-4 shrink-0" />
                 {row.files_skipped}
               </span>
-              <span className="text-3xs uppercase tracking-widest text-muted-foreground/60">
+              <span className="text-3xs uppercase tracking-widest text-muted-foreground">
                 skipped
               </span>
             </div>
@@ -267,7 +265,7 @@ export function GalleryRow({
                 <X className="h-4 w-4 shrink-0" />
                 {row.files_failed}
               </span>
-              <span className="text-3xs uppercase tracking-widest text-muted-foreground/60">
+              <span className="text-3xs uppercase tracking-widest text-muted-foreground">
                 failed
               </span>
             </div>

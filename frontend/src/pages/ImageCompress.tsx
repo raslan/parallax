@@ -89,7 +89,7 @@ function badgeFor(ratio: number | null): { text: string; tone: "good" | "grow" |
 const TONE_CLASS = {
   good: "text-green-400",
   grow: "text-red-400",
-  flat: "text-muted-foreground/60",
+  flat: "text-muted-foreground",
 };
 
 interface EstimateParams {
@@ -383,17 +383,17 @@ export function ImageCompress() {
     const badge = badgeFor(ratio);
     return (
       <>
-        <span className="text-xs text-muted-foreground/60 shrink-0 w-24 text-right font-mono">
+        <span className="text-xs text-muted-foreground shrink-0 w-24 text-right font-mono">
           {dimsLabel(f)}
         </span>
-        <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
+        <span className="text-xs text-muted-foreground shrink-0 w-16 text-right font-mono">
           {formatSize(f.size)}
         </span>
         <span
           className={cn(
             "text-xs shrink-0 w-16 text-right font-mono",
             ratio !== null && "stacked:before:content-['→_']",
-            ratio !== null && ratio > 1 ? "text-red-400" : "text-muted-foreground/70",
+            ratio !== null && ratio > 1 ? "text-red-400" : "text-muted-foreground",
           )}
         >
           {ratio !== null ? formatSize(Math.round(f.size * ratio)) : ""}
@@ -425,7 +425,7 @@ export function ImageCompress() {
       {sortHeader("Filename", "filename", "flex-1")}
       {sortHeader("Dimensions", "pixels", "w-24 justify-end shrink-0")}
       {sortHeader("Current", "size", "w-16 justify-end shrink-0")}
-      <span className="w-16 text-right shrink-0 text-3xs uppercase tracking-wider text-muted-foreground/40">
+      <span className="w-16 text-right shrink-0 text-3xs uppercase tracking-wider text-muted-foreground">
         Estimated
       </span>
       {sortHeader("Savings", "savings", "w-14 justify-end shrink-0")}

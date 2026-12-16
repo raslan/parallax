@@ -236,7 +236,7 @@ export function HardwareTab() {
                 <label className="flex items-start justify-between gap-3 cursor-pointer">
                   <div>
                     <p className="text-sm">Use GPU for translation and speech-to-text</p>
-                    <p className="text-xs text-muted-foreground/70">
+                    <p className="text-xs text-muted-foreground">
                       {pkg.gpus_in_use > 0
                         ? `On. Jobs use ${pkg.gpus_in_use} card${pkg.gpus_in_use === 1 ? "" : "s"}.`
                         : "Jobs run on the processor. A card that fails is skipped and the file runs on the processor."}
@@ -273,7 +273,7 @@ export function HardwareTab() {
                           </span>
                         </div>
                       )}
-                      <p className="text-xs text-muted-foreground/70">
+                      <p className="text-xs text-muted-foreground">
                         Each file runs on one card, never split across cards. With several files
                         queued, every card you allow works on a different one.
                       </p>

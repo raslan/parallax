@@ -57,9 +57,9 @@ export function PlaylistGroup({
             {failed > 0 && <span className="text-red-400 ml-1">({failed} failed)</span>}
           </span>
           {collapsed ? (
-            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground/50" />
+            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           ) : (
-            <ChevronUp className="h-3.5 w-3.5 text-muted-foreground/50" />
+            <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
           )}
         </div>
       </button>

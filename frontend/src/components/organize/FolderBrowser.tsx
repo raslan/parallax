@@ -92,9 +92,7 @@ export function FolderBrowser({
               const last = i === crumbs.length - 1;
               return (
                 <li key={c.path} className="flex min-w-0 animate-fade-in items-center gap-0.5">
-                  {i > 0 && (
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
-                  )}
+                  {i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
                   {last ? (
                     <span
                       aria-current="page"

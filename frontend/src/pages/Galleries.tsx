@@ -367,7 +367,7 @@ export function Galleries() {
                 )}
                 {submitting ? "Adding…" : "Fetch"}
               </Button>
-              <span className="text-3xs text-muted-foreground/40">Ctrl+Enter to submit</span>
+              <span className="text-3xs text-muted-foreground">Ctrl+Enter to submit</span>
               <button
                 type="button"
                 onClick={() => setShowYtdl(true)}
@@ -376,11 +376,11 @@ export function Galleries() {
                 <MonitorPlay className="h-3.5 w-3.5" />
                 YouTube options
                 {isSeeded && (
-                  <span className="font-mono text-3xs text-muted-foreground/50">
+                  <span className="font-mono text-3xs text-muted-foreground">
                     {ytdlSummary(allOptions)}
                   </span>
                 )}
-                <ChevronRight className="h-3 w-3 text-muted-foreground/50" />
+                <ChevronRight className="h-3 w-3 text-muted-foreground" />
               </button>
               {submitError && <span className="text-xs text-red-400 ml-auto">{submitError}</span>}
             </div>
@@ -419,7 +419,7 @@ export function Galleries() {
         <Card className="overflow-hidden border-border/50 sticky top-6">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
             <div className="flex items-center gap-2 text-sm font-medium">
-              <Settings2 className="h-3.5 w-3.5 text-muted-foreground/60" />
+              <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />
               Options
             </div>
             <button
@@ -428,7 +428,7 @@ export function Galleries() {
                 "relative flex items-center gap-1.5 px-2.5 py-1 rounded text-xs border transition-colors pointer-coarse:min-h-11",
                 activeCookies
                   ? "border-amber-500/50 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
-                  : "border-border/50 text-muted-foreground/60 hover:text-foreground hover:border-border",
+                  : "border-border/50 text-muted-foreground hover:text-foreground hover:border-border",
               )}
             >
               <ShieldCheck className="h-3 w-3" />
