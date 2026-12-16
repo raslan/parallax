@@ -170,7 +170,7 @@ describe("CompareSheet", () => {
     await screen.findByText("Hello there");
     expect(api.existingPreview).toHaveBeenCalledWith(video.path, existing.path);
     await waitFor(() => expect(player.props?.extraTracks).toBeTruthy());
-    expect((player.props?.extraTracks as { url: string }[])[0]?.url).toBe(
+    expect((player.props!.extraTracks as { url: string }[])[0]?.url).toBe(
       "/api/subtitles/preview/pv-ex.vtt",
     );
     expect(api.preview).not.toHaveBeenCalled();
@@ -264,11 +264,11 @@ describe("CompareSheet", () => {
   it("seeks the player to a clicked line's start, again on a repeat click", async () => {
     renderSheet();
     fireEvent.click(await screen.findByRole("button", { name: /Goodbye/ }));
-    await waitFor(() => expect((player.props?.seekRequest as { time: number }).time).toBe(90));
-    const first = (player.props?.seekRequest as { nonce: number }).nonce;
+    await waitFor(() => expect((player.props!.seekRequest as { time: number }).time).toBe(90));
+    const first = (player.props!.seekRequest as { nonce: number }).nonce;
     fireEvent.click(screen.getByRole("button", { name: /Goodbye/ }));
     await waitFor(() =>
-      expect((player.props?.seekRequest as { nonce: number }).nonce).toBeGreaterThan(first),
+      expect((player.props!.seekRequest as { nonce: number }).nonce).toBeGreaterThan(first),
     );
   });
 
@@ -303,7 +303,7 @@ describe("CompareSheet", () => {
     await screen.findByText("Other candidate line");
     expect(api.preview).toHaveBeenLastCalledWith(expect.objectContaining({ subtitle_id: "2" }));
     await waitFor(() =>
-      expect((player.props?.extraTracks as { url: string }[])[0]?.url).toBe(
+      expect((player.props!.extraTracks as { url: string }[])[0]?.url).toBe(
         "/api/subtitles/preview/pv-2.vtt",
       ),
     );

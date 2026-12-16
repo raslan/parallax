@@ -1,24 +1,23 @@
 import path from "node:path";
 
 const repoRoot = import.meta.dirname;
-const frontendBinDir = path.resolve(repoRoot, "frontend/node_modules/.bin");
+const oxfmt = `${path.resolve(repoRoot, "frontend/node_modules/.bin/oxfmt")} -c frontend/.oxfmtrc.json --no-error-on-unmatched-pattern`;
 
 export default {
   "frontend/**/*.{ts,tsx}": (absolutePaths) => {
     const quoted = absolutePaths.map((p) => JSON.stringify(p)).join(" ");
     return [
-      // An npm script runs from frontend/, where ESLint finds eslint-suppressions.json (the ratchet).
       `npm --prefix frontend run --silent lint:staged -- ${quoted}`,
-      `${path.join(frontendBinDir, "prettier")} --config frontend/.prettierrc.json --write ${quoted}`,
+      `${oxfmt} ${quoted}`,
       "node scripts/check-suppressions.mjs",
     ];
   },
-  // The public site (site/) is its own package; reuse the frontend's prettier + config for formatting.
+  // The public site (site/) is its own package; reuse the frontend's oxfmt + config for formatting.
   "site/**/*.{ts,tsx,mjs,json,css,mdx}": (absolutePaths) => {
     const files = absolutePaths.filter((p) => !p.includes("/site/public/"));
     if (files.length === 0) return [];
     const quoted = files.map((p) => JSON.stringify(p)).join(" ");
-    return [`${path.join(frontendBinDir, "prettier")} --config frontend/.prettierrc.json --write ${quoted}`];
+    return [`${oxfmt} ${quoted}`];
   },
   // Coverage + forbidden-terms checks for the public site (source-only, no build needed). Also runs when the
   // app's nav changes, since every nav route must be covered by a docs page. See site/scripts/check-coverage.mjs.

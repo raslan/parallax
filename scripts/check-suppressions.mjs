@@ -15,7 +15,7 @@ const KINDS = {
     files: /^backend\/(app|tools|tests)\/.*\.py$/,
   },
   "eslint disable": {
-    pattern: /eslint-disable/,
+    pattern: /(eslint|oxlint)-disable/,
     files: /^(frontend|site)\/(src|app|lib|components|scripts)\/.*\.(ts|tsx|mjs|js)$/,
   },
   "typescript suppression": {
