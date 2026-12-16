@@ -30,10 +30,10 @@ export function LibraryCards({
             className="block h-full rounded-lg border bg-px-elevated p-3 text-left transition-[transform,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 focus-visible:-translate-y-0.5 focus-visible:border-primary/60 focus-visible:outline-hidden"
           >
             <article className="flex h-full flex-col gap-2">
-              <h3 className="flex items-start gap-2 text-sm font-medium leading-snug">
+              <h2 className="flex items-start gap-2 text-sm font-medium leading-snug">
                 <Library className="mt-0.5 h-4 w-4 shrink-0 text-primary/80" aria-hidden />
                 <span className="min-w-0 wrap-anywhere">{l.name}</span>
-              </h3>
+              </h2>
               <p className="truncate font-mono text-xs text-muted-foreground" title={l.path}>
                 {l.path}
               </p>

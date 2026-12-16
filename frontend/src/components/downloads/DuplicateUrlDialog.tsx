@@ -1,5 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
 
 /**
@@ -40,20 +41,18 @@ export function DuplicateUrlDialog({
           ))}
         </ul>
         <div className="flex gap-2 justify-end">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onCancel}
-            className="px-3 py-1.5 text-xs border border-border rounded hover:bg-accent transition-colors pointer-coarse:min-h-11"
+            className="pointer-coarse:h-11"
           >
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="px-3 py-1.5 text-xs bg-amber-500 text-black font-medium rounded hover:bg-amber-400 transition-colors pointer-coarse:min-h-11"
-          >
+          </Button>
+          <Button type="button" size="sm" onClick={onConfirm} className="pointer-coarse:h-11">
             Download anyway
-          </button>
+          </Button>
         </div>
       </FitDialogContent>
     </Dialog>

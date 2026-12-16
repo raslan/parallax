@@ -22,7 +22,7 @@ export function WorkingState({
     <div className="rounded-lg border border-border bg-card px-8 py-16 flex flex-col items-center text-center gap-4">
       <div className="flex items-center gap-2">
         <ScanSearch className="h-5 w-5 text-primary" />
-        <h3 className="font-semibold text-lg">{title}</h3>
+        <h2 className="font-semibold text-lg">{title}</h2>
       </div>
 
       {progress != null ? (

@@ -47,9 +47,6 @@
   "src/components/downloads/DownloadCard.tsx": {
     "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/components/downloads/OptionsPanel.tsx": {

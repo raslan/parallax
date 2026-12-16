@@ -8,6 +8,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
 import { TapHint } from "@/components/TapHint";
+import { useConfirm } from "@/hooks/useConfirm";
 
 export function DownloadCard({
   item,
@@ -24,17 +25,21 @@ export function DownloadCard({
 }) {
   const [imgError, setImgError] = useState(false);
   const [errorExpanded, setErrorExpanded] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const confirm = useConfirm();
   const isActive = item.status === "pending" || item.status === "running";
   const isCompleted = item.status === "completed";
   const canPlay = isCompleted && !!item.output_path;
 
-  const handleDeleteFile = (e: React.MouseEvent) => {
-    if (e.shiftKey) {
-      onDeleteFile(item.id);
-    } else {
-      setConfirmDelete(true);
-    }
+  const handleDeleteFile = async (e: React.MouseEvent) => {
+    const confirmed =
+      e.shiftKey ||
+      (await confirm({
+        title: "Delete file?",
+        description: item.title ?? item.url,
+        confirmText: "Delete",
+        destructive: true,
+      }));
+    if (confirmed) onDeleteFile(item.id);
   };
 
   const act =
@@ -145,85 +150,64 @@ export function DownloadCard({
       <div className="flex shrink-0 items-center gap-3 @max-lg:basis-full @max-lg:justify-between">
         <StatusBadge status={item.status} />
 
-        {confirmDelete ? (
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs text-muted-foreground">Delete file?</span>
-            <button
-              onClick={() => {
-                setConfirmDelete(false);
-                onDeleteFile(item.id);
-              }}
-              className="px-2 py-0.5 text-xs rounded bg-red-500/15 text-red-400 hover:bg-red-500/25 border border-red-500/30 transition-colors pointer-coarse:min-h-11 pointer-coarse:px-4"
+        <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity">
+          <Tip label="Open source URL">
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open source URL"
+              className={cn(act, "hover:text-foreground")}
             >
-              Yes
-            </button>
-            <button
-              onClick={() => setConfirmDelete(false)}
-              className="px-2 py-0.5 text-xs rounded hover:bg-muted/60 text-muted-foreground border border-border/50 transition-colors pointer-coarse:min-h-11 pointer-coarse:px-4"
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </Tip>
+          {canPlay && (
+            <IconButton
+              label="Play"
+              onClick={() => onPlay(item)}
+              className={cn(act, "hover:text-foreground")}
             >
-              No
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity">
-            <Tip label="Open source URL">
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Open source URL"
-                className={cn(act, "hover:text-foreground")}
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </Tip>
-            {canPlay && (
-              <IconButton
-                label="Play"
-                onClick={() => onPlay(item)}
-                className={cn(act, "hover:text-foreground")}
-              >
-                <Play className="h-3.5 w-3.5" />
-              </IconButton>
-            )}
-            {isActive && (
-              <IconButton
-                label="Stop download"
-                onClick={() => onClear(item.id)}
-                className={cn(act, "hover:text-red-400")}
-              >
-                <StopCircle className="h-3.5 w-3.5" />
-              </IconButton>
-            )}
-            {!isActive && (
-              <IconButton
-                label="Remove from list"
-                onClick={() => onClear(item.id)}
-                className={cn(act, "hover:text-foreground")}
-              >
-                <X className="h-3.5 w-3.5" />
-              </IconButton>
-            )}
-            {(item.status === "failed" || item.status === "cancelled") && (
-              <IconButton
-                label="Retry download"
-                onClick={() => onRetry(item.id)}
-                className={cn(act, "hover:text-primary")}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </IconButton>
-            )}
-            {isCompleted && (
-              <IconButton
-                label="Delete file from disk (Shift+click to skip confirm)"
-                onClick={handleDeleteFile}
-                className={cn(act, "hover:text-red-400")}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </IconButton>
-            )}
-          </div>
-        )}
+              <Play className="h-3.5 w-3.5" />
+            </IconButton>
+          )}
+          {isActive && (
+            <IconButton
+              label="Stop download"
+              onClick={() => onClear(item.id)}
+              className={cn(act, "hover:text-red-400")}
+            >
+              <StopCircle className="h-3.5 w-3.5" />
+            </IconButton>
+          )}
+          {!isActive && (
+            <IconButton
+              label="Remove from list"
+              onClick={() => onClear(item.id)}
+              className={cn(act, "hover:text-foreground")}
+            >
+              <X className="h-3.5 w-3.5" />
+            </IconButton>
+          )}
+          {(item.status === "failed" || item.status === "cancelled") && (
+            <IconButton
+              label="Retry download"
+              onClick={() => onRetry(item.id)}
+              className={cn(act, "hover:text-primary")}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </IconButton>
+          )}
+          {isCompleted && (
+            <IconButton
+              label="Delete file from disk (Shift+click to skip confirm)"
+              onClick={handleDeleteFile}
+              className={cn(act, "hover:text-red-400")}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </IconButton>
+          )}
+        </div>
       </div>
     </div>
   );

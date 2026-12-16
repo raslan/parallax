@@ -4,6 +4,7 @@ import { useDropzone } from "react-dropzone";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 
 export function CookiesModal({
   open,
@@ -73,41 +74,43 @@ export function CookiesModal({
             </div>
           )}
         </div>
-        <button
+        <Button
           type="button"
+          variant="link"
+          size="sm"
           onClick={openPicker}
-          className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline pointer-coarse:min-h-11"
+          className="px-0 pointer-coarse:h-11"
         >
           …or drop / choose a cookies.txt file
-        </button>
-        <div className="flex gap-2 justify-end pointer-coarse:*:min-h-11">
+        </Button>
+        <div className="flex gap-2 justify-end pointer-coarse:*:h-11">
           {value && (
-            <button
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
               onClick={() => {
                 onClear();
                 setDraft("");
                 onClose();
               }}
-              className="px-3 py-1.5 text-xs text-destructive border border-destructive/30 rounded hover:bg-destructive/10 transition-colors"
             >
               Clear cookies
-            </button>
+            </Button>
           )}
-          <button
-            onClick={onClose}
-            className="px-3 py-1.5 text-xs border border-border rounded hover:bg-accent transition-colors"
-          >
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            size="sm"
             onClick={() => {
               onApply(draft.trim());
               onClose();
             }}
-            className="px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded hover:bg-primary/90 transition-colors"
           >
             Apply
-          </button>
+          </Button>
         </div>
       </FitDialogContent>
     </Dialog>

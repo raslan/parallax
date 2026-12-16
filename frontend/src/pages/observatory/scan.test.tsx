@@ -96,7 +96,7 @@ describe("with no folder added", () => {
   it("points at Settings and offers no rescan", async () => {
     vi.spyOn(api, "getLibraryFolders").mockResolvedValue([]);
     renderLibrary();
-    expect(await screen.findByText("Add your media folder", { selector: "h3" })).toBeTruthy();
+    expect(await screen.findByText("Add your media folder", { selector: "h2" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Settings" }).getAttribute("href")).toBe(
       "/settings?tab=libraries",
     );

@@ -38,6 +38,11 @@ export function TapHint({
     <Popover>
       <PopoverTrigger
         asChild
+        // The child is often text, which may not carry a button's attributes.
+        type={undefined}
+        aria-haspopup={undefined}
+        aria-expanded={undefined}
+        aria-controls={undefined}
         // A tap here is for reading: nothing around it should also act on it.
         onClick={(e) => e.stopPropagation()}
       >

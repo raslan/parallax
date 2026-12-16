@@ -35,7 +35,7 @@ export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
         className="mx-1 hidden h-6 bg-[hsl(var(--sidebar-border))] md:block"
       />
 
-      <SlidingTabs tabs={SECTION_TABS} activeId={activeTab} iconOnlyBelowLg />
+      <SlidingTabs tabs={SECTION_TABS} activeId={activeTab} label="Sections" iconOnlyBelowLg />
 
       <div className="ml-auto flex items-center gap-1">
         {onOpenPalette && (

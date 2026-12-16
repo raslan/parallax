@@ -21,7 +21,7 @@ export function Sidebar({ className }: { className?: string }) {
         className,
       )}
     >
-      <nav className="flex-1 overflow-y-auto px-2 py-3">
+      <nav aria-label="Pages" className="flex-1 overflow-y-auto px-2 py-3">
         <div className="space-y-0.5">
           {items.map(({ to, icon: Icon, label }) => (
             <NavLink key={to} to={to} className={({ isActive }) => navClass(isActive)}>

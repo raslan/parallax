@@ -31,7 +31,7 @@ export function EmptyState({
         )}
       >
         <Icon className={cn("text-muted-foreground", sm ? "mb-3 h-8 w-8" : "mb-4 h-10 w-10")} />
-        <h3 className={cn("font-semibold", sm ? "text-base" : "mb-1 text-lg")}>{title}</h3>
+        <h2 className={cn("font-semibold", sm ? "text-base" : "mb-1 text-lg")}>{title}</h2>
         {description && (
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
         )}
