@@ -25,6 +25,7 @@ import { DuplicateUrlDialog } from "@/components/downloads/DuplicateUrlDialog";
 import { PlaylistGroup } from "@/components/downloads/PlaylistGroup";
 import { OptionsPanel } from "@/components/downloads/OptionsPanel";
 import { TwoColumnShell } from "@/components/TwoColumnShell";
+import { Textarea } from "@/components/ui/textarea";
 import { downloadOptionsSchema, type DownloadOptions } from "@/lib/schemas/download";
 import { zodResolver } from "@/lib/zodResolver";
 import { YtdlpBanner } from "@/components/downloads/YtdlpBanner";
@@ -339,7 +340,8 @@ export function Downloads() {
                   )}
                 </label>
               </div>
-              <textarea
+              <Textarea
+                aria-label="URLs"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -352,7 +354,7 @@ export function Downloads() {
                   "Paste one or more URLs, one per line\nhttps://youtube.com/watch?v=…\nhttps://vimeo.com/…"
                 }
                 rows={4}
-                className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm font-mono resize-none focus:outline-hidden focus:ring-2 focus:ring-ring placeholder:text-muted-foreground/30 placeholder:font-sans"
+                className="py-2.5 font-mono resize-none placeholder:font-sans"
               />
             </div>
             <div className="flex items-center gap-3">

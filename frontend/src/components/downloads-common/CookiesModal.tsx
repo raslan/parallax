@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 export function CookiesModal({
   open,
@@ -58,12 +59,13 @@ export function CookiesModal({
         </p>
         <div {...getRootProps()} className="relative">
           <input {...getInputProps()} />
-          <textarea
+          <Textarea
+            aria-label="Cookies"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder={"# Netscape HTTP Cookie File\n.example.com\tTRUE\t/\tTRUE\t..."}
             rows={8}
-            className="w-full rounded border border-input bg-muted/30 px-3 py-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring resize-none placeholder:text-muted-foreground/30"
+            className="text-xs font-mono resize-none"
           />
           {isDragActive && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded border-2 border-dashed border-primary bg-primary/10 text-sm text-primary">

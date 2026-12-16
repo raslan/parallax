@@ -17,6 +17,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { Loader2, ArrowUpDown, GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TapHint } from "@/components/TapHint";
@@ -165,12 +166,13 @@ function SortableRow({
       />
 
       <div className="min-w-0 flex-1 max-sm:basis-full">
-        <input
+        <Input
           type="text"
+          aria-label="Episode title"
           value={row.title}
           onChange={(e) => onTitleEdit(row.path, e.target.value)}
           disabled={genericTitles}
-          className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-60"
+          className="h-8 px-2.5"
         />
         <TapHint content={row.path}>
           <p

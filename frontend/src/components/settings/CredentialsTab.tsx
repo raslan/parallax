@@ -1,5 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { credentialsSchema, seedCredentials } from "@/lib/schemas/settings";
 import { SaveButton } from "./SaveButton";
 import { useSettingsForm } from "./useSettingsForm";
@@ -35,11 +36,12 @@ export function CredentialsTab() {
                   .
                 </p>
               </div>
-              <input
+              <Input
                 type="password"
+                aria-label="TMDB API key"
                 {...form.register("tmdbKey")}
                 placeholder="Paste your TMDB API key…"
-                className="w-full max-w-sm rounded-md border border-input bg-background px-3 py-2 text-sm font-mono focus:outline-hidden focus:ring-1 focus:ring-primary"
+                className="max-w-sm font-mono"
               />
             </CardContent>
           </Card>

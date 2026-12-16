@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LabeledSlider } from "@/components/LabeledSlider";
+import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import {
   formatDateValue,
@@ -203,11 +204,12 @@ function ValueEditor<T>({
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <PhraseOperatorSelect field={field} value={operator} onChange={onOperatorChange} />
-          <input
+          <Input
             type="number"
+            aria-label={field.label}
             value={(value as number) ?? ""}
             onChange={(e) => onChange(Number(e.target.value))}
-            className="h-8 w-20 rounded-md border border-border bg-background px-2 text-sm font-mono"
+            className="h-8 w-20 px-2 font-mono"
           />
           {field.unitLabel && (
             <span className="text-xs text-muted-foreground">{field.unitLabel}</span>
@@ -301,11 +303,12 @@ function ValueEditor<T>({
             onChange={onOperatorChange}
             phraseMap={DATE_OPERATOR_PHRASE}
           />
-          <input
+          <Input
             type="number"
+            aria-label={field.label}
             value={v.n}
             onChange={(e) => onChange({ ...v, n: Number(e.target.value) })}
-            className="h-8 w-16 rounded-md border border-border bg-background px-2 text-sm font-mono"
+            className="h-8 w-16 px-2 font-mono"
           />
           <span className="text-xs text-muted-foreground">ago</span>
         </div>
@@ -358,11 +361,12 @@ function ValueEditor<T>({
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <PhraseOperatorSelect field={field} value={operator} onChange={onOperatorChange} />
-        <input
+        <Input
           type="text"
+          aria-label={field.label}
           value={v.text}
           onChange={(e) => onChange({ ...v, text: e.target.value })}
-          className="h-8 min-w-[160px] flex-1 rounded-md border border-border bg-background px-2 text-sm"
+          className="h-8 min-w-[160px] flex-1 px-2"
           placeholder="Type to match…"
         />
       </div>

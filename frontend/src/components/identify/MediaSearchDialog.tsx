@@ -3,6 +3,7 @@ import { Loader2, Search, Check, AlertCircle } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { isEnter } from "@/lib/enterKey";
@@ -107,17 +108,18 @@ export function MediaSearchDialog({
               </button>
             ))}
           </div>
-          <input
+          <Input
             type="text"
+            aria-label="Title"
             value={query}
             autoFocus
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => isEnter(e) && doSearch(query, mediaType)}
             placeholder="Breaking Bad…"
-            className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary"
+            className="min-w-0 flex-1"
           />
           {withYear && (
-            <input
+            <Input
               type="text"
               inputMode="numeric"
               value={year}
@@ -125,7 +127,7 @@ export function MediaSearchDialog({
               onChange={(e) => setYear(e.target.value)}
               onKeyDown={(e) => isEnter(e) && doSearch(query, mediaType)}
               placeholder="Year"
-              className="w-20 rounded-md border border-input bg-background px-3 py-2 text-sm tabular-nums focus:outline-hidden focus:ring-1 focus:ring-primary"
+              className="w-20 tabular-nums"
             />
           )}
           <Button

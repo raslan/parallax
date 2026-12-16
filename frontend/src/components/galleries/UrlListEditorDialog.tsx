@@ -3,6 +3,8 @@ import { Loader2, Trash2 } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** URLs in a list's text: one per line, blank lines and `#` comments skipped (as the backend). */
@@ -57,10 +59,14 @@ export function UrlListEditorDialog({
             squeezing the textarea under the buttons. */}
         <div className="flex flex-1 flex-col gap-3 md:min-h-0">
           <div className="space-y-1">
-            <label className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
+            <Label
+              htmlFor="url-list-name"
+              className="text-3xs font-medium uppercase tracking-wider text-muted-foreground"
+            >
               Name
-            </label>
+            </Label>
             <Input
+              id="url-list-name"
               value={name}
               onChange={(e) => onNameChange(e.target.value)}
               placeholder="e.g. artists, weekly-channels"
@@ -70,10 +76,14 @@ export function UrlListEditorDialog({
           </div>
 
           <div className="flex flex-1 flex-col space-y-1 md:min-h-0">
-            <label className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
+            <Label
+              htmlFor="url-list-urls"
+              className="text-3xs font-medium uppercase tracking-wider text-muted-foreground"
+            >
               URLs — one per line, <span className="font-mono"># comment</span> lines are skipped
-            </label>
-            <textarea
+            </Label>
+            <Textarea
+              id="url-list-urls"
               value={text}
               onChange={(e) => onTextChange(e.target.value)}
               onKeyDown={saveOnCtrlEnter}
@@ -81,7 +91,7 @@ export function UrlListEditorDialog({
               wrap="off"
               autoFocus={!isNew}
               placeholder={"https://…\nhttps://youtube.com/@channel\n# a comment"}
-              className="h-[55vh] min-h-48 w-full resize-none overflow-auto rounded-md border border-input bg-background px-3 py-2.5 font-mono text-sm focus:outline-hidden focus:ring-2 focus:ring-ring placeholder:text-muted-foreground/30"
+              className="h-[55vh] min-h-48 resize-none overflow-auto py-2.5 font-mono"
             />
           </div>
 

@@ -1,6 +1,7 @@
 import { type KeyboardEvent } from "react";
 import { FilePen, FilePlus, Link as LinkIcon } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -52,7 +53,7 @@ export function UrlInput({
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         <LinkIcon className="h-3.5 w-3.5 text-muted-foreground/50" />
-        <label className="text-xs font-medium text-muted-foreground">Gallery URLs</label>
+        <p className="text-xs font-medium text-muted-foreground">Gallery URLs</p>
       </div>
       <Tabs value={mode} onValueChange={(v) => onModeChange(v as "paste" | "file")}>
         <TabsList className="pointer-coarse:h-auto pointer-coarse:*:min-h-11">
@@ -61,13 +62,14 @@ export function UrlInput({
         </TabsList>
 
         <TabsContent value="paste">
-          <textarea
+          <Textarea
+            aria-label="Gallery URLs"
             value={pasteValue}
             onChange={(e) => onPasteChange(e.target.value)}
             onKeyDown={submitOnCtrlEnter}
             placeholder={"One gallery URL per line\nhttps://…"}
             rows={4}
-            className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm font-mono resize-none focus:outline-hidden focus:ring-2 focus:ring-ring placeholder:text-muted-foreground/30 placeholder:font-sans"
+            className="py-2.5 font-mono resize-none placeholder:font-sans"
           />
         </TabsContent>
 

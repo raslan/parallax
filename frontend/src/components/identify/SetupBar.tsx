@@ -1,6 +1,7 @@
 import { Loader2, FolderOpen, FolderInput, Search, Clapperboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TapHint } from "@/components/TapHint";
+import { Input } from "@/components/ui/input";
 
 export type IdentifyMode = "tv" | "movie" | "custom";
 
@@ -185,21 +186,22 @@ export function SetupBar({
 
           {mode === "custom" ? (
             <div className="flex items-center gap-2">
-              <input
+              <Input
                 type="text"
+                aria-label="Show name"
                 value={showName}
                 onChange={(e) => onShowNameChange(e.target.value)}
                 placeholder="Show name"
-                className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary"
+                className="min-w-0 flex-1"
               />
               <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                 Season
-                <input
+                <Input
                   type="number"
                   min={0}
                   value={season}
                   onChange={(e) => onSeasonChange(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                  className="w-14 rounded-md border border-input bg-background px-2 py-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-primary"
+                  className="w-14 px-2"
                 />
               </label>
             </div>

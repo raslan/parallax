@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { Globe, Music, Subtitles, Video } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -24,14 +26,13 @@ const REFERER_MODES = [
   { id: "custom", label: "Custom" },
 ] as const;
 
-const Label = ({ children }: { children: ReactNode }) => (
+const Caption = ({ children }: { children: ReactNode }) => (
   <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
     {children}
   </p>
 );
 
-const inputCls =
-  "w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30";
+const inputCls = "h-8 px-2 text-xs font-mono";
 
 const chipCls = (active: boolean) =>
   cn(
@@ -84,7 +85,7 @@ export function YtdlOptionsSheet({
 
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Mode</Label>
+            <Caption>Mode</Caption>
             <div className="grid grid-cols-2 gap-1.5">
               {[
                 { id: false, label: "Video", Icon: Video },
@@ -111,7 +112,7 @@ export function YtdlOptionsSheet({
           {/* Quality — video only */}
           {!o.ytAudioOnly && (
             <div className="space-y-1.5">
-              <Label>Quality</Label>
+              <Caption>Quality</Caption>
               <div className="grid grid-cols-4 gap-1">
                 {VIDEO_QUALITIES.map((q) => (
                   <button
@@ -131,7 +132,7 @@ export function YtdlOptionsSheet({
           )}
 
           <div className="space-y-1.5">
-            <Label>{o.ytAudioOnly ? "Format" : "Codec"}</Label>
+            <Caption>{o.ytAudioOnly ? "Format" : "Codec"}</Caption>
             <div className="flex gap-1 flex-wrap">
               {(o.ytAudioOnly ? AUDIO_CODECS : VIDEO_CODECS.map((c) => c.id)).map((c) => (
                 <button
@@ -149,10 +150,11 @@ export function YtdlOptionsSheet({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Parallel fragments</Label>
+            <Caption>Parallel fragments</Caption>
             <div className="flex items-center gap-2">
-              <input
+              <Input
                 type="number"
+                aria-label="Parallel fragments"
                 min={1}
                 max={64}
                 {...register("ytConcurrentFragments", { valueAsNumber: true })}
@@ -177,8 +179,9 @@ export function YtdlOptionsSheet({
               </span>
             </label>
             {o.ytDownloadSubs && (
-              <input
+              <Input
                 type="text"
+                aria-label="Subtitle languages"
                 placeholder="Languages (e.g. en,fr)"
                 {...register("ytSubLangs")}
                 className={inputCls}
@@ -205,7 +208,7 @@ export function YtdlOptionsSheet({
               </label>
               {o.ytImpersonate && (
                 <Select value={o.ytImpersonate} onValueChange={(v) => set("ytImpersonate", v)}>
-                  <SelectTrigger className="h-8 w-full text-xs">
+                  <SelectTrigger aria-label="Browser to impersonate" className="h-8 w-full text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -225,7 +228,7 @@ export function YtdlOptionsSheet({
 
           <OptionSection title="Advanced">
             <div className="space-y-1.5">
-              <Label>Referer</Label>
+              <Caption>Referer</Caption>
               <div className="grid grid-cols-4 gap-1">
                 {REFERER_MODES.map((m) => (
                   <button
@@ -239,8 +242,9 @@ export function YtdlOptionsSheet({
                 ))}
               </div>
               {o.ytRefererMode === "custom" && (
-                <input
+                <Input
                   type="text"
+                  aria-label="Referer"
                   placeholder="https://example.com/"
                   {...register("ytReferer")}
                   className={inputCls}
@@ -249,10 +253,11 @@ export function YtdlOptionsSheet({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Re-extract if slower than</Label>
+              <Caption>Re-extract if slower than</Caption>
               <div className="flex gap-2">
-                <input
+                <Input
                   type="text"
+                  aria-label="Re-extract if slower than"
                   inputMode="decimal"
                   placeholder="off"
                   {...register("ytThrottledRateValue")}
@@ -264,7 +269,7 @@ export function YtdlOptionsSheet({
                     set("ytThrottledRateUnit", v as GalleryOptions["ytThrottledRateUnit"])
                   }
                 >
-                  <SelectTrigger className="h-8 w-22 text-xs">
+                  <SelectTrigger aria-label="Speed unit" className="h-8 w-22 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -279,12 +284,13 @@ export function YtdlOptionsSheet({
             </div>
 
             <div className="pt-2 border-t border-border/30 space-y-1.5">
-              <Label>Extra yt-dlp args</Label>
-              <textarea
+              <Caption>Extra yt-dlp args</Caption>
+              <Textarea
                 rows={3}
+                aria-label="Extra yt-dlp args"
                 placeholder="--sleep-interval 2 --no-mtime"
                 {...register("ytExtraArgs")}
-                className="w-full rounded border border-border/40 bg-transparent px-2 py-1.5 text-xs font-mono text-muted-foreground/70 focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/20 resize-none"
+                className="px-2 py-1.5 text-xs font-mono resize-none"
               />
             </div>
           </OptionSection>
