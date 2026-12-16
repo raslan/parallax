@@ -446,11 +446,6 @@
       "count": 1
     }
   },
-  "src/pages/Settings.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    }
-  },
   "src/pages/Subtitles.tsx": {
     "complexity": {
       "count": 1

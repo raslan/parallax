@@ -1,4 +1,4 @@
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { Search, Settings } from "lucide-react";
 import { ParallaxLogo } from "@/components/ParallaxLogo";
 import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
@@ -17,10 +17,22 @@ const SECTION_TABS = SECTIONS.map((s) => ({
   icon: s.icon,
 }));
 
+const settingsClass = (isActive: boolean) =>
+  cn(
+    "inline-flex min-h-11 min-w-11 items-center justify-center rounded-md transition-colors",
+    isActive
+      ? "text-primary"
+      : "text-muted-foreground hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground",
+  );
+
 /** @public */
-export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
+export function Header({
+  onOpenPalette,
+  onOpenSettings,
+}: { onOpenPalette?: () => void; onOpenSettings?: () => void } = {}) {
   const { activeTab } = useSectionNav();
   const desktop = useIsDesktop();
+  const onSettingsPage = useLocation().pathname === "/settings";
   return (
     <header className="app-header flex shrink-0 items-center gap-3 border-b bg-[hsl(var(--sidebar))] border-[hsl(var(--sidebar-border))]">
       <Link to="/" aria-label="Parallax home" className="touch-target flex items-center gap-2.5">
@@ -63,20 +75,25 @@ export function Header({ onOpenPalette }: { onOpenPalette?: () => void } = {}) {
           </Link>
         )}
         <JobsMenu />
-        <NavLink
-          to="/settings"
-          aria-label="Settings"
-          className={({ isActive }) =>
-            cn(
-              "inline-flex min-h-11 min-w-11 items-center justify-center rounded-md transition-colors",
-              isActive
-                ? "text-primary"
-                : "text-muted-foreground hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground",
-            )
-          }
-        >
-          <Settings className="h-4 w-4" />
-        </NavLink>
+        {/* A phone has no sidebar, so the gear opens the list of sections instead. */}
+        {!desktop && onOpenSettings ? (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Settings"
+            className={settingsClass(onSettingsPage)}
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+        ) : (
+          <NavLink
+            to="/settings"
+            aria-label="Settings"
+            className={({ isActive }) => settingsClass(isActive)}
+          >
+            <Settings className="h-4 w-4" />
+          </NavLink>
+        )}
         <UserMenu />
       </div>
     </header>

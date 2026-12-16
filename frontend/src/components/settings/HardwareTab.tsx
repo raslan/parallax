@@ -97,13 +97,10 @@ export function HardwareTab() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold tracking-tight">Hardware acceleration</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Graphics cards Parallax found, and an optional download that lets translation and
-          speech-to-text use an NVIDIA card.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Graphics cards Parallax found, and an optional download that lets translation and
+        speech-to-text use an NVIDIA card.
+      </p>
 
       <Card>
         <CardContent className="pt-6 space-y-2">
@@ -289,7 +286,7 @@ export function HardwareTab() {
 
       <p className="text-xs text-muted-foreground">
         This only affects translation and speech-to-text. Video encoding with the graphics card (see
-        the Transcoder tab) and the content-detection model are not changed by it.
+        Settings → Transcoder) and the content-detection model are not changed by it.
       </p>
     </div>
   );

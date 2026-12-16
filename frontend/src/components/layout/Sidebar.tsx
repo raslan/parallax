@@ -1,6 +1,7 @@
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
 import { useSectionNav } from "./nav-config";
+import { SettingsLinks } from "./SettingsLinks";
 
 function navClass(isActive: boolean) {
   return cn(
@@ -13,6 +14,7 @@ function navClass(isActive: boolean) {
 
 export function Sidebar({ className }: { className?: string }) {
   const { items } = useSectionNav();
+  const onSettings = useLocation().pathname === "/settings";
 
   return (
     <aside
@@ -21,14 +23,21 @@ export function Sidebar({ className }: { className?: string }) {
         className,
       )}
     >
-      <nav aria-label="Pages" className="flex-1 overflow-y-auto px-2 py-3">
+      <nav
+        aria-label={onSettings ? "Settings sections" : "Pages"}
+        className="flex-1 overflow-y-auto px-2 py-3"
+      >
         <div className="space-y-0.5">
-          {items.map(({ to, icon: Icon, label }) => (
-            <NavLink key={to} to={to} className={({ isActive }) => navClass(isActive)}>
-              <Icon className="h-4 w-4 shrink-0" />
-              {label}
-            </NavLink>
-          ))}
+          {onSettings ? (
+            <SettingsLinks rowClass={navClass} />
+          ) : (
+            items.map(({ to, icon: Icon, label }) => (
+              <NavLink key={to} to={to} className={({ isActive }) => navClass(isActive)}>
+                <Icon className="h-4 w-4 shrink-0" />
+                {label}
+              </NavLink>
+            ))
+          )}
         </div>
       </nav>
 

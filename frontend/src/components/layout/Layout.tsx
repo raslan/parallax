@@ -4,13 +4,12 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
 import { BottomBar } from "./BottomBar";
-import { SectionSheet } from "./SectionSheet";
+import { SectionSheet, type SheetSection } from "./SectionSheet";
 import { CommandPalette } from "./CommandPalette";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import type { SectionId } from "./nav-config";
 
 export function Layout() {
-  const [sheetSection, setSheetSection] = useState<SectionId | null>(null);
+  const [sheetSection, setSheetSection] = useState<SheetSection | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   useDocumentTitle();
 
@@ -22,7 +21,10 @@ export function Layout() {
       >
         Skip to content
       </a>
-      <Header onOpenPalette={() => setPaletteOpen(true)} />
+      <Header
+        onOpenPalette={() => setPaletteOpen(true)}
+        onOpenSettings={() => setSheetSection("settings")}
+      />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar className="hidden md:flex" />
@@ -45,6 +47,7 @@ export function Layout() {
         onOpenChange={(v) => {
           if (!v) setSheetSection(null);
         }}
+        onShowSettings={() => setSheetSection("settings")}
       />
     </div>
   );

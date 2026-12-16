@@ -41,6 +41,17 @@ describe("Sidebar", () => {
     );
   });
 
+  it("lists the settings sections on Settings, marking only the open one", () => {
+    at("/settings?tab=ai");
+    expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeDefined();
+    expect(screen.queryByRole("link", { name: /Compress/ })).toBeNull();
+    const open = screen.getAllByRole("link").filter((l) => l.getAttribute("aria-current"));
+    expect(open.map((l) => l.textContent)).toEqual(["AI Models"]);
+    expect(screen.getByRole("link", { name: "Libraries" }).getAttribute("href")).toBe(
+      "/settings?tab=libraries",
+    );
+  });
+
   it("has no Jobs or Settings link", () => {
     at("/files");
     expect(screen.queryByRole("link", { name: /^Jobs$/ })).toBeNull();

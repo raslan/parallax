@@ -1,9 +1,13 @@
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { Briefcase, Settings } from "lucide-react";
 import { FitSheetContent } from "@/components/FitSheetContent";
 import { Sheet, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { SECTIONS, sectionItemsById, useSectionNav, type SectionId } from "./nav-config";
 import { cn } from "@/lib/utils";
+import { SettingsLinks } from "./SettingsLinks";
+
+/** @public — what the slide-out can list: a section's pages, or the Settings sections. */
+export type SheetSection = SectionId | "settings";
 
 const rowClass = (isActive: boolean) =>
   cn(
@@ -18,28 +22,35 @@ export function SectionSheet({
   sectionId,
   open,
   onOpenChange,
+  onShowSettings,
 }: {
-  sectionId: SectionId | null;
+  sectionId: SheetSection | null;
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  onShowSettings: () => void;
 }) {
   const { hasVideoLibraries, hasImageLibraries, hasAudioLibraries } = useSectionNav();
+  const onSettingsPage = useLocation().pathname === "/settings";
+  const settings = sectionId === "settings";
   const section = sectionId ? SECTIONS.find((s) => s.id === sectionId) : null;
-  const items = sectionId
-    ? sectionItemsById(sectionId, hasVideoLibraries, hasImageLibraries, hasAudioLibraries)
-    : [];
+  const items =
+    sectionId && sectionId !== "settings"
+      ? sectionItemsById(sectionId, hasVideoLibraries, hasImageLibraries, hasAudioLibraries)
+      : [];
+  const label = settings ? "Settings" : section?.label;
   const close = () => onOpenChange(false);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <FitSheetContent side="left" className="w-72">
         <SheetTitle className="mt-1 px-3 text-xs font-medium uppercase tracking-widest text-muted-foreground">
-          {section?.label ?? "Navigation"}
+          {label ?? "Navigation"}
         </SheetTitle>
         <SheetDescription className="sr-only">
-          Pages in the {section?.label ?? "current"} section.
+          Pages in the {label ?? "current"} section.
         </SheetDescription>
         <nav className="mt-4 flex flex-col gap-1">
+          {settings && <SettingsLinks rowClass={rowClass} onSelect={close} />}
           {items.map((item) => (
             <NavLink
               key={item.to}
@@ -56,10 +67,12 @@ export function SectionSheet({
             <Briefcase className="h-4 w-4 shrink-0" />
             Jobs
           </NavLink>
-          <NavLink to="/settings" onClick={close} className={({ isActive }) => rowClass(isActive)}>
-            <Settings className="h-4 w-4 shrink-0" />
-            Settings
-          </NavLink>
+          {!settings && (
+            <button type="button" onClick={onShowSettings} className={rowClass(onSettingsPage)}>
+              <Settings className="h-4 w-4 shrink-0" />
+              Settings
+            </button>
+          )}
         </nav>
       </FitSheetContent>
     </Sheet>
