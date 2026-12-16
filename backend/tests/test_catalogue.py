@@ -115,13 +115,13 @@ def test_has_flags_are_true_only_when_the_value_exists(lib_env, tmp_path):
 
     assert flags("clip.mp4") == (
         ["phash", "phash_frames"],
-        ["byte_hash", "estimators", "fingerprint"],
+        ["byte_hash", "estimators", "fingerprint", "thumbnails"],
     )
     assert flags("bare.mp4") == (
         [],
-        ["byte_hash", "estimators", "fingerprint", "phash", "phash_frames"],
+        ["byte_hash", "estimators", "fingerprint", "phash", "phash_frames", "thumbnails"],
     )
-    assert flags("pic.jpg") == (["phash"], ["detections"])
+    assert flags("pic.jpg") == (["phash"], ["detections", "thumbnails"])
     assert flags("x.mp3") == (["fingerprint"], [])
 
 

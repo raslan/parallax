@@ -1,9 +1,10 @@
 """The one thumbnail pipeline of the library: Parallax's Files pages and Observatory read and
 write the same WebP files, named by the file's id.
 
-A thumbnail is made the first time something asks for it, never by a scan or a background job,
-and it lives only as long as the file's row: every place that forgets a row calls `drop`. A file
-that changed on disk gets a new one (the cached copy is older than the source).
+A thumbnail is made the first time something asks for it, or ahead of time by the background
+warm-up (`thumb_warm`), never inside a scan. It lives only as long as the file's row: every place
+that forgets a row calls `drop`. A file that changed on disk gets a new one (the cached copy is
+older than the source).
 """
 
 import contextlib
@@ -130,6 +131,24 @@ def present(kind: Kind) -> set[int]:
         }
     except OSError:
         return set()
+
+
+def recently_failed(kind: Kind) -> set[int]:
+    """The ids whose thumbnail could not be made within the last day (a `.failed` marker; an older
+    one is deleted here, so a later try can succeed)."""
+    found: set[int] = set()
+    try:
+        names = os.listdir(folder(kind))
+    except OSError:
+        return found
+    for name in names:
+        m = _NAME.fullmatch(name)
+        if m and m[3]:
+            marker = os.path.join(folder(kind), name)
+            expire_failed(marker, FAILED_TTL)
+            if os.path.exists(marker):
+                found.add(int(m[1]))
+    return found
 
 
 def sweep_orphans(kind: Kind, live_ids: set[int]) -> int:

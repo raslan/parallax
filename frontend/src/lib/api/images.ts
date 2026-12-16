@@ -26,6 +26,12 @@ export const imageApi = {
       `/images/extract-phash${jobQuery(library_id, scope)}`,
       { method: "POST" },
     ),
+  /** Make the thumbnails the images of a library (or a folder of it) are missing. */
+  warmThumbnails: (library_id: number, scope?: ScopeOptions) =>
+    req<{ job_id: number; message: string }>(
+      `/images/warm-thumbnails${jobQuery(library_id, scope)}`,
+      { method: "POST" },
+    ),
   scanContent: (library_id?: number, scope?: ScopeOptions) =>
     req<{ job_id: number; missing: number }>(`/images/scan-content${jobQuery(library_id, scope)}`, {
       method: "POST",

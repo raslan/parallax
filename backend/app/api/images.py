@@ -11,6 +11,7 @@ from sqlalchemy.orm import Query as OrmQuery
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.api.utils import active_job_exists
 from app.database import SessionLocal, get_db
 from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
@@ -178,6 +179,30 @@ async def extract_image_phash_endpoint(
 
     await enqueue(job.id, extract_image_phash, library_id, job.id, scope)
     return {"job_id": job.id, "missing": missing}
+
+
+@router.post("/warm-thumbnails", status_code=202)
+async def warm_image_thumbnails_endpoint(
+    library_id: int = Query(...),
+    folder: str | None = None,
+    recurse: bool | None = None,
+    db: Session = Depends(get_db),
+):
+    """Make the thumbnails the images in scope are missing, in the background."""
+    scope = _image_scope(db, library_id, folder, recurse)
+    if active_job_exists(db, library_id, JobType.THUMBNAIL_WARM):
+        raise HTTPException(409, "Thumbnails are already being made for this library")
+    from app.services.thumb_warm import warm
+
+    job = Job(type=JobType.THUMBNAIL_WARM, status=JobStatus.PENDING, library_id=library_id)
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+
+    from app.queue import enqueue
+
+    await enqueue(job.id, warm, "image", library_id, scope, job.id)
+    return {"job_id": job.id, "message": "Making thumbnails queued"}
 
 
 @router.post("/scan-content", status_code=202)

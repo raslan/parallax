@@ -110,6 +110,7 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
                 phash_frames=f.phash_frames,
                 fingerprint=f.fingerprint,
                 estimators=f.estimators,
+                thumbnails=f.id in have,
             ),
         )
         rows.append(_slim(row))
@@ -153,7 +154,7 @@ def _image_rows(db: Session, lib: ImageLibrary) -> list[dict]:
             scanned=f.scanned,
             scan_error=True if f.scan_error else None,
             camera=f.exif_camera,
-            **_flags(phash=f.phash, detections=f.detections),
+            **_flags(phash=f.phash, detections=f.detections, thumbnails=f.id in have),
         )
         rows.append(_slim(row))
     return rows

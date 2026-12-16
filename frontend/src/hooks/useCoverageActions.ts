@@ -14,6 +14,11 @@ function start(
   measurement: Measurement,
   scope: ScopeOptions,
 ) {
+  if (measurement === "thumbnails") {
+    return kind === "video"
+      ? api.warmThumbnails(libraryId, scope)
+      : imageApi.warmThumbnails(libraryId, scope);
+  }
   if (kind === "video" && measurement === "estimators") {
     return api.measureEstimators(libraryId, scope);
   }

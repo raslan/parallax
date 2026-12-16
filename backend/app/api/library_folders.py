@@ -204,8 +204,8 @@ def forget_removed_library_folder(folder_id: int, db: Session = Depends(get_db))
 
 
 _MEASURE_JOBS = {
-    "video": [JobType.DUPLICATES],
-    "image": [JobType.IMAGE_DUPLICATES, JobType.IMAGE_CONTENT_SCAN],
+    "video": [JobType.DUPLICATES, JobType.THUMBNAIL_WARM],
+    "image": [JobType.IMAGE_DUPLICATES, JobType.IMAGE_CONTENT_SCAN, JobType.THUMBNAIL_WARM],
     "audio": [JobType.AUDIO_DUPLICATES],
 }
 

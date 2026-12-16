@@ -15,6 +15,7 @@ from app.models.job import Job, JobStatus
 from app.services import (
     image_formats,  # noqa: F401  (registers HEIC/HEIF with Pillow)
     live_photo,
+    thumb_warm,
     thumbs,
 )
 from app.services.common import (
@@ -200,6 +201,7 @@ def scan_image_library(
             job.progress = 100.0
             job.finished_at = now()
             db.commit()
+            thumb_warm.enqueue("image", library_id)
             return
 
         log(
@@ -385,6 +387,7 @@ def scan_image_library(
         job.finished_at = now()
         db.commit()
         log(db, job_id, f"Scan complete — {succeeded} scanned, {failed} failed")
+        thumb_warm.enqueue("image", library_id)
 
     except Exception as e:
         fail_job(db, job, e)

@@ -17,6 +17,12 @@ export const duplicatesApi = {
       `/libraries/${id}/measure-estimators${scopeQuery(opts)}`,
       { method: "POST" },
     ),
+  /** Make the thumbnails the videos of a library (or a folder of it) are missing. */
+  warmThumbnails: (id: number, opts: ScopeOptions = {}) =>
+    req<{ job_id: number; message: string }>(
+      `/libraries/${id}/warm-thumbnails${scopeQuery(opts)}`,
+      { method: "POST" },
+    ),
   deleteDuplicates: (id: number, file_ids: number[]) =>
     req<void>(`/libraries/${id}/duplicates`, {
       method: "DELETE",

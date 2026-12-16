@@ -10,7 +10,7 @@ from app.models.file import File, FileStatus
 from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
 from app.models.settings import get_setting
-from app.services import thumbs
+from app.services import thumb_warm, thumbs
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -517,6 +517,7 @@ def scan_library(library_id: int, full: bool = False):
         job.progress = 100.0
         db.commit()
         _log(db, job.id, "Scan complete")
+        thumb_warm.enqueue("video", library_id)
 
     except Exception as e:
         fail_job(db, job, e)

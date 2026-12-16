@@ -216,7 +216,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.database import SessionLocal
     from app.models.file import File, FileStatus
     from app.models.library import Library
-    from app.services import thumbs
+    from app.services import thumb_warm, thumbs
     from app.services.scanner import _find_video_files, _now
 
     db = SessionLocal()
@@ -312,6 +312,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
                 len(changed),
                 pruned,
             )
+            thumb_warm.enqueue("video", library_id)
     except Exception:
         logger.exception("Watcher: error in video incremental scan for library %d", library_id)
     finally:
@@ -322,7 +323,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.database import SessionLocal
     from app.models.image import ImageDetection, ImageFile
     from app.models.image_library import ImageLibrary
-    from app.services import thumbs
+    from app.services import thumb_warm, thumbs
     from app.services.common import now
     from app.services.image_scanner import collect_image_paths
     from app.services.live_photo import CLIP_EXTENSION
@@ -407,6 +408,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                 len(changed),
                 pruned,
             )
+            thumb_warm.enqueue("image", library_id)
     except Exception:
         logger.exception("Watcher: error in image incremental scan for library %d", library_id)
     finally:

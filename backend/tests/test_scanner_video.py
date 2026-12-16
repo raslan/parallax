@@ -10,7 +10,7 @@ import pytest
 from app.models.file import File, FileStatus
 from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
-from app.services import common, scanner, thumbs
+from app.services import common, scanner, thumb_warm, thumbs
 from tests.media_fakes import audio_stream, subtitle_stream, video_probe
 
 
@@ -363,7 +363,7 @@ def test_a_scan_indexes_probes_and_completes(fs_db, probes, warm_calls, tmp_path
     assert db.get(Library, lib_id).last_scanned_at is not None
     db.close()
     assert [m for _, m in _job_logs(fs_db, job.id)][-1] == "Scan complete"
-    assert warm_calls == []
+    assert [c[1:] for c in warm_calls] == [(thumb_warm.warm, "video", lib_id)]
 
 
 def test_a_rescan_updates_rows_in_place_and_prunes_the_vanished(
@@ -461,7 +461,7 @@ def test_a_scan_of_a_library_whose_folder_is_gone_fails_and_keeps_every_row(
     job = _scan_job(fs_db)
     assert job.status == JobStatus.FAILED and "folder not found" in job.error.lower()
     assert set(_rows(fs_db, lib_id)) == set(paths)
-    assert warm_calls == []
+    assert len(warm_calls) == 1  # the first scan's; the failed one queued nothing
 
 
 def test_a_scan_of_an_unknown_library_does_nothing(fs_db, warm_calls):

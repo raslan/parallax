@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.audio_file import AudioFile
 from app.models.file import File
 from app.models.image import ImageDetection, ImageFile
+from app.services import thumbs
 from app.services.scope import Scope, in_scope
 
 # kind -> measurement -> the columns that hold it. These are the names the catalogue calls `has`.
@@ -16,10 +17,12 @@ COLUMNS: dict[str, dict[str, dict[str, Any]]] = {
         "phash_frames": {"phash_frames": None},
         "fingerprint": {"shared_audio": None},
         "estimators": {"qp_mean": None, "packet_share": None, "estimator_version": None},
+        "thumbnails": {},  # files on disk, not columns: see `clear_measurement`
     },
     "image": {
         "phash": {"phash": None},
         "detections": {"content_scanned_at": None},
+        "thumbnails": {},
     },
     "audio": {"fingerprint": {"shared_audio": None}},
 }
@@ -43,6 +46,10 @@ def clear_measurement(
     ]
     for start in range(0, len(ids), 500):
         chunk = ids[start : start + 500]
+        if name == "thumbnails":
+            for file_id in chunk:
+                thumbs.drop("image" if kind == "image" else "video", file_id)
+            continue
         if kind == "image" and name == "detections":
             db.query(ImageDetection).filter(ImageDetection.image_id.in_(chunk)).delete(
                 synchronize_session=False

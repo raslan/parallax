@@ -205,6 +205,30 @@ async def measure_estimators_endpoint(
     return {"job_id": job.id, "message": "Measuring queued"}
 
 
+@router.post("/{library_id}/warm-thumbnails", status_code=202)
+async def warm_thumbnails_endpoint(
+    library_id: int,
+    folder: str | None = None,
+    recurse: bool | None = None,
+    db: Session = Depends(get_db),
+):
+    """Make the thumbnails the files in scope are missing, in the background."""
+    lib = db.get(Library, library_id)
+    if not lib:
+        raise HTTPException(404, "Library not found")
+    scope = _scope_or_400(lib, folder, recurse)
+    if active_job_exists(db, library_id, JobType.THUMBNAIL_WARM):
+        raise HTTPException(409, "Thumbnails are already being made for this library")
+    from app.services.thumb_warm import warm
+
+    job = Job(type=JobType.THUMBNAIL_WARM, status=JobStatus.PENDING, library_id=library_id)
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    await enqueue(job.id, warm, "video", library_id, scope, job.id)
+    return {"job_id": job.id, "message": "Making thumbnails queued"}
+
+
 @router.delete("/{library_id}/duplicates", status_code=204)
 def delete_duplicates_endpoint(
     library_id: int,

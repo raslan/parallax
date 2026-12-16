@@ -24,6 +24,7 @@ vi.mock("@/lib/api", async (importActual) => {
       getCatalogue: vi.fn(),
       findDuplicates: vi.fn(),
       measureEstimators: vi.fn(),
+      warmThumbnails: vi.fn(),
       getJob: vi.fn(),
       deleteFolderMeasurement: vi.fn(),
       getSettings: vi.fn(),
@@ -210,6 +211,22 @@ describe("LibrariesTab", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Compute 1 missing" }));
 
     await waitFor(() => expect(a.measureEstimators).toHaveBeenCalledWith(4, {}));
+    expect(a.findDuplicates).not.toHaveBeenCalled();
+  });
+
+  it("missing thumbnails are made by their own job", async () => {
+    a.getCatalogue.mockResolvedValue([
+      { ...row("1.mp4", true), has: [], missing: ["thumbnails"] },
+    ] as never);
+    a.warmThumbnails.mockResolvedValue({ job_id: 6, message: "" });
+    a.getJob.mockResolvedValue({ id: 6, status: "completed" } as never);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "What is computed in Holidays" }));
+    expect(await screen.findByText("Thumbnails")).toBeTruthy();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Compute 1 missing" }));
+
+    await waitFor(() => expect(a.warmThumbnails).toHaveBeenCalledWith(4, {}));
     expect(a.findDuplicates).not.toHaveBeenCalled();
   });
 

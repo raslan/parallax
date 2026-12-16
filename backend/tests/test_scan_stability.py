@@ -194,9 +194,10 @@ def test_image_scan_tolerates_rows_inserted_mid_scan(sessions, tmp_path, no_nude
     db.close()
 
 
-def test_an_image_scan_makes_no_thumbnails_and_queues_no_follow_up(
+def test_an_image_scan_makes_no_thumbnails_itself_and_queues_the_warm_up(
     sessions, tmp_path, no_nudenet, warm_calls
 ):
+    from app.services import thumb_warm
     from app.services.image_scanner import scan_image_library
 
     root = tmp_path / "imgs"
@@ -206,7 +207,7 @@ def test_an_image_scan_makes_no_thumbnails_and_queues_no_follow_up(
     scan_image_library(lib_id, job_id, True, True, False)
 
     assert not os.path.isdir(tmp_path / "thumbs") or not os.listdir(tmp_path / "thumbs")
-    assert warm_calls == []
+    assert [c[1:] for c in warm_calls] == [(thumb_warm.warm, "image", lib_id)]
     db = sessions()
     assert db.query(Job).filter(Job.type == JobType.THUMBNAIL_WARM).count() == 0
     db.close()
