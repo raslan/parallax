@@ -108,5 +108,11 @@ name = "Downloads and Galleries stay independent (they share download_common)"
 type = "independence"
 modules = ["app.services.downloader", "app.services.gallery_dl"]
 
+[[tool.importlinter.contracts]]
+name = "Galleries does not use the Downloads page's binary"
+type = "forbidden"
+source_modules = ["app.services.gallery_dl"]
+forbidden_modules = ["app.services.ytdlp_binary"]
+
 [tool.ruff.format]
 quote-style = "double"

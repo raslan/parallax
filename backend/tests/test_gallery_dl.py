@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from app.database import SessionLocal, init_db
 from app.models.gallery_download import GalleryDownload, GalleryDownloadStatus
 from app.schemas import GalleryOptions
-from app.services import gallery_dl
+from app.services import gallery_dl, node_runtime
 from app.services.gallery_dl import (
     GALLERY_DL_NIGHTLY_SPEC,
     YTDLP_NIGHTLY_SPEC,
@@ -18,7 +18,6 @@ from app.services.gallery_dl import (
     _run_gallery_sync,
     build_gallerydl_cmd,
     classify_line,
-    deno_url,
     folder_name_from_info,
     install_gallerydl,
     safe_folder_name,
@@ -311,13 +310,6 @@ def test_install_gallerydl_installs_gallerydl_and_ytdlp_together(tmp_path, monke
     assert (tmp_path / "site").is_dir()
 
 
-def test_deno_url_by_arch():
-    assert deno_url("x86_64").endswith("deno-x86_64-unknown-linux-gnu.zip")
-    assert deno_url("aarch64").endswith("deno-aarch64-unknown-linux-gnu.zip")
-    assert deno_url("arm64").endswith("deno-aarch64-unknown-linux-gnu.zip")
-    assert deno_url("riscv64") is None
-
-
 def test_safe_folder_name():
     assert safe_folder_name("Tommy Moran") == "Tommy Moran"
     assert safe_folder_name("AC/DC live") == "AC_DC live"
@@ -364,7 +356,7 @@ def test_build_cmd_ytdl_backend():
     raw = next(a for a in cmd if a.startswith("extractor.ytdl.raw-options="))
     raw = json.loads(raw.split("=", 1)[1])
     assert raw["ignoreerrors"] is True
-    assert raw["js_runtimes"] == {"deno": {"path": gallery_dl.DENO_BIN}}
+    assert raw["js_runtimes"] == {"node": {"path": node_runtime.NODE_BIN}}
     assert "--download-archive" in cmd
     assert cmd[cmd.index("-d") + 1] == "/media/g"
 
@@ -429,7 +421,6 @@ def _fake_ladder_binary(tmp_path, *, native, ytdl=(0, [], []), generic=(0, [], [
 def _drive_ladder(tmp_path, monkeypatch, *, url="https://example.com/g/1", **behaviours):
     fake, log = _fake_ladder_binary(tmp_path, **behaviours)
     monkeypatch.setattr(gallery_dl, "_gallery_dl_argv_prefix", lambda: [fake])
-    monkeypatch.setattr(gallery_dl, "ensure_deno", lambda: None)
     monkeypatch.setattr(gallery_dl, "probe_ytdl_folder", lambda url, cookies: "Chan")
     row_id = _seed_gallery_row(url)
     _run_gallery_sync(row_id, "")

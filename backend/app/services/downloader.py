@@ -20,9 +20,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from app.config import DATA_DIR
 from app.database import SessionLocal
 from app.models.download import Download, DownloadStatus
+from app.services import node_runtime
 from app.services.common import now
 from app.services.download_common import (
     AUDIO_CONTAINERS as _AUDIO_CONTAINERS,
@@ -31,10 +31,6 @@ from app.services.download_common import (
     ProcessGroup,
     ResizableSemaphore,
     cookies_to_tempfile,
-    install_binary,
-    parse_impersonate_targets,
-    probe_version,
-    resolve_binary,
 )
 from app.services.download_common import (
     format_selector as _format_selector,
@@ -43,6 +39,7 @@ from app.services.download_common import (
     format_sort as _format_sort,
 )
 from app.services.hls_unmask import UnmaskServer
+from app.services.ytdlp_binary import get_ytdlp_info, js_args, ytdlp_bin
 
 logger = logging.getLogger(__name__)
 
@@ -53,35 +50,6 @@ _ResizableSemaphore = ResizableSemaphore
 
 _download_semaphore: _ResizableSemaphore | None = None
 _semaphore_limit: int = 0
-
-
-def _ytdlp_bin() -> str | None:
-    """Return path to yt-dlp binary: data-volume location first, then PATH fallback."""
-    return resolve_binary(_YTDLP_BIN, "yt-dlp")
-
-
-def get_ytdlp_info() -> dict:
-    path = _ytdlp_bin()
-    if path is None:
-        return {"installed": False, "version": None, "path": None}
-    return {"installed": True, "version": probe_version(path), "path": path}
-
-
-_YTDLP_BIN = os.path.join(DATA_DIR, "yt-dlp")  # stored in data volume, writable by container user
-_YTDLP_URLS = {
-    "stable": "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux",
-    "nightly": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp_linux",
-}
-
-
-def install_ytdlp(channel: str = "stable") -> None:
-    """Download latest yt-dlp standalone binary from GitHub releases.
-
-    The binary bundles all dependencies including curl-cffi.
-    Blocking — callers must wrap in asyncio.to_thread if called from async context.
-    """
-    url = _YTDLP_URLS.get(channel, _YTDLP_URLS["stable"])
-    install_binary(url, _YTDLP_BIN)
 
 
 def referer_value(referer: str | None, url: str) -> str | None:
@@ -120,9 +88,10 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
         frags = 4
     frags = max(1, min(frags, 64))
 
-    cmd: list[str] = [_ytdlp_bin() or "yt-dlp"]
+    cmd: list[str] = [ytdlp_bin() or "yt-dlp"]
 
     cmd += ["--progress", "--newline", "--concurrent-fragments", str(frags)]
+    cmd += js_args()
     # Embed upload date / title / description as container tags so downstream tools
     # (e.g. Identify's custom-show mode) can sort by real upload date, and chapters so
     # players get chapter markers. Both are on unless the row says otherwise; a row
@@ -184,27 +153,6 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     return cmd
 
 
-def list_impersonate_targets() -> list[str]:
-    """Return available impersonate target names from the installed yt-dlp binary.
-
-    Blocking — callers must wrap in asyncio.to_thread if called from async context.
-    """
-    bin_path = _ytdlp_bin()
-    if not bin_path:
-        return []
-    try:
-        result = subprocess.run(
-            [bin_path, "--list-impersonate-targets"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-        return parse_impersonate_targets(result.stdout)
-    except Exception:
-        return []
-
-
 def _safe_dirname(name: str) -> str:
     import unicodedata
 
@@ -246,12 +194,12 @@ def fetch_playlist_info(url: str) -> dict | None:
     Returns None if the URL is not a playlist, or on any error.
     Blocking — wrap in asyncio.to_thread.
     """
-    bin_path = _ytdlp_bin()
+    bin_path = ytdlp_bin()
     if not bin_path:
         return None
     try:
         result = subprocess.run(
-            [bin_path, "--dump-single-json", "--flat-playlist", "--no-warnings", url],
+            [bin_path, "--dump-single-json", "--flat-playlist", "--no-warnings", *js_args(), url],
             capture_output=True,
             text=True,
             timeout=60,
@@ -612,9 +560,11 @@ def _run_download_sync(download_id: int) -> None:
         unmask_server = prepared.server
         stream_url = prepared.url
 
+        node_runtime.try_install()
+
         # Prefetch metadata (best-effort — don't fail if this errors)
         try:
-            meta_cmd = [_ytdlp_bin() or "yt-dlp", "--dump-json", "--no-playlist"]
+            meta_cmd = [ytdlp_bin() or "yt-dlp", "--dump-json", "--no-playlist", *js_args()]
             if cookies_tmp and os.path.isfile(cookies_tmp):
                 meta_cmd += ["--cookies", cookies_tmp]
             meta_cmd.append(stream_url)

@@ -42,7 +42,6 @@ sys.exit(plan["exit"])
 
 @pytest.fixture
 def lib(tmp_path, monkeypatch):
-    monkeypatch.setattr(gallery_dl, "ensure_deno", lambda: None)
     monkeypatch.setattr(gallery_dl, "probe_ytdl_folder", lambda url, cookies: "Chan")
     folder = tmp_path / "lib" / "youtube" / "Chan"
     folder.mkdir(parents=True)

@@ -177,40 +177,6 @@ def test_build_ytdlp_cmd_no_limit_rate_support():
     assert "--limit-rate" not in build_ytdlp_cmd("http://x/v", "/out", {"limit_rate": "2M"})
 
 
-def test_install_zip_binary_extracts_member_and_marks_executable(tmp_path):
-    import zipfile
-
-    from app.services.download_common import install_zip_binary
-
-    archive = tmp_path / "tool.zip"
-    with zipfile.ZipFile(archive, "w") as zf:
-        zf.writestr("tool", "#!/bin/sh\necho hi\n")
-        zf.writestr("LICENSE", "x")
-    dest = tmp_path / "bin" / "tool"
-    dest.parent.mkdir()
-
-    install_zip_binary(archive.as_uri(), "tool", str(dest))
-
-    assert dest.read_text().startswith("#!/bin/sh")
-    assert os.access(dest, os.X_OK)
-    assert sorted(p.name for p in dest.parent.iterdir()) == ["tool"]
-
-
-def test_install_zip_binary_missing_member_leaves_nothing(tmp_path):
-    import zipfile
-
-    from app.services.download_common import install_zip_binary
-
-    archive = tmp_path / "tool.zip"
-    with zipfile.ZipFile(archive, "w") as zf:
-        zf.writestr("other", "x")
-    dest = tmp_path / "tool"
-
-    with pytest.raises(KeyError):
-        install_zip_binary(archive.as_uri(), "tool", str(dest))
-    assert list(tmp_path.glob("tool*")) == [archive]
-
-
 def test_format_sort_caps_the_short_side_and_selector_has_no_height_filter():
     from app.services.download_common import format_selector, format_sort
 

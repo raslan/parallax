@@ -364,9 +364,10 @@ async def lifespan(app: FastAPI):
 
     # Auto-update gallery-dl (and the yt-dlp module its `ytdl:` backend imports) to the
     # nightlies in the background — fire-and-forget so a slow/offline network never delays
-    # boot. Same install path as the page's manual Update button. Also fetch deno, the JS
-    # runtime yt-dlp needs for YouTube, if it isn't in the data volume yet.
-    from app.services.gallery_dl import ensure_deno, install_gallerydl
+    # boot. Same install path as the page's manual Update button. Node, the JS runtime
+    # both downloaders need for YouTube, updates beside it rather than waiting for pip.
+    from app.services import node_runtime
+    from app.services.gallery_dl import install_gallerydl
 
     async def _auto_update_gallerydl():
         try:
@@ -374,12 +375,9 @@ async def lifespan(app: FastAPI):
             print("[startup] gallery-dl + yt-dlp nightly updated", flush=True)
         except Exception as exc:
             print(f"[startup] Could not update gallery-dl: {exc}", flush=True)
-        try:
-            await asyncio.to_thread(ensure_deno)
-        except Exception as exc:
-            print(f"[startup] Could not fetch deno: {exc}", flush=True)
 
     spawn(_auto_update_gallerydl())
+    spawn(asyncio.to_thread(node_runtime.try_install, node_runtime.update_node))
 
     yield
     fs_watcher.shutdown()

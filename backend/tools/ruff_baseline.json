@@ -10,7 +10,7 @@
     "S110": 2
   },
   "backend/app/main.py": {
-    "BLE001": 3,
+    "BLE001": 2,
     "PLR0915": 1,
     "TID251": 3
   },
@@ -59,7 +59,7 @@
     "TID251": 1
   },
   "backend/app/services/downloader.py": {
-    "BLE001": 7,
+    "BLE001": 6,
     "C901": 1,
     "PLR0912": 1,
     "PLR0915": 1,
@@ -81,7 +81,7 @@
     "S110": 2
   },
   "backend/app/services/gallery_dl.py": {
-    "BLE001": 2,
+    "BLE001": 1,
     "C901": 2,
     "PLR0912": 2,
     "PLR0915": 1,

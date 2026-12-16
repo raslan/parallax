@@ -56,6 +56,11 @@ def _empty_subf2m_page_cache():
 
 
 @pytest.fixture(autouse=True)
+def _no_node_download(monkeypatch):
+    monkeypatch.setattr("app.services.node_runtime.try_install", lambda *a: None)
+
+
+@pytest.fixture(autouse=True)
 def _private_subtitle_download_cache(tmp_path_factory, monkeypatch):
     from app.services import subtitle_downloads
 
@@ -70,7 +75,6 @@ def anon_client(engine, monkeypatch):
 
     monkeypatch.setattr("app.services.subtitle_sync.ensure_alass", lambda: None)
     monkeypatch.setattr("app.services.gallery_dl.install_gallerydl", lambda: None)
-    monkeypatch.setattr("app.services.gallery_dl.ensure_deno", lambda: None)
     monkeypatch.setattr("app.services.length_backfill.start", lambda: None)
     monkeypatch.setattr("app.compat.at_start", lambda: None)
     monkeypatch.setattr("app.compat.for_new_folder", lambda *a: None)
