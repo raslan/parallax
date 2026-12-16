@@ -561,3 +561,22 @@ def test_the_subtitle_search_stops_a_few_folders_down(obs, tree):
     (near / "v.fr.srt").write_text(SRT)
     langs = [t["lang"] for t in obs.get(f"{API}/subtitle-tracks", params={"path": "v.mp4"}).json()]
     assert langs == ["fr"]
+
+
+def test_file_serves_a_name_spelled_differently_in_folder_and_file(obs, tree):
+    folder = unicodedata.normalize("NFD", "무슨 말이 필요해")
+    name = unicodedata.normalize("NFC", "민주는강쥐 #아일릿.jpg")
+    (tree / folder).mkdir()
+    _jpeg(tree / folder / name)
+    _register(obs, [_row(f"{folder}/{name}")])
+    asked = unicodedata.normalize("NFC", f"{folder}/{name}")
+    assert obs.get(f"{API}/file", params={"path": asked}).status_code == 200
+
+
+def test_file_serves_a_name_that_is_half_composed_and_half_decomposed(obs, tree):
+    name = "민" + unicodedata.normalize("NFD", "주는") + " #아일릿.jpg"
+    _jpeg(tree / name)
+    _register(obs, [_row(name)])
+    asked = unicodedata.normalize("NFC", name)
+    assert asked != name
+    assert obs.get(f"{API}/file", params={"path": asked}).status_code == 200

@@ -41,7 +41,10 @@ def find_file(db: Session, base: str, rel: str) -> tuple[str, str, int] | None:
     """(kind, the path as the disk spells it, its row id) of the catalogued file at `rel` under
     `base`.
 
-    `rel` is the NFC key; a file named in NFD on disk is stored so, so both spellings are tried.
+    `rel` is the NFC key. The disk may spell a name in NFD, and one path can mix spellings (a
+    folder made on a Mac, a file downloaded here, even one name half and half). The two
+    whole-path spellings hit the path index; any other mix falls through to a scan of the
+    library's rows with the same extension, matched on the whole path in NFC.
     """
     root = base.rstrip(os.sep)
     spellings = {f"{root}/{rel}", f"{root}/{unicodedata.normalize('NFD', rel)}"}
@@ -51,6 +54,16 @@ def find_file(db: Session, base: str, rel: str) -> tuple[str, str, int] | None:
         ).first()
         if row is not None:
             return kind, row[0], row[1]
+    want = unicodedata.normalize("NFC", f"{root}/{rel}")
+    extension = os.path.splitext(rel)[1]
+    for kind, model in _TABLES:
+        for path, file_id in db.execute(
+            select(model.path, model.id).where(
+                model.path.startswith(f"{root}/"), model.path.endswith(extension)
+            )
+        ):
+            if unicodedata.normalize("NFC", path) == want:
+                return kind, path, file_id
     return None
 
 
