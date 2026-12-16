@@ -105,7 +105,7 @@ describe("TitlesStep", () => {
     expect(p.onSaveOptionsChange).toHaveBeenCalledWith({ keepExisting: true });
     fireEvent.click(box("Sync after download"));
     expect(p.onSaveOptionsChange).toHaveBeenCalledWith({ syncAfter: true });
-    fireEvent.click(screen.getByRole("button", { name: "ffsubsync" }));
+    fireEvent.click(screen.getByRole("radio", { name: "ffsubsync" }));
     expect(p.onSaveOptionsChange).toHaveBeenCalledWith({ engine: "ffsubsync" });
   });
 
@@ -116,7 +116,7 @@ describe("TitlesStep", () => {
     });
     expect(box("Keep existing subtitles").getAttribute("aria-checked")).toBe("true");
     expect(box("Sync after download").getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("button", { name: "ffsubsync" }).getAttribute("aria-pressed")).toBe(
+    expect(screen.getByRole("radio", { name: "ffsubsync" }).getAttribute("aria-checked")).toBe(
       "true",
     );
   });

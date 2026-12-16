@@ -6,13 +6,14 @@ import { COMMON_LANGS } from "@/lib/subtitle-langs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { seedSubtitles, subtitlesSchema } from "@/lib/schemas/settings";
+import { PICKED } from "@/lib/choiceStyles";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { SaveButton } from "./SaveButton";
 import { useSettingsForm } from "./useSettingsForm";
 import { LanguagePackCard } from "./LanguagePackCard";
 
 const CHIP =
   "px-2.5 py-1 rounded-md text-xs font-medium transition-colors border pointer-coarse:min-h-11 pointer-coarse:min-w-11";
-const CHIP_ON = "bg-primary/15 border-primary/40 text-primary";
 const CHIP_OFF =
   "bg-transparent border-border text-muted-foreground hover:border-border/80 hover:text-foreground";
 
@@ -71,8 +72,9 @@ export function SubtitlesTab() {
                             <button
                               key={code}
                               type="button"
+                              aria-pressed={field.value?.includes(code) ?? false}
                               onClick={() => toggle(code)}
-                              className={`${CHIP} ${field.value?.includes(code) ? CHIP_ON : CHIP_OFF}`}
+                              className={`${CHIP} ${field.value?.includes(code) ? PICKED : CHIP_OFF}`}
                             >
                               {label}
                             </button>
@@ -98,20 +100,14 @@ export function SubtitlesTab() {
                   regardless of subtitle language. alass also handles inserted/removed sections
                   (e.g. ad breaks); ffsubsync doesn't.
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {(["alass", "ffsubsync"] as const).map((code) => (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() =>
-                        form.setValue("subtitleSyncEngine", code, { shouldDirty: true })
-                      }
-                      className={`${CHIP} ${form.watch("subtitleSyncEngine") === code ? CHIP_ON : CHIP_OFF}`}
-                    >
-                      {code}
-                    </button>
-                  ))}
-                </div>
+                <ChoiceGroup
+                  label="Subtitle sync engine"
+                  value={form.watch("subtitleSyncEngine")}
+                  onChange={(code) =>
+                    form.setValue("subtitleSyncEngine", code, { shouldDirty: true })
+                  }
+                  options={(["alass", "ffsubsync"] as const).map((c) => ({ value: c, label: c }))}
+                />
               </div>
             </CardContent>
           </Card>

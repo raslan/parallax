@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
 import { TapHint } from "@/components/TapHint";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { formatSize } from "@/lib/format";
@@ -242,23 +243,15 @@ export function ManagePanel({
         </SheetHeader>
 
         <Section label={`Files · ${files.length}`}>
-          <div role="radiogroup" aria-label="Sync with" className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5">
             <span className="text-3xs text-muted-foreground">Sync with</span>
-            {ENGINES.map((e) => (
-              <button
-                key={e}
-                type="button"
-                role="radio"
-                aria-checked={engine === e}
-                onClick={() => setEngine(e)}
-                className={cn(
-                  "rounded border px-1.5 py-0.5 text-3xs pointer-coarse:min-h-11 pointer-coarse:px-3",
-                  engine === e ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted/50",
-                )}
-              >
-                {e}
-              </button>
-            ))}
+            <ChoiceGroup
+              label="Sync with"
+              value={engine}
+              onChange={setEngine}
+              itemClassName="min-h-6 px-2 text-3xs"
+              options={ENGINES.map((e) => ({ value: e, label: e }))}
+            />
           </div>
           {files.length === 0 ? (
             <p className="text-xs text-muted-foreground">This video has no subtitle files.</p>

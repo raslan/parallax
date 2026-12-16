@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import type { DownloadOptions } from "@/lib/schemas/download";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -73,27 +73,33 @@ export function OptionsPanel({
         <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
           Mode
         </p>
-        <div className="grid grid-cols-2 gap-1.5">
-          {[
-            { id: false, label: "Video", Icon: Video },
-            { id: true, label: "Audio only", Icon: Music },
-          ].map(({ id, label, Icon }) => (
-            <button
-              key={String(id)}
-              type="button"
-              onClick={() => handleModeToggle(id)}
-              className={cn(
-                "flex items-center gap-2 px-3 py-2 rounded border text-sm font-medium transition-colors pointer-coarse:min-h-11",
-                opts.audioOnly === id
-                  ? "border-primary/60 bg-primary/10 text-foreground"
-                  : "border-border/50 bg-background text-muted-foreground hover:border-border hover:text-foreground",
-              )}
-            >
-              <Icon className="h-3.5 w-3.5 shrink-0" />
-              {label}
-            </button>
-          ))}
-        </div>
+        <ChoiceGroup
+          label="Mode"
+          value={opts.audioOnly}
+          onChange={handleModeToggle}
+          className="grid grid-cols-2 gap-1.5"
+          itemClassName="min-h-9 justify-start text-sm"
+          options={[
+            {
+              value: false,
+              label: (
+                <>
+                  <Video className="h-3.5 w-3.5" />
+                  Video
+                </>
+              ),
+            },
+            {
+              value: true,
+              label: (
+                <>
+                  <Music className="h-3.5 w-3.5" />
+                  Audio only
+                </>
+              ),
+            },
+          ]}
+        />
       </div>
 
       {/* Quality — only for video */}
@@ -102,23 +108,13 @@ export function OptionsPanel({
           <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
             Quality
           </p>
-          <div className="grid grid-cols-3 gap-1">
-            {VIDEO_QUALITIES.map((q) => (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => set("quality", q.id)}
-                className={cn(
-                  "px-2 py-1.5 rounded border text-xs font-medium transition-colors pointer-coarse:min-h-11",
-                  opts.quality === q.id
-                    ? "border-primary/60 bg-primary/10 text-foreground"
-                    : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground",
-                )}
-              >
-                {q.label}
-              </button>
-            ))}
-          </div>
+          <ChoiceGroup
+            label="Quality"
+            value={opts.quality}
+            onChange={(v) => set("quality", v)}
+            className="grid grid-cols-3"
+            options={VIDEO_QUALITIES.map((q) => ({ value: q.id, label: q.label }))}
+          />
         </div>
       )}
 
@@ -126,28 +122,16 @@ export function OptionsPanel({
         <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
           {opts.audioOnly ? "Format" : "Codec"}
         </p>
-        <div className="flex gap-1 flex-wrap">
-          {(opts.audioOnly ? AUDIO_CODECS : VIDEO_CODECS.map((c) => c.id)).map((c) => {
-            const label = opts.audioOnly
-              ? c.toUpperCase()
-              : (VIDEO_CODECS.find((v) => v.id === c)?.label ?? c);
-            return (
-              <button
-                key={c}
-                type="button"
-                onClick={() => set("codec", c)}
-                className={cn(
-                  "px-2.5 py-1.5 rounded border text-xs font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
-                  opts.codec === c
-                    ? "border-primary/60 bg-primary/10 text-foreground"
-                    : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground",
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <ChoiceGroup
+          label={opts.audioOnly ? "Format" : "Codec"}
+          value={opts.codec}
+          onChange={(v) => set("codec", v)}
+          options={
+            opts.audioOnly
+              ? AUDIO_CODECS.map((c) => ({ value: c, label: c.toUpperCase() }))
+              : VIDEO_CODECS.map((c) => ({ value: c.id, label: c.label }))
+          }
+        />
       </div>
 
       <div className="space-y-1.5">
@@ -364,30 +348,18 @@ export function OptionsPanel({
           <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
             Anti-throttle
           </p>
-          <div className="flex gap-1">
-            {(
-              [
-                ["none", "None"],
-                ["site", "Site"],
-                ["url", "URL"],
-                ["custom", "Custom"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => set("refererMode", id)}
-                className={cn(
-                  "flex-1 px-2 py-1 rounded border text-2xs font-medium transition-colors pointer-coarse:min-h-11",
-                  opts.refererMode === id
-                    ? "border-primary/60 bg-primary/10 text-foreground"
-                    : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <ChoiceGroup
+            label="Anti-throttle"
+            value={opts.refererMode}
+            onChange={(v) => set("refererMode", v)}
+            className="grid grid-cols-4"
+            options={[
+              { value: "none", label: "None" },
+              { value: "site", label: "Site" },
+              { value: "url", label: "URL" },
+              { value: "custom", label: "Custom" },
+            ]}
+          />
           {opts.refererMode === "custom" && (
             <Input
               type="text"

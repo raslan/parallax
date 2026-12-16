@@ -10,6 +10,7 @@ import type {
 } from "@/types/gallery";
 import { DirPicker } from "@/components/DirPicker";
 import { TapHint } from "@/components/TapHint";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { LabeledSlider } from "@/components/LabeledSlider";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,33 +55,16 @@ const ScopeToggle = ({
   value: "list" | "all";
   onChange: (v: "list" | "all") => void;
 }) => (
-  <div
-    role="group"
-    aria-label={label}
-    className="flex rounded border border-border/50 text-3xs overflow-hidden"
-  >
-    {(
-      [
-        ["list", "This list"],
-        ["all", "All lists"],
-      ] as const
-    ).map(([id, text]) => (
-      <button
-        key={id}
-        type="button"
-        aria-pressed={value === id}
-        onClick={() => onChange(id)}
-        className={cn(
-          "px-2 py-0.5 transition-colors pointer-coarse:min-h-11 pointer-coarse:px-3",
-          value === id
-            ? "bg-primary/15 text-foreground"
-            : "text-muted-foreground hover:text-foreground",
-        )}
-      >
-        {text}
-      </button>
-    ))}
-  </div>
+  <ChoiceGroup
+    label={label}
+    value={value}
+    onChange={onChange}
+    itemClassName="min-h-6 px-2 text-3xs"
+    options={[
+      { value: "list", label: "This list" },
+      { value: "all", label: "All lists" },
+    ]}
+  />
 );
 
 export function GalleryOptionsPanel({

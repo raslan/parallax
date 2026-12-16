@@ -1,6 +1,7 @@
 import { Loader2, FolderOpen, FolderInput, Search, Clapperboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TapHint } from "@/components/TapHint";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Input } from "@/components/ui/input";
 
 export type IdentifyMode = "tv" | "movie" | "custom";
@@ -168,20 +169,13 @@ export function SetupBar({
             <SegmentLabel>
               {mode === "custom" ? "Custom show" : mode === "tv" ? "Show" : "Movie"}
             </SegmentLabel>
-            <div className="flex overflow-hidden rounded-md border border-border text-xs">
-              {MODES.map((m) => (
-                <button
-                  key={m.key}
-                  type="button"
-                  onClick={() => onModeChange(m.key)}
-                  className={`px-2.5 py-1 transition-colors pointer-coarse:min-h-11 pointer-coarse:px-4 ${
-                    mode === m.key ? "bg-primary text-primary-foreground" : "hover:bg-accent"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup
+              label="Match against"
+              value={mode}
+              onChange={onModeChange}
+              itemClassName="min-h-7"
+              options={MODES.map((m) => ({ value: m.key, label: m.label }))}
+            />
           </div>
 
           {mode === "custom" ? (

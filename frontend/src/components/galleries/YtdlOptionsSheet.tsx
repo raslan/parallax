@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
-import { cn } from "@/lib/utils";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { OptionSection } from "@/components/OptionSection";
 import type { GalleryOptions } from "@/lib/schemas/gallery";
 import { VIDEO_CODECS, VIDEO_QUALITIES } from "@/lib/galleryYtdl";
@@ -33,14 +33,6 @@ const Caption = ({ children }: { children: ReactNode }) => (
 );
 
 const inputCls = "h-8 px-2 text-xs font-mono";
-
-const chipCls = (active: boolean) =>
-  cn(
-    "px-2.5 py-1.5 rounded border text-xs font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
-    active
-      ? "border-primary/60 bg-primary/10 text-foreground"
-      : "border-border/50 text-muted-foreground hover:border-border hover:text-foreground",
-  );
 
 /**
  * yt-dlp options for the ytdl backend (YouTube channels / playlists / shorts etc.), mirroring the
@@ -86,45 +78,46 @@ export function YtdlOptionsSheet({
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Caption>Mode</Caption>
-            <div className="grid grid-cols-2 gap-1.5">
-              {[
-                { id: false, label: "Video", Icon: Video },
-                { id: true, label: "Audio only", Icon: Music },
-              ].map(({ id, label, Icon }) => (
-                <button
-                  key={String(id)}
-                  type="button"
-                  onClick={() => setAudioOnly(id)}
-                  className={cn(
-                    "flex items-center gap-2 px-3 py-2 rounded border text-sm font-medium transition-colors pointer-coarse:min-h-11",
-                    o.ytAudioOnly === id
-                      ? "border-primary/60 bg-primary/10 text-foreground"
-                      : "border-border/50 bg-background text-muted-foreground hover:border-border hover:text-foreground",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  {label}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup
+              label="Mode"
+              value={o.ytAudioOnly}
+              onChange={setAudioOnly}
+              className="grid grid-cols-2 gap-1.5"
+              itemClassName="min-h-9 justify-start text-sm"
+              options={[
+                {
+                  value: false,
+                  label: (
+                    <>
+                      <Video className="h-3.5 w-3.5" />
+                      Video
+                    </>
+                  ),
+                },
+                {
+                  value: true,
+                  label: (
+                    <>
+                      <Music className="h-3.5 w-3.5" />
+                      Audio only
+                    </>
+                  ),
+                },
+              ]}
+            />
           </div>
 
           {/* Quality — video only */}
           {!o.ytAudioOnly && (
             <div className="space-y-1.5">
               <Caption>Quality</Caption>
-              <div className="grid grid-cols-4 gap-1">
-                {VIDEO_QUALITIES.map((q) => (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => set("ytQuality", q.id)}
-                    className={chipCls(o.ytQuality === q.id)}
-                  >
-                    {q.label}
-                  </button>
-                ))}
-              </div>
+              <ChoiceGroup
+                label="Quality"
+                value={o.ytQuality}
+                onChange={(v) => set("ytQuality", v)}
+                className="grid grid-cols-4"
+                options={VIDEO_QUALITIES.map((q) => ({ value: q.id, label: q.label }))}
+              />
               <p className="text-3xs text-muted-foreground/50">
                 Caps the shorter side, so 1080p is 1920×1080 and a vertical video is 1080×1920.
               </p>
@@ -133,20 +126,16 @@ export function YtdlOptionsSheet({
 
           <div className="space-y-1.5">
             <Caption>{o.ytAudioOnly ? "Format" : "Codec"}</Caption>
-            <div className="flex gap-1 flex-wrap">
-              {(o.ytAudioOnly ? AUDIO_CODECS : VIDEO_CODECS.map((c) => c.id)).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => set("ytCodec", c)}
-                  className={chipCls(o.ytCodec === c)}
-                >
-                  {o.ytAudioOnly
-                    ? c.toUpperCase()
-                    : (VIDEO_CODECS.find((v) => v.id === c)?.label ?? c)}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup
+              label={o.ytAudioOnly ? "Format" : "Codec"}
+              value={o.ytCodec}
+              onChange={(v) => set("ytCodec", v)}
+              options={
+                o.ytAudioOnly
+                  ? AUDIO_CODECS.map((c) => ({ value: c, label: c.toUpperCase() }))
+                  : VIDEO_CODECS.map((c) => ({ value: c.id, label: c.label }))
+              }
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -158,7 +147,7 @@ export function YtdlOptionsSheet({
                 min={1}
                 max={64}
                 {...register("ytConcurrentFragments", { valueAsNumber: true })}
-                className={cn(inputCls, "w-16")}
+                className={`${inputCls} w-16`}
               />
               <span className="text-3xs text-muted-foreground/50">
                 per-file download connections · 4 default, higher = faster on fragmented sources
@@ -229,18 +218,13 @@ export function YtdlOptionsSheet({
           <OptionSection title="Advanced">
             <div className="space-y-1.5">
               <Caption>Referer</Caption>
-              <div className="grid grid-cols-4 gap-1">
-                {REFERER_MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => set("ytRefererMode", m.id)}
-                    className={chipCls(o.ytRefererMode === m.id)}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+              <ChoiceGroup
+                label="Referer"
+                value={o.ytRefererMode}
+                onChange={(v) => set("ytRefererMode", v)}
+                className="grid grid-cols-4"
+                options={REFERER_MODES.map((m) => ({ value: m.id, label: m.label }))}
+              />
               {o.ytRefererMode === "custom" && (
                 <Input
                   type="text"

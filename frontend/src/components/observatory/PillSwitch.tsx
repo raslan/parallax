@@ -2,6 +2,7 @@ import { useRef } from "react";
 import type { LucideIcon } from "lucide-react";
 import { OB_INSET_SEGMENT, OB_SEGMENT } from "@/lib/observatoryControls";
 import { cn } from "@/lib/utils";
+import { PICKED } from "@/lib/choiceStyles";
 
 export function PillSwitch<T extends string>({
   label,
@@ -65,7 +66,7 @@ export function PillSwitch<T extends string>({
           className={cn(
             inset ? [OB_INSET_SEGMENT, "touch-target rounded-(--ob-radius-pill)"] : OB_SEGMENT,
             "inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            value === o.id ? "bg-primary/20 text-foreground" : "text-muted-foreground",
+            value === o.id ? PICKED : "text-muted-foreground",
           )}
         >
           {o.icon && <o.icon className="size-3.5 shrink-0" aria-hidden />}

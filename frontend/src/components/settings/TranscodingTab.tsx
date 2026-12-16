@@ -1,6 +1,7 @@
 import { Controller } from "react-hook-form";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { LabeledSlider } from "@/components/LabeledSlider";
 import { transcodingSchema, seedTranscoding } from "@/lib/schemas/settings";
 import { SaveButton } from "./SaveButton";
@@ -80,22 +81,12 @@ export function TranscodingTab() {
                       />
                       <span className="text-sm font-mono w-4 text-center">{field.value}</span>
                     </div>
-                    <div className="flex gap-1 flex-wrap">
-                      {[1, 2, 3, 4].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => field.onChange(n)}
-                          className={`px-3 py-1 rounded text-xs border transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${
-                            field.value === n
-                              ? "bg-primary text-primary-foreground border-primary"
-                              : "border-border hover:bg-accent"
-                          }`}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
+                    <ChoiceGroup
+                      label="Concurrent video transcodes presets"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={[1, 2, 3, 4].map((n) => ({ value: n, label: n }))}
+                    />
                   </>
                 )}
               />

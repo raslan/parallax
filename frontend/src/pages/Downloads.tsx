@@ -26,6 +26,7 @@ import { PlaylistGroup } from "@/components/downloads/PlaylistGroup";
 import { OptionsPanel } from "@/components/downloads/OptionsPanel";
 import { TwoColumnShell } from "@/components/TwoColumnShell";
 import { Textarea } from "@/components/ui/textarea";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { downloadOptionsSchema, type DownloadOptions } from "@/lib/schemas/download";
 import { zodResolver } from "@/lib/zodResolver";
 import { YtdlpBanner } from "@/components/downloads/YtdlpBanner";
@@ -387,22 +388,16 @@ export function Downloads() {
                     </Badge>
                   )}
                   {downloads.length > 0 && (
-                    <div className="flex items-center gap-1">
-                      {(["all", "active", "completed", "failed"] as const).map((f) => (
-                        <button
-                          key={f}
-                          onClick={() => setStatusFilter(f)}
-                          className={cn(
-                            "px-2 py-0.5 rounded text-3xs font-medium transition-colors capitalize pointer-coarse:min-h-11 pointer-coarse:px-3",
-                            statusFilter === f
-                              ? "bg-primary/15 text-primary border border-primary/30"
-                              : "text-muted-foreground/50 hover:text-muted-foreground border border-transparent",
-                          )}
-                        >
-                          {f}
-                        </button>
-                      ))}
-                    </div>
+                    <ChoiceGroup
+                      label="Show downloads"
+                      value={statusFilter}
+                      onChange={setStatusFilter}
+                      itemClassName="min-h-6 px-2 text-3xs capitalize"
+                      options={(["all", "active", "completed", "failed"] as const).map((f) => ({
+                        value: f,
+                        label: f,
+                      }))}
+                    />
                   )}
                 </div>
                 {/* Wraps between actions, never inside a label. */}

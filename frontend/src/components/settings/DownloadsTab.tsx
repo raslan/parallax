@@ -6,6 +6,7 @@ import { api, qk } from "@/lib/api";
 import { DirPicker } from "@/components/DirPicker";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { LabeledSlider } from "@/components/LabeledSlider";
 import { downloadsSettingsSchema, seedDownloads } from "@/lib/schemas/settings";
 import { SaveButton } from "./SaveButton";
@@ -129,22 +130,13 @@ export function DownloadsTab() {
             render={({ field }) => (
               <div>
                 <p className="text-xs text-muted-foreground mb-2">Release channel</p>
-                <div className="flex gap-1">
-                  {(["stable", "nightly"] as const).map((ch) => (
-                    <button
-                      key={ch}
-                      type="button"
-                      onClick={() => field.onChange(ch)}
-                      className={`px-3 py-1 rounded text-xs border transition-colors capitalize pointer-coarse:min-h-11 ${
-                        field.value === ch
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "border-border hover:bg-accent"
-                      }`}
-                    >
-                      {ch}
-                    </button>
-                  ))}
-                </div>
+                <ChoiceGroup
+                  label="Release channel"
+                  value={field.value}
+                  onChange={field.onChange}
+                  itemClassName="capitalize"
+                  options={(["stable", "nightly"] as const).map((c) => ({ value: c, label: c }))}
+                />
                 <p className="text-xs text-muted-foreground mt-1.5">
                   {field.value === "nightly"
                     ? "Built nightly from master — latest fixes, may be unstable."

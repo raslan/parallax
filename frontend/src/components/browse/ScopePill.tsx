@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { Scope } from "@/lib/libraryScope";
 import { cn } from "@/lib/utils";
+import { PICKED } from "@/lib/choiceStyles";
 
 const OPTIONS: { id: Scope; label: string; hint: string }[] = [
   { id: "all", label: "All", hint: "Every file in the library, with no folders" },
@@ -62,7 +63,7 @@ export function ScopePill({ value, onChange }: { value: Scope; onChange: (s: Sco
             "h-8 px-3 transition-colors pointer-coarse:h-full pointer-coarse:px-4",
             "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             value === o.id
-              ? "bg-accent text-foreground"
+              ? PICKED
               : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
           )}
         >

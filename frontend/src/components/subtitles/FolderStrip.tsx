@@ -10,6 +10,7 @@ import { DirPicker } from "@/components/DirPicker";
 import { Tip } from "@/components/Tip";
 import { COMMON_LANGS, languageName } from "@/lib/subtitle-langs";
 import { cn } from "@/lib/utils";
+import { PICKED } from "@/lib/choiceStyles";
 import { isEnter } from "@/lib/enterKey";
 import type { SubtitleProvider } from "@/types/subtitle";
 
@@ -49,9 +50,7 @@ const CHIP_LINE = "h-6.5 pointer-coarse:h-11";
 const chip = (on: boolean) =>
   cn(
     "flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:px-3.5",
-    on
-      ? "border-primary/40 bg-primary/15 text-primary"
-      : "border-border text-muted-foreground hover:text-foreground",
+    on ? PICKED : "border-border text-muted-foreground hover:text-foreground",
   );
 
 /**

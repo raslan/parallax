@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { modelsApi, qk } from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { LabeledSlider } from "@/components/LabeledSlider";
 import { aiModelsSchema, seedAiModels } from "@/lib/schemas/settings";
 import { SaveButton } from "./SaveButton";
@@ -42,22 +43,12 @@ function SliderRow({
           {unit ? ` ${unit}` : ""}
         </span>
       </div>
-      <div className="flex gap-1 flex-wrap">
-        {presets.map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => onChange(n)}
-            className={`px-3 py-1 rounded text-xs border transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${
-              value === n
-                ? "bg-primary text-primary-foreground border-primary"
-                : "border-border hover:bg-accent"
-            }`}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
+      <ChoiceGroup
+        label={`${label} presets`}
+        value={value}
+        onChange={onChange}
+        options={presets.map((n) => ({ value: n, label: n }))}
+      />
     </>
   );
 }

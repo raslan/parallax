@@ -110,7 +110,7 @@ describe("Galleries per-list content type", () => {
   it("saves a toggle to the list endpoint, not the global options", async () => {
     fileModeApi();
     renderPage();
-    await screen.findByRole("group", { name: "Content type scope" });
+    await screen.findByRole("radiogroup", { name: "Content type scope" });
     await waitFor(() =>
       expect((screen.getByRole("checkbox", { name: "Image" }) as HTMLButtonElement).disabled).toBe(
         false,
@@ -126,7 +126,7 @@ describe("Galleries per-list content type", () => {
   it("All lists scope edits the global options instead", async () => {
     fileModeApi();
     renderPage();
-    const group = await screen.findByRole("group", { name: "Content type scope" });
+    const group = await screen.findByRole("radiogroup", { name: "Content type scope" });
     fireEvent.click(within(group).getByText("All lists"));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Image" }));
     await waitFor(() => expect(api.putGalleryOptions).toHaveBeenCalled(), { timeout: 3000 });
@@ -175,7 +175,7 @@ describe("Galleries per-list base directory", () => {
   it("shows the same scope toggle as content type", async () => {
     fileModeApi();
     renderPage();
-    expect(await screen.findByRole("group", { name: "Base directory scope" })).toBeTruthy();
+    expect(await screen.findByRole("radiogroup", { name: "Base directory scope" })).toBeTruthy();
     expect(screen.queryByText(/Overrides the global setting/)).toBeNull();
   });
 
@@ -194,7 +194,7 @@ describe("Galleries per-list base directory", () => {
   it("saves a chosen folder to the list endpoint, not the global options", async () => {
     fileModeApi();
     renderPage();
-    await screen.findByRole("group", { name: "Base directory scope" });
+    await screen.findByRole("radiogroup", { name: "Base directory scope" });
     await waitFor(() =>
       expect((screen.getByText("Change") as HTMLButtonElement).disabled).toBe(false),
     );
@@ -207,7 +207,7 @@ describe("Galleries per-list base directory", () => {
   it("All lists scope writes the directory through the global options", async () => {
     fileModeApi();
     renderPage();
-    const group = await screen.findByRole("group", { name: "Base directory scope" });
+    const group = await screen.findByRole("radiogroup", { name: "Base directory scope" });
     fireEvent.click(within(group).getByText("All lists"));
     fireEvent.click(screen.getByText("Change"));
     fireEvent.click(await screen.findByText("pick /media/art"));
@@ -220,11 +220,11 @@ describe("Galleries per-list base directory", () => {
   it("keeps each override's scope independent", async () => {
     fileModeApi();
     renderPage();
-    const dirGroup = await screen.findByRole("group", { name: "Base directory scope" });
-    const typeGroup = screen.getByRole("group", { name: "Content type scope" });
-    fireEvent.click(within(typeGroup).getByRole("button", { name: "All lists" }));
+    const dirGroup = await screen.findByRole("radiogroup", { name: "Base directory scope" });
+    const typeGroup = screen.getByRole("radiogroup", { name: "Content type scope" });
+    fireEvent.click(within(typeGroup).getByRole("radio", { name: "All lists" }));
     expect(
-      within(dirGroup).getByRole("button", { name: "This list" }).getAttribute("aria-pressed"),
+      within(dirGroup).getByRole("radio", { name: "This list" }).getAttribute("aria-checked"),
     ).toBe("true");
   });
 
@@ -242,7 +242,7 @@ describe("Galleries per-list base directory", () => {
         : { override: null, effective: "/g" },
     );
     renderPage();
-    await screen.findByRole("group", { name: "Base directory scope" });
+    await screen.findByRole("radiogroup", { name: "Base directory scope" });
     await waitFor(() =>
       expect((screen.getByText("Change") as HTMLButtonElement).disabled).toBe(false),
     );
@@ -259,7 +259,7 @@ describe("Galleries per-list base directory", () => {
   it("has no per-list directory control in paste mode", async () => {
     renderPage();
     await screen.findByText("Base directory");
-    expect(screen.queryByRole("group", { name: "Base directory scope" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Base directory scope" })).toBeNull();
     expect(api.getGalleryListDir).not.toHaveBeenCalled();
   });
 });

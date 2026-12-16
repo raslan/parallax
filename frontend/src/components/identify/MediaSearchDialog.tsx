@@ -4,6 +4,7 @@ import { FitDialogContent } from "@/components/FitDialogContent";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { isEnter } from "@/lib/enterKey";
@@ -90,24 +91,21 @@ export function MediaSearchDialog({
 
         {/* Below `sm` the media type takes a line of its own, over the box and its button. */}
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-          <div className="flex shrink-0 overflow-hidden rounded-md border border-border text-xs max-sm:basis-full">
-            {(["tv", "movie"] as MediaType[]).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => {
-                  onMediaTypeChange(t);
-                  setResults([]);
-                  setSearchedFor("");
-                }}
-                className={`px-3 py-2 transition-colors max-sm:flex-1 pointer-coarse:min-h-11 ${
-                  mediaType === t ? "bg-primary text-primary-foreground" : "hover:bg-accent"
-                }`}
-              >
-                {t === "tv" ? "TV Show" : "Movie"}
-              </button>
-            ))}
-          </div>
+          <ChoiceGroup
+            label="Type"
+            value={mediaType}
+            onChange={(t) => {
+              onMediaTypeChange(t);
+              setResults([]);
+              setSearchedFor("");
+            }}
+            className="shrink-0 flex-nowrap max-sm:basis-full"
+            itemClassName="min-h-9 max-sm:flex-1"
+            options={[
+              { value: "tv", label: "TV Show" },
+              { value: "movie", label: "Movie" },
+            ]}
+          />
           <Input
             type="text"
             aria-label="Title"

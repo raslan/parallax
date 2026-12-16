@@ -193,7 +193,7 @@ describe("MatchesView", () => {
     ]);
     fireEvent.click(box("Keep existing subtitles"));
     fireEvent.click(box("Sync after download"));
-    fireEvent.click(screen.getByRole("button", { name: "ffsubsync" }));
+    fireEvent.click(screen.getByRole("radio", { name: "ffsubsync" }));
     fireEvent.click(screen.getByRole("button", { name: "Download 2 subtitles" }));
     expect(p.onDownload).toHaveBeenCalledWith({
       keep_existing: true,

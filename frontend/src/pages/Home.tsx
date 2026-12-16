@@ -221,7 +221,11 @@ export function Home() {
             aria-label="Time range"
           >
             {RANGES.map((r) => (
-              <ToggleGroupItem key={r.key} value={r.key} className="pointer-coarse:h-11">
+              <ToggleGroupItem
+                key={r.key}
+                value={r.key}
+                className="pointer-coarse:h-11 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-px-on-accent"
+              >
                 {r.label}
               </ToggleGroupItem>
             ))}

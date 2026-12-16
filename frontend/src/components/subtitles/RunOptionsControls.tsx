@@ -1,6 +1,6 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import type { RunOptions, SyncEngine } from "@/lib/subtitleRunDock";
-import { cn } from "@/lib/utils";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 
 const ENGINES: SyncEngine[] = ["alass", "ffsubsync"];
 
@@ -36,24 +36,13 @@ export function RunOptionsControls({
           />
           Sync after download
         </label>
-        <span className="flex overflow-hidden rounded-md border border-border">
-          {ENGINES.map((e) => (
-            <button
-              key={e}
-              type="button"
-              aria-pressed={options.engine === e}
-              onClick={() => onChange({ engine: e })}
-              className={cn(
-                "px-2 py-0.5 font-mono text-3xs transition-colors pointer-coarse:min-h-9 pointer-coarse:px-3",
-                options.engine === e
-                  ? "bg-primary/15 text-primary"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {e}
-            </button>
-          ))}
-        </span>
+        <ChoiceGroup
+          label="Sync engine"
+          value={options.engine}
+          onChange={(engine) => onChange({ engine })}
+          itemClassName="min-h-6 px-2 font-mono text-3xs"
+          options={ENGINES.map((e) => ({ value: e, label: e }))}
+        />
       </span>
     </>
   );

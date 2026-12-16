@@ -1,5 +1,6 @@
 import { LayoutGrid, List, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PICKED } from "@/lib/choiceStyles";
 
 export function ToolbarSearch({
   value,
@@ -66,9 +67,7 @@ export function ViewToggle({
       data-testid={`view-${mode}`}
       className={cn(
         "flex h-8 w-8 items-center justify-center transition-colors pointer-coarse:h-full pointer-coarse:w-11",
-        value === mode
-          ? "bg-accent text-foreground"
-          : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+        value === mode ? PICKED : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
       )}
     >
       <Icon className="h-3.5 w-3.5" />

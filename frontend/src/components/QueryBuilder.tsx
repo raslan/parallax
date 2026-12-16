@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { LabeledSlider } from "@/components/LabeledSlider";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
@@ -166,23 +167,12 @@ function PresetChips<T>({
 }) {
   if (!field.presets) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {field.presets.map((p) => (
-        <button
-          key={p.label}
-          type="button"
-          onClick={() => onChange(p.value)}
-          className={cn(
-            "rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors pointer-coarse:min-h-11",
-            value === p.value
-              ? "border-primary bg-primary/15 text-primary"
-              : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
-          )}
-        >
-          {p.label}
-        </button>
-      ))}
-    </div>
+    <ChoiceGroup
+      label={`${field.label} presets`}
+      value={field.presets.find((p) => p.value === value)?.label}
+      onChange={(label) => onChange(field.presets!.find((p) => p.label === label)!.value)}
+      options={field.presets.map((p) => ({ value: p.label, label: p.label }))}
+    />
   );
 }
 
@@ -233,30 +223,19 @@ function ValueEditor<T>({
   if (field.valueType === "date_offset") {
     const dv: DateValue = (value as DateValue) ?? { n: 30, unit: "days" };
     const absolute = isAbsoluteDate(dv);
-    const modeBtn = (active: boolean) =>
-      cn(
-        "flex-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors pointer-coarse:min-h-11",
-        active
-          ? "border-primary bg-primary/15 text-primary"
-          : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
-      );
     const modeToggle = (
-      <div className="flex gap-1.5">
-        <button
-          type="button"
-          className={modeBtn(!absolute)}
-          onClick={() => absolute && onChange({ n: 30, unit: "days" })}
-        >
-          Relative
-        </button>
-        <button
-          type="button"
-          className={modeBtn(absolute)}
-          onClick={() => !absolute && onChange({ date: toIsoDate(new Date()) })}
-        >
-          Date
-        </button>
-      </div>
+      <ChoiceGroup
+        label="How the date is given"
+        value={absolute ? "date" : "relative"}
+        onChange={(mode) =>
+          onChange(mode === "date" ? { date: toIsoDate(new Date()) } : { n: 30, unit: "days" })
+        }
+        className="grid grid-cols-2"
+        options={[
+          { value: "relative", label: "Relative" },
+          { value: "date", label: "Date" },
+        ]}
+      />
     );
     if (isAbsoluteDate(dv)) {
       return (
@@ -312,45 +291,28 @@ function ValueEditor<T>({
           />
           <span className="text-xs text-muted-foreground">ago</span>
         </div>
-        <div className="flex gap-1.5">
-          {(["days", "weeks", "months"] as const).map((unit) => (
-            <button
-              key={unit}
-              type="button"
-              onClick={() => onChange({ ...v, unit })}
-              className={cn(
-                "flex-1 rounded-md border px-2.5 py-1 text-xs font-medium capitalize transition-colors pointer-coarse:min-h-11",
-                v.unit === unit
-                  ? "border-primary bg-primary/15 text-primary"
-                  : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
-              )}
-            >
-              {unit}
-            </button>
-          ))}
-        </div>
+        <ChoiceGroup
+          label="Unit"
+          value={v.unit}
+          onChange={(unit) => onChange({ ...v, unit })}
+          className="grid grid-cols-3"
+          itemClassName="capitalize"
+          options={(["days", "weeks", "months"] as const).map((u) => ({ value: u, label: u }))}
+        />
       </div>
     );
   }
   if (field.valueType === "select") {
     return (
-      <div className="flex flex-wrap gap-1.5">
-        {field.options?.map((opt) => (
-          <button
-            key={String(opt.value)}
-            type="button"
-            onClick={() => onChange(opt.value)}
-            className={cn(
-              "rounded-md border px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11",
-              value === opt.value
-                ? "border-primary bg-primary/15 text-primary"
-                : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
-            )}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+      <ChoiceGroup
+        label={field.label}
+        value={String(value)}
+        onChange={(picked) =>
+          onChange(field.options!.find((o) => String(o.value) === picked)!.value)
+        }
+        itemClassName="text-sm"
+        options={(field.options ?? []).map((o) => ({ value: String(o.value), label: o.label }))}
+      />
     );
   }
   if (field.valueType === "boolean") {
