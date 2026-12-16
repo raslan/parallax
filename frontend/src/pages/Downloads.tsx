@@ -309,14 +309,14 @@ export function Downloads() {
                 href="https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary/70 hover:text-primary transition-colors underline underline-offset-2"
+                className="text-primary hover:text-primary/80 transition-colors underline underline-offset-2"
               >
                 1000+ other sites
               </a>
               . Or{" "}
               <RouterLink
                 to="/galleries"
-                className="text-primary/70 hover:text-primary transition-colors underline underline-offset-2"
+                className="text-primary hover:text-primary/80 transition-colors underline underline-offset-2"
               >
                 download galleries
               </RouterLink>

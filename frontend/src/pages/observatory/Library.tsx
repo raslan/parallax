@@ -98,6 +98,7 @@ function AllFiles() {
 
   return (
     <div className={SHELL}>
+      <h1 className="sr-only">Library</h1>
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}

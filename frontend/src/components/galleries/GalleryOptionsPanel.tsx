@@ -142,7 +142,7 @@ export function GalleryOptionsPanel({
             type="button"
             disabled={listDirScope && !listDir.data}
             onClick={() => setShowDirPicker((v) => !v)}
-            className="touch-target text-3xs text-primary/70 hover:text-primary underline underline-offset-2 shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
+            className="touch-target text-3xs text-primary hover:text-primary/80 underline underline-offset-2 shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Change
           </button>
@@ -154,7 +154,7 @@ export function GalleryOptionsPanel({
             <button
               type="button"
               onClick={listDir.onClear}
-              className="touch-target text-primary/70 hover:text-primary underline underline-offset-2"
+              className="touch-target text-primary hover:text-primary/80 underline underline-offset-2"
             >
               Use global
             </button>
@@ -237,7 +237,7 @@ export function GalleryOptionsPanel({
             <button
               type="button"
               onClick={listTypes.onClear}
-              className="touch-target text-primary/70 hover:text-primary underline underline-offset-2"
+              className="touch-target text-primary hover:text-primary/80 underline underline-offset-2"
             >
               Use global
             </button>
@@ -279,7 +279,7 @@ export function GalleryOptionsPanel({
           <button
             type="button"
             onClick={() => setShowMin(true)}
-            className="text-3xs text-primary/70 hover:text-primary underline underline-offset-2 pointer-coarse:min-h-11"
+            className="text-3xs text-primary hover:text-primary/80 underline underline-offset-2 pointer-coarse:min-h-11"
           >
             ＋ min size
           </button>

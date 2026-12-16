@@ -199,7 +199,7 @@ export function OptionsPanel({
           <button
             type="button"
             onClick={() => setShowDirPicker(!showDirPicker)}
-            className="touch-target text-3xs text-primary/70 hover:text-primary transition-colors shrink-0 underline underline-offset-2"
+            className="touch-target text-3xs text-primary hover:text-primary/80 transition-colors shrink-0 underline underline-offset-2"
           >
             Change
           </button>
