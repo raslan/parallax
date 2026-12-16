@@ -178,7 +178,6 @@ export function HardwareTab() {
               {!pkg?.installed && !installing && (
                 <Button
                   size="sm"
-                  variant="outline"
                   className="h-7 text-xs gap-1 pointer-coarse:h-11"
                   onClick={install}
                   disabled={busy || isLoading}

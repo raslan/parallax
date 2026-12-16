@@ -104,7 +104,7 @@ export function FolderStrip({
           className="min-w-0 flex-1 basis-36 font-mono text-sm max-sm:basis-full"
         />
         <Button
-          variant="outline"
+          variant={folder ? "outline" : "default"}
           size="sm"
           onClick={() => setPicking(true)}
           className="max-sm:flex-1 pointer-coarse:h-11"

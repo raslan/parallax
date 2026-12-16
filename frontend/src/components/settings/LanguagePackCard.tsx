@@ -144,7 +144,6 @@ export function LanguagePackCard({
           {!pack.installed && !installing && (
             <Button
               size="sm"
-              variant="outline"
               className="h-7 text-xs gap-1 pointer-coarse:h-11"
               onClick={install}
               disabled={busy}
@@ -157,7 +156,6 @@ export function LanguagePackCard({
           {pack.installed && actions.activate && !pack.active && (
             <Button
               size="sm"
-              variant="outline"
               className="h-7 text-xs pointer-coarse:h-11 pointer-coarse:min-w-11"
               onClick={use}
               disabled={busy}

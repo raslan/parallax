@@ -1,5 +1,12 @@
 import { Plus, X, RotateCw, RotateCcw, RefreshCw } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { UnitInput } from "@/components/UnitInput";
 
@@ -228,29 +235,28 @@ export function ToolboxFixChips({
       })}
 
       {inactive.length > 0 && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <button className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground hover:border-solid hover:text-foreground transition-colors pointer-coarse:min-h-11">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="sm" className="pointer-coarse:h-11">
               <Plus className="h-3.5 w-3.5" />
               Add fix
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
             align="start"
-            className="w-56 p-1 max-h-(--radix-popover-content-available-height) overflow-y-auto"
+            className="w-56 max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto"
           >
             {inactive.map((key) => (
-              <button
+              <DropdownMenuItem
                 key={key}
-                type="button"
-                onClick={() => onAdd(key)}
-                className="flex w-full items-center rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent pointer-coarse:min-h-11"
+                onSelect={() => onAdd(key)}
+                className="pointer-coarse:min-h-11"
               >
                 {FIX_LABEL[key]}
-              </button>
+              </DropdownMenuItem>
             ))}
-          </PopoverContent>
-        </Popover>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );

@@ -143,7 +143,6 @@ export function ModelCard({
           {!model.downloaded && !model.bundled && !downloading && (
             <Button
               size="sm"
-              variant="outline"
               className="h-7 text-xs gap-1 pointer-coarse:h-11"
               onClick={download}
               disabled={busy}
@@ -161,7 +160,6 @@ export function ModelCard({
             <>
               <Button
                 size="sm"
-                variant="outline"
                 className="h-7 text-xs pointer-coarse:h-11 pointer-coarse:min-w-11"
                 onClick={activate}
                 disabled={busy}

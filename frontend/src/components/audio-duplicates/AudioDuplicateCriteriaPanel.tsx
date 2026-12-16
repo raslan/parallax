@@ -1,5 +1,12 @@
 import { Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DateBasisChoice } from "@/components/duplicates/DateBasisChoice";
 import { SharedAudioEditor } from "@/components/duplicates/SharedAudioEditor";
 import { TapHint } from "@/components/TapHint";
@@ -169,33 +176,32 @@ export function AudioDuplicateCriteriaPanel({
       })}
 
       {inactive.length > 0 && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <button className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-solid hover:text-foreground pointer-coarse:min-h-11">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" size="sm" className="pointer-coarse:h-11">
               <Plus className="h-3.5 w-3.5" />
               Add criterion
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
             align="start"
-            className="max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto p-1"
+            className="max-h-(--radix-dropdown-menu-content-available-height) w-72 overflow-y-auto"
           >
             {inactive.map((def) => (
-              <button
+              <DropdownMenuItem
                 key={String(def.flag)}
-                type="button"
-                onClick={() => patch({ [def.flag]: true } as Patch)}
-                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent pointer-coarse:min-h-11"
+                onSelect={() => patch({ [def.flag]: true } as Patch)}
+                className="pointer-coarse:min-h-11"
               >
                 <span
                   className="h-1.5 w-1.5 shrink-0 rounded-full"
                   style={{ background: CATEGORY_COLOR[def.category] }}
                 />
                 <span className="flex-1">{def.label}</span>
-              </button>
+              </DropdownMenuItem>
             ))}
-          </PopoverContent>
-        </Popover>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );

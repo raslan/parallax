@@ -64,7 +64,6 @@ export function MaintenanceTask({
             <p className="text-sm text-muted-foreground">{description}</p>
           </div>
           <Button
-            variant="outline"
             size="sm"
             onClick={onFind}
             disabled={finding || deleting}

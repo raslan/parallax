@@ -99,7 +99,7 @@ export function SetupBar({
             )}
             <Button
               type="button"
-              variant="outline"
+              variant={folderPath ? "outline" : "default"}
               size="sm"
               onClick={onBrowseSource}
               className="shrink-0 gap-1.5 pointer-coarse:h-11"
