@@ -111,6 +111,31 @@ export default [
     crop: { rect: { x: 832, y: 0, width: 608, height: 810 } },
   },
   {
+    id: "features/image-compress/live-photos",
+    kind: "still",
+    route: "/image-compress",
+    alt: "The Live Photos window on image Compress: a choice between keeping the clip beside the compressed photo and skipping Live Photos, with Cancel and Compress buttons.",
+    waitFor: [/Make images smaller/, /live/i],
+    setup: async (page) => {
+      await page
+        .locator("main")
+        .getByText(/^live\.HEIC$/i)
+        .first()
+        .click();
+      await page
+        .getByText(/1 selected/)
+        .first()
+        .waitFor({ timeout: 10000 });
+      await page
+        .getByRole("button", { name: /^Compress/ })
+        .last()
+        .click();
+      await page.getByText(/What happens to their motion clips/).waitFor({ timeout: 15000 });
+      await page.waitForTimeout(600);
+    },
+    crop: { selectors: ["div.fixed.inset-0.z-50 > div.relative"], pad: 24 },
+  },
+  {
     id: "features/image-compress/page",
     kind: "still",
     route: "/image-compress",

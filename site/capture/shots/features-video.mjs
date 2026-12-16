@@ -8,6 +8,23 @@ export default [
     crop: { rect: { x: 240, y: 200, width: 1184, height: 330 } },
   },
   {
+    id: "features/libraries/computed",
+    kind: "still",
+    route: "/settings?tab=libraries",
+    alt: "What is computed for a library: for videos the Exact-match hash, Visual fingerprint and Thumbnails, for images the Visual fingerprint, Content detection and Thumbnails, each with how many files have it and Compute and Delete buttons.",
+    waitFor: [/scanned/],
+    setup: async (page) => {
+      await page
+        .getByRole("button", { name: /^What is computed in/ })
+        .first()
+        .click();
+      await page.getByText("Thumbnails").first().waitFor({ timeout: 15000 });
+      await page.waitForTimeout(600);
+    },
+    viewport: { width: 1440, height: 1150 },
+    crop: { rect: { x: 240, y: 80, width: 1184, height: 900 } },
+  },
+  {
     id: "features/files/view-filter",
     kind: "still",
     route: "/files",

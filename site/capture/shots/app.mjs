@@ -56,6 +56,14 @@ export default [
     crop: { rect: { x: 240, y: 80, width: 1184, height: 900 } },
   },
   {
+    id: "app/settings/maintenance",
+    kind: "still",
+    route: "/settings?tab=maintenance",
+    alt: "Settings, Maintenance tab: a card for leftover download files and a card for kept backups of removed libraries, each with a Find button.",
+    waitFor: [/Leftover download files/],
+    crop: { rect: { x: 240, y: 80, width: 1184, height: 500 } },
+  },
+  {
     id: "app/settings/hardware",
     kind: "still",
     route: "/settings?tab=hardware",

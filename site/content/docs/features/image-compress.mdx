@@ -60,6 +60,8 @@ Parallax can read HEIC and HEIF (iPhone) and AVIF pictures, but it never writes 
 
 ## Live Photos
 
+<Shot id="features/image-compress/live-photos" />
+
 A Live Photo is a picture with a short video clip beside it. When your selection includes any, clicking **Compress** opens a window that asks what to do with the clips. You choose there and confirm once:
 
 - **Keep the clip** is the default. The photo is compressed and the clip stays beside it, still working as a Live Photo. The clip is never re-encoded or changed. This only works when the result is a JPEG and **Strip metadata** is off, because the link between a photo and its clip is stored in the photo's metadata. With WebP, PNG or **Strip metadata** on, the choice is greyed out and the window says why. If it was selected at that moment, the page switches to **Skip Live Photos**, tells you so, and keeps it on Skip until you choose again, even if you turn the setting back. If the Live Photo check cannot run, Compress still works, and the server refuses a combination that cannot work with a message.

@@ -3235,5 +3235,38 @@
     "height": 300,
     "bytes": 9210,
     "quality": 90
+  },
+  "features/libraries/computed": {
+    "id": "features/libraries/computed",
+    "kind": "still",
+    "alt": "What is computed for a library: for videos the Exact-match hash, Visual fingerprint and Thumbnails, for images the Visual fingerprint, Content detection and Thumbnails, each with how many files have it and Compute and Delete buttons.",
+    "route": "/settings?tab=libraries",
+    "src": "features/libraries/computed.webp",
+    "width": 1184,
+    "height": 900,
+    "bytes": 88922,
+    "quality": 90
+  },
+  "app/settings/maintenance": {
+    "id": "app/settings/maintenance",
+    "kind": "still",
+    "alt": "Settings, Maintenance tab: a card for leftover download files and a card for kept backups of removed libraries, each with a Find button.",
+    "route": "/settings?tab=maintenance",
+    "src": "app/settings/maintenance.webp",
+    "width": 1184,
+    "height": 500,
+    "bytes": 74324,
+    "quality": 90
+  },
+  "features/image-compress/live-photos": {
+    "id": "features/image-compress/live-photos",
+    "kind": "still",
+    "alt": "The Live Photos window on image Compress: a choice between keeping the clip beside the compressed photo and skipping Live Photos, with Cancel and Compress buttons.",
+    "route": "/image-compress",
+    "src": "features/image-compress/live-photos.webp",
+    "width": 560,
+    "height": 338,
+    "bytes": 36640,
+    "quality": 90
   }
 }
