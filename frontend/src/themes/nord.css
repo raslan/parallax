@@ -17,7 +17,7 @@
   --accent: 220 17% 32%;
   --accent-foreground: 218 27% 94%;
   --border: 220 16% 36%;
-  --input: 222 16% 28%;
+  --input: 222 16% 56%;
   --ring: 193 43% 67%;
   /* The global red is only ~2.3:1 on Nord's lighter surfaces: lift it and flip its foreground to dark. */
   --destructive: 355 60% 70%;

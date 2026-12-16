@@ -17,7 +17,7 @@
   --accent: 221 13% 28%;
   --accent-foreground: 220 13% 86%;
   --border: 220 13% 32%;
-  --input: 218 13% 24%;
+  --input: 218 13% 50%;
   --ring: 207 82% 66%;
   /* The global red is only ~2.7:1 on One Dark surfaces: lift it and flip its foreground to dark. */
   --destructive: 0 75% 68%;

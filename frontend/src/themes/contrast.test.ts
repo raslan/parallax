@@ -109,6 +109,9 @@ const RULES: Rule[] = [
     min: UI_TEXT,
     pair: (t) => [t.destructive, t.hsl("background")],
   },
+  // An outline button or an empty field is only its border.
+  { name: "input/background", min: RING, pair: (t) => [t.hsl("input"), t.hsl("background")] },
+  { name: "input/card", min: RING, pair: (t) => [t.hsl("input"), t.hsl("card")] },
   { name: "destructive/card", min: UI_TEXT, pair: (t) => [t.destructive, t.hsl("card")] },
   { name: "destructive/popover", min: UI_TEXT, pair: (t) => [t.destructive, t.hsl("popover")] },
   {

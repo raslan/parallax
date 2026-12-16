@@ -17,7 +17,7 @@
   --accent: 193 67% 21%;
   --accent-foreground: 44 87% 94%;
   --border: 193 58% 25%;
-  --input: 193 72% 18%;
+  --input: 193 72% 37%;
   --ring: 204 72% 56%;
   /* The global red is only ~2.7:1 on Solarized surfaces: lift it and flip its foreground to dark. */
   --destructive: 0 75% 68%;
