@@ -3,7 +3,7 @@ import { folderHref, observatoryHref } from "./observatoryRoutes";
 
 describe("folderHref", () => {
   it("always carries the library id, even for the top folder", () => {
-    expect(folderHref("", 3)).toBe("/observatory/folders?root=3");
+    expect(folderHref("", 3)).toBe("/observatory/folders?root=3&path=");
     expect(folderHref("", 3, true)).toBe("/observatory/audio?root=3&path=");
   });
 
@@ -16,7 +16,7 @@ describe("folderHref", () => {
 
   it("leaves the root out only while no library is chosen", () => {
     expect(folderHref("x", null)).toBe("/observatory/folders?path=x");
-    expect(folderHref("", null)).toBe("/observatory/folders");
+    expect(folderHref("", null)).toBe("/observatory/folders?path=");
   });
 });
 

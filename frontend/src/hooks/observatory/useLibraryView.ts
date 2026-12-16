@@ -1,21 +1,17 @@
 import { useCallback, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
 import { groupByFolder } from "@/lib/observatoryGroups";
 import type { FavoritesLayout, LibraryBrowse, LibraryKind, ObsEntry } from "@/types/observatory";
 import { useKindFilter } from "./useKindFilter";
 import { useEntrySort } from "./useEntrySort";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
-import { useObservatoryFolder } from "./useObservatoryFolder";
+import { useStartFolder } from "./useStartFolder";
 import { useCurrentRoot } from "./useCurrentRoot";
 
 /**
- * The Library page's state: the open folder and open entry live in the URL (`?path=`,
+ * The Folders page's state: the open folder and open entry live in the URL (`?path=`,
  * `?open=`); kind, sort, Browse/Favorites, the quick name box and the filters are the page's own.
  */
 export function useLibraryView() {
-  const [params, setParams] = useSearchParams();
-  const path = params.get("path") ?? "";
-
   const [kind, setKind] = useState<LibraryKind>("all");
   const { sort, dir, setSort, toggleDir } = useEntrySort();
   const [browse, setBrowseState] = useState<LibraryBrowse>("browse");
@@ -29,9 +25,13 @@ export function useLibraryView() {
     setFavoritesLayoutState(v);
     setFavoritesIn(null);
   }, []);
-  const { rootId } = useCurrentRoot();
+  const { rootId, root } = useCurrentRoot();
+  const { path, folder, openFolder } = useStartFolder(
+    root?.mediaStart ?? null,
+    { sort, dir },
+    rootId,
+  );
   const filter = useKindFilter(kind, setKind, path, rootId);
-  const folder = useObservatoryFolder(path, { sort, dir }, rootId);
   const favorites = useObservatoryFavorites(rootId);
 
   const { matches } = filter;
@@ -60,18 +60,6 @@ export function useLibraryView() {
   const openFavoriteGroup = useMemo(
     () => favoriteGroups.find((g) => g.relPath === favoritesIn) ?? null,
     [favoriteGroups, favoritesIn],
-  );
-
-  const openFolder = useCallback(
-    (relPath: string, opts?: { replace?: boolean }) => {
-      // Opening a folder keeps the library in the URL and drops everything else (`open`, `focus`).
-      // `replace` swaps the current entry (the open viewer's) so Back skips it.
-      const next: Record<string, string> = {};
-      if (rootId !== null) next.root = String(rootId);
-      if (relPath) next.path = relPath;
-      setParams(next, opts?.replace ? { replace: true } : undefined);
-    },
-    [rootId, setParams],
   );
 
   return {

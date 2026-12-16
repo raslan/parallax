@@ -27,8 +27,8 @@ export function folderHref(path: string, rootId: number | null, audio = false): 
     BASE[audio ? "audio" : "folders"] +
     search([
       ["root", rootId === null ? null : String(rootId)],
-      // The Audio page opens in the library's audio start when `path` is absent, so its top is asked for.
-      ["path", path === "" && !audio ? null : path],
+      // Folders and Audio open in a start folder when `path` is absent, so the top is asked for.
+      ["path", path],
     ])
   );
 }

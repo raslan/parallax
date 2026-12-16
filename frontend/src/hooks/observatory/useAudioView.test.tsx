@@ -15,7 +15,9 @@ afterEach(() => {
 });
 
 async function setup(url: string, audioStart: string | null) {
-  fixtureFolders()[1]!.obs_audio_start = audioStart;
+  const folder = fixtureFolders()[1]!;
+  // The backend stores and sends a start folder as a full path.
+  folder.obs_audio_start = audioStart && `${folder.path}/${audioStart}`;
   const { wrapper } = observatoryWrapper(url);
   return renderHook(() => ({ v: useAudioView(), loc: useLocation() }), { wrapper });
 }

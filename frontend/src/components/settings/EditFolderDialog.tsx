@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FolderOpen, Loader2 } from "lucide-react";
+import { FolderOpen, Loader2, X } from "lucide-react";
 import { DirPicker } from "@/components/DirPicker";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
@@ -127,6 +127,20 @@ export function EditFolderDialog({
                     onChange={(e) => set(field, e.target.value)}
                     className="font-mono text-sm pointer-coarse:h-11"
                   />
+                  {values[field] && (
+                    <Tip label="Clear">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="shrink-0 pointer-coarse:size-11"
+                        aria-label={`Clear ${label}`}
+                        onClick={() => set(field, "")}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </Tip>
+                  )}
                   <Tip label="Browse">
                     <Button
                       type="button"
