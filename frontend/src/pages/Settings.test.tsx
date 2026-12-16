@@ -89,7 +89,7 @@ describe("Settings and the #account link", () => {
 
     at("/settings?tab=credits");
     expect(scrolled).toHaveBeenLastCalledWith(990);
-    fireEvent.click(screen.getByRole("button", { name: "AI Models" }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "AI Models" }));
     expect(scrolled).toHaveBeenLastCalledWith(510);
 
     scrolled.mockRestore();
@@ -101,14 +101,14 @@ describe("Settings and the #account link", () => {
   it("has a Subtitles tab right after Transcoder", () => {
     at("/settings?tab=subtitles");
     expect(screen.getByText("subtitles tab")).toBeTruthy();
-    const labels = screen.getAllByRole("button").map((b) => b.textContent);
+    const labels = screen.getAllByRole("tab").map((b) => b.textContent);
     expect(labels.indexOf("Subtitles")).toBe(labels.indexOf("Transcoder") + 1);
   });
 
   it("has a Hardware tab right after AI Models", () => {
     at("/settings?tab=hardware");
     expect(screen.getByText("hardware tab")).toBeTruthy();
-    const labels = screen.getAllByRole("button").map((b) => b.textContent);
+    const labels = screen.getAllByRole("tab").map((b) => b.textContent);
     expect(labels.indexOf("Hardware")).toBe(labels.indexOf("AI Models") + 1);
   });
 
@@ -125,7 +125,7 @@ describe("Settings and the #account link", () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "AI Models" }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "AI Models" }));
     expect(screen.getByText("ai models")).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "Account settings" }));
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));

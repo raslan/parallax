@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TABS = [
   { id: "general", label: "General", icon: Palette },
@@ -55,7 +56,7 @@ const ACCOUNT_HASH = "#account";
  * A ref callback: it runs when the open tab changes. Sets only the strip's own scroll, so it
  * never moves the page.
  */
-function centreTab(tab: HTMLButtonElement | null) {
+function centreTab(tab: HTMLElement | null) {
   const strip = tab?.parentElement;
   if (strip) strip.scrollLeft = tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2;
 }
@@ -96,55 +97,8 @@ export function Settings() {
     return () => cancelAnimationFrame(frame);
   }, [hash, key]);
 
-  return (
-    <div className="p-4 md:p-8 space-y-6">
-      <div>
-        <PageTitle>Settings</PageTitle>
-        <p className="text-sm text-muted-foreground mt-1">Configure Parallax behaviour.</p>
-      </div>
-
-      {isDesktop ? (
-        <div className="border-b border-border">
-          {/* Pulled down over the line, so the open tab's underline covers it. */}
-          <div className="relative -mb-px flex gap-1 overflow-x-auto">
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  ref={activeTab === tab.id ? centreTab : undefined}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 transition-colors focus-visible:-outline-offset-2 pointer-coarse:min-h-11 ${
-                    activeTab === tab.id
-                      ? "border-primary text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {Icon && <Icon className="h-3.5 w-3.5" />}
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <Select value={activeTab} onValueChange={(v) => setActiveTab(v as TabId)}>
-          <SelectTrigger aria-label="Settings section">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {TABS.map(({ id, label, icon: Icon }) => (
-              <SelectItem key={id} value={id}>
-                <span className="flex items-center gap-2">
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-
+  const panel = (
+    <>
       {activeTab === "general" && <GeneralTab />}
       {activeTab === "libraries" && <LibrariesTab />}
       {activeTab === "transcoder" && <TranscodingTab />}
@@ -155,6 +109,62 @@ export function Settings() {
       {activeTab === "downloads" && <DownloadsTab />}
       {activeTab === "maintenance" && <MaintenanceTab />}
       {activeTab === "credits" && <CreditsTab />}
+    </>
+  );
+
+  return (
+    <div className="p-4 md:p-8 space-y-6">
+      <div>
+        <PageTitle>Settings</PageTitle>
+        <p className="text-sm text-muted-foreground mt-1">Configure Parallax behaviour.</p>
+      </div>
+
+      {isDesktop ? (
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as TabId)}
+          className="space-y-6"
+        >
+          <div className="border-b border-border">
+            {/* Pulled down over the line, so the open tab's underline covers it. */}
+            <TabsList className="relative -mb-px flex w-full justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0">
+              {TABS.map((tab) => (
+                <TabsTrigger
+                  key={tab.id}
+                  value={tab.id}
+                  ref={activeTab === tab.id ? centreTab : undefined}
+                  className="shrink-0 gap-1.5 rounded-none border-b-2 border-transparent px-4 py-2 text-sm focus-visible:ring-inset data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none pointer-coarse:min-h-11"
+                >
+                  <tab.icon className="h-3.5 w-3.5" />
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          <TabsContent value={activeTab} className="mt-0">
+            {panel}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        <>
+          <Select value={activeTab} onValueChange={(v) => setActiveTab(v as TabId)}>
+            <SelectTrigger aria-label="Settings section">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TABS.map(({ id, label, icon: Icon }) => (
+                <SelectItem key={id} value={id}>
+                  <span className="flex items-center gap-2">
+                    <Icon className="h-3.5 w-3.5" />
+                    {label}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {panel}
+        </>
+      )}
     </div>
   );
 }

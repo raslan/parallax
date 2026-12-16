@@ -449,41 +449,6 @@ function ExpandedClause<T>({
   );
 }
 
-function JoinerSwitch({ value, onToggle }: { value: "AND" | "OR"; onToggle: () => void }) {
-  const isOr = value === "OR";
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className="touch-target relative flex h-[34px] w-[88px] shrink-0 items-center rounded-full border border-border bg-px-elevated p-[3px]"
-    >
-      <span
-        className="absolute top-[3px] h-[26px] w-[41px] rounded-full transition-all"
-        style={{
-          left: isOr ? "44px" : "3px",
-          background: isOr ? "var(--px-cat-3)" : "var(--px-accent)",
-        }}
-      />
-      <span
-        className={cn(
-          "relative z-10 flex-1 text-center text-2xs font-bold",
-          !isOr && "text-px-on-accent",
-        )}
-      >
-        AND
-      </span>
-      <span
-        className={cn(
-          "relative z-10 flex-1 text-center text-2xs font-bold",
-          isOr && "text-px-on-accent",
-        )}
-      >
-        OR
-      </span>
-    </button>
-  );
-}
-
 export function QueryBuilder<T>({
   registry,
   clauses,
@@ -581,11 +546,16 @@ export function QueryBuilder<T>({
               </div>
             )}
             {i < clauses.length - 1 && (
-              <JoinerSwitch
+              <ChoiceGroup
+                label="Join with the next filter"
                 value={clause.joinToNext}
-                onToggle={() =>
-                  onUpdate(clause.id, { joinToNext: clause.joinToNext === "AND" ? "OR" : "AND" })
-                }
+                onChange={(joinToNext) => onUpdate(clause.id, { joinToNext })}
+                className="shrink-0 flex-nowrap"
+                itemClassName="font-bold text-2xs"
+                options={[
+                  { value: "AND", label: "AND" },
+                  { value: "OR", label: "OR" },
+                ]}
               />
             )}
           </div>
