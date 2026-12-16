@@ -800,16 +800,6 @@
                 }
             }
         ],
-        "./app/services/observatory_files.py": [
-            {
-                "code": "reportAttributeAccessIssue",
-                "range": {
-                    "startColumn": 46,
-                    "endColumn": 53,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/services/observatory_peaks.py": [
             {
                 "code": "reportOptionalMemberAccess",

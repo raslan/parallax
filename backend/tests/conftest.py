@@ -156,7 +156,6 @@ def lib_env(client, engine, tmp_path, monkeypatch):
     from app.models.library_folder import LibraryFolder
     from app.models.original import Backup
     from app.models.schedule import Schedule
-    from app.services import scanner
 
     events, removals, enqueued = [], [], []
 
@@ -176,8 +175,7 @@ def lib_env(client, engine, tmp_path, monkeypatch):
     monkeypatch.setattr("app.api.libraries.enqueue", fake_enqueue)
     thumbs = tmp_path / "thumbs"
     thumbs.mkdir()
-    monkeypatch.setattr(scanner, "THUMBNAILS_DIR", str(thumbs))
-    monkeypatch.setattr("app.api.image_libraries.DATA_DIR", str(tmp_path))
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(thumbs))
 
     Session = sessionmaker(bind=engine)
 
@@ -239,6 +237,6 @@ def fs_db(tmp_path, monkeypatch):
         monkeypatch.setattr(mod, "SessionLocal", factory)
     thumbs = tmp_path / "thumbs"
     thumbs.mkdir()
-    monkeypatch.setattr(scanner, "THUMBNAILS_DIR", str(thumbs))
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(thumbs))
     yield factory
     engine.dispose()

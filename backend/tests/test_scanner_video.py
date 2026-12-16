@@ -10,7 +10,7 @@ import pytest
 from app.models.file import File, FileStatus
 from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
-from app.services import common, scanner
+from app.services import common, scanner, thumbs
 from tests.media_fakes import audio_stream, subtitle_stream, video_probe
 
 
@@ -363,7 +363,7 @@ def test_a_scan_indexes_probes_and_completes(fs_db, probes, warm_calls, tmp_path
     assert db.get(Library, lib_id).last_scanned_at is not None
     db.close()
     assert [m for _, m in _job_logs(fs_db, job.id)][-1] == "Scan complete"
-    assert warm_calls == [(None, scanner._warm_thumbnails, lib_id)]
+    assert warm_calls == []
 
 
 def test_a_rescan_updates_rows_in_place_and_prunes_the_vanished(
@@ -376,8 +376,9 @@ def test_a_rescan_updates_rows_in_place_and_prunes_the_vanished(
     lib_id = _library(fs_db, root)
     scanner.scan_library(lib_id)
     first = _rows(fs_db, lib_id)
-    _touch(scanner.thumbnail_path(first[gone].id))
-    open(scanner._thumbnail_failed_marker_path(first[gone].id), "w").close()
+    gone_thumb = thumbs.path_of("video", first[gone].id)
+    _touch(gone_thumb)
+    open(gone_thumb + ".failed", "w").close()
 
     os.remove(gone)
     _touch(keep, b"y" * 20)
@@ -388,8 +389,8 @@ def test_a_rescan_updates_rows_in_place_and_prunes_the_vanished(
     assert list(rows) == [keep]
     assert rows[keep].id == first[keep].id
     assert rows[keep].duration == 99.0
-    assert not os.path.exists(scanner.thumbnail_path(first[gone].id))
-    assert not os.path.exists(scanner._thumbnail_failed_marker_path(first[gone].id))
+    assert not os.path.exists(gone_thumb)
+    assert not os.path.exists(gone_thumb + ".failed")
 
 
 def test_a_scan_registers_itself_so_the_watcher_stands_down(
@@ -460,7 +461,7 @@ def test_a_scan_of_a_library_whose_folder_is_gone_fails_and_keeps_every_row(
     job = _scan_job(fs_db)
     assert job.status == JobStatus.FAILED and "folder not found" in job.error.lower()
     assert set(_rows(fs_db, lib_id)) == set(paths)
-    assert warm_calls == [(None, scanner._warm_thumbnails, lib_id)]
+    assert warm_calls == []
 
 
 def test_a_scan_of_an_unknown_library_does_nothing(fs_db, warm_calls):
@@ -518,13 +519,8 @@ def test_rescan_refreshes_metadata_but_not_the_added_dates(fs_db, probes, monkey
     probes[p] = video_probe(duration=50.0, size=500, codec="hevc")
     lib_id = _library(fs_db, root)
     db, row = _row(fs_db, lib_id, p, duration=10.0, file_mtime=111.0, file_date=222.0)
-    open(scanner._thumbnail_failed_marker_path(row.id), "w").close()
-    thumbs = []
-    monkeypatch.setattr(
-        scanner,
-        "generate_thumbnail",
-        lambda path, fid, duration=None: thumbs.append((fid, duration)),
-    )
+    marker = thumbs.path_of("video", row.id) + ".failed"
+    _touch(marker)
 
     scanner.rescan_file(db, row)
 
@@ -532,8 +528,7 @@ def test_rescan_refreshes_metadata_but_not_the_added_dates(fs_db, probes, monkey
     assert (row.duration, row.size, row.codec_name) == (50.0, 500, "hevc")
     assert (row.file_mtime, row.file_date) == (111.0, 222.0)
     assert row.scanned_at is not None and row.status == FileStatus.DONE
-    assert not os.path.exists(scanner._thumbnail_failed_marker_path(row.id))
-    assert thumbs == [(row.id, 50.0)]
+    assert not os.path.exists(marker)
     db.close()
 
 
@@ -542,8 +537,6 @@ def test_rescan_with_a_failed_probe_keeps_the_old_metadata(fs_db, probes, monkey
     p = _touch(root / "a.mp4", b"1234567")
     lib_id = _library(fs_db, root)
     db, row = _row(fs_db, lib_id, p, duration=10.0, codec_name="h264", size=1)
-    monkeypatch.setattr(scanner, "generate_thumbnail", lambda *a, **k: True)
-
     scanner.rescan_file(db, row)
 
     db.refresh(row)
@@ -591,18 +584,6 @@ def test_grab_frame_reports_failure(monkeypatch, tmp_path):
     assert scanner.grab_frame("/v.mp4", str(tmp_path / "t.jpg"), duration=10.0) is False
 
 
-def test_a_failed_regeneration_does_not_leave_the_previous_files_thumbnail_behind(
-    fs_db, monkeypatch
-):
-    stale = scanner.thumbnail_path(42)
-    _touch(stale, b"old file's frame")
-    _fake_ffmpeg(monkeypatch, ok=False)
-
-    assert scanner.generate_thumbnail("/new.mp4", 42, duration=10.0) is False
-
-    assert not os.path.exists(stale)
-
-
 def _warm_job(factory):
     db = factory()
     try:
@@ -626,69 +607,6 @@ def _seed_rows(factory, lib_id, root, n):
         ids.append(row.id)
     db.close()
     return ids
-
-
-def test_warm_up_generates_only_the_missing_thumbnails_as_a_tracked_job(
-    fs_db, monkeypatch, tmp_path
-):
-    root = tmp_path / "lib"
-    lib_id = _library(fs_db, root)
-    ids = _seed_rows(fs_db, lib_id, root, 4)
-    _touch(scanner.thumbnail_path(ids[0]))
-    made = []
-
-    def fake_get_or_create(file_id, path, duration=None):
-        made.append(file_id)
-        _touch(scanner.thumbnail_path(file_id))
-
-    monkeypatch.setattr(scanner, "get_or_create_thumbnail", fake_get_or_create)
-
-    scanner._warm_thumbnails(lib_id)
-
-    assert sorted(made) == sorted(ids[1:])
-    job = _warm_job(fs_db)
-    assert (job.status, job.total_files, job.processed_files, job.progress) == (
-        JobStatus.COMPLETED,
-        3,
-        3,
-        100.0,
-    )
-
-
-def test_warm_up_makes_no_job_when_nothing_is_missing(fs_db, monkeypatch, tmp_path):
-    root = tmp_path / "lib"
-    lib_id = _library(fs_db, root)
-    for fid in _seed_rows(fs_db, lib_id, root, 2):
-        _touch(scanner.thumbnail_path(fid))
-    monkeypatch.setattr(scanner, "get_or_create_thumbnail", lambda *a, **k: pytest.fail("no work"))
-
-    scanner._warm_thumbnails(lib_id)
-
-    assert _warm_job(fs_db) is None
-
-
-def test_warm_up_survives_a_file_whose_thumbnail_cannot_be_made(fs_db, monkeypatch, tmp_path):
-    root = tmp_path / "lib"
-    lib_id = _library(fs_db, root)
-    _seed_rows(fs_db, lib_id, root, 2)
-
-    def boom(file_id, path, duration=None):
-        raise RuntimeError("ffmpeg exploded")
-
-    monkeypatch.setattr(scanner, "get_or_create_thumbnail", boom)
-
-    scanner._warm_thumbnails(lib_id)
-
-    assert _warm_job(fs_db).status == JobStatus.COMPLETED
-
-
-def test_clearing_a_failed_marker_is_idempotent(fs_db):
-    scanner.clear_thumbnail_failed_marker(7)
-    open(scanner._thumbnail_failed_marker_path(7), "w").close()
-
-    scanner.clear_thumbnail_failed_marker(7)
-
-    assert not os.path.exists(scanner._thumbnail_failed_marker_path(7))
 
 
 needs_ffmpeg = pytest.mark.skipif(

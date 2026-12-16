@@ -8,7 +8,7 @@ from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
-from app.services import common
+from app.services import common, thumbs
 from app.services.library_folders import attach_folder
 
 AUDIO = "/api/audio-libraries"
@@ -98,7 +98,7 @@ def test_image_delete_removes_rows_detections_and_thumbnails_and_keeps_the_pictu
         ImageFile(library_id=lib_id, path=picture, filename="a.png", extension="png", size=10),
     )
     _add(lib_env, ImageDetection(image_id=image_id, label="FACE_FEMALE", confidence=0.9))
-    thumb = _write(lib_env.root / "image-thumbnails" / f"{image_id}.jpg")
+    thumb = _write(thumbs.path_of("image", image_id))
 
     assert _remove(lib_env, ImageLibrary, lib_id).status_code == 204
 

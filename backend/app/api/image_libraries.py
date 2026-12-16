@@ -1,16 +1,14 @@
-import os
-
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.utils import active_job_exists
-from app.database import DATA_DIR, get_db
+from app.database import get_db
 from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import IMAGE_LIBRARY_JOB_TYPES, Job, JobStatus, JobType
 from app.schemas import ImageLibraryRead, ImageScanRequest
-from app.services import originals_catalogue
+from app.services import originals_catalogue, thumbs
 from app.services.common import request_cancel
 
 router = APIRouter(prefix="/image-libraries", tags=["image-libraries"])
@@ -108,12 +106,8 @@ def delete_image_library(
     else:
         originals_catalogue.drop_thumbnails(db, "image", lib_path)
 
-    thumb_dir = os.path.join(DATA_DIR, "image-thumbnails")
     for image_id in image_ids:
-        try:
-            os.remove(os.path.join(thumb_dir, f"{image_id}.jpg"))
-        except FileNotFoundError:
-            pass
+        thumbs.drop("image", image_id)
 
 
 @router.post("/{library_id}/scan", status_code=202)

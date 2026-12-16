@@ -58,4 +58,4 @@ Earlier versions of Observatory had their own folders. When a library covers the
 ## Advanced
 
 - Libraries are the folders in Parallax's main database, and favorites, names and covers are rows in `observatory.db` keyed by the folder's number and the file's path inside it. Removing a folder with **Remove, keep favorites and names** leaves those rows, and **Delete for good** removes them.
-- The cache is one folder per library under `data/observatory-thumbnails/` and `data/observatory-audio/`, named by the library's number. At start-up Observatory deletes any folder whose library is gone.
+- Thumbnails are the same files the Files pages use, kept in `data/thumbs/` and named by the file's number, so a file's thumbnail goes when the file leaves the library. The converted MP3 copies are one folder per library under `data/observatory-audio/`, named by the library's number. At start-up Observatory deletes any copy folder whose library is gone.

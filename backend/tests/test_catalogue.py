@@ -1,3 +1,4 @@
+import os
 import unicodedata
 from datetime import datetime
 
@@ -195,7 +196,7 @@ def test_disk_rel_path_is_left_out_when_nfc_already_matches(lib_env, tmp_path):
 
 
 def test_thumbnail_flag_and_unknown_folder(lib_env, tmp_path):
-    from app.services import scanner
+    from app.services import thumbs
 
     (tmp_path / "m").mkdir()
     fid, libs = _folder(lib_env, tmp_path / "m", ["video"])
@@ -204,7 +205,8 @@ def test_thumbnail_flag_and_unknown_folder(lib_env, tmp_path):
         s.add(f)
         s.commit()
         file_id = f.id
-    open(f"{scanner.THUMBNAILS_DIR}/{file_id}.jpg", "wb").close()
+    os.makedirs(os.path.dirname(thumbs.path_of("video", file_id)), exist_ok=True)
+    open(thumbs.path_of("video", file_id), "wb").close()
 
     row = lib_env.client.get("/api/catalogue", params={"folder_id": fid}).json()[0]
 

@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.database import SessionLocal, get_db
 from app.models.file import File
-from app.services.scanner import get_or_create_thumbnail
+from app.services import thumbs
 
 router = APIRouter(prefix="/files", tags=["files"])
 
@@ -79,10 +79,10 @@ async def get_thumbnail(file_id: int):
     finally:
         db.close()
 
-    thumb = await run_in_threadpool(get_or_create_thumbnail, file_id, path)
+    thumb = await run_in_threadpool(thumbs.get, "video", file_id, path)
     if thumb is None:
         raise HTTPException(404, "Thumbnail not available")
-    return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    return FileResponse(thumb, media_type="image/webp", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/{file_id}/stream")

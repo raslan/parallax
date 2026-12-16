@@ -6,8 +6,8 @@ from sqlalchemy.orm import sessionmaker
 
 from app.main import app
 from app.observatory_db import get_obs_db
-from app.services import observatory_cache as oc
 from app.services import observatory_files as of
+from app.services import thumbs
 from tests.obs_helpers import LibClient, add_files, add_folder
 
 API = "/api/observatory"
@@ -25,7 +25,7 @@ def obs(lib_env, obs_db, tmp_path, monkeypatch):
             s.close()
 
     app.dependency_overrides[get_obs_db] = override
-    monkeypatch.setattr(of, "THUMB_DIR", str(tmp_path / "thumbs"))
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(tmp_path / "thumbs"))
     monkeypatch.setattr(of, "AUDIO_DIR", str(tmp_path / "audio"))
     client = LibClient(lib_env.client, lib_env)
     folder = tmp_path / "lib"
@@ -139,12 +139,12 @@ def test_cover_color_is_a_hex_colour(obs):
 
 def test_clear_caches_removes_every_librarys_files(obs):
     paths = []
-    for lib_id in obs.folders.values():
-        path = os.path.join(oc.thumb_dir(lib_id), f"{'a' * 40}.webp")
+    for file_id in (7, 8):
+        path = thumbs.path_of("image", file_id)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "wb").close()
         paths.append(path)
     r = obs.post(f"{API}/cache/clear")
-    assert r.status_code == 200 and r.json() == {"removed": 1}
-    assert not os.path.exists(paths[0])
+    assert r.status_code == 200 and r.json() == {"removed": 2}
+    assert not os.path.exists(paths[0]) and not os.path.exists(paths[1])
     assert obs.post(f"{API}/cache/clear").json() == {"removed": 0}

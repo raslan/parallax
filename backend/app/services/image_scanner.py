@@ -1,4 +1,3 @@
-import concurrent.futures as _cf
 import contextlib
 import os
 import queue as _queue
@@ -9,13 +8,14 @@ import numpy as np
 from PIL import Image
 from sqlalchemy.orm import Session
 
-from app.database import DATA_DIR, SessionLocal
+from app.database import SessionLocal
 from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
-from app.models.job import Job, JobStatus, JobType
+from app.models.job import Job, JobStatus
 from app.services import (
     image_formats,  # noqa: F401  (registers HEIC/HEIF with Pillow)
     live_photo,
+    thumbs,
 )
 from app.services.common import (
     arm_cancel,
@@ -28,14 +28,8 @@ from app.services.common import (
     should_cancel,
 )
 from app.services.image_exif import read_exif
-from app.services.thumbnail_common import (
-    IMAGE_THUMB_SEMAPHORE,
-    THUMBNAIL_GEN_LIMIT,
-    get_or_create,
-)
 
 SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif", ".avif"}
-THUMBNAIL_DIR = os.path.join(DATA_DIR, "image-thumbnails")
 THUMBNAIL_SIZE = (400, 400)
 
 
@@ -49,14 +43,9 @@ def collect_image_paths(root: str) -> list[str]:
     return paths
 
 
-def _thumbnail_path(image_id: int) -> str:
-    return os.path.join(THUMBNAIL_DIR, f"{image_id}.jpg")
-
-
 def forget_image_row(db: Session, f: ImageFile) -> None:
     """Drop an image's row, detections and thumbnail (not the file itself). No commit."""
-    with contextlib.suppress(FileNotFoundError):
-        os.remove(_thumbnail_path(f.id))
+    thumbs.drop("image", f.id)
     db.query(ImageDetection).filter(ImageDetection.image_id == f.id).delete()
     db.delete(f)
 
@@ -127,109 +116,6 @@ def generate_thumbnail(src_path: str, out_path: str) -> None:
         img.save(out_path, "JPEG", quality=85)
 
 
-# Concurrent generations (grid pages + the post-scan warm-up) share one Pillow
-# pool, sized like the video one: see thumbnail_common.
-_THUMBNAIL_GEN_LIMIT = THUMBNAIL_GEN_LIMIT
-
-
-def get_or_create_image_thumbnail(image_id: int, src_path: str) -> str | None:
-    """On-disk thumbnail path for an image, generating it on first request.
-
-    Scanning deliberately skips thumbnails (see scan_image_library) — they're
-    made here on first view or by the post-scan `_warm_image_thumbnails` job,
-    whichever comes first. Returns None if the source can't be decoded (no
-    failure marker: the next request tries again). Written to a temp file then
-    renamed, so a concurrent reader never sees a half-written JPEG.
-    """
-    out_path = _thumbnail_path(image_id)
-
-    def generate() -> bool:
-        # No per-id lock here: re-check once we hold a pool slot, since a request
-        # for the same image may have made it while we waited.
-        if os.path.exists(out_path):
-            return True
-        tmp_path = f"{out_path}.{threading.get_ident()}.tmp"
-        try:
-            generate_thumbnail(src_path, tmp_path)
-            os.replace(tmp_path, out_path)
-        except Exception:
-            with contextlib.suppress(FileNotFoundError):
-                os.remove(tmp_path)
-            return False
-        return True
-
-    return get_or_create(out_path, generate, semaphore=IMAGE_THUMB_SEMAPHORE)
-
-
-def _warm_image_thumbnails(library_id: int) -> None:
-    db = SessionLocal()
-    job_id: int | None = None
-    try:
-        rows = (
-            db.query(ImageFile.id, ImageFile.path)
-            .filter(ImageFile.library_id == library_id, ImageFile.status != ImageStatus.FAILED)
-            .all()
-        )
-        missing = [(iid, path) for iid, path in rows if not os.path.exists(_thumbnail_path(iid))]
-        if not missing:
-            return
-
-        job = Job(
-            type=JobType.THUMBNAIL_WARM,
-            status=JobStatus.RUNNING,
-            library_id=library_id,
-            total_files=len(missing),
-            started_at=now(),
-        )
-        db.add(job)
-        db.commit()
-        db.refresh(job)
-        job_id = job.id
-        arm_cancel(job_id)
-
-        completed = 0
-        was_cancelled = False
-        with _cf.ThreadPoolExecutor(
-            max_workers=_THUMBNAIL_GEN_LIMIT, thread_name_prefix="img-thumb-warm"
-        ) as pool:
-            pending = {pool.submit(get_or_create_image_thumbnail, i, p) for i, p in missing}
-            while pending:
-                done, pending = _cf.wait(pending, timeout=2.0)
-                completed += len(done)
-                if should_cancel(job_id):
-                    was_cancelled = True
-                    for fut in pending:
-                        fut.cancel()
-                    _cf.wait(pending)
-                    pending = set()
-                job.processed_files = completed
-                if not was_cancelled:
-                    job.progress = min(99.0, completed / len(missing) * 100)
-                db.commit()
-
-        job.status = JobStatus.CANCELLED if was_cancelled else JobStatus.COMPLETED
-        if not was_cancelled:
-            job.progress = 100.0
-        job.finished_at = now()
-        db.commit()
-    except Exception as e:
-        if job_id is not None:
-            fail_job(db, db.get(Job, job_id), e)
-    finally:
-        if job_id is not None:
-            clear_cancel(job_id)
-        db.close()
-
-
-def _enqueue_thumbnail_warm(library_id: int) -> None:
-    from app.queue import enqueue_threadsafe
-
-    try:
-        enqueue_threadsafe(None, _warm_image_thumbnails, library_id)
-    except RuntimeError:  # queue worker not started (tests / one-off scripts)
-        pass
-
-
 def scan_image_library(
     library_id: int,
     job_id: int,
@@ -262,7 +148,7 @@ def scan_image_library(
         extraction_res = max(nudenet_res, 400)
         # Load at max of inference size and thumbnail size so we can serve both from one decode
         load_size = max(extraction_res, THUMBNAIL_SIZE[0])
-        # Thumbnails are deferred (see _warm_image_thumbnails), so the pixel decode
+        # Thumbnails are deferred (see thumbs.get), so the pixel decode
         # is only needed when pHash or NudeNet will actually consume it.
         need_pixels = run_phash or run_nudenet
 
@@ -284,10 +170,7 @@ def scan_image_library(
         if reset:
             existing = db.query(ImageFile).filter(ImageFile.library_id == library_id).all()
             for img in existing:
-                try:
-                    os.remove(_thumbnail_path(img.id))
-                except FileNotFoundError:
-                    pass
+                thumbs.drop("image", img.id)
             count = len(existing)
             # Detections reference these rows (foreign keys are enforced), so they go first —
             # as in a library delete.
@@ -317,7 +200,6 @@ def scan_image_library(
             job.progress = 100.0
             job.finished_at = now()
             db.commit()
-            _enqueue_thumbnail_warm(library_id)
             return
 
         log(
@@ -458,8 +340,7 @@ def scan_image_library(
             # Row ids get reused after deletes; a thumbnail left behind by a
             # previous owner of this id must not be served for the new image.
             for row in fresh:
-                with contextlib.suppress(FileNotFoundError):
-                    os.remove(_thumbnail_path(row.id))
+                thumbs.drop("image", row.id)
 
             # Commit before inference: the flush above holds SQLite's single write
             # lock, and a big NudeNet batch on CPU runs for minutes — every other
@@ -504,7 +385,6 @@ def scan_image_library(
         job.finished_at = now()
         db.commit()
         log(db, job_id, f"Scan complete — {succeeded} scanned, {failed} failed")
-        _enqueue_thumbnail_warm(library_id)
 
     except Exception as e:
         fail_job(db, job, e)
@@ -555,8 +435,8 @@ def repair_live_clips(db, library_id: int, changed: frozenset[str], clip_events:
         db.rollback()
 
 
-def index_new_image(db, library_id: int, path: str, read, thumb) -> None:
-    """Index a file the watcher has not seen: its metadata row and thumbnail. One it cannot read is
+def index_new_image(db, library_id: int, path: str, read) -> None:
+    """Index a file the watcher has not seen: its metadata row. One it cannot read is
     recorded as failed, like the scan does, so each sweep does not decode it and log a traceback
     again; a later change to the file reads it afresh."""
     base = {
@@ -589,4 +469,4 @@ def index_new_image(db, library_id: int, path: str, read, thumb) -> None:
     db.add(row)
     db.commit()
     db.refresh(row)
-    thumb(path, _thumbnail_path(row.id))
+    thumbs.drop("image", row.id)

@@ -90,38 +90,29 @@ def _cleanup_legacy_dirs():
 
 
 def _sweep_orphaned_thumbnails():
-    """Delete thumbnail files whose file_id no longer has a matching `File` row.
+    """Delete thumbnails whose file no longer has a row, and temp files a stop left behind.
 
-    File IDs get reused (SQLite rowid reuse after a delete), and a handful of
-    code paths used to delete `File` rows without removing the matching
-    thumbnail — those stale files would then get served under a later,
-    unrelated file that reused the same id. Runs every startup (cheap: a
-    directory listing plus a set diff) as defense-in-depth against any path
-    that still misses cleanup, not just to migrate pre-fix leftovers.
+    Row ids get reused (SQLite rowid reuse after a delete), so a thumbnail that outlived its file
+    would be served under a later, unrelated one. Every place that forgets a row drops its
+    thumbnail; this runs every start (a directory listing and a set difference) as defence in
+    depth.
     """
-    from app.config import THUMBNAILS_DIR
     from app.database import SessionLocal
     from app.models.file import File
-
-    if not os.path.isdir(THUMBNAILS_DIR):
-        return
+    from app.models.image import ImageFile
+    from app.services import thumbs
 
     db = SessionLocal()
     try:
-        live_ids = {str(fid) for (fid,) in db.query(File.id).all()}
+        live = {
+            "video": {fid for (fid,) in db.query(File.id)},
+            "image": {iid for (iid,) in db.query(ImageFile.id)},
+        }
     finally:
         db.close()
-
-    removed = 0
-    for name in os.listdir(THUMBNAILS_DIR):
-        stem, ext = os.path.splitext(name[: -len(".failed")] if name.endswith(".failed") else name)
-        if ext != ".jpg" or stem in live_ids:
-            continue
-        try:
-            os.remove(os.path.join(THUMBNAILS_DIR, name))
-            removed += 1
-        except FileNotFoundError:
-            pass
+    removed = thumbs.sweep_orphans("video", live["video"]) + thumbs.sweep_orphans(
+        "image", live["image"]
+    )
     if removed:
         print(f"[startup] Removed {removed} orphaned thumbnail file(s)", flush=True)
 

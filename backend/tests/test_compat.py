@@ -189,3 +189,19 @@ def test_nothing_happens_without_the_old_tables(db, tmp_path):
     db.commit()
 
     assert compat.import_observatory_choices(db, engine) == 0
+
+
+def test_the_old_thumbnail_caches_are_deleted_and_nothing_else(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.config.DATA_DIR", str(tmp_path))
+    for name in ("thumbnails", "image-thumbnails", "observatory-thumbnails"):
+        _file(tmp_path / name / "lib1" / "a.webp")
+    keep = _file(tmp_path / "thumbs" / "video" / "1.480.webp")
+    organize = _file(tmp_path / "organize-thumbnails" / "x.jpg")
+
+    assert compat.drop_old_thumbnail_caches() == 3
+
+    assert not (tmp_path / "thumbnails").exists()
+    assert not (tmp_path / "image-thumbnails").exists()
+    assert not (tmp_path / "observatory-thumbnails").exists()
+    assert os.path.exists(keep) and os.path.exists(organize)
+    assert compat.drop_old_thumbnail_caches() == 0

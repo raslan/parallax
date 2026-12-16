@@ -11,7 +11,7 @@ from sqlalchemy.orm import Query as OrmQuery
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.database import DATA_DIR, SessionLocal, get_db
+from app.database import SessionLocal, get_db
 from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
@@ -22,11 +22,10 @@ from app.schemas import (
     LiveClipsRequest,
     LiveClipsResponse,
 )
-from app.services import live_photo, stats
+from app.services import live_photo, stats, thumbs
 from app.services.image_extract import extract_image_phash, pending_images, scan_image_content
 from app.services.image_formats import AVIF_EXTENSION, is_heif, render_jpeg
 from app.services.image_replace import set_aside_image
-from app.services.image_scanner import get_or_create_image_thumbnail
 from app.services.live_photo import ClipInfo
 from app.services.scope import Scope, resolve_scope
 
@@ -38,8 +37,6 @@ class RemoveImagesRequest(BaseModel):
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/images", tags=["images"])
-
-THUMBNAIL_DIR = os.path.join(DATA_DIR, "image-thumbnails")
 
 
 @router.get("/stream")
@@ -105,11 +102,11 @@ def _image_reads(q: OrmQuery, order, db: Session) -> list[ImageRead]:
     """Every image `q` matches, in `order`. The lists are never paged: the pages need all of
     them and virtualise what they draw."""
     detections = _detections_of(q, db)
-    return [_to_image_read(f, detections.get(f.id, [])) for f in q.order_by(order).all()]
+    have = thumbs.present("image")
+    return [_to_image_read(f, detections.get(f.id, []), have) for f in q.order_by(order).all()]
 
 
-def _to_image_read(f: ImageFile, detections: list[ImageDetectionRead]) -> ImageRead:
-    thumb = os.path.join(THUMBNAIL_DIR, f"{f.id}.jpg")
+def _to_image_read(f: ImageFile, detections: list[ImageDetectionRead], have: set[int]) -> ImageRead:
     return ImageRead(
         id=f.id,
         library_id=f.library_id,
@@ -127,7 +124,7 @@ def _to_image_read(f: ImageFile, detections: list[ImageDetectionRead]) -> ImageR
         scan_error=f.scan_error,
         scanned_at=f.scanned_at,
         created_at=f.created_at,
-        has_thumbnail=os.path.exists(thumb),
+        has_thumbnail=f.id in have,
         detections=detections,
     )
 
@@ -326,10 +323,10 @@ async def get_thumbnail(image_id: int):
     finally:
         db.close()
 
-    thumb = await run_in_threadpool(get_or_create_image_thumbnail, image_id, path)
+    thumb = await run_in_threadpool(thumbs.get, "image", image_id, path)
     if thumb is None:
         raise HTTPException(404, "Thumbnail not available")
-    return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    return FileResponse(thumb, media_type="image/webp", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/{image_id}/full")

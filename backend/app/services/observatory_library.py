@@ -37,17 +37,20 @@ def find_library(db: Session, library_id: int | None) -> LibraryFolder:
     return folder
 
 
-def find_file(db: Session, base: str, rel: str) -> tuple[str, str] | None:
-    """(kind, the path as the disk spells it) of the catalogued file at `rel` under `base`.
+def find_file(db: Session, base: str, rel: str) -> tuple[str, str, int] | None:
+    """(kind, the path as the disk spells it, its row id) of the catalogued file at `rel` under
+    `base`.
 
     `rel` is the NFC key; a file named in NFD on disk is stored so, so both spellings are tried.
     """
     root = base.rstrip(os.sep)
     spellings = {f"{root}/{rel}", f"{root}/{unicodedata.normalize('NFD', rel)}"}
     for kind, model in _TABLES:
-        path = db.scalar(select(model.path).where(model.path.in_(spellings)).limit(1))
-        if path is not None:
-            return kind, path
+        row = db.execute(
+            select(model.path, model.id).where(model.path.in_(spellings)).limit(1)
+        ).first()
+        if row is not None:
+            return kind, row[0], row[1]
     return None
 
 

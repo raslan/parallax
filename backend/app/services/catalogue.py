@@ -11,7 +11,7 @@ from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
-from app.services import image_scanner, scanner
+from app.services import thumbs
 
 _LIBRARIES = {"video": Library, "image": ImageLibrary, "audio": AudioLibrary}
 
@@ -30,13 +30,6 @@ def _disk_rel_path(path: str, root: str) -> str | None:
     return rel if rel != _nfc(rel) else None
 
 
-def _thumbs(directory: str) -> set[str]:
-    try:
-        return set(os.listdir(directory))
-    except OSError:
-        return set()
-
-
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
@@ -52,7 +45,7 @@ def _slim(row: dict) -> dict:
     return {k: v for k, v in row.items() if v is not None}
 
 
-def _base(kind: str, lib, f, thumbs: set[str]) -> dict:
+def _base(kind: str, lib, f, have: set[int]) -> dict:
     return {
         "id": f.id,
         "kind": kind,
@@ -71,12 +64,12 @@ def _base(kind: str, lib, f, thumbs: set[str]) -> dict:
         "orientation": None,
         "live_clip": None,
         "codec": None,
-        "has_thumbnail": f"{f.id}.jpg" in thumbs,
+        "has_thumbnail": f.id in have,
     }
 
 
 def _video_rows(db: Session, lib: Library) -> list[dict]:
-    thumbs = _thumbs(scanner.THUMBNAILS_DIR)
+    have = thumbs.present("video")
     rows = []
     for f in db.query(
         File.id,
@@ -99,7 +92,7 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
         File.phash_frames.isnot(None).label("phash_frames"),
         File.shared_audio.isnot(None).label("fingerprint"),
     ).filter(File.library_id == lib.id):
-        row = _base("video", lib, f, thumbs)
+        row = _base("video", lib, f, have)
         row.update(
             taken_at=f.file_date,
             width=f.file_width,
@@ -122,7 +115,7 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
 
 
 def _image_rows(db: Session, lib: ImageLibrary) -> list[dict]:
-    thumbs = _thumbs(image_scanner.THUMBNAIL_DIR)
+    have = thumbs.present("image")
     rows = []
     for f in db.query(
         ImageFile.id,
@@ -144,7 +137,7 @@ def _image_rows(db: Session, lib: ImageLibrary) -> list[dict]:
         ImageFile.phash.isnot(None).label("phash"),
         ImageFile.content_scanned_at.isnot(None).label("detections"),
     ).filter(ImageFile.library_id == lib.id):
-        row = _base("image", lib, f, thumbs)
+        row = _base("image", lib, f, have)
         # EXIF 5-8 turn the picture a quarter turn, so the shown size swaps the stored one.
         turned = f.orientation in (5, 6, 7, 8)
         row.update(

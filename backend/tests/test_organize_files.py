@@ -757,35 +757,6 @@ def test_clear_thumbnail_cache_wipes_only_cache_entries(tmp_path, thumb_dir):
     assert organize_files.clear_thumbnail_cache() == 0
 
 
-def test_orphan_sweep_removes_stale_failed_markers(tmp_path, db, monkeypatch):
-    from app import config, main
-    from app.models.file import File
-    from app.models.library import Library
-
-    lib = Library(name="L", path=str(tmp_path))
-    db.add(lib)
-    db.flush()
-    live = File(library_id=lib.id, path=str(tmp_path / "v.mp4"), filename="v.mp4")
-    db.add(live)
-    db.commit()
-    d = tmp_path / "thumbnails"
-    d.mkdir()
-    monkeypatch.setattr(config, "THUMBNAILS_DIR", str(d))
-    monkeypatch.setattr("app.database.SessionLocal", lambda: db)
-    for name in (
-        f"{live.id}.jpg",
-        f"{live.id}.jpg.failed",
-        "99999.jpg",
-        "99999.jpg.failed",
-        "readme.txt",
-    ):
-        (d / name).write_bytes(b"")
-    main._sweep_orphaned_thumbnails()
-    assert sorted(os.listdir(d)) == sorted(
-        [f"{live.id}.jpg", f"{live.id}.jpg.failed", "readme.txt"]
-    )
-
-
 def test_move_to_subfolder_outside_root(tmp_path):
     root = tmp_path / "root"
     root.mkdir()

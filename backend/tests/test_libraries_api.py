@@ -7,7 +7,7 @@ from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
 from app.models.schedule import Schedule
-from app.services import common, scanner
+from app.services import common, thumbs
 from app.services.library_folders import attach_folder
 
 API = "/api/libraries"
@@ -79,8 +79,8 @@ def test_delete_removes_rows_thumbnails_markers_and_schedules_but_never_the_medi
     media = _write(root / "a.mp4")
     lib_id = _library(lib_env, root)
     file_id = _file(lib_env, lib_id, media)
-    _write(lib_env.thumbs / f"{file_id}.jpg")
-    _write(lib_env.thumbs / f"{file_id}.jpg.failed")
+    _write(thumbs.path_of("video", file_id))
+    _write(thumbs.path_of("video", file_id) + ".failed")
     s = lib_env.Session()
     s.add(Schedule(library_id=lib_id, job_type=JobType.SCAN, cron_expr="0 3 * * *"))
     s.commit()
@@ -93,8 +93,8 @@ def test_delete_removes_rows_thumbnails_markers_and_schedules_but_never_the_medi
     assert s.get(Library, lib_id) is None
     assert s.query(File).count() == 0 and s.query(Schedule).count() == 0
     s.close()
-    assert not os.path.exists(lib_env.thumbs / f"{file_id}.jpg")
-    assert not os.path.exists(lib_env.thumbs / f"{file_id}.jpg.failed")
+    assert not os.path.exists(thumbs.path_of("video", file_id))
+    assert not os.path.exists(thumbs.path_of("video", file_id) + ".failed")
     assert os.path.exists(media)
 
 
@@ -197,14 +197,14 @@ def _library_with_files(env, *names, size=10):
 
 def test_removal_moves_files_to_originals_forgets_rows_and_credits_stats(lib_env, removal):
     root, lib_id, (a, b, keep) = _library_with_files(lib_env, "a.mp4", "b.mp4", "keep.mp4", size=40)
-    _write(lib_env.thumbs / f"{a}.jpg")
+    _write(thumbs.path_of("video", a))
 
     assert removal(lib_id, [a, b]).status_code == 204
 
     assert (root / "_originals/video/a.mp4").exists() and (root / "_originals/video/b.mp4").exists()
     assert not (root / "a.mp4").exists() and (root / "keep.mp4").exists()
     assert _file_ids(lib_env, lib_id) == [keep]
-    assert not os.path.exists(lib_env.thumbs / f"{a}.jpg")
+    assert not os.path.exists(thumbs.path_of("video", a))
     assert lib_env.removals == [("video", 2, 80)]
 
 
@@ -319,5 +319,5 @@ def test_find_duplicates_needs_indexed_files_and_runs_one_at_a_time(lib_env):
     assert lib_env.client.post(f"{API}/999/find-duplicates").status_code == 404
 
 
-def test_scanner_module_thumbnail_dir_is_isolated(lib_env):
-    assert scanner.thumbnail_path(1) == str(lib_env.thumbs / "1.jpg")
+def test_the_thumbnail_folder_is_isolated(lib_env):
+    assert thumbs.path_of("video", 1) == str(lib_env.thumbs / "video" / "1.480.webp")

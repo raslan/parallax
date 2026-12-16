@@ -173,13 +173,8 @@ def _folder_missing(kind: str, library) -> bool:
 
 
 def _refresh_video_file(db, f, path: str, *, is_new: bool) -> None:
-    from app.services.scanner import (
-        PROBED_COLUMNS,
-        _now,
-        clear_thumbnail_failed_marker,
-        probe_metadata,
-        thumbnail_path,
-    )
+    from app.services import thumbs
+    from app.services.scanner import PROBED_COLUMNS, _now, probe_metadata
 
     def snapshot() -> tuple:
         return (f.size, f.file_date, f.file_mtime, *(getattr(f, k) for k in PROBED_COLUMNS))
@@ -200,16 +195,9 @@ def _refresh_video_file(db, f, path: str, *, is_new: bool) -> None:
     if is_new or before != after:
         f.scanned_at = _now()
         db.commit()
-        if not is_new:
-            # Content genuinely changed under an existing path (e.g. a file replaced outside
-            # Parallax) — the old thumbnail is now stale. Remove it so the next view lazily
-            # regenerates from the new bytes instead of serving the old ones forever
-            # (get_or_create_thumbnail only fills in misses).
-            try:
-                os.remove(thumbnail_path(f.id))
-            except FileNotFoundError:
-                pass
-        clear_thumbnail_failed_marker(f.id)
+        # The content is new (or an id was reused): drop the old thumbnail, so the next view
+        # makes one from the new bytes and a failure marker does not outlive the old file.
+        thumbs.drop("video", f.id)
     else:
         # Re-probed values are identical — a spurious fs event (e.g. another process touching
         # the file's mtime with no real content change). Discard the no-op assignments so the
@@ -222,12 +210,8 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.database import SessionLocal
     from app.models.file import File, FileStatus
     from app.models.library import Library
-    from app.services.scanner import (
-        _find_video_files,
-        _now,
-        clear_thumbnail_failed_marker,
-        thumbnail_path,
-    )
+    from app.services import thumbs
+    from app.services.scanner import _find_video_files, _now
 
     db = SessionLocal()
     try:
@@ -244,11 +228,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
         for f in db.query(File).filter(File.library_id == library_id).all():
             if os.path.exists(f.path) and not in_ignored_dir(library.path, f.path):
                 continue
-            try:
-                os.remove(thumbnail_path(f.id))
-            except FileNotFoundError:
-                pass
-            clear_thumbnail_failed_marker(f.id)
+            thumbs.drop("video", f.id)
             db.delete(f)
             pruned += 1
         db.commit()
@@ -336,14 +316,9 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.database import SessionLocal
     from app.models.image import ImageDetection, ImageFile
     from app.models.image_library import ImageLibrary
+    from app.services import thumbs
     from app.services.common import now
-    from app.services.image_scanner import (
-        _thumbnail_path,
-        collect_image_paths,
-    )
-    from app.services.image_scanner import (
-        generate_thumbnail as img_thumb,
-    )
+    from app.services.image_scanner import collect_image_paths
     from app.services.live_photo import CLIP_EXTENSION
 
     clip_events = frozenset(p for p in changed if p.lower().endswith(CLIP_EXTENSION))
@@ -363,10 +338,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
             if os.path.exists(f.path) and not in_ignored_dir(library.path, f.path):
                 continue
             db.query(ImageDetection).filter(ImageDetection.image_id == f.id).delete()
-            try:
-                os.remove(_thumbnail_path(f.id))
-            except FileNotFoundError:
-                pass
+            thumbs.drop("image", f.id)
             db.delete(f)
             pruned += 1
         db.commit()
@@ -404,7 +376,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     if before != after:
                         f.scanned_at = now()
                         db.commit()
-                        img_thumb(path, _thumbnail_path(f.id))
+                        thumbs.drop("image", f.id)
                     else:
                         # Spurious fs event, nothing actually changed — don't
                         # bump ImageFile.updated_at with a no-op write.
@@ -414,7 +386,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     db.expire(library)
                     if db.get(ImageLibrary, library_id) is None:
                         return
-                    index_new_image(db, library_id, path, get_image_metadata, img_thumb)
+                    index_new_image(db, library_id, path, get_image_metadata)
             except Exception:
                 # One bad image costs only itself, not the rest of the batch.
                 db.rollback()

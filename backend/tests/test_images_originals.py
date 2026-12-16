@@ -3,6 +3,7 @@ the Live Photo clip following its photo. The file moves are in test_originals_se
 
 import json
 import os
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -10,7 +11,7 @@ import pytest
 from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.original import Backup
-from app.services import image_scanner, live_photo, originals
+from app.services import live_photo, originals, thumbs
 from app.services.library_folders import attach_folder
 
 
@@ -21,8 +22,7 @@ def env(lib_env, tmp_path, monkeypatch):
         monkeypatch.setattr(
             f"app.services.stats.{name}", lambda *a, _n=name: calls.append((_n, *a))
         )
-    monkeypatch.setattr(image_scanner, "THUMBNAIL_DIR", str(tmp_path / "image-thumbs"))
-    (tmp_path / "image-thumbs").mkdir()
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(tmp_path / "thumbs"))
     ids: dict[str, str] = {}
 
     def exiftool(cmd):
@@ -113,7 +113,8 @@ def _listed(env):
 
 def test_removing_keeps_the_file_and_drops_row_thumbnail_and_detections(env, tmp_path):
     a = env.add("a.jpg")
-    thumb = tmp_path / "image-thumbs" / f"{a}.jpg"
+    thumb = Path(thumbs.path_of("image", a))
+    thumb.parent.mkdir(parents=True, exist_ok=True)
     thumb.write_bytes(b"t")
     with env.db() as s:
         s.add(ImageDetection(image_id=a, label="X", confidence=0.5))

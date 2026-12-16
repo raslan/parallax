@@ -15,8 +15,8 @@ from app.schemas import (
     DuplicateCriteriaRequest,
     LibraryRead,
 )
-from app.services import originals, originals_catalogue, stats
-from app.services.scanner import clear_thumbnail_failed_marker, scan_library, thumbnail_path
+from app.services import originals, originals_catalogue, stats, thumbs
+from app.services.scanner import scan_library
 from app.services.scope import resolve_scope
 
 router = APIRouter(prefix="/libraries", tags=["libraries"])
@@ -70,11 +70,7 @@ def _remove_files(db: Session, library_id: int, file_ids: list[int]) -> None:
             # Only a file that was really on disk counts as removed.
             removed += 1
             removed_bytes += f.size or 0
-        try:
-            os.remove(thumbnail_path(f.id))
-        except FileNotFoundError:
-            pass
-        clear_thumbnail_failed_marker(f.id)
+        thumbs.drop("video", f.id)
         db.delete(f)
     db.commit()
     stats.record_removal("video", removed, removed_bytes)
@@ -111,11 +107,7 @@ def delete_library(library_id: int, delete_leftovers: bool = False, db: Session 
     )
     files = db.query(File).filter(File.library_id == library_id).all()
     for f in files:
-        try:
-            os.remove(thumbnail_path(f.id))
-        except FileNotFoundError:
-            pass
-        clear_thumbnail_failed_marker(f.id)
+        thumbs.drop("video", f.id)
         db.delete(f)
     db.query(Schedule).filter(Schedule.library_id == library_id).delete(synchronize_session=False)
     lib_path = lib.path
@@ -127,11 +119,7 @@ def delete_library(library_id: int, delete_leftovers: bool = False, db: Session 
     lingering = db.query(File).filter(File.library_id == library_id).all()
     if lingering:
         for f in lingering:
-            try:
-                os.remove(thumbnail_path(f.id))
-            except FileNotFoundError:
-                pass
-            clear_thumbnail_failed_marker(f.id)
+            thumbs.drop("video", f.id)
             db.delete(f)
         db.commit()
 

@@ -31,7 +31,7 @@ def sessions(tmp_path, monkeypatch):
 
     for mod in (app.database, image_scanner, image_extract, scanner, audio_scanner):
         monkeypatch.setattr(mod, "SessionLocal", factory)
-    monkeypatch.setattr(image_scanner, "THUMBNAIL_DIR", str(tmp_path / "thumbs"))
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(tmp_path / "thumbs"))
     yield factory
     engine.dispose()
 
@@ -194,8 +194,10 @@ def test_image_scan_tolerates_rows_inserted_mid_scan(sessions, tmp_path, no_nude
     db.close()
 
 
-def test_image_scan_defers_thumbnails_to_followup_job(sessions, tmp_path, no_nudenet, warm_calls):
-    from app.services.image_scanner import _warm_image_thumbnails, scan_image_library
+def test_an_image_scan_makes_no_thumbnails_and_queues_no_follow_up(
+    sessions, tmp_path, no_nudenet, warm_calls
+):
+    from app.services.image_scanner import scan_image_library
 
     root = tmp_path / "imgs"
     _make_images(str(root), 3)
@@ -204,16 +206,10 @@ def test_image_scan_defers_thumbnails_to_followup_job(sessions, tmp_path, no_nud
     scan_image_library(lib_id, job_id, True, True, False)
 
     assert not os.path.isdir(tmp_path / "thumbs") or not os.listdir(tmp_path / "thumbs")
-    assert [(a[0], a[1], a[2]) for a in warm_calls] == [(None, _warm_image_thumbnails, lib_id)]
-
-    _warm_image_thumbnails(lib_id)
-
+    assert warm_calls == []
     db = sessions()
-    ids = [r.id for r in db.query(ImageFile).all()]
-    warm = db.query(Job).filter(Job.type == JobType.THUMBNAIL_WARM).one()
+    assert db.query(Job).filter(Job.type == JobType.THUMBNAIL_WARM).count() == 0
     db.close()
-    assert warm.status == JobStatus.COMPLETED and warm.total_files == 3
-    assert all(os.path.exists(tmp_path / "thumbs" / f"{i}.jpg") for i in ids)
 
 
 def test_image_scan_skips_pixel_decode_when_nothing_needs_it(
@@ -395,20 +391,6 @@ def test_queue_marks_crashed_job_failed(sessions):
     db.close()
 
 
-def test_get_or_create_image_thumbnail(sessions, tmp_path):
-    from app.services.image_scanner import get_or_create_image_thumbnail
-
-    [p] = _make_images(str(tmp_path / "imgs"), 1)
-    out = get_or_create_image_thumbnail(42, p)
-    assert out == str(tmp_path / "thumbs" / "42.jpg") and os.path.exists(out)
-    assert not [n for n in os.listdir(tmp_path / "thumbs") if n.endswith(".tmp")]
-    assert get_or_create_image_thumbnail(42, p) == out
-    bad = tmp_path / "bad.png"
-    bad.write_bytes(b"not an image")
-    assert get_or_create_image_thumbnail(43, str(bad)) is None
-    assert not os.path.exists(tmp_path / "thumbs" / "43.jpg")
-
-
 def test_thumbnail_endpoint_generates_on_first_request(sessions, tmp_path, client, monkeypatch):
     from app.api import images as images_api
 
@@ -423,8 +405,8 @@ def test_thumbnail_endpoint_generates_on_first_request(sessions, tmp_path, clien
     db.close()
 
     r = client.get(f"/api/images/{rid}/thumbnail")
-    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
-    assert os.path.exists(tmp_path / "thumbs" / f"{rid}.jpg")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    assert os.path.exists(tmp_path / "thumbs" / "image" / f"{rid}.480.webp")
     assert client.get("/api/images/99999/thumbnail").status_code == 404
 
 

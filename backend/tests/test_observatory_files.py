@@ -10,7 +10,7 @@ from app.main import app
 from app.observatory_db import get_obs_db
 from app.services import observatory_cache as oc
 from app.services import observatory_files as of
-from app.services import stream_cache
+from app.services import scanner, stream_cache, thumbs
 from tests.image_samples import make_exif
 from tests.obs_helpers import LibClient, add_files, add_folder
 
@@ -30,7 +30,7 @@ def obs(lib_env, obs_db, tmp_path, monkeypatch):
             s.close()
 
     app.dependency_overrides[get_obs_db] = override
-    monkeypatch.setattr(of, "THUMB_DIR", str(tmp_path / "thumbs"))
+    monkeypatch.setattr(thumbs, "ROOT", str(tmp_path / "thumbs"))
     monkeypatch.setattr(of, "AUDIO_DIR", str(tmp_path / "audio"))
     of._placeholder.cache_clear()
     client = LibClient(lib_env.client, lib_env)
@@ -236,7 +236,7 @@ def test_cache_key_includes_root_and_size_and_mtime():
     assert base == of.cache_key(1, "a.jpg", 480, 5)
 
 
-def test_same_path_in_two_roots_gets_two_cache_files(obs, tree, tmp_path):
+def test_same_path_in_two_roots_gets_two_thumbnails(obs, tree, tmp_path):
     other = tmp_path / "media" / "other"
     other.mkdir()
     _jpeg(other / "a.jpg", size=(10, 10))
@@ -245,10 +245,7 @@ def test_same_path_in_two_roots_gets_two_cache_files(obs, tree, tmp_path):
     a = _webp(obs.get(f"{API}/thumbnail", params={"path": "a.jpg"}))
     b = _webp(obs.get(f"{API}/thumbnail", params={"path": "a.jpg", "root": 2}))
     assert a.size == (40, 20) and b.size == (10, 10)
-    for root_id in (1, 2):
-        folder = oc.thumb_dir(obs.folders[root_id])
-        assert len([n for n in os.listdir(folder) if n.endswith(".webp")]) == 1
-    assert not [n for n in os.listdir(of.THUMB_DIR) if n.endswith(".webp")]
+    assert len([n for n in os.listdir(thumbs.folder("image")) if n.endswith(".webp")]) == 2
 
 
 def test_a_converted_mp3_lands_in_its_librarys_audio_folder(obs, tree, converter):
@@ -259,18 +256,23 @@ def test_a_converted_mp3_lands_in_its_librarys_audio_folder(obs, tree, converter
 
 
 def _markers(obs):
-    return [n for n in os.listdir(oc.thumb_dir(obs.folders[1])) if n.endswith(".failed")]
+    names = []
+    for kind in ("image", "video"):
+        folder = thumbs.folder(kind)
+        if os.path.isdir(folder):
+            names += [os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".failed")]
+    return names
 
 
 def test_undecodable_image_gets_a_placeholder_and_one_decode_attempt(obs, tree, monkeypatch):
     calls = []
-    real = of._render_image
+    real = thumbs.render_image
 
     def spy(*a, **k):
         calls.append(a)
         return real(*a, **k)
 
-    monkeypatch.setattr(of, "_render_image", spy)
+    monkeypatch.setattr(thumbs, "render_image", spy)
     for _ in range(3):
         r = obs.get(f"{API}/thumbnail", params={"path": "bad.jpg"})
         assert r.status_code == 200
@@ -288,7 +290,7 @@ def test_zero_byte_video_gets_a_placeholder_and_one_ffmpeg_run(obs, tree, monkey
         calls.append(src)
         return False
 
-    monkeypatch.setattr(of, "grab_frame", fake_frame)
+    monkeypatch.setattr(scanner, "grab_frame", fake_frame)
     for _ in range(3):
         r = obs.get(f"{API}/thumbnail", params={"path": "v.mp4"})
         assert r.status_code == 200 and r.headers["content-type"] == "image/png"
@@ -305,7 +307,7 @@ def test_video_poster_is_resized_from_the_frame(obs, tree, monkeypatch):
         Image.new("RGB", (width, width // 2), (9, 9, 9)).save(out, "JPEG")
         return True
 
-    monkeypatch.setattr(of, "grab_frame", fake_frame)
+    monkeypatch.setattr(scanner, "grab_frame", fake_frame)
     (tree / "v.mp4").write_bytes(b"not empty")
     r = obs.get(f"{API}/thumbnail", params={"path": "v.mp4", "size": 960})
     assert seen["width"] == 960
@@ -313,13 +315,13 @@ def test_video_poster_is_resized_from_the_frame(obs, tree, monkeypatch):
 
 
 def test_a_stale_marker_is_retried(obs, tree, monkeypatch):
-    monkeypatch.setattr(of, "_render_image", lambda *a, **k: False)
+    monkeypatch.setattr(thumbs, "render_image", lambda *a, **k: False)
     obs.get(f"{API}/thumbnail", params={"path": "bad.jpg"})
-    marker = os.path.join(oc.thumb_dir(obs.folders[1]), _markers(obs)[0])
-    old = os.path.getmtime(marker) - of.FAILED_TTL - 10
+    marker = _markers(obs)[0]
+    old = os.path.getmtime(marker) - thumbs.FAILED_TTL - 10
     os.utime(marker, (old, old))
     calls = []
-    monkeypatch.setattr(of, "_render_image", lambda *a, **k: calls.append(1) or False)
+    monkeypatch.setattr(thumbs, "render_image", lambda *a, **k: calls.append(1) or False)
     obs.get(f"{API}/thumbnail", params={"path": "bad.jpg"})
     assert calls == [1]
 
@@ -467,44 +469,6 @@ def test_every_scanned_media_extension_has_a_content_type():
         if e not in of.MIME_TYPES and e not in {".heic", ".heif"}
     }
     assert missing == set()
-
-
-def test_the_thumbnail_pattern_matches_only_our_own_files():
-    key = "a" * 40
-    for name in (f"{key}.webp", f"{key}.webp.failed", f"{key}.12.tmp.webp", f"{key}.12.frame.jpg"):
-        assert of.THUMB_NAME.fullmatch(name), name
-    for name in (f"{key}.mp3", "notes.txt", f"{key}.webp.bak", "short.webp"):
-        assert not of.THUMB_NAME.fullmatch(name), name
-    assert of.AUDIO_NAME.fullmatch(f"{key}.mp3") and not of.AUDIO_NAME.fullmatch(f"{key}.webp")
-
-
-def test_old_thumbnails_and_failed_markers_are_trimmed_but_audio_copies_are_left(obs, tree):
-    from app.services import thumbnail_common as tc
-
-    obs.get(f"{API}/thumbnail", params={"path": "a.jpg"})
-    thumbs = oc.thumb_dir(obs.folders[1])
-    fresh = [n for n in os.listdir(thumbs) if n.endswith(".webp")][0]
-    old = os.path.join(thumbs, "b" * 40 + ".webp")
-    old_marker = os.path.join(thumbs, "c" * 40 + ".webp.failed")
-    for p in (old, old_marker):
-        open(p, "wb").close()
-        os.utime(p, (1, 1))
-    os.makedirs(oc.audio_dir(obs.folders[1]))
-    audio = os.path.join(oc.audio_dir(obs.folders[1]), "d" * 40 + ".mp3")
-    open(audio, "wb").close()
-    os.utime(audio, (1, 1))
-    assert tc.evict(thumbs, of.THUMB_NAME) == 2
-    assert not os.path.exists(old) and not os.path.exists(old_marker)
-    assert os.path.exists(os.path.join(thumbs, fresh)) and os.path.exists(audio)
-
-
-def test_a_thumbnail_request_starts_a_throttled_sweep(obs, tree, monkeypatch):
-    starts = []
-    monkeypatch.setattr(
-        of, "start_sweep_if_due", lambda state, d, pattern, **kw: starts.append((d, pattern))
-    )
-    obs.get(f"{API}/thumbnail", params={"path": "a.jpg"})
-    assert starts == [(oc.thumb_dir(obs.folders[1]), of.THUMB_NAME)]
 
 
 def test_converting_audio_starts_a_sweep_with_the_larger_audio_cap(

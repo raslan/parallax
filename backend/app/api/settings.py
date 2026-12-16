@@ -1,4 +1,3 @@
-import os
 import re
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -6,10 +5,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text as sa_text
 from sqlalchemy.orm import Session
 
-from app.database import DATA_DIR, get_db
+from app.database import get_db
 from app.models.settings import get_setting, set_setting
 from app.queue import update_max_concurrent
-from app.services import fs_watcher, gpu_accel, playback_copy, translate_packs
+from app.services import fs_watcher, gpu_accel, playback_copy, thumbs, translate_packs
 from app.services.downloader import set_max_concurrent as set_max_concurrent_downloads
 from app.services.gpu_pool import detect_gpus
 from app.services.image_analyzer import release_sessions
@@ -17,7 +16,6 @@ from app.services.model_manager import (
     NUDENET_MODELS,
     is_nudenet_downloaded,
 )
-from app.services.scanner import clear_thumbnail_failed_marker
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -274,14 +272,7 @@ def purge_library_data(db: Session = Depends(get_db)):
     fs_watcher.shutdown()
     fs_watcher.init()
 
-    all_files = db.query(File).all()
-    for f in all_files:
-        thumb = os.path.join(DATA_DIR, "thumbnails", f"{f.id}.jpg")
-        try:
-            os.remove(thumb)
-        except FileNotFoundError:
-            pass
-        clear_thumbnail_failed_marker(f.id)
+    thumbs.clear_all()
     db.query(File).delete(synchronize_session=False)
     db.query(Schedule).delete(synchronize_session=False)
 
@@ -291,12 +282,6 @@ def purge_library_data(db: Session = Depends(get_db)):
         db.query(ImageDetection).filter(ImageDetection.image_id.in_(image_ids)).delete(
             synchronize_session=False
         )
-    thumb_dir = os.path.join(DATA_DIR, "image-thumbnails")
-    for image_id in image_ids:
-        try:
-            os.remove(os.path.join(thumb_dir, f"{image_id}.jpg"))
-        except FileNotFoundError:
-            pass
     db.query(ImageFile).delete(synchronize_session=False)
     db.query(ImageLibrary).delete(synchronize_session=False)
 

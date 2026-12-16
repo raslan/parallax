@@ -9,7 +9,7 @@ from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
 from app.models.file import File, FileStatus
 from app.models.library import Library
-from app.services import audio_scanner, common, fs_watcher, scanner
+from app.services import audio_scanner, common, fs_watcher, scanner, thumbs
 from tests.media_fakes import audio_probe, video_probe
 
 
@@ -157,9 +157,9 @@ def test_a_spurious_event_writes_nothing(fs_db, probes, tmp_path):
 def test_changed_content_updates_the_row_and_drops_the_stale_thumbnail(fs_db, probes, tmp_path):
     lib_id, p = _ingest(fs_db, probes, tmp_path / "lib", duration=10.0, size=100)
     row = _files(fs_db, lib_id)[p]
-    thumb = scanner.thumbnail_path(row.id)
+    thumb = thumbs.path_of("video", row.id)
     _touch(thumb)
-    open(scanner._thumbnail_failed_marker_path(row.id), "w").close()
+    open(thumb + ".failed", "w").close()
     probes[p] = video_probe(duration=99.0, size=4242, codec="av1")
 
     _apply_video(lib_id, {p})
@@ -168,7 +168,7 @@ def test_changed_content_updates_the_row_and_drops_the_stale_thumbnail(fs_db, pr
     assert (f.duration, f.size, f.codec_name) == (99.0, 4242, "av1")
     assert f.scanned_at > row.scanned_at
     assert not os.path.exists(thumb)
-    assert not os.path.exists(scanner._thumbnail_failed_marker_path(row.id))
+    assert not os.path.exists(thumb + ".failed")
 
 
 def test_a_probe_failure_on_a_known_file_keeps_its_old_metadata(fs_db, probes, tmp_path):
@@ -192,15 +192,16 @@ def test_missing_files_are_pruned_with_their_thumbnail_and_failed_marker(fs_db, 
     lib_id = _video_library(fs_db, root)
     _apply_video(lib_id)
     rows = _files(fs_db, lib_id)
-    _touch(scanner.thumbnail_path(rows[gone].id))
-    open(scanner._thumbnail_failed_marker_path(rows[gone].id), "w").close()
+    gone_thumb = thumbs.path_of("video", rows[gone].id)
+    _touch(gone_thumb)
+    open(gone_thumb + ".failed", "w").close()
 
     os.remove(gone)
     _apply_video(lib_id)
 
     assert list(_files(fs_db, lib_id)) == [keep]
-    assert not os.path.exists(scanner.thumbnail_path(rows[gone].id))
-    assert not os.path.exists(scanner._thumbnail_failed_marker_path(rows[gone].id))
+    assert not os.path.exists(gone_thumb)
+    assert not os.path.exists(gone_thumb + ".failed")
 
 
 def test_rm_rf_of_a_subfolder_prunes_every_row_in_it(fs_db, probes, tmp_path):
@@ -566,10 +567,7 @@ def test_watcher_extension_lists_match_what_the_scanners_index():
 
 @pytest.fixture
 def image_env(fs_db, monkeypatch, tmp_path):
-    from app.services import image_scanner
-
-    monkeypatch.setattr(image_scanner, "generate_thumbnail", lambda *a, **k: None)
-    monkeypatch.setattr(image_scanner, "THUMBNAIL_DIR", str(tmp_path / "img-thumbs"))
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(tmp_path / "thumbs"))
     return fs_db
 
 

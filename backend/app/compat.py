@@ -8,6 +8,8 @@ design. Add new shims here, never inline, and list them in `docs/agent/areas/bac
   becomes Originals records.
 - `adopt_flat_originals`: v4 video and audio backups (`_originals/<name>`, no record) get a
   record and move into `_originals/<kind>/`.
+- `drop_old_thumbnail_caches`: the id-keyed JPEGs of the Files pages and the hash-keyed WebPs of
+  Observatory (two caches) give way to one (`thumbs`); the old folders are only deleted.
 - `import_observatory_choices`: favorites, names and covers of v4 Observatory roots
   (`obs_root`, `obs_favorite`, ...) are copied to the library folder at the same path.
 
@@ -18,6 +20,7 @@ data in place when it is a database table.
 import contextlib
 import logging
 import os
+import shutil
 import threading
 from typing import Any
 
@@ -272,6 +275,20 @@ def _copy_choices(conn, root_id: int, folder_id: int, key) -> int:
     return copied
 
 
+def drop_old_thumbnail_caches() -> int:
+    """Delete the thumbnail folders an older version kept (they are made again, by `thumbs`, when
+    a file is viewed). Returns how many files went."""
+    from app.config import DATA_DIR
+
+    removed = 0
+    for name in ("thumbnails", "image-thumbnails", "observatory-thumbnails"):
+        folder = os.path.join(DATA_DIR, name)
+        if os.path.isdir(folder):
+            removed += sum(len(files) for _, _, files in os.walk(folder))
+            shutil.rmtree(folder, ignore_errors=True)
+    return removed
+
+
 def at_start() -> None:
     """Run at every start: Observatory choices now, old backups in the background."""
     from app.database import SessionLocal
@@ -288,6 +305,9 @@ def _adopt_in_background() -> None:
     from app.database import SessionLocal
 
     try:
+        gone = drop_old_thumbnail_caches()
+        if gone:
+            logger.info("Compat: deleted %d thumbnails of an older version", gone)
         with SessionLocal() as db:
             adopted = adopt_all_flat_originals(db)
         if adopted:
