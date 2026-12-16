@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Check, Play, ArrowUpDown } from "lucide-react";
 import { SortDirIcon } from "@/components/SortDir";
 import { Card } from "@/components/ui/card";
+import { IconButton } from "@/components/IconButton";
 import { RowContextMenu, RowMoreMenu, type RowAction } from "@/components/RowMenu";
 import { buildRowActions } from "@/lib/rowActions";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -103,16 +104,16 @@ export function FileGridCard({
 
           {playable && (
             <div className="absolute bottom-1.5 right-1.5 opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity pointer-coarse:bottom-3 pointer-coarse:right-3">
-              <button
+              <IconButton
+                label="Preview"
                 onClick={(e) => {
                   e.stopPropagation();
                   onPlay();
                 }}
-                title="Preview"
                 className="touch-target bg-black/60 hover:bg-black/80 rounded p-1 pointer-coarse:p-1.5"
               >
                 <Play className="h-3.5 w-3.5 text-white" />
-              </button>
+              </IconButton>
             </div>
           )}
         </div>

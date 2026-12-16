@@ -140,7 +140,7 @@ describe("ImageDuplicates", () => {
   it("remembers the criteria and picks nothing once there are none", async () => {
     renderPage();
     await screen.findByRole("checkbox", { name: "Select small.jpg" });
-    fireEvent.click(screen.getByTitle("Remove Visual (pHash)"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Visual (pHash)" }));
     const box = await screen.findByRole("checkbox", { name: "Select small.jpg" });
     await waitFor(() => expect(box.getAttribute("aria-checked")).toBe("false"));
     expect(localStorage.getItem("parallax-image-dup-criteria")).toContain('"use_phash":false');

@@ -11,6 +11,7 @@ import {
 import { ChevronDown, ChevronRight, GripVertical, Film, Plus, X, Clapperboard } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TapHint } from "@/components/TapHint";
+import { IconButton } from "@/components/IconButton";
 import { api } from "@/lib/api";
 import type { Episode } from "@/types/identify";
 import { placeFile, poolFiles, seasonsWithMatches, slotKey } from "@/lib/episodeMatching";
@@ -53,14 +54,13 @@ function FileCard({ filePath, onRemove }: { filePath: string; onRemove?: () => v
         <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </div>
       {onRemove && (
-        <button
-          type="button"
+        <IconButton
+          label="Move back to unassigned"
           onClick={onRemove}
-          title="Move back to unassigned"
           className="touch-target shrink-0 rounded p-1 text-muted-foreground transition-colors hover:text-destructive"
         >
           <X className="h-3.5 w-3.5" />
-        </button>
+        </IconButton>
       )}
     </div>
   );

@@ -5,6 +5,7 @@ import type { VideoFile } from "@/types/file";
 import type { SplicePreflightFile } from "@/types/splice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/Tip";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { TapHint } from "@/components/TapHint";
 import { formatDuration } from "@/lib/format";
@@ -43,7 +44,7 @@ export function MergeOrderRow({
         type="button"
         {...attributes}
         {...listeners}
-        title="Drag to reorder"
+        aria-label="Drag to reorder"
         className="touch-target shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
       >
         <GripVertical className="h-4 w-4" />
@@ -86,33 +87,37 @@ export function MergeOrderRow({
         </div>
       </div>
       {showReferencePick && (
+        <Tip label={isReference ? "Reference format" : "Use as reference format"}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="touch-target h-7 w-7 shrink-0"
+            onClick={onPickReference}
+            aria-label={isReference ? "Reference format" : "Use as reference format"}
+          >
+            <Star
+              className={cn(
+                "h-3.5 w-3.5",
+                isReference ? "fill-primary text-primary" : "text-muted-foreground",
+              )}
+            />
+          </Button>
+        </Tip>
+      )}
+      <Tip label="Remove from merge">
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="touch-target h-7 w-7 shrink-0"
-          onClick={onPickReference}
-          title={isReference ? "Reference format" : "Use as reference format"}
+          // Set apart on touch screens, so its 44px hit area doesn't cover the star's.
+          className="touch-target h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:ml-2"
+          onClick={onRemove}
+          aria-label="Remove from merge"
         >
-          <Star
-            className={cn(
-              "h-3.5 w-3.5",
-              isReference ? "fill-primary text-primary" : "text-muted-foreground",
-            )}
-          />
+          <X className="h-3.5 w-3.5" />
         </Button>
-      )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        // Set apart on touch screens, so its 44px hit area doesn't cover the star's.
-        className="touch-target h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:ml-2"
-        onClick={onRemove}
-        title="Remove from merge"
-      >
-        <X className="h-3.5 w-3.5" />
-      </Button>
+      </Tip>
     </div>
   );
 }

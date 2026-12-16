@@ -3,6 +3,7 @@ import { FolderOpen, Loader2 } from "lucide-react";
 import { DirPicker } from "@/components/DirPicker";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/Tip";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -126,16 +127,18 @@ export function EditFolderDialog({
                     onChange={(e) => set(field, e.target.value)}
                     className="font-mono text-sm pointer-coarse:h-11"
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="shrink-0 pointer-coarse:size-11"
-                    title="Browse"
-                    onClick={() => setPicking(field)}
-                  >
-                    <FolderOpen className="h-4 w-4" />
-                  </Button>
+                  <Tip label="Browse">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="shrink-0 pointer-coarse:size-11"
+                      aria-label="Browse"
+                      onClick={() => setPicking(field)}
+                    >
+                      <FolderOpen className="h-4 w-4" />
+                    </Button>
+                  </Tip>
                 </div>
                 <p className="text-xs text-muted-foreground">{hint}</p>
               </div>

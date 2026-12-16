@@ -28,7 +28,7 @@ describe("FileGridCard", () => {
     expect(container.querySelector("img")).toBeTruthy();
     expect(screen.getByText("hevc")).toBeTruthy();
     expect(screen.getByText("1:05")).toBeTruthy();
-    expect(screen.getByTitle("Preview")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Preview" })).toBeTruthy();
   });
 
   it("swaps in a custom thumbnail and footer", () => {
@@ -65,7 +65,7 @@ describe("FileGridCard", () => {
         playable={false}
       />,
     );
-    expect(screen.queryByTitle("Preview")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
   });
 
   it("toggles on a body click and previews on the play button only", () => {
@@ -83,7 +83,7 @@ describe("FileGridCard", () => {
     fireEvent.click(screen.getByText("a.mkv"));
     expect(onToggle).toHaveBeenCalledTimes(1);
     expect(onPlay).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTitle("Preview"));
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     expect(onPlay).toHaveBeenCalledTimes(1);
     expect(onToggle).toHaveBeenCalledTimes(1);
     expect(document.querySelector(".extra-class")).toBeTruthy();

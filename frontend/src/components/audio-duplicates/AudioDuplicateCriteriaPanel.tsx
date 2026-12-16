@@ -10,6 +10,7 @@ import {
 import { DateBasisChoice } from "@/components/duplicates/DateBasisChoice";
 import { SharedAudioEditor } from "@/components/duplicates/SharedAudioEditor";
 import { TapHint } from "@/components/TapHint";
+import { IconButton } from "@/components/IconButton";
 import type { AudioDuplicateCriteria } from "@/types/audioDuplicate";
 import { UnitInput } from "@/components/UnitInput";
 
@@ -163,14 +164,13 @@ export function AudioDuplicateCriteriaPanel({
                 </span>
               </TapHint>
             )}
-            <button
-              type="button"
+            <IconButton
+              label={`Remove ${chipName}`}
               onClick={() => patch({ [def.flag]: false } as Patch)}
-              title={`Remove ${chipName}`}
               className="flex w-8 items-center justify-center border-l text-muted-foreground hover:bg-destructive/20 hover:text-destructive pointer-coarse:w-11"
             >
               <X className="h-3.5 w-3.5" />
-            </button>
+            </IconButton>
           </div>
         );
       })}

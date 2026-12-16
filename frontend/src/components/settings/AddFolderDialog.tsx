@@ -4,6 +4,7 @@ import { FolderOpen, Loader2 } from "lucide-react";
 import { DirPicker } from "@/components/DirPicker";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/Tip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -126,16 +127,18 @@ export function AddFolderDialog({
                   onBlur={() => count(path.trim())}
                   className="font-mono text-sm pointer-coarse:h-11"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="shrink-0 pointer-coarse:size-11"
-                  onClick={() => setPicking(true)}
-                  title="Browse"
-                >
-                  <FolderOpen className="h-4 w-4" />
-                </Button>
+                <Tip label="Browse">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="shrink-0 pointer-coarse:size-11"
+                    onClick={() => setPicking(true)}
+                    aria-label="Browse"
+                  >
+                    <FolderOpen className="h-4 w-4" />
+                  </Button>
+                </Tip>
               </div>
             </div>
 

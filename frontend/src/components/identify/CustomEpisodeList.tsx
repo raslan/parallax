@@ -143,7 +143,7 @@ function SortableRow({
         {...attributes}
         {...listeners}
         className="touch-target shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
-        title="Drag to reorder"
+        aria-label="Drag to reorder"
       >
         <GripVertical className="h-4 w-4" />
       </button>
@@ -300,7 +300,7 @@ function SeasonHeader({
         {...attributes}
         {...listeners}
         className="touch-target shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
-        title="Drag to reorder seasons"
+        aria-label="Drag to reorder seasons"
       >
         <GripVertical className="h-4 w-4" />
       </button>

@@ -84,7 +84,7 @@ function FileCard({
           {/* Without hover the glyph stays, on its own disc so the picture is not dimmed. */}
           <button
             onClick={onPlay}
-            title="Play video"
+            aria-label="Play video"
             className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity touch:bg-transparent touch:opacity-100"
           >
             <span className="touch:rounded-full touch:bg-black/60 touch:p-2.5">

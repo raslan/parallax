@@ -1,6 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/IconButton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -179,14 +180,13 @@ export function AudioToolboxFixChips({
                 <FixEditor fixKey={key} values={values} onChange={onChange} />
               </PopoverContent>
             </Popover>
-            <button
-              type="button"
+            <IconButton
+              label={`Remove ${FIX_LABEL[key]}`}
               onClick={() => onRemove(key)}
-              title={`Remove ${FIX_LABEL[key]}`}
               className="flex w-8 items-center justify-center border-l border-primary/40 text-muted-foreground hover:bg-destructive/20 hover:text-destructive pointer-coarse:w-11"
             >
               <X className="h-3.5 w-3.5" />
-            </button>
+            </IconButton>
           </div>
         );
       })}

@@ -1,6 +1,7 @@
 import { BarChart3, Pencil, RefreshCw, ScanSearch, Trash2 } from "lucide-react";
 import { RelativeTime } from "@/components/RelativeTime";
 import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/Tip";
 import { Card, CardContent } from "@/components/ui/card";
 import { MEDIA_KINDS } from "@/lib/libraryKinds";
 import type { CatalogueKind } from "@/types/catalogue";
@@ -70,39 +71,42 @@ export function FolderCard({
               <ScanSearch className="h-4 w-4" />
               <span className="md:hidden">Rescan</span>
             </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8"
-              title="What is computed"
-              aria-label={`What is computed in ${name}`}
-              onClick={onCoverage}
-            >
-              <BarChart3 className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8"
-              title="Edit"
-              aria-label={`Edit ${name}`}
-              onClick={onEdit}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8 text-destructive hover:text-destructive"
-              title="Remove"
-              aria-label={`Remove ${name}`}
-              onClick={onRemove}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <Tip label="What is computed">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8"
+                aria-label={`What is computed in ${name}`}
+                onClick={onCoverage}
+              >
+                <BarChart3 className="h-4 w-4" />
+              </Button>
+            </Tip>
+            <Tip label="Edit">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8"
+                aria-label={`Edit ${name}`}
+                onClick={onEdit}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            </Tip>
+            <Tip label="Remove">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 text-destructive hover:text-destructive"
+                aria-label={`Remove ${name}`}
+                onClick={onRemove}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </Tip>
           </div>
         </div>
         <ul className="space-y-0.5 text-xs text-muted-foreground">
