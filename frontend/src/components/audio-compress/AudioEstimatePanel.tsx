@@ -2,7 +2,7 @@ import { useState } from "react";
 import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
 import type { AudioCodec } from "@/types/audio";
 import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import { RadioToggle } from "@/components/RadioToggle";
 import {
   Sheet,
@@ -171,16 +171,14 @@ export function AudioEstimatePanel({
                     <span className={cn("text-sm font-medium", tier.color)}>({tier.label})</span>
                   )}
                 </div>
-                <Slider
+                <LabeledSlider
+                  label="Bitrate"
                   min={selectedCodec?.bitrate_min ?? 32}
                   max={selectedCodec?.bitrate_max ?? 320}
                   step={8}
-                  value={[bitrate]}
-                  onValueChange={([v]) =>
-                    onBitrateChange(v ?? selectedCodec?.bitrate_default ?? bitrate)
-                  }
+                  value={bitrate}
+                  onChange={onBitrateChange}
                   data-testid="bitrate-slider"
-                  className="touch-target"
                 />
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>{selectedCodec?.bitrate_min ?? 32}k</span>

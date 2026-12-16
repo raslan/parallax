@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import { Calendar } from "@/components/ui/calendar";
 import {
   formatDateValue,
@@ -141,12 +141,13 @@ export function PercentSlider({
           {value}%
         </span>
       </div>
-      <Slider
+      <LabeledSlider
+        label="Percent"
         min={min}
         max={max}
         step={1}
-        value={[value]}
-        onValueChange={([v]) => onChange(v ?? value)}
+        value={value}
+        onChange={onChange}
         className="pointer-coarse:h-11"
       />
     </div>

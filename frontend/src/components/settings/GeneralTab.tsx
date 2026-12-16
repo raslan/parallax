@@ -1,7 +1,7 @@
 import { Check, Loader2 } from "lucide-react";
 import { Controller } from "react-hook-form";
 import { Card, CardContent } from "@/components/ui/card";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import { useTheme } from "@/hooks/useTheme";
 import { THEME_GROUPS, THEME_META, type ThemeMeta } from "@/themes/registry";
 import { generalSettingsSchema, seedGeneral } from "@/lib/schemas/settings";
@@ -130,12 +130,13 @@ export function GeneralTab() {
                 name="maxConcurrentJobs"
                 render={({ field }) => (
                   <div className="flex items-center gap-4">
-                    <Slider
+                    <LabeledSlider
+                      label="Concurrent jobs"
                       min={1}
                       max={32}
-                      value={[field.value ?? 1]}
-                      onValueChange={([v]) => field.onChange(v ?? 1)}
-                      className="touch-target w-48"
+                      value={field.value ?? 1}
+                      onChange={field.onChange}
+                      className="w-48"
                     />
                     <span className="text-sm font-mono w-4 text-center">{field.value}</span>
                   </div>

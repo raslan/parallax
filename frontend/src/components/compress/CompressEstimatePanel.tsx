@@ -6,7 +6,7 @@ import type { AudioPick } from "@/lib/compressAudio";
 import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
 import { RadioToggle } from "@/components/RadioToggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import {
   Sheet,
   SheetDescription,
@@ -282,14 +282,14 @@ export function CompressEstimatePanel({
                     </span>
                     <span className={cn("text-sm font-medium", tier.color)}>({tier.label})</span>
                   </div>
-                  <Slider
+                  <LabeledSlider
+                    label="Quality (CRF)"
                     min={crfRange.min}
                     max={crfRange.max}
                     step={1}
-                    value={[crf]}
-                    onValueChange={([v]) => onCrfChange(v ?? crf)}
+                    value={crf}
+                    onChange={onCrfChange}
                     data-testid="crf-slider"
-                    className="touch-target"
                   />
                   <div className="flex justify-between text-xs text-muted-foreground">
                     <span>{crfRange.min} — lossless</span>

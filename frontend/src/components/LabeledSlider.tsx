@@ -11,20 +11,17 @@ export function LabeledSlider({
   label,
   valueText,
   value,
-  min,
-  max,
-  step,
   onChange,
   className,
-}: {
+  ...props
+}: Omit<
+  React.ComponentProps<typeof Slider>,
+  "ref" | "value" | "defaultValue" | "onValueChange" | "onChange"
+> & {
   label: string;
   valueText?: string;
   value: number;
-  min: number;
-  max: number;
-  step: number;
   onChange: (value: number) => void;
-  className?: string;
 }) {
   const root = useRef<HTMLSpanElement>(null);
 
@@ -38,10 +35,8 @@ export function LabeledSlider({
 
   return (
     <Slider
+      {...props}
       ref={root}
-      min={min}
-      max={max}
-      step={step}
       value={[value]}
       onValueChange={([v]) => {
         if (v !== undefined) onChange(v);

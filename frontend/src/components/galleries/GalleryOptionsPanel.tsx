@@ -10,7 +10,9 @@ import type {
 } from "@/types/gallery";
 import { DirPicker } from "@/components/DirPicker";
 import { TapHint } from "@/components/TapHint";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -36,7 +38,7 @@ const BROWSERS = [
   "chrome:macos",
 ];
 
-const Label = ({ children }: { children: ReactNode }) => (
+const Caption = ({ children }: { children: ReactNode }) => (
   <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/60">
     {children}
   </p>
@@ -140,7 +142,7 @@ export function GalleryOptionsPanel({
       {/* Base directory — the selected list's own path or the global one, same scope rule */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <Label>Base directory</Label>
+          <Caption>Base directory</Caption>
           {listDir && (
             <ScopeToggle label="Base directory scope" value={dirScope} onChange={setDirScope} />
           )}
@@ -193,22 +195,23 @@ export function GalleryOptionsPanel({
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <Label>Parallel URLs</Label>
+          <Caption>Parallel URLs</Caption>
           <span className="text-xs font-mono text-muted-foreground">{o.maxParallel}</span>
         </div>
-        <Slider
+        <LabeledSlider
+          label="Parallel URLs"
           min={1}
           max={5}
           step={1}
-          value={[o.maxParallel]}
-          onValueChange={([v]) => set("maxParallel", v ?? o.maxParallel)}
+          value={o.maxParallel}
+          onChange={(v) => set("maxParallel", v)}
           className="w-full pointer-coarse:h-11"
         />
       </div>
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <Label>Content type</Label>
+          <Caption>Content type</Caption>
           {listTypes && (
             <ScopeToggle label="Content type scope" value={typeScope} onChange={setTypeScope} />
           )}
@@ -261,23 +264,24 @@ export function GalleryOptionsPanel({
       </div>
 
       <div className="space-y-1.5">
-        <Label>Max file size</Label>
+        <Caption>Max file size</Caption>
         <div className="flex gap-2">
-          <input
+          <Input
             type="number"
+            aria-label="Max file size"
             min={0}
             placeholder="none"
             value={o.maxSizeValue ?? ""}
             onChange={(e) =>
               set("maxSizeValue", e.target.value === "" ? null : Number(e.target.value))
             }
-            className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring"
+            className="h-8 px-2 text-xs font-mono"
           />
           <Select
             value={o.maxSizeUnit}
             onValueChange={(v) => set("maxSizeUnit", v as GalleryOptions["maxSizeUnit"])}
           >
-            <SelectTrigger className="h-8 w-18 text-xs">
+            <SelectTrigger aria-label="Max file size unit" className="h-8 w-18 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -299,21 +303,22 @@ export function GalleryOptionsPanel({
           </button>
         ) : (
           <div className="flex gap-2">
-            <input
+            <Input
               type="number"
+              aria-label="Min file size"
               min={0}
               placeholder="none"
               value={o.minSizeValue ?? ""}
               onChange={(e) =>
                 set("minSizeValue", e.target.value === "" ? null : Number(e.target.value))
               }
-              className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring"
+              className="h-8 px-2 text-xs font-mono"
             />
             <Select
               value={o.minSizeUnit}
               onValueChange={(v) => set("minSizeUnit", v as GalleryOptions["minSizeUnit"])}
             >
-              <SelectTrigger className="h-8 w-18 text-xs">
+              <SelectTrigger aria-label="Min file size unit" className="h-8 w-18 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -330,38 +335,41 @@ export function GalleryOptionsPanel({
 
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-0.5">
-          <Label>Retries</Label>
-          <input
+          <Caption>Retries</Caption>
+          <Input
             type="number"
+            aria-label="Retries"
             min={0}
             max={20}
             {...register("retries", { valueAsNumber: true })}
-            className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring"
+            className="h-8 px-2 text-xs font-mono"
           />
         </div>
         <div className="space-y-0.5">
-          <Label>HTTP timeout (s)</Label>
-          <input
+          <Caption>HTTP timeout (s)</Caption>
+          <Input
             type="number"
+            aria-label="HTTP timeout (seconds)"
             min={1}
             max={600}
             {...register("httpTimeout", { valueAsNumber: true })}
-            className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring"
+            className="h-8 px-2 text-xs font-mono"
           />
         </div>
       </div>
 
       <div className="space-y-0.5">
-        <Label>Stop after N existing files</Label>
-        <input
+        <Caption>Stop after N existing files</Caption>
+        <Input
           type="number"
+          aria-label="Stop after N existing files"
           min={1}
           placeholder="off"
           value={o.stopAfterExisting ?? ""}
           onChange={(e) =>
             set("stopAfterExisting", e.target.value === "" ? null : Number(e.target.value))
           }
-          className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring"
+          className="h-8 px-2 text-xs font-mono"
         />
       </div>
 
@@ -372,11 +380,12 @@ export function GalleryOptionsPanel({
         </label>
         {o.useArchive && (
           <>
-            <input
+            <Input
               type="text"
+              aria-label="Custom archive path"
               placeholder="Custom archive path (optional)"
               {...register("archivePath")}
-              className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+              className="h-8 px-2 text-xs font-mono"
             />
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-3xs text-muted-foreground/60">
@@ -402,22 +411,23 @@ export function GalleryOptionsPanel({
 
       <OptionSection title="Advanced">
         <div className="space-y-0.5">
-          <Label>Range</Label>
-          <input
+          <Caption>Range</Caption>
+          <Input
             type="text"
+            aria-label="Range"
             placeholder="e.g. 30-50"
             {...register("range")}
-            className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+            className="h-8 px-2 text-xs font-mono"
           />
         </div>
 
         <div className="space-y-1.5">
-          <Label>Browser impersonation</Label>
+          <Caption>Browser impersonation</Caption>
           <Select
             value={o.browser || "__none__"}
             onValueChange={(v) => set("browser", v === "__none__" ? "" : v)}
           >
-            <SelectTrigger className="h-8 w-full text-xs">
+            <SelectTrigger aria-label="Browser impersonation" className="h-8 w-full text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -428,52 +438,57 @@ export function GalleryOptionsPanel({
               ))}
             </SelectContent>
           </Select>
-          <input
+          <Input
             type="text"
+            aria-label="Custom User-Agent"
             placeholder="Custom User-Agent (optional)"
             {...register("userAgent")}
-            className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+            className="h-8 px-2 text-xs font-mono"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-0.5">
-            <Label>Rate limit</Label>
-            <input
+            <Caption>Rate limit</Caption>
+            <Input
               type="text"
+              aria-label="Rate limit"
               placeholder="1M"
               {...register("limitRate")}
-              className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+              className="h-8 px-2 text-xs font-mono"
             />
           </div>
           <div className="space-y-0.5">
-            <Label>Sleep / request</Label>
-            <input
+            <Caption>Sleep / request</Caption>
+            <Input
               type="text"
+              aria-label="Sleep per request"
               placeholder="0.5-1.5"
               {...register("sleepRequest")}
-              className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+              className="h-8 px-2 text-xs font-mono"
             />
           </div>
         </div>
 
         <div className="pt-2 border-t border-border/30 space-y-1.5">
-          <Label>Advanced — filename template</Label>
-          <input
+          <Caption>Advanced — filename template</Caption>
+          <Input
             type="text"
+            aria-label="Filename template"
             placeholder="{id}.{extension}"
             {...register("filenameTemplate")}
-            className="w-full h-8 rounded border border-border/40 bg-transparent px-2 text-xs font-mono text-muted-foreground/70 focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/20"
+            className="h-8 px-2 text-xs font-mono"
           />
         </div>
 
         <div className="space-y-1.5">
-          <Label>Extra gallery-dl args</Label>
-          <textarea
+          <Caption>Extra gallery-dl args</Caption>
+          <Textarea
             rows={3}
+            aria-label="Extra gallery-dl args"
             placeholder="--verbose --no-skip"
             {...register("extraArgs")}
-            className="w-full rounded border border-border/40 bg-transparent px-2 py-1.5 text-xs font-mono text-muted-foreground/70 focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/20 resize-none"
+            className="px-2 py-1.5 text-xs font-mono resize-none"
           />
         </div>
       </OptionSection>

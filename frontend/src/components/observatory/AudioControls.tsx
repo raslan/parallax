@@ -2,7 +2,7 @@ import { Repeat, Repeat1, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PlayerView } from "@/types/audioPlayer";
 import { ICON_BUTTON } from "./AudioTransport";
-import { LabeledSlider } from "./LabeledSlider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 
 const REPEAT_LABEL = { off: "off", queue: "list", one: "one" } as const;
 

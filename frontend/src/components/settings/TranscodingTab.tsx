@@ -1,7 +1,7 @@
 import { Controller } from "react-hook-form";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import { transcodingSchema, seedTranscoding } from "@/lib/schemas/settings";
 import { SaveButton } from "./SaveButton";
 import { useSettingsForm } from "./useSettingsForm";
@@ -70,12 +70,13 @@ export function TranscodingTab() {
                 render={({ field }) => (
                   <>
                     <div className="flex items-center gap-4">
-                      <Slider
+                      <LabeledSlider
+                        label="Concurrent video transcodes"
                         min={1}
                         max={32}
-                        value={[field.value ?? 1]}
-                        onValueChange={([v]) => field.onChange(v ?? 1)}
-                        className="touch-target w-48"
+                        value={field.value ?? 1}
+                        onChange={field.onChange}
+                        className="w-48"
                       />
                       <span className="text-sm font-mono w-4 text-center">{field.value}</span>
                     </div>
@@ -112,12 +113,13 @@ export function TranscodingTab() {
                 name="maxConcurrentAudio"
                 render={({ field }) => (
                   <div className="flex items-center gap-4">
-                    <Slider
+                    <LabeledSlider
+                      label="Concurrent audio transcodes"
                       min={1}
                       max={32}
-                      value={[field.value ?? 1]}
-                      onValueChange={([v]) => field.onChange(v ?? 1)}
-                      className="touch-target w-48"
+                      value={field.value ?? 1}
+                      onChange={field.onChange}
+                      className="w-48"
                     />
                     <span className="text-sm font-mono w-4 text-center">{field.value}</span>
                   </div>
@@ -137,12 +139,13 @@ export function TranscodingTab() {
                 name="maxConcurrentImage"
                 render={({ field }) => (
                   <div className="flex items-center gap-4">
-                    <Slider
+                    <LabeledSlider
+                      label="Concurrent image compressions"
                       min={1}
                       max={32}
-                      value={[field.value ?? 1]}
-                      onValueChange={([v]) => field.onChange(v ?? 1)}
-                      className="touch-target w-48"
+                      value={field.value ?? 1}
+                      onChange={field.onChange}
+                      className="w-48"
                     />
                     <span className="text-sm font-mono w-4 text-center">{field.value}</span>
                   </div>

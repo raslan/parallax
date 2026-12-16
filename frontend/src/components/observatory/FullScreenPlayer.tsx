@@ -8,7 +8,7 @@ import { BOOST_MAX, BOOST_MIN, BOOST_STEP } from "@/lib/audio/prefs";
 import type { PlayerView } from "@/types/audioPlayer";
 import { RepeatButton, SpeedButton, VolumeSlider } from "./AudioControls";
 import { AudioTransport, ICON_BUTTON } from "./AudioTransport";
-import { LabeledSlider } from "./LabeledSlider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import { Waveform } from "./Waveform";
 import { audioBoundary } from "@/lib/audio/boundary";
 

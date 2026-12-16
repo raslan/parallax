@@ -23,6 +23,9 @@ import {
 import { cn } from "@/lib/utils";
 import type { DownloadOptions } from "@/lib/schemas/download";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { OptionSection } from "@/components/OptionSection";
 
 export type { DownloadOptions };
@@ -152,12 +155,13 @@ export function OptionsPanel({
           Parallel fragments
         </p>
         <div className="flex items-center gap-2">
-          <input
+          <Input
             type="number"
+            aria-label="Parallel fragments"
             min={1}
             max={64}
             {...register("concurrentFragments", { valueAsNumber: true })}
-            className="w-16 h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring"
+            className="w-16 h-8 px-2 text-xs font-mono"
           />
           <span className="text-3xs text-muted-foreground/50">
             per-file download connections · 4 default, higher = faster on fragmented sources
@@ -172,21 +176,27 @@ export function OptionsPanel({
         </p>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-0.5">
-            <label className="text-3xs text-muted-foreground/50">Start</label>
-            <input
+            <Label htmlFor="download-trim-start" className="text-3xs text-muted-foreground">
+              Start
+            </Label>
+            <Input
+              id="download-trim-start"
               type="text"
               placeholder="HH:MM:SS"
               {...register("trimStart")}
-              className="mt-0.5 w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+              className="mt-0.5 h-8 px-2 text-xs font-mono"
             />
           </div>
           <div className="space-y-0.5">
-            <label className="text-3xs text-muted-foreground/50">End</label>
-            <input
+            <Label htmlFor="download-trim-end" className="text-3xs text-muted-foreground">
+              End
+            </Label>
+            <Input
+              id="download-trim-end"
               type="text"
               placeholder="HH:MM:SS"
               {...register("trimEnd")}
-              className="mt-0.5 w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+              className="mt-0.5 h-8 px-2 text-xs font-mono"
             />
           </div>
         </div>
@@ -239,11 +249,12 @@ export function OptionsPanel({
           </span>
         </label>
         {opts.downloadSubs && (
-          <input
+          <Input
             type="text"
+            aria-label="Subtitle languages"
             placeholder="Languages (e.g. en,fr)"
             {...register("subLangs")}
-            className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+            className="h-8 px-2 text-xs font-mono"
           />
         )}
       </div>
@@ -334,7 +345,7 @@ export function OptionsPanel({
             </label>
             {opts.impersonate && (
               <Select value={opts.impersonate} onValueChange={(v) => set("impersonate", v)}>
-                <SelectTrigger className="h-8 w-full text-xs">
+                <SelectTrigger aria-label="Browser to impersonate" className="h-8 w-full text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -378,21 +389,23 @@ export function OptionsPanel({
             ))}
           </div>
           {opts.refererMode === "custom" && (
-            <input
+            <Input
               type="text"
+              aria-label="Referer"
               placeholder="Referer header to send (e.g. https://example.com)"
               {...register("referer")}
-              className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+              className="h-8 px-2 text-xs font-mono"
             />
           )}
           <div className="flex gap-2">
-            <input
+            <Input
               type="text"
+              aria-label="Reconnect if slower than"
               inputMode="decimal"
               placeholder="Reconnect if slower than…"
               title="Re-connect to a fresh stream if the download speed drops below this"
               {...register("throttledRateValue")}
-              className="w-full h-8 rounded border border-input bg-background px-2 text-xs font-mono focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/30"
+              className="h-8 px-2 text-xs font-mono"
             />
             <Select
               value={watch("throttledRateUnit")}
@@ -402,7 +415,7 @@ export function OptionsPanel({
                 })
               }
             >
-              <SelectTrigger className="h-8 w-20 shrink-0 text-xs">
+              <SelectTrigger aria-label="Speed unit" className="h-8 w-20 shrink-0 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -422,11 +435,12 @@ export function OptionsPanel({
           <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground/40">
             Extra yt-dlp args
           </p>
-          <textarea
+          <Textarea
             rows={3}
+            aria-label="Extra yt-dlp args"
             placeholder="--no-playlist --write-thumbnail"
             {...register("extraArgs")}
-            className="w-full rounded border border-border/40 bg-transparent px-2 py-1.5 text-xs font-mono text-muted-foreground/70 focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/20 resize-none"
+            className="px-2 py-1.5 text-xs font-mono resize-none"
           />
         </div>
       </OptionSection>

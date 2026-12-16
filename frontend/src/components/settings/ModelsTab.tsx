@@ -3,13 +3,14 @@ import { Loader2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { modelsApi, qk } from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import { aiModelsSchema, seedAiModels } from "@/lib/schemas/settings";
 import { SaveButton } from "./SaveButton";
 import { useSettingsForm } from "./useSettingsForm";
 import { ModelCard } from "./ModelCard";
 
 function SliderRow({
+  label,
   value,
   onChange,
   min,
@@ -17,6 +18,7 @@ function SliderRow({
   presets,
   unit,
 }: {
+  label: string;
   value: number;
   onChange: (n: number) => void;
   min: number;
@@ -27,12 +29,13 @@ function SliderRow({
   return (
     <>
       <div className="flex items-center gap-4">
-        <Slider
+        <LabeledSlider
+          label={label}
           min={min}
           max={max}
-          value={[value ?? min]}
-          onValueChange={([v]) => onChange(v ?? min)}
-          className="touch-target w-48"
+          value={value ?? min}
+          onChange={onChange}
+          className="w-48"
         />
         <span className={`text-sm font-mono ${unit ? "w-16 text-right" : "w-4 text-center"}`}>
           {value}
@@ -104,6 +107,7 @@ export function ModelsTab() {
                 name="scanBatchSize"
                 render={({ field }) => (
                   <SliderRow
+                    label="Scan batch size"
                     value={field.value}
                     onChange={field.onChange}
                     min={1}
@@ -141,6 +145,7 @@ export function ModelsTab() {
                 name="scanPrefetch"
                 render={({ field }) => (
                   <SliderRow
+                    label="Scan prefetch"
                     value={field.value}
                     onChange={field.onChange}
                     min={1}

@@ -18,7 +18,7 @@ import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/u
 import { PanelSheetContent } from "@/components/PanelSheetContent";
 import { StickySheetFooter } from "@/components/StickySheetFooter";
 import { Separator } from "@/components/ui/separator";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import { Switch } from "@/components/ui/switch";
 import { formatDuration, formatSize } from "@/lib/format";
 import { MergeOrderList } from "./MergeOrderList";
@@ -200,9 +200,9 @@ export function MergeSheet({
           <div className="space-y-3">
             <Separator />
             <div className="space-y-1.5">
-              <Label>Codec</Label>
+              <Label htmlFor="splice-codec">Codec</Label>
               <Select value={codec} onValueChange={onCodecChange}>
-                <SelectTrigger>
+                <SelectTrigger id="splice-codec">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -215,20 +215,20 @@ export function MergeSheet({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Quality (CRF) — {crf}</Label>
-              <Slider
+              <p className="text-sm font-medium leading-none">Quality (CRF) — {crf}</p>
+              <LabeledSlider
+                label="Quality (CRF)"
                 min={codecInfo?.crf_min ?? 18}
                 max={codecInfo?.crf_max ?? 35}
                 step={1}
-                value={[crf]}
-                onValueChange={([v]) => onCrfChange(v ?? crf)}
-                className="touch-target"
+                value={crf}
+                onChange={onCrfChange}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Speed</Label>
+              <Label htmlFor="splice-speed">Speed</Label>
               <Select value={speed} onValueChange={onSpeedChange}>
-                <SelectTrigger>
+                <SelectTrigger id="splice-speed">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

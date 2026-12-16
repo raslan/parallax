@@ -7,7 +7,7 @@ import { FORMAT_LABEL, type CompressTotals } from "@/lib/imageCompress";
 import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
 import { RadioToggle } from "@/components/RadioToggle";
 import { PanelSheetContent } from "@/components/PanelSheetContent";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import { Switch } from "@/components/ui/switch";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
@@ -183,15 +183,14 @@ export function ImageCompressPanel({
                     <span className="font-mono text-2xl font-light tabular-nums text-foreground">
                       {quality}
                     </span>
-                    <Slider
+                    <LabeledSlider
+                      label="Quality"
                       min={1}
                       max={100}
                       step={1}
-                      value={[quality]}
-                      onValueChange={([v]) => onQualityChange(v ?? quality)}
-                      aria-label="Quality"
+                      value={quality}
+                      onChange={onQualityChange}
                       data-testid="quality-slider"
-                      className="touch-target"
                     />
                     <div className="flex justify-between text-xs text-muted-foreground">
                       <span>1 smallest</span>

@@ -10,7 +10,7 @@ import { useJobPoll } from "@/hooks/useJobPoll";
 import type { GpuCheck } from "@/types/hardware";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Slider } from "@/components/ui/slider";
+import { LabeledSlider } from "@/components/LabeledSlider";
 import { Switch } from "@/components/ui/switch";
 import { ProgressBar } from "@/components/ProgressBar";
 import { SaveButton } from "./SaveButton";
@@ -260,13 +260,13 @@ export function HardwareTab() {
                         <p className="text-xs text-muted-foreground">1 (the only NVIDIA card)</p>
                       ) : (
                         <div className="flex items-center gap-4">
-                          <Slider
+                          <LabeledSlider
+                            label="GPUs to use"
                             min={1}
                             max={cards}
-                            value={[shown]}
-                            onValueChange={([v]) => field.onChange(v === cards ? 0 : (v ?? cards))}
-                            className="touch-target w-48"
-                            aria-label="GPUs to use"
+                            value={shown}
+                            onChange={(v) => field.onChange(v === cards ? 0 : v)}
+                            className="w-48"
                           />
                           <span className="text-sm font-mono w-12">
                             {shown} of {cards}
