@@ -2,45 +2,20 @@
   "src/components/DirPicker.tsx": {
     "@eslint-community/eslint-comments(require-description)": 2
   },
-  "src/components/FileSelectGrid.tsx": {
-    "jsx-a11y(click-events-have-key-events)": 1,
-    "jsx-a11y(no-static-element-interactions)": 1
-  },
-  "src/components/ImageViewerModal.tsx": {
-    "jsx-a11y(no-noninteractive-element-interactions)": 1,
-    "jsx-a11y(click-events-have-key-events)": 2,
-    "jsx-a11y(no-static-element-interactions)": 1
-  },
   "src/components/PlayerControls.tsx": {
     "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/components/PlayerSeek.tsx": {
     "@eslint-community/eslint-comments(require-description)": 1
   },
-  "src/components/QueryBuilder.tsx": {
-    "jsx-a11y(click-events-have-key-events)": 1,
-    "jsx-a11y(no-static-element-interactions)": 1
-  },
   "src/components/VideoPlayerModal.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1,
-    "jsx-a11y(no-noninteractive-element-interactions)": 1,
-    "jsx-a11y(click-events-have-key-events)": 2,
-    "jsx-a11y(no-static-element-interactions)": 1
+    "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/components/VirtualizedGrid.tsx": {
     "@eslint-community/eslint-comments(require-description)": 3
   },
   "src/components/audio-compress/AudioEstimatePanel.tsx": {
     "eslint(complexity)": 1
-  },
-  "src/components/audio-toolbox/AudioToolboxFixChips.tsx": {
-    "jsx-a11y(label-has-associated-control)": 2
-  },
-  "src/components/auth/AuthPage.tsx": {
-    "jsx-a11y(no-autofocus)": 1
-  },
-  "src/components/browse/ViewFilterSheet.tsx": {
-    "jsx-a11y(no-static-element-interactions)": 1
   },
   "src/components/compress/CompressEstimatePanel.tsx": {
     "eslint(max-lines-per-function)": 1
@@ -52,38 +27,27 @@
     "eslint(complexity)": 1
   },
   "src/components/downloads/OptionsPanel.tsx": {
-    "eslint(max-lines-per-function)": 1,
-    "jsx-a11y(label-has-associated-control)": 6
+    "eslint(max-lines-per-function)": 1
   },
   "src/components/galleries/GalleryOptionsPanel.tsx": {
     "eslint(complexity)": 1,
-    "eslint(max-lines-per-function)": 1,
-    "jsx-a11y(label-has-associated-control)": 1
+    "eslint(max-lines-per-function)": 1
   },
   "src/components/galleries/GalleryRow.tsx": {
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
   },
-  "src/components/galleries/UrlListEditorDialog.tsx": {
-    "jsx-a11y(no-autofocus)": 2
-  },
   "src/components/galleries/YtdlOptionsSheet.tsx": {
-    "eslint(max-lines-per-function)": 1,
-    "jsx-a11y(label-has-associated-control)": 2
+    "eslint(max-lines-per-function)": 1
   },
   "src/components/identify/CustomEpisodeList.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 2,
-    "jsx-a11y(label-has-associated-control)": 2
+    "@eslint-community/eslint-comments(require-description)": 2
   },
   "src/components/identify/MediaSearchDialog.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 2,
-    "jsx-a11y(no-autofocus)": 1
+    "@eslint-community/eslint-comments(require-description)": 2
   },
   "src/components/identify/PreviewSheet.tsx": {
     "eslint(max-lines-per-function)": 1
-  },
-  "src/components/identify/SetupBar.tsx": {
-    "jsx-a11y(label-has-associated-control)": 1
   },
   "src/components/image-compress/ImageCompressPanel.tsx": {
     "eslint(complexity)": 1,
@@ -92,46 +56,23 @@
   "src/components/image-upscale/UpscalePanel.tsx": {
     "eslint(max-lines-per-function)": 1
   },
-  "src/components/layout/CommandPalette.tsx": {
-    "jsx-a11y(no-autofocus)": 1
-  },
-  "src/components/observatory/AliasEditor.tsx": {
-    "jsx-a11y(no-autofocus)": 1
-  },
-  "src/components/observatory/AudioDock.tsx": {
-    "jsx-a11y(no-noninteractive-element-interactions)": 1
-  },
   "src/components/observatory/FullScreenPlayer.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1,
-    "jsx-a11y(no-noninteractive-element-interactions)": 1
+    "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/components/observatory/JustifiedRows.tsx": {
     "@eslint-community/eslint-comments(require-description)": 3
   },
   "src/components/observatory/SearchModal.tsx": {
     "eslint(complexity)": 1,
-    "eslint(max-lines-per-function)": 1,
-    "jsx-a11y(no-noninteractive-element-interactions)": 1
+    "eslint(max-lines-per-function)": 1
   },
   "src/components/observatory/ViewerModal.tsx": {
     "eslint(complexity)": 1,
-    "eslint(max-lines-per-function)": 1,
-    "jsx-a11y(no-noninteractive-element-interactions)": 1,
-    "jsx-a11y(click-events-have-key-events)": 1
+    "eslint(max-lines-per-function)": 1
   },
   "src/components/organize/FileBrowser.tsx": {
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
-  },
-  "src/components/organize/MoveToSubfolderDialog.tsx": {
-    "jsx-a11y(no-autofocus)": 1
-  },
-  "src/components/organize/OrganizeRootBar.tsx": {
-    "jsx-a11y(label-has-associated-control)": 1
-  },
-  "src/components/organize/RenameDialog.tsx": {
-    "jsx-a11y(no-autofocus)": 2,
-    "jsx-a11y(label-has-associated-control)": 1
   },
   "src/components/organize/TagFieldEditor.tsx": {
     "eslint(complexity)": 1
@@ -140,30 +81,18 @@
     "eslint(complexity)": 1
   },
   "src/components/originals/OriginalsPage.tsx": {
-    "eslint(max-lines-per-function)": 1,
-    "jsx-a11y(click-events-have-key-events)": 2,
-    "jsx-a11y(no-static-element-interactions)": 2
+    "eslint(max-lines-per-function)": 1
   },
   "src/components/settings/HardwareTab.tsx": {
     "eslint(complexity)": 1,
-    "eslint(max-lines-per-function)": 1,
-    "jsx-a11y(label-has-associated-control)": 1
+    "eslint(max-lines-per-function)": 1
   },
   "src/components/settings/LanguagePackCard.tsx": {
     "@eslint-community/eslint-comments(require-description)": 1
   },
-  "src/components/settings/MeasureView.tsx": {
-    "jsx-a11y(label-has-associated-control)": 1
-  },
   "src/components/settings/ModelCard.tsx": {
     "@eslint-community/eslint-comments(require-description)": 2,
     "eslint(complexity)": 1
-  },
-  "src/components/settings/RemoveFolderDialog.tsx": {
-    "jsx-a11y(label-has-associated-control)": 1
-  },
-  "src/components/settings/SubtitlesTab.tsx": {
-    "jsx-a11y(label-has-associated-control)": 1
   },
   "src/components/settings/useSettingsForm.ts": {
     "@eslint-community/eslint-comments(require-description)": 1
@@ -187,8 +116,7 @@
   },
   "src/components/subtitles/MachineSection.tsx": {
     "eslint(complexity)": 1,
-    "eslint(max-lines-per-function)": 1,
-    "jsx-a11y(label-has-associated-control)": 1
+    "eslint(max-lines-per-function)": 1
   },
   "src/components/subtitles/ManagePanel.tsx": {
     "eslint(max-lines-per-function)": 1
@@ -197,20 +125,8 @@
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
   },
-  "src/components/subtitles/RunOptionsControls.tsx": {
-    "jsx-a11y(label-has-associated-control)": 2
-  },
-  "src/components/subtitles/SubtitleRenameDialog.tsx": {
-    "jsx-a11y(no-autofocus)": 1
-  },
   "src/components/subtitles/TitleFiles.tsx": {
     "eslint(max-lines-per-function)": 1
-  },
-  "src/components/subtitles/TitlesStep.tsx": {
-    "jsx-a11y(label-has-associated-control)": 1
-  },
-  "src/components/toolbox/ToolboxFixChips.tsx": {
-    "jsx-a11y(label-has-associated-control)": 2
   },
   "src/hooks/observatory/useCurrentRoot.ts": {
     "eslint(no-restricted-imports)": 1
@@ -310,9 +226,7 @@
     "eslint(max-lines-per-function)": 1
   },
   "src/pages/ImageDuplicates.tsx": {
-    "eslint(max-lines-per-function)": 1,
-    "jsx-a11y(click-events-have-key-events)": 2,
-    "jsx-a11y(no-static-element-interactions)": 2
+    "eslint(max-lines-per-function)": 1
   },
   "src/pages/ImageUpscale.tsx": {
     "eslint(complexity)": 1,

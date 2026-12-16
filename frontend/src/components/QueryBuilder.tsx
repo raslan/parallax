@@ -502,12 +502,15 @@ export function QueryBuilder<T>({
               />
             ) : (
               <div
-                onClick={() => setExpandedId(clause.id)}
-                className="flex min-w-0 max-w-full cursor-pointer items-stretch overflow-hidden rounded-md border text-sm pointer-coarse:min-h-11"
+                className="relative flex min-w-0 max-w-full items-stretch overflow-hidden rounded-md border text-sm pointer-coarse:min-h-11"
                 style={{ borderLeft: `3px solid ${CATEGORY_COLOR[field.category]}` }}
               >
-                {/* Its click reaches the chip's handler; this is the keyboard's way to it. */}
-                <button type="button" className="flex min-w-0 items-stretch text-left">
+                {/* Its ::after covers the chip, so the whole chip opens the editor. */}
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(clause.id)}
+                  className="flex min-w-0 cursor-pointer items-stretch text-left after:absolute after:inset-0"
+                >
                   <span
                     className={cn(
                       "px-3 py-2 font-semibold",
@@ -535,11 +538,8 @@ export function QueryBuilder<T>({
                 <button
                   type="button"
                   aria-label={`Remove ${field.label} filter`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemove(clause.id);
-                  }}
-                  className="flex w-9 shrink-0 items-center justify-center border-l text-muted-foreground hover:bg-destructive/20 hover:text-destructive pointer-coarse:w-11"
+                  onClick={() => onRemove(clause.id)}
+                  className="relative z-10 flex w-9 shrink-0 items-center justify-center border-l text-muted-foreground hover:bg-destructive/20 hover:text-destructive pointer-coarse:w-11"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

@@ -118,12 +118,11 @@ export function VideoPlayerModal({
       aria-labelledby={titleId}
       tabIndex={-1}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center outline-hidden"
-      onClick={onClose}
     >
-      <div className="fixed inset-0 bg-black/85" />
+      {/* A click here is the mouse's Escape, so it is hidden from assistive tech. */}
+      <div aria-hidden className="fixed inset-0 bg-black/85" onClick={onClose} />
       <div
         className={`relative z-10 w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4 ${isAudio ? "max-w-lg" : "max-w-5xl"}`}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between shrink-0">
           <TapHint content={file.path}>

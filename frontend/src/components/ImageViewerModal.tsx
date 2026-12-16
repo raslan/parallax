@@ -44,13 +44,10 @@ export function ImageViewerModal({
       aria-labelledby={titleId}
       tabIndex={-1}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center outline-hidden"
-      onClick={onClose}
     >
-      <div className="fixed inset-0 bg-black/80" />
-      <div
-        className="relative z-10 max-w-5xl w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4"
-        onClick={(e) => e.stopPropagation()}
-      >
+      {/* A click here is the mouse's Escape, so it is hidden from assistive tech. */}
+      <div aria-hidden className="fixed inset-0 bg-black/80" onClick={onClose} />
+      <div className="relative z-10 max-w-5xl w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4">
         <div className="flex items-center justify-between">
           <p
             id={titleId}

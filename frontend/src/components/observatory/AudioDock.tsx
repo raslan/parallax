@@ -1,7 +1,7 @@
 import { useRef, type Ref } from "react";
 import { Maximize2, X } from "lucide-react";
 import { formatDuration } from "@/lib/format";
-import { isPlayPauseKey } from "@/lib/audio/keys";
+import { usePlayPauseKey } from "@/hooks/observatory/usePlayPauseKey";
 import type { PlayerView } from "@/types/audioPlayer";
 import { RepeatButton, SpeedButton, VolumeSlider } from "./AudioControls";
 import { AudioTransport, ICON_BUTTON } from "./AudioTransport";
@@ -26,16 +26,13 @@ export function AudioDock({
   expandRef: Ref<HTMLButtonElement>;
 }) {
   const wave = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLElement>(null);
+  usePlayPauseKey(dock, view.onToggle);
   return (
     <section
+      ref={dock}
       aria-label="Audio player"
       tabIndex={-1}
-      onKeyDown={(e) => {
-        if (!isPlayPauseKey(e)) return;
-        e.preventDefault();
-        // Holding Space repeats keydown: toggle once.
-        if (!e.repeat) view.onToggle();
-      }}
       // On the desktop layout the dock is the bottom of the screen; on phones the bar below is.
       className="border-t border-border bg-card/95 px-safe-4 pb-2 pt-2 outline-hidden backdrop-blur md:pb-safe-2"
     >

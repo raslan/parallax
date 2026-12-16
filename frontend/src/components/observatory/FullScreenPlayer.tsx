@@ -3,7 +3,7 @@ import { Minimize2, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { flipFrom } from "@/lib/flip";
 import { formatDuration } from "@/lib/format";
-import { isPlayPauseKey } from "@/lib/audio/keys";
+import { usePlayPauseKey } from "@/hooks/observatory/usePlayPauseKey";
 import { BOOST_MAX, BOOST_MIN, BOOST_STEP } from "@/lib/audio/prefs";
 import type { PlayerView } from "@/types/audioPlayer";
 import { RepeatButton, SpeedButton, VolumeSlider } from "./AudioControls";
@@ -61,6 +61,7 @@ export function FullScreenPlayer({
   }, [fromRect, onClose]);
 
   useFocusTrap(dialog, { onEscape: close });
+  usePlayPauseKey(dialog, view.onToggle);
 
   return (
     <div
@@ -69,12 +70,6 @@ export function FullScreenPlayer({
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
-      onKeyDown={(e) => {
-        if (!isPlayPauseKey(e)) return;
-        e.preventDefault();
-        // Holding Space repeats keydown: toggle once.
-        if (!e.repeat) view.onToggle();
-      }}
       className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-background outline-hidden"
     >
       <div className="flex shrink-0 justify-end gap-3 px-safe-4 pb-3 pt-safe-3 max-md:landscape:pb-1">

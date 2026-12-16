@@ -269,7 +269,17 @@ export function FileListRow({
   return (
     // The row's `stacked:` layout asks this wrapper's width. It is also the list's real child, so
     // "no line under the last row" is decided here.
-    <div className={cn("@container/filelist", !bordered && "last:*:border-0")}>
+    // The row click is a mouse shortcut; the checkbox and Play button are the keyboard's way.
+    <div
+      role="presentation"
+      className={cn("@container/filelist", !bordered && "last:*:border-0")}
+      onClick={(e) => {
+        // The row's menu is a portal: its clicks reach here through React but are not in the row.
+        if (!e.currentTarget.contains(e.target as Node)) return;
+        if (clickAction === "play" && playable) onPlay();
+        else onToggle();
+      }}
+    >
       <RowContextMenu actions={menuActions}>
         <div
           role={role}
@@ -282,7 +292,6 @@ export function FileListRow({
             selected && "bg-primary/5",
             className,
           )}
-          onClick={clickAction === "play" && playable ? onPlay : onToggle}
         >
           {selectable && (
             <Checkbox

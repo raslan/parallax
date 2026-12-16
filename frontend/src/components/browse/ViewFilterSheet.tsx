@@ -161,6 +161,8 @@ export function ViewFilterSheet<T, S extends string>({
 
         {phone && (
           <div
+            // Only watches focus and Enter from the search box inside.
+            role="presentation"
             ref={nameRef}
             // Room for the close button, which sits beside the box while it is at the top.
             className={cn(pinned && "pr-8")}

@@ -210,11 +210,9 @@ export function SearchModal({
       aria-modal="true"
       aria-label="Search"
       className="fixed inset-0 z-50 flex animate-fade-in items-start justify-center bg-black/70 p-0 outline-hidden max-md:px-safe-0 md:p-6"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
-      <div className="flex h-full w-full max-w-5xl flex-col overflow-hidden border border-border bg-background shadow-(--ob-glow) md:h-[85dvh] md:rounded-(--ob-radius-card)">
+      <div aria-hidden className="absolute inset-0" onMouseDown={onClose} />
+      <div className="relative flex h-full w-full max-w-5xl flex-col overflow-hidden border border-border bg-background shadow-(--ob-glow) md:h-[85dvh] md:rounded-(--ob-radius-card)">
         <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 pb-4 pt-safe-4">
           <Search className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
           <Input

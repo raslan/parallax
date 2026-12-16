@@ -62,52 +62,50 @@ function ImageCard({
   return (
     <RowContextMenu actions={actions}>
       <div
-        onClick={onView}
-        className={`relative cursor-pointer rounded-md overflow-hidden border flex-1 min-w-[140px] max-w-[220px] max-md:max-w-none aspect-square transition-all ${
+        className={`relative rounded-md overflow-hidden border flex-1 min-w-[140px] max-w-[220px] max-md:max-w-none aspect-square transition-all ${
           isChecked
             ? "border-destructive/50 ring-1 ring-destructive/40"
             : "border-border hover:border-muted-foreground/50"
         }`}
       >
-        {/* The card's click opens it; this gives the keyboard the same way in. */}
-        <button type="button" aria-label={`View ${img.filename}`} className="block h-full w-full">
+        <button
+          type="button"
+          aria-label={`View ${img.filename}`}
+          onClick={onView}
+          className="block h-full w-full cursor-pointer text-left"
+        >
           <ImageThumbnail
             imageId={img.id}
             scannedAt={img.scanned_at}
             alt={img.filename}
             imgClassName="object-cover"
           />
+          <span className="absolute bottom-0 inset-x-0 block bg-black/60 px-1.5 py-1">
+            <span className="block truncate text-3xs text-white leading-tight">{img.filename}</span>
+            <span className="block truncate text-3xs text-white/60 leading-tight" title={img.path}>
+              {img.path}
+            </span>
+            <span className="block text-3xs text-white/60">{formatSize(img.size)}</span>
+          </span>
         </button>
 
         <Checkbox
           aria-label={`Select ${img.filename}`}
           checked={isChecked}
           onCheckedChange={onToggle}
-          onClick={(e) => e.stopPropagation()}
           // Further in on touch, so the card's clipped edge does not cut the hit area.
           className="touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 z-10 h-5 w-5 border-2 bg-background/80 data-[state=checked]:border-destructive data-[state=checked]:bg-destructive data-[state=checked]:text-white"
         />
 
         {isSuggested && (
-          <div className="absolute top-1.5 right-1.5 bg-primary/90 text-primary-foreground text-3xs font-semibold px-1.5 py-0.5 rounded z-10">
+          <div className="pointer-events-none absolute top-1.5 right-1.5 bg-primary/90 text-primary-foreground text-3xs font-semibold px-1.5 py-0.5 rounded z-10">
             KEEP
           </div>
         )}
 
         {/* A long press opens no context menu on an iPhone, so touch gets the actions' button. */}
-        <div
-          className="absolute bottom-10 left-2 hidden touch:block"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="absolute bottom-10 left-2 hidden touch:block">
           <RowMoreMenu actions={actions} className="bg-black/60 text-white hover:bg-black/80" />
-        </div>
-
-        <div className="absolute bottom-0 inset-x-0 bg-black/60 px-1.5 py-1">
-          <p className="truncate text-3xs text-white leading-tight">{img.filename}</p>
-          <p className="truncate text-3xs text-white/60 leading-tight" title={img.path}>
-            {img.path}
-          </p>
-          <p className="text-3xs text-white/60">{formatSize(img.size)}</p>
         </div>
       </div>
     </RowContextMenu>

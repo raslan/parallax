@@ -251,15 +251,13 @@ function LibraryGroup({
 
   return (
     <Card className="@container">
-      <div
-        className="flex items-center justify-between px-4 md:px-5 py-3.5 cursor-pointer select-none @max-xl:flex-wrap @max-xl:gap-y-2"
-        onClick={() => setOpen((v) => !v)}
-      >
-        {/* Its click reaches the header's handler; this is the keyboard's way to it. */}
+      <div className="relative flex items-center justify-between px-4 md:px-5 py-3.5 select-none @max-xl:flex-wrap @max-xl:gap-y-2">
+        {/* Its ::after covers the header, so the whole bar toggles. */}
         <button
           type="button"
           aria-expanded={open}
-          className="flex items-center gap-3 min-w-0 text-left @max-xl:w-full"
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-3 min-w-0 cursor-pointer text-left after:absolute after:inset-0 @max-xl:w-full"
         >
           {open ? (
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -282,10 +280,7 @@ function LibraryGroup({
             </span>
           </span>
         </button>
-        <div
-          className="flex items-center gap-1 shrink-0 ml-4 @max-xl:ml-auto"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="relative z-10 flex items-center gap-1 shrink-0 ml-4 @max-xl:ml-auto">
           <Button
             size="sm"
             variant="ghost"
