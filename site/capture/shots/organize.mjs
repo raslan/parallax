@@ -2,7 +2,7 @@ export default [
   {
     id: "tools/organize/name-groups",
     kind: "still",
-    route: "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
+    route: "/organize?path=%2Fwork%2Forganize-sandbox%2FInbox",
     alt: "Organize listing an unsorted folder, with common-name chips and one-click smart selection by file type.",
     waitFor: [/common names/i, /Holiday 2023/],
     crop: { rect: { x: 240, y: 425, width: 1184, height: 290 } },
@@ -10,7 +10,7 @@ export default [
   {
     id: "tools/organize/tags",
     kind: "still",
-    route: "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
+    route: "/organize?path=%2Fwork%2Forganize-sandbox%2FInbox",
     alt: "Organize in list view with title, artist and date columns, and the tags panel open on the right with one song's title, album, genre and other tags.",
     waitFor: [/common names/i, /Holiday 2023/],
     setup: async (page) => {
@@ -38,7 +38,7 @@ export default [
   {
     id: "tools/organize/tag-edit",
     kind: "still",
-    route: "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
+    route: "/organize?path=%2Fwork%2Forganize-sandbox%2FInbox",
     alt: "Organize with three voice memos selected and the tags panel open, showing a new title and description typed in and marked as edited.",
     waitFor: [/common names/i, /Holiday 2023/],
     setup: async (page) => {
@@ -52,7 +52,7 @@ export default [
   {
     id: "tools/organize/tag-review",
     kind: "still",
-    route: "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
+    route: "/organize?path=%2Fwork%2Forganize-sandbox%2FInbox",
     alt: "The review step of the tags panel, listing each voice memo with its old and new title and description, how it will be written and an Apply button.",
     waitFor: [/common names/i, /Holiday 2023/],
     setup: async (page) => {

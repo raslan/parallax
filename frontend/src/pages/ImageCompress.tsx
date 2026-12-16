@@ -1,44 +1,40 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Images as ImagesIcon, Loader2, SearchX, TrendingDown, Zap } from "lucide-react";
-import { api, compressApi, imageApi, imageCompressApi, qk } from "@/lib/api";
+import { compressApi, imageCompressApi, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useJobPoll } from "@/hooks/useJobPoll";
+import { useBulkJob } from "@/hooks/useBulkJob";
 import { useLiveClips } from "@/hooks/useLiveClips";
-import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useGridSize } from "@/hooks/useGridSize";
-import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
-import { useSort } from "@/hooks/useSort";
+import { useImageBrowse } from "@/hooks/useImageBrowse";
+import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
+import { useShellSort } from "@/hooks/useSort";
 import type { ImageFile } from "@/types/image";
 import type {
   ImageCompressEstimateResponse,
   ImageCompressFormat,
   ImageCompressLivePhotos,
 } from "@/types/imageCompress";
-import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
-import { QueryError } from "@/components/QueryError";
-import { FileToolbar } from "@/components/FileToolbar";
-import { useConfirm } from "@/hooks/useConfirm";
-import { ImageThumbnail } from "@/components/ImageThumbnail";
+import { EmptyState } from "@/components/EmptyState";
+import { GridSkeleton } from "@/components/Skeletons";
+import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
+import { ShellBody } from "@/components/browse/ShellBody";
+import { ImageFileBrowser } from "@/components/images/ImageFileBrowser";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { TapHint } from "@/components/TapHint";
-import { PageGrid } from "@/components/PageGrid";
 import { SkippedImages } from "@/components/SkippedImages";
-import { CompressProgress } from "@/components/compress/CompressProgress";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
-import { LivePhotoPrompt, LivePhotoSheet } from "@/components/image-compress/LivePhotoPrompt";
+import { LivePhotoDialog } from "@/components/image-compress/LivePhotoDialog";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
-import {
-  ColHeader,
-  FileGridCard,
-  FileListHeader,
-  FileListRow,
-  type SortDir,
-} from "@/components/FileSelectGrid";
-import { applySortDir, filterByFilename } from "@/lib/fileGrid";
+import { ColHeader, FileListHeader, type SortDir } from "@/components/FileSelectGrid";
+import { applySortDir } from "@/lib/fileGrid";
+import { imageFields } from "@/lib/imageFields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/components/PageTitle";
@@ -50,13 +46,21 @@ import {
   countConverted,
   FORMAT_LABEL,
   formatGroup,
+  imageCompressDoneLabel,
   liveKeepClipAllowed,
 } from "@/lib/imageCompress";
 
 type SortKey = "filename" | "size" | "pixels" | "savings";
 
-/** How many library images are sent for the "if all selected" estimate. */
-const LIBRARY_SAMPLE_IDS = 200;
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "filename", label: "Name" },
+  { value: "pixels", label: "Dimensions" },
+  { value: "size", label: "Size" },
+  { value: "savings", label: "Savings" },
+];
+
+/** How many of the images in view are sent for the "if all selected" estimate. */
+const VIEW_SAMPLE_IDS = 200;
 const BIG_FILE_BYTES = 5 * 1024 * 1024;
 const ESTIMATE_DEBOUNCE_MS = 400;
 
@@ -108,95 +112,56 @@ function spread(ids: number[], count: number): number[] {
 
 export function ImageCompress() {
   const qc = useQueryClient();
-  const confirm = useConfirm();
-  // The prompt sits in the selection bar on desktop; a phone's bar opens it in a sheet.
   const isDesktop = useIsDesktop();
-  const LiveChoice = isDesktop ? LivePhotoPrompt : LivePhotoSheet;
-  const [libraryId, setLibraryId] = useState<number | null>(null);
   const [format, setFormat] = useState<ImageCompressFormat>("same");
   const [quality, setQuality] = useState(80);
   const [maxResolution, setMaxResolution] = useState("original");
   const [strip, setStrip] = useState(false);
   const [keepOriginal, setKeepOriginal] = useState(true);
   const [livePref, setLivePref] = useState<ImageCompressLivePhotos>("keep_clip");
-  const [skipped, setSkipped] = useState<{ id: number; reason: string }[]>([]);
+  const [livePrompt, setLivePrompt] = useState(false);
+  // Kept with the library it came from, so another library's page does not show it.
+  const [skipped, setSkipped] = useState<{
+    library: number | null;
+    list: { id: number; reason: string }[];
+  }>({ library: null, list: [] });
 
   const { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps } =
     useSelection<number>();
-  const { sortKey, sortDir, toggleSort } = useSort<SortKey>("filename");
+  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
   const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<ImageFile | null>(null);
+  const [scroller, pageRef] = useScrollParent();
+  const { shell, view, files, matching, libraryId, builder, error, scanBar } = useImageBrowse(
+    "image-compress",
+    search,
+  );
+  useLiveCatalogue("image", libraryId);
 
-  const { data: libraries = [] } = useQuery({
-    queryKey: qk.imageLibraries(),
-    queryFn: () => imageApi.listLibraries(),
-  });
   const { data: resolutions = [] } = useQuery({
     queryKey: qk.compressResolutions(),
     queryFn: () => compressApi.resolutions(),
   });
   const maxShortSide = resolutions.find((r) => r.id === maxResolution)?.max_short_side ?? null;
 
-  useEffect(() => {
-    if (libraryId == null && libraries.length > 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLibraryId(libraries[0]!.id);
-    }
-  }, [libraries, libraryId]);
-
-  const {
-    data: files = null,
-    isLoading: loadingFiles,
-    error: filesError,
-    refetch: refetchFiles,
-  } = useQuery({
-    queryKey: qk.images({ compressLibrary: libraryId }),
-    queryFn: () =>
-      imageApi.listImages({
-        library_id: libraryId as number,
-        sort_by: "filename",
-        sort_dir: "asc",
-      }),
-    enabled: libraryId != null,
-  });
-
-  const changeLibrary = (id: number) => {
-    setLibraryId(id);
-    setSelected(new Set());
-    setSkipped([]);
-  };
-
-  useEffect(() => {
-    if (!files) return;
-    setSelected((prev) => {
-      const ids = new Set(files.map((f) => f.id));
-      const next = new Set([...prev].filter((id) => ids.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [files, setSelected]);
-
-  useLiveFiles("image", libraryId, () => {
-    void qc.invalidateQueries({ queryKey: qk.images() });
-  });
-
   // ── Savings estimate: a debounced sample encode on the server ─────────────────
-  // Everything the dock shows and the job starts on is the selection the search leaves visible.
-  const visible = useMemo(() => (files ? filterByFilename(files, search) : null), [files, search]);
+  // Everything the dock shows and the job starts on is in view: folder, scope and filters.
   const selectedFiles = useMemo(
-    () => (visible ?? []).filter((f) => selected.has(f.id)),
-    [visible, selected],
+    () => (matching ?? []).filter((f) => selected.has(f.id)),
+    [matching, selected],
   );
   const estimateIds = useMemo(() => {
-    if (!files) return [];
+    if (!matching) return [];
     return selectedFiles.length > 0
       ? selectedFiles.map((f) => f.id)
       : spread(
-          files.map((f) => f.id),
-          LIBRARY_SAMPLE_IDS,
+          matching.map((f) => f.id),
+          VIEW_SAMPLE_IDS,
         );
-  }, [files, selectedFiles]);
+  }, [matching, selectedFiles]);
   const estimateParams = useMemo<EstimateParams>(
     () => ({ ids: estimateIds, format, quality, cap: maxShortSide, strip }),
     [estimateIds, format, quality, maxShortSide, strip],
@@ -240,10 +205,10 @@ export function ImageCompress() {
   // ── List ──────────────────────────────────────────────────────────────────────
   // Only the Savings sort reads the estimate, so the other sorts keep their order across answers.
   const savingsEstimate = sortKey === "savings" ? estimate : undefined;
-  const order = useMemo(() => {
-    if (!files) return null;
+  const sorted = useMemo(() => {
+    if (!matching) return null;
     const ratio = (f: ImageFile) => groupRatio(savingsEstimate, f.extension) ?? 2;
-    const list = [...files].sort((a, b) => {
+    const list = [...matching].sort((a, b) => {
       switch (sortKey) {
         case "filename":
           return a.filename.localeCompare(b.filename, undefined, { numeric: true });
@@ -255,22 +220,18 @@ export function ImageCompress() {
           return ratio(b) - ratio(a);
       }
     });
-    return new Map(applySortDir(list, sortDir as SortDir).map((f, i) => [f.id, i]));
-  }, [files, sortKey, sortDir, savingsEstimate]);
-  // A search only filters; it reuses the order map instead of sorting every file again.
-  const sorted = useMemo(
-    () =>
-      visible && order ? visible.slice().sort((a, b) => order.get(a.id)! - order.get(b.id)!) : null,
-    [visible, order],
-  );
+    return applySortDir(list, sortDir as SortDir);
+  }, [matching, sortKey, sortDir, savingsEstimate]);
   const orderedIds = useMemo(() => (sorted ?? []).map((f) => f.id), [sorted]);
   useSelectionOrder(setOrder, orderedIds);
+  useDropHiddenPicks(setSelected, orderedIds);
 
   const selectedBytes = sumSizeOf(selectedFiles, selected);
-  const libraryBytes = useMemo(() => (files ?? []).reduce((s, f) => s + f.size, 0), [files]);
+  const viewBytes = useMemo(() => (matching ?? []).reduce((s, f) => s + f.size, 0), [matching]);
   const totals = useMemo(
-    () => aggregateEstimate(files ?? [], estimate ?? null, new Set(selectedFiles.map((f) => f.id))),
-    [files, estimate, selectedFiles],
+    () =>
+      aggregateEstimate(matching ?? [], estimate ?? null, new Set(selectedFiles.map((f) => f.id))),
+    [matching, estimate, selectedFiles],
   );
   const sampleCount = estimate ? estimate.samples.length : null;
 
@@ -355,35 +316,20 @@ export function ImageCompress() {
   const liveChoice: ImageCompressLivePhotos =
     livePref === "keep_clip" && !keepClipAllowed ? "skip" : livePref;
   // A stale choice never rides along when the lookup answered and no selected image is a Live Photo.
-  // After a failed lookup nothing is known, so the choice goes as made and the server decides.
+  // After a failed lookup nothing is known, so the choice goes as made and the server decides,
+  // except that deleting clips is never sent unconfirmed: it falls back to skipping them.
+  const unconfirmedDelete = !liveReady && liveChoice === "remove_motion" && !keepOriginal;
   const sendChoice: ImageCompressLivePhotos =
-    liveReady && livePhotos.length === 0 ? "keep_clip" : liveChoice;
+    liveReady && livePhotos.length === 0 ? "keep_clip" : unconfirmedDelete ? "skip" : liveChoice;
 
-  const {
-    jobId,
-    status: jobStatus,
-    progress: jobProgress,
-    currentFile: jobCurrentFile,
-    error: jobError,
-    start: startJobPoll,
-    resume: resumeJobPoll,
-  } = useJobPoll({
-    onTerminal: () => {
-      void qc.invalidateQueries({ queryKey: qk.images() });
-    },
+  const bulk = useBulkJob("image_compress", () => {
+    void qc.invalidateQueries({ queryKey: ["catalogue"] });
+    void qc.invalidateQueries({ queryKey: qk.images() });
+    void qc.invalidateQueries({ queryKey: qk.imageLibraries() });
   });
-  const { data: allJobs } = useQuery({
-    queryKey: qk.jobs(),
-    queryFn: () => api.getJobs(100),
-    refetchOnMount: "always",
-  });
-  useEffect(() => {
-    if (allJobs) resumeJobPoll(allJobs, (j) => j.type === "image_compress");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allJobs]);
 
   const start = useMutation({
-    mutationFn: () =>
+    mutationFn: (liveChoice: ImageCompressLivePhotos) =>
       imageCompressApi.start({
         file_ids: selectedFiles.map((f) => f.id),
         format,
@@ -391,47 +337,100 @@ export function ImageCompress() {
         max_resolution: maxShortSide,
         strip_metadata: strip,
         keep_original: keepOriginal,
-        live_photos: sendChoice,
+        live_photos: liveChoice,
       }),
     onSuccess: (res) => {
-      setSkipped(res.skipped);
-      startJobPoll(res.job_id);
+      setSkipped({ library: libraryId, list: res.skipped });
+      bulk.start(res.job_id);
     },
   });
 
-  const handleStart = async () => {
-    // Removing the motion without keeping originals deletes the clips for good: the only confirm.
-    // Always asked in that case; the lookup only decides whether the wording can carry a count.
-    const doomed = livePhotos.filter((f) => !clips[f.id]?.shared).length;
-    const description =
-      liveReady && doomed > 0
-        ? `The motion clip${doomed !== 1 ? "s" : ""} of ${doomed} Live Photo${doomed !== 1 ? "s" : ""} will be permanently deleted.`
-        : "Any Live Photo clips beside these will be permanently deleted.";
-    if (
-      sendChoice === "remove_motion" &&
-      !keepOriginal &&
-      !(await confirm({
-        title: "Delete the motion clips?",
-        description,
-        confirmText: "Delete and compress",
-        destructive: true,
-      }))
-    )
-      return;
-    start.mutate();
+  // With Live Photos selected, Compress first asks what happens to their clips, in one dialog that
+  // also carries the only warning (removing the motion without keeping originals deletes the clips).
+  const handleStart = () => {
+    if (liveReady && livePhotos.length > 0) setLivePrompt(true);
+    else start.mutate(sendChoice);
+  };
+  const doomed = livePhotos.filter((f) => !clips[f.id]?.shared).length;
+  const deleteNote = keepOriginal
+    ? null
+    : `The motion clip${doomed !== 1 ? "s" : ""} of ${doomed} Live Photo${doomed !== 1 ? "s" : ""} will be permanently deleted.`;
+  const confirmLive = (choice: ImageCompressLivePhotos) => {
+    changeLivePref(choice);
+    setLivePrompt(false);
+    start.mutate(choice);
   };
 
-  const handleCancel = async () => {
-    if (jobId == null) return;
-    try {
-      await api.cancelJob(jobId);
-    } catch {
-      /* ignore */
-    }
+  const savingsBadge = (f: ImageFile) => {
+    const badge = badgeFor(groupRatio(estimate, f.extension));
+    return (
+      badge && (
+        <span
+          data-testid="savings-badge"
+          className={cn(
+            "text-3xs font-semibold px-1.5 py-0.5 rounded bg-black/60 font-mono",
+            TONE_CLASS[badge.tone],
+          )}
+        >
+          {badge.text}
+        </span>
+      )
+    );
   };
 
-  const isRunning = jobStatus === "running" || jobStatus === "pending";
-  const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
+  const estimateColumns = (f: ImageFile) => {
+    const ratio = groupRatio(estimate, f.extension);
+    const badge = badgeFor(ratio);
+    return (
+      <>
+        <span className="text-xs text-muted-foreground/60 shrink-0 w-24 text-right font-mono">
+          {dimsLabel(f)}
+        </span>
+        <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
+          {formatSize(f.size)}
+        </span>
+        <span
+          className={cn(
+            "text-xs shrink-0 w-16 text-right font-mono",
+            ratio !== null && "stacked:before:content-['→_']",
+            ratio !== null && ratio > 1 ? "text-red-400" : "text-muted-foreground/70",
+          )}
+        >
+          {ratio !== null ? formatSize(Math.round(f.size * ratio)) : ""}
+        </span>
+        <span
+          className={cn(
+            "text-xs shrink-0 w-14 text-right font-semibold",
+            badge ? TONE_CLASS[badge.tone] : "",
+          )}
+        >
+          {badge?.text ?? ""}
+        </span>
+      </>
+    );
+  };
+
+  const sortHeader = (label: string, key: SortKey, className: string) => (
+    <ColHeader
+      label={label}
+      sortKey={key}
+      current={sortKey}
+      dir={sortDir}
+      onSort={sort.toggleSort}
+      className={className}
+    />
+  );
+  const listHeader = (
+    <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
+      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Dimensions", "pixels", "w-24 justify-end shrink-0")}
+      {sortHeader("Current", "size", "w-16 justify-end shrink-0")}
+      <span className="w-16 text-right shrink-0 text-3xs uppercase tracking-wider text-muted-foreground/40">
+        Estimated
+      </span>
+      {sortHeader("Savings", "savings", "w-14 justify-end shrink-0")}
+    </FileListHeader>
+  );
 
   const selSavings = totals.selection;
   const selPct =
@@ -441,21 +440,18 @@ export function ImageCompress() {
   const haveSelEstimate = sampleCount !== null && selSavings.sizeIn > 0;
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
+    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       {viewing && <ImageViewerModal img={viewing} onClose={() => setViewing(null)} />}
 
-      <div className="shrink-0">
+      <div>
         <PageTitle>Compress</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
           Make images smaller by changing their format, quality or size. Originals go to{" "}
-          <code className="font-mono text-xs">_quarantine/</code> when enabled.
+          <code className="font-mono text-xs">_originals/</code> when enabled.
         </p>
       </div>
 
       <ImageCompressPanel
-        libraries={libraries}
-        libraryId={libraryId}
-        onLibraryChange={changeLibrary}
         keepOriginal={keepOriginal}
         onKeepOriginalChange={setKeepOriginal}
         format={format}
@@ -467,226 +463,83 @@ export function ImageCompress() {
         onMaxResolutionChange={setMaxResolution}
         strip={strip}
         onStripChange={setStrip}
-        loaded={files !== null}
-        fileCount={files?.length ?? 0}
-        libraryBytes={libraryBytes}
+        loaded={matching !== undefined}
+        fileCount={matching?.length ?? 0}
+        viewBytes={viewBytes}
         selectedCount={selectedFiles.length}
         selectedBytes={selectedBytes}
         selection={totals.selection}
-        library={totals.library}
+        view={totals.library}
         sampleCount={sampleCount}
         budgetExhausted={estimate?.budget_exhausted ?? false}
         estimating={estimating || pending}
         stale={stale}
       />
 
-      {(isRunning || isDone) && jobId != null && (
-        <CompressProgress
-          isRunning={isRunning}
-          isDone={isDone}
-          jobStatus={jobStatus}
-          jobProgress={jobProgress}
-          jobCurrentFile={jobCurrentFile}
-          jobError={jobError}
-          startError={start.error ? getErrorMessage(start.error) : null}
-          onCancel={handleCancel}
-          labels={COMPRESS_LABELS}
-        />
+      <BulkJobProgress
+        job={bulk}
+        startError={start.error ? getErrorMessage(start.error) : null}
+        labels={{ ...COMPRESS_LABELS, done: imageCompressDoneLabel(bulk.job?.settings) }}
+      />
+
+      {skipped.library === libraryId && skipped.list.length > 0 && (
+        <SkippedImages skipped={skipped.list} files={files ?? []} />
       )}
 
-      {skipped.length > 0 && <SkippedImages skipped={skipped} files={files ?? []} />}
-
-      {loadingFiles && (
-        <div className="flex items-center gap-3 text-muted-foreground/60 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading images…
-        </div>
-      )}
-      {filesError && <QueryError error={filesError} onRetry={() => void refetchFiles()} />}
-
-      {sorted && !loadingFiles && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <SmartSelect options={smartOptions} />
-          <FileToolbar
-            count={sorted.length}
-            noun="image"
-            dragHint
-            onAll={() => selectAll(sorted.map((f) => f.id))}
-            onNone={selectNone}
-            search={search}
-            onSearchChange={setSearch}
-            view={{
-              mode: viewMode,
-              onModeChange: setViewMode,
-              gridSize,
-              onGridSizeChange: setGridSize,
-            }}
-          />
-
-          {sorted.length === 0 ? (
-            <EmptyState
-              icon={search.trim() ? SearchX : ImagesIcon}
-              title={search.trim() ? "No images match your search" : "No images in this library"}
-            />
-          ) : viewMode === "grid" ? (
-            <div className="flex-1 min-h-[200px]">
-              <PageGrid
-                {...marqueeProps}
-                items={sorted}
-                getKey={(f) => f.id}
-                mode="grid"
-                itemHeight={180}
-                itemAspectRatio={4 / 3}
-                itemChromeHeight={48}
-                minColumnWidth={gridSize}
-                resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}-${gridSize}`}
-                renderItem={(f) => {
-                  const badge = badgeFor(groupRatio(estimate, f.extension));
-                  return (
-                    <FileGridCard
-                      file={f}
-                      selected={selected.has(f.id)}
-                      onToggle={() => toggle(f.id)}
-                      onPlay={() => setViewing(f)}
-                      thumbnail={
-                        <ImageThumbnail
-                          imageId={f.id}
-                          scannedAt={f.scanned_at}
-                          alt={f.filename}
-                          imgClassName="w-full h-full object-cover"
-                        />
-                      }
-                      badge={
-                        badge && (
-                          <span
-                            data-testid="savings-badge"
-                            className={cn(
-                              "text-3xs font-semibold px-1.5 py-0.5 rounded bg-black/60 font-mono",
-                              TONE_CLASS[badge.tone],
-                            )}
-                          >
-                            {badge.text}
-                          </span>
-                        )
-                      }
-                      footer={
-                        <div className="flex items-center gap-2 text-3xs text-muted-foreground">
-                          <span className="font-mono">{dimsLabel(f)}</span>
-                          <span>{formatSize(f.size)}</span>
-                        </div>
-                      }
-                    />
-                  );
-                }}
+      <ShellBody
+        shell={shell}
+        scroller={scroller}
+        icon={ImagesIcon}
+        layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+        sort={sort.control}
+        search={search}
+        onSearch={setSearch}
+        registry={imageFields}
+        builder={builder}
+        error={error}
+      >
+        {scanBar && <ScanMissingBar {...scanBar} />}
+        {!view || !sorted ? (
+          <GridSkeleton />
+        ) : (
+          <div className="space-y-3">
+            <SmartSelect options={smartOptions} />
+            {sorted.length === 0 ? (
+              <EmptyState
+                icon={view.files.length > 0 ? SearchX : ImagesIcon}
+                title="No files found"
+                description={
+                  view.files.length > 0
+                    ? "No files match your filters."
+                    : "No files in this folder."
+                }
+                size="sm"
               />
-            </div>
-          ) : (
-            <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-                <ColHeader
-                  label="Filename"
-                  sortKey="filename"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="flex-1"
-                />
-                <ColHeader
-                  label="Dimensions"
-                  sortKey="pixels"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-24 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Current"
-                  sortKey="size"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-16 justify-end shrink-0"
-                />
-                <span className="w-16 text-right shrink-0 text-3xs uppercase tracking-wider text-muted-foreground/40">
-                  Estimated
-                </span>
-                <ColHeader
-                  label="Savings"
-                  sortKey="savings"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-14 justify-end shrink-0"
-                />
-              </FileListHeader>
-              <div className="flex-1 min-h-[200px]">
-                <PageGrid
-                  {...marqueeProps}
-                  items={sorted}
-                  getKey={(f) => f.id}
-                  mode="list"
-                  itemHeight={50}
-                  resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}`}
-                  renderItem={(f) => {
-                    const ratio = groupRatio(estimate, f.extension);
-                    const badge = badgeFor(ratio);
-                    return (
-                      <FileListRow
-                        file={f}
-                        selected={selected.has(f.id)}
-                        onToggle={() => toggle(f.id)}
-                        onPlay={() => setViewing(f)}
-                        thumbnail={
-                          <ImageThumbnail
-                            imageId={f.id}
-                            scannedAt={f.scanned_at}
-                            alt={f.filename}
-                            imgClassName="h-8 w-14 rounded object-cover"
-                            iconClassName="h-4 w-4 text-muted-foreground/40"
-                          />
-                        }
-                        columns={
-                          <>
-                            <span className="text-xs text-muted-foreground/60 shrink-0 w-24 text-right font-mono">
-                              {dimsLabel(f)}
-                            </span>
-                            <span className="text-xs text-muted-foreground/70 shrink-0 w-16 text-right font-mono">
-                              {formatSize(f.size)}
-                            </span>
-                            <span
-                              className={cn(
-                                "text-xs shrink-0 w-16 text-right font-mono",
-                                ratio !== null && "stacked:before:content-['→_']",
-                                ratio !== null && ratio > 1
-                                  ? "text-red-400"
-                                  : "text-muted-foreground/70",
-                              )}
-                            >
-                              {ratio !== null ? formatSize(Math.round(f.size * ratio)) : ""}
-                            </span>
-                            <span
-                              className={cn(
-                                "text-xs shrink-0 w-14 text-right font-semibold",
-                                badge ? TONE_CLASS[badge.tone] : "",
-                              )}
-                            >
-                              {badge?.text ?? ""}
-                            </span>
-                          </>
-                        }
-                      />
-                    );
-                  }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+            ) : (
+              <ImageFileBrowser
+                items={sorted}
+                viewMode={viewMode}
+                cardSize={gridSize}
+                scrollElement={scroller}
+                selected={selected}
+                onToggle={toggle}
+                onOpen={setViewing}
+                marquee={marqueeProps}
+                cardBadge={savingsBadge}
+                listHeader={listHeader}
+                columns={estimateColumns}
+              />
+            )}
+          </div>
+        )}
+      </ShellBody>
 
       <SelectionBar
         count={selectedFiles.length}
         bytes={selectedBytes}
         onClear={selectNone}
+        onSelectAll={() => selectAll(orderedIds)}
+        selectAllDisabled={selectedFiles.length === orderedIds.length}
         summary={
           <>
             {/* One item of the bar, so the spinner never takes a line away from its figures. */}
@@ -730,22 +583,13 @@ export function ImageCompress() {
                 {toJpeg ? " (transparent areas turn white)" : ""}
               </span>
             )}
-            {livePhotos.length > 0 && (
-              <LiveChoice
-                count={livePhotos.length}
-                value={liveChoice}
-                onChange={changeLivePref}
-                keepClipDisabledReason={keepClipReason}
-                fellBack={fellBack}
-              />
-            )}
           </>
         }
       >
         <Button
           size="sm"
-          onClick={() => void handleStart()}
-          disabled={isRunning || start.isPending || selectedFiles.length === 0 || !liveSettled}
+          onClick={handleStart}
+          disabled={bulk.isRunning || start.isPending || selectedFiles.length === 0 || !liveSettled}
           title={!liveSettled ? "Checking for Live Photos…" : undefined}
         >
           {start.isPending ? (
@@ -756,8 +600,17 @@ export function ImageCompress() {
           Compress
         </Button>
       </SelectionBar>
-
-      {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="image" />}
+      {livePrompt && (
+        <LivePhotoDialog
+          count={livePhotos.length}
+          initial={liveChoice}
+          keepClipDisabledReason={keepClipReason}
+          fellBack={fellBack}
+          deleteNote={deleteNote}
+          onConfirm={confirmLive}
+          onClose={() => setLivePrompt(false)}
+        />
+      )}
     </div>
   );
 }

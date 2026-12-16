@@ -77,7 +77,7 @@ def tracks_of(served: files.Served) -> list[Track]:
 def track_url(served: files.Served, track: Track) -> str:
     return (
         f"/api/observatory/subtitle?path={quote(served.rel, safe='')}"
-        f"&root={served.root_id}&sub={quote(track.sub, safe='')}"
+        f"&library={served.library_id}&sub={quote(track.sub, safe='')}"
     )
 
 

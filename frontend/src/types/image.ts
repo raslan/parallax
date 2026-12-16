@@ -7,7 +7,7 @@ export interface ImageLibrary {
   image_count: number;
 }
 
-interface ImageDetection {
+export interface ImageDetection {
   id: number;
   image_id: number;
   label: string;
@@ -34,6 +34,12 @@ export interface ImageFile {
   created_at: string;
   has_thumbnail: boolean;
   detections: ImageDetection[];
+  /** Set by the catalogue pages only: false means no detector has read the file yet. */
+  content_scanned?: boolean;
+  /** Paired Live Photo clip, on catalogue pages. */
+  live_clip?: string | null;
+  /** Perceptual hash as a decimal string; set on the catalogue pages that compare pictures. */
+  phash?: string | null;
 }
 
 export interface LiveClip {

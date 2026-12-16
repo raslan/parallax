@@ -4,6 +4,7 @@ import {
   cappedSize,
   countConverted,
   formatGroup,
+  imageCompressDoneLabel,
   liveKeepClipAllowed,
   outputExtension,
 } from "./imageCompress";
@@ -169,5 +170,28 @@ describe("aggregateEstimate", () => {
     const { selection } = aggregateEstimate(files, null, new Set([1]));
     expect(selection.notEstimated).toEqual(["jpg"]);
     expect(selection.sizeIn).toBe(0);
+  });
+});
+
+describe("imageCompressDoneLabel", () => {
+  const label = (results: unknown) => imageCompressDoneLabel(JSON.stringify({ results }));
+
+  it("is the plain label when nothing was skipped or the settings are unreadable", () => {
+    expect(label([{ output: "/a.jpg", skipped: null }])).toBe("Compression complete");
+    expect(imageCompressDoneLabel(null)).toBe("Compression complete");
+    expect(imageCompressDoneLabel("{")).toBe("Compression complete");
+  });
+
+  it("counts the skips and names their reasons", () => {
+    expect(
+      label([
+        { output: "/a.jpg", skipped: null },
+        { output: null, skipped: "could not read image" },
+        { output: null, skipped: "could not read image" },
+        { output: null, skipped: "Live Photo skipped" },
+      ]),
+    ).toBe(
+      "Compression complete: 3 images were skipped (could not read image; Live Photo skipped)",
+    );
   });
 });

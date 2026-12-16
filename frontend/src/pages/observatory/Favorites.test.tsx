@@ -191,10 +191,10 @@ describe("folder alias and cover", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("heading", { name: "Spring in Kyoto" })).toBeTruthy();
     expect(screen.getByTestId("loc").textContent).toContain("path=Travel%2FJapan+2023");
-    const view = await observatoryApi.folder(JAPAN, {}, 1);
-    expect(view.folder.relPath).toBe(JAPAN);
-    expect(view.folder.name).toBe("Japan 2023");
-    expect(view.entries.every((e) => e.relPath.startsWith(`${JAPAN}/`))).toBe(true);
+    expect((await observatoryApi.data(1)).aliases).toContainEqual({
+      folder: JAPAN,
+      name: "Spring in Kyoto",
+    });
 
     await openMenu("Rename");
     fireEvent.click(
@@ -227,13 +227,13 @@ describe("folder alias and cover", () => {
     const dialog = await screen.findByRole("dialog", { name: "Choose cover" });
     fireEvent.click(within(dialog).getByRole("button", { name: "torii gate.jpg" }));
     await waitFor(() => expect(hero.getAttribute("data-cover")).toBe(TORII));
-    expect((await observatoryApi.folder(JAPAN, {}, 1)).folder.cover).toBe(TORII);
+    expect((await observatoryApi.data(1)).covers.find((c) => c.folder === JAPAN)?.path).toBe(TORII);
 
     await observatoryApi.setAlias(JAPAN, "Trip", 1);
     await openMenu("Reset name and cover");
     await waitFor(() => expect(screen.getByRole("heading", { name: "Japan 2023" })).toBeTruthy());
     await waitFor(() => expect(hero.getAttribute("data-cover")).toBe(`${JAPAN}/Tokyo Tower.jpg`));
-    expect((await observatoryApi.folder(JAPAN, {}, 1)).folder.alias).toBeNull();
+    expect((await observatoryApi.data(1)).aliases.find((a) => a.folder === JAPAN)).toBeUndefined();
   });
 
   it("the menu says the rename is display only", async () => {

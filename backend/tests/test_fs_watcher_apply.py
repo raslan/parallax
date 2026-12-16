@@ -9,7 +9,7 @@ from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
 from app.models.file import File, FileStatus
 from app.models.library import Library
-from app.services import audio_scanner, common, fs_watcher, scanner
+from app.services import audio_scanner, common, fs_watcher, scanner, thumbs
 from tests.media_fakes import audio_probe, video_probe
 
 
@@ -157,9 +157,9 @@ def test_a_spurious_event_writes_nothing(fs_db, probes, tmp_path):
 def test_changed_content_updates_the_row_and_drops_the_stale_thumbnail(fs_db, probes, tmp_path):
     lib_id, p = _ingest(fs_db, probes, tmp_path / "lib", duration=10.0, size=100)
     row = _files(fs_db, lib_id)[p]
-    thumb = scanner.thumbnail_path(row.id)
+    thumb = thumbs.path_of("video", row.id)
     _touch(thumb)
-    open(scanner._thumbnail_failed_marker_path(row.id), "w").close()
+    open(thumb + ".failed", "w").close()
     probes[p] = video_probe(duration=99.0, size=4242, codec="av1")
 
     _apply_video(lib_id, {p})
@@ -168,7 +168,7 @@ def test_changed_content_updates_the_row_and_drops_the_stale_thumbnail(fs_db, pr
     assert (f.duration, f.size, f.codec_name) == (99.0, 4242, "av1")
     assert f.scanned_at > row.scanned_at
     assert not os.path.exists(thumb)
-    assert not os.path.exists(scanner._thumbnail_failed_marker_path(row.id))
+    assert not os.path.exists(thumb + ".failed")
 
 
 def test_a_probe_failure_on_a_known_file_keeps_its_old_metadata(fs_db, probes, tmp_path):
@@ -192,15 +192,16 @@ def test_missing_files_are_pruned_with_their_thumbnail_and_failed_marker(fs_db, 
     lib_id = _video_library(fs_db, root)
     _apply_video(lib_id)
     rows = _files(fs_db, lib_id)
-    _touch(scanner.thumbnail_path(rows[gone].id))
-    open(scanner._thumbnail_failed_marker_path(rows[gone].id), "w").close()
+    gone_thumb = thumbs.path_of("video", rows[gone].id)
+    _touch(gone_thumb)
+    open(gone_thumb + ".failed", "w").close()
 
     os.remove(gone)
     _apply_video(lib_id)
 
     assert list(_files(fs_db, lib_id)) == [keep]
-    assert not os.path.exists(scanner.thumbnail_path(rows[gone].id))
-    assert not os.path.exists(scanner._thumbnail_failed_marker_path(rows[gone].id))
+    assert not os.path.exists(gone_thumb)
+    assert not os.path.exists(gone_thumb + ".failed")
 
 
 def test_rm_rf_of_a_subfolder_prunes_every_row_in_it(fs_db, probes, tmp_path):
@@ -566,10 +567,7 @@ def test_watcher_extension_lists_match_what_the_scanners_index():
 
 @pytest.fixture
 def image_env(fs_db, monkeypatch, tmp_path):
-    from app.services import image_scanner
-
-    monkeypatch.setattr(image_scanner, "generate_thumbnail", lambda *a, **k: None)
-    monkeypatch.setattr(image_scanner, "THUMBNAIL_DIR", str(tmp_path / "img-thumbs"))
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(tmp_path / "thumbs"))
     return fs_db
 
 
@@ -619,6 +617,83 @@ def test_image_new_and_missing_files_are_reconciled(image_env, tmp_path):
     assert list(_images(image_env, lib_id)) == [keep]
 
 
+def test_image_date_modified_is_stored_on_insert_and_change(image_env, tmp_path):
+    root = tmp_path / "pics"
+    path = _png(root / "a.png")
+    os.utime(path, (1_000_000, 1_000_000))
+    lib_id = _image_library(image_env, root)
+    fs_watcher._apply_image_changes(lib_id, frozenset())
+    assert _images(image_env, lib_id)[path].file_mtime == 1_000_000
+
+    os.utime(path, (2_000_000, 2_000_000))
+    fs_watcher._apply_image_changes(lib_id, frozenset({path}))
+
+    assert _images(image_env, lib_id)[path].file_mtime == 2_000_000
+
+
+def _pair_by_stem(monkeypatch):
+    """Pairs a photo with a same-stem .mov and records how many times pairing ran."""
+    from app.services import live_photo
+
+    calls = []
+
+    def find_clips(paths):
+        calls.append(list(paths))
+        found = {}
+        for p in paths:
+            clip = os.path.splitext(p)[0] + ".mov"
+            if os.path.exists(clip):
+                found[p] = live_photo.ClipInfo(clip, 1, False)
+        return found
+
+    monkeypatch.setattr(live_photo, "find_clips", find_clips)
+    return calls
+
+
+def test_image_clip_added_then_removed_repairs_the_photo(image_env, monkeypatch, tmp_path):
+    _pair_by_stem(monkeypatch)
+    root = tmp_path / "pics"
+    photo = _png(root / "IMG_1.png")
+    lib_id = _image_library(image_env, root)
+    fs_watcher._apply_image_changes(lib_id, frozenset())
+    assert _images(image_env, lib_id)[photo].live_clip is None
+
+    clip = _touch(root / "IMG_1.mov")
+    fs_watcher._apply_image_changes(lib_id, frozenset({clip}))
+    assert _images(image_env, lib_id)[photo].live_clip == clip
+    assert list(_images(image_env, lib_id)) == [photo]
+
+    os.remove(clip)
+    fs_watcher._apply_image_changes(lib_id, frozenset({clip}))
+    assert _images(image_env, lib_id)[photo].live_clip is None
+
+
+def test_image_batch_pairs_once_not_per_photo(image_env, monkeypatch, tmp_path):
+    calls = _pair_by_stem(monkeypatch)
+    root = tmp_path / "pics"
+    paths = [_png(root / f"{i}.png") for i in range(4)]
+    lib_id = _image_library(image_env, root)
+
+    fs_watcher._apply_image_changes(lib_id, frozenset(paths))
+
+    assert len(calls) == 1
+    assert sorted(calls[0]) == sorted(paths)
+
+
+def test_image_watcher_hears_about_clips_even_when_they_are_deleted(monkeypatch):
+    handler = fs_watcher._Handler(7, kind="image")
+    assert handler._is_relevant("/pics/IMG_1.MOV")
+    assert not fs_watcher._Handler(7, kind="audio")._is_relevant("/pics/IMG_1.mov")
+
+    monkeypatch.setattr(fs_watcher, "_arm_timer", lambda *a: None)
+    fs_watcher._pending.clear()
+    handler._record("/pics/IMG_1.mov", deleted=True)
+    pending = fs_watcher._pending[("image", 7)]
+    assert pending.changed == {"/pics/IMG_1.mov"}
+    assert not pending.deleted
+    fs_watcher._pending.clear()
+
+
 def test_image_library_whose_folder_vanished_keeps_its_rows(image_env, tmp_path):
     root = tmp_path / "pics"
     p = _png(root / "a.png")
@@ -650,4 +725,103 @@ def test_image_one_bad_file_does_not_abort_the_batch(image_env, monkeypatch, tmp
 
     fs_watcher._apply_image_changes(lib_id, frozenset(paths))
 
-    assert len(_images(image_env, lib_id)) == 3
+    rows = _images(image_env, lib_id)
+    assert len(rows) == 4
+    assert sorted(r.status for r in rows.values()) == ["failed", "scanned", "scanned", "scanned"]
+
+
+def test_a_scan_that_starts_mid_apply_stops_it_between_files_and_does_not_wait_for_the_rest(
+    image_env, monkeypatch, tmp_path
+):
+    from app.services import image_analyzer
+
+    root = tmp_path / "pics"
+    paths = [_png(root / f"{i}.png") for i in range(6)]
+    lib_id = _image_library(image_env, root)
+    real = image_analyzer.get_image_metadata
+    imported = []
+    entered = threading.Event()
+
+    def slow(path):
+        imported.append(path)
+        if len(imported) == 2:
+            entered.set()
+            deadline = time.monotonic() + 5
+            while not common.scan_active("image", lib_id) and time.monotonic() < deadline:
+                time.sleep(0.01)
+        return real(path)
+
+    monkeypatch.setattr(image_analyzer, "get_image_metadata", slow)
+    applying = threading.Thread(
+        target=lambda: fs_watcher._apply("image", lib_id, frozenset(paths)), daemon=True
+    )
+    applying.start()
+    assert entered.wait(timeout=5)
+
+    started = time.monotonic()
+    with common.library_scan_active("image", lib_id):
+        waited = time.monotonic() - started
+        assert not applying.is_alive()
+    applying.join(timeout=5)
+
+    assert waited < 3
+    assert len(imported) == 2
+    assert len(_images(image_env, lib_id)) == 2
+
+
+def test_an_unreadable_new_image_is_recorded_as_failed_and_not_decoded_again(
+    image_env, monkeypatch, tmp_path
+):
+    from app.services import image_analyzer
+
+    root = tmp_path / "pics"
+    good = _png(root / "good.png")
+    bad = str(root / "bad.png")
+    with open(bad, "wb") as fh:
+        fh.write(b"not an image")
+    lib_id = _image_library(image_env, root)
+    real = image_analyzer.get_image_metadata
+    decoded = []
+
+    def counting(path):
+        decoded.append(path)
+        return real(path)
+
+    monkeypatch.setattr(image_analyzer, "get_image_metadata", counting)
+
+    fs_watcher._apply_image_changes(lib_id, frozenset())
+    fs_watcher._apply_image_changes(lib_id, frozenset())
+
+    rows = _images(image_env, lib_id)
+    assert sorted(rows) == sorted([good, bad])
+    assert (rows[bad].status, rows[bad].scan_error) == ("failed", "Failed to load image")
+    assert rows[good].status == "scanned"
+    assert decoded.count(bad) == 1
+
+
+def test_a_failed_image_that_changes_into_a_readable_one_is_scanned_again(image_env, tmp_path):
+    root = tmp_path / "pics"
+    p = str(root / "later.png")
+    os.makedirs(root)
+    with open(p, "wb") as fh:
+        fh.write(b"half a copy")
+    lib_id = _image_library(image_env, root)
+    fs_watcher._apply_image_changes(lib_id, frozenset({p}))
+    assert _images(image_env, lib_id)[p].status == "failed"
+
+    _png(p)
+    fs_watcher._apply_image_changes(lib_id, frozenset({p}))
+
+    row = _images(image_env, lib_id)[p]
+    assert (row.status, row.scan_error) == ("scanned", None)
+    assert row.size > 0
+
+
+def test_a_sweep_with_nothing_changed_does_not_load_the_library_to_pair_live_clips():
+    from app.services.image_scanner import repair_live_clips
+
+    class NoQueries:
+        def query(self, *_a):
+            raise AssertionError("the whole library was loaded")
+
+    repair_live_clips(NoQueries(), 1, frozenset(), frozenset())

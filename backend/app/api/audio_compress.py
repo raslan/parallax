@@ -1,19 +1,18 @@
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.audio_files import _to_audio_read
 from app.database import SessionLocal, get_db
 from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus, JobType
 from app.queue import enqueue
 from app.services.audio_compressor import (
     SAME_CODEC_HEADROOM,
-    above_target_ids,
     get_available_audio_codecs,
     run_audio_compress_job,
+    split_by_target,
 )
 
 router = APIRouter()
@@ -32,27 +31,14 @@ def list_codecs():
     return get_available_audio_codecs()
 
 
-@router.get("/audio-compress/library-files")
-def library_files(library_id: int = Query(...)):
-    """Return all audio files in a library, no pagination cap."""
-    db = SessionLocal()
-    try:
-        files = (
-            db.query(AudioFile)
-            .filter(AudioFile.library_id == library_id)
-            .order_by(AudioFile.filename)
-            .all()
-        )
-        return [_to_audio_read(f) for f in files]
-    finally:
-        db.close()
-
-
 @router.get("/audio-compress/above-target")
 def above_target(library_id: int, codec: str, bitrate: int, db: Session = Depends(get_db)):
-    """The files a compress job at this codec and bitrate (kbps) would re-encode."""
+    """The files a compress job at this codec and bitrate (kbps) would re-encode, and the
+    ones it would leave as they are."""
+    file_ids, skip_ids = split_by_target(db, library_id, codec, bitrate)
     return {
-        "file_ids": above_target_ids(db, library_id, codec, bitrate),
+        "file_ids": file_ids,
+        "skip_ids": skip_ids,
         "same_codec_headroom_pct": round((SAME_CODEC_HEADROOM - 1) * 100),
     }
 
@@ -61,6 +47,14 @@ def above_target(library_id: int, codec: str, bitrate: int, db: Session = Depend
 async def start_audio_compress(req: AudioCompressStartRequest):
     if not req.file_ids:
         raise HTTPException(422, "No files specified")
+    codec = next((c for c in get_available_audio_codecs() if c["id"] == req.codec), None)
+    if codec is None:
+        raise HTTPException(422, "Unknown audio codec")
+    if not codec["bitrate_min"] <= req.bitrate <= codec["bitrate_max"]:
+        raise HTTPException(
+            422,
+            f"{codec['label']} takes {codec['bitrate_min']} to {codec['bitrate_max']} kbps",
+        )
 
     db = SessionLocal()
     try:

@@ -6,6 +6,7 @@ import {
   dateField,
   durationField,
   filenameField,
+  nameSimilarity,
   orientationField,
   resolutionField,
   sizeField,
@@ -146,6 +147,20 @@ describe("bigramSimilarity", () => {
     const score = bigramSimilarity("the office", "office");
     expect(score).toBeGreaterThan(0);
     expect(score).toBeLessThan(1);
+  });
+});
+
+describe("nameSimilarity", () => {
+  it.each([
+    ["Beach Day.mp4", "beach_day.mkv", 1],
+    ["birthday-party.jpg", "Party.Birthday.jpg", 1],
+    ["holiday.jpg", "holiday_2.jpg", 2 / 3],
+    ["IMG_1234.jpg", "IMG_1235.jpg", 0.5],
+    ["garden.jpg", "harbor.jpg", 0],
+    ["a a b.txt", "a b b.txt", 2 / 3],
+    ["___.jpg", "---.jpg", 0],
+  ])("%s vs %s", (a, b, score) => {
+    expect(nameSimilarity(a, b)).toBeCloseTo(score);
   });
 });
 

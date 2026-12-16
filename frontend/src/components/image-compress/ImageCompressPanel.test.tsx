@@ -21,9 +21,6 @@ const resolutions = [
 
 function setup(over: Partial<React.ComponentProps<typeof ImageCompressPanel>> = {}) {
   const props = {
-    libraries: [{ id: 1, name: "Photos", path: "/lib" }] as never,
-    libraryId: 1,
-    onLibraryChange: vi.fn(),
     keepOriginal: true,
     onKeepOriginalChange: vi.fn(),
     format: "same" as const,
@@ -37,11 +34,11 @@ function setup(over: Partial<React.ComponentProps<typeof ImageCompressPanel>> = 
     onStripChange: vi.fn(),
     loaded: true,
     fileCount: 4,
-    libraryBytes: 4000,
+    viewBytes: 4000,
     selectedCount: 0,
     selectedBytes: 0,
     selection: empty,
-    library: empty,
+    view: empty,
     sampleCount: null,
     estimating: false,
     stale: false,
@@ -59,7 +56,7 @@ describe("ImageCompressPanel", () => {
     expect(
       screen.getByRole("switch", { name: "Keep originals" }).getAttribute("aria-checked"),
     ).toBe("true");
-    expect(screen.getByText(/_quarantine\//)).toBeDefined();
+    expect(screen.getByText(/_originals\//)).toBeDefined();
   });
 
   it("says Restore puts the original back in place of the new file", () => {
@@ -103,7 +100,7 @@ describe("ImageCompressPanel", () => {
       groups: [],
       notEstimated: ["heic"],
     };
-    setup({ library, sampleCount: 7 });
+    setup({ view: library, sampleCount: 7 });
     open();
     expect(screen.getByText("Estimated from 7 sample images, real size can differ")).toBeDefined();
     expect(screen.getByText("Not estimated: HEIC")).toBeDefined();
@@ -112,7 +109,7 @@ describe("ImageCompressPanel", () => {
 
   it("says when sampling stopped at the time limit", () => {
     const library: CompressTotals = { sizeIn: 3000, sizeOut: 1500, groups: [], notEstimated: [] };
-    setup({ library, sampleCount: 7, budgetExhausted: true });
+    setup({ view: library, sampleCount: 7, budgetExhausted: true });
     open();
     expect(
       screen.getByText(
@@ -128,7 +125,7 @@ describe("ImageCompressPanel", () => {
       groups: [],
       notEstimated: ["heic"],
     };
-    setup({ library, sampleCount: 7, stale: true, estimating: true });
+    setup({ view: library, sampleCount: 7, stale: true, estimating: true });
     open();
     expect(screen.queryByText(/Estimated from 7 sample images/)).toBeNull();
     expect(screen.queryByText(/Not estimated/)).toBeNull();

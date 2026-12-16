@@ -1,0 +1,142 @@
+import type { ReactNode } from "react";
+import { Trash2 } from "lucide-react";
+import { FileList, type FileColumn } from "@/components/files/FileList";
+import type { RowAction } from "@/components/RowMenu";
+import { FileGridCard } from "@/components/FileSelectGrid";
+import { VideoThumbnail } from "@/components/VideoThumbnail";
+import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { formatBitrate, formatDuration } from "@/lib/format";
+import type { VideoFile } from "@/types/file";
+
+// Real height of the shared card footer, as Organize's browser uses it.
+const CARD_CHROME = 48;
+
+const COLUMNS: FileColumn<VideoFile>[] = [
+  {
+    label: "Codec",
+    width: "w-16",
+    from: "md",
+    cell: (f) => (f.codec_name ? f.codec_name.toUpperCase() : "—"),
+  },
+  {
+    label: "Resolution",
+    width: "w-20",
+    from: "md",
+    cell: (f) => (f.file_width && f.file_height ? `${f.file_width}×${f.file_height}` : "—"),
+  },
+  {
+    label: "FPS",
+    width: "w-14",
+    from: "lg",
+    className: "stacked:after:content-['_fps']",
+    cell: (f) => (f.file_fps != null ? f.file_fps.toFixed(2) : "—"),
+  },
+  { label: "Duration", width: "w-16", cell: (f) => formatDuration(f.duration) },
+  {
+    label: "Bitrate",
+    width: "w-20",
+    from: "md",
+    cell: (f) => (f.video_bitrate ? formatBitrate(f.video_bitrate) : "—"),
+  },
+];
+
+/**
+ * The open folder's video files as a selectable grid or list, virtualised against the page's own
+ * scroller (`scrollElement`) so it sits under the folder cards in one scroll. Props-in,
+ * callbacks-out: the page owns the selection and the player.
+ */
+export function VideoFileBrowser({
+  items,
+  viewMode,
+  cardSize,
+  scrollElement,
+  selected,
+  onToggle,
+  onPlay,
+  marquee,
+  cardBadge,
+  listHeader,
+  cells,
+  trailing,
+  onDelete,
+}: {
+  /** Adds Delete to each file's menu. Only the Files page deletes from here. */
+  onDelete?: (file: VideoFile) => void;
+  /**
+   * A page's own extras. `cardBadge`: a corner badge on each card. `listHeader` alone swaps the
+   * list to the row's plain codec, duration and size cells with `trailing` after them; with
+   * `cells` too, the rows keep the name and path and show `cells` as their columns.
+   */
+  cardBadge?: (file: VideoFile) => ReactNode;
+  listHeader?: ReactNode;
+  cells?: (file: VideoFile) => ReactNode;
+  trailing?: (file: VideoFile) => ReactNode;
+  items: VideoFile[];
+  viewMode: "grid" | "list";
+  cardSize: number;
+  scrollElement: HTMLElement | null;
+  selected: ReadonlySet<number>;
+  onToggle: (id: number) => void;
+  onPlay: (file: VideoFile) => void;
+  /** Drag-to-select handlers (`marqueeProps` from `useSelection`). */
+  marquee: {
+    onMarqueeStart: (additive: boolean) => void;
+    onMarquee: (keys: readonly (string | number)[]) => void;
+  };
+}) {
+  const actions = (f: VideoFile): RowAction[] | undefined =>
+    onDelete && [{ label: "Delete", icon: Trash2, onSelect: () => onDelete(f), destructive: true }];
+
+  if (viewMode === "grid") {
+    return (
+      <VirtualizedGrid
+        items={items}
+        getKey={(f) => f.id}
+        mode="grid"
+        itemHeight={CARD_CHROME + cardSize * 0.75}
+        itemAspectRatio={4 / 3}
+        itemChromeHeight={CARD_CHROME}
+        minColumnWidth={cardSize}
+        scrollElement={scrollElement}
+        {...marquee}
+        renderItem={(f) => (
+          <FileGridCard
+            file={f}
+            selected={selected.has(f.id)}
+            onToggle={() => onToggle(f.id)}
+            onPlay={() => onPlay(f)}
+            badge={cardBadge?.(f)}
+            actions={actions(f)}
+          />
+        )}
+      />
+    );
+  }
+
+  return (
+    <FileList
+      items={items}
+      scrollElement={scrollElement}
+      selected={selected}
+      onToggle={onToggle}
+      onOpen={onPlay}
+      actions={actions}
+      marquee={marquee}
+      columns={COLUMNS}
+      contentDate={(f) => f.file_date}
+      thumbnail={(f) => (
+        <VideoThumbnail
+          fileId={f.id}
+          scannedAt={f.scanned_at}
+          alt={f.filename}
+          imgClassName="h-8 w-14 object-cover rounded"
+          iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
+          fallbackClassName="h-8 w-14 bg-muted rounded"
+        />
+      )}
+      listHeader={listHeader}
+      cells={cells}
+      trailing={trailing}
+    />
+  );
+}

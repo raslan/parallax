@@ -16,32 +16,30 @@ export default [
     settleMs: 1200,
   },
   {
-    // Beat: Cleanup filters. Recorded at 2x with a virtual camera (zoom to the filter, then to the results).
+    // Beat: filters. Recorded at 2x with a virtual camera (zoom to the filter panel, then to the results).
     id: "landing/beats/cleanup",
     themes: true,
     kind: "clip",
     hires: true,
-    route: "/cleanup",
-    alt: "On the Cleanup page, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
-    waitFor: [/13\s*files match/i],
-    crop: { rect: { x: 240, y: 240, width: 1184, height: 630 } },
+    route: "/files",
+    alt: "On the Files page, View & Filter opens, a duration filter is added, then a filename filter joined to it with AND. The AND/OR switch is flipped to OR and back, and the list of files narrows to the matches.",
+    waitFor: [/Big Buck Bunny/],
+    crop: { rect: { x: 240, y: 80, width: 1200, height: 700 } },
     steps: async (page, { sleep, focus }) => {
-      const BAR_LEFT = { x: 256, y: 255, width: 560, height: 129 };
-      const BAR_RIGHT = { x: 470, y: 255, width: 620, height: 129 };
-      const LIST = { x: 256, y: 410, width: 940, height: 330 };
+      const SHEET = { x: 1056, y: 0, width: 384, height: 380 };
+      const LIST = { x: 256, y: 200, width: 780, height: 560 };
       const addFilter = page.getByRole("button", { name: /add filter/i });
 
       await sleep(800);
-      await focus(BAR_LEFT);
+      await page.getByRole("button", { name: /^View & Filter/ }).click();
+      await sleep(700);
+      await focus(SHEET);
       await sleep(500);
       await addFilter.click();
       await sleep(600);
       await page.getByRole("option", { name: "Duration" }).click();
       await sleep(1100);
 
-      await focus(BAR_RIGHT);
-      await sleep(300);
-      await page.keyboard.press("Escape"); // close the first filter's editor so "Add filter" opens its menu
       await addFilter.click();
       await sleep(600);
       await page.getByRole("option", { name: "Filename" }).click();
@@ -71,7 +69,7 @@ export default [
     themes: true,
     kind: "clip",
     hires: true,
-    route: "/organize?path=%2Fmedia%2Forganize-sandbox%2FInbox",
+    route: "/organize?path=%2Fwork%2Forganize-sandbox%2FInbox",
     alt: "In Organize, a messy folder shows common names found in its file names. Clicking one filters the folder to those files, then one click selects all the images, and the action bar for moving, renaming and deleting appears.",
     waitFor: [/common names/i, /Holiday 2023/],
     settleMs: 2500,
@@ -110,9 +108,14 @@ export default [
         .getByRole("button", { name: /browse/i })
         .first()
         .click();
-      for (const part of ["identify-incoming", "Pioneer.One.S01.720p.HDTV.x264-DEMO"]) {
-        await page.getByText(part, { exact: true }).click();
-      }
+      await page
+        .getByPlaceholder("Or type a path…")
+        .fill("/work/identify-incoming/Pioneer.One.S01.720p.HDTV.x264-DEMO");
+      await page.keyboard.press("Enter");
+      await page
+        .getByText("/work/identify-incoming/Pioneer.One.S01.720p.HDTV.x264-DEMO", { exact: true })
+        .first()
+        .waitFor();
       await page.getByRole("button", { name: /^Select/ }).click();
       await page.getByText("Pioneer One", { exact: true }).first().waitFor({ timeout: 20000 });
       await page.waitForTimeout(1200);

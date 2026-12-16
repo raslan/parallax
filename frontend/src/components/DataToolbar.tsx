@@ -1,15 +1,18 @@
-import { LayoutGrid, List, Search } from "lucide-react";
+import { LayoutGrid, List, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function ToolbarSearch({
   value,
   onChange,
   placeholder = "Search files…",
+  label = placeholder,
   className,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  /** The box's accessible name; the placeholder when not given. */
+  label?: string;
   className?: string;
 }) {
   return (
@@ -17,12 +20,29 @@ export function ToolbarSearch({
       <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
       <input
         type="text"
-        aria-label={placeholder}
+        aria-label={label}
         placeholder={placeholder}
+        enterKeyHint="done"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 w-full rounded-md border border-input bg-transparent pl-7 pr-3 text-sm focus:outline-hidden focus:ring-1 focus:ring-ring"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && value !== "") {
+            e.stopPropagation();
+            onChange("");
+          }
+        }}
+        className="h-8 w-full rounded-md border border-input bg-transparent pl-7 pr-7 text-sm focus:outline-hidden focus:ring-1 focus:ring-ring"
       />
+      {value !== "" && (
+        <button
+          type="button"
+          aria-label="Clear"
+          onClick={() => onChange("")}
+          className="touch-target absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-3" aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

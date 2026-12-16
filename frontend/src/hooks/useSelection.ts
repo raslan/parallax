@@ -86,8 +86,43 @@ export function useSelection<T = number>() {
   return { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps };
 }
 
+/**
+ * A pick the page stops showing (a filter, search, folder or scope change, a library switch, a
+ * file leaving the library) stops being picked. Filtering comes before picking, so nothing hidden
+ * stays selected behind the user's back.
+ */
+export function useDropHiddenPicks<T>(
+  setSelected: (update: (prev: Set<T>) => Set<T>) => void,
+  visible: readonly T[],
+) {
+  useEffect(() => {
+    const keep = new Set(visible);
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => keep.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [setSelected, visible]);
+}
+
 export function useSelectionOrder<T>(setOrder: (ids: readonly T[]) => void, ids: readonly T[]) {
   useEffect(() => {
     setOrder(ids);
   }, [setOrder, ids]);
+}
+
+const NONE: never[] = [];
+
+/**
+ * `useSelection` over the list a page shows (memoised by the caller): shift-click follows its
+ * order, a row it stops showing is unpicked, and `selectedFiles` are the picked rows.
+ */
+export function useListSelection<T extends { id: number }>(items: readonly T[] | null | undefined) {
+  const selection = useSelection();
+  const { selected, setSelected, setOrder } = selection;
+  const shown: readonly T[] = items ?? NONE;
+  const orderedIds = useMemo(() => shown.map((f) => f.id), [shown]);
+  useSelectionOrder(setOrder, orderedIds);
+  useDropHiddenPicks(setSelected, orderedIds);
+  const selectedFiles = useMemo(() => shown.filter((f) => selected.has(f.id)), [shown, selected]);
+  return { ...selection, orderedIds, selectedFiles };
 }

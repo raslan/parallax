@@ -1,14 +1,14 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
-import { observatoryApi, qk } from "@/lib/api";
+import { useMemo } from "react";
+import { search } from "@/lib/observatoryCatalogue";
+import { asView, useObservatoryLibrary } from "./useObservatoryLibrary";
 
-/** Search results of one library grouped by kind; idle (not pending) until the query has text. */
+/** Search results of one library grouped by kind; nothing until the query has text. */
 export function useObservatorySearch(q: string, rootId: number | null) {
   const trimmed = q.trim();
-  return useQuery({
-    queryKey: qk.observatory.search(trimmed, rootId),
-    queryFn:
-      rootId === null || trimmed.length === 0
-        ? skipToken
-        : () => observatoryApi.search(trimmed, rootId),
-  });
+  const lib = useObservatoryLibrary(trimmed.length === 0 ? null : rootId);
+  const result = useMemo(
+    () => (lib.library ? search(lib.library, trimmed) : undefined),
+    [lib.library, trimmed],
+  );
+  return asView(lib, result);
 }

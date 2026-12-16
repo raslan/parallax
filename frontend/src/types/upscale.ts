@@ -23,7 +23,7 @@ export interface UpscaleStartRequest {
   scale: UpscaleScale;
   /** Percent of the original size to resize to before the model (100 = off, 10–100); the model then runs at its native scale. */
   prescale: number;
-  /** The new file takes the original's place; the original goes to quarantine unless `keep_original` is off. */
+  /** The new file takes the original's place; the original goes to Originals unless `keep_original` is off. */
   replace: boolean;
   keep_original: boolean;
   force_cpu: boolean;

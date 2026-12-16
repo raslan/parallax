@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { observatoryHref, SETTINGS_PATH } from "@/lib/observatoryRoutes";
+import { observatoryHref } from "@/lib/observatoryRoutes";
 import type { ObsRoot } from "@/types/observatory";
 import { observatoryTab } from "@/components/observatory/observatory-nav";
 import { useRoots } from "./useRoots";
@@ -41,17 +41,8 @@ function readSaved(): string | null {
   }
 }
 
-/** Forget the saved library (it was removed and none is left to take its place). */
-export function clear() {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Blocked storage: nothing was remembered anyway.
-  }
-}
-
 /** Remember the library on this device (no navigation). */
-export function save(id: number) {
+function save(id: number) {
   try {
     localStorage.setItem(STORAGE_KEY, String(id));
   } catch {
@@ -62,8 +53,8 @@ export function save(id: number) {
 /**
  * The current library: `?root=` in the URL, else the choice saved on this device, else the first
  * library. One that is not a live library falls back to the first with a notice, and its `?path=`
- * is dropped. Once libraries are known the URL always carries `root` (replaced, not pushed), except
- * on the settings page, which is not scoped to a library. Used by `CurrentRootProvider` only.
+ * is dropped. Once libraries are known the URL always carries `root` (replaced, not pushed). Used
+ * by `CurrentRootProvider` only.
  */
 export function useCurrentRootState(): CurrentRoot {
   const { data, isPending, error, refetch } = useRoots();
@@ -80,9 +71,8 @@ export function useCurrentRootState(): CurrentRoot {
   const message = root === null ? null : `That library is no longer there. Showing ${root.name}.`;
   const kept = (state as Record<string, unknown> | null)?.[NOTICE_KEY];
 
-  const onSettings = pathname === SETTINGS_PATH;
   useEffect(() => {
-    if (rootId === null || onSettings || urlRoot === rootId) return;
+    if (rootId === null || urlRoot === rootId) return;
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -92,7 +82,7 @@ export function useCurrentRootState(): CurrentRoot {
       },
       { replace: true, state: stale ? { [NOTICE_KEY]: message } : undefined },
     );
-  }, [rootId, onSettings, urlRoot, stale, message, setParams]);
+  }, [rootId, urlRoot, stale, message, setParams]);
 
   const section = observatoryTab(pathname);
   const select = useCallback(

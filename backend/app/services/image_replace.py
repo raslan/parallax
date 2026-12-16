@@ -1,28 +1,71 @@
-"""The swap that puts a finished image in an original's place (Upscale replace, Image Compress).
+"""Moving an image to Originals: on its own, or as a finished file takes its place (Upscale
+replace, Image Compress).
 
 The caller supplies the destination (`choose_dest`), so each feature keeps its own naming rule
-while the quarantine / overwrite / rollback mechanics live in one place.
+while the back-up / overwrite / rollback mechanics live in one place.
 """
 
 import contextlib
 import logging
 import os
-import shutil
 from collections.abc import Callable
+
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models.image import ImageFile
-from app.services import file_props
+from app.models.original import Backup
+from app.services import file_props, originals
 from app.services.common import apply_lock, staged_beside
-from app.services.image_quarantine import (
-    file_sha256,
-    forget_image_row,
-    move_to_quarantine,
-    record_result,
-)
+from app.services.image_scanner import forget_image_row
 from app.services.live_photo import ClipInfo
 
 logger = logging.getLogger(__name__)
+
+
+def set_aside_image(db: Session, f: ImageFile, clip: ClipInfo | None) -> None:
+    """Back up an image with its clip (never a `shared` one) and drop it from the catalogue."""
+    with apply_lock:  # the watcher must not prune the row between the move and the delete
+        originals.back_up(db, "image", f.path, clip.path if clip else None)
+        forget_image_row(db, f)
+        db.commit()
+
+
+def _record_result(db: Session, record: Backup, dest: str) -> None:
+    """A failure only costs Restore the right to remove the new file."""
+    try:
+        originals.set_result(db, record, dest)
+    except (OSError, SQLAlchemyError):
+        db.rollback()
+        logger.warning("Could not record the result %s", dest, exc_info=True)
+
+
+def _swap(
+    db: Session, src_path: str, staged: str, dest: str, keep_original: bool, clip_path: str | None
+) -> Backup | None:
+    """Move `staged` to `dest` and the original out of the way; undone if either step fails."""
+    if dest == src_path:
+        record = None
+        if keep_original:
+            record = originals.back_up(db, "image", src_path, clip_path)
+        try:
+            os.replace(staged, dest)
+        except Exception:
+            if record is not None:
+                originals.put_back(db, record)
+            raise
+        return record
+    os.replace(staged, dest)
+    try:
+        if keep_original:
+            return originals.back_up(db, "image", src_path, clip_path)
+        os.remove(src_path)
+    except Exception:
+        with contextlib.suppress(OSError):
+            os.remove(dest)
+        raise
+    return None
 
 
 def replace_original(
@@ -33,20 +76,20 @@ def replace_original(
     keep_original: bool,
     clip: ClipInfo | None = None,
 ) -> str:
-    """Put the verified temp file in the original's place; the original goes to `_quarantine/`
-    (restorable, like the video `_originals/`) or, with `keep_original` off, is overwritten.
+    """Put the verified temp file in the original's place; the original is backed up to
+    Originals (restorable) or, with `keep_original` off, is overwritten.
 
     `choose_dest(src_path)` picks the destination (the original's own path, or another name such
-    as a HEIC/HEIF/AVIF's `<stem>.jpg`, never an existing file's name): the new file is moved in
-    first, then the original is quarantined or deleted. Returns the path the result ended up at.
+    as a HEIC/HEIF/AVIF's `<stem>.jpg`, never an existing file's name). Returns the path the
+    result ended up at. The original's row is dropped; the watcher registers the new file.
 
     Holds the watcher's apply lock so its reconcile never sees the file and the row disagree. The
     name is also picked under it, so nothing else that takes the lock (the watcher, another
     replace) can claim it first; Organize and outside tools don't take it, and the window is tiny.
-    If the swap fails the original is moved back and nothing is committed.
+    If the swap fails the original is moved back and nothing changes.
 
-    A Live Photo's `clip` follows its photo: quarantined with it, or, with `keep_original` off,
-    deleted once the commit succeeded (a failed delete is logged, never raised). A `shared` clip
+    A Live Photo's `clip` follows its photo: backed up with it, or, with `keep_original` off,
+    deleted once the swap succeeded (a failed delete is logged, never raised). A `shared` clip
     is never moved or deleted.
     """
     if clip is not None and clip.shared:
@@ -59,44 +102,15 @@ def replace_original(
             if row is None and keep_original:
                 raise RuntimeError("the original is no longer in the library")
             file_props.copy_props(src_path, tmp)  # dates, permissions, xattrs of the original
-            # The exact bytes about to go in place, so Restore can later delete this file and
-            # nothing else; hashed before the move so a failed swap leaves nothing recorded.
-            link = (os.path.getsize(tmp), file_sha256(tmp)) if keep_original else None
             # In the destination's folder before the original is touched.
             with staged_beside(tmp, dest) as staged:
-                if dest == src_path:
-                    quarantined_to = move_to_quarantine(row, clip) if keep_original else None
-                    try:
-                        os.replace(staged, dest)
-                    except Exception:
-                        db.rollback()
-                        if quarantined_to:
-                            shutil.move(quarantined_to, src_path)
-                            if clip is not None:  # the clip sits beside the photo, under its stem
-                                stem = os.path.splitext(quarantined_to)[0]
-                                try:
-                                    shutil.move(stem + os.path.splitext(clip.path)[1], clip.path)
-                                except OSError:
-                                    logger.warning(
-                                        "Could not put the clip %s back", clip.path, exc_info=True
-                                    )
-                        raise
-                else:
-                    os.replace(staged, dest)
-                    try:
-                        if keep_original:
-                            move_to_quarantine(row, clip)
-                        else:
-                            os.remove(src_path)
-                    except Exception:
-                        db.rollback()
-                        with contextlib.suppress(OSError):
-                            os.remove(dest)
-                        raise
-            if link is not None and row is not None:
-                record_result(row, dest, *link)  # overwrites a link from an earlier swap
-            if not keep_original and row is not None:
-                forget_image_row(db, row)  # the watcher registers the new file under this path
+                record = _swap(
+                    db, src_path, staged, dest, keep_original, clip.path if clip else None
+                )
+            if record is not None:
+                _record_result(db, record, dest)
+            if row is not None:
+                forget_image_row(db, row)
             db.commit()
         finally:
             db.close()

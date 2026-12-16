@@ -1,4 +1,3 @@
-import os
 import re
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -6,10 +5,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text as sa_text
 from sqlalchemy.orm import Session
 
-from app.database import DATA_DIR, get_db
+from app.database import get_db
 from app.models.settings import get_setting, set_setting
 from app.queue import update_max_concurrent
-from app.services import gpu_accel, playback_copy, translate_packs
+from app.services import fs_watcher, gpu_accel, playback_copy, thumbs, translate_packs
 from app.services.downloader import set_max_concurrent as set_max_concurrent_downloads
 from app.services.gpu_pool import detect_gpus
 from app.services.image_analyzer import release_sessions
@@ -17,7 +16,6 @@ from app.services.model_manager import (
     NUDENET_MODELS,
     is_nudenet_downloaded,
 )
-from app.services.scanner import clear_thumbnail_failed_marker
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -27,6 +25,8 @@ _JOBS_KEY = "max_concurrent_jobs"
 _JOBS_DEFAULT = "1"
 _AUDIO_CONCURRENT_KEY = "max_concurrent_audio_transcodes"
 _AUDIO_CONCURRENT_DEFAULT = "1"
+_IMAGE_CONCURRENT_KEY = "max_concurrent_image_compress"
+_IMAGE_CONCURRENT_DEFAULT = "1"
 _TMDB_KEY = "tmdb_api_key"
 _NUDENET_MODEL_KEY = "nudenet_model"
 _NUDENET_MODEL_DEFAULT = "320n"
@@ -76,11 +76,13 @@ class SettingsRead(BaseModel):
     max_concurrent_transcodes: int
     max_concurrent_jobs: int
     max_concurrent_audio_transcodes: int
+    max_concurrent_image_compress: int
     tmdb_api_key: str
     nudenet_model: str
     speech_model: str
     scan_batch_size: int
     scan_prefetch: int
+    library_check_minutes: int
     subtitle_languages: str
     subtitle_sync_engine: str
     subtitle_translate_drop_hi: bool
@@ -99,6 +101,7 @@ class SettingsUpdate(BaseModel):
     max_concurrent_transcodes: int | None = Field(default=None, ge=1, le=32)
     max_concurrent_jobs: int | None = Field(default=None, ge=1, le=32)
     max_concurrent_audio_transcodes: int | None = Field(default=None, ge=1, le=32)
+    max_concurrent_image_compress: int | None = Field(default=None, ge=1, le=32)
     tmdb_api_key: str | None = Field(default=None, max_length=128)
     nudenet_model: str | None = None
     speech_model: str | None = Field(
@@ -106,6 +109,12 @@ class SettingsUpdate(BaseModel):
     )
     scan_batch_size: int | None = Field(default=None, ge=1, le=32)
     scan_prefetch: int | None = Field(default=None, ge=1, le=20)
+    library_check_minutes: int | None = Field(
+        default=None,
+        ge=1,
+        le=10080,
+        description="How often every library is checked against its folder, in minutes",
+    )
     subtitle_languages: str | None = Field(default=None, max_length=64)
     subtitle_sync_engine: str | None = Field(default=None, pattern="^(alass|ffsubsync)$")
     subtitle_translate_drop_hi: bool | None = None
@@ -126,6 +135,9 @@ def _read_settings(db: Session) -> SettingsRead:
         max_concurrent_audio_transcodes=int(
             get_setting(db, _AUDIO_CONCURRENT_KEY, _AUDIO_CONCURRENT_DEFAULT)
         ),
+        max_concurrent_image_compress=int(
+            get_setting(db, _IMAGE_CONCURRENT_KEY, _IMAGE_CONCURRENT_DEFAULT)
+        ),
         tmdb_api_key=get_setting(db, _TMDB_KEY, ""),
         nudenet_model=get_setting(db, _NUDENET_MODEL_KEY, _NUDENET_MODEL_DEFAULT),
         speech_model=get_setting(
@@ -133,6 +145,7 @@ def _read_settings(db: Session) -> SettingsRead:
         ),
         scan_batch_size=int(get_setting(db, _BATCH_SIZE_KEY, _BATCH_SIZE_DEFAULT)),
         scan_prefetch=int(get_setting(db, _PREFETCH_KEY, _PREFETCH_DEFAULT)),
+        library_check_minutes=fs_watcher.library_check_minutes(db),
         subtitle_languages=get_setting(db, _SUBTITLE_LANGUAGES_KEY, _SUBTITLE_LANGUAGES_DEFAULT),
         subtitle_sync_engine=get_setting(
             db, _SUBTITLE_SYNC_ENGINE_KEY, _SUBTITLE_SYNC_ENGINE_DEFAULT
@@ -191,6 +204,9 @@ def update_settings(body: SettingsUpdate, db: Session = Depends(get_db)):
     if body.max_concurrent_audio_transcodes is not None:
         set_setting(db, _AUDIO_CONCURRENT_KEY, str(body.max_concurrent_audio_transcodes))
 
+    if body.max_concurrent_image_compress is not None:
+        set_setting(db, _IMAGE_CONCURRENT_KEY, str(body.max_concurrent_image_compress))
+
     if body.tmdb_api_key is not None:
         set_setting(db, _TMDB_KEY, body.tmdb_api_key)
 
@@ -199,6 +215,10 @@ def update_settings(body: SettingsUpdate, db: Session = Depends(get_db)):
 
     if body.scan_prefetch is not None:
         set_setting(db, _PREFETCH_KEY, str(body.scan_prefetch))
+
+    if body.library_check_minutes is not None:
+        set_setting(db, fs_watcher.LIBRARY_CHECK_KEY, str(body.library_check_minutes))
+        fs_watcher.check_interval_changed()
 
     if body.subtitle_languages is not None:
         set_setting(db, _SUBTITLE_LANGUAGES_KEY, body.subtitle_languages)
@@ -252,14 +272,6 @@ def purge_library_data(db: Session = Depends(get_db)):
     fs_watcher.shutdown()
     fs_watcher.init()
 
-    all_files = db.query(File).all()
-    for f in all_files:
-        thumb = os.path.join(DATA_DIR, "thumbnails", f"{f.id}.jpg")
-        try:
-            os.remove(thumb)
-        except FileNotFoundError:
-            pass
-        clear_thumbnail_failed_marker(f.id)
     db.query(File).delete(synchronize_session=False)
     db.query(Schedule).delete(synchronize_session=False)
 
@@ -269,12 +281,6 @@ def purge_library_data(db: Session = Depends(get_db)):
         db.query(ImageDetection).filter(ImageDetection.image_id.in_(image_ids)).delete(
             synchronize_session=False
         )
-    thumb_dir = os.path.join(DATA_DIR, "image-thumbnails")
-    for image_id in image_ids:
-        try:
-            os.remove(os.path.join(thumb_dir, f"{image_id}.jpg"))
-        except FileNotFoundError:
-            pass
     db.query(ImageFile).delete(synchronize_session=False)
     db.query(ImageLibrary).delete(synchronize_session=False)
 
@@ -291,4 +297,5 @@ def purge_library_data(db: Session = Depends(get_db)):
     db.query(Library).delete(synchronize_session=False)
 
     db.commit()
+    thumbs.clear_all()
     playback_copy.clear()

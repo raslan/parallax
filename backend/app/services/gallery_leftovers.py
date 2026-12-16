@@ -26,9 +26,9 @@ _lock = threading.Lock()
 _live: dict[str, dict[str, set[str]]] = {}
 
 # What a partly written download is called: `.part`, `.part-FragN[.part]`, `.ytdl`.
-_PARTIAL = r"(?:\.part(?:-Frag\d+(?:\.part)?)?|\.ytdl)"
+PARTIAL = r"(?:\.part(?:-Frag\d+(?:\.part)?)?|\.ytdl)"
 # `<name>.<ext>` files that are not the finished video (a thumbnail shares its name).
-_NOT_MEDIA = {"part", "ytdl", "jpg", "jpeg", "png", "webp", "gif"}
+NOT_MEDIA = {"part", "ytdl", "jpg", "jpeg", "png", "webp", "gif"}
 
 
 def report_options(report: str) -> dict:
@@ -153,9 +153,9 @@ def _leftovers(names: list[str], stem: str, format_ids: set[str]) -> list[str]:
     # Separate streams exist only when several formats are merged into one file.
     ids = "|".join(map(re.escape, format_ids)) if len(format_ids) > 1 else None
     piece = rf"\.f(?:{ids})\.[A-Za-z0-9]+" if ids else r"(?!)"
-    unfinished = re.compile(rf"(?:{piece}|\.[A-Za-z0-9]+){_PARTIAL}|\.temp\.[A-Za-z0-9]+")
+    unfinished = re.compile(rf"(?:{piece}|\.[A-Za-z0-9]+){PARTIAL}|\.temp\.[A-Za-z0-9]+")
     merged = any(
-        re.fullmatch(r"\.[A-Za-z0-9]+", tail) and tail[1:].lower() not in _NOT_MEDIA
+        re.fullmatch(r"\.[A-Za-z0-9]+", tail) and tail[1:].lower() not in NOT_MEDIA
         for tail in tails.values()
     )
     return [

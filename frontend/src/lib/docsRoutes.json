@@ -6,9 +6,6 @@
     "/settings": "general-concepts/settings",
     "/login": "general-concepts/account",
     "/setup": "general-concepts/account",
-    "/libraries": "general-concepts/libraries",
-    "/image-libraries": "general-concepts/libraries",
-    "/audio-libraries": "general-concepts/libraries",
     "/files": "features/files",
     "/audio-files": "features/files",
     "/images": "features/files",
@@ -20,12 +17,9 @@
     "/duplicates": "features/duplicates",
     "/image-duplicates": "features/duplicates",
     "/audio-duplicates": "features/duplicates",
-    "/cleanup": "features/cleanup",
-    "/audio-cleanup": "features/cleanup",
     "/originals": "features/originals",
     "/audio-originals": "features/originals",
-    "/image-quarantined": "features/originals",
-    "/content-review": "features/content-review",
+    "/image-originals": "features/originals",
     "/image-upscale": "features/image-upscale",
     "/image-compress": "features/image-compress",
     "/organize": "tools/organize",
@@ -35,7 +29,6 @@
     "/galleries": "tools/galleries",
     "/observatory": "observatory/library",
     "/observatory/folders": "observatory/folders",
-    "/observatory/audio": "observatory/audio",
-    "/observatory/settings": "observatory/libraries"
+    "/observatory/audio": "observatory/audio"
   }
 }

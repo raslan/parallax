@@ -100,19 +100,44 @@ async function guard() {
   };
   for (const p of ["/api/libraries", "/api/image-libraries", "/api/audio-libraries"]) {
     for (const lib of await get(p)) {
-      if (!lib.path.startsWith("/media/")) die(`not the demo instance: library path ${lib.path}`);
+      if (lib.path !== "/media" && lib.path !== "/field" && !lib.path.startsWith("/media/"))
+        die(`not the demo instance: library path ${lib.path}`);
       if (!lib.name?.trim())
         die(`library ${lib.path} has no name — re-run site/capture/demo/seed.py`);
     }
   }
   const root = await get("/api/organize/root");
-  if (root.root !== "/media")
-    die(`Organize root is ${root.root}, expected /media — re-run site/capture/demo/seed.py`);
+  if (root.root !== "/work")
+    die(`Organize root is ${root.root}, expected /work — re-run site/capture/demo/seed.py`);
 }
 
 // ---------------------------------------------------------------- page prep
+// `{lib:Images}` in a route is the id of the library folder with that name, so a shot does not
+// depend on the order the demo's folders were added in.
+async function resolveRoute(route) {
+  if (!route.includes("{lib:")) return route;
+  const folders = await (await fetch(BASE + "/api/library-folders")).json();
+  return route.replace(/\{lib:([^}]+)\}/g, (_, name) => {
+    const found = folders.find((f) => f.name === name);
+    if (!found)
+      die(`no library folder named ${name} in the demo: re-run site/capture/demo/seed.py`);
+    return String(found.id);
+  });
+}
+
+// The browse pages remember their scope per page; a capture always starts from All (every file of
+// the library in one list), whatever an earlier look left behind.
+async function startFromAll(ctx) {
+  await ctx.addInitScript(() => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      return String(key).startsWith("parallax-browse-scope:") ? "all" : get.call(this, key);
+    };
+  });
+}
+
 async function settle(page, shot) {
-  await page.goto(BASE + shot.route);
+  await page.goto(BASE + (await resolveRoute(shot.route)));
   await page.waitForLoadState("networkidle");
   // The app stamps its saved theme on <html>; shots filmed in another look override it for this page only
   // (nothing is saved to the demo's settings).
@@ -258,6 +283,7 @@ async function runStill(browser, shot, tmp) {
     reducedMotion: "reduce",
     colorScheme: "dark",
   });
+  await startFromAll(ctx);
   if (shot.auth === "account")
     await ctx.addCookies([{ name: "parallax_session", value: demoCookie, url: BASE }]);
   const page = await ctx.newPage();
@@ -305,6 +331,7 @@ async function runClip(browser, shot, tmp) {
     colorScheme: "dark",
     recordVideo: { dir: tmp, size: VIEWPORT },
   });
+  await startFromAll(ctx);
   const t0 = Date.now();
   const page = await ctx.newPage();
   await settle(page, shot);
@@ -390,6 +417,7 @@ async function runHiresClip(browser, shot, tmp) {
     deviceScaleFactor: 2,
     colorScheme: "dark",
   });
+  await startFromAll(ctx);
   const page = await ctx.newPage();
   await settle(page, shot);
   const rect = await cropRect(page, shot.crop);

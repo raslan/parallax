@@ -1,48 +1,63 @@
 ---
 title: Libraries
-description: Tell Parallax which folders to look after, for videos, images and audio.
+description: Tell Parallax which folders to look after, once, for videos, images and audio.
 ---
 
-A library is a folder that Parallax keeps track of. Everything else in the app works on the libraries you add, whether they hold videos, photos or music.
+A library is a folder that Parallax keeps track of. Everything else in the app works on the libraries you add, whether they hold videos, photos or music. You add a folder once, in **Settings → Libraries**, and both Parallax and [Observatory](/docs/observatory) use it. The folder is only scanned once.
 
 <Shot id="features/libraries/overview" />
 
-Each library has a card showing its name, the folder it points at, how many files it holds and when it was last scanned.
+Each folder has a card showing its name, the folder it points at, how many videos, images and audio files it holds, and when each was last scanned.
 
-## Where to find them
+## Adding a folder
 
-Videos, images and audio each have their own **Libraries** page, under **Videos**, **Images** and **Audio** in the top bar. They look and work the same way. The Audio section stays tucked away until you add your first audio library.
+Open **Settings → Libraries** and click **Add folder**. Pick a folder with the browse button, or type its path. Parallax counts what is inside and shows how many videos, images and audio files it found. Tick the types you want it to look after. A type with no files starts unticked.
 
-## Adding a library
+A folder can be a library of every type at once. For example, one folder of holiday files can be your video, image and audio library in a single step, and each type shows up on its own pages. The [first scan guide](/docs/getting-started/first-scan) walks through it.
 
-Click **Add Library**, pick a folder and decide whether to scan it right away. The [first scan guide](/docs/getting-started/first-scan) walks through it with screenshots.
+The folder is scanned as soon as you add it, and the scan only lists the files and reads their details. Nothing heavy, such as checking for duplicates, is calculated until you ask for it. See [What is computed](#what-is-computed).
 
-If you tick **Split into sub-libraries** (video libraries only), you get one library for each folder inside the one you picked. Each is named after its folder, and its files belong only to that library. It is a good fit when one big folder holds several collections. Folders that already belong to a library are skipped.
+A folder can only be a library once for each type. Parallax refuses a folder that is already in a library of that type, sits inside one, or contains one, and tells you which library to browse instead. Two libraries covering the same files would fight over them. A video library and an audio library can share a folder, since each only keeps track of its own kind of file.
 
-A folder can only be in one library of each type. Parallax refuses a folder that is already in a library, sits inside one, or contains one, because two libraries covering the same files would fight over them. A video library and an audio library can share a folder, since each only keeps track of its own kind of file.
+Image libraries pick up JPEG, PNG, WebP and GIF pictures, and also HEIC and HEIF (the format iPhones save photos in) and AVIF. They get thumbnails, take part in Duplicates, and show their date, camera and location like any other picture. Your files are never changed. Browsers cannot show HEIC, so when you open one full size Parallax shows a JPEG copy made on the spot, while the file itself stays as it is. A Live Photo appears as its still picture, and its video clip is kept with it.
 
-Image libraries pick up JPEG, PNG, WebP and GIF pictures, and also HEIC and HEIF (the format iPhones save photos in) and AVIF. They get thumbnails, take part in Duplicates and Content Review, and show their date, camera and location like any other picture. Your files are never changed. Browsers cannot show HEIC, so when you open one full size Parallax shows a JPEG copy made on the spot, while the file itself stays as it is. A Live Photo appears as its still picture, and its video clip is ignored.
+The Audio section stays tucked away until you add your first audio library.
 
-Image libraries also let you choose what a scan prepares: information for finding duplicates, and information for [Content Review](/docs/features/content-review). The choices are the **Duplicates (pHash)** and **Content review (NudeNet)** tick boxes, in the Add dialog and in the scan menu on an image library's card.
+## Where your files show up
 
-## Scanning
+**Files** is the first page of the Videos and Audio sections and **Images** is the first page of the Images section. With one library of that type, the page opens straight into it. With several, you see a card for each. If you have not added a folder yet, the page says so and links to **Settings → Libraries**.
 
-The refresh button on a video library's card (hover it to see **Scan for new / removed files**) scans that library again. On an image or audio library the same button has a scan icon. On an image library it opens a small menu with **Scan new images** and **Reset & rescan all**, which throws away that library's picture records and thumbnails and starts again from scratch. A scan finds new files, notices files that have gone, and reads each file's details such as its length, size and format. It never changes your files.
+## Edit, Refresh and Rescan
 
-If a library's folder can't be found, for example because a drive isn't plugged in or a network share isn't mounted, the scan stops with an error and the library keeps everything it knew. Parallax does not treat a missing folder as "every file was deleted". Reconnect the drive and scan again.
+Each folder card has these buttons. On a phone they carry their names, and on a computer you can hover them.
 
-You rarely need to press it. Parallax watches your library folders and updates on its own a few seconds after something changes, including when you add, rename or delete files outside the app. It also does a full check every so often to catch anything missed.
+- **Refresh** looks for new, changed and removed files. It is quick, because it skips any video or audio file whose size and date have not changed.
+- **Rescan** reads every file again. It is slower, and it is the one to use when Parallax has learned to read something new from your files. On image libraries both buttons do the same thing, because the scan only adds new pictures.
+- **What is computed** shows what Parallax has worked out for the library. See below.
+- **Edit** changes the name, and where [Observatory](/docs/observatory/libraries) starts inside the folder, for photos and videos and separately for audio.
+- **Remove** takes the folder out of Parallax. See [Removing a folder](#removing-a-folder).
 
-A few things are always ignored: hidden files, the `_originals` and `_quarantine` backup folders, and temporary files that Parallax itself is in the middle of writing.
+A scan never changes your files. If a folder can't be found, for example because a drive isn't plugged in or a network share isn't mounted, the scan stops with an error and the library keeps everything it knew. Parallax does not treat a missing folder as "every file was deleted". Reconnect the drive and scan again. A folder that was removed from inside a library is different: its files are dropped from the library at the next check.
 
-## Removing a library
+You rarely need to press anything. Parallax watches your folders and updates on its own a few seconds after something changes, including when you add, rename or delete files outside the app. It also checks every folder against the disk now and then to catch anything missed. You can choose how often in **Settings → Libraries → Library check**, from every 5 minutes to once a day. The default is every hour. See [Scanning and the watcher](/docs/advanced/scanning-and-watcher) for the details.
 
-The trash button removes a library from Parallax. **Your files stay exactly where they are.** Only Parallax's list of them (and the thumbnails it made) is removed.
+A few things are always ignored: hidden files and folders (those starting with a dot), the `_originals` backup folders, and temporary files that Parallax itself is in the middle of writing.
 
-If the library has backups lying around, Parallax tells you how many and how much space they use, then asks what you want to do. For video and audio libraries those are the backups in `_originals` folders, and for image libraries they are quarantined images.
+## What is computed
 
-- **Delete library and originals** removes the library and also deletes those backups from your disk.
-- **Review originals first** takes you to the [Originals](/docs/features/originals) page so you can look through them.
-- **Keep originals on disk** removes the library and leaves the backups where they are.
+<Shot id="features/libraries/computed" />
 
-**Delete all** removes every library of that type in one go and asks the same question.
+Some information takes a while to work out, so Parallax only does it when you ask. Click the **What is computed** button on a folder to see, for each type, how many files have each item. For videos these are the **Exact-match hash**, the **Visual fingerprint** and the **Thumbnails**, and for images the **Visual fingerprint**, **Content detection** and **Thumbnails**. Parallax makes thumbnails by itself in the background after each scan; **Thumbnails** here is for filling in any a library is missing. You can tick folders inside the library to look at just those, or leave them all unticked for the whole library, and use **Find a folder** or **Only folders with something missing** to narrow the list.
+
+**Compute** works out the missing ones, and **Delete** forgets what was computed. Your files are not touched. Pages that need this information, such as [Duplicates](/docs/features/duplicates), also offer to compute it when you use a filter that depends on it.
+
+## Removing a folder
+
+**Remove** takes a folder out of Parallax. **Your files stay exactly where they are.** Only what Parallax keeps about them (the list, the thumbnails and the information it worked out) is removed.
+
+If the folder has backups lying around in `_originals`, Parallax tells you how many and how much space they use. Tick **Delete these originals from disk too** if you want them gone.
+
+- **Remove, keep favorites and names** removes the folder and remembers your [Observatory](/docs/observatory) favorites and folder names. The folder moves to a **Removed** list at the bottom of the page.
+- **Remove everything** also forgets the favorites and names.
+
+In the **Removed** list, **Restore** adds a folder back as the types it had, and **Delete for good** forgets the favorites and names it kept. Adding the same folder again brings its favorites and names back too.

@@ -1,62 +1,39 @@
 ---
-title: Setting up and rescanning
-description: Understand what a scan does, how a rescan treats files that are gone, and know what to back up.
+title: Setting up and refreshing
+description: Understand where Observatory gets its files, how to bring it up to date, and know what to back up.
 ---
 
-Observatory reads the folders you add as libraries. For each one it keeps its own list of what is inside, built by its own scan. A library is separate from your Parallax libraries, so you can point it at the whole collection, a single drive, or a folder that is not a Parallax library at all.
+Observatory shows the folders you added as libraries in **Settings → Libraries**, using the same list of files as the rest of Parallax. It does not scan anything of its own. A folder is scanned once, and both Parallax and Observatory read the result.
 
-**Observatory only reads.** Scanning, opening, starring and renaming never change, move or delete a file.
+**Observatory only reads.** Opening, starring and renaming never change, move or delete a file.
 
 <Shot id="observatory/library/folders" />
 
-## Choosing a folder
+## Setting up
 
-The first time you open Library, Folders or Audio, the page asks you to **Choose your media folder**. Click **Choose folder**, browse the folders on the machine running Parallax, pick one and confirm. The picker says it plainly: Observatory only reads this folder and never changes your files.
+Add a folder in **Settings → Libraries**, as described in [Libraries](/docs/general-concepts/libraries), and tick the types it holds. Photos and videos show on Library and Folders, and recordings on Audio. To add more folders, switch between them or remove one, see [Libraries and settings](/docs/observatory/libraries).
 
-Once a folder is chosen, the scan starts by itself. To add more folders, switch between them or remove one, see [Libraries and settings](/docs/observatory/libraries).
+The scan lists each photo, video and recording with its name and place, size, dates, width and height, length and the date stored inside the file when it has one. It skips hidden folders and files, and links to other places. A Live Photo's clip is kept with its picture rather than listed on its own. Thumbnails and waveforms are made as you browse and play, so a large folder is usable before all of that has finished.
 
-## What a scan does
+## Refreshing
 
-A scan walks the chosen folder and everything under it. For each photo, video and recording it notes:
+**Refresh** is in the top bar on every Observatory page. It runs the same quick scan as **Refresh** on the folder's card in **Settings → Libraries**: it finds new, changed and removed files and skips ones that have not changed, so it is fast. While it runs, the icon turns, and the pages update when it ends.
 
-- the name and where it sits,
-- the size and the file's own date on disk,
-- the width and height of a picture or video,
-- how long a video or recording is,
-- the date stored inside the file, such as when a photo was taken or a video was uploaded, when the file carries one,
-- when Observatory first saw the file.
+You rarely need it. Parallax watches your folders and notices changes within seconds, and checks every folder against the disk on a schedule (**Settings → Libraries → Library check**, every hour by default). See [Scanning and the folder watcher](/docs/advanced/scanning-and-watcher).
 
-It skips hidden files and links to other places. It also ignores Live Photo clips as separate files, because they belong to their picture.
+To read every file again, even ones that have not changed, use **Rescan** on the folder's card in **Settings → Libraries**. Use it after an update that learns to read something new from your files, such as the date a video was uploaded.
 
-Scanning does not open every picture at full size or play every recording. Thumbnails and waveforms are made as you browse and play, so a large folder is usable before all of that has finished.
+## Files that are gone
 
-## Rescanning
+A file that is no longer in the folder disappears from Observatory at the next check, and a folder disappears when nothing is left in it. This also covers a folder you renamed: the new name appears and the old one goes away.
 
-**Rescan** is in the top bar on every Observatory page. While a scan runs its icon turns and, once a percentage is available, it shows how far along it is. Each library has its own scan. The settings page says when each library was last scanned, and you can also start a scan from a library's row there.
+What you set on something goes when the thing is gone, except for favorites, which Observatory keeps and shows as a dimmed entry until the file comes back. The name and cover you gave a folder are removed with the folder. The one way to keep favorites and folder names for a whole folder you are taking out is to remove it with **Remove, keep favorites and names**.
 
-**Rescan** reads the folder again from top to bottom. It looks at every file's size and date, so it picks up new files and changes, and it only reads the details of files that are new or different.
+A check will not remove anything when it cannot be sure. If a library's top folder cannot be found, for example because a drive is unplugged, everything stays as it was until the drive is back. A folder that is missing from the inside of a library is different: its files are removed.
 
-A rescan also fills in **Added to library** for any file that does not have one yet, such as files scanned before that date existed. They all get the time of that scan, so they sort together, and only files you add from then on come before them.
+## Checking which pictures are analysed
 
-**A rescan removes what is gone.** A file that is no longer in the folder disappears from Observatory, and a folder disappears when nothing is left in it. This also covers a folder you renamed: the new name appears and the old one goes away.
-
-What you set on something goes when the thing is gone. The favorite of a file that is gone is removed with it, and the name and cover you gave a folder are removed with the folder, so a renamed folder leaves nothing behind in Favorites or under its old name.
-
-A rescan will not do this when it cannot be sure. A folder it cannot read, for example because of its permissions, is left alone, and so is a library whose top folder lists nothing at all while Observatory still has files for it. Nothing else is kept: a folder you emptied or deleted, however many levels deep, is cleared by the next rescan. The one way to keep favorites and folder names after the files are gone is to remove the whole library and choose to keep them.
-
-## Refreshing data
-
-A rescan only reads files that are new or different, so it will not notice that Observatory has learned to read something new from the files it already knows. **Refresh data** reads every file again, whether or not it changed, and updates what is stored about it. Find it next to **Rescan** on the settings page, one per library. It asks you to confirm first, and then runs as a job you can watch on the Jobs page, where it is called **Observatory refresh**.
-
-It never removes anything. Your favorites, folder names and covers stay exactly as they are, and a file Observatory cannot read this time keeps what it knew before. On a big library it takes about as long as the first scan, and you can keep browsing while it runs. If a scan of that library is already running, you are told so and nothing starts.
-
-Use it after an update that adds new kinds of dates to read, such as the date a video was uploaded. After it finishes, **Content date** is filled in for those files.
-
-## When the folder is unavailable or has moved
-
-If the folder cannot be reached, for example because a drive is unplugged, Observatory keeps showing everything it knew from the last scan. A message says it cannot reach the folder right now and when it last updated. Plug the drive back in, or fix the path, then press **Rescan**.
-
-If the folder itself was moved or replaced, the scan stops and a message says **The folder changed. Remove this library and add the folder again to rescan.** A **Manage libraries** button opens the settings page. Removing a library and keeping its favorites and names, then adding the new folder, brings them back.
+The **Photos** view in Observatory has the same detection filters as **Images** in Parallax. Pictures that have not been checked yet do not match a detection filter, so Observatory offers to check the ones in the folder you are looking at and asks you to confirm first. See [Finding pictures by what is in them](/docs/features/content-review).
 
 ## What is stored and what to back up
 
@@ -66,14 +43,13 @@ Back up `observatory.db` if you want to keep:
 
 - your favorites,
 - the display names you gave folders,
-- the covers you chose and the colours taken from them,
-- which libraries you added, and the list from the last scan.
+- the covers you chose and the colours taken from them.
 
-The rest can be rebuilt. Thumbnails and waveforms are made again as you browse and play, and a rescan rebuilds the file list. None of this is written into your media files.
+The folders themselves and their file lists live in Parallax's own database, so back that up too. The rest can be rebuilt. Thumbnails and waveforms are made again as you browse and play. None of this is written into your media files.
 
 ## Advanced
 
-- The database is `data/observatory.db` (`/app/data/observatory.db` in the container) and is separate from Parallax's `transcoder.db`. It uses the same SQLite setup, with its own schema version.
-- Favorites, folder names and covers are keyed by the path relative to the library, with no foreign key to the scanned list, so deleting a file's row never cascades into them. A rescan deletes them itself, and only for files and folders it is sure are gone.
-- The thumbnail cache (`data/observatory-thumbnails/<library number>/`) is derived data: it is safe to delete, and thumbnails are made again as you browse. **Clear cached previews and converted audio** on the settings page does it for you. The scanned list and the waveform peaks are tables inside `observatory.db`, next to your favorites, names and covers, so do not delete that file. A rescan and playing a recording rebuild the list and the peaks.
-- Scans run as jobs. They appear on the [Jobs page](/docs/general-concepts/jobs) as **Observatory scan**, and a second scan of the same library is refused while one is running, though two different libraries can scan together. Waveform work appears as **Observatory waveforms**.
+- The database is `data/observatory.db` (`/app/data/observatory.db` in the container) and is separate from Parallax's `transcoder.db`. It uses the same SQLite setup, with its own schema version. If an older Observatory left its own tables in that file they stay there untouched, and nothing reads them.
+- Favorites, folder names and covers are keyed by the library folder and the path inside it, with no foreign key to anything, so changing where a library starts never orphans them. Only removing a folder without keeping them, or **Delete for good**, deletes them.
+- The thumbnails (`data/thumbs/`, shared with the Files pages) are derived data: they are safe to delete, and they are made again as you browse. **Settings → Libraries → Clear cache** does it for you. The waveforms are tables inside `observatory.db`, next to your favorites, names and covers, so do not delete that file. Playing a recording rebuilds them.
+- Scans appear on the [Jobs page](/docs/general-concepts/jobs) as scans of the library. Waveform work appears as **Observatory waveforms**.

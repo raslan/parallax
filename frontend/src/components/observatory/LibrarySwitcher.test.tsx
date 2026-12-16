@@ -12,20 +12,16 @@ const root = (id: number, name: string, path: string): ObsRoot => ({
   id,
   path,
   name,
-  position: id - 1,
-  lastScanAt: null,
-  lastScanStatus: null,
-  scanActive: false,
+  mediaStart: null,
   audioStart: null,
-  fileCount: 0,
-  favorites: 0,
-  names: 0,
+  libraries: [],
+  scanActive: false,
 });
 const FAMILY = root(1, "Family photos", "/media/family");
 const PODCASTS = root(2, "Podcasts", "/media/podcasts");
 
 function props(roots: ObsRoot[], currentId: number | null = 1) {
-  return { roots, currentId, onSelect: vi.fn(), manageHref: "/observatory/settings" };
+  return { roots, currentId, onSelect: vi.fn(), manageHref: "/settings?tab=libraries" };
 }
 
 const open = (name = "Switch library") =>
@@ -83,7 +79,7 @@ describe("LibrarySwitcher", () => {
     );
     open();
     const link = await screen.findByRole("menuitem", { name: "Manage libraries…" });
-    expect(link.getAttribute("href")).toBe("/observatory/settings");
+    expect(link.getAttribute("href")).toBe("/settings?tab=libraries");
   });
 });
 
@@ -111,7 +107,7 @@ describe("LibrarySheet", () => {
     expect(within(sheet).getByText("/media/podcasts")).toBeTruthy();
     expect(
       within(sheet).getByRole("link", { name: "Manage libraries…" }).getAttribute("href"),
-    ).toBe("/observatory/settings");
+    ).toBe("/settings?tab=libraries");
     fireEvent.click(within(sheet).getByRole("button", { name: /Podcasts/ }));
     expect(p.onSelect).toHaveBeenCalledWith(2);
     expect(screen.queryByRole("dialog")).toBeNull();

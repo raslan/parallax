@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
-import { Palette, KeyRound, Cpu, Clapperboard, Download, Heart, Captions, Zap } from "lucide-react";
+import {
+  Palette,
+  KeyRound,
+  Cpu,
+  Clapperboard,
+  Download,
+  FolderTree,
+  Heart,
+  Captions,
+  Zap,
+  Wrench,
+} from "lucide-react";
 import { GeneralTab } from "@/components/settings/GeneralTab";
+import { LibrariesTab } from "@/components/settings/LibrariesTab";
 import { TranscodingTab } from "@/components/settings/TranscodingTab";
 import { SubtitlesTab } from "@/components/settings/SubtitlesTab";
 import { CredentialsTab } from "@/components/settings/CredentialsTab";
@@ -9,6 +21,7 @@ import { HardwareTab } from "@/components/settings/HardwareTab";
 import { ModelsTab } from "@/components/settings/ModelsTab";
 import { DownloadsTab } from "@/components/settings/DownloadsTab";
 import { CreditsTab } from "@/components/settings/CreditsTab";
+import { MaintenanceTab } from "@/components/settings/MaintenanceTab";
 import { PageTitle } from "@/components/PageTitle";
 import {
   Select,
@@ -21,12 +34,14 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 
 const TABS = [
   { id: "general", label: "General", icon: Palette },
+  { id: "libraries", label: "Libraries", icon: FolderTree },
   { id: "transcoder", label: "Transcoder", icon: Clapperboard },
   { id: "subtitles", label: "Subtitles", icon: Captions },
   { id: "credentials", label: "Keys & Accounts", icon: KeyRound },
   { id: "ai", label: "AI Models", icon: Cpu },
   { id: "hardware", label: "Hardware", icon: Zap },
   { id: "downloads", label: "Downloads", icon: Download },
+  { id: "maintenance", label: "Maintenance", icon: Wrench },
   { id: "credits", label: "Credits", icon: Heart },
 ] as const;
 
@@ -131,12 +146,14 @@ export function Settings() {
       )}
 
       {activeTab === "general" && <GeneralTab />}
+      {activeTab === "libraries" && <LibrariesTab />}
       {activeTab === "transcoder" && <TranscodingTab />}
       {activeTab === "subtitles" && <SubtitlesTab />}
       {activeTab === "credentials" && <CredentialsTab />}
       {activeTab === "ai" && <ModelsTab />}
       {activeTab === "hardware" && <HardwareTab />}
       {activeTab === "downloads" && <DownloadsTab />}
+      {activeTab === "maintenance" && <MaintenanceTab />}
       {activeTab === "credits" && <CreditsTab />}
     </div>
   );

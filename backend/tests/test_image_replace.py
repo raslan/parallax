@@ -1,12 +1,14 @@
+import hashlib
 import os
 import shutil
 import types
 
 import pytest
 
-from app.models.image import ImageFile, ImageStatus
+from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
-from app.services import common, image_replace
+from app.models.original import Backup
+from app.services import common, image_replace, originals
 from app.services.image_replace import replace_original
 from app.services.live_photo import ClipInfo
 
@@ -43,9 +45,16 @@ def env(fs_db, tmp_path, monkeypatch):
     def row(image_id: int):
         with fs_db() as db:
             r = db.get(ImageFile, image_id)
-            return None if r is None else (r.path, r.status)
+            return None if r is None else r.path
 
-    return types.SimpleNamespace(dir=tmp_path, add=add, tmp_file=tmp_file, row=row)
+    def records() -> list[Backup]:
+        with fs_db() as db:
+            return db.query(Backup).order_by(Backup.id).all()
+
+    backups = tmp_path / "_originals" / "image"
+    return types.SimpleNamespace(
+        dir=tmp_path, backups=backups, add=add, tmp_file=tmp_file, row=row, records=records
+    )
 
 
 def same(p):
@@ -63,50 +72,64 @@ def _fail_the_swap(monkeypatch, tmp: str) -> None:
     monkeypatch.setattr(image_replace.os, "replace", failing)
 
 
-def test_same_path_with_keep_originals_quarantines_the_original(env):
+def _fail_move(monkeypatch, source: str) -> None:
+    real_move = shutil.move
+
+    def failing(a, b, *args, **kw):
+        if str(a) == source:
+            raise OSError("cannot move")
+        return real_move(a, b, *args, **kw)
+
+    monkeypatch.setattr(originals.shutil, "move", failing)
+
+
+def test_same_path_keeping_the_original_backs_it_up_and_forgets_the_row(env):
     fid, path = env.add("a.jpg")
-    final = replace_original(fid, path, env.tmp_file(), same, True)
-    assert final == path
+    assert replace_original(fid, path, env.tmp_file(), same, True) == path
     assert open(path, "rb").read() == b"new"
-    assert (env.dir / "_quarantine" / "a.jpg").read_bytes() == b"original"
-    assert env.row(fid) == (str(env.dir / "_quarantine" / "a.jpg"), ImageStatus.QUARANTINED)
+    assert (env.backups / "a.jpg").read_bytes() == b"original"
+    assert env.row(fid) is None
     assert not common.apply_lock.locked()
 
 
-def test_same_path_without_keep_originals_overwrites_and_forgets_the_row(env):
+def test_the_backup_records_the_exact_result(env):
+    fid, path = env.add("a.jpg")
+    replace_original(fid, path, env.tmp_file(b"result-bytes"), same, True)
+    [record] = env.records()
+    assert (record.kind, record.original_path, record.result_path) == ("image", path, path)
+    assert record.result_size == 12
+    assert record.result_hash == hashlib.sha256(b"result-bytes").hexdigest()
+
+
+def test_without_keeping_originals_nothing_is_backed_up(env):
     fid, path = env.add("a.jpg")
     assert replace_original(fid, path, env.tmp_file(), same, False) == path
     assert open(path, "rb").read() == b"new"
-    assert not (env.dir / "_quarantine").exists()
+    assert not env.backups.exists() and env.records() == []
     assert env.row(fid) is None
 
 
-def test_same_path_swap_failure_restores_the_original_and_commits_nothing(env, monkeypatch):
-    fid, path = env.add("a.jpg")
+@pytest.mark.parametrize("name,dest_name", [("a.jpg", "a.jpg"), ("IMG_1.HEIC", "IMG_1.jpg")])
+def test_a_failed_swap_leaves_the_original_and_no_record(env, monkeypatch, name, dest_name):
+    fid, path = env.add(name)
     tmp = env.tmp_file()
     _fail_the_swap(monkeypatch, tmp)
     with pytest.raises(OSError):
-        replace_original(fid, path, tmp, same, True)
+        replace_original(fid, path, tmp, lambda p: str(env.dir / dest_name), True)
     assert open(path, "rb").read() == b"original"
-    assert env.row(fid)[0] == path and env.row(fid)[1] != ImageStatus.QUARANTINED
+    assert env.row(fid) == path and env.records() == []
     assert not common.apply_lock.locked()
 
 
-def test_different_name_swap_failure_takes_the_new_file_back_out(env, monkeypatch):
+def test_a_back_up_that_fails_after_the_renamed_result_landed_takes_it_out(env, monkeypatch):
     fid, path = env.add("IMG_1.HEIC")
-    tmp = env.tmp_file()
-
-    def failing(row, clip=None):
-        raise OSError("quarantine disk full")
-
-    monkeypatch.setattr(image_replace, "move_to_quarantine", failing)
+    _fail_move(monkeypatch, path)
     dest = str(env.dir / "IMG_1.jpg")
     with pytest.raises(OSError):
-        replace_original(fid, path, tmp, lambda p: dest, True)
+        replace_original(fid, path, env.tmp_file(), lambda p: dest, True)
     assert open(path, "rb").read() == b"original"
     assert not os.path.exists(dest)
-    assert env.row(fid)[0] == path
-    assert not common.apply_lock.locked()
+    assert env.row(fid) == path and env.records() == []
 
 
 def test_a_free_name_leaves_the_neighbour_byte_identical(env):
@@ -116,60 +139,17 @@ def test_a_free_name_leaves_the_neighbour_byte_identical(env):
     assert replace_original(fid, path, env.tmp_file(), lambda p: dest, True) == dest
     assert open(neighbour, "rb").read() == b"neighbour"
     assert open(dest, "rb").read() == b"new"
-    assert (env.dir / "_quarantine" / "IMG_1.HEIC").read_bytes() == b"original"
+    assert (env.backups / "IMG_1.HEIC").read_bytes() == b"original"
+    assert env.records()[0].result_path == dest
 
 
-def _link(fs_db, fid):
-    with fs_db() as db:
-        r = db.get(ImageFile, fid)
-        return (
-            None
-            if r is None
-            else (r.restore_result_path, r.restore_result_size, r.restore_result_hash)
-        )
-
-
-def test_keep_originals_records_the_exact_result(env, fs_db):
-    import hashlib
-
-    fid, path = env.add("a.jpg")
-    replace_original(fid, path, env.tmp_file(b"result-bytes"), same, True)
-    assert _link(fs_db, fid) == (path, 12, hashlib.sha256(b"result-bytes").hexdigest())
-
-
-def test_a_renamed_result_is_recorded_under_its_own_path(env, fs_db):
-    fid, path = env.add("IMG_1.HEIC")
-    dest = str(env.dir / "IMG_1.jpg")
-    replace_original(fid, path, env.tmp_file(), lambda p: dest, True)
-    assert _link(fs_db, fid)[0] == dest
-
-
-def test_a_second_swap_overwrites_the_link(env, fs_db):
+def test_a_second_swap_keeps_both_originals(env):
     fid, path = env.add("a.jpg")
     replace_original(fid, path, env.tmp_file(b"one"), same, True)
-    first = _link(fs_db, fid)
-    with fs_db() as db:
-        r = db.get(ImageFile, fid)
-        r.path, r.status = path, ImageStatus.SCANNED
-        db.commit()
-    shutil.rmtree(env.dir / "_quarantine")
-    replace_original(fid, path, env.tmp_file(b"second"), same, True)
-    assert _link(fs_db, fid) != first and _link(fs_db, fid)[1] == 6
-
-
-def test_without_keep_originals_nothing_is_recorded(env, fs_db):
-    fid, path = env.add("a.jpg")
-    replace_original(fid, path, env.tmp_file(), same, False)
-    assert _link(fs_db, fid) is None
-
-
-def test_a_failed_swap_records_nothing(env, fs_db, monkeypatch):
-    fid, path = env.add("a.jpg")
-    tmp = env.tmp_file()
-    _fail_the_swap(monkeypatch, tmp)
-    with pytest.raises(OSError):
-        replace_original(fid, path, tmp, same, True)
-    assert _link(fs_db, fid) == (None, None, None)
+    fid, path = env.add("a.jpg", b"one")
+    replace_original(fid, path, env.tmp_file(b"two"), same, True)
+    assert (env.backups / "a.jpg").read_bytes() == b"original"
+    assert (env.backups / "a_1.jpg").read_bytes() == b"one"
 
 
 def test_the_name_is_chosen_under_the_apply_lock(env):
@@ -190,23 +170,21 @@ def _clip(env, name="a.mov", shared=False):
     return ClipInfo(path=str(p), size=4, shared=shared)
 
 
-def test_clip_is_quarantined_under_the_photos_stem(env):
+def test_a_clip_is_backed_up_under_the_photos_name(env):
     fid, path = env.add("a.jpg")
     clip = _clip(env)
     replace_original(fid, path, env.tmp_file(), same, True, clip)
-    assert (env.dir / "_quarantine" / "a.mov").read_bytes() == b"clip"
-    assert (env.dir / "_quarantine" / "a.jpg").read_bytes() == b"original"
+    assert (env.backups / "a.mov").read_bytes() == b"clip"
     assert not os.path.exists(clip.path)
-    assert open(path, "rb").read() == b"new"
+    assert env.records()[0].clip_size == 4
 
 
-def test_clip_is_deleted_when_originals_are_not_kept(env):
+def test_a_clip_is_deleted_when_originals_are_not_kept(env):
     fid, path = env.add("a.jpg")
     clip = _clip(env)
     replace_original(fid, path, env.tmp_file(), same, False, clip)
     assert not os.path.exists(clip.path)
-    assert not (env.dir / "_quarantine").exists()
-    assert env.row(fid) is None
+    assert not env.backups.exists()
 
 
 def test_a_failed_clip_delete_is_logged_not_raised(env, monkeypatch, caplog):
@@ -223,21 +201,17 @@ def test_a_failed_clip_delete_is_logged_not_raised(env, monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         assert replace_original(fid, path, env.tmp_file(), same, False, clip) == path
     assert "Could not delete the clip" in caplog.text
-    assert open(path, "rb").read() == b"new"
     assert env.row(fid) is None
 
 
-def test_clip_is_deleted_when_the_row_is_gone_and_originals_are_not_kept(env):
+def test_a_clip_is_deleted_when_the_row_is_gone_and_originals_are_not_kept(env):
     fid, path = env.add("a.jpg")
     clip = _clip(env)
     with image_replace.SessionLocal() as db:
         db.delete(db.get(ImageFile, fid))
         db.commit()
-    assert env.row(fid) is None
     assert replace_original(fid, path, env.tmp_file(), same, False, clip) == path
-    assert open(path, "rb").read() == b"new"
     assert not os.path.exists(clip.path)
-    assert not (env.dir / "_quarantine").exists()
 
 
 @pytest.mark.parametrize("keep", [True, False])
@@ -246,7 +220,7 @@ def test_a_shared_clip_is_never_moved_or_deleted(env, keep):
     clip = _clip(env, shared=True)
     replace_original(fid, path, env.tmp_file(), same, keep, clip)
     assert open(clip.path, "rb").read() == b"clip"
-    assert not (env.dir / "_quarantine" / "a.mov").exists()
+    assert not (env.backups / "a.mov").exists()
 
 
 def test_a_swap_failure_puts_photo_and_clip_back(env, monkeypatch):
@@ -258,45 +232,17 @@ def test_a_swap_failure_puts_photo_and_clip_back(env, monkeypatch):
         replace_original(fid, path, tmp, same, True, clip)
     assert open(path, "rb").read() == b"original"
     assert open(clip.path, "rb").read() == b"clip"
-    assert env.row(fid)[0] == path
-    assert not common.apply_lock.locked()
+    assert env.row(fid) == path and env.records() == []
 
 
-def test_a_failed_clip_move_back_does_not_hide_the_swap_error(env, monkeypatch, caplog):
-    fid, path = env.add("a.jpg")
-    clip = _clip(env)
-    tmp = env.tmp_file()
-    q_clip = str(env.dir / "_quarantine" / "a.mov")
-    real_move = shutil.move
-
-    def failing(a, b, *args, **kw):
-        if str(a) == q_clip:
-            raise OSError("clip stuck")
-        return real_move(a, b, *args, **kw)
-
-    _fail_the_swap(monkeypatch, tmp)
-    monkeypatch.setattr(image_replace.shutil, "move", failing)
-    with caplog.at_level("WARNING"), pytest.raises(OSError, match="disk full"):
-        replace_original(fid, path, tmp, same, True, clip)
-    assert "Could not put the clip" in caplog.text
-    assert open(path, "rb").read() == b"original"
-
-
-def test_a_clip_that_cannot_be_quarantined_leaves_everything_in_place(env, monkeypatch):
+def test_a_clip_that_cannot_be_backed_up_leaves_everything_in_place(env, monkeypatch):
     fid, path = env.add("IMG_1.HEIC")
     clip = _clip(env, "IMG_1.MOV")
+    _fail_move(monkeypatch, clip.path)
     dest = str(env.dir / "IMG_1.jpg")
-    real_move = shutil.move
-
-    def failing(a, b, *args, **kw):
-        if str(a) == clip.path:
-            raise OSError("quarantine disk full")
-        return real_move(a, b, *args, **kw)
-
-    monkeypatch.setattr("app.services.image_quarantine.shutil.move", failing)
     with pytest.raises(OSError):
         replace_original(fid, path, env.tmp_file(), lambda p: dest, True, clip)
     assert open(path, "rb").read() == b"original"
     assert open(clip.path, "rb").read() == b"clip"
     assert not os.path.exists(dest)
-    assert env.row(fid)[0] == path
+    assert env.row(fid) == path and env.records() == []

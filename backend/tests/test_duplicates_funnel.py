@@ -1,4 +1,6 @@
-from app.services.duplicates import scope_extraction_candidates
+import pytest
+
+from app.services.duplicates import _name_similarity, scope_extraction_candidates
 
 BASE_CRITERIA = {
     "use_size": False,
@@ -121,6 +123,22 @@ def test_filename_similarity():
     criteria = {**BASE_CRITERIA, "use_filename": True, "filename_threshold": 0.5}
     result = scope_extraction_candidates(files, criteria)
     assert result == {1, 2}
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "score"),
+    [
+        ("Beach Day.mp4", "beach_day.mkv", 1),
+        ("birthday-party.jpg", "Party.Birthday.jpg", 1),
+        ("holiday.jpg", "holiday_2.jpg", 2 / 3),
+        ("IMG_1234.jpg", "IMG_1235.jpg", 0.5),
+        ("garden.jpg", "harbor.jpg", 0),
+        ("a a b.txt", "a b b.txt", 2 / 3),
+        ("___.jpg", "---.jpg", 0),
+    ],
+)
+def test_name_similarity_compares_words(a, b, score):
+    assert _name_similarity(a, b) == pytest.approx(score)
 
 
 def test_files_missing_required_field_are_excluded_from_that_stage():

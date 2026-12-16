@@ -1,6 +1,9 @@
 import concurrent.futures as _cf
 import json
 import logging
+import os
+import re
+from collections import Counter
 
 from app.database import SessionLocal
 from app.models.file import File, FileStatus
@@ -9,6 +12,7 @@ from app.models.settings import get_setting
 from app.services.byte_hash import compute_byte_hash
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
 from app.services.phash_scanner import _Cancelled, _extract_phash_frames
+from app.services.scope import Scope, in_scope
 from app.services.shared_audio import (
     compute_shared_audio,
     describe_plan,
@@ -34,26 +38,19 @@ def _frames_distance(frames_a: list[int], frames_b: list[int]) -> float:
     return total / (len(frames_a) + len(frames_b))
 
 
-def _bigram_similarity(a: str, b: str) -> float:
-    """Python port of frontend/src/lib/cleanupFields.ts's bigramSimilarity —
-    kept in lockstep so server-side funnel scoping and client-side
-    comparison agree on what "similar filename" means."""
-    s, t = a.lower(), b.lower()
-    if len(t) == 0:
-        return 1.0
-    if len(s) < 2 or len(t) < 2:
-        return 1.0 if t in s else 0.0
+def _name_words(filename: str) -> list[str]:
+    stem = os.path.splitext(filename)[0]
+    return [w for w in re.split(r"[ ._-]+", stem.lower()) if w]
 
-    def bigrams(text: str) -> dict[str, int]:
-        counts: dict[str, int] = {}
-        for i in range(len(text) - 1):
-            bg = text[i : i + 2]
-            counts[bg] = counts.get(bg, 0) + 1
-        return counts
 
-    sa, tb = bigrams(s), bigrams(t)
-    intersection = sum(min(cnt, sa.get(bg, 0)) for bg, cnt in tb.items())
-    return (2 * intersection) / (len(s) - 1 + len(t) - 1)
+def _name_similarity(a: str, b: str) -> float:
+    """Share of words two filenames have in common (Dice). Kept in step with the pages'
+    `nameSimilarity`, so scoping and the shown groups agree on "similar filename"."""
+    wa, wb = _name_words(a), _name_words(b)
+    if not wa or not wb:
+        return 0.0
+    shared = sum((Counter(wa) & Counter(wb)).values())
+    return (2 * shared) / (len(wa) + len(wb))
 
 
 def _orientation(width: int | None, height: int | None) -> str | None:
@@ -178,7 +175,7 @@ def scope_extraction_groups(files: list[dict], criteria: dict) -> list[list[dict
                 for j in range(i + 1, len(group)):
                     if j in used:
                         continue
-                    if _bigram_similarity(fi["filename"], group[j]["filename"]) >= threshold:
+                    if _name_similarity(fi["filename"], group[j]["filename"]) >= threshold:
                         cluster.append(group[j])
                         used.add(j)
                 if len(cluster) > 1:
@@ -188,7 +185,9 @@ def scope_extraction_groups(files: list[dict], criteria: dict) -> list[list[dict
     return groups
 
 
-def find_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
+def find_duplicates(
+    library_id: int, job_id: int, criteria: dict, scope: Scope | None = None
+) -> None:
     """Extraction-only: no comparison, no cached result. Scopes ffmpeg work
     to files that survive the free-tier funnel first (Task 4), then
     extracts whichever of byte-hash / pHash are enabled and not already
@@ -211,14 +210,16 @@ def find_duplicates(library_id: int, job_id: int, criteria: dict) -> None:
             db.commit()
             arm_cancel(job_id)
 
-        all_files = (
-            db.query(File)
+        all_files = [
+            f
+            for f in db.query(File)
             .filter(
                 File.library_id == library_id,
                 File.status.in_([FileStatus.DONE, FileStatus.UNKNOWN]),
             )
             .all()
-        )
+            if in_scope(f.path, scope)
+        ]
         by_id = {f.id: f for f in all_files}
 
         plain = [

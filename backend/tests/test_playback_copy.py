@@ -5,18 +5,14 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from sqlalchemy import insert
 from sqlalchemy.orm import sessionmaker
 
-from app.main import app
 from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
 from app.models.download import Download
-from app.models.observatory import ObsEntry
 from app.models.settings import Setting, set_setting
-from app.observatory_db import get_obs_db
-from app.services import media_serve_common, observatory_roots, playback_copy
-from app.services.observatory_keys import name_key
+from app.services import media_serve_common, playback_copy
+from app.services.library_folders import attach_folder
 from tests.audio_samples import (
     HEADERLESS_S,
     ffmpeg,
@@ -26,6 +22,7 @@ from tests.audio_samples import (
     stated_length,
     tone,
 )
+from tests.obs_helpers import add_files, add_folder
 
 pytestmark = needs_ffmpeg
 
@@ -276,14 +273,15 @@ def test_the_audio_library_stream_sends_m4a(lib_env, library):
     with lib_env.Session() as db:
         lib = AudioLibrary(name="L", path=str(library))
         db.add(lib)
+        attach_folder(db, lib)
         db.flush()
         row = AudioFile(library_id=lib.id, path=src, filename="a.opus")
         db.add(row)
         db.commit()
-        file_id, library_id = row.id, lib.id
+        file_id, folder_id = row.id, lib.folder_id
     _check_served(lib_env.client, f"/api/audio-files/{file_id}/stream", src)
 
-    assert lib_env.client.delete(f"/api/audio-libraries/{library_id}").status_code == 204
+    assert lib_env.client.delete(f"/api/library-folders/{folder_id}").status_code == 204
     assert not os.path.exists(playback_copy.PLAY_DIR)
 
 
@@ -315,37 +313,14 @@ def test_the_download_stream_sends_m4a(client, engine, library):
             db.commit()
 
 
-def test_the_observatory_file_route_sends_m4a_and_removal_leaves_nothing(client, obs_db, library):
+def test_the_observatory_file_route_sends_m4a_and_removal_leaves_nothing(lib_env, library):
     _opus(library / "a.opus")
-    sessions = sessionmaker(bind=obs_db.get_bind())
+    folder = add_folder(lib_env.Session, os.path.realpath(library))
+    add_files(lib_env.Session, folder, [("a.opus", "audio")])
+    url = f"/api/observatory/file?path=a.opus&library={folder}"
+    _check_served(lib_env.client, url, str(library / "a.opus"))
 
-    def override():
-        with sessions() as session:
-            yield session
-
-    app.dependency_overrides[get_obs_db] = override
-    root = observatory_roots.add_root(obs_db, os.path.realpath(library))
-    obs_db.execute(
-        insert(ObsEntry),
-        [
-            dict(
-                root_id=root.id,
-                rel_path="a.opus",
-                folder="",
-                name="a.opus",
-                name_key=name_key("a.opus"),
-                kind="audio",
-                size=1,
-                mtime=1.0,
-                missing=False,
-            )
-        ],
-    )
-    obs_db.commit()
-    url = f"/api/observatory/file?path=a.opus&root={root.id}"
-    _check_served(client, url, str(library / "a.opus"))
-
-    assert client.delete(f"/api/observatory/roots/{root.id}?keep=false").status_code == 204
+    assert lib_env.client.delete(f"/api/library-folders/{folder}").status_code == 204
     assert not os.path.exists(playback_copy.PLAY_DIR)
 
 

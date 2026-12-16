@@ -1,13 +1,15 @@
 import json
 import os
+import threading
 import types
 
 import pytest
 from PIL import Image
 
-from app.models.image import ImageFile, ImageStatus
+from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
-from app.models.job import Job, JobStatus, JobType
+from app.models.job import Job, JobLog, JobStatus, JobType
+from app.models.settings import set_setting
 from app.services import common, image_compress_io, image_compressor, image_replace, stats
 from app.services.live_photo import ClipInfo
 
@@ -96,15 +98,15 @@ def _no_temp(d):
     assert not [f for f in os.listdir(d) if "compressing" in f]
 
 
-def test_jpeg_compressed_in_place_keeps_original_in_quarantine(env):
+def test_jpeg_compressed_in_place_backs_up_the_original(env):
     fid, p = env.add("a.jpg")
     before = p.stat().st_size
     job = env.run([fid], keep=True)
     assert job.status == JobStatus.COMPLETED and job.progress == 100.0
     assert job.processed_files == 1 and job.total_files == 1
-    assert (env.dir / "_quarantine" / "a.jpg").stat().st_size == before
+    assert (env.dir / "_originals/image/a.jpg").stat().st_size == before
     assert Image.open(p).format == "JPEG"
-    assert env.row(fid)[1] == ImageStatus.QUARANTINED
+    assert env.row(fid) is None
     _no_temp(env.dir)
     res = _results(job)[0]
     assert res["id"] == fid and res["output"] == str(p)
@@ -116,7 +118,7 @@ def test_png_to_png_without_keep_forgets_the_row(env):
     fid, p = env.add("a.png", fmt="PNG")
     job = env.run([fid], fmt="same", keep=False)
     assert job.status == JobStatus.COMPLETED
-    assert p.exists() and not (env.dir / "_quarantine").exists()
+    assert p.exists() and not (env.dir / "_originals").exists()
     assert env.row(fid) is None
     _no_temp(env.dir)
 
@@ -153,7 +155,7 @@ def test_one_bad_file_does_not_stop_the_rest_and_some_failing_completes(env):
     res = _results(job)
     assert res[0]["skipped"] == "could not read image" and res[0]["error"] is None
     assert res[1]["output"] == str(gp)
-    assert "not compressed" in (job.error or "")
+    assert job.error is None
     _no_temp(env.dir)
     assert (env.dir / "bad.jpg").read_bytes() == b"not an image"
 
@@ -169,6 +171,7 @@ def test_all_failing_is_failed_but_skips_alone_are_not(env, monkeypatch):
     job = env.run([a, b])
     assert job.status == JobStatus.FAILED
     assert all(r["error"] for r in _results(job))
+    assert "2 file(s) failed: a.jpg: " in job.error and "disk exploded" in job.error
     _no_temp(env.dir)
 
     gone, gp = env.add("gone.jpg")
@@ -196,27 +199,8 @@ def test_cancel_mid_job_leaves_the_rest_untouched(env, monkeypatch):
     job = env.run([a, b])
     assert job.status == JobStatus.CANCELLED
     assert len(calls) == 1 and bp.read_bytes() == b_before
-    assert env.row(b)[1] != ImageStatus.QUARANTINED
+    assert env.row(b) is not None
     assert not common.should_cancel(job.id)
-
-
-def test_quarantined_and_missing_rows_are_skipped_with_a_reason(env, fs_db):
-    q, qp = env.add("q.jpg")
-    with fs_db() as db:
-        db.get(ImageFile, q).status = ImageStatus.QUARANTINED
-        db.commit()
-    job = env.run([9999, q])
-    res = _results(job)
-    assert res[0] == {
-        "id": 9999,
-        "output": None,
-        "skipped": "image no longer in the library",
-        "error": None,
-        "clip": None,
-    }
-    assert res[1]["id"] == q and res[1]["skipped"] and not res[1]["output"]
-    assert job.status == JobStatus.COMPLETED
-    assert job.total_files == 2 and job.processed_files == 2 and job.progress == 100.0
 
 
 def test_a_missing_row_between_good_files_keeps_progress_consistent(env):
@@ -227,7 +211,7 @@ def test_a_missing_row_between_good_files_keeps_progress_consistent(env):
     assert [r["id"] for r in res] == [a, 9999, b]
     assert res[0]["output"] and res[1]["skipped"] and res[2]["output"]
     assert job.total_files == 3 and job.processed_files == 3
-    assert "1 file(s) not compressed" in (job.error or "")
+    assert job.error is None
 
 
 def test_keep_clip_leaves_the_clip_in_place(env):
@@ -250,17 +234,17 @@ def test_skip_skips_live_photos_only(env):
     assert job.status == JobStatus.COMPLETED
 
 
-def test_remove_motion_quarantines_or_deletes_the_clip(env):
+def test_remove_motion_backs_up_or_deletes_the_clip(env):
     fid, p = env.add("a.jpg")
     c = env.clip(p)
     job = env.run([fid], live="remove_motion", keep=True)
-    assert not c.exists() and (env.dir / "_quarantine" / "a.mov").exists()
-    assert _results(job)[0]["clip"] == "quarantined"
+    assert not c.exists() and (env.dir / "_originals/image/a.mov").exists()
+    assert _results(job)[0]["clip"] == "backed up"
 
     fid2, p2 = env.add("b.jpg")
     c2 = env.clip(p2)
     job = env.run([fid2], live="remove_motion", keep=False)
-    assert not c2.exists() and not (env.dir / "_quarantine" / "b.mov").exists()
+    assert not c2.exists() and not (env.dir / "_originals/image/b.mov").exists()
     assert _results(job)[0]["clip"] == "deleted"
 
 
@@ -370,7 +354,7 @@ def test_keep_clip_is_skipped_when_the_result_cannot_carry_the_identifier(env, f
     assert res["skipped"] == "a Live Photo keeps its clip only as a JPEG with metadata kept"
     assert res["output"] is None and res["error"] is None
     assert p.read_bytes() == photo_before and c.read_bytes() == clip_before
-    assert not (env.dir / "_quarantine").exists()
+    assert not (env.dir / "_originals").exists()
     _no_temp(env.dir)
 
 
@@ -420,7 +404,7 @@ def test_a_failing_progress_write_keeps_the_batch_record(env, monkeypatch):
     job = env.run([fid])
     assert job.status == JobStatus.COMPLETED
     assert _results(job)[0]["output"] == str(p)
-    assert (env.dir / "_quarantine" / "a.jpg").exists()
+    assert (env.dir / "_originals/image/a.jpg").exists()
     assert env.applied
 
 
@@ -445,6 +429,39 @@ def test_the_name_taking_between_check_and_swap_refuses_the_swap(env, monkeypatc
     assert res["output"] is None and res["skipped"] == "a file with that name already exists"
     assert p.read_bytes() == before and c.exists()
     assert (env.dir / "a.jpg").read_bytes() == b"neighbour"
-    assert not (env.dir / "a_1.jpg").exists() and not (env.dir / "_quarantine").exists()
-    assert env.row(fid)[1] != ImageStatus.QUARANTINED
+    assert not (env.dir / "a_1.jpg").exists() and not (env.dir / "_originals").exists()
+    assert env.row(fid) is not None
     _no_temp(env.dir)
+
+
+def test_files_run_side_by_side_up_to_the_setting(env, fs_db, monkeypatch):
+    with fs_db() as db:
+        set_setting(db, "max_concurrent_image_compress", "2")
+    a, _ = env.add("a.jpg")
+    b, _ = env.add("b.jpg")
+    real = image_compress_io.encode_image
+    together = threading.Barrier(2, timeout=10)
+
+    def meeting(*args, **kw):
+        together.wait()  # passes only while both files are being encoded at once
+        return real(*args, **kw)
+
+    monkeypatch.setattr(image_compressor.image_compress_io, "encode_image", meeting)
+    job = env.run([a, b])
+    assert job.status == JobStatus.COMPLETED
+    assert [r["id"] for r in _results(job)] == [a, b]
+    assert all(r["output"] for r in _results(job))
+
+
+def test_every_file_is_logged_with_its_outcome(env, fs_db):
+    good, _ = env.add("good.jpg")
+    bad, _ = env.add("bad.jpg", data=b"not a picture")
+    job = env.run([good, bad, 9999])
+    with fs_db() as db:
+        rows = db.query(JobLog).filter(JobLog.job_id == job.id).order_by(JobLog.id).all()
+        lines = [(r.level, r.message) for r in rows]
+    assert ("info", "Compressing: good.jpg") in lines
+    assert ("info", "Done: good.jpg") in lines
+    assert any(m.startswith("Skipped: bad.jpg") for _, m in lines)
+    assert any("image no longer in the library" in m for _, m in lines)
+    assert lines[-1] == ("info", "Compress complete — 1 succeeded, 2 not compressed")

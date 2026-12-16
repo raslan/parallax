@@ -4,9 +4,8 @@ fills in `phash` / NudeNet `ImageDetection` rows for images that don't have
 them yet (e.g. rows the filesystem watcher inserted with metadata + thumbnail
 only), then the page re-reads its normal endpoint.
 
-Both jobs are extraction-only. `GET /images/duplicates` still clusters, and
-Content Review still queries `ImageDetection` — this just populates the columns
-those reads depend on.
+Both jobs are extraction-only: they fill the columns that Duplicates (which
+compares fingerprints in the browser) and the detection filters read.
 """
 
 import concurrent.futures as _cf
@@ -16,6 +15,7 @@ from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.job import Job, JobStatus
 from app.models.settings import get_setting
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
+from app.services.scope import Scope, in_scope
 
 
 def _start(db, job_id: int) -> Job | None:
@@ -44,8 +44,17 @@ def _fail(db, job: Job | None, exc: Exception) -> None:
     fail_job(db, job, exc)
 
 
-def extract_image_phash(library_id: int | None, job_id: int) -> None:
-    """Compute `phash` for every non-quarantined image missing one. `library_id`
+def pending_images(db, unmeasured, library_id: int | None, scope: Scope | None) -> list:
+    """`(id, path)` of the images matching `unmeasured`, in one library or all,
+    cut to a folder scope."""
+    q = db.query(ImageFile.id, ImageFile.path).filter(unmeasured)
+    if library_id is not None:
+        q = q.filter(ImageFile.library_id == library_id)
+    return [row for row in q.all() if in_scope(row.path, scope)]
+
+
+def extract_image_phash(library_id: int | None, job_id: int, scope: Scope | None = None) -> None:
+    """Compute `phash` for every image missing one. `library_id`
     None → across every image library (the Image Duplicates page is not
     library-scoped)."""
     from app.services.image_scanner import _load_image_for_scan, _phash_from_array
@@ -57,13 +66,7 @@ def extract_image_phash(library_id: int | None, job_id: int) -> None:
         if job is None:
             return
 
-        q = db.query(ImageFile.id, ImageFile.path).filter(
-            ImageFile.phash.is_(None),
-            ImageFile.status != ImageStatus.QUARANTINED,
-        )
-        if library_id is not None:
-            q = q.filter(ImageFile.library_id == library_id)
-        rows = q.all()
+        rows = pending_images(db, ImageFile.phash.is_(None), library_id, scope)
         job.total_files = len(rows)
         db.commit()
         if not rows:
@@ -107,10 +110,10 @@ def extract_image_phash(library_id: int | None, job_id: int) -> None:
         db.close()
 
 
-def scan_image_content(library_id: int | None, job_id: int) -> None:
-    """Run NudeNet on every non-quarantined image with no `ImageDetection` rows
+def scan_image_content(library_id: int | None, job_id: int, scope: Scope | None = None) -> None:
+    """Run NudeNet on every image with no `ImageDetection` rows
     yet, writing detections and marking the row SCANNED. `library_id=None`
-    scans across every image library (Content Review is not library-scoped)."""
+    scans across every image library."""
     from app.services.image_analyzer import run_nudenet_batch_arrays
     from app.services.image_scanner import _load_image_for_scan
     from app.services.model_manager import NUDENET_MODELS
@@ -128,13 +131,7 @@ def scan_image_content(library_id: int | None, job_id: int) -> None:
         load_size = max(res, 400)
         workers = max(1, int(get_setting(db, "scan_prefetch", "4")))
 
-        q = db.query(ImageFile.id, ImageFile.path).filter(
-            ImageFile.status != ImageStatus.QUARANTINED,
-            ImageFile.content_scanned_at.is_(None),
-        )
-        if library_id is not None:
-            q = q.filter(ImageFile.library_id == library_id)
-        rows = q.all()
+        rows = pending_images(db, ImageFile.content_scanned_at.is_(None), library_id, scope)
         job.total_files = len(rows)
         db.commit()
         if not rows:

@@ -14,10 +14,10 @@ from starlette.concurrency import run_in_threadpool
 from app.api.audio_compress import router as audio_compress_router
 from app.api.audio_files import router as audio_files_router
 from app.api.audio_libraries import router as audio_libraries_router
-from app.api.audio_originals import router as audio_originals_router
 from app.api.audio_toolbox import router as audio_toolbox_router
 from app.api.auth import auth_error_handler
 from app.api.auth import router as auth_router
+from app.api.catalogue import router as catalogue_router
 from app.api.compress import router as compress_router
 from app.api.credits import router as credits_router
 from app.api.downloads import router as downloads_router
@@ -32,6 +32,8 @@ from app.api.image_upscale import router as image_upscale_router
 from app.api.images import router as images_router
 from app.api.jobs import router as jobs_router
 from app.api.libraries import router as libraries_router
+from app.api.library_folders import router as library_folders_router
+from app.api.maintenance import router as maintenance_router
 from app.api.models import router as models_router
 from app.api.observatory import OBSERVATORY_ERRORS, observatory_error_handler
 from app.api.observatory import router as observatory_router
@@ -55,7 +57,7 @@ from app.config import GALLERY_DL_DIR
 from app.database import SessionLocal, init_db
 from app.observatory_db import init_observatory_db
 from app.queue import start_worker
-from app.services import gpu_accel
+from app.services import gpu_accel, originals
 from app.services.auth import AuthError
 from app.services.common import spawn
 from app.services.encoder import detect_encoder
@@ -88,38 +90,29 @@ def _cleanup_legacy_dirs():
 
 
 def _sweep_orphaned_thumbnails():
-    """Delete thumbnail files whose file_id no longer has a matching `File` row.
+    """Delete thumbnails whose file no longer has a row, and temp files a stop left behind.
 
-    File IDs get reused (SQLite rowid reuse after a delete), and a handful of
-    code paths used to delete `File` rows without removing the matching
-    thumbnail — those stale files would then get served under a later,
-    unrelated file that reused the same id. Runs every startup (cheap: a
-    directory listing plus a set diff) as defense-in-depth against any path
-    that still misses cleanup, not just to migrate pre-fix leftovers.
+    Row ids get reused (SQLite rowid reuse after a delete), so a thumbnail that outlived its file
+    would be served under a later, unrelated one. Every place that forgets a row drops its
+    thumbnail; this runs every start (a directory listing and a set difference) as defence in
+    depth.
     """
-    from app.config import THUMBNAILS_DIR
     from app.database import SessionLocal
     from app.models.file import File
-
-    if not os.path.isdir(THUMBNAILS_DIR):
-        return
+    from app.models.image import ImageFile
+    from app.services import thumbs
 
     db = SessionLocal()
     try:
-        live_ids = {str(fid) for (fid,) in db.query(File.id).all()}
+        live = {
+            "video": {fid for (fid,) in db.query(File.id)},
+            "image": {iid for (iid,) in db.query(ImageFile.id)},
+        }
     finally:
         db.close()
-
-    removed = 0
-    for name in os.listdir(THUMBNAILS_DIR):
-        stem, ext = os.path.splitext(name[: -len(".failed")] if name.endswith(".failed") else name)
-        if ext != ".jpg" or stem in live_ids:
-            continue
-        try:
-            os.remove(os.path.join(THUMBNAILS_DIR, name))
-            removed += 1
-        except FileNotFoundError:
-            pass
+    removed = thumbs.sweep_orphans("video", live["video"]) + thumbs.sweep_orphans(
+        "image", live["image"]
+    )
     if removed:
         print(f"[startup] Removed {removed} orphaned thumbnail file(s)", flush=True)
 
@@ -205,13 +198,17 @@ def _sweep_observatory_cache():
     so a failure never wipes a live library's cache."""
 
     def run():
-        from app.observatory_db import ObsSession
+        from app.models.library_folder import LibraryFolder
         from app.services import observatory_cache
-        from app.services.observatory_roots import list_roots
 
         try:
-            with ObsSession() as db:
-                active = {r.id for r in list_roots(db)}
+            with SessionLocal() as db:
+                active = {
+                    i
+                    for (i,) in db.query(LibraryFolder.id).filter(
+                        LibraryFolder.removed_at.is_(None)
+                    )
+                }
             observatory_cache.sweep_strays(active)
         except Exception:
             logging.getLogger(__name__).exception("Observatory cache sweep skipped")
@@ -219,34 +216,28 @@ def _sweep_observatory_cache():
     threading.Thread(target=run, daemon=True, name="observatory-cache-sweep").start()
 
 
-def _migrate_video_columns():
+_DEAD_COLUMNS = [
+    ("files", "clip_embedding"),
+    ("images", "clip_embedding"),
+    ("images", "siglip_embedding"),
+    ("libraries", "scan_automatically"),
+    ("libraries", "auto_transcode_corrupt"),
+    ("audio_libraries", "scan_automatically"),
+]
+
+
+def _drop_dead_columns():
+    """One-time: columns nothing reads or writes any more (SQLite 3.35+ can drop them)."""
     import sqlalchemy as sa
 
     from app.database import engine
 
     with engine.connect() as conn:
-        cols = [row[1] for row in conn.execute(sa.text("PRAGMA table_info(files)"))]
-        if "clip_embedding" not in cols:
-            conn.execute(sa.text("ALTER TABLE files ADD COLUMN clip_embedding TEXT"))
-            conn.commit()
-
-
-def _migrate_siglip_to_clip():
-    """One-time column rename: siglip_embedding → clip_embedding (SQLite 3.35+)."""
-    from app.database import engine
-
-    with engine.connect() as conn:
-        cols = [
-            row[1]
-            for row in conn.execute(__import__("sqlalchemy").text("PRAGMA table_info(images)"))
-        ]
-        if "siglip_embedding" in cols and "clip_embedding" not in cols:
-            conn.execute(
-                __import__("sqlalchemy").text(
-                    "ALTER TABLE images RENAME COLUMN siglip_embedding TO clip_embedding"
-                )
-            )
-            conn.commit()
+        for table, column in _DEAD_COLUMNS:
+            cols = [row[1] for row in conn.execute(sa.text(f"PRAGMA table_info({table})"))]
+            if column in cols:
+                conn.execute(sa.text(f"ALTER TABLE {table} DROP COLUMN {column}"))
+        conn.commit()
 
 
 def _seed_max_concurrent_jobs():
@@ -302,15 +293,19 @@ async def lifespan(app: FastAPI):
     init_db()
     if init_observatory_db():
         _sweep_observatory_cache()
+    from app import compat
+
+    compat.at_start()  # what an older version left behind (`compat.py`)
     _boot_auth()
     gpu_accel.apply_env()  # before any worker is spawned
     os.makedirs(GALLERY_DL_DIR, exist_ok=True)
     _cleanup_legacy_dirs()
-    _migrate_siglip_to_clip()
-    _migrate_video_columns()
+    _drop_dead_columns()
     _seed_max_concurrent_jobs()
     _sweep_orphaned_thumbnails()
     _reap_orphaned_jobs()
+    with SessionLocal() as db:
+        originals.recover(db)  # back-ups a stop interrupted
     _reap_orphaned_downloads()
     _reap_orphaned_galleries()
     from app.services.subtitle_preview import sweep_previews
@@ -326,7 +321,6 @@ async def lifespan(app: FastAPI):
 
     playback_copy.clear()
     detect_encoder()
-    from app.database import SessionLocal
     from app.models.settings import get_setting
     from app.queue import init_queue
 
@@ -407,6 +401,14 @@ _OPENAPI_TAGS = [
         "name": "libraries",
         "description": "Video libraries: add, scan, remove, plus duplicate and cleanup helpers.",
     },
+    {
+        "name": "library-folders",
+        "description": "Folders added once and shared by the video, image and audio libraries.",
+    },
+    {
+        "name": "catalogue",
+        "description": "One slim row per file, for any media type, with which measurements exist.",
+    },
     {"name": "files", "description": "Browse, stream and thumbnail video files."},
     {"name": "compress", "description": "Re-encode videos to a smaller size or resolution."},
     {
@@ -416,7 +418,12 @@ _OPENAPI_TAGS = [
     {"name": "splice", "description": "Join several videos into one new file."},
     {
         "name": "originals",
-        "description": "Backups kept in `_originals` folders for video: list, restore, delete.",
+        "description": "Backups kept in `_originals` folders: list, restore, delete.",
+    },
+    {
+        "name": "maintenance",
+        "description": "Server maintenance run on demand: leftover download files and kept "
+        "backups of removed libraries. Each task lists first and deletes only what is chosen.",
     },
     {
         "name": "audio-libraries",
@@ -431,15 +438,11 @@ _OPENAPI_TAGS = [
         "name": "audio-toolbox",
         "description": "Audio fixes: trim, channel fix and loudness normalization.",
     },
-    {
-        "name": "audio-originals",
-        "description": "Backups kept in `_originals` folders for audio: list, restore, delete.",
-    },
     {"name": "image-libraries", "description": "Image libraries: add, scan and remove."},
     {
         "name": "images",
         "description": (
-            "Browse images, content detections, duplicates, the quarantine "
+            "Browse images, content detections, duplicates, "
             "and the Live Photo clips paired with photos."
         ),
     },
@@ -509,15 +512,17 @@ app.add_exception_handler(SubtitleFileError, subtitle_file_error_handler)
 app.include_router(health_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
 app.include_router(libraries_router, prefix="/api")
+app.include_router(library_folders_router, prefix="/api")
+app.include_router(catalogue_router, prefix="/api")
 app.include_router(audio_libraries_router, prefix="/api")
 app.include_router(files_router, prefix="/api")
 app.include_router(audio_files_router, prefix="/api")
 app.include_router(jobs_router, prefix="/api")
 app.include_router(settings_router, prefix="/api")
+app.include_router(maintenance_router, prefix="/api")
 app.include_router(originals_router, prefix="/api")
 app.include_router(organize_router, prefix="/api")
 app.include_router(observatory_router, prefix="/api")
-app.include_router(audio_originals_router, prefix="/api")
 app.include_router(identify_router, prefix="/api")
 app.include_router(image_libraries_router, prefix="/api")
 app.include_router(images_router, prefix="/api")

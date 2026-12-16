@@ -1,63 +1,83 @@
 ---
 title: Files
-description: Browse your videos, photos and music, search and sort them, and play them in the browser.
+description: Browse your videos, photos and music, filter and sort them, and play them in the browser.
 ---
 
-This is where you look through what you have. Each kind of media has its own page, but they behave in much the same way: pick what to look at, search and sort it, then open or play anything without leaving the page.
+This is where you look through what you have, and where you tidy it up. Each kind of media has its own page, but they all work the same way: pick a folder, narrow the list, then open, play or clean out anything without leaving the page.
 
 - **Videos → Files** for videos.
 - **Images → Images** for photos and pictures.
 - **Audio → Files** for music and other sound.
 
-<Tabs items={["Videos", "Images", "Audio"]}>
-<Tab value="Videos">
+If you have not added a folder yet, the page says so and links to **Settings → Libraries**. See [Libraries](/docs/general-concepts/libraries).
+
+## Finding your way around
+
+With one library of that kind, the page opens straight into it. With several, you see a card for each, and the trail of links above the files takes you back up. Inside a library, folders appear as cards at the top, like a file manager.
 
 <Shot id="features/files/grid" />
 
+Next to the trail is a switch with three choices, which decides what the page shows and acts on:
+
+- **All** lists every file in the library in one long view.
+- **Folder** lists only the files directly in the folder you opened. This is the default.
+- **Recurse** lists the folder and everything below it.
+
+Every other page that works on files, such as Compress and Duplicates, uses the same folder and switch, so what you pick here carries over to them.
+
+## View & Filter
+
+The **View & Filter** button opens a panel (a side panel on a computer and a drawer on a phone). A number on the button says how many filters are on.
+
+<Shot id="features/files/view-filter" />
+
+- **Layout** switches between a grid and a list, where the page has both. Audio is always a list. In the grid, a slider sets how big the cards are. That size is remembered and is shared by every page that has a grid.
+- **Sort** orders the files by name, extension, size, duration, bitrate or any of the three dates below, and flips the direction.
+- **Filters** starts with a box that filters by name, then **Add filter** lets you stack conditions such as size, duration, resolution, orientation and the dates. See [Filters](/docs/general-concepts/filters).
+
+On a phone the name box moves into the panel, and while you type the panel shrinks out of the way so you can see the results.
+
+Parallax keeps three dates for every file, and they are not the same thing:
+
+- **Content date** comes from the information stored inside the file, such as when a video was uploaded or a photo was taken. A file that carries none has no content date.
+- **Added to library** is when Parallax first saw the file. Sort by it, newest first, to see what you obtained most recently, whatever dates the files carry.
+- **Date modified** is the file's own date on disk.
+
+A video downloaded today can have a content date from years ago. Dates stored inside a file are read when it is scanned. To pick up dates that an older version could not read, use **Rescan** on the folder in **Settings → Libraries**.
+
+## Clearing out files
+
+Use the filters to describe what you do not want, for example everything under 100 MB, or videos shorter than a minute, then pick the files and delete them. This is how you tidy a library. See [Tidying a library](/docs/features/cleanup).
+
+<Tabs items={["Videos", "Images", "Audio"]}>
+<Tab value="Videos">
+
 Each card shows the file name, its size, how long it is, its video format and its bitrate (how much data each second of video takes up, which is a rough guide to quality). A video that does not have a thumbnail yet shows a placeholder until it does.
-
-The picker at the top left decides which videos you see:
-
-- **All libraries (flat)** lists every video from every library in one long view.
-- Picking a single library lets you browse it folder by folder, like a file manager. Folders appear as cards at the top, and a trail of links above them takes you back up.
-
-You can sort by name, extension, size, duration, bitrate or any of the three dates below, and switch between a grid and a list. In the grid, a slider sets how big the cards are. That size is remembered and is shared by every page that has a grid.
 
 The list view adds columns for the **Content date** and the **Date modified**.
 
 <Shot id="features/files/list" />
 
-Parallax keeps three dates for every file, and they are not the same thing:
-
-- **Content date** comes from the information stored inside the file, such as when a video was uploaded or a photo was taken. When the file carries none, it falls back to the file's date on disk.
-- **Added to library** is when Parallax first saw the file. Sort by it, newest first, to see what you obtained most recently, whatever dates the files carry.
-- **Date modified** is the file's own date on disk.
-
-A video downloaded today can have a content date from years ago.
-
-Dates stored inside a file are read when a library is added. To pick up dates that an older version could not read, remove the library and add it again.
-
 Click a video to play it. If there are subtitle files next to it, a captions button appears and you can choose the language. You can zoom into the picture: pinch on a phone, or scroll the wheel with a mouse, then drag to look around. Pinch back out to return to normal size. The controls stay where they are.
+
+Click a card to pick it, or drag a box around several. The bar at the bottom shows how many you picked and has **Select all** and **Delete**. Delete asks you to confirm, then moves the files into an `_originals` folder instead of erasing them, so you can restore them later from [Originals](/docs/features/originals). Each card's menu also has **Delete** for one file.
 
 </Tab>
 <Tab value="Images">
 
 <Shot id="features/files/images" />
 
-Images shows every picture from all your image libraries as a grid of thumbnails. Click one to open it larger. In the larger view you can zoom: pinch on a phone, or scroll the wheel with a mouse, then drag to look around. Double-click or double-tap to zoom back out.
+Images shows the pictures from your image libraries as a grid of thumbnails. Click one to open it larger. In the larger view you can zoom: pinch on a phone, or scroll the wheel with a mouse, then drag to look around. Double-click or double-tap to zoom back out.
 
-Along the top you can:
+In **View & Filter** you can also:
 
-- Filter by **status** (all, scanned, or failed to read).
-- Filter by **detections**: all images, ones with detections, exposed only, or no detections. These use the same information as [Content Review](/docs/features/content-review).
-- Search by file name.
+- Filter by **Scan status** (scanned, or failed to read).
+- Filter by **Detections** (has detections, or none), or by a single detection label such as **No detections at all**. These use the same information as [Content detection](/docs/advanced/content-detection). Pictures that have never been checked do not match a detection filter, so when you add one Parallax counts the unchecked pictures in the folder you are looking at and asks whether to check them now. Nothing is checked until you confirm.
 - Sort by name, size, content date, added to library, date modified or width, and flip the order. A photo with no date stored inside it is placed by its date modified.
-- Change the size of the thumbnails with the slider.
-- Use **Select** to pick several pictures at once.
 
-The menu on each picture has **Open** and **Quarantine**. Quarantine asks you to confirm, then sets the picture aside without deleting it. You will find it on the [Originals](/docs/features/originals#quarantined-images) page.
+The menu on each picture has **Open** and **Delete**. Delete asks you to confirm, then moves the picture into an `_originals` folder without erasing it. You will find it on the [Originals](/docs/features/originals) page.
 
-A picture with a small **LIVE** badge is an iPhone Live Photo. It has a short video clip saved next to it, and Quarantine takes the clip along. See [Live Photos](/docs/features/originals#live-photos) for the details.
+A picture with a small **LIVE** badge is an iPhone Live Photo. It has a short video clip saved next to it, and Delete takes the clip along. See [Live Photos](/docs/features/originals#live-photos) for the details.
 
 Open a Live Photo and press and hold the picture to play its clip for as long as you hold, or use the **Live** button at the top, which keeps it playing. The clip plays with no sound. If your device asks for reduced motion, the press and hold is turned off and the button is the way to play it.
 
@@ -66,9 +86,9 @@ Open a Live Photo and press and hold the picture to play its clip for as long as
 
 <Shot id="features/files/audio" />
 
-Audio files are shown as a list rather than a grid, because there are no pictures to show. Pick a library at the top, and each row shows the file's name, format, length, bitrate, dates and size.
+Audio files are shown as a list rather than a grid, because there are no pictures to show. Each row shows the file's name, format, length, bitrate, dates and size.
 
-You can sort by file name, size, duration, bitrate, content date, added to library or date modified. Press the play button on a row to listen to it right in the browser.
+You can sort by file name, size, duration, bitrate, content date, added to library or date modified. Press the play button on a row to listen to it right in the browser. As on the other pages, you can pick files and **Delete** them, which moves them into `_originals`.
 
 </Tab>
 </Tabs>
@@ -82,5 +102,3 @@ Right-click a video, or use its small menu button, to get **Play** and **Copy pa
 ## Staying up to date
 
 The pages refresh by themselves when Parallax notices changes in your folders, so you do not need to reload after adding or removing files.
-
-These pages are for looking. To delete files, see [Cleanup](/docs/features/cleanup) and [Duplicates](/docs/features/duplicates).

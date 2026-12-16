@@ -22,7 +22,7 @@ const open = async () => {
         <MemoryRouter initialEntries={["/settings"]}>
           <Routes>
             <Route path="/settings" element={<DangerZone />} />
-            <Route path="/libraries" element={<p>the libraries page</p>} />
+            <Route path="/" element={<p>the home page</p>} />
           </Routes>
         </MemoryRouter>
       </ConfirmProvider>
@@ -44,7 +44,7 @@ describe("Danger Zone", () => {
     purge.mockResolvedValue(undefined as never);
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Yes, purge everything" }));
-    expect(await screen.findByText("the libraries page")).toBeTruthy();
+    expect(await screen.findByText("the home page")).toBeTruthy();
     expect(purge).toHaveBeenCalledTimes(1);
   });
 

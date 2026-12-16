@@ -1,11 +1,10 @@
 """Observatory's file, thumbnail and stream serving: read-only, and only for what the catalogue
-lists. A requested path is a catalogue key; it is looked up in `obs_entry` (the allow-list), turned
-into its on-disk name (`disk_rel or rel_path`) and re-validated against the root at serve time,
-so a changed or tampered catalogue still cannot reach outside the folder, a symlink or a hidden
-entry. The observatory session is closed before any filesystem or ffmpeg work.
+lists. A requested path is a catalogue key; it is looked up in the shared file tables (the
+allow-list) and re-validated against the library folder at serve time, so a changed or tampered
+catalogue still cannot reach outside the folder, a symlink or a hidden entry. The database session
+is closed before any filesystem or ffmpeg work.
 """
 
-import contextlib
 import functools
 import hashlib
 import io
@@ -15,20 +14,16 @@ import stat
 import threading
 from dataclasses import dataclass
 
-from PIL import Image, ImageOps
+from PIL import Image
 from sqlalchemy.orm import Session
 
 from app.config import DATA_DIR
-from app.models.observatory import ObsEntry
-from app.services import image_formats  # noqa: F401  (registers HEIC/HEIF/AVIF with Pillow)
+from app.services import thumbs
 from app.services.media_serve_common import convert_to_mp3, is_native_audio
-from app.services.observatory_roots import CatalogueError, find_root
-from app.services.observatory_user_data import normalize_rel
+from app.services.observatory_keys import normalize_rel
+from app.services.observatory_library import CatalogueError, find_file, find_library
 from app.services.sandbox_common import InvalidPath, PathNotFound, resolve_inside
-from app.services.scanner import grab_frame
 from app.services.thumbnail_common import (
-    IMAGE_THUMB_SEMAPHORE,
-    VIDEO_THUMB_SEMAPHORE,
     SweepState,
     expire_failed,
     get_or_create,
@@ -37,24 +32,19 @@ from app.services.thumbnail_common import (
 )
 
 # The base cache folders; each library's files live in a folder named by its id under them
-# (`observatory_cache.thumb_dir` / `audio_dir`).
-THUMB_DIR = os.path.join(DATA_DIR, "observatory-thumbnails")
+# (`observatory_cache.audio_dir`).
 AUDIO_DIR = os.path.join(DATA_DIR, "observatory-audio")
 AUDIO_MAX_BYTES = 2 * 1024**3
-# Only our own cache entries: sha1.webp, sha1.<tid>.tmp.webp, sha1.<tid>.frame.jpg, sha1.mp3, and
-# their .failed markers. A thumbnail pattern and an audio pattern, never one sweeping both.
-THUMB_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.(tmp\.webp|frame\.jpg)|\.webp)(\.failed)?")
+# Only our own cache entries: sha1.mp3, sha1.<tid>.tmp.mp3 and their .failed markers.
 AUDIO_NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.mp3(\.failed)?")
 # Trimming is per library folder, so each library has its own throttle.
-_thumb_sweeps: dict[int, SweepState] = {}
 _audio_sweeps: dict[int, SweepState] = {}
 _AUDIO_SEMAPHORE = threading.Semaphore(2)
-THUMB_SIZES = (240, 480, 960)  # longest edge in px
-DEFAULT_SIZE = 480
+THUMB_SIZES = thumbs.SIZES
+DEFAULT_SIZE = thumbs.DEFAULT_SIZE
 FAILED_TTL = 86400  # a `.failed` marker older than this is ignored, so a later fix can recover
 MEDIA_KINDS = ("image", "video", "audio")
 
-_LOCKS = [threading.Lock() for _ in range(64)]
 # A conversion holds its lock for minutes; sharing the thumbnails' stripes would stall them.
 _AUDIO_LOCKS = [threading.Lock() for _ in range(16)]
 
@@ -114,32 +104,33 @@ class BadSize(CatalogueError):
 
 @dataclass
 class Served:
-    root_id: int
+    library_id: int
     rel: str
     kind: str
+    file_id: int
     real: str
     size: int
     mtime_ns: int
 
 
-def resolve(db: Session, root: int | None, path: str) -> Served:
-    """The catalogued file at `path` under `root`, validated on disk. Closes `db`.
+def resolve(db: Session, library: int | None, path: str) -> Served:
+    """The catalogued file at `path` under a library, validated on disk. Closes `db`.
 
     400 for a malformed path (`..`, NUL, backslash) or a refused one (hidden, symlink), 403 for a
-    path that resolves outside the root, 404 for an unknown, missing-flagged or vanished file.
+    path that resolves outside the library, 404 for an unknown or vanished file.
     """
     rel = normalize_rel(path)
-    obs_root = find_root(db, root)
-    entry = db.get(ObsEntry, (obs_root.id, rel)) if obs_root is not None and rel else None
-    if obs_root is None or entry is None or entry.missing:
+    try:
+        folder = find_library(db, library)
+        found = find_file(db, folder.path, rel) if rel else None
+        library_id, root_path = folder.id, folder.path
+    finally:
         db.close()
+    if found is None:
         raise NotServable("That file is not in Observatory")
-    root_id, root_path, kind = obs_root.id, obs_root.path, entry.kind
-    disk_rel = entry.disk_rel or entry.rel_path
-    db.close()
+    kind, joined, file_id = found
     if kind not in MEDIA_KINDS:
         raise NotMedia("Not a media file")
-    joined = os.path.join(root_path, disk_rel)
     try:
         real = resolve_inside(root_path, joined)
     except PathNotFound:
@@ -152,11 +143,11 @@ def resolve(db: Session, root: int | None, path: str) -> Served:
         raise NotServable("That file is no longer there") from None
     if not stat.S_ISREG(st.st_mode):
         raise NotServable("That file is no longer there")
-    return Served(root_id, rel, kind, real, st.st_size, st.st_mtime_ns)
+    return Served(library_id, rel, kind, file_id, real, st.st_size, st.st_mtime_ns)
 
 
-def streamable(db: Session, root: int | None, path: str) -> str:
-    served = resolve(db, root, path)
+def streamable(db: Session, library: int | None, path: str) -> str:
+    served = resolve(db, library, path)
     if served.kind != "video":
         raise NotMedia("Not a video file")
     return served.real
@@ -168,8 +159,8 @@ def check_size(size: int) -> int:
     return size
 
 
-def cache_key(root_id: int, rel: str, size: int, mtime_ns: int) -> str:
-    raw = f"{root_id}|{rel}|{size}|{mtime_ns}".encode("utf-8", "surrogateescape")
+def cache_key(library_id: int, rel: str, size: int, mtime_ns: int) -> str:
+    raw = f"{library_id}|{rel}|{size}|{mtime_ns}".encode("utf-8", "surrogateescape")
     return hashlib.sha1(raw, usedforsecurity=False).hexdigest()
 
 
@@ -183,20 +174,6 @@ def _placeholder() -> bytes:
 
 def placeholder() -> bytes:
     return _placeholder()
-
-
-def _render_image(src: str, out: str, size: int) -> bool:
-    """Resize `src` to fit `size` px (EXIF orientation applied) and save it as WebP at `out`."""
-    try:
-        with Image.open(src) as raw:
-            if hasattr(raw, "n_frames"):
-                raw.seek(0)
-            img = (ImageOps.exif_transpose(raw) or raw).convert("RGB")
-            img.thumbnail((size, size), Image.LANCZOS)
-            img.save(out, "WEBP", quality=80)
-        return True
-    except Exception:
-        return False
 
 
 def thumbnail(served: Served, size: int) -> tuple[bytes, str] | None:
@@ -214,54 +191,13 @@ def thumbnail(served: Served, size: int) -> tuple[bytes, str] | None:
 
 
 def thumbnail_file(served: Served, size: int) -> tuple[str, str] | None:
-    """(cached WebP path, cache key) for an image or video, generating it when missing; None
-    when it cannot be decoded. The one place thumbnails are made. Blocking."""
+    """(cached WebP path, cache key) for an image or video, made when missing by the pipeline the
+    Files pages share (`thumbs`); None when it cannot be decoded. Blocking."""
     if served.kind == "audio":
         raise NotServable("Audio has no thumbnail; the UI draws a waveform instead")
-    from app.services.observatory_cache import thumb_dir
-
-    key = cache_key(served.root_id, served.rel, size, served.mtime_ns)
-    folder = thumb_dir(served.root_id)
-    out = os.path.join(folder, f"{key}.webp")
-    failed = f"{out}.failed"
-    expire_failed(failed, FAILED_TTL)
-    start_sweep_if_due(_thumb_sweeps.setdefault(served.root_id, SweepState()), folder, THUMB_NAME)
-
-    def generate() -> bool:
-        os.makedirs(folder, exist_ok=True)
-        tid = threading.get_ident()
-        tmp = os.path.join(folder, f"{key}.{tid}.tmp.webp")
-        frame = os.path.join(folder, f"{key}.{tid}.frame.jpg")
-        try:
-            if served.kind == "video":
-                if not grab_frame(served.real, frame, width=size) or not os.path.exists(frame):
-                    return False
-                ok = _render_image(frame, tmp, size)
-            else:
-                ok = _render_image(served.real, tmp, size)
-            if ok and os.path.exists(tmp):
-                os.replace(tmp, out)
-                return True
-            return False
-        except Exception:
-            return False
-        finally:
-            for leftover in (tmp, frame):
-                with contextlib.suppress(OSError):
-                    os.remove(leftover)
-
-    try:
-        path = get_or_create(
-            out,
-            generate,
-            semaphore=VIDEO_THUMB_SEMAPHORE if served.kind == "video" else IMAGE_THUMB_SEMAPHORE,
-            lock=lambda: _LOCKS[int(key, 16) % len(_LOCKS)],
-            failed_path=failed,
-            on_hit=touch_if_stale,
-        )
-        return None if path is None else (path, key)
-    except OSError:
-        return None
+    kind: thumbs.Kind = "video" if served.kind == "video" else "image"
+    path = thumbs.get(kind, served.file_id, served.real, size)
+    return None if path is None else (path, f"{served.file_id}-{size}-{served.mtime_ns}")
 
 
 def needs_audio_conversion(served: Served) -> bool:
@@ -275,13 +211,13 @@ def audio_mp3_file(served: Served) -> str | None:
     first request for a long recording waits for the whole conversion. Blocking."""
     from app.services.observatory_cache import audio_dir
 
-    key = cache_key(served.root_id, served.rel, served.size, served.mtime_ns)
-    folder = audio_dir(served.root_id)
+    key = cache_key(served.library_id, served.rel, served.size, served.mtime_ns)
+    folder = audio_dir(served.library_id)
     out = os.path.join(folder, f"{key}.mp3")
     failed = f"{out}.failed"
     expire_failed(failed, FAILED_TTL)
     start_sweep_if_due(
-        _audio_sweeps.setdefault(served.root_id, SweepState()),
+        _audio_sweeps.setdefault(served.library_id, SweepState()),
         folder,
         AUDIO_NAME,
         max_bytes=AUDIO_MAX_BYTES,

@@ -9,7 +9,7 @@ The page shows a savings preview before you start, so you can try different sett
 
 ## Using it
 
-1. Open **Images → Compress** and pick a library.
+1. Open **Images → Compress** and choose the folder you want to work in, the same way as on [Images](/docs/features/files). Use **View & Filter** to narrow the list, for example to pictures over a size or with certain detections.
 2. Select the pictures you want. The **Smart select** button offers quick picks such as pictures over 5 MB.
 3. Click the bar showing the current choice (it starts as **Same format · quality 80**) to open **Compression settings**.
 4. Click **Compress** in the bar at the bottom.
@@ -33,9 +33,9 @@ The page shows a savings preview before you start, so you can try different sett
 
 ## Keep originals
 
-**Keep originals** is the switch next to the library picker. It is on by default.
+**Keep originals** is a switch in the compression settings. It is on by default.
 
-- **On:** the original is moved to a `_quarantine` folder and the new picture takes its place. You can restore the original from **Images → Quarantined**. Restore puts the original back and replaces the new picture, even when the new picture has a different file type (for example when HEIC became JPEG), so you get the original back and the compressed copy is removed. See [Quarantined images](/docs/features/originals#quarantined-images). This is different from video Compress, which uses `_originals`. Pictures have no Originals page.
+- **On:** the original is moved to an `_originals` folder and the new picture takes its place. You can restore the original from **Images → Originals**. Restore puts the original back and removes the new picture, even when the new picture has a different file type (for example when HEIC became JPEG), as long as you have not changed it since. See [Originals](/docs/features/originals). This is different from video Compress, which uses `_originals`. Pictures have no Originals page.
 - **Off:** the original is replaced and cannot be recovered.
 
 If a different picture already has the new name (for example `IMG_1.HEIC` next to an unrelated `IMG_1.jpg`), the new picture is called `IMG_1_1.jpg` instead. Nothing is ever overwritten by accident. The new picture keeps the original's dates and permissions.
@@ -60,20 +60,22 @@ Parallax can read HEIC and HEIF (iPhone) and AVIF pictures, but it never writes 
 
 ## Live Photos
 
-A Live Photo is a picture with a short video clip beside it. When your selection includes any, a prompt asks what to do with the clips:
+<Shot id="features/image-compress/live-photos" />
 
-- **Keep the clip** is the default. The photo is compressed and the clip stays beside it, still working as a Live Photo. The clip is never re-encoded or changed. This only works when the result is a JPEG and **Strip metadata** is off, because the link between a photo and its clip is stored in the photo's metadata. With WebP, PNG or **Strip metadata** on, the choice is greyed out and the prompt says why. If it was selected at that moment, the page switches to **Skip Live Photos**, tells you so, and keeps it on Skip until you choose again, even if you turn the setting back. If the Live Photo check cannot run, Compress still works, and the server refuses a combination that cannot work with a message.
+A Live Photo is a picture with a short video clip beside it. When your selection includes any, clicking **Compress** opens a window that asks what to do with the clips. You choose there and confirm once:
+
+- **Keep the clip** is the default. The photo is compressed and the clip stays beside it, still working as a Live Photo. The clip is never re-encoded or changed. This only works when the result is a JPEG and **Strip metadata** is off, because the link between a photo and its clip is stored in the photo's metadata. With WebP, PNG or **Strip metadata** on, the choice is greyed out and the window says why. If it was selected at that moment, the page switches to **Skip Live Photos**, tells you so, and keeps it on Skip until you choose again, even if you turn the setting back. If the Live Photo check cannot run, Compress still works, and the server refuses a combination that cannot work with a message.
 - **Skip Live Photos** leaves them as they are and lists them as skipped.
-- **Remove the motion** compresses the photo and removes the clip. The clip follows **Keep originals**: it moves to `_quarantine` with the original, or is deleted when that switch is off. In that case Parallax asks you to confirm first, since the clips are lost for good. A clip that another picture in the folder also uses is never moved or deleted, and the result says so.
+- **Remove the motion** compresses the photo and removes the clip. The clip follows **Keep originals**: it moves to `_originals` with the original, or is deleted when that switch is off. In that case the window warns you and the button reads **Delete and compress**, since the clips are lost for good. A clip that another picture in the folder also uses is never moved or deleted, and the result says so.
 
 A Live Photo whose new picture would need a different name is skipped with a note, so it never loses its clip.
 
 ## What else to know
 
-- Pictures that are in quarantine, animated, or that cannot be read are skipped, and Parallax lists each one with the reason.
+- Pictures that are animated, or that cannot be read are skipped, and Parallax lists each one with the reason.
 - You can cancel while it runs. Pictures already finished stay finished.
 - The space you save is added to the totals on the [Home](/docs/general-concepts/home) page.
 - More than one Compress job can be queued at once. How many run together is set by **Concurrent jobs** in **Settings → General**.
-- The new pictures show up in the library straight away. They are not checked for duplicates or by [Content Review](/docs/features/content-review) until the next scan of the library.
+- The new pictures show up in the library straight away. Their duplicate fingerprints and detections are worked out later, when a page needs them.
 
 See [How Compress works](/docs/advanced/how-compress-works) for the technical details.

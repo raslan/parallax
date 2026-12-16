@@ -6,11 +6,11 @@ import { MemoryRouter } from "react-router";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { ObservatoryHeader } from "@/components/observatory/ObservatoryHeader";
 import { toast } from "sonner";
-import { api, observatoryApi } from "@/lib/api";
+import { api, audioLibrariesApi, imageApi } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import type { Job } from "@/types/job";
-import type { ObsRoot } from "@/types/observatory";
+import type { LibraryFolder } from "@/types/libraryFolder";
 import { Folders } from "./Folders";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
@@ -54,21 +54,20 @@ afterEach(() => {
   vi.mocked(toast.info).mockClear();
 });
 
-const lib = (over: Partial<ObsRoot> = {}): ObsRoot => ({
+const folder = (over: Partial<LibraryFolder> = {}): LibraryFolder => ({
   id: 1,
-  path: "/media/observatory",
   name: "Observatory",
-  position: 0,
-  lastScanAt: "2026-11-26T10:00:00Z",
-  lastScanStatus: "ok",
-  scanActive: false,
-  audioStart: null,
-  fileCount: 7000,
-  favorites: 0,
-  names: 0,
+  path: "/media/observatory",
+  libraries: [
+    { kind: "video", id: 11 },
+    { kind: "image", id: 12 },
+    { kind: "audio", id: 13 },
+  ],
+  removed_kinds: [],
+  obs_media_start: null,
+  obs_audio_start: null,
   ...over,
 });
-const NO_LIBRARY: ObsRoot[] = [];
 
 function renderLibrary() {
   return render(
@@ -83,178 +82,70 @@ function renderLibrary() {
   );
 }
 
-function runningScan(progress: number) {
-  const job = {
-    id: 7,
-    type: "observatory_scan",
-    status: "running",
-    progress,
-    settings: JSON.stringify({ root_id: 1 }),
-  } as Job;
-  vi.spyOn(api, "getJobs").mockResolvedValue([job]);
-  vi.spyOn(api, "getJob").mockResolvedValue(job);
+const runningJob = { id: 7, type: "scan", status: "running", progress: 40, library_id: 11 } as Job;
+
+function startsScans() {
+  return {
+    video: vi.spyOn(api, "scanLibrary").mockResolvedValue({ message: "ok" }),
+    image: vi.spyOn(imageApi, "scanLibrary").mockResolvedValue({ job_id: 2 } as never),
+    audio: vi.spyOn(audioLibrariesApi, "scanLibrary").mockResolvedValue({ job_id: 3 }),
+  };
 }
 
-function browsePicker() {
-  vi.spyOn(api, "fsBrowse").mockResolvedValue({ path: "/media", dirs: ["pics"], parent: null });
-}
-
-async function chooseFolder() {
-  fireEvent.click(await screen.findByRole("button", { name: "Choose folder" }));
-  fireEvent.click(await screen.findByRole("button", { name: /Select "media"/ }));
-}
-
-describe("choosing the folder", () => {
-  it("with no folder shows the picker, starts a scan and shows progress then the library", async () => {
-    browsePicker();
-    let current = NO_LIBRARY;
-    let reads = 0;
-    vi.spyOn(observatoryApi, "roots").mockImplementation(async () => {
-      if (current === NO_LIBRARY || ++reads > 1) return current;
-      return [lib({ scanActive: true, lastScanAt: null, lastScanStatus: null })];
-    });
-    const addRoot = vi.spyOn(observatoryApi, "addRoot").mockImplementation(async () => {
-      current = [lib()];
-      return { ...lib({ scanActive: true, lastScanAt: null, lastScanStatus: null }), jobId: 7 };
-    });
-    runningScan(40);
-
+describe("with no folder added", () => {
+  it("points at Settings and offers no rescan", async () => {
+    vi.spyOn(api, "getLibraryFolders").mockResolvedValue([]);
     renderLibrary();
-    expect(await screen.findByText("Choose your media folder", { selector: "h3" })).toBeTruthy();
-    await chooseFolder();
-
-    await waitFor(() => expect(addRoot).toHaveBeenCalledWith("/media"));
-    const progress = await screen.findByRole("button", { name: "Scanning your folder: 40%" });
-    expect(progress.textContent).toBe("40%");
-    expect(await screen.findByRole("button", { name: "Rescan" }, { timeout: 9000 })).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
-  }, 14000);
-
-  it("shows the server's message for a refusal", async () => {
-    browsePicker();
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue(NO_LIBRARY);
-    vi.spyOn(observatoryApi, "addRoot").mockRejectedValue(
-      new Error('409: {"detail":"That folder overlaps another one","code":"root_overlaps"}'),
+    expect(await screen.findByText("Add your media folder", { selector: "h3" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Settings" }).getAttribute("href")).toBe(
+      "/settings?tab=libraries",
     );
-    renderLibrary();
-    await chooseFolder();
-    expect(await screen.findByText("That folder overlaps another one")).toBeTruthy();
-    expect(vi.mocked(toast.error)).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
   });
 });
 
-describe("scan status", () => {
-  it("unavailable shows the warning and keeps the old view", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([lib({ lastScanStatus: "unavailable" })]);
+describe("Refresh", () => {
+  it("starts the listing scan of each type of the folder", async () => {
+    vi.spyOn(api, "getLibraryFolders").mockResolvedValue([folder()]);
+    const scans = startsScans();
     renderLibrary();
-    expect(await screen.findByText(/can't reach your folder/)).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(scans.video).toHaveBeenCalledWith(11, false));
+    expect(scans.image).toHaveBeenCalledWith(12, {
+      run_phash: false,
+      run_nudenet: false,
+      reset: false,
+    });
+    expect(scans.audio).toHaveBeenCalledWith(13, false);
   });
 
-  it("root_changed points to the libraries list", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([lib({ lastScanStatus: "root_changed" })]);
+  it("waits while a scan of the folder runs", async () => {
+    vi.spyOn(api, "getLibraryFolders").mockResolvedValue([folder()]);
+    vi.spyOn(api, "getJobs").mockResolvedValue([runningJob]);
+    const scans = startsScans();
     renderLibrary();
-    expect(await screen.findByText(/The folder changed\. Remove this library/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Manage libraries" }).getAttribute("href")).toBe(
-      "/observatory/settings",
-    );
+    const busy = await screen.findByRole("button", { name: "Scanning your folder" });
+    expect(busy.hasAttribute("disabled")).toBe(true);
+    fireEvent.click(busy);
+    expect(scans.video).not.toHaveBeenCalled();
   });
 
-  it("disables Rescan while a scan runs and does not start another", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([lib({ scanActive: true })]);
-    runningScan(10);
-    const scan = vi.spyOn(observatoryApi, "scan");
+  it("is not a failure when a scan is already running (409)", async () => {
+    vi.spyOn(api, "getLibraryFolders").mockResolvedValue([folder()]);
+    startsScans();
+    vi.spyOn(api, "scanLibrary").mockRejectedValue(new Error('409: {"detail":"running"}'));
     renderLibrary();
-    const button = await screen.findByRole("button", { name: /^Scanning your folder/ });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(button);
-    expect(scan).not.toHaveBeenCalled();
-    expect(await screen.findByRole("button", { name: "Kyoto rain.mp4" })).toBeTruthy();
-  });
-
-  it("Rescan starts a scan", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([lib()]);
-    runningScan(5);
-    const scan = vi.spyOn(observatoryApi, "scan");
-    renderLibrary();
-    fireEvent.click(await screen.findByRole("button", { name: "Rescan" }));
-    await waitFor(() => expect(scan).toHaveBeenCalledTimes(1));
-    expect(scan).toHaveBeenCalledWith(1);
-  });
-
-  it("does not follow the scan job of another library", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([lib({ scanActive: true })]);
-    const other = {
-      id: 8,
-      type: "observatory_scan",
-      status: "running",
-      progress: 60,
-      settings: JSON.stringify({ root_id: 2 }),
-    } as Job;
-    const getJobs = vi.spyOn(api, "getJobs").mockResolvedValue([other]);
-    vi.spyOn(api, "getJob").mockResolvedValue(other);
-    renderLibrary();
-    expect(await screen.findByRole("button", { name: "Scanning your folder" })).toBeTruthy();
-    await waitFor(() => expect(getJobs).toHaveBeenCalled());
-    expect(screen.queryByText(/60%/)).toBeNull();
-  });
-
-  it("a scan_active answer says so and starts no job poll", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([lib()]);
-    vi.spyOn(observatoryApi, "scan").mockRejectedValue(
-      new Error('409: {"detail":"A scan is already running","code":"scan_active"}'),
-    );
-    const getJob = vi.spyOn(api, "getJob");
-    renderLibrary();
-    fireEvent.click(await screen.findByRole("button", { name: "Rescan" }));
-    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("A scan is already running"));
-    expect(getJob).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(api.scanLibrary).toHaveBeenCalled());
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("a failed rescan toasts through the shared handler", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([lib()]);
-    vi.spyOn(observatoryApi, "scan").mockRejectedValue(new Error('500: {"detail":"boom"}'));
+  it("says so when the scan could not start", async () => {
+    vi.spyOn(api, "getLibraryFolders").mockResolvedValue([folder()]);
+    startsScans();
+    vi.spyOn(api, "scanLibrary").mockRejectedValue(new Error('500: {"detail":"boom"}'));
     renderLibrary();
-    fireEvent.click(await screen.findByRole("button", { name: "Rescan" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("boom"));
-  });
-});
-
-describe("adding the first library", () => {
-  it("disables the folder choice while it is being sent", async () => {
-    browsePicker();
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue(NO_LIBRARY);
-    vi.spyOn(observatoryApi, "addRoot").mockImplementation(() => new Promise(() => {}));
-    renderLibrary();
-    await chooseFolder();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Select "media"/ }).matches(":disabled")).toBe(
-        true,
-      ),
-    );
-  });
-});
-
-describe("a finished job", () => {
-  it("refreshes every Observatory view", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([lib()]);
-    vi.spyOn(api, "getJobs").mockResolvedValue([]);
-    vi.spyOn(api, "getJob").mockResolvedValue({
-      id: 1,
-      type: "observatory_scan",
-      status: "completed",
-      progress: 100,
-    } as Job);
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    renderLibrary();
-    fireEvent.click(await screen.findByRole("button", { name: "Rescan" }));
-    await waitFor(() =>
-      expect(
-        invalidate.mock.calls.some(
-          ([filter]) => JSON.stringify(filter?.queryKey) === '["observatory"]' && filter?.predicate,
-        ),
-      ).toBe(true),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 });

@@ -39,3 +39,21 @@ describe("ImageViewerModal", () => {
     expect(screen.queryByRole("button", { name: "Play Live Photo" })).toBeNull();
   });
 });
+
+describe("ImageViewerModal as a dialog", () => {
+  it("is a labelled modal dialog that closes on Escape and returns focus", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const onClose = vi.fn();
+    const { unmount } = render(<ImageViewerModal img={img} onClose={onClose} />);
+    const dialog = screen.getByRole("dialog", { name: "a.heic" });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+});

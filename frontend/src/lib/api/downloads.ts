@@ -1,8 +1,7 @@
 import { BASE, req } from "./client";
-import type { DownloadItem, DownloadRequest } from "@/types/download";
+import type { DownloadRequest } from "@/types/download";
 
 export const downloadsApi = {
-  getDownloads: () => req<DownloadItem[]>("/downloads"),
   enqueueDownloads: (body: DownloadRequest) =>
     req<{ ids: number[] }>("/downloads", { method: "POST", body: JSON.stringify(body) }),
   deleteDownload: (id: number) => req<void>(`/downloads/${id}`, { method: "DELETE" }),

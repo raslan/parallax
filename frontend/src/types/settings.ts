@@ -7,11 +7,13 @@ export interface Settings {
   max_concurrent_transcodes: number;
   max_concurrent_jobs: number;
   max_concurrent_audio_transcodes: number;
+  max_concurrent_image_compress: number;
   tmdb_api_key: string;
   nudenet_model: string;
   speech_model: string;
   scan_batch_size: number;
   scan_prefetch: number;
+  library_check_minutes: number;
   subtitle_languages: string;
   subtitle_sync_engine: string;
   subtitle_translate_drop_hi: boolean;
@@ -30,11 +32,13 @@ export interface UpdateSettingsBody {
   max_concurrent_transcodes?: number;
   max_concurrent_jobs?: number;
   max_concurrent_audio_transcodes?: number;
+  max_concurrent_image_compress?: number;
   tmdb_api_key?: string;
   nudenet_model?: string;
   speech_model?: string;
   scan_batch_size?: number;
   scan_prefetch?: number;
+  library_check_minutes?: number;
   subtitle_languages?: string;
   subtitle_sync_engine?: string;
   subtitle_translate_drop_hi?: boolean;

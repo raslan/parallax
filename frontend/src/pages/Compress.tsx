@@ -1,24 +1,28 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Film, Zap, Loader2, TrendingDown, TrendingUp, Minus, SearchX } from "lucide-react";
-import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
-import { QueryError } from "@/components/QueryError";
-import { FileToolbar } from "@/components/FileToolbar";
+import { EmptyState } from "@/components/EmptyState";
+import { GridSkeleton } from "@/components/Skeletons";
+import { ShellBody } from "@/components/browse/ShellBody";
+import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
+import { useShellVideoFiles } from "@/hooks/useShellFiles";
+import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
+import { videoFields } from "@/lib/videoFields";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { compressApi, api, qk } from "@/lib/api";
-import { getErrorMessage } from "@/lib/api/client";
-import { useJobPoll } from "@/hooks/useJobPoll";
-import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
-import { useSort } from "@/hooks/useSort";
+import { useBulkJob } from "@/hooks/useBulkJob";
+import { useListSelection } from "@/hooks/useSelection";
+import { useShellSort } from "@/hooks/useSort";
 import type { VideoFile } from "@/types/file";
+import type { HeavyField } from "@/types/catalogue";
 import type { CompressAudioOptions, EncoderFamilies } from "@/types/compress";
 import { estimateLabel, estimateVideoSize } from "@/lib/compressEstimate";
 import { DEFAULT_AUDIO_PICK, estimateAudioBytes, type AudioPick } from "@/lib/compressAudio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { VideoThumbnail } from "@/components/VideoThumbnail";
-import { PageGrid } from "@/components/PageGrid";
 import { useGridSize } from "@/hooks/useGridSize";
 import { CompressEstimatePanel } from "@/components/compress/CompressEstimatePanel";
-import { CompressProgress } from "@/components/compress/CompressProgress";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { TapHint } from "@/components/TapHint";
@@ -28,9 +32,8 @@ import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { canRetryCpu } from "@/lib/retryCpu";
 import type { SortDir } from "@/components/FileSelectGrid";
-import { FileGridCard, FileListHeader, FileListRow, ColHeader } from "@/components/FileSelectGrid";
+import { FileListHeader, ColHeader } from "@/components/FileSelectGrid";
 import { filterByFilename, applySortDir } from "@/lib/fileGrid";
-import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { PageTitle } from "@/components/PageTitle";
 
 // Resolution-name convention: the number names the SHORT side in landscape
@@ -115,6 +118,17 @@ const ROUGH_HINT =
 
 type SortKey = "filename" | "codec" | "duration" | "size" | "savings";
 
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "filename", label: "Name" },
+  { value: "codec", label: "Codec" },
+  { value: "duration", label: "Duration" },
+  { value: "size", label: "Size" },
+  { value: "savings", label: "Savings" },
+];
+
+// The estimate reads each file's audio tracks, which the slim catalogue row does not carry.
+const COMPRESS_HEAVY: HeavyField[] = ["audio_tracks"];
+
 function sortFiles(
   files: VideoFile[],
   key: SortKey,
@@ -152,7 +166,10 @@ function sortFiles(
 
 export function Compress() {
   const queryClient = useQueryClient();
-  const [libraryId, setLibraryId] = useState<number | null>(null);
+  const [scroller, pageRef] = useScrollParent();
+  const builder = useQueryBuilder(videoFields);
+  const { evaluate } = builder;
+  const { shell, current, files, heavyQ } = useShellVideoFiles("compress", COMPRESS_HEAVY);
 
   const [codec, setCodec] = useState("hevc");
   const [crf, setCrf] = useState(28);
@@ -161,27 +178,14 @@ export function Compress() {
   const [maxResolution, setMaxResolution] = useState<string>("original");
   const [audioPick, setAudioPick] = useState<AudioPick>(DEFAULT_AUDIO_PICK);
 
-  const {
-    selected,
-    setSelected,
-    toggle: toggleFile,
-    selectAll: selectAllIds,
-    selectNone,
-    setOrder,
-    marqueeProps,
-  } = useSelection();
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const { sortKey, sortDir, toggleSort: handleSort } = useSort<SortKey>("filename");
+  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
 
   const [search, setSearch] = useState("");
-  const [starting, setStarting] = useState(false);
 
-  const { data: libraries = [] } = useQuery({
-    queryKey: qk.libraries(),
-    queryFn: () => api.getLibraries(),
-  });
   const { data: codecs = [] } = useQuery({
     queryKey: qk.compressCodecs(),
     queryFn: () => compressApi.codecs(),
@@ -210,13 +214,6 @@ export function Compress() {
   // The speed presets only change an NVENC or software encode; QSV and VAAPI have none.
   const showSpeed = !["qsv", "vaapi"].includes(families?.[codec] ?? "");
 
-  useEffect(() => {
-    if (libraryId == null && libraries.length > 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLibraryId(libraries[0]!.id);
-    }
-  }, [libraries, libraryId]);
-
   // Seed codec + CRF from the codec list once (prefers hevc). A `useQuery`
   // refetch changes the array identity — guard so it doesn't clobber the
   // user's later codec/CRF choice.
@@ -229,30 +226,8 @@ export function Compress() {
     setCrf(first.default_crf);
   }, [codecs]);
 
-  const {
-    data: files = null,
-    isLoading: loadingFiles,
-    error: filesError,
-    refetch: refetchFiles,
-  } = useQuery({
-    queryKey: qk.compressFiles(libraryId ?? -1),
-    queryFn: () => compressApi.libraryFiles(libraryId as number),
-    enabled: libraryId != null,
-  });
-
-  // Clear selection when switching libraries.
-  useEffect(() => {
-    setSelected(new Set());
-  }, [libraryId, setSelected]);
-
-  // Prune selection to still-existing files after a live refetch.
-  useEffect(() => {
-    if (!files) return;
-    setSelected((prev) => {
-      const next = new Set([...prev].filter((id) => files.some((f) => f.id === id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [files, setSelected]);
+  // A file added, removed or changed in the open library: read its rows again.
+  useLiveCatalogue("video", current?.libraries.find((l) => l.kind === "video")?.id);
 
   const handleCodecChange = (id: string) => {
     setCodec(id);
@@ -266,17 +241,31 @@ export function Compress() {
   }, [codec, codecs]);
 
   const displayFiles = useMemo(
-    () => (files ? sortFiles(files, sortKey, sortDir, enc) : null),
-    [files, sortKey, sortDir, enc],
+    () =>
+      files
+        ? sortFiles(
+            files.filter((f) => evaluate(f)),
+            sortKey,
+            sortDir,
+            enc,
+          )
+        : null,
+    [files, evaluate, sortKey, sortDir, enc],
   );
   const filteredFiles = useMemo(
     () => (displayFiles ? filterByFilename(displayFiles, search) : null),
     [displayFiles, search],
   );
-  const orderedIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
-  useSelectionOrder(setOrder, orderedIds);
+  const {
+    selected,
+    toggle: toggleFile,
+    selectAll: selectAllIds,
+    selectNone,
+    orderedIds,
+    selectedFiles,
+    marqueeProps,
+  } = useListSelection(filteredFiles);
 
-  const selectAll = () => filteredFiles && selectAllIds(filteredFiles.map((f) => f.id));
   // Each quick selection with its totals; the estimate depends on the settings, so
   // this recomputes on a settings change but not on every selection change.
   const smartSets = useMemo(() => {
@@ -315,12 +304,8 @@ export function Compress() {
   const smartOptions: SmartSelectOption[] = smartSets.map(({ ids, ...s }) => ({
     ...s,
     active: ids.length > 0 && ids.length === selected.size && ids.every((id) => selected.has(id)),
-    onSelect: () => setSelected(new Set(ids)),
+    onSelect: () => selectAllIds(ids),
   }));
-  const selectedFiles = useMemo(
-    () => (filteredFiles ?? []).filter((f) => selected.has(f.id)),
-    [filteredFiles, selected],
-  );
 
   const totalSourceSize = selectedFiles.reduce((s, f) => s + f.size, 0);
   const { bytes: totalEstSize, rough: totalRoughFiles } = sumEstimates(selectedFiles, enc);
@@ -333,59 +318,28 @@ export function Compress() {
   const TotalIcon =
     totalLabel.tone === "grow" ? TrendingUp : totalLabel.tone === "shrink" ? TrendingDown : Minus;
 
-  // Library-wide stats (all loaded files, not just selected)
-  const libraryTotalSize = useMemo(() => (files ?? []).reduce((s, f) => s + f.size, 0), [files]);
-  const { bytes: libraryEstSize, rough: libraryRoughFiles } = useMemo(
-    () => sumEstimates(files ?? [], enc),
-    [files, enc],
+  // Stats for every file in view (scope and filters applied), not just the selected ones
+  const viewTotalSize = useMemo(
+    () => (filteredFiles ?? []).reduce((s, f) => s + f.size, 0),
+    [filteredFiles],
   );
-  const librarySavingsPct =
-    libraryTotalSize > 0
-      ? Math.round(((libraryTotalSize - libraryEstSize) / libraryTotalSize) * 100)
-      : 0;
+  const { bytes: viewEstSize, rough: viewRoughFiles } = useMemo(
+    () => sumEstimates(filteredFiles ?? [], enc),
+    [filteredFiles, enc],
+  );
+  const viewSavingsPct =
+    viewTotalSize > 0 ? Math.round(((viewTotalSize - viewEstSize) / viewTotalSize) * 100) : 0;
 
-  useLiveFiles("video", libraryId, () => {
-    if (libraryId != null) {
-      void queryClient.invalidateQueries({ queryKey: qk.compressFiles(libraryId) });
+  const bulk = useBulkJob("compress", (done) => {
+    if (done.status === "completed") {
+      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
     }
   });
 
-  const {
-    jobId,
-    job,
-    status: jobStatus,
-    progress: jobProgress,
-    currentFile: jobCurrentFile,
-    error: jobError,
-    start: startJobPoll,
-    resume: resumeJobPoll,
-  } = useJobPoll({
-    onTerminal: (job) => {
-      if (job.status === "completed" && job.library_id != null) {
-        void queryClient.invalidateQueries({ queryKey: qk.compressFiles(job.library_id) });
-      }
-    },
-  });
-
-  // Resume polling any active compress job on mount
-  const { data: allJobs } = useQuery({
-    queryKey: qk.jobs(),
-    queryFn: () => api.getJobs(100),
-    refetchOnMount: "always",
-  });
-  useEffect(() => {
-    if (allJobs) resumeJobPoll(allJobs, (j) => j.type === "compress");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allJobs]);
-
-  const [startError, setStartError] = useState<string | null>(null);
-
-  const handleStart = async () => {
-    if (selectedFiles.length === 0 || starting) return;
-    setStarting(true);
-    setStartError(null);
-    try {
-      const { job_id } = await compressApi.start({
+  const handleStart = () => {
+    if (selectedFiles.length === 0) return;
+    void bulk.launch(() =>
+      compressApi.start({
         file_ids: selectedFiles.map((f) => f.id),
         codec,
         crf,
@@ -395,29 +349,125 @@ export function Compress() {
         audio_mode: audioPick.mode,
         audio_quality: audioPick.quality,
         audio_stereo: audioPick.stereo,
-      });
-      startJobPoll(job_id);
-    } catch (e: unknown) {
-      setStartError(getErrorMessage(e));
-    } finally {
-      setStarting(false);
-    }
+      }),
+    );
   };
 
-  const handleCancel = async () => {
-    if (jobId == null) return;
-    try {
-      await api.cancelJob(jobId);
-    } catch {
-      // Ignore error when canceling job
-    }
+  const estimateBadge = (f: VideoFile) => {
+    const est = estimate(f, enc);
+    const label = estimateLabel(est.bytes, f.size);
+    return (
+      <span
+        title={est.rough ? ROUGH_HINT : undefined}
+        className={cn(
+          "text-3xs font-semibold px-1.5 py-0.5 rounded bg-black/60 font-mono",
+          TONE_CLASS[label.tone],
+        )}
+      >
+        {est.rough && label.tone !== "none" ? "~" : ""}
+        {label.text}
+      </span>
+    );
   };
 
-  const isRunning = jobStatus === "running" || jobStatus === "pending";
-  const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
+  const estimateCells = (f: VideoFile) => {
+    const est = estimate(f, enc);
+    const label = estimateLabel(est.bytes, f.size);
+    return (
+      <>
+        <span
+          className={cn(
+            "text-xs shrink-0 w-16 text-right font-mono stacked:before:content-['→_']",
+            label.tone === "grow" ? "text-red-400" : "text-muted-foreground",
+          )}
+        >
+          {formatSize(est.bytes)}
+        </span>
+        <span
+          title={est.rough ? ROUGH_HINT : undefined}
+          className={cn("text-xs shrink-0 w-24 text-right font-semibold", TONE_CLASS[label.tone])}
+        >
+          {est.rough && label.tone !== "none" ? "~" : ""}
+          {label.text}
+        </span>
+      </>
+    );
+  };
+
+  const sortHeader = (label: string, key: SortKey, className: string) => (
+    <ColHeader
+      label={label}
+      sortKey={key}
+      current={sortKey}
+      dir={sortDir}
+      onSort={sort.toggleSort}
+      className={className}
+    />
+  );
+  const listHeader = (
+    <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
+      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
+      {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
+      {sortHeader("Current", "size", "w-16 justify-end shrink-0")}
+      <span className="w-16 text-right shrink-0 text-3xs uppercase tracking-wider text-muted-foreground/40">
+        Estimated
+      </span>
+      {sortHeader("Savings", "savings", "w-24 justify-end shrink-0")}
+    </FileListHeader>
+  );
+
+  const body = (
+    <ShellBody
+      shell={shell}
+      scroller={scroller}
+      icon={Film}
+      layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+      sort={sort.control}
+      search={search}
+      onSearch={setSearch}
+      registry={videoFields}
+      builder={builder}
+      error={heavyQ.error ? { error: heavyQ.error, retry: () => void heavyQ.refetch() } : null}
+    >
+      {!filteredFiles || heavyQ.isLoading ? (
+        <GridSkeleton />
+      ) : (
+        <div className="space-y-3">
+          <SmartSelect options={smartOptions} />
+          {filteredFiles.length === 0 ? (
+            <EmptyState
+              icon={files && files.length > 0 ? SearchX : Film}
+              title="No files found"
+              description={
+                files && files.length > 0
+                  ? "No files match your filters."
+                  : "No files in this folder."
+              }
+              size="sm"
+            />
+          ) : (
+            <VideoFileBrowser
+              items={filteredFiles}
+              viewMode={viewMode}
+              cardSize={gridSize}
+              scrollElement={scroller}
+              selected={selected}
+              onToggle={toggleFile}
+              onPlay={setPlayingFile}
+              marquee={marqueeProps}
+              cardBadge={estimateBadge}
+              listHeader={listHeader}
+              trailing={estimateCells}
+            />
+          )}
+        </div>
+      )}
+    </ShellBody>
+  );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
+    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       {playingFile && (
         <VideoPlayerModal
           file={playingFile}
@@ -436,9 +486,6 @@ export function Compress() {
       </div>
 
       <CompressEstimatePanel
-        libraries={libraries}
-        libraryId={libraryId}
-        onLibraryChange={setLibraryId}
         codecs={codecs}
         codec={codec}
         onCodecChange={handleCodecChange}
@@ -456,213 +503,33 @@ export function Compress() {
         audioOptions={audioOptions}
         audio={audioPick}
         onAudioChange={setAudioPick}
-        files={files}
+        files={filteredFiles}
         selectedCount={selected.size}
-        libraryTotalSize={libraryTotalSize}
-        libraryEstSize={libraryEstSize}
-        librarySavingsPct={librarySavingsPct}
+        viewTotalSize={viewTotalSize}
+        viewEstSize={viewEstSize}
+        viewSavingsPct={viewSavingsPct}
         totalSourceSize={totalSourceSize}
         totalEstSize={totalEstSize}
         totalSavingsPct={totalSavingsPct}
-        libraryRoughFiles={libraryRoughFiles}
+        viewRoughFiles={viewRoughFiles}
         totalRoughFiles={totalRoughFiles}
       />
 
-      {(isRunning || isDone) && jobId != null && (
-        <CompressProgress
-          isRunning={isRunning}
-          isDone={isDone}
-          jobStatus={jobStatus}
-          jobProgress={jobProgress}
-          jobCurrentFile={jobCurrentFile}
-          jobError={jobError}
-          startError={startError}
-          onCancel={handleCancel}
-          jobId={jobId}
-          canRetry={canRetryCpu(job)}
-          onRetried={startJobPoll}
-        />
-      )}
+      <BulkJobProgress
+        job={bulk}
+        jobId={bulk.jobId}
+        canRetry={canRetryCpu(bulk.job)}
+        onRetried={bulk.start}
+      />
 
-      {loadingFiles && (
-        <div className="flex items-center gap-3 text-muted-foreground/60 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading library files…
-        </div>
-      )}
-      {filesError && <QueryError error={filesError} onRetry={() => void refetchFiles()} />}
-
-      {filteredFiles && !loadingFiles && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <SmartSelect options={smartOptions} />
-          <FileToolbar
-            count={filteredFiles.length}
-            noun="file"
-            dragHint
-            onAll={selectAll}
-            onNone={selectNone}
-            search={search}
-            onSearchChange={setSearch}
-            view={{
-              mode: viewMode,
-              onModeChange: setViewMode,
-              gridSize,
-              onGridSizeChange: setGridSize,
-            }}
-          />
-
-          {filteredFiles.length === 0 ? (
-            <EmptyState
-              icon={search.trim() ? SearchX : Film}
-              title={search.trim() ? "No files match your search" : "No files in this library"}
-            />
-          ) : viewMode === "grid" ? (
-            <div className="flex-1 min-h-[200px]">
-              <PageGrid
-                {...marqueeProps}
-                items={filteredFiles}
-                getKey={(f) => f.id}
-                mode="grid"
-                itemHeight={180}
-                itemAspectRatio={4 / 3}
-                itemChromeHeight={48}
-                minColumnWidth={gridSize}
-                resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}-${gridSize}`}
-                renderItem={(f) => (
-                  <FileGridCard
-                    file={f}
-                    selected={selected.has(f.id)}
-                    onToggle={() => toggleFile(f.id)}
-                    onPlay={() => setPlayingFile(f)}
-                    badge={(() => {
-                      const est = estimate(f, enc);
-                      const label = estimateLabel(est.bytes, f.size);
-                      return (
-                        <span
-                          title={est.rough ? ROUGH_HINT : undefined}
-                          className={cn(
-                            "text-3xs font-semibold px-1.5 py-0.5 rounded bg-black/60 font-mono",
-                            TONE_CLASS[label.tone],
-                          )}
-                        >
-                          {est.rough && label.tone !== "none" ? "~" : ""}
-                          {label.text}
-                        </span>
-                      );
-                    })()}
-                  />
-                )}
-              />
-            </div>
-          ) : (
-            <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-                <ColHeader
-                  label="Filename"
-                  sortKey="filename"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="flex-1"
-                />
-                <ColHeader
-                  label="Codec"
-                  sortKey="codec"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-14 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Duration"
-                  sortKey="duration"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-14 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Current"
-                  sortKey="size"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-16 justify-end shrink-0"
-                />
-                <span className="w-16 text-right shrink-0 text-3xs uppercase tracking-wider text-muted-foreground/40">
-                  Estimated
-                </span>
-                <ColHeader
-                  label="Savings"
-                  sortKey="savings"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-24 justify-end shrink-0"
-                />
-              </FileListHeader>
-              <div className="flex-1 min-h-[200px]">
-                <PageGrid
-                  {...marqueeProps}
-                  items={filteredFiles}
-                  getKey={(f) => f.id}
-                  mode="list"
-                  itemHeight={50}
-                  resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}`}
-                  renderItem={(f) => (
-                    <FileListRow
-                      file={f}
-                      selected={selected.has(f.id)}
-                      onToggle={() => toggleFile(f.id)}
-                      onPlay={() => setPlayingFile(f)}
-                      thumbnail={
-                        <VideoThumbnail
-                          fileId={f.id}
-                          scannedAt={f.scanned_at}
-                          alt={f.filename}
-                          imgClassName="h-8 w-14 object-cover rounded"
-                          iconClassName="h-3.5 w-3.5 text-muted-foreground/40"
-                          fallbackClassName="h-8 w-14 bg-muted rounded"
-                        />
-                      }
-                      trailing={(() => {
-                        const est = estimate(f, enc);
-                        const label = estimateLabel(est.bytes, f.size);
-                        return (
-                          <>
-                            <span
-                              className={cn(
-                                "text-xs shrink-0 w-16 text-right font-mono stacked:before:content-['→_']",
-                                label.tone === "grow" ? "text-red-400" : "text-muted-foreground",
-                              )}
-                            >
-                              {formatSize(est.bytes)}
-                            </span>
-                            <span
-                              title={est.rough ? ROUGH_HINT : undefined}
-                              className={cn(
-                                "text-xs shrink-0 w-24 text-right font-semibold",
-                                TONE_CLASS[label.tone],
-                              )}
-                            >
-                              {est.rough && label.tone !== "none" ? "~" : ""}
-                              {label.text}
-                            </span>
-                          </>
-                        );
-                      })()}
-                    />
-                  )}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {body}
 
       <SelectionBar
         count={selected.size}
         bytes={totalSourceSize}
         onClear={selectNone}
+        onSelectAll={() => selectAllIds(orderedIds)}
+        selectAllDisabled={selected.size === orderedIds.length}
         summary={
           <span className="flex items-center gap-2 text-sm">
             <SelectionResultLead />
@@ -686,8 +553,8 @@ export function Compress() {
           </span>
         }
       >
-        <Button size="sm" onClick={handleStart} disabled={isRunning || starting}>
-          {starting ? (
+        <Button size="sm" onClick={handleStart} disabled={bulk.isRunning || bulk.starting}>
+          {bulk.starting ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (
             <Zap className="h-4 w-4 mr-2" />
@@ -695,8 +562,6 @@ export function Compress() {
           Compress
         </Button>
       </SelectionBar>
-
-      {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="video" />}
     </div>
   );
 }

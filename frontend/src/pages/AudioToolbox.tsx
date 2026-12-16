@@ -1,35 +1,46 @@
-import { useState, useEffect, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { AudioLines, Wrench, Loader2, SearchX } from "lucide-react";
-import { EmptyState, NoLibrariesState } from "@/components/EmptyState";
-import { QueryError } from "@/components/QueryError";
-import { FileToolbar } from "@/components/FileToolbar";
-import { api, audioFilesApi, audioLibrariesApi, audioToolboxApi, qk } from "@/lib/api";
-import type { AudioToolboxStartBody } from "@/lib/api/audioToolbox";
-import { getErrorMessage } from "@/lib/api/client";
-import type { AudioFile } from "@/types/audio";
-import { FileListHeader, FileListRow, ColHeader, type SortDir } from "@/components/FileSelectGrid";
-import { filterByFilename, applySortDir } from "@/lib/fileGrid";
-import { useLiveFiles } from "@/hooks/useLiveFiles";
-import { useJobPoll } from "@/hooks/useJobPoll";
-import { useSelection, useSelectionOrder } from "@/hooks/useSelection";
-import { useSort } from "@/hooks/useSort";
+import { EmptyState } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
+import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
+import { SelectionBar } from "@/components/SelectionBar";
+import { ListSkeleton } from "@/components/Skeletons";
+import { TapHint } from "@/components/TapHint";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { PageGrid } from "@/components/PageGrid";
 import {
   AudioToolboxFixChips,
   type AudioFixKey,
   type AudioFixValues,
 } from "@/components/audio-toolbox/AudioToolboxFixChips";
-import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
-import { SelectionBar } from "@/components/SelectionBar";
-import { TapHint } from "@/components/TapHint";
-import { CompressProgress } from "@/components/compress/CompressProgress";
-import { sumSizeOf } from "@/lib/format";
+import { ShellBody } from "@/components/browse/ShellBody";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
+import { AudioFileBrowser } from "@/components/files/AudioFileBrowser";
+import { ColHeader, FileListHeader, type SortDir } from "@/components/FileSelectGrid";
 import { Button } from "@/components/ui/button";
-import { PageTitle } from "@/components/PageTitle";
+import { useBulkJob } from "@/hooks/useBulkJob";
+import { useGridSize } from "@/hooks/useGridSize";
+import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
+import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useListSelection } from "@/hooks/useSelection";
+import { useShellAudioFiles } from "@/hooks/useShellFiles";
+import { useShellSort } from "@/hooks/useSort";
+import { audioFilesApi, audioToolboxApi } from "@/lib/api";
+import type { AudioToolboxStartBody } from "@/lib/api/audioToolbox";
+import { audioFields } from "@/lib/audioFields";
+import { searchByName, sortByValue } from "@/lib/fileRows";
+import { sumSizeOf } from "@/lib/format";
+import type { AudioFile } from "@/types/audio";
 
 type SortKey = "filename" | "codec" | "duration" | "size";
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "filename", label: "Name" },
+  { value: "codec", label: "Codec" },
+  { value: "duration", label: "Duration" },
+  { value: "size", label: "Size" },
+];
 
 const FIX_LABELS = {
   done: "Fix complete",
@@ -44,34 +55,15 @@ const AUDIO_FIX_DEFAULTS: AudioFixValues = {
 };
 
 function sortFiles(files: AudioFile[], key: SortKey, dir: SortDir): AudioFile[] {
-  const sorted = [...files].sort((a, b) => {
-    let va: number | string, vb: number | string;
-    switch (key) {
-      case "filename":
-        va = a.filename.toLowerCase();
-        vb = b.filename.toLowerCase();
-        break;
-      case "codec":
-        va = a.codec_name ?? "";
-        vb = b.codec_name ?? "";
-        break;
-      case "duration":
-        va = a.duration ?? 0;
-        vb = b.duration ?? 0;
-        break;
-      case "size":
-        va = a.size;
-        vb = b.size;
-        break;
-    }
-    return va < vb ? -1 : va > vb ? 1 : 0;
-  });
-  return applySortDir(sorted, dir);
+  return sortByValue(files, (f) => (key === "codec" ? f.codec_name : f[key]), dir);
 }
 
 export function AudioToolbox() {
   const queryClient = useQueryClient();
-  const [libraryId, setLibraryId] = useState<number | null>(null);
+  const [scroller, pageRef] = useScrollParent();
+  const builder = useQueryBuilder(audioFields);
+  const { evaluate } = builder;
+  const { shell, libraryId, files } = useShellAudioFiles("audio-toolbox");
 
   const [activeFixes, setActiveFixes] = useState<Set<AudioFixKey>>(() => new Set());
   const [fixValues, setFixValues] = useState<AudioFixValues>(AUDIO_FIX_DEFAULTS);
@@ -85,154 +77,120 @@ export function AudioToolbox() {
       return next;
     });
 
-  const {
-    selected,
-    setSelected,
-    toggle: toggleFile,
-    selectAll: selectAllIds,
-    selectNone,
-    setOrder,
-    marqueeProps,
-  } = useSelection();
-  const { sortKey, sortDir, toggleSort: handleSort } = useSort<SortKey>("filename");
-  const [playingFile, setPlayingFile] = useState<AudioFile | null>(null);
-
+  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const { sortKey, sortDir } = sort;
+  const [playing, setPlaying] = useState<AudioFile | null>(null);
   const [search, setSearch] = useState("");
-  const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
+  // Folders only: audio files have no thumbnails, so they are always a list.
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [gridSize, setGridSize] = useGridSize(200);
 
-  const { data: libraries = [] } = useQuery({
-    queryKey: qk.audioLibraries(),
-    queryFn: () => audioLibrariesApi.listLibraries(),
-  });
+  // A file added, removed or changed in the open library: read its rows again.
+  useLiveCatalogue("audio", libraryId);
 
-  useEffect(() => {
-    if (libraryId == null && libraries.length > 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLibraryId(libraries[0]!.id);
-    }
-  }, [libraries, libraryId]);
-
-  const {
-    data: files = null,
-    isLoading: loadingFiles,
-    error: filesError,
-    refetch: refetchFiles,
-  } = useQuery({
-    queryKey: qk.audioFiles(libraryId ?? -1),
-    queryFn: () => audioFilesApi.list(libraryId as number),
-    enabled: libraryId != null,
-  });
-
-  // Clear selection when switching libraries.
-  useEffect(() => {
-    setSelected(new Set());
-  }, [libraryId, setSelected]);
-
-  // Prune selection to still-existing files after a live refetch.
-  useEffect(() => {
-    if (!files) return;
-    setSelected((prev) => {
-      const next = new Set([...prev].filter((id) => files.some((f) => f.id === id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [files, setSelected]);
-
-  const displayFiles = useMemo(
-    () => (files ? sortFiles(files, sortKey, sortDir) : null),
-    [files, sortKey, sortDir],
-  );
   const filteredFiles = useMemo(
-    () => (displayFiles ? filterByFilename(displayFiles, search) : null),
-    [displayFiles, search],
+    () =>
+      files
+        ? sortFiles(
+            searchByName(
+              files.filter((f) => evaluate(f)),
+              search,
+            ),
+            sortKey,
+            sortDir,
+          )
+        : null,
+    [files, evaluate, search, sortKey, sortDir],
   );
-  const orderedIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
-  useSelectionOrder(setOrder, orderedIds);
+  const { selected, toggle, selectAll, selectNone, orderedIds, selectedFiles, marqueeProps } =
+    useListSelection(filteredFiles);
 
-  const selectAll = () => filteredFiles && selectAllIds(filteredFiles.map((f) => f.id));
-
-  const selectedFiles = useMemo(
-    () => (filteredFiles ?? []).filter((f) => selected.has(f.id)),
-    [filteredFiles, selected],
-  );
-
-  useLiveFiles("audio", libraryId, () => {
-    if (libraryId != null) {
-      void queryClient.invalidateQueries({ queryKey: qk.audioFiles(libraryId) });
+  const job = useBulkJob("audio_toolbox", (done) => {
+    if (done.status === "completed") {
+      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
     }
   });
-
-  const {
-    jobId,
-    status: jobStatus,
-    progress: jobProgress,
-    currentFile: jobCurrentFile,
-    error: jobError,
-    start: startJobPoll,
-    resume: resumeJobPoll,
-  } = useJobPoll({
-    onTerminal: (job) => {
-      if (job.status === "completed" && job.library_id != null) {
-        void queryClient.invalidateQueries({ queryKey: qk.audioFiles(job.library_id) });
-      }
-    },
-  });
-
-  const { data: allJobs } = useQuery({
-    queryKey: qk.jobs(),
-    queryFn: () => api.getJobs(100),
-    refetchOnMount: "always",
-  });
-  useEffect(() => {
-    if (allJobs) resumeJobPoll(allJobs, (j) => j.type === "audio_toolbox");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allJobs]);
 
   const hasFix = activeFixes.size > 0;
 
-  const handleStart = async () => {
-    if (selectedFiles.length === 0 || !hasFix || starting) return;
-    setStarting(true);
-    setStartError(null);
-    try {
-      const body: AudioToolboxStartBody = {
-        file_ids: selectedFiles.map((f) => f.id),
-        trim_start: activeFixes.has("trim") ? fixValues.trimStart : 0,
-        trim_end: activeFixes.has("trim") ? fixValues.trimEnd : 0,
-        channel_op: activeFixes.has("channel") ? fixValues.channelOp : null,
-        normalize: activeFixes.has("normalize"),
-        to_m4a: activeFixes.has("m4a"),
-        keep_original: keepOriginal,
-      };
-      const { job_id } = await audioToolboxApi.start(body);
-      startJobPoll(job_id);
-    } catch (e: unknown) {
-      setStartError(getErrorMessage(e));
-    } finally {
-      setStarting(false);
-    }
+  const handleStart = () => {
+    if (selectedFiles.length === 0 || !hasFix) return;
+    const body: AudioToolboxStartBody = {
+      file_ids: selectedFiles.map((f) => f.id),
+      trim_start: activeFixes.has("trim") ? fixValues.trimStart : 0,
+      trim_end: activeFixes.has("trim") ? fixValues.trimEnd : 0,
+      channel_op: activeFixes.has("channel") ? fixValues.channelOp : null,
+      normalize: activeFixes.has("normalize"),
+      to_m4a: activeFixes.has("m4a"),
+      keep_original: keepOriginal,
+    };
+    void job.launch(() => audioToolboxApi.start(body));
   };
 
-  const handleCancel = async () => {
-    if (jobId == null) return;
-    try {
-      await api.cancelJob(jobId);
-    } catch {
-      // Ignore error when canceling job
-    }
-  };
+  const sortHeader = (label: string, key: SortKey, className: string) => (
+    <ColHeader
+      label={label}
+      sortKey={key}
+      current={sortKey}
+      dir={sortDir}
+      onSort={sort.toggleSort}
+      className={className}
+    />
+  );
+  const listHeader = (
+    <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
+      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
+      {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
+      {sortHeader("Size", "size", "w-16 justify-end shrink-0")}
+    </FileListHeader>
+  );
 
-  const isRunning = jobStatus === "running" || jobStatus === "pending";
-  const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
+  const body = (
+    <ShellBody
+      shell={shell}
+      scroller={scroller}
+      icon={AudioLines}
+      layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+      sort={sort.control}
+      search={search}
+      onSearch={setSearch}
+      registry={audioFields}
+      builder={builder}
+    >
+      {!filteredFiles ? (
+        <ListSkeleton />
+      ) : filteredFiles.length === 0 ? (
+        <EmptyState
+          icon={files && files.length > 0 ? SearchX : AudioLines}
+          title="No files found"
+          description={
+            files && files.length > 0 ? "No files match your filters." : "No files in this folder."
+          }
+          size="sm"
+        />
+      ) : (
+        <AudioFileBrowser
+          items={filteredFiles}
+          scrollElement={scroller}
+          selected={selected}
+          onToggle={toggle}
+          onPlay={setPlaying}
+          marquee={marqueeProps}
+          listHeader={listHeader}
+        />
+      )}
+    </ShellBody>
+  );
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
-      {playingFile && (
+    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
+      {playing && (
         <VideoPlayerModal
-          file={playingFile}
-          streamUrl={audioFilesApi.streamUrl(playingFile.id)}
+          file={playing}
+          streamUrl={audioFilesApi.streamUrl(playing.id)}
           isAudio
-          onClose={() => setPlayingFile(null)}
+          onClose={() => setPlaying(null)}
         />
       )}
 
@@ -246,12 +204,9 @@ export function AudioToolbox() {
       </div>
 
       <div className="shrink-0 space-y-3">
-        <LibraryBar
-          libraries={libraries}
-          libraryId={libraryId}
-          onLibraryChange={setLibraryId}
-          right={<KeepOriginalsToggle checked={keepOriginal} onChange={setKeepOriginal} />}
-        />
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <KeepOriginalsToggle checked={keepOriginal} onChange={setKeepOriginal} />
+        </div>
         <div className="rounded-lg border bg-card p-4">
           <AudioToolboxFixChips
             active={activeFixes}
@@ -263,116 +218,25 @@ export function AudioToolbox() {
         </div>
       </div>
 
-      {(isRunning || isDone) && jobId != null && (
-        <CompressProgress
-          isRunning={isRunning}
-          isDone={isDone}
-          jobStatus={jobStatus}
-          jobProgress={jobProgress}
-          jobCurrentFile={jobCurrentFile}
-          jobError={jobError}
-          startError={startError}
-          onCancel={handleCancel}
-          labels={FIX_LABELS}
-        />
-      )}
+      <BulkJobProgress job={job} labels={FIX_LABELS} />
 
-      {loadingFiles && (
-        <div className="flex items-center gap-3 text-muted-foreground/60 text-sm">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading library files…
-        </div>
-      )}
-      {filesError && <QueryError error={filesError} onRetry={() => void refetchFiles()} />}
-
-      {filteredFiles && !loadingFiles && (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          <FileToolbar
-            count={filteredFiles.length}
-            noun="file"
-            onAll={selectAll}
-            onNone={selectNone}
-            search={search}
-            onSearchChange={setSearch}
-          />
-
-          {filteredFiles.length === 0 ? (
-            <EmptyState
-              icon={search.trim() ? SearchX : AudioLines}
-              title={search.trim() ? "No files match your search" : "No files in this library"}
-            />
-          ) : (
-            <div className="flex-1 min-h-0 flex flex-col border border-border/50 rounded-lg overflow-hidden">
-              <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-                <ColHeader
-                  label="Filename"
-                  sortKey="filename"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="flex-1"
-                />
-                <ColHeader
-                  label="Codec"
-                  sortKey="codec"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-14 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Duration"
-                  sortKey="duration"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-14 justify-end shrink-0"
-                />
-                <ColHeader
-                  label="Size"
-                  sortKey="size"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={handleSort}
-                  className="w-16 justify-end shrink-0"
-                />
-              </FileListHeader>
-              <div className="flex-1 min-h-[200px]">
-                <PageGrid
-                  {...marqueeProps}
-                  items={filteredFiles}
-                  getKey={(f) => f.id}
-                  mode="list"
-                  itemHeight={50}
-                  resetKey={`${libraryId}-${sortKey}-${sortDir}-${search}`}
-                  renderItem={(f) => (
-                    <FileListRow
-                      file={f}
-                      clickAction="select"
-                      selected={selected.has(f.id)}
-                      onToggle={() => toggleFile(f.id)}
-                      onPlay={() => setPlayingFile(f)}
-                    />
-                  )}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {body}
 
       <SelectionBar
         count={selected.size}
         bytes={sumSizeOf(filteredFiles ?? [], selected)}
         onClear={selectNone}
+        onSelectAll={() => selectAll(orderedIds)}
+        selectAllDisabled={selected.size === orderedIds.length}
       >
         <TapHint content={hasFix ? undefined : "Pick at least one fix"}>
           <Button
             size="sm"
             onClick={handleStart}
-            disabled={!hasFix || isRunning || starting}
+            disabled={!hasFix || job.isRunning || job.starting}
             title={!hasFix ? "Pick at least one fix" : undefined}
           >
-            {starting ? (
+            {job.starting ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
             ) : (
               <Wrench className="h-4 w-4 mr-2" />
@@ -381,8 +245,6 @@ export function AudioToolbox() {
           </Button>
         </TapHint>
       </SelectionBar>
-
-      {libraries.length === 0 && !loadingFiles && <NoLibrariesState kind="audio" />}
     </div>
   );
 }

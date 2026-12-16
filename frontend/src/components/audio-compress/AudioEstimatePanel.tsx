@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
-import type { Library } from "@/types/library";
 import type { AudioCodec } from "@/types/audio";
-import { LibraryBar, KeepOriginalsToggle } from "@/components/LibraryBar";
+import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
 import { Slider } from "@/components/ui/slider";
 import { RadioToggle } from "@/components/RadioToggle";
 import {
@@ -33,9 +32,6 @@ function getBitrateTier(
 }
 
 export function AudioEstimatePanel({
-  libraries,
-  libraryId,
-  onLibraryChange,
   codecs,
   codec,
   onCodecChange,
@@ -48,12 +44,9 @@ export function AudioEstimatePanel({
   selectedCount,
   currentBytes,
   estimatedBytes,
-  libraryBytes,
-  libraryEstBytes,
+  viewBytes,
+  viewEstBytes,
 }: {
-  libraries: Library[];
-  libraryId: number | null;
-  onLibraryChange: (id: number) => void;
   codecs: AudioCodec[];
   codec: string;
   onCodecChange: (id: string) => void;
@@ -66,23 +59,23 @@ export function AudioEstimatePanel({
   selectedCount: number;
   currentBytes: number;
   estimatedBytes: number;
-  libraryBytes: number;
-  libraryEstBytes: number;
+  viewBytes: number;
+  viewEstBytes: number;
 }) {
   const [open, setOpen] = useState(false);
   const selectedCodec = codecs.find((c) => c.id === codec);
   const tier = getBitrateTier(selectedCodec, bitrate);
 
   const useSel = selectedCount > 0;
-  const curBytes = useSel ? currentBytes : libraryBytes;
-  const estBytes = useSel ? estimatedBytes : libraryEstBytes;
+  const curBytes = useSel ? currentBytes : viewBytes;
+  const estBytes = useSel ? estimatedBytes : viewEstBytes;
   const savings = audioSavingsPct(curBytes, estBytes);
   const estimateCards = [
     { label: "Selected", value: `${selectedCount}`, sub: `file${selectedCount !== 1 ? "s" : ""}` },
     {
       label: "Current size",
       value: formatSize(curBytes),
-      sub: useSel ? "for selection" : "whole library",
+      sub: useSel ? "for selection" : "files shown",
     },
     {
       label: "Estimated output",
@@ -94,18 +87,13 @@ export function AudioEstimatePanel({
 
   return (
     <div className="shrink-0 space-y-3">
-      <LibraryBar
-        libraries={libraries}
-        libraryId={libraryId}
-        onLibraryChange={onLibraryChange}
-        right={
-          <KeepOriginalsToggle
-            checked={keepOriginal}
-            onChange={onKeepOriginalChange}
-            hint="Move source to _originals/ before replacing — restore or free space later"
-          />
-        }
-      />
+      <div className="rounded-lg border bg-card px-4 py-3">
+        <KeepOriginalsToggle
+          checked={keepOriginal}
+          onChange={onKeepOriginalChange}
+          hint="Move source to _originals/ before replacing — restore or free space later"
+        />
+      </div>
 
       <Sheet open={open} onOpenChange={setOpen} modal={false}>
         <SheetTrigger asChild>

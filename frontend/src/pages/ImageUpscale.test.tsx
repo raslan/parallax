@@ -8,8 +8,15 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    api: { ...actual.api, getJobs: vi.fn(), getJob: vi.fn(), cancelJob: vi.fn() },
-    imageApi: { ...actual.imageApi, listLibraries: vi.fn(), listImages: vi.fn() },
+    api: {
+      ...actual.api,
+      getJobs: vi.fn(),
+      getJob: vi.fn(),
+      cancelJob: vi.fn(),
+      getLibraryFolders: vi.fn(),
+      getCatalogue: vi.fn(),
+    },
+    imageApi: { ...actual.imageApi, listLibraries: vi.fn() },
     upscaleApi: { tiers: vi.fn(), start: vi.fn() },
   };
 });
@@ -55,21 +62,24 @@ const withClips = (ids: number[], shared = false, ready = true) =>
 
 const img = (id: number, name: string, w: number, h: number) => ({
   id,
+  kind: "image" as const,
   library_id: 1,
-  path: `/lib/${name}`,
-  filename: name,
-  extension: ".jpg",
+  rel_path: name,
+  name,
+  codec: ".jpg",
   size: 1000 * id,
   width: w,
   height: h,
-  scanned_at: null,
+  has_thumbnail: false,
+  has: [],
+  missing: [],
 });
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/image-upscale?lib=1"]}>
         <ConfirmProvider>
           <ImageUpscale />
         </ConfirmProvider>
@@ -82,7 +92,10 @@ beforeEach(() => {
   vi.mocked(imageApi.listLibraries).mockResolvedValue([
     { id: 1, name: "Photos", path: "/lib" },
   ] as never);
-  vi.mocked(imageApi.listImages).mockResolvedValue([
+  vi.mocked(api.getLibraryFolders).mockResolvedValue([
+    { id: 1, name: "Photos", path: "/lib", libraries: [{ kind: "image", id: 1 }] },
+  ] as never);
+  vi.mocked(api.getCatalogue).mockResolvedValue([
     img(1, "a.jpg", 1000, 800),
     img(2, "b.jpg", 4000, 3000),
   ] as never);
@@ -138,10 +151,10 @@ describe("ImageUpscale", () => {
   });
 
   it("says how many selected images will be saved as JPEG", async () => {
-    vi.mocked(imageApi.listImages).mockResolvedValue([
-      { ...img(1, "a.HEIC", 1000, 800), extension: ".HEIC" },
+    vi.mocked(api.getCatalogue).mockResolvedValue([
+      { ...img(1, "a.HEIC", 1000, 800), codec: ".HEIC" },
       img(2, "b.jpg", 4000, 3000),
-      { ...img(3, "c.avif", 500, 500), extension: ".avif" },
+      { ...img(3, "c.avif", 500, 500), codec: ".avif" },
     ] as never);
     renderPage();
     fireEvent.click(await screen.findByText("a.HEIC"));
@@ -210,7 +223,7 @@ describe("ImageUpscale", () => {
     );
   });
 
-  it("replace originals keeps them in quarantine by default and needs no confirmation", async () => {
+  it("replace originals keeps the originals by default and needs no confirmation", async () => {
     renderPage();
     fireEvent.click(await screen.findByText("a.jpg"));
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));
@@ -238,8 +251,8 @@ describe("ImageUpscale", () => {
   });
 
   it("the overwrite confirmation says HEIC originals are deleted and replaced by a JPEG", async () => {
-    vi.mocked(imageApi.listImages).mockResolvedValue([
-      { ...img(1, "a.HEIC", 1000, 800), extension: ".HEIC" },
+    vi.mocked(api.getCatalogue).mockResolvedValue([
+      { ...img(1, "a.HEIC", 1000, 800), codec: ".HEIC" },
       img(2, "b.jpg", 400, 300),
     ] as never);
     renderPage();
@@ -377,18 +390,39 @@ describe("ImageUpscale", () => {
   });
 
   it("blocks the run when the output would be over 150 MP", async () => {
-    vi.mocked(imageApi.listImages).mockResolvedValue([img(1, "huge.jpg", 15000, 11000)] as never);
+    vi.mocked(api.getCatalogue).mockResolvedValue([img(1, "huge.jpg", 15000, 11000)] as never);
     renderPage();
     fireEvent.click(await screen.findByText("huge.jpg"));
     const btn = (await screen.findByRole("button", { name: /Upscale 1/ })) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(screen.getByText(/Too large/)).toBeDefined();
   });
+  it("offers quick picks by the short side", async () => {
+    renderPage();
+    await screen.findByText("a.jpg");
+    expect(screen.queryByRole("button", { name: /smaller than 720p/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /smaller than 1080p/ }));
+    expect(await screen.findByRole("button", { name: /Upscale 1/ })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /^Select all shown\s*2 files/ }));
+    expect(await screen.findByRole("button", { name: /Upscale 2/ })).toBeDefined();
+  });
+
+  it("waits for the Live Photo lookup before it can start", async () => {
+    vi.mocked(useLiveClips).mockReturnValue({ clips: {}, ready: false, settled: false });
+    renderPage();
+    fireEvent.click(await screen.findByText("a.jpg"));
+    const btn = (await screen.findByRole("button", { name: /Upscale 1/ })) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    vi.mocked(useLiveClips).mockReturnValue({ clips: {}, ready: true, settled: true });
+  });
+
   it("only counts and sends the selected images that are still visible", async () => {
     renderPage();
     fireEvent.click(await screen.findByText("a.jpg"));
     await screen.findByRole("button", { name: /Upscale 1/ });
-    fireEvent.change(screen.getByPlaceholderText("Search images…"), { target: { value: "zzz" } });
+    // jsdom is phone width, where the name box lives in the sheet.
+    fireEvent.click(screen.getByRole("button", { name: /View & Filter/ }));
+    fireEvent.change(screen.getByPlaceholderText("Filter by name…"), { target: { value: "zzz" } });
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Upscale \d/ })).toBeNull());
   });
 });

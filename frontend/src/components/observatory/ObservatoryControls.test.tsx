@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
-import { libraryFields } from "@/lib/observatoryFields";
+import { fieldsFor } from "@/lib/observatoryFields";
 import type { GridSize } from "@/lib/observatoryGrid";
 import { closeViewOptions, openViewOptions } from "@/test/viewOptions";
 import type {
@@ -55,7 +55,8 @@ function Page({
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<ObsSort>("added");
   const [dir, setDir] = useState<ObsSortDir>("desc");
-  const builder = useQueryBuilder(libraryFields);
+  const registry = useMemo(() => fieldsFor("all", new Map()), []);
+  const builder = useQueryBuilder(registry);
   return (
     <ObservatoryControls
       browse={browse}
@@ -78,7 +79,7 @@ function Page({
       }}
       onSortDir={() => setDir((d) => (d === "asc" ? "desc" : "asc"))}
       showSort={showSort}
-      registry={libraryFields}
+      registry={registry}
       builder={builder}
     />
   );
@@ -105,6 +106,13 @@ describe("the control row", () => {
     expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
   });
 
+  it("shows the name box in the row on desktop, and it counts in the badge", () => {
+    media.desktop = true;
+    render(<Page />);
+    fireEvent.change(nameBox(), { target: { value: "beach" } });
+    expect(screen.getByRole("button", { name: "View & Filter, 1 active" })).toBeTruthy();
+  });
+
   it("has Feed only where the page says so, and pressing it asks the page to start it", () => {
     const onFeed = vi.fn();
     const { unmount } = render(<Page onFeed={onFeed} />);
@@ -122,8 +130,10 @@ describe("View & Filter sheet", () => {
     render(<Page />);
     const sheet = await openViewOptions();
     expect(groups(sheet)).toEqual(["Show", "Tile size"]);
+    // On desktop the name box sits in the control row, not in the sheet.
+    expect(within(sheet).queryByRole("textbox") === null).toBe(desktop);
     const inOrder = [
-      nameBox(),
+      ...(desktop ? [] : [nameBox()]),
       within(sheet).getByRole("radiogroup", { name: "Show" }),
       within(sheet).getByRole("radiogroup", { name: "Tile size" }),
       within(sheet).getByRole("combobox", { name: "Sort" }),
@@ -262,7 +272,7 @@ describe("naming a file on a phone", () => {
     media.desktop = true;
     const sheet = await open();
     const before = sheet.className;
-    fireEvent.focus(nameBox());
+    fireEvent.focus(screen.getByRole("textbox", { name: "Filter by file name", hidden: true }));
     expect(sheet.className).toBe(before);
     expect(dim()).toBeTruthy();
     expect(screen.queryByText(HINT)).toBeNull();

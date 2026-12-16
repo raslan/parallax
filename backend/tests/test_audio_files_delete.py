@@ -28,16 +28,22 @@ def seeded(engine, tmp_path):
         return row.id
 
     ids = {"a": mk("a.mp3"), "b": mk("b.mp3"), "c": mk("c.mp3")}
+    lib_id = lib.id
     db.close()
-    return tmp_path, lib, ids
+    return tmp_path, lib_id, ids
 
 
-def test_delete_keep_original_moves_to_originals(client, seeded, engine):
-    tmp_path, _lib, ids = seeded
-    r = client.post("/api/audio-files/delete", json={"file_ids": [ids["a"]]})
+def _delete(client, lib_id, *file_ids):
+    body = {"library_id": lib_id, "file_ids": list(file_ids)}
+    return client.post("/api/audio-files/delete", json=body)
+
+
+def test_delete_moves_to_originals(client, seeded, engine):
+    tmp_path, lib, ids = seeded
+    r = _delete(client, lib, ids["a"])
     assert r.status_code == 204
     assert not (tmp_path / "a.mp3").exists()
-    assert (tmp_path / "_originals" / "a.mp3").exists()
+    assert (tmp_path / "_originals/audio/a.mp3").exists()
 
     Session = sessionmaker(bind=engine)
     db = Session()
@@ -45,33 +51,37 @@ def test_delete_keep_original_moves_to_originals(client, seeded, engine):
     db.close()
 
 
-def test_delete_hard_removes_file(client, seeded):
-    tmp_path, _lib, ids = seeded
+def test_delete_leaves_another_librarys_files_alone(client, seeded, engine):
+    tmp_path, lib, ids = seeded
     r = client.post(
-        "/api/audio-files/delete",
-        json={"file_ids": [ids["b"]], "keep_original": False},
+        "/api/audio-files/delete", json={"library_id": lib + 1000, "file_ids": [ids["b"]]}
     )
     assert r.status_code == 204
-    assert not (tmp_path / "b.mp3").exists()
-    assert not (tmp_path / "_originals").exists()
+    assert (tmp_path / "b.mp3").exists()
+    db = sessionmaker(bind=engine)()
+    assert db.get(AudioFile, ids["b"]) is not None
+    db.close()
 
 
-def test_delete_collision_suffixes_with_id(client, seeded):
-    tmp_path, _lib, ids = seeded
-    originals = tmp_path / "_originals"
-    originals.mkdir()
+def test_delete_needs_a_library(client, seeded):
+    _tmp, _lib, ids = seeded
+    r = client.post("/api/audio-files/delete", json={"file_ids": [ids["a"]]})
+    assert r.status_code == 422
+
+
+def test_delete_collision_takes_the_next_number(client, seeded):
+    tmp_path, lib, ids = seeded
+    originals = tmp_path / "_originals" / "audio"
+    originals.mkdir(parents=True)
     (originals / "c.mp3").write_bytes(b"old")
 
-    r = client.post("/api/audio-files/delete", json={"file_ids": [ids["c"]]})
+    r = _delete(client, lib, ids["c"])
     assert r.status_code == 204
     assert (originals / "c.mp3").read_bytes() == b"old"
-    assert (originals / f"c_{ids['c']}.mp3").exists()
+    assert (originals / "c_1.mp3").exists()
 
 
 def test_delete_skips_unknown_ids(client, seeded):
-    _tmp, _lib, ids = seeded
-    r = client.post(
-        "/api/audio-files/delete",
-        json={"file_ids": [ids["a"], 999999]},
-    )
+    _tmp, lib, ids = seeded
+    r = _delete(client, lib, ids["a"], 999999)
     assert r.status_code == 204

@@ -38,6 +38,8 @@ def init_db():
         image_library,
         job,
         library,
+        library_folder,
+        original,
         schedule,
         settings,
         stats,
@@ -143,9 +145,14 @@ def init_db():
             "ALTER TABLE audio_files ADD COLUMN length_checked BOOLEAN",
             "ALTER TABLE gallery_downloads ADD COLUMN log_tail TEXT",
             "ALTER TABLE images ADD COLUMN content_scanned_at DATETIME",
-            "ALTER TABLE images ADD COLUMN restore_result_path TEXT",
-            "ALTER TABLE images ADD COLUMN restore_result_size INTEGER",
-            "ALTER TABLE images ADD COLUMN restore_result_hash VARCHAR(64)",
+            "ALTER TABLE images ADD COLUMN orientation INTEGER",
+            "ALTER TABLE images ADD COLUMN live_clip TEXT",
+            "ALTER TABLE library_folders ADD COLUMN removed_at DATETIME",
+            "ALTER TABLE library_folders ADD COLUMN removed_kinds VARCHAR(32)",
+            *(
+                f"ALTER TABLE {table} ADD COLUMN folder_id INTEGER REFERENCES library_folders(id)"
+                for table in ("libraries", "audio_libraries", "image_libraries")
+            ),
         ]:
             try:
                 conn.execute(text(sql))
@@ -167,20 +174,6 @@ def init_db():
                 "WHERE updated_at IS NULL"
             )
         )
-        # Before the filesystem watcher, every image row came from a full scan
-        # (which always ran NudeNet) — treat those as content-scanned so this
-        # change doesn't force a huge one-time rescan. The watcher inserts rows
-        # with file_mtime NULL and never runs NudeNet, so those are left NULL
-        # and get picked up by the on-demand content scan
-        # (image_extract.scan_image_content).
-        conn.execute(
-            text(
-                "UPDATE images SET content_scanned_at = scanned_at "
-                "WHERE content_scanned_at IS NULL AND status = 'scanned' "
-                "AND file_mtime IS NOT NULL"
-            )
-        )
-
         # Belt-and-braces orphan sweep: any gallery download still marked running
         # at DB-init time was killed by a container restart. The primary sweep is
         # main._reap_orphaned_galleries(); both are idempotent.
@@ -240,3 +233,17 @@ def init_db():
                 "WHERE library_id NOT IN (SELECT id FROM audio_libraries)"
             )
         )
+
+    from app import compat
+
+    raw = engine.raw_connection()
+    try:
+        compat.make_folder_ids_permanent(raw)
+    finally:
+        raw.close()
+
+    from app.services.library_folders import backfill_library_folders
+
+    with SessionLocal() as db:
+        backfill_library_folders(db)
+        compat.adopt_quarantined_images(db)

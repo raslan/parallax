@@ -69,6 +69,7 @@ def get_image_metadata(path: str) -> dict:
         "exif_date": exif.date,
         "exif_gps": exif.gps,
         "exif_camera": exif.camera,
+        "orientation": exif.orientation,
     }
 
 

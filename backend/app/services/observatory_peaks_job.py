@@ -1,5 +1,5 @@
-"""The Observatory peaks job: one small batch per (root, folder), queued lazily by the first
-request for any waveform in that folder. `Job.settings` is `{"root_id": N, "folder": "..."}`
+"""The Observatory peaks job: one small batch per (library, folder), queued lazily by the first
+request for any waveform in that folder. `Job.settings` is `{"library_id": N, "folder": "..."}`
 (`""` is the root). The batch decodes every direct-child audio entry whose stored peaks are
 absent or stale, one file at a time, committing progress after each. Peaks are stored with the
 file's size and mtime at decode time and are stale when either differs. A decode failure stores a
@@ -15,16 +15,18 @@ from dataclasses import dataclass
 
 from app.database import SessionLocal
 from app.models.job import Job, JobStatus, JobType
-from app.models.observatory import ObsEntry, ObsPeaks
+from app.models.library_folder import LibraryFolder
+from app.models.observatory import ObsLibPeaks
 from app.observatory_db import ObsSession
+from app.services import observatory_data
 from app.services import observatory_files as files
 from app.services.common import arm_cancel, clear_cancel, fail_job, log, now, should_cancel
+from app.services.observatory_library import audio_duration, audio_in_folder
 from app.services.observatory_peaks import (
     PeaksCancelled,
     compute_peaks,
     decode_timeout,
 )
-from app.services.observatory_roots import is_live, purge_if_removed
 from app.services.sandbox_common import SandboxError
 
 BUCKETS = 1024
@@ -44,7 +46,7 @@ class PeaksState:
     queue: tuple[int, int, str] | None = None
 
 
-def _active(db, root_id: int, folder: str) -> bool:
+def _active(db, library_id: int, folder: str) -> bool:
     for (settings,) in db.query(Job.settings).filter(
         Job.type == JobType.OBSERVATORY_PEAKS,
         Job.status.in_([JobStatus.PENDING, JobStatus.RUNNING]),
@@ -53,12 +55,12 @@ def _active(db, root_id: int, folder: str) -> bool:
             s = json.loads(settings or "{}")
         except ValueError:
             continue
-        if s.get("root_id") == root_id and s.get("folder") == folder:
+        if s.get("library_id") == library_id and s.get("folder") == folder:
             return True
     return False
 
 
-def _fresh(row: ObsPeaks | None, size: int, mtime_ns: int) -> bool:
+def _fresh(row: ObsLibPeaks | None, size: int, mtime_ns: int) -> bool:
     return (
         row is not None
         and row.src_size == size
@@ -67,16 +69,21 @@ def _fresh(row: ObsPeaks | None, size: int, mtime_ns: int) -> bool:
     )
 
 
-def peaks_state(obs, main, root: int | None, path: str) -> PeaksState:
-    """Blocking (call off the event loop). Raises the serving errors for an unknown, missing,
-    vanished or non-audio file (404) or a malformed path (400). Closes `obs`."""
+def peaks_state(obs, main, library: int | None, path: str) -> PeaksState:
+    """Blocking (call off the event loop). Raises the serving errors for an unknown, vanished or
+    non-audio file (404) or a malformed path (400). Closes `main` (and `obs`)."""
     try:
-        served = files.resolve(obs, root, path)
+        served = files.resolve(main, library, path)
     except files.NotMedia:
+        obs.close()
         raise files.NotServable("No waveform for this kind of file") from None
+    except Exception:
+        obs.close()
+        raise
     if served.kind != "audio":
+        obs.close()
         raise files.NotServable("No waveform for this kind of file")
-    row = obs.get(ObsPeaks, (served.root_id, served.rel))
+    row = obs.get(ObsLibPeaks, (served.library_id, served.rel))
     if _fresh(row, served.size, served.mtime_ns):
         failed = bool(row.failed)
         data = bytes(BUCKETS) if failed else bytes(row.buckets)
@@ -84,103 +91,82 @@ def peaks_state(obs, main, root: int | None, path: str) -> PeaksState:
         return PeaksState(data=data, failed=failed)
     obs.close()
     folder = served.rel.rpartition("/")[0]  # "" for a file at the root
-    with _create_lock:
-        if _active(main, served.root_id, folder):
+    with SessionLocal() as jobs, _create_lock:
+        if _active(jobs, served.library_id, folder):
             return PeaksState()
         job = Job(
             type=JobType.OBSERVATORY_PEAKS,
             status=JobStatus.PENDING,
-            settings=json.dumps({"root_id": served.root_id, "folder": folder}),
+            settings=json.dumps({"library_id": served.library_id, "folder": folder}),
         )
-        main.add(job)
-        main.commit()
-        return PeaksState(queue=(job.id, served.root_id, folder))
+        jobs.add(job)
+        jobs.commit()
+        return PeaksState(queue=(job.id, served.library_id, folder))
 
 
-async def queue_peaks(job_id: int, root_id: int, folder: str) -> None:
+async def queue_peaks(job_id: int, library_id: int, folder: str) -> None:
     from app.queue import enqueue
 
-    await enqueue(job_id, run_peaks_job, job_id, root_id, folder)
+    await enqueue(job_id, run_peaks_job, job_id, library_id, folder)
 
 
-def _stale_files(root_id: int, folder: str) -> list[tuple[str, str, int, int, float | None]]:
+def _stale_files(library_id: int, folder: str) -> list[tuple[str, str, int, int, float | None]]:
     """Every direct-child audio file in `folder` whose stored peaks are absent or stale, as
-    `(rel_path, real_path, size, mtime_ns, duration)`. A missing or vanished file is skipped."""
-    obs = ObsSession()
-    try:
-        entries = [
-            (e.rel_path, e.duration)
-            for e in obs.query(ObsEntry)
-            .filter(
-                ObsEntry.root_id == root_id,
-                ObsEntry.folder == folder,
-                ObsEntry.kind == "audio",
-                ObsEntry.missing.is_(False),
-            )
-            .order_by(ObsEntry.rel_path)
-            .all()
-        ]
-    finally:
-        obs.close()
+    `(rel_path, real_path, size, mtime_ns, duration)`. A vanished file is skipped."""
+    with SessionLocal() as main:
+        library = main.get(LibraryFolder, library_id)
+        entries = audio_in_folder(main, library.path, folder) if library else []
 
     stale: list[tuple[str, str, int, int, float | None]] = []
     for rel, duration in entries:
+        main = SessionLocal()
         obs = ObsSession()
         try:
-            served = files.resolve(obs, root_id, rel)  # closes obs
-            row = obs.get(ObsPeaks, (root_id, rel))
+            served = files.resolve(main, library_id, rel)  # closes main
+            row = obs.get(ObsLibPeaks, (library_id, rel))
             if not _fresh(row, served.size, served.mtime_ns):
                 stale.append((rel, served.real, served.size, served.mtime_ns, duration))
         except (files.CatalogueError, SandboxError, ValueError):
             pass  # vanished, refused or unknown: nothing to store, keep going
         finally:
             obs.close()
+            main.close()
     return stale
 
 
 def _store(
-    root_id: int,
+    library_id: int,
     rel: str,
     buckets: bytes | None,
     size: int,
     mtime_ns: int,
     duration: float | None,
 ) -> None:
-    obs = ObsSession()
-    try:
-        if not is_live(obs, root_id):  # the library was removed while this decoded
-            return
-        entry = obs.get(ObsEntry, (root_id, rel))
-        if entry is None:  # a rescan deleted the file meanwhile
-            return
-        if entry.duration != duration:  # its length was corrected meanwhile: draw it again
-            return
-        row = obs.get(ObsPeaks, (root_id, rel))
+    with SessionLocal() as main:
+        library = main.get(LibraryFolder, library_id)
+        if library is None or library.removed_at is not None:
+            return  # the library was removed while this decoded
+        if audio_duration(main, library.path, rel) != duration:
+            return  # the file went away or its length was corrected: draw it again
+    with ObsSession() as obs:
+        row = obs.get(ObsLibPeaks, (library_id, rel))
         if row is None:
-            row = ObsPeaks(root_id=root_id, rel_path=rel)
+            row = ObsLibPeaks(folder_id=library_id, rel_path=rel)
             obs.add(row)
         row.buckets = buckets
         row.failed = buckets is None
         row.src_size = size
         row.src_mtime_ns = mtime_ns
         obs.commit()
-    finally:
-        obs.close()
 
 
-def _purge_if_removed(root_id: int) -> None:
-    """A library removed while this ran: delete anything the job wrote late (favorites and names
-    are kept)."""
-    from app.services.observatory_cache import remove_library_cache
-
-    obs = ObsSession()
-    try:
-        if purge_if_removed(obs, root_id):
-            remove_library_cache(root_id)
-    except Exception:  # noqa: BLE001 - the start-up sweep still catches the cache files
-        pass
-    finally:
-        obs.close()
+def _purge_if_removed(library_id: int) -> None:
+    """A library removed while this ran: delete anything the job wrote late."""
+    with SessionLocal() as main:
+        library = main.get(LibraryFolder, library_id)
+        live = library is not None and library.removed_at is None
+    if not live:
+        observatory_data.drop_derived(library_id)
 
 
 def _update(job_id: int, **fields) -> None:
@@ -206,7 +192,7 @@ def _cancel(job_id: int) -> None:
         db.close()
 
 
-def run_peaks_job(job_id: int, root_id: int, folder: str) -> None:
+def run_peaks_job(job_id: int, library_id: int, folder: str) -> None:
     """Job body (a queue worker thread): find the folder's stale files, decode them one at a
     time, store each, and end its own Job row. No database session is held across a decode."""
     try:
@@ -223,7 +209,7 @@ def run_peaks_job(job_id: int, root_id: int, folder: str) -> None:
             db.close()
         arm_cancel(job_id)
 
-        stale = _stale_files(root_id, folder)
+        stale = _stale_files(library_id, folder)
         total = len(stale)
         _update(
             job_id,
@@ -267,7 +253,7 @@ def run_peaks_job(job_id: int, root_id: int, folder: str) -> None:
                     )
                     continue
                 error = e
-            _store(root_id, rel, buckets, size, mtime_ns, duration)
+            _store(library_id, rel, buckets, size, mtime_ns, duration)
             if error is not None:
                 db = SessionLocal()
                 try:
@@ -298,4 +284,4 @@ def run_peaks_job(job_id: int, root_id: int, folder: str) -> None:
             db.close()
     finally:
         clear_cancel(job_id)
-        _purge_if_removed(root_id)
+        _purge_if_removed(library_id)

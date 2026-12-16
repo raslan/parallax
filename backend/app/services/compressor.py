@@ -16,6 +16,7 @@ from app.models.file import File
 from app.models.job import Job, JobStatus
 from app.services import file_props, media_length
 from app.services.common import (
+    FileOutcomes,
     arm_cancel,
     clear_cancel,
     fail_job,
@@ -34,7 +35,7 @@ from app.services.encoder import (
     hw_upload_filter,
 )
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
-from app.services.originals_common import back_up
+from app.services.originals import keep_aside
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
 from app.services.stats import note_bytes
@@ -827,7 +828,7 @@ def _compress_one(
             return False, problem, None, False
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        move_aside = partial(back_up, SessionLocal, File) if keep_original else None
+        move_aside = partial(keep_aside, SessionLocal, "video") if keep_original else None
         if taken := replace_source(tmp, src, dst, move_aside):
             return False, taken, None, False
         return True, None, dst, False
@@ -931,8 +932,8 @@ def run_compress_job(
         fracs: dict[str, float] = {}
         fracs_lock = threading.Lock()
         log_q: _queue.SimpleQueue = _queue.SimpleQueue()
-        completed = 0
-        failed = 0
+        completed = failed = 0
+        outcomes = FileOutcomes()
         was_cancelled = False
         gpu_failed_paths: list[str] = []
 
@@ -1061,13 +1062,8 @@ def run_compress_job(
                         # this loop, and the pool would then run every queued file before the
                         # job could fail, with nothing left to see a cancel.
                         path, ok, err = future_map[fut], False, str(exc) or type(exc).__name__
-                    fname = os.path.basename(path)
-                    if ok:
-                        completed += 1
-                        log_q.put(("info", f"Done: {fname}"))
-                    elif err != "Cancelled":
-                        failed += 1
-                        log_q.put(("error", f"Failed: {fname} — {err}"))
+                    outcomes.record(path, ok, err, log_q)
+                    completed, failed = outcomes.completed, outcomes.failed
 
                 flush_to_db()
 
@@ -1081,9 +1077,8 @@ def run_compress_job(
             except _queue.Empty:
                 break
 
-        job.settings = json.dumps(
-            mark_gpu_failed(json.loads(job.settings or "{}"), gpu_failed_paths)
-        )
+        stored = mark_gpu_failed(json.loads(job.settings or "{}"), gpu_failed_paths)
+        job.settings = json.dumps({**stored, "results": outcomes.results})
 
         if was_cancelled:
             job.status = JobStatus.CANCELLED
@@ -1094,7 +1089,7 @@ def run_compress_job(
             return
 
         if failed > 0:
-            job.error = f"{failed} of {total} file(s) failed"
+            job.error = outcomes.message()
         job.status = JobStatus.FAILED if (failed > 0 and completed == 0) else JobStatus.COMPLETED
         job.progress = 100.0
         job.finished_at = now()

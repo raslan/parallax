@@ -44,6 +44,61 @@ function ToleranceInput({
 const phashPct = (threshold: number) => Math.round((1 - threshold / 64) * 100);
 const phashThreshold = (pct: number) => Math.round((1 - pct / 100) * 64);
 
+/** How many frames Visual compares: video only, a picture has one. */
+function FrameChoice({
+  criteria: c,
+  onChange,
+}: {
+  criteria: DuplicateCriteria;
+  onChange: (patch: Patch) => void;
+}) {
+  return (
+    <>
+      <ToggleGroup
+        type="single"
+        size="sm"
+        variant="outline"
+        className="justify-start"
+        value={c.phash_mode}
+        onValueChange={(v) => v && onChange({ phash_mode: v as DuplicateCriteria["phash_mode"] })}
+      >
+        <ToggleGroupItem value="all_frames" className="pointer-coarse:h-11">
+          All frames
+        </ToggleGroupItem>
+        <ToggleGroupItem value="first_frame" className="pointer-coarse:h-11">
+          First frame only
+        </ToggleGroupItem>
+      </ToggleGroup>
+      <div
+        className={cn("flex items-center gap-2", c.phash_mode === "first_frame" && "opacity-40")}
+      >
+        <span className="text-xs text-muted-foreground">Frames per video</span>
+        <input
+          type="number"
+          min={4}
+          max={64}
+          disabled={c.phash_mode === "first_frame"}
+          value={c.phash_frames}
+          onChange={(e) =>
+            onChange({ phash_frames: Math.min(64, Math.max(4, Number(e.target.value))) })
+          }
+          className="w-16 rounded-md border border-border bg-muted px-2 py-1 text-sm text-foreground tabular-nums disabled:cursor-not-allowed"
+        />
+      </div>
+    </>
+  );
+}
+
+/** The criteria that mean something for a picture. */
+const IMAGE_FLAGS: ReadonlySet<keyof DuplicateCriteria> = new Set<keyof DuplicateCriteria>([
+  "use_size",
+  "use_resolution",
+  "use_content_date",
+  "use_orientation",
+  "use_filename",
+  "use_phash",
+]);
+
 type CritDef = {
   flag: keyof DuplicateCriteria;
   label: string;
@@ -51,7 +106,11 @@ type CritDef = {
   category: "free" | "extraction";
   summary?: (c: DuplicateCriteria) => string | null;
   /** popover editor body (omit for a params-less criterion) */
-  editor?: (c: DuplicateCriteria, onChange: (p: Patch) => void) => React.ReactNode;
+  editor?: (
+    c: DuplicateCriteria,
+    onChange: (p: Patch) => void,
+    images?: boolean,
+  ) => React.ReactNode;
   hint: string;
 };
 
@@ -125,11 +184,11 @@ const CRITERIA: CritDef[] = [
     flag: "use_filename",
     label: "Filename",
     category: "free",
-    hint: "Fuzzy bigram similarity between filenames.",
+    hint: "Share of words the two filenames have in common. Extensions are ignored.",
     summary: (c) => `≥${Math.round(c.filename_threshold * 100)}%`,
     editor: (c, onChange) => (
       <PercentSlider
-        leading={<span className="text-xs text-muted-foreground">Min similarity</span>}
+        leading={<span className="text-xs text-muted-foreground">Min words shared</span>}
         value={Math.round(c.filename_threshold * 100)}
         onChange={(v) => onChange({ filename_threshold: v / 100 })}
       />
@@ -147,44 +206,14 @@ const CRITERIA: CritDef[] = [
     category: "extraction",
     hint: "Perceptual-hash similarity — catches re-encodes.",
     summary: (c) => `≥${phashPct(c.phash_threshold)}%`,
-    editor: (c, onChange) => (
+    editor: (c, onChange, images) => (
       <div className="flex flex-col gap-3">
         <PercentSlider
           leading={<span className="text-xs text-muted-foreground">Min similarity</span>}
           value={phashPct(c.phash_threshold)}
           onChange={(v) => onChange({ phash_threshold: phashThreshold(v) })}
         />
-        <ToggleGroup
-          type="single"
-          size="sm"
-          variant="outline"
-          className="justify-start"
-          value={c.phash_mode}
-          onValueChange={(v) => v && onChange({ phash_mode: v as DuplicateCriteria["phash_mode"] })}
-        >
-          <ToggleGroupItem value="all_frames" className="pointer-coarse:h-11">
-            All frames
-          </ToggleGroupItem>
-          <ToggleGroupItem value="first_frame" className="pointer-coarse:h-11">
-            First frame only
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <div
-          className={cn("flex items-center gap-2", c.phash_mode === "first_frame" && "opacity-40")}
-        >
-          <span className="text-xs text-muted-foreground">Frames per video</span>
-          <input
-            type="number"
-            min={4}
-            max={64}
-            disabled={c.phash_mode === "first_frame"}
-            value={c.phash_frames}
-            onChange={(e) =>
-              onChange({ phash_frames: Math.min(64, Math.max(4, Number(e.target.value))) })
-            }
-            className="w-16 rounded-md border border-border bg-muted px-2 py-1 text-sm text-foreground tabular-nums disabled:cursor-not-allowed"
-          />
-        </div>
+        {!images && <FrameChoice criteria={c} onChange={onChange} />}
       </div>
     ),
   },
@@ -208,12 +237,15 @@ const CRITERIA: CritDef[] = [
 export function DuplicateCriteriaPanel({
   criteria,
   onChange,
+  images = false,
 }: {
   criteria: DuplicateCriteria;
   onChange: (patch: Patch) => void;
+  images?: boolean;
 }) {
-  const active = CRITERIA.filter((d) => criteria[d.flag]);
-  const inactive = CRITERIA.filter((d) => !criteria[d.flag]);
+  const offered = images ? CRITERIA.filter((d) => IMAGE_FLAGS.has(d.flag)) : CRITERIA;
+  const active = offered.filter((d) => criteria[d.flag]);
+  const inactive = offered.filter((d) => !criteria[d.flag]);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -243,7 +275,7 @@ export function DuplicateCriteriaPanel({
                 >
                   <p className="text-sm font-semibold">{def.label}</p>
                   <p className="mb-3 mt-0.5 text-2xs text-muted-foreground/70">{def.hint}</p>
-                  {def.editor(criteria, onChange)}
+                  {def.editor(criteria, onChange, images)}
                 </PopoverContent>
               </Popover>
             ) : (

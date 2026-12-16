@@ -72,6 +72,8 @@ def anon_client(engine, monkeypatch):
     monkeypatch.setattr("app.services.gallery_dl.install_gallerydl", lambda: None)
     monkeypatch.setattr("app.services.gallery_dl.ensure_deno", lambda: None)
     monkeypatch.setattr("app.services.length_backfill.start", lambda: None)
+    monkeypatch.setattr("app.compat.at_start", lambda: None)
+    monkeypatch.setattr("app.compat.for_new_folder", lambda *a: None)
     monkeypatch.setattr("app.auth.SessionLocal", Session)
     monkeypatch.delenv("PARALLAX_AUTH", raising=False)
 
@@ -151,8 +153,9 @@ def lib_env(client, engine, tmp_path, monkeypatch):
     from app.models.image_library import ImageLibrary
     from app.models.job import Job, JobLog
     from app.models.library import Library
+    from app.models.library_folder import LibraryFolder
+    from app.models.original import Backup
     from app.models.schedule import Schedule
-    from app.services import scanner
 
     events, removals, enqueued = [], [], []
 
@@ -172,8 +175,7 @@ def lib_env(client, engine, tmp_path, monkeypatch):
     monkeypatch.setattr("app.api.libraries.enqueue", fake_enqueue)
     thumbs = tmp_path / "thumbs"
     thumbs.mkdir()
-    monkeypatch.setattr(scanner, "THUMBNAILS_DIR", str(thumbs))
-    monkeypatch.setattr("app.api.image_libraries.DATA_DIR", str(tmp_path))
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(thumbs))
 
     Session = sessionmaker(bind=engine)
 
@@ -191,6 +193,8 @@ def lib_env(client, engine, tmp_path, monkeypatch):
                 Job,
                 File,
                 Library,
+                LibraryFolder,
+                Backup,
             ):
                 s.query(model).delete()
             s.commit()
@@ -215,7 +219,7 @@ def fs_db(tmp_path, monkeypatch):
     from sqlalchemy import event
 
     import app.database
-    from app.services import audio_scanner, image_scanner, scanner
+    from app.services import audio_scanner, image_scanner, scanner, thumb_warm
 
     engine = create_engine(
         f"sqlite:///{tmp_path / 'fs.db'}", connect_args={"check_same_thread": False}
@@ -229,10 +233,10 @@ def fs_db(tmp_path, monkeypatch):
 
     Base.metadata.create_all(bind=engine)
     factory = sessionmaker(bind=engine)
-    for mod in (app.database, scanner, audio_scanner, image_scanner):
+    for mod in (app.database, scanner, audio_scanner, image_scanner, thumb_warm):
         monkeypatch.setattr(mod, "SessionLocal", factory)
     thumbs = tmp_path / "thumbs"
     thumbs.mkdir()
-    monkeypatch.setattr(scanner, "THUMBNAILS_DIR", str(thumbs))
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(thumbs))
     yield factory
     engine.dispose()

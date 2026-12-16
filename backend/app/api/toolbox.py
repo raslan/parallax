@@ -1,7 +1,7 @@
 import json
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.database import SessionLocal
 from app.models.file import File
@@ -14,8 +14,8 @@ router = APIRouter()
 
 class ToolboxStartRequest(BaseModel):
     file_ids: list[int]
-    trim_start: float = 0
-    trim_end: float = 0
+    trim_start: float = Field(0, ge=0)
+    trim_end: float = Field(0, ge=0)
     audio_channel: str | None = None
     rotate_deg: int | None = None
     normalize: bool = False
@@ -52,8 +52,15 @@ async def start_toolbox(req: ToolboxStartRequest):
         if len(files) != len(req.file_ids):
             raise HTTPException(422, "One or more file IDs not found")
 
+        if len({f.library_id for f in files}) != 1:
+            raise HTTPException(422, "All files must belong to one library")
+        if req.trim_start > 0 or req.trim_end > 0:
+            for f in files:
+                if f.duration is not None and req.trim_start + req.trim_end >= f.duration:
+                    raise HTTPException(422, f"Trim leaves nothing of {f.filename}")
+
         video_paths = [f.path for f in files]
-        library_id = files[0].library_id if files else None
+        library_id = files[0].library_id
 
         settings = {
             "trim_start": req.trim_start,

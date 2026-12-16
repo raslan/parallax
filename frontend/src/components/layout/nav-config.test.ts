@@ -28,14 +28,14 @@ describe("routeLabel", () => {
 });
 
 describe("filterSectionItems", () => {
-  it("collapses the videos section to just Libraries when there are no video libraries", () => {
+  it("collapses the videos section to just Files when there are no video libraries", () => {
     const items = filterSectionItems(byId("videos"), false, true);
-    expect(items.map((i) => i.label)).toEqual(["Libraries"]);
+    expect(items.map((i) => i.label)).toEqual(["Files"]);
   });
 
-  it("collapses the images section to just Libraries when there are no image libraries", () => {
+  it("collapses the images section to just Images when there are no image libraries", () => {
     const items = filterSectionItems(byId("images"), true, false);
-    expect(items.map((i) => i.label)).toEqual(["Libraries"]);
+    expect(items.map((i) => i.label)).toEqual(["Images"]);
   });
 
   it("returns the full list once a library of that type exists", () => {
@@ -47,9 +47,9 @@ describe("filterSectionItems", () => {
     expect(filterSectionItems(byId("tools"), false, false)).toEqual(byId("tools").items);
   });
 
-  it("collapses the audio section to just Libraries when there are no audio libraries", () => {
+  it("collapses the audio section to just Files when there are no audio libraries", () => {
     const items = filterSectionItems(byId("audio"), true, true, false);
-    expect(items.map((i) => i.label)).toEqual(["Libraries"]);
+    expect(items.map((i) => i.label)).toEqual(["Files"]);
   });
 
   it("returns the full audio list once an audio library exists", () => {
@@ -76,14 +76,14 @@ describe("routeToTab", () => {
     expect(routeToTab("/")).toBeNull();
   });
 
-  it("does not confuse /image-libraries with /libraries", () => {
-    expect(routeToTab("/image-libraries")).toBe("images");
-    expect(routeToTab("/libraries")).toBe("videos");
+  it("does not confuse /image-compress with /images", () => {
+    expect(routeToTab("/image-compress")).toBe("images");
+    expect(routeToTab("/images")).toBe("images");
   });
 
   it("maps /audio-compress to the audio section, not videos", () => {
     expect(routeToTab("/audio-compress")).toBe("audio");
-    expect(routeToTab("/audio-libraries")).toBe("audio");
+    expect(routeToTab("/audio-files")).toBe("audio");
   });
 });
 
@@ -105,8 +105,8 @@ describe("sectionItemsById", () => {
     expect(routeLabel("/organize")).toBe("Organize · Tools");
   });
 
-  it("collapses videos to just Libraries when there are no video libraries", () => {
-    expect(sectionItemsById("videos", false, true).map((i) => i.label)).toEqual(["Libraries"]);
+  it("collapses videos to just Files when there are no video libraries", () => {
+    expect(sectionItemsById("videos", false, true).map((i) => i.label)).toEqual(["Files"]);
   });
 
   it("returns the full images list once an image library exists", () => {

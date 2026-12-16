@@ -1,8 +1,7 @@
-import json
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
 
@@ -18,7 +17,7 @@ class DuplicateCriteriaRequest(BaseModel):
     use_bitrate: bool = False
     bitrate_tolerance_pct: float = 10.0
     use_filename: bool = False
-    filename_threshold: float = 0.4
+    filename_threshold: float = 0.6
     use_byte_hash: bool = False
     use_phash: bool = True
     phash_threshold: int = 10
@@ -49,12 +48,6 @@ class AudioDuplicateCriteriaRequest(BaseModel):
     audio_min_stretch: float = Field(default=10.0, ge=0.0, le=3600.0)
 
 
-class LibraryCreate(BaseModel):
-    name: str = ""
-    path: str
-    split_into_sublibraries: bool = False
-
-
 class LibraryRead(BaseModel):
     id: int
     name: str
@@ -64,107 +57,6 @@ class LibraryRead(BaseModel):
     file_count: int = 0
 
     model_config = {"from_attributes": True}
-
-
-class LibraryUpdate(BaseModel):
-    name: str | None = None
-
-
-class OriginalEntry(BaseModel):
-    path: str
-    filename: str
-    library_id: int
-    library_name: str
-    original_size: int
-    current_path: str | None
-    current_size: int | None
-    savings_bytes: int | None  # negative means the transcode made it larger
-
-
-class OriginalsSummary(BaseModel):
-    entries: list[OriginalEntry]
-    total_original_bytes: int
-    total_current_bytes: int
-    total_savings_bytes: int
-
-
-class AudioTrack(BaseModel):
-    """One audio stream of a video file, as the scan recorded it."""
-
-    index: int | None = None
-    codec: str | None = None
-    channels: int | None = None
-    layout: str | None = None
-    sample_rate: int | None = None
-    bitrate: int | None = None
-    language: str | None = None
-    title: str | None = None
-    default: bool = False
-
-
-class SubtitleTrack(BaseModel):
-    """One embedded subtitle stream of a video file, as the scan recorded it."""
-
-    index: int | None = None
-    codec: str | None = None
-    language: str | None = None
-    title: str | None = None
-    default: bool = False
-    forced: bool = False
-
-
-class FileRead(BaseModel):
-    id: int
-    library_id: int
-    path: str
-    filename: str
-    size: int
-    duration: float | None = None
-    codec_name: str | None = None
-    video_bitrate: int | None = None
-    status: str
-    scan_error: str | None = None
-    scanned_at: datetime | None = None
-    transcoded_at: datetime | None = None
-    created_at: datetime
-    has_thumbnail: bool = False
-    file_width: int | None = None
-    file_height: int | None = None
-    file_fps: float | None = None
-    file_date: float | None = None
-    file_mtime: float | None = None
-    phash: str | None = None
-    phash_frames: str | None = None
-    byte_hash: str | None = None
-    shared_audio: str | None = None
-    container: str | None = None
-    # None means the file was scanned before tracks were recorded; [] means it has none.
-    audio_tracks: list[AudioTrack] | None = None
-    subtitle_tracks: list[SubtitleTrack] | None = None
-    attachment_count: int | None = None
-
-    model_config = {"from_attributes": True}
-
-    @field_validator("audio_tracks", "subtitle_tracks", mode="before")
-    @classmethod
-    def _tracks_from_json(cls, v: str | list | None) -> list | None:
-        # The columns hold JSON text.
-        if isinstance(v, str):
-            try:
-                return json.loads(v)
-            except ValueError:
-                return None
-        return v
-
-    @field_validator("phash", mode="before")
-    @classmethod
-    def _phash_to_str(cls, v: int | str | None) -> str | None:
-        # Signed 64-bit pHash values lose precision as JSON numbers (JS
-        # float64 can't exactly represent int64 beyond +-2^53) - always
-        # serialize as a decimal string, same as phash_frames/byte_hash.
-        if v is None:
-            return None
-        return str(v)
 
 
 class JobRead(BaseModel):
@@ -185,27 +77,8 @@ class JobRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class BrowseResponse(BaseModel):
-    path: str
-    dirs: list[str]
-    files: list[FileRead]
-
-
-class StatsRead(BaseModel):
-    total_libraries: int
-    total_files: int
-    transcoded_files: int
-    total_size_bytes: int
-    scanning: bool
-
-
 class DeleteDuplicatesRequest(BaseModel):
     file_ids: list[int]
-
-
-class ImageLibraryCreate(BaseModel):
-    name: str = ""
-    path: str
 
 
 class ImageLibraryRead(BaseModel):
@@ -348,12 +221,6 @@ class UrlListRename(BaseModel):
     name: str
 
 
-class AudioLibraryCreate(BaseModel):
-    name: str = ""
-    path: str
-    split_into_sublibraries: bool = False
-
-
 class AudioLibraryRead(BaseModel):
     id: int
     name: str
@@ -361,36 +228,6 @@ class AudioLibraryRead(BaseModel):
     created_at: datetime
     last_scanned_at: datetime | None = None
     file_count: int = 0
-
-    model_config = {"from_attributes": True}
-
-
-class AudioLibraryUpdate(BaseModel):
-    name: str | None = None
-    scan_automatically: bool | None = None
-
-
-class AudioFileRead(BaseModel):
-    id: int
-    library_id: int
-    path: str
-    filename: str
-    extension: str | None = None
-    size: int
-    duration: float | None = None
-    codec_name: str | None = None
-    bitrate: int | None = None
-    sample_rate: int | None = None
-    channels: int | None = None
-    channel_layout: str | None = None
-    shared_audio: str | None = None
-    file_date: float | None = None
-    file_mtime: float | None = None
-    status: str
-    scan_error: str | None = None
-    scanned_at: datetime | None = None
-    compressed_at: datetime | None = None
-    created_at: datetime
 
     model_config = {"from_attributes": True}
 
@@ -618,7 +455,7 @@ class UpscaleStartRequest(BaseModel):
     # Percent of the original size to resize to *before* the model (100 = off); the model then runs
     # at its native scale, so the output is `prescaled × native`. Any value from 10 to 100 works.
     prescale: int = Field(100, ge=10, le=100)
-    # True: the new file takes the original's path. The original then goes to `_quarantine/`
+    # True: the new file takes the original's path. The original then goes to `_originals/image/`
     # (restorable) when `keep_original`, or is overwritten when not.
     replace: bool = False
     keep_original: bool = True
@@ -701,8 +538,8 @@ class ImageCompressStartRequest(BaseModel):
     keep_original: bool = Field(
         True,
         description=(
-            "Move the original to `_quarantine/` instead of overwriting it. Restoring it "
-            "from Quarantined puts it back in place of the new file."
+            "Move the original to Originals instead of overwriting it. Restoring it "
+            "from Originals puts it back in place of the new file."
         ),
     )
     live_photos: Literal["keep_clip", "skip", "remove_motion"] = Field(
@@ -732,52 +569,7 @@ class ObsModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
-class ObsEntryOut(ObsModel):
-    rel_path: str = Field(description="Path from the Observatory folder, `/`-separated.")
-    name: str
-    kind: Literal["video", "image", "audio"]
-    size: int
-    mtime: float = Field(description="Seconds since the epoch.")
-    width: int | None = None
-    height: int | None = None
-    duration: float | None = None
-    orientation: int | None = None
-    taken_at: float | None = Field(
-        default=None, description="The content date the file carries; null when it has none."
-    )
-    added_at: float | None = Field(
-        default=None, description="When a scan first saw the file; null on an old row."
-    )
-    missing: bool = Field(description="The file is gone from disk; it keeps its favorite.")
-    favorite: bool
-    live_clip: str | None = Field(
-        default=None,
-        description="A Live Photo's clip (a path from the Observatory folder). Null when the "
-        "photo has none or has not been checked yet (see `liveChecked`).",
-    )
-    live_checked: bool = Field(
-        default=True,
-        description="False for a photo whose clip has not been looked for yet; ask "
-        "`POST /observatory/live-clips`.",
-    )
-
-
-class ObsAllEntryOut(ObsEntryOut):
-    folder: str = Field(description="The folder the file sits in, a path from the library's top.")
-    folder_name: str = Field(
-        description="The folder's display name: the name you gave it, else its own."
-    )
-
-
-class ObsLiveClipsBody(ObsModel):
-    paths: list[str] = Field(max_length=500, description="Photo paths (at most 500).")
-    root: int | None = Field(default=None, description="Which folder; the first when left out.")
-
-
-class ObsLiveClipsOut(ObsModel):
-    clips: dict[str, str | None] = Field(
-        description="Each requested path to its Live Photo clip's path, or null."
-    )
+_LIBRARY_FIELD = Field(description="The library: a folder added in Settings (its id).")
 
 
 class ObsSubtitleTrack(ObsModel):
@@ -788,165 +580,62 @@ class ObsSubtitleTrack(ObsModel):
     url: str = Field(description="Where the track is served as WebVTT.")
 
 
-class ObsCounts(ObsModel):
-    video: int = 0
-    image: int = 0
-    audio: int = 0
-    folders: int = 0
-
-
-class ObsInside(ObsModel):
-    video: int = 0
-    image: int = 0
-    audio: int = 0
-
-
-class ObsFolderOut(ObsModel):
-    rel_path: str
-    name: str
-    alias: str | None = None
-    cover: str | None = Field(
-        default=None,
-        description="The picture the folder shows: the cover you chose, else the newest photo or "
-        "video anywhere inside it (by capture time, else modified time), or null when it has "
-        "none. Never a missing file or a paired Live clip.",
-    )
-    cover_picked: bool = Field(
-        default=False, description="True when `cover` is the one you chose, not the automatic one."
-    )
-    color: str | None = Field(
-        default=None,
-        description="The dominant colour of `cover` as #rrggbb, or null when not known yet or "
-        "the image cannot be read.",
-    )
-    counts: ObsCounts = Field(description="Direct children only.")
-    inside: ObsInside = Field(
-        default_factory=ObsInside,
-        description="Files at any depth inside, by kind (Live Photo clips not counted).",
-    )
-
-
-class ObsBreadcrumb(ObsModel):
-    rel_path: str
-    name: str
-
-
-class ObsFolderView(ObsModel):
-    folder: ObsFolderOut
-    breadcrumbs: list[ObsBreadcrumb]
-    subfolders: list[ObsFolderOut]
-    entries: list[ObsEntryOut]
-
-
-class ObsSearchResult(ObsModel):
-    folders: list[ObsFolderOut]
-    video: list[ObsEntryOut]
-    image: list[ObsEntryOut]
-    audio: list[ObsEntryOut]
-
-
-class ObsRootOut(ObsModel):
-    root: str | None = None
-    last_scan_at: str | None = None
-    last_scan_status: Literal["ok", "unavailable", "root_changed"] | None = None
-    scan_active: bool = False
-
-
-class ObsRootChanged(ObsRootOut):
-    job_id: int | None = Field(default=None, description="The scan this change started.")
-
-
-class ObsRootBody(ObsModel):
-    path: str
-    confirm: bool = Field(
-        default=False,
-        description="Acknowledge that the file list is rebuilt for a different folder.",
-    )
-
-
-class ObsScanStarted(ObsModel):
-    job_id: int
-
-
-_ROOT_FIELD = Field(
-    default=None, description="Which folder to use (its id); the first one when left out."
-)
-
-
-class ObsRootItem(ObsModel):
-    id: int
-    path: str
-    name: str
-    position: int
-    last_scan_at: str | None = None
-    last_scan_status: Literal["ok", "unavailable", "root_changed"] | None = None
-    scan_active: bool = False
-    audio_start: str | None = Field(
-        default=None, description="The folder the Audio page opens in; null for the library's top."
-    )
-    file_count: int = Field(default=0, description="Files listed in the library.")
-    favorites: int = Field(default=0, description="Favorites a removal could keep.")
-    names: int = Field(default=0, description="Folder names a removal could keep.")
-
-
-class ObsRootPatchBody(ObsModel):
-    audio_start: str | None = Field(
-        default=None,
-        description="A folder of this library; null or an empty string clears it.",
-    )
-
-
 class ObsCacheCleared(ObsModel):
     removed: int = Field(description="How many cached files were deleted.")
 
 
-class ObsRootAddBody(ObsModel):
-    path: str
-    name: str | None = Field(default=None, max_length=120)
+class ObsFavoriteItem(ObsModel):
+    path: str = Field(description="The file's path from the library's top, `/`-separated.")
+    created_at: datetime = Field(description="When it was starred.")
 
 
-class ObsRootAdded(ObsRootItem):
-    job_id: int = Field(description="The scan the new folder started.")
-
-
-class ObsRemovedRoot(ObsModel):
-    id: int
-    path: str
+class ObsAliasItem(ObsModel):
+    folder: str = Field(description="A folder's path from the library's top, \"\" for the top.")
     name: str
-    favorites: int = Field(description="Favorites kept for this removed library.")
-    names: int = Field(description="Folder names kept for this removed library.")
 
 
-class ObsRootsRemoved(ObsModel):
-    removed: int = Field(description="How many libraries were removed.")
+class ObsCoverItem(ObsModel):
+    folder: str
+    path: str | None = Field(description="The picked file, or null for the automatic cover.")
+    color: str | None = Field(description="`#rrggbb` of the picked cover, when known.")
+
+
+class ObsUserData(ObsModel):
+    favorites: list[ObsFavoriteItem] = Field(description="Newest first.")
+    aliases: list[ObsAliasItem]
+    covers: list[ObsCoverItem]
 
 
 class ObsFavoriteBody(ObsModel):
+    library: int = _LIBRARY_FIELD
     path: str
     on: bool
-    root: int | None = _ROOT_FIELD
-
-
-class ObsStreamBody(ObsModel):
-    path: str = Field(description="The video's path, relative to its folder.")
-    root: int | None = _ROOT_FIELD
-    plays_hev1: bool = Field(
-        True, description="Whether the asking browser can play HEVC tagged hev1 in an MP4."
-    )
 
 
 class ObsFavoriteOut(ObsModel):
-    rel_path: str
+    path: str
     favorite: bool
 
 
 class ObsAliasBody(ObsModel):
+    library: int = _LIBRARY_FIELD
     folder: str
     name: str | None = Field(default=None, max_length=120)
-    root: int | None = _ROOT_FIELD
 
 
 class ObsCoverBody(ObsModel):
+    library: int = _LIBRARY_FIELD
     folder: str
     path: str | None = None
-    root: int | None = _ROOT_FIELD
+
+
+class ObsColorOut(ObsModel):
+    color: str | None = Field(description="`#rrggbb`, or null when the picture cannot be read.")
+
+
+class ObsStreamBody(ObsModel):
+    library: int = _LIBRARY_FIELD
+    path: str = Field(description="The video's path, relative to its folder.")
+    plays_hev1: bool = Field(
+        True, description="Whether the asking browser can play HEVC tagged hev1 in an MP4."
+    )

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import type { Measurement } from "@/types/catalogue";
 
 export type Operator =
   | "gt"
@@ -41,6 +42,7 @@ export type FieldDef<T> = {
   presets?: { label: string; value: unknown }[];
   unitLabel?: string;
   options?: { label: string; value: unknown }[];
+  needs?: Measurement; // computed on demand; a page offers to scan for it while this filter is added
 };
 
 function hasValue(value: unknown): boolean {

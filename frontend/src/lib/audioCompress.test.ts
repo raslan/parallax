@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { estimateAudioSize, audioSavingsPct } from "./audioCompress";
+import { estimateAudioSize, audioSavingsPct, audioCompressDoneLabel } from "./audioCompress";
 
 describe("estimateAudioSize", () => {
   it("scales linearly with bitrate", () => {
@@ -25,5 +25,22 @@ describe("audioSavingsPct", () => {
   });
   it("is zero when source is zero", () => {
     expect(audioSavingsPct(0, 500)).toBe(0);
+  });
+});
+
+describe("audioCompressDoneLabel", () => {
+  const label = (counts: object) => audioCompressDoneLabel(JSON.stringify(counts));
+
+  it("says so when every file was skipped", () => {
+    expect(label({ compressed: 0, skipped: 3 })).toMatch(/^Nothing to compress/);
+  });
+
+  it("counts the skipped ones next to the compressed", () => {
+    expect(label({ compressed: 2, skipped: 1 })).toContain("1 already at the target");
+  });
+
+  it("is plain with nothing skipped or unreadable settings", () => {
+    expect(label({ compressed: 2, skipped: 0 })).toBe("Compression complete");
+    expect(audioCompressDoneLabel("{")).toBe("Compression complete");
   });
 });

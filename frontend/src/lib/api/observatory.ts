@@ -1,27 +1,11 @@
-import type {
-  ObsAllEntry,
-  ObsEntry,
-  ObsFavoriteResult,
-  ObsFolder,
-  ObsFolderOptions,
-  ObsFolderView,
-  ObsLiveClips,
-  ObsSubtitleTracks,
-  ObsRemovedRoot,
-  ObsRoot,
-  ObsRootAdded,
-  ObsScanStarted,
-  ObsSearchResult,
-  ObsSort,
-  ObsSortDir,
-} from "@/types/observatory";
+import type { ObsFavoriteResult, ObsSubtitleTracks, ObsUserData } from "@/types/observatory";
 import type { StreamPrepareStatus } from "@/types/stream";
 import { playsHev1 } from "@/lib/videoSupport";
 import { BASE, rawReq, req } from "./client";
 
 type Param = string | number | boolean | undefined;
 
-/** `a=1&b=x%20y`, in order, leaving out anything undefined (so an unset `root` is not sent). */
+/** `a=1&b=x%20y`, in order, leaving out anything undefined (so an unset `library` is not sent). */
 function query(params: Record<string, Param>): string {
   return Object.entries(params)
     .filter(([, v]) => v !== undefined)
@@ -53,74 +37,38 @@ export class PeaksPending extends Error {
 const PEAK_BUCKETS = 1024;
 
 export const observatoryApi = {
-  roots: () => req<ObsRoot[]>("/observatory/roots"),
-  removedRoots: () => req<ObsRemovedRoot[]>(route("roots", { removed: true })),
-  /** Add a folder as a library and scan it (refused when it overlaps one already added). */
-  addRoot: (path: string) =>
-    req<ObsRootAdded>("/observatory/roots", { method: "POST", body: JSON.stringify({ path }) }),
-  /** Remove one library; `keep` holds on to its favorites and folder names. */
-  removeRoot: (id: number, keep: boolean) =>
-    req<void>(route(`roots/${id}`, { keep }), { method: "DELETE" }),
-  removeAllRoots: (keep: boolean) =>
-    req<{ removed: number }>(route("roots", { keep }), { method: "DELETE" }),
-  /** Bring a removed library back (its kept favorites and names return) and scan it. */
-  restoreRoot: (id: number) =>
-    req<ObsRootAdded>(`/observatory/roots/${id}/restore`, { method: "POST" }),
-  /** Forget what was kept for a removed library. */
-  deleteRootData: (id: number) => req<void>(`/observatory/roots/${id}/data`, { method: "DELETE" }),
-  /** Set (or, with null, clear) the folder the Audio page opens in. */
-  patchRoot: (id: number, body: { audioStart: string | null }) =>
-    req<ObsRoot>(`/observatory/roots/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  /** Your favorites, folder names and covers in one library. */
+  data: (libraryId: number) => req<ObsUserData>(route("data", { library: libraryId })),
+  /** The dominant colour of a folder's automatic cover (`#rrggbb`), null when unreadable. */
+  coverColor: (folder: string, path: string, libraryId: number) =>
+    req<{ color: string | null }>(route("cover-color", { library: libraryId, folder, path })),
   clearCache: () => req<{ removed: number }>("/observatory/cache/clear", { method: "POST" }),
-  scan: (rootId: number) =>
-    req<ObsScanStarted>(route("scan", { root: rootId }), { method: "POST" }),
-  /** Re-read dates and other details for every file in place; favorites and names stay. */
-  refresh: (rootId: number) =>
-    req<ObsScanStarted>(route("refresh", { root: rootId }), { method: "POST" }),
-  folder: (path: string, opts: ObsFolderOptions, rootId: number) =>
-    req<ObsFolderView>(
-      route("folder", {
-        path,
-        kind: opts.kind,
-        sort: opts.sort,
-        dir: opts.dir,
-        root: rootId,
-      }),
+  setFavorite: (relPath: string, on: boolean, libraryId: number) =>
+    req<ObsFavoriteResult>(
+      "/observatory/favorites",
+      json({ path: relPath, on, library: libraryId }),
     ),
-  /** Every photo and video in one library, sorted like `folder`; audio has its own page. */
-  allFiles: (
-    kind: "video" | "image" | undefined,
-    opts: { sort: ObsSort; dir?: ObsSortDir },
-    rootId: number,
-  ) => req<ObsAllEntry[]>(route("all", { kind, sort: opts.sort, dir: opts.dir, root: rootId })),
-  search: (q: string, rootId: number) => req<ObsSearchResult>(route("search", { q, root: rootId })),
-  favorites: (rootId: number) => req<ObsEntry[]>(route("favorites", { root: rootId })),
-  /** The folders that hold favorites (one request instead of one per folder). */
-  favoriteFolders: (rootId: number) =>
-    req<ObsFolder[]>(route("favorites/folders", { root: rootId })),
-  setFavorite: (relPath: string, on: boolean, rootId: number) =>
-    req<ObsFavoriteResult>("/observatory/favorites", json({ path: relPath, on, root: rootId })),
-  setAlias: (folder: string, name: string | null, rootId: number) =>
-    req<ObsFolder>("/observatory/aliases", json({ folder, name, root: rootId })),
-  setCover: (folder: string, relPath: string | null, rootId: number) =>
-    req<ObsFolder>("/observatory/covers", json({ folder, path: relPath, root: rootId })),
-  /** The Live Photo clip of each photo path (at most 500), or null; pairs and caches lazily. */
-  liveClips: (paths: string[], rootId: number) =>
-    req<ObsLiveClips>("/observatory/live-clips", {
-      method: "POST",
-      body: JSON.stringify({ paths, root: rootId }),
-    }),
+  setAlias: (folder: string, name: string | null, libraryId: number) =>
+    req<{ folder: string; name: string }>(
+      "/observatory/aliases",
+      json({ folder, name, library: libraryId }),
+    ),
+  setCover: (folder: string, relPath: string | null, libraryId: number) =>
+    req<{ folder: string; path: string | null; color: string | null }>(
+      "/observatory/covers",
+      json({ folder, path: relPath, library: libraryId }),
+    ),
   subtitleTracks: (relPath: string, rootId: number) =>
-    req<ObsSubtitleTracks>(route("subtitle-tracks", { path: relPath, root: rootId })),
+    req<ObsSubtitleTracks>(route("subtitle-tracks", { path: relPath, library: rootId })),
   streamPrepare: (relPath: string, rootId: number) =>
     req<StreamPrepareStatus>("/observatory/stream/prepare", {
       method: "POST",
-      body: JSON.stringify({ path: relPath, root: rootId, playsHev1: playsHev1() }),
+      body: JSON.stringify({ path: relPath, library: rootId, playsHev1: playsHev1() }),
     }),
   /** Poll the prep started by `streamPrepare`. Stable, module-level. */
   streamStatus: (relPath: string, rootId: number) =>
     req<StreamPrepareStatus>(
-      route("stream/prepare-status", { path: relPath, root: rootId, playsHev1: playsHev1() }),
+      route("stream/prepare-status", { path: relPath, library: rootId, playsHev1: playsHev1() }),
     ),
   /**
    * 1024 amplitude buckets (0-255) of an audio file. Throws `PeaksPending` on a 202 (the query
@@ -128,7 +76,7 @@ export const observatoryApi = {
    * waveform draws as its flat placeholder; a 404 throws like any other error.
    */
   peaks: async (relPath: string, rootId: number): Promise<number[]> => {
-    const res = await rawReq(route("peaks", { path: relPath, root: rootId }));
+    const res = await rawReq(route("peaks", { path: relPath, library: rootId }));
     if (res.status === 202) {
       const wait = Number(res.headers.get("Retry-After"));
       throw new PeaksPending(wait > 0 ? wait : 2);
@@ -142,7 +90,7 @@ export const observatoryApi = {
    * is then made, so a queued recording starts at once.
    */
   prepareFile: async (relPath: string, rootId: number): Promise<void> => {
-    await rawReq(route("file", { path: relPath, root: rootId }), {
+    await rawReq(route("file", { path: relPath, library: rootId }), {
       headers: { Range: "bytes=0-0" },
     });
   },

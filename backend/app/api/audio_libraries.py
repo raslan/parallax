@@ -1,5 +1,3 @@
-import os
-
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -11,12 +9,11 @@ from app.models.audio_library import AudioLibrary
 from app.models.job import AUDIO_LIBRARY_JOB_TYPES, Job, JobStatus, JobType
 from app.schemas import (
     AudioDuplicateCriteriaRequest,
-    AudioLibraryCreate,
     AudioLibraryRead,
-    AudioLibraryUpdate,
 )
-from app.services import playback_copy
-from app.services.common import library_overlap, request_cancel
+from app.services import originals_catalogue, playback_copy
+from app.services.common import request_cancel
+from app.services.scope import resolve_scope
 
 router = APIRouter(prefix="/audio-libraries", tags=["audio-libraries"])
 
@@ -54,92 +51,6 @@ def list_audio_libraries(db: Session = Depends(get_db)):
     return _with_counts(libs, db)
 
 
-@router.post("", response_model=list[AudioLibraryRead], status_code=201)
-async def create_audio_library(body: AudioLibraryCreate, db: Session = Depends(get_db)):
-    from app.services import fs_watcher
-
-    if body.split_into_sublibraries:
-        try:
-            subdirs = sorted(
-                e.path
-                for e in os.scandir(body.path)
-                if e.is_dir(follow_symlinks=True) and not e.name.startswith(".")
-            )
-        except (PermissionError, FileNotFoundError, NotADirectoryError) as exc:
-            raise HTTPException(400, f"Cannot read directory: {exc}") from exc
-        if not subdirs:
-            raise HTTPException(422, "No subdirectories found at the selected path")
-
-        created: list[AudioLibrary] = []
-        covered = [p for (p,) in db.query(AudioLibrary.path)]
-        for subdir in subdirs:
-            if library_overlap(covered, subdir):
-                continue
-            lib = AudioLibrary(name=os.path.basename(subdir), path=subdir)
-            db.add(lib)
-            db.commit()
-            db.refresh(lib)
-            covered.append(lib.path)
-            fs_watcher.watch_library(lib.id, lib.path, kind="audio")
-            created.append(lib)
-        if not created:
-            raise HTTPException(409, "All sublibraries already exist")
-        return _with_counts(created, db)
-
-    if not os.path.isdir(body.path):
-        raise HTTPException(400, "Path does not exist or is not a directory")
-    overlapping = library_overlap([p for (p,) in db.query(AudioLibrary.path)], body.path)
-    if overlapping:
-        raise HTTPException(409, f"This folder overlaps the existing library at {overlapping}")
-    name = body.name or os.path.basename(body.path.rstrip("/"))
-    lib = AudioLibrary(name=name, path=body.path)
-    db.add(lib)
-    db.commit()
-    db.refresh(lib)
-    fs_watcher.watch_library(lib.id, lib.path, kind="audio")
-    return _with_counts([lib], db)
-
-
-@router.patch("/{library_id}", response_model=AudioLibraryRead)
-def update_audio_library(library_id: int, body: AudioLibraryUpdate, db: Session = Depends(get_db)):
-    lib = db.get(AudioLibrary, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    if body.name is not None:
-        lib.name = body.name
-    if body.scan_automatically is not None:
-        lib.scan_automatically = body.scan_automatically
-    db.commit()
-    db.refresh(lib)
-    return _to_read(lib, db)
-
-
-@router.get("/{library_id}/leftovers")
-def audio_library_leftovers(library_id: int, db: Session = Depends(get_db)):
-    """Check for _originals/ directories inside the library path."""
-    lib = db.get(AudioLibrary, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    count = 0
-    total_bytes = 0
-    for dirpath, dirnames, filenames in os.walk(lib.path):
-        if os.path.basename(dirpath) == "_originals":
-            for fname in filenames:
-                try:
-                    total_bytes += os.path.getsize(os.path.join(dirpath, fname))
-                    count += 1
-                except OSError:
-                    pass
-            dirnames.clear()
-    return {
-        "has_leftovers": count > 0,
-        "dir_name": "_originals",
-        "count": count,
-        "total_bytes": total_bytes,
-    }
-
-
-@router.delete("/{library_id}", status_code=204)
 def delete_audio_library(
     library_id: int, delete_leftovers: bool = False, db: Session = Depends(get_db)
 ):
@@ -187,16 +98,17 @@ def delete_audio_library(
     playback_copy.clear()  # no copy of a removed library's audio stays behind
 
     if delete_leftovers:
-        import shutil
-
-        for dirpath, dirnames, _ in os.walk(lib_path):
-            if os.path.basename(dirpath) == "_originals":
-                shutil.rmtree(dirpath, ignore_errors=True)
-                dirnames.clear()
+        originals_catalogue.delete_under(db, "audio", lib_path)
+    else:
+        originals_catalogue.drop_thumbnails(db, "audio", lib_path)
 
 
 @router.post("/{library_id}/scan", status_code=202)
-async def scan_audio_library_endpoint(library_id: int, db: Session = Depends(get_db)):
+async def scan_audio_library_endpoint(
+    library_id: int, full: bool = False, db: Session = Depends(get_db)
+):
+    """Look for new, changed and removed files. A file whose size and date are unchanged keeps its
+    metadata; with `full` every file is read again."""
     lib = db.get(AudioLibrary, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
@@ -212,7 +124,7 @@ async def scan_audio_library_endpoint(library_id: int, db: Session = Depends(get
     from app.queue import enqueue
     from app.services.audio_scanner import scan_audio_library
 
-    await enqueue(job.id, scan_audio_library, library_id, job.id)
+    await enqueue(job.id, scan_audio_library, library_id, job.id, full)
     return {"job_id": job.id}
 
 
@@ -220,11 +132,17 @@ async def scan_audio_library_endpoint(library_id: int, db: Session = Depends(get
 async def find_audio_duplicates_endpoint(
     library_id: int,
     body: AudioDuplicateCriteriaRequest = Body(default=AudioDuplicateCriteriaRequest()),
+    folder: str | None = None,
+    recurse: bool | None = None,
     db: Session = Depends(get_db),
 ):
     lib = db.get(AudioLibrary, library_id)
     if not lib:
         raise HTTPException(404, "Library not found")
+    try:
+        scope = resolve_scope(lib.path, folder, recurse)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
     file_count = (
         db.query(func.count(AudioFile.id)).filter(AudioFile.library_id == library_id).scalar()
     )
@@ -243,5 +161,5 @@ async def find_audio_duplicates_endpoint(
     from app.queue import enqueue
     from app.services.audio_duplicates import find_audio_duplicates
 
-    await enqueue(job.id, find_audio_duplicates, library_id, job.id, body.model_dump())
+    await enqueue(job.id, find_audio_duplicates, library_id, job.id, body.model_dump(), scope)
     return {"job_id": job.id, "message": "Shared-audio scan queued"}

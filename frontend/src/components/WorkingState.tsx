@@ -4,8 +4,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 /**
  * Shown in place of an empty state while a background extraction/scan job is
  * actually running, so "nothing found" doesn't read as a false negative while
- * work is still in flight. Used by Duplicates, ImageDuplicates and
- * ContentReview.
+ * work is still in flight. Used by the Duplicates pages and Subtitles.
  *
  * `progress` null → indeterminate shimmer bar; a number → a determinate
  * percentage bar.

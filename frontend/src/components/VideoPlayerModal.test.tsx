@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, cleanup, waitFor } from "@testing-library/react";
+import { render, cleanup, waitFor, screen, fireEvent } from "@testing-library/react";
 
 vi.mock("@/lib/api", () => ({
   streamApi: { prepare: vi.fn(), status: vi.fn() },
@@ -64,5 +64,42 @@ describe("VideoPlayerModal prepare", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("VideoPlayerModal as a dialog", () => {
+  it("is a labelled modal dialog that traps Tab and closes on Escape", async () => {
+    const onClose = vi.fn();
+    render(<VideoPlayerModal file={file} streamUrl="/x" onClose={onClose} />);
+    const dialog = screen.getByRole("dialog", { name: "a.mkv" });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns focus to what opened it", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const { unmount } = render(<VideoPlayerModal file={file} streamUrl="/x" onClose={() => {}} />);
+    await waitFor(() => expect(document.activeElement).not.toBe(opener));
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it("seeks 5 seconds with the arrow keys from inside the player", async () => {
+    render(<VideoPlayerModal file={file} streamUrl="/x" onClose={() => {}} />);
+    await screen.findByTestId("player");
+    const stage = document.querySelector("[data-media-player]")!;
+    const video = document.createElement("video");
+    Object.defineProperty(video, "duration", { value: 100 });
+    video.currentTime = 20;
+    stage.append(video);
+    fireEvent.keyDown(video, { key: "ArrowRight" });
+    expect(video.currentTime).toBe(25);
+    fireEvent.keyDown(video, { key: "ArrowLeft" });
+    expect(video.currentTime).toBe(20);
   });
 });

@@ -3,14 +3,13 @@ import os
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
-from sqlalchemy import asc, desc, func, nullslast
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.database import SessionLocal, get_db
 from app.models.file import File
-from app.schemas import FileRead
-from app.services.scanner import get_or_create_thumbnail, thumbnail_path
+from app.services import thumbs
 
 router = APIRouter(prefix="/files", tags=["files"])
 
@@ -62,72 +61,6 @@ async def stream_files(library_id: int | None = Query(None)):
     )
 
 
-def _to_file_read(f: File) -> FileRead:
-    thumb = thumbnail_path(f.id)
-    return FileRead(
-        id=f.id,
-        library_id=f.library_id,
-        path=f.path,
-        filename=f.filename,
-        size=f.size,
-        duration=f.duration,
-        codec_name=f.codec_name,
-        video_bitrate=f.video_bitrate,
-        status=f.status,
-        scan_error=f.scan_error,
-        scanned_at=f.scanned_at,
-        transcoded_at=f.transcoded_at,
-        created_at=f.created_at,
-        has_thumbnail=os.path.exists(thumb),
-        file_width=f.file_width,
-        file_height=f.file_height,
-        file_fps=f.file_fps,
-        file_date=f.file_date,
-        file_mtime=f.file_mtime,
-        phash=f.phash,
-        phash_frames=f.phash_frames,
-        byte_hash=f.byte_hash,
-        shared_audio=f.shared_audio,
-        container=f.container,
-        audio_tracks=f.audio_tracks,
-        subtitle_tracks=f.subtitle_tracks,
-        attachment_count=f.attachment_count,
-    )
-
-
-_SORT_COLUMNS = {
-    "filename": File.filename,
-    "size": File.size,
-    "duration": File.duration,
-    "video_bitrate": File.video_bitrate,
-    "created_at": File.created_at,  # when the scanner first saw the file
-    "file_date": File.file_date,
-    "file_mtime": File.file_mtime,
-    "extension": File.extension,
-}
-
-
-@router.get("", response_model=list[FileRead])
-def list_files(
-    library_id: int | None = Query(None),
-    status: str | None = Query(None),
-    sort_by: str = Query("filename"),
-    sort_dir: str = Query("asc"),
-    db: Session = Depends(get_db),
-):
-    q = db.query(File)
-    if library_id is not None:
-        q = q.filter(File.library_id == library_id)
-    if status:
-        q = q.filter(File.status == status)
-
-    col = _SORT_COLUMNS.get(sort_by, File.filename)
-    order = nullslast(desc(col)) if sort_dir == "desc" else nullslast(asc(col))
-
-    # Never paged: the Files page needs every video and virtualises what it draws.
-    return [_to_file_read(f) for f in q.order_by(order).all()]
-
-
 @router.get("/{file_id}/thumbnail")
 async def get_thumbnail(file_id: int):
     # Deliberately no Depends(get_db) here: generation (below) can take up to
@@ -146,10 +79,10 @@ async def get_thumbnail(file_id: int):
     finally:
         db.close()
 
-    thumb = await run_in_threadpool(get_or_create_thumbnail, file_id, path)
+    thumb = await run_in_threadpool(thumbs.get, "video", file_id, path)
     if thumb is None:
         raise HTTPException(404, "Thumbnail not available")
-    return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    return FileResponse(thumb, media_type="image/webp", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/{file_id}/stream")

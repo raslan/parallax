@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.image import ImageFile, ImageStatus
+from app.models.image import ImageFile
 from app.models.job import Job, JobStatus, JobType
 from app.queue import enqueue
 from app.schemas import (
@@ -76,17 +76,14 @@ async def start_upscale(req: UpscaleStartRequest, db: Session = Depends(get_db))
     if active:
         raise HTTPException(409, "An upscale is already running")
 
-    by_id = {r.id: (r.path, r.width, r.height, r.status) for r in rows}
+    by_id = {r.id: (r.path, r.width, r.height) for r in rows}
     # Release the pooled connection before touching the filesystem (header reads can be slow).
     db.close()
 
     runnable: list[int] = []
     skipped: list[UpscaleSkipped] = []
     for fid in ids:
-        path, width, height, status = by_id[fid]
-        if status == ImageStatus.QUARANTINED:
-            skipped.append(UpscaleSkipped(id=fid, reason="image is quarantined"))
-            continue
+        path, width, height = by_id[fid]
         if not (width and height):
             size = header_size(path)
             width, height = size if size else (None, None)

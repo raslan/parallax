@@ -30,7 +30,7 @@ from app.services.compressor import (
 )
 from app.services.encoder import family_for_encoder
 from app.services.gpu_pool import GPUDevice, GpuPool
-from app.services.originals_common import move_to_originals
+from app.services.originals import Aside, keep_aside
 from app.services.retry_cpu import (  # noqa: F401 — re-exported for existing callers/tests
     GPU_FAILED_PREFIX,
     GpuEncodeFailed,
@@ -531,22 +531,22 @@ def perform_merge(
         if os.path.exists(final) and final not in paths:
             raise RuntimeError(f"{os.path.basename(final)} already exists")
 
-        moved: list[tuple[str, str]] = []
+        moved: list[Aside] = []
         final_attempted = False
         try:
-            for fid, p in zip(ids, paths, strict=True):
-                moved.append((p, move_to_originals(p, os.path.basename(p), fid)))
+            for p in paths:
+                moved.append(keep_aside(SessionLocal, "video", p))
             final_attempted = True
             shutil.move(tmp, final)  # tmp may live on SCRATCH_DIR (another filesystem)
         except Exception as e:
             if final_attempted:
                 _remove(final)  # a failed cross-fs move can leave a partial file behind
             stuck: list[str] = []
-            for orig, dest in reversed(moved):
+            for aside in reversed(moved):
                 try:
-                    shutil.move(dest, orig)
+                    aside.undo()
                 except OSError:
-                    stuck.append(dest)
+                    stuck.append(aside.path)
             msg = f"Could not finish the merge: {e}"
             if stuck:
                 msg += ". These originals could not be restored and are still in _originals/: "

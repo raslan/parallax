@@ -1,3 +1,6 @@
+import json
+import os
+
 from sqlalchemy.orm import sessionmaker
 
 from app.models.file import File
@@ -63,7 +66,9 @@ def test_a_mostly_successful_job_keeps_completed_and_lists_only_the_failures(
     db = sessionmaker(bind=engine)()
     job = db.get(Job, jid)
     assert job.status == JobStatus.COMPLETED
-    assert job.error == "1 of 3 file(s) failed"
+    assert job.error == f"1 file(s) failed: {os.path.basename(paths[1])}: GPU encode failed: boom"
+    results = {r["path"]: r["ok"] for r in json.loads(job.settings)["results"]}
+    assert results == {paths[0]: True, paths[1]: False, paths[2]: True}
     assert gpu_failed_paths(job.settings) == [paths[1]]
     db.close()
 

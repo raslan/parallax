@@ -30,12 +30,13 @@ from app.services import (
     audio_tags,
     file_props,
     media_length,
-    observatory_user_data,
+    observatory_data,
 )
 from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    failure_message,
     kill_on_cancel,
     log,
     now,
@@ -44,7 +45,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.originals_common import back_up
+from app.services.originals import keep_aside
 from app.services.stats import note_bytes
 
 # Static codec metadata. `get_available_audio_codecs()` returns a deep copy with
@@ -159,18 +160,22 @@ def is_already_at_target(
     return src_bitrate_bps <= limit
 
 
-def above_target_ids(db: Session, library_id: int, codec: str, kbps: int) -> list[int]:
-    """The library's files with a known bitrate that a compress job would not skip."""
+def split_by_target(
+    db: Session, library_id: int, codec: str, kbps: int
+) -> tuple[list[int], list[int]]:
+    """The library's files with a known bitrate, as (a compress job re-encodes, it skips)."""
     rows = db.execute(
         select(AudioFile.id, AudioFile.codec_name, AudioFile.bitrate).where(
             AudioFile.library_id == library_id
         )
     ).all()
-    return [
-        file_id
-        for file_id, src_codec, bitrate in rows
-        if bitrate and not is_already_at_target(src_codec, bitrate, codec, kbps)
-    ]
+    above: list[int] = []
+    skipped: list[int] = []
+    for file_id, src_codec, bitrate in rows:
+        if bitrate:
+            skip = is_already_at_target(src_codec, bitrate, codec, kbps)
+            (skipped if skip else above).append(file_id)
+    return above, skipped
 
 
 def _build_audio_cmd(inp: str, out: str, encoder: str, bitrate_kbps: int) -> list[str]:
@@ -233,7 +238,7 @@ def _rescan_after_compress(old_path: str, final_path: str, ext: str) -> None:
         db.commit()
         audio_scanner.rescan_audio_file(db, row)
         if final_path != old_path:
-            observatory_user_data.follow_rename(old_path, final_path)
+            observatory_data.follow_rename(old_path, final_path)
     except Exception:
         pass
     finally:
@@ -324,7 +329,7 @@ def _compress_one(
             if note_cb:
                 note_cb(note)
         file_props.copy_props(src, tmp)
-        move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
+        move_aside = partial(keep_aside, SessionLocal, "audio") if keep_original else None
         if taken := replace_source(tmp, src, final, move_aside):
             return False, taken
 
@@ -393,7 +398,8 @@ def run_audio_compress_job(
         fracs_lock = threading.Lock()
         log_q: _queue.SimpleQueue = _queue.SimpleQueue()
         completed = 0
-        failed = 0
+        failures: list[tuple[str, str]] = []
+        results: list[dict] = []
         skipped: list[str] = []
         was_cancelled = False
 
@@ -461,7 +467,7 @@ def run_audio_compress_job(
             with fracs_lock:
                 in_flight = sum(fracs.values())
                 active_names = [os.path.basename(p) for p in fracs.keys()]
-            processed = completed + failed + len(skipped)
+            processed = completed + len(failures) + len(skipped)
             pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
             job.processed_files = processed
@@ -497,11 +503,13 @@ def run_audio_compress_job(
                     fname = os.path.basename(path)
                     if outcome == "ok":
                         completed += 1
+                        results.append({"path": path, "ok": True, "error": None})
                         log_q.put(("info", f"Done: {fname}"))
                     elif outcome == "skipped":
                         skipped.append(path)
                     elif outcome == "error":
-                        failed += 1
+                        failures.append((fname, err or "Unknown error"))
+                        results.append({"path": path, "ok": False, "error": err})
                         log_q.put(("error", f"Failed: {fname} — {err}"))
 
                 flush_to_db()
@@ -513,7 +521,9 @@ def run_audio_compress_job(
             except _queue.Empty:
                 break
 
+        failed = len(failures)
         summary = {
+            "results": results,
             "codec": codec,
             "bitrate_kbps": bitrate_kbps,
             "keep_original": keep_original,
@@ -544,7 +554,7 @@ def run_audio_compress_job(
             return
 
         if failed > 0:
-            job.error = f"{failed} of {total} file(s) failed"
+            job.error = failure_message(failures)
         job.status = JobStatus.FAILED if (failed > 0 and completed == 0) else JobStatus.COMPLETED
         job.progress = 100.0
         job.processed_files = completed + failed + len(skipped)

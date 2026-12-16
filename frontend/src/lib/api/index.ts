@@ -3,7 +3,6 @@ import { filesApi } from "./files";
 import { jobsApi } from "./jobs";
 import { duplicatesApi } from "./duplicates";
 import { cleanupApi } from "./cleanup";
-import { originalsApi } from "./originals";
 import { filesystemApi } from "./filesystem";
 import { settingsApi } from "./settings";
 import { ytdlpApi } from "./ytdlp";
@@ -11,6 +10,8 @@ import { identifyApi } from "./identify";
 import { downloadsApi } from "./downloads";
 import { galleriesApi } from "./galleries";
 import { organizeApi } from "./organize";
+import { catalogueApi } from "./catalogue";
+import { libraryFoldersApi } from "./libraryFolders";
 
 export const api = {
   ...librariesApi,
@@ -18,7 +19,6 @@ export const api = {
   ...jobsApi,
   ...duplicatesApi,
   ...cleanupApi,
-  ...originalsApi,
   ...filesystemApi,
   ...settingsApi,
   ...ytdlpApi,
@@ -26,6 +26,8 @@ export const api = {
   ...downloadsApi,
   ...galleriesApi,
   ...organizeApi,
+  ...catalogueApi,
+  ...libraryFoldersApi,
 };
 
 export { qk } from "./queryKeys";
@@ -44,7 +46,8 @@ export { audioFilesApi } from "./audioFiles";
 export { audioDuplicatesApi } from "./audioDuplicates";
 export { audioCompressApi } from "./audioCompress";
 export { audioToolboxApi } from "./audioToolbox";
-export { audioOriginalsApi } from "./audioOriginals";
+export { maintenanceApi } from "./maintenance";
+export { originalsApi, nameTaken } from "./originals";
 export { upscaleApi } from "./upscale";
 export { imageCompressApi } from "./imageCompress";
 export { creditsApi } from "./credits";

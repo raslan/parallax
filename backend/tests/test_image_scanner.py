@@ -39,7 +39,6 @@ def test_image_model(db):
     db.refresh(img)
     assert img.id is not None
     assert img.phash is None
-    assert img.clip_embedding is None
 
 
 def test_image_detection_model(db):
@@ -79,9 +78,9 @@ def _make_library_with_images(db):
     for name in ["a.jpg", "b.png"]:
         img = Image.new("RGB", (10, 10), color=(100, 100, 100))
         img.save(os.path.join(tmpdir, name))
-    os.makedirs(os.path.join(tmpdir, "_quarantine"))
+    os.makedirs(os.path.join(tmpdir, "_originals"))
     img2 = Image.new("RGB", (10, 10))
-    img2.save(os.path.join(tmpdir, "_quarantine", "hidden.jpg"))
+    img2.save(os.path.join(tmpdir, "_originals", "hidden.jpg"))
 
     lib = ImageLibrary(name="Scan Test", path=tmpdir)
     db.add(lib)
@@ -95,7 +94,7 @@ def test_collect_image_paths_excludes_underscore(db):
 
     lib, tmpdir = _make_library_with_images(db)
     paths = collect_image_paths(tmpdir)
-    assert all("_quarantine" not in p for p in paths)
+    assert all("_originals" not in p for p in paths)
     assert len(paths) == 2
 
 

@@ -3,12 +3,12 @@ import type { ObsEntry, ObsThumbSize } from "@/types/observatory";
 
 /** A WebP preview (longest edge `size`): 240 filmstrip, 480 grid tile, 960 hero or large cover. */
 export function thumbnailUrl(relPath: string, size: ObsThumbSize, rootId: number): string {
-  return observatoryUrl("thumbnail", { path: relPath, size, root: rootId });
+  return observatoryUrl("thumbnail", { path: relPath, size, library: rootId });
 }
 
 /** The original file's bytes (a HEIC photo comes as a JPEG copy); also the audio and video source. */
 export function fileUrl(relPath: string, rootId: number): string {
-  return observatoryUrl("file", { path: relPath, root: rootId });
+  return observatoryUrl("file", { path: relPath, library: rootId });
 }
 
 const hash = (s: string) => {

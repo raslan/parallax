@@ -1,10 +1,13 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
-import { observatoryApi, qk } from "@/lib/api";
+import { useMemo } from "react";
+import { favoriteEntries } from "@/lib/observatoryCatalogue";
+import { asView, useObservatoryLibrary } from "./useObservatoryLibrary";
 
-/** Every favorite of one library, including ones whose file has gone missing. Idle while `rootId` is null. */
+/** Every favorite of one library, newest first, including ones whose file has gone missing. */
 export function useObservatoryFavorites(rootId: number | null) {
-  return useQuery({
-    queryKey: qk.observatory.favorites(rootId),
-    queryFn: rootId === null ? skipToken : () => observatoryApi.favorites(rootId),
-  });
+  const lib = useObservatoryLibrary(rootId);
+  const list = useMemo(
+    () => (lib.library && lib.userData ? favoriteEntries(lib.library, lib.userData) : undefined),
+    [lib.library, lib.userData],
+  );
+  return asView(lib, list);
 }

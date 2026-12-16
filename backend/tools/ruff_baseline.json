@@ -99,19 +99,14 @@
   "backend/app/services/image_compressor.py": {
     "BLE001": 2,
     "C901": 1,
-    "PLR0912": 1,
-    "PLR0913": 1,
-    "PLR0915": 1
+    "PLR0913": 1
   },
   "backend/app/services/image_extract.py": {
     "C901": 1,
     "PLR0915": 1
   },
-  "backend/app/services/image_replace.py": {
-    "PLR0912": 1
-  },
   "backend/app/services/image_scanner.py": {
-    "BLE001": 5,
+    "BLE001": 3,
     "C901": 1,
     "PLR0912": 1,
     "PLR0915": 1
@@ -144,21 +139,8 @@
   "backend/app/services/nfo.py": {
     "BLE001": 1
   },
-  "backend/app/services/observatory_files.py": {
-    "BLE001": 2
-  },
   "backend/app/services/observatory_peaks_job.py": {
-    "PLR0915": 1,
-    "S110": 1
-  },
-  "backend/app/services/observatory_scan_job.py": {
     "PLR0915": 1
-  },
-  "backend/app/services/observatory_scanner.py": {
-    "C901": 1,
-    "PLR0912": 1,
-    "PLR0915": 1,
-    "TID251": 2
   },
   "backend/app/services/organize_files.py": {
     "BLE001": 2
@@ -176,19 +158,11 @@
   "backend/app/services/organize_tag_write.py": {
     "TID251": 1
   },
-  "backend/app/services/originals_common.py": {
-    "BLE001": 1
-  },
-  "backend/app/services/phash_scanner.py": {
-    "BLE001": 2,
-    "PLR0915": 1
-  },
   "backend/app/services/scanner.py": {
-    "BLE001": 6,
+    "BLE001": 4,
     "C901": 1,
     "PLR0912": 1,
     "PLR0915": 1,
-    "S110": 2,
     "TID251": 1
   },
   "backend/app/services/shared_audio.py": {
@@ -264,7 +238,7 @@
     "BLE001": 10,
     "C901": 3,
     "PLR0911": 1,
-    "PLR0912": 3,
+    "PLR0912": 2,
     "PLR0913": 1,
     "PLR0915": 3,
     "S110": 4

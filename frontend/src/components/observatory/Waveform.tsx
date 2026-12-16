@@ -3,8 +3,8 @@ import { formatDuration } from "@/lib/format";
 import type { Sink } from "@/lib/audio/engine";
 import { SEEK_TAIL } from "@/lib/audio/engine";
 import { cn } from "@/lib/utils";
+import { KEY_SEEK_S } from "@/lib/arrowSeek";
 
-const KEY_SEEK_S = 5;
 /** Seconds from an edge that count as being at it. The end allows the engine's seek tail, since
  * a seek to the end parks there and the next press must read as "already at the end". */
 const EDGE_S = 0.5;

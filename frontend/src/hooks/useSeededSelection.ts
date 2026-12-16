@@ -1,15 +1,19 @@
 import { useCallback, useMemo, useState } from "react";
 
-/** The suggested deletions for a set of duplicate groups: every copy except the keeper. */
+/**
+ * The copies shown, and the suggested deletions: every copy except the keeper, or none when
+ * `suggest` is off.
+ */
 export function seedFromGroups(
   groups: readonly { files: readonly { id: number }[]; keep_id: number }[],
+  suggest = true,
 ): { seed: Set<number>; visible: Set<number> } {
   const seed = new Set<number>();
   const visible = new Set<number>();
   for (const g of groups) {
     for (const f of g.files) {
       visible.add(f.id);
-      if (f.id !== g.keep_id) seed.add(f.id);
+      if (suggest && f.id !== g.keep_id) seed.add(f.id);
     }
   }
   return { seed, visible };

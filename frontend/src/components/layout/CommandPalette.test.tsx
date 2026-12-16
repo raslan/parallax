@@ -46,7 +46,7 @@ describe("CommandPalette", () => {
   it("lists pages from every section plus Jobs, Settings and themes", () => {
     renderPalette();
     expect(screen.getAllByText("Compress")).toHaveLength(3);
-    expect(screen.getByText("Content Review")).toBeDefined();
+    expect(screen.getByText("Upscale")).toBeDefined();
     expect(screen.getByText("Downloads")).toBeDefined();
     expect(screen.getByText("Jobs")).toBeDefined();
     expect(screen.getByText("Settings")).toBeDefined();
@@ -60,8 +60,8 @@ describe("CommandPalette", () => {
 
   it("hides pages of a media type that has no libraries yet", () => {
     renderPalette({ image: 0 });
-    expect(screen.queryByText("Content Review")).toBeNull();
-    expect(screen.getAllByText("Libraries").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Upscale")).toBeNull();
+    expect(screen.getAllByText("Images").length).toBeGreaterThan(0);
   });
 
   it("opens Observatory from the palette", () => {

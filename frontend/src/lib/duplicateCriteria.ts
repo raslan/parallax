@@ -2,7 +2,7 @@
 // and the rules for when the last server run no longer fits them (the "Results may be
 // incomplete" banner). Plain functions, so the page logic can be tested without a page.
 
-import type { AudioDuplicateCriteria } from "@/types/audioDuplicate";
+import { DEFAULT_AUDIO_CRITERIA, type AudioDuplicateCriteria } from "@/types/audioDuplicate";
 import type { DuplicateCriteria } from "@/types/duplicate";
 import type { Job } from "@/types/job";
 
@@ -21,7 +21,7 @@ export function defaultCriteria(): DuplicateCriteria {
     use_bitrate: false,
     bitrate_tolerance_pct: 10,
     use_filename: false,
-    filename_threshold: 0.4,
+    filename_threshold: 0.6,
     use_byte_hash: false,
     use_phash: true,
     phash_threshold: 10,
@@ -39,14 +39,45 @@ export function defaultCriteria(): DuplicateCriteria {
  * shared-audio dials) get that field's default instead of `undefined`. Unreadable or missing
  * saved data gives the defaults.
  */
-export function loadCriteria(storage: Pick<Storage, "getItem"> = localStorage): DuplicateCriteria {
+export function loadCriteria(
+  storage: Pick<Storage, "getItem"> = localStorage,
+  key: string = CRITERIA_KEY,
+  defaults: () => DuplicateCriteria = defaultCriteria,
+): DuplicateCriteria {
+  return loadSaved(storage, key, defaults);
+}
+
+/**
+ * Whether copies may be ticked for the user. Dates, lengths, sizes on screen and the like group
+ * files that are nothing alike, so one rule has to compare the file itself or its name.
+ */
+export function suggestsDeletions(c: {
+  use_size?: boolean;
+  use_byte_hash?: boolean;
+  use_phash?: boolean;
+  use_audio?: boolean;
+  use_filename?: boolean;
+}): boolean {
+  return !!(c.use_size || c.use_byte_hash || c.use_phash || c.use_audio || c.use_filename);
+}
+
+export const AUDIO_CRITERIA_KEY = "parallax-audio-dup-criteria-v1";
+
+/** `loadCriteria` for the audio page. */
+export function loadAudioCriteria(
+  storage: Pick<Storage, "getItem"> = localStorage,
+): AudioDuplicateCriteria {
+  return loadSaved(storage, AUDIO_CRITERIA_KEY, () => DEFAULT_AUDIO_CRITERIA);
+}
+
+function loadSaved<T>(storage: Pick<Storage, "getItem">, key: string, defaults: () => T): T {
   try {
-    const stored = storage.getItem(CRITERIA_KEY);
-    if (stored) return { ...defaultCriteria(), ...JSON.parse(stored) };
+    const stored = storage.getItem(key);
+    if (stored) return { ...defaults(), ...JSON.parse(stored) };
   } catch {
     // fall through to defaults
   }
-  return defaultCriteria();
+  return defaults();
 }
 
 /**

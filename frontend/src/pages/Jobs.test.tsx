@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 
 const getJobs = vi.fn();
 const getJobLogs = vi.fn();
+const clearJobHistory = vi.fn();
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    api: { ...actual.api, getJobs: () => getJobs(), getJobLogs: () => getJobLogs() },
+    api: {
+      ...actual.api,
+      getJobs: () => getJobs(),
+      getJobLogs: () => getJobLogs(),
+      clearJobHistory: () => clearJobHistory(),
+    },
   };
 });
 
@@ -111,5 +118,18 @@ describe("Jobs page focus param", () => {
     const { container } = renderAt("/jobs?focus=999");
     expect(await screen.findByText(/Subtitle sync/)).toBeDefined();
     expect(container.querySelector(".animate-pulse-ring")).toBeNull();
+  });
+});
+
+describe("Jobs page clear history", () => {
+  it("shows why clearing the history failed", async () => {
+    getJobs.mockResolvedValue([failedJob]);
+    clearJobHistory.mockRejectedValue(new Error("database is locked"));
+    const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+    renderAt("/jobs");
+    fireEvent.click(await screen.findByRole("button", { name: "Clear history" }));
+    await waitFor(() => expect(error).toHaveBeenCalled());
+    expect(String(error.mock.calls[0]?.[0])).toContain("database is locked");
+    error.mockRestore();
   });
 });

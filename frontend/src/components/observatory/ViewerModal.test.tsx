@@ -24,8 +24,6 @@ vi.mock("@/components/VideoJsPlayer", () => ({
   },
 }));
 
-const live = vi.hoisted(() => ({ clip: null as string | null }));
-vi.mock("@/hooks/observatory/useLiveClip", () => ({ useLiveClip: () => live.clip }));
 const slide = vi.hoisted(() => ({ slideIn: vi.fn(), SLIDE_MS: 220 }));
 vi.mock("@/lib/slide", () => slide);
 vi.mock("@/hooks/observatory/useSubtitleTracks", () => ({ useSubtitleTracks: () => [] }));
@@ -54,7 +52,6 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
   screenIs.touch = false;
   handed.tapControls = undefined;
-  live.clip = null;
   slide.slideIn.mockClear();
 });
 afterEach(() => {
@@ -567,7 +564,9 @@ describe("ViewerModal", () => {
       onFeedChange,
       onClose = () => {},
       getFolder,
+      entries: shown = entries,
     }: {
+      entries?: ObsEntry[];
       start: number;
       feed?: boolean;
       onFeedChange?: (on: boolean) => void;
@@ -578,7 +577,7 @@ describe("ViewerModal", () => {
       return (
         <ViewerModal
           rootId={1}
-          entries={entries}
+          entries={shown}
           index={index}
           onIndexChange={setIndex}
           onClose={onClose}
@@ -720,8 +719,7 @@ describe("ViewerModal", () => {
     });
 
     it("a Live Photo keeps its Live control", () => {
-      live.clip = "a.mov";
-      render(<FeedHarness start={0} />);
+      render(<FeedHarness start={0} entries={[{ ...entries[0]!, liveClip: "a.mov" }]} />);
       expect(
         within(overlay() as HTMLElement).getByRole("button", { name: "Play Live Photo" }),
       ).toBeTruthy();

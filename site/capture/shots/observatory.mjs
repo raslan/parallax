@@ -7,7 +7,7 @@ export default [
     kind: "still",
     route: "/observatory",
     alt: "Observatory's Library page: every photo and video in the library in one wrapping grid, each tile with its file name underneath, below the Browse and Favorites switch and the View & Filter button.",
-    waitFor: [/weekend|Weekend mix|Blue mosque/],
+    waitFor: [/unsplash/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 560 } },
     settleMs: 1400,
     budgetKB: 320,
@@ -17,7 +17,7 @@ export default [
     kind: "still",
     route: "/observatory/folders",
     alt: "Observatory's Folders page: the Library folder's wide cover, and below it a wrapping grid of folder cards, each with its name, what it holds and its cover picture.",
-    waitFor: [/organize-sandbox/, /Weekend mix/],
+    waitFor: [/videos/i, /images/i],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 760 } },
     settleMs: 1200,
     budgetKB: 240,
@@ -26,9 +26,9 @@ export default [
     id: "observatory/library/folder",
     themes: true,
     kind: "still",
-    route: "/observatory/folders?path=showcase",
-    alt: "The Weekend mix folder open on Observatory's Folders page: a wide cover photo, then a grid of photos and videos, each with its file name underneath.",
-    waitFor: [/Weekend mix/, /Blue mosque\.jpg/],
+    route: "/observatory/folders?path=images%2FPeople",
+    alt: "The Weekend mix folder open on Observatory's Folders page: a wide cover photo, then a grid of photos, each with its file name underneath.",
+    waitFor: [/Weekend mix/, /photo-/],
     crop: { rect: { x: 0, y: 0, width: 1440, height: 560 } },
     settleMs: 1100,
     budgetKB: 300,
@@ -125,7 +125,7 @@ export default [
     kind: "still",
     route: "/observatory/folders",
     alt: "Favorites in Observatory, grouped by folder: a tile for each folder that holds favorites, a small collage of its starred pictures, its name and how many it has.",
-    waitFor: [/organize-sandbox/],
+    waitFor: [/videos/i],
     setup: async (page) => {
       await page
         .getByRole("radiogroup", { name: "Browse or Favorites" })
@@ -143,7 +143,7 @@ export default [
     kind: "still",
     route: "/observatory/folders",
     alt: "Favorites in Observatory shown all together as one gallery of starred photos and videos, each with its name underneath and its star.",
-    waitFor: [/organize-sandbox/],
+    waitFor: [/videos/i],
     setup: async (page) => {
       await page
         .getByRole("radiogroup", { name: "Browse or Favorites" })
@@ -248,7 +248,7 @@ export default [
     id: "observatory/libraries/switcher",
     kind: "still",
     route: "/observatory",
-    alt: "Observatory's library switcher open in the top bar: a list of the two libraries, each with its name and folder and the current one ticked, and Manage libraries at the end.",
+    alt: "Observatory's library switcher open in the top bar: a list of the libraries, each with its name and folder and the current one ticked, and Manage libraries at the end.",
     waitFor: ["[data-ob-entry]"],
     setup: async (page) => {
       await page.getByRole("button", { name: "Switch library" }).click();
@@ -260,47 +260,53 @@ export default [
   {
     id: "observatory/libraries/settings",
     kind: "still",
-    route: "/observatory/settings",
-    alt: "Observatory's settings page: the list of libraries with their folder, file count and scan state and the Make current, Rescan, Refresh data and Remove buttons, an Add library button, and below it the audio start folder for each library and the clear cache button.",
-    waitFor: [/Field recordings/, /Audio starts in/],
-    crop: { rect: { x: 0, y: 0, width: 1440, height: 900 } },
+    route: "/settings?tab=libraries",
+    alt: "Settings, Libraries tab: a card for each folder with its path, file counts and the Refresh, Rescan, What is computed, Edit and Remove buttons, then the Library check interval and the Observatory cache with its Clear cache button.",
+    waitFor: [/Field recordings/, /Library check/],
+    crop: { rect: { x: 240, y: 80, width: 1184, height: 820 } },
     settleMs: 900,
     budgetKB: 260,
   },
   {
     id: "observatory/libraries/add",
     kind: "still",
-    route: "/observatory/settings",
-    alt: "The Add a library window: a folder picker that browses the folders on the machine running Parallax, with a button to use the folder.",
-    waitFor: [/Field recordings/],
+    route: "/settings?tab=libraries",
+    alt: "The Add a folder window: a path box with a browse button, and tick boxes to add the folder as videos, images and audio.",
+    waitFor: [/Library check|Audio/],
     setup: async (page) => {
-      await page.getByRole("button", { name: "Add library" }).click();
-      await page.getByRole("dialog").waitFor({ timeout: 15000 });
+      await page.getByRole("button", { name: "Add folder" }).click();
+      await page.getByText("Add it as").waitFor({ timeout: 15000 });
+      await page.locator("#add-folder-path").fill("/field");
+      await page.keyboard.press("Tab");
+      await page
+        .getByText(/3 files/)
+        .first()
+        .waitFor({ timeout: 15000 });
       await page.waitForTimeout(800);
     },
-    crop: { selectors: ['[role="dialog"]'], pad: 16 },
+    crop: { selectors: [".fixed.inset-0 > .relative.z-50"], pad: 16 },
     settleMs: 400,
   },
   {
     id: "observatory/libraries/remove",
     kind: "still",
-    route: "/observatory/settings",
-    alt: "The Remove window for a library: it says your files are never touched, shows how many favorites and folder names can be kept, and offers to remove and keep them, remove and delete them too, or cancel.",
-    waitFor: [/Field recordings/],
+    route: "/settings?tab=libraries",
+    alt: "The Remove window for a folder: it says your files are never touched, and offers to remove it and keep favorites and names, remove everything, or cancel.",
+    waitFor: [/Library check|Audio/],
     setup: async (page) => {
-      await page.getByRole("button", { name: /Remove….*Field recordings/ }).click();
-      await page.getByRole("dialog").waitFor({ timeout: 15000 });
+      await page.getByRole("button", { name: "Remove Field recordings" }).click();
+      await page.getByText("Remove everything").waitFor({ timeout: 15000 });
       await page.waitForTimeout(500);
     },
-    crop: { selectors: ['[role="dialog"]'], pad: 16 },
+    crop: { selectors: [".fixed.inset-0 > .relative.z-50"], pad: 16 },
     settleMs: 400,
   },
   {
     id: "observatory/library/tile-size",
     kind: "still",
-    route: "/observatory/folders?path=showcase",
-    alt: "Observatory's View & Filter panel on the Folders page: a name box, the All, Photos and Videos switch, tile size S, M, L and XL, sort, and filters.",
-    waitFor: [/Weekend mix/, /Blue mosque\.jpg/],
+    route: "/observatory/folders?path=images%2FPeople",
+    alt: "Observatory's View & Filter panel on the Folders page: the All, Photos and Videos switch, tile size S, M, L and XL, a name box, sort, and filters.",
+    waitFor: [/Weekend mix/, /photo-/],
     setup: async (page) => {
       await page.getByRole("button", { name: /^View & Filter/ }).click();
       await page.getByRole("dialog").waitFor({ timeout: 15000 });

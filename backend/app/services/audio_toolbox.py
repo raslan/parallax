@@ -29,6 +29,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    failure_message,
     kill_on_cancel,
     log,
     now,
@@ -37,7 +38,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
 )
-from app.services.originals_common import back_up
+from app.services.originals import keep_aside
 
 logger = logging.getLogger(__name__)
 
@@ -379,7 +380,7 @@ def _toolbox_fix_one(
             if note_cb:
                 note_cb(note)
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
-        move_aside = partial(back_up, SessionLocal, AudioFile) if keep_original else None
+        move_aside = partial(keep_aside, SessionLocal, "audio") if keep_original else None
         if taken := replace_source(tmp, src, final, move_aside):
             return False, taken
 
@@ -446,7 +447,7 @@ def run_audio_toolbox_job(
         fracs: dict[str, float] = {}
         fracs_lock = threading.Lock()
         # Filled by the worker threads, written to the job log by the runner's own session.
-        notes: _queue.SimpleQueue[str] = _queue.SimpleQueue()
+        notes: _queue.SimpleQueue[tuple[str, str]] = _queue.SimpleQueue()
 
         arm_cancel(job_id)
 
@@ -458,21 +459,27 @@ def run_audio_toolbox_job(
             return cb
 
         def do_one(path: str) -> dict:
+            fname = os.path.basename(path)
+            notes.put(("info", f"Fixing: {fname}"))
             ok, err = _toolbox_fix_one(
                 path,
                 settings,
                 keep_original,
                 job_id,
                 progress_cb=make_progress_cb(path),
-                note_cb=lambda note: notes.put(f"{os.path.basename(path)}: {note}"),
+                note_cb=lambda note: notes.put(("warning", f"{fname}: {note}")),
             )
             with fracs_lock:
                 fracs.pop(path, None)
             return {"path": path, "ok": ok, "error": err}
 
-        def flush_to_db() -> None:
+        def write_notes() -> None:
             while not notes.empty():
-                log(db, job_id, notes.get(), "warning")
+                level, message = notes.get()
+                log(db, job_id, message, level)
+
+        def flush_to_db() -> None:
+            write_notes()
             with fracs_lock:
                 in_flight = sum(fracs.values())
                 active_names = [os.path.basename(p) for p in fracs]
@@ -496,18 +503,22 @@ def run_audio_toolbox_job(
                         pending = set()
                     for fut in done:
                         try:
-                            results.append(fut.result())
+                            result = fut.result()
                         except _cf.CancelledError:
                             continue
                         except Exception as exc:  # noqa: BLE001
                             # One file blowing up costs only itself (see run_compress_job).
-                            results.append(
-                                {
-                                    "path": future_map[fut],
-                                    "ok": False,
-                                    "error": str(exc) or type(exc).__name__,
-                                }
-                            )
+                            result = {
+                                "path": future_map[fut],
+                                "ok": False,
+                                "error": str(exc) or type(exc).__name__,
+                            }
+                        results.append(result)
+                        fname = os.path.basename(result["path"])
+                        if result["ok"]:
+                            notes.put(("info", f"Done: {fname}"))
+                        elif result["error"] != "Cancelled":
+                            notes.put(("error", f"Failed: {fname} — {result['error']}"))
                     flush_to_db()
         finally:
             clear_cancel(job_id)
@@ -529,10 +540,18 @@ def run_audio_toolbox_job(
         existing["results"] = results
         job.settings = json.dumps(existing)
         if failed:
-            job.error = f"{len(failed)} file(s) failed: " + "; ".join(
-                f"{os.path.basename(r['path'])}: {r['error']}" for r in failed[:5]
+            job.error = failure_message(
+                [(os.path.basename(r["path"]), r["error"] or "Unknown error") for r in failed]
             )
         db.commit()
+        write_notes()
+        verdict = "cancelled" if cancelled else "complete"
+        succeeded = sum(r["ok"] for r in results)
+        log(
+            db,
+            job_id,
+            f"Audio Toolbox fix {verdict} — {succeeded} succeeded, {len(failed)} failed",
+        )
     except Exception as exc:
         fail_job(db, job, exc)
     finally:

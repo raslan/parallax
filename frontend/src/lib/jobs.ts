@@ -18,7 +18,7 @@ const TYPE_LABEL: Record<string, string> = {
   nvidia_package: "NVIDIA package",
   compress: "Compress",
   audio_scan: "Audio scan",
-  audio_compress: "Audio compress",
+  audio_compress: "Audio Compress",
   audio_toolbox: "Audio Toolbox",
   audio_duplicates: "Audio Duplicates",
   toolbox_fix: "Toolbox fix",

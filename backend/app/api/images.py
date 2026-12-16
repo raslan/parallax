@@ -6,13 +6,14 @@ from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import asc, desc, func, nullslast
+from sqlalchemy import func
 from sqlalchemy.orm import Query as OrmQuery
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.database import DATA_DIR, SessionLocal, get_db
-from app.models.image import ImageDetection, ImageFile, ImageStatus
+from app.api.utils import active_job_exists
+from app.database import SessionLocal, get_db
+from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.schemas import (
@@ -22,40 +23,21 @@ from app.schemas import (
     LiveClipsRequest,
     LiveClipsResponse,
 )
-from app.services import live_photo, stats
+from app.services import live_photo, stats, thumbs
+from app.services.image_extract import extract_image_phash, pending_images, scan_image_content
 from app.services.image_formats import AVIF_EXTENSION, is_heif, render_jpeg
-from app.services.image_quarantine import (
-    RestoreConflict,
-    ResultChanged,
-    delete_image_files,
-    forget_image_row,
-    move_to_quarantine,
-    restore_swapping,
-)
-from app.services.image_scanner import get_or_create_image_thumbnail
+from app.services.image_replace import set_aside_image
 from app.services.live_photo import ClipInfo
+from app.services.scope import Scope, resolve_scope
 
 
-class BulkQuarantineRequest(BaseModel):
+class RemoveImagesRequest(BaseModel):
     ids: list[int]
 
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/images", tags=["images"])
-
-THUMBNAIL_DIR = os.path.join(DATA_DIR, "image-thumbnails")
-
-_SORT_COLUMNS = {
-    "filename": ImageFile.filename,
-    "size": ImageFile.size,
-    # The content date; a photo with no embedded date is placed by its mtime, as in Observatory.
-    "date": func.coalesce(ImageFile.exif_date, ImageFile.file_mtime),
-    "created_at": ImageFile.created_at,
-    "file_mtime": ImageFile.file_mtime,
-    "width": ImageFile.width,
-    "height": ImageFile.height,
-}
 
 
 @router.get("/stream")
@@ -121,11 +103,11 @@ def _image_reads(q: OrmQuery, order, db: Session) -> list[ImageRead]:
     """Every image `q` matches, in `order`. The lists are never paged: the pages need all of
     them and virtualise what they draw."""
     detections = _detections_of(q, db)
-    return [_to_image_read(f, detections.get(f.id, [])) for f in q.order_by(order).all()]
+    have = thumbs.present("image")
+    return [_to_image_read(f, detections.get(f.id, []), have) for f in q.order_by(order).all()]
 
 
-def _to_image_read(f: ImageFile, detections: list[ImageDetectionRead]) -> ImageRead:
-    thumb = os.path.join(THUMBNAIL_DIR, f"{f.id}.jpg")
+def _to_image_read(f: ImageFile, detections: list[ImageDetectionRead], have: set[int]) -> ImageRead:
     return ImageRead(
         id=f.id,
         library_id=f.library_id,
@@ -143,116 +125,38 @@ def _to_image_read(f: ImageFile, detections: list[ImageDetectionRead]) -> ImageR
         scan_error=f.scan_error,
         scanned_at=f.scanned_at,
         created_at=f.created_at,
-        has_thumbnail=os.path.exists(thumb),
+        has_thumbnail=f.id in have,
         detections=detections,
     )
 
 
-@router.get("", response_model=list[ImageRead])
-def list_images(
-    library_id: int | None = Query(None),
-    status: str | None = Query(None),
-    has_detections: str | None = Query(None),
-    sort_by: str = Query("filename"),
-    sort_dir: str = Query("asc"),
-    db: Session = Depends(get_db),
-):
-    q = db.query(ImageFile)
-    if library_id is not None:
-        q = q.filter(ImageFile.library_id == library_id)
-    if status:
-        q = q.filter(ImageFile.status == status)
-    else:
-        q = q.filter(ImageFile.status != ImageStatus.QUARANTINED)
-    if has_detections == "any":
-        q = q.filter(ImageFile.id.in_(db.query(ImageDetection.image_id).distinct()))
-    elif has_detections == "exposed":
-        exposed_labels = [
-            "FEMALE_BREAST_EXPOSED",
-            "MALE_GENITALIA_EXPOSED",
-            "FEMALE_GENITALIA_EXPOSED",
-            "BUTTOCKS_EXPOSED",
-        ]
-        q = q.filter(
-            ImageFile.id.in_(
-                db.query(ImageDetection.image_id)
-                .filter(ImageDetection.label.in_(exposed_labels))
-                .distinct()
-            )
-        )
-    elif has_detections == "none":
-        q = q.filter(~ImageFile.id.in_(db.query(ImageDetection.image_id).distinct()))
-
-    col = _SORT_COLUMNS.get(sort_by, ImageFile.filename)
-    order = nullslast(desc(col)) if sort_dir == "desc" else nullslast(asc(col))
-    return _image_reads(q, order, db)
-
-
-@router.get("/quarantined", response_model=list[ImageRead])
-def list_quarantined(db: Session = Depends(get_db)):
-    q = db.query(ImageFile).filter(ImageFile.status == ImageStatus.QUARANTINED)
-    return _image_reads(q, ImageFile.filename, db)
-
-
-@router.get("/detections", response_model=list[ImageRead])
-def filter_by_detections(
-    labels: str = Query(..., description="Comma-separated NudeNet labels"),
-    min_confidence: float = Query(0.7, ge=0.0, le=1.0),
-    exclude: bool = Query(False, description="Return images that do NOT match the criteria"),
-    library_id: int | None = Query(None),
-    db: Session = Depends(get_db),
-):
-    label_list = [label.strip() for label in labels.split(",") if label.strip()]
-    if not label_list:
-        raise HTTPException(400, "At least one label is required")
-
-    matching_ids = (
-        db.query(ImageDetection.image_id)
-        .filter(
-            ImageDetection.label.in_(label_list),
-            ImageDetection.confidence >= min_confidence,
-        )
-        .distinct()
-        .subquery()
-    )
-
-    id_filter = ImageFile.id.notin_(matching_ids) if exclude else ImageFile.id.in_(matching_ids)
-    q = db.query(ImageFile).filter(id_filter, ImageFile.status != ImageStatus.QUARANTINED)
-    if library_id is not None:
-        q = q.filter(ImageFile.library_id == library_id)
-
-    return _image_reads(q, ImageFile.filename, db)
-
-
-@router.get("/duplicates", response_model=list[list[int]])
-def get_image_duplicates(
-    library_id: int | None = Query(None),
-    threshold: int = Query(10, ge=0, le=64),
-    db: Session = Depends(get_db),
-):
-    from app.services.image_duplicates import cluster_by_phash
-
-    q = db.query(ImageFile.id, ImageFile.phash).filter(
-        ImageFile.phash.isnot(None),
-        ImageFile.status == ImageStatus.SCANNED,
-    )
-    if library_id is not None:
-        q = q.filter(ImageFile.library_id == library_id)
-    images = [{"id": row[0], "phash": row[1]} for row in q.all()]
-    return cluster_by_phash(images, threshold=threshold)
+def _image_scope(
+    db: Session, library_id: int | None, folder: str | None, recurse: bool | None
+) -> Scope | None:
+    library = db.get(ImageLibrary, library_id) if library_id is not None else None
+    if library_id is not None and not library:
+        raise HTTPException(404, "Library not found")
+    if folder is None:
+        return None
+    if library is None:
+        raise HTTPException(400, "A folder needs its library")
+    try:
+        return resolve_scope(library.path, folder, recurse)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @router.post("/extract-phash", status_code=202)
 async def extract_image_phash_endpoint(
     library_id: int | None = Query(None),
+    folder: str | None = None,
+    recurse: bool | None = None,
     db: Session = Depends(get_db),
 ):
-    """On-demand pHash extraction for images that lack it — mirrors video's
-    POST /libraries/{id}/find-duplicates. The Duplicates page (not
-    library-scoped → no library_id) calls this, polls the job, then re-reads
-    GET /images/duplicates."""
-    if library_id is not None and not db.get(ImageLibrary, library_id):
-        raise HTTPException(404, "Library not found")
+    """On-demand pHash extraction for images that lack it. The Duplicates page
+    calls this, polls the job, then re-reads the fingerprints and compares
+    them itself."""
+    scope = _image_scope(db, library_id, folder, recurse)
     already = (
         db.query(Job.id)
         .filter(
@@ -264,13 +168,7 @@ async def extract_image_phash_endpoint(
     if already:
         raise HTTPException(409, "A pHash extraction is already running")
 
-    missing_q = db.query(func.count(ImageFile.id)).filter(
-        ImageFile.phash.is_(None),
-        ImageFile.status != ImageStatus.QUARANTINED,
-    )
-    if library_id is not None:
-        missing_q = missing_q.filter(ImageFile.library_id == library_id)
-    missing = missing_q.scalar()
+    missing = len(pending_images(db, ImageFile.phash.is_(None), library_id, scope))
 
     job = Job(type=JobType.IMAGE_DUPLICATES, status=JobStatus.PENDING, library_id=library_id)
     db.add(job)
@@ -278,22 +176,46 @@ async def extract_image_phash_endpoint(
     db.refresh(job)
 
     from app.queue import enqueue
-    from app.services.image_extract import extract_image_phash
 
-    await enqueue(job.id, extract_image_phash, library_id, job.id)
+    await enqueue(job.id, extract_image_phash, library_id, job.id, scope)
     return {"job_id": job.id, "missing": missing}
+
+
+@router.post("/warm-thumbnails", status_code=202)
+async def warm_image_thumbnails_endpoint(
+    library_id: int = Query(...),
+    folder: str | None = None,
+    recurse: bool | None = None,
+    db: Session = Depends(get_db),
+):
+    """Make the thumbnails the images in scope are missing, in the background."""
+    scope = _image_scope(db, library_id, folder, recurse)
+    if active_job_exists(db, library_id, JobType.THUMBNAIL_WARM):
+        raise HTTPException(409, "Thumbnails are already being made for this library")
+    from app.services.thumb_warm import warm
+
+    job = Job(type=JobType.THUMBNAIL_WARM, status=JobStatus.PENDING, library_id=library_id)
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+
+    from app.queue import enqueue
+
+    await enqueue(job.id, warm, "image", library_id, scope, job.id)
+    return {"job_id": job.id, "message": "Making thumbnails queued"}
 
 
 @router.post("/scan-content", status_code=202)
 async def scan_image_content_endpoint(
     library_id: int | None = Query(None),
+    folder: str | None = None,
+    recurse: bool | None = None,
     db: Session = Depends(get_db),
 ):
-    """On-demand NudeNet scan for images with no detections yet — Content Review
-    calls this (no library_id → all image libraries), polls the job, then
-    re-reads its filtered list."""
-    if library_id is not None and not db.get(ImageLibrary, library_id):
-        raise HTTPException(404, "Library not found")
+    """On-demand NudeNet scan for images with no detections yet. A detection
+    filter's scan bar calls this, polls the job, then
+    re-reads the detections."""
+    scope = _image_scope(db, library_id, folder, recurse)
     already = (
         db.query(Job.id)
         .filter(
@@ -305,13 +227,7 @@ async def scan_image_content_endpoint(
     if already:
         raise HTTPException(409, "A content scan is already running")
 
-    missing_q = db.query(func.count(ImageFile.id)).filter(
-        ImageFile.status != ImageStatus.QUARANTINED,
-        ImageFile.content_scanned_at.is_(None),
-    )
-    if library_id is not None:
-        missing_q = missing_q.filter(ImageFile.library_id == library_id)
-    missing = missing_q.scalar()
+    missing = len(pending_images(db, ImageFile.content_scanned_at.is_(None), library_id, scope))
 
     job = Job(type=JobType.IMAGE_CONTENT_SCAN, status=JobStatus.PENDING, library_id=library_id)
     db.add(job)
@@ -319,9 +235,8 @@ async def scan_image_content_endpoint(
     db.refresh(job)
 
     from app.queue import enqueue
-    from app.services.image_extract import scan_image_content
 
-    await enqueue(job.id, scan_image_content, library_id, job.id)
+    await enqueue(job.id, scan_image_content, library_id, job.id, scope)
     return {"job_id": job.id, "missing": missing}
 
 
@@ -358,14 +273,33 @@ def _moving(clip: ClipInfo | None) -> ClipInfo | None:
     return None if clip is None or clip.shared else clip
 
 
-def _raise_if_failed(failed: list[str], verb: str) -> None:
-    """After a bulk route committed what completed: report the files that could not be handled."""
+@router.post("/remove", status_code=200, summary="Move images to Originals")
+def remove_images(body: RemoveImagesRequest, db: Session = Depends(get_db)):
+    """Take images out of the library, keeping each file (and a Live Photo's clip) in Originals."""
+    clips = _clips_for(db, body.ids, lambda f: True)
+    moved = moved_bytes = 0
+    failed: list[str] = []
+    for image_id in body.ids:
+        f = db.get(ImageFile, image_id)
+        if not f or not os.path.exists(f.path):
+            continue
+        name, size = f.filename, f.size or 0
+        clip = _moving(clips.get(f.path))
+        try:
+            set_aside_image(db, f, clip)
+        except OSError:
+            failed.append(name)
+            continue
+        moved += 1
+        moved_bytes += size + (clip.size if clip else 0)
+    stats.record_removal("image", moved, moved_bytes)
     if failed:
         raise HTTPException(
             500,
-            f"Could not {verb} {', '.join(failed)}. They were left as they were; "
+            f"Could not move {', '.join(failed)}. They were left as they were; "
             "everything else was done.",
         )
+    return {"moved": moved}
 
 
 @router.post(
@@ -399,107 +333,6 @@ async def live_clips(body: LiveClipsRequest):
     )
 
 
-@router.post("/quarantine-bulk", status_code=200)
-def quarantine_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
-    clips = _clips_for(db, body.ids, lambda f: f.status != ImageStatus.QUARANTINED)
-    moved = moved_bytes = 0
-    failed: list[str] = []
-    for image_id in body.ids:
-        f = db.get(ImageFile, image_id)
-        if not f or f.status == ImageStatus.QUARANTINED:
-            continue
-        if not os.path.exists(f.path):
-            continue
-        clip = _moving(clips.get(f.path))
-        try:
-            move_to_quarantine(f, clip)
-        except OSError:
-            failed.append(f.filename)
-            continue
-        moved += 1
-        moved_bytes += (f.size or 0) + (clip.size if clip else 0)
-    db.commit()
-    # Quarantine is the image twin of `_originals/`: credited when the file leaves the library.
-    stats.record_removal("image", moved, moved_bytes)
-    _raise_if_failed(failed, "move")
-    return {"moved": moved}
-
-
-@router.post("/restore-bulk", status_code=200)
-def restore_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
-    clips = _clips_for(db, body.ids, lambda f: f.status == ImageStatus.QUARANTINED)
-    restored = skipped = 0
-    refunds: list[tuple[int, int | None]] = []
-    failed: list[str] = []
-    for image_id in body.ids:
-        f = db.get(ImageFile, image_id)
-        if not f or f.status != ImageStatus.QUARANTINED:
-            continue
-        size = f.size or 0
-        try:
-            _, clip_bytes, replaced = restore_swapping(db, f, _moving(clips.get(f.path)))
-        except RestoreConflict:
-            skipped += 1
-            continue
-        except OSError:
-            db.rollback()
-            failed.append(f.filename)
-            continue
-        restored += 1
-        refunds.append((size + clip_bytes, replaced))
-    for size, replaced in refunds:
-        stats.record_restore("image", size, replaced)
-    _raise_if_failed(failed, "restore")
-    return {"restored": restored, "skipped": skipped}
-
-
-@router.post("/delete-bulk", status_code=200)
-def delete_bulk(body: BulkQuarantineRequest, db: Session = Depends(get_db)):
-    clips = _clips_for(db, body.ids, lambda f: True)
-    deleted = removed_files = removed_bytes = 0
-    failed: list[str] = []
-    for image_id in body.ids:
-        f = db.get(ImageFile, image_id)
-        if not f:
-            continue
-        parent_dir = os.path.dirname(f.path)
-        # A photo already gone from disk gets no clip lookup (`_clips_for` skips it), so a
-        # clip left beside it stays put: it cannot be proven paired, which fails safe.
-        on_disk = os.path.exists(f.path)
-        size = f.size or 0
-        quarantined = f.status == ImageStatus.QUARANTINED
-        try:
-            clip_bytes = delete_image_files(f, clips.get(f.path))
-        except OSError:
-            failed.append(f.filename)
-            if not on_disk or os.path.exists(f.path):
-                continue  # the photo is still there: leave its row as it was
-            clip_bytes = 0  # the photo went but its clip would not: drop the row, report it
-        # A quarantined image (and its clip) was already credited when it was quarantined.
-        if on_disk and not quarantined:
-            removed_files += 1
-            removed_bytes += size + clip_bytes
-        thumb = os.path.join(THUMBNAIL_DIR, f"{image_id}.jpg")
-        try:
-            if os.path.exists(thumb):
-                os.remove(thumb)
-        except OSError:
-            # The photo is already gone: a stuck thumbnail must not abort the route or the commit.
-            logger.warning("Could not remove thumbnail %s", thumb)
-        db.query(ImageDetection).filter(ImageDetection.image_id == image_id).delete()
-        db.delete(f)
-        deleted += 1
-        if os.path.basename(parent_dir) == "_quarantine":
-            try:
-                os.rmdir(parent_dir)
-            except OSError:
-                pass
-    db.commit()
-    stats.record_removal("image", removed_files, removed_bytes)
-    _raise_if_failed(failed, "delete")
-    return {"deleted": deleted}
-
-
 @router.get("/{image_id}/thumbnail")
 async def get_thumbnail(image_id: int):
     # No Depends(get_db): first-view generation is a blocking decode, and a grid
@@ -515,10 +348,10 @@ async def get_thumbnail(image_id: int):
     finally:
         db.close()
 
-    thumb = await run_in_threadpool(get_or_create_image_thumbnail, image_id, path)
+    thumb = await run_in_threadpool(thumbs.get, "image", image_id, path)
     if thumb is None:
         raise HTTPException(404, "Thumbnail not available")
-    return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    return FileResponse(thumb, media_type="image/webp", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/{image_id}/full")
@@ -564,78 +397,3 @@ async def get_live_clip(image_id: int):
     return FileResponse(
         clip.path, media_type="video/quicktime", headers={"Cache-Control": "no-store"}
     )
-
-
-@router.post("/{image_id}/quarantine", status_code=200)
-def quarantine_image(image_id: int, db: Session = Depends(get_db)):
-    f = db.get(ImageFile, image_id)
-    if not f:
-        raise HTTPException(404, "Image not found")
-    if f.status == ImageStatus.QUARANTINED:
-        raise HTTPException(409, "Image is already quarantined")
-    if not os.path.exists(f.path):
-        raise HTTPException(404, "File not found on disk")
-
-    path = f.path  # read before the rollback expires `f`
-    db.rollback()  # ends the read transaction: no connection is held across exiftool
-    clip = _moving(live_photo.find_clip(path))
-    move_to_quarantine(f, clip)
-    size = (f.size or 0) + (clip.size if clip else 0)
-    db.commit()
-    stats.record_removal("image", 1, size)
-    return {"message": "Quarantined"}
-
-
-@router.post("/{image_id}/restore", status_code=200)
-def restore_image(image_id: int, db: Session = Depends(get_db)):
-    f = db.get(ImageFile, image_id)
-    if not f:
-        raise HTTPException(404, "Image not found")
-    if f.status != ImageStatus.QUARANTINED:
-        raise HTTPException(409, "Image is not quarantined")
-
-    path = f.path  # read before the rollback expires `f`
-    db.rollback()  # ends the read transaction: no connection is held across exiftool
-    clip = _moving(live_photo.find_clip(path))
-    size = f.size or 0
-    try:
-        _, clip_bytes, replaced = restore_swapping(db, f, clip)
-    except ResultChanged as e:
-        raise HTTPException(
-            409,
-            f"The file {e.name} was changed after Parallax made it, so it was not replaced. "
-            "Delete or rename it first, or restore its newer original first.",
-        ) from None
-    except RestoreConflict as e:
-        raise HTTPException(
-            409, f"A file named {e.name} already exists at the original location"
-        ) from None
-    stats.record_restore("image", size + clip_bytes, replaced)
-    return {"message": "Restored"}
-
-
-@router.delete("/{image_id}", status_code=204)
-def delete_image(image_id: int, db: Session = Depends(get_db)):
-    f = db.get(ImageFile, image_id)
-    if not f:
-        raise HTTPException(404, "Image not found")
-    path = f.path
-    parent_dir = os.path.dirname(path)
-    on_disk = os.path.exists(path)
-    # Everything the route needs from the row, read before the rollback expires it.
-    credit = on_disk and f.status != ImageStatus.QUARANTINED
-    size = f.size or 0
-    db.rollback()  # ends the read transaction: no connection is held across exiftool
-    # A quarantined image (and its clip) was already credited when it was quarantined.
-    clip = live_photo.find_clip(path) if on_disk else None
-    clip_bytes = delete_image_files(f, clip)
-    size = size + clip_bytes if credit else 0
-    forget_image_row(db, f)
-    db.commit()
-    if size:
-        stats.record_removal("image", 1, size)
-    if os.path.basename(parent_dir) == "_quarantine":
-        try:
-            os.rmdir(parent_dir)
-        except OSError:
-            pass

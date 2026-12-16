@@ -11,7 +11,7 @@ export function DangerZone() {
 
   const purge = useMutation({
     mutationFn: () => api.purgeLibraryData(),
-    onSuccess: () => navigate("/libraries"),
+    onSuccess: () => navigate("/"),
     // Said in the card, next to the button that failed.
     meta: { skipErrorToast: true },
   });

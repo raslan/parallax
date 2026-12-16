@@ -10,6 +10,7 @@ import type { Settings } from "@/types/settings";
 export const transcodingSchema = z.object({
   maxConcurrent: z.number().int().min(1).max(32),
   maxConcurrentAudio: z.number().int().min(1).max(32),
+  maxConcurrentImage: z.number().int().min(1).max(32),
 });
 export type TranscodingForm = z.infer<typeof transcodingSchema>;
 
@@ -53,6 +54,7 @@ export type DownloadsSettingsForm = z.infer<typeof downloadsSettingsSchema>;
 export const seedTranscoding = (s: Settings): TranscodingForm => ({
   maxConcurrent: s.max_concurrent_transcodes,
   maxConcurrentAudio: s.max_concurrent_audio_transcodes,
+  maxConcurrentImage: s.max_concurrent_image_compress,
 });
 export const seedGeneral = (s: Settings): GeneralSettingsForm => ({
   maxConcurrentJobs: s.max_concurrent_jobs,

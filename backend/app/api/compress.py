@@ -1,9 +1,8 @@
 import json
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.api.files import _to_file_read
 from app.database import SessionLocal
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
@@ -62,17 +61,6 @@ def list_codecs():
 @router.get("/compress/resolutions")
 def list_resolutions():
     return get_resolution_presets()
-
-
-@router.get("/compress/library-files")
-def library_files(library_id: int = Query(...)):
-    """Return all files in a library, no pagination cap."""
-    db = SessionLocal()
-    try:
-        files = db.query(File).filter(File.library_id == library_id).order_by(File.filename).all()
-        return [_to_file_read(f) for f in files]
-    finally:
-        db.close()
 
 
 @router.post("/compress/start")

@@ -72,9 +72,9 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       },
       {
         href: "/docs/features/cleanup",
-        title: "Cleanup",
+        title: "Tidying a library",
         summary:
-          "Find the files that match rules you set, like very short, tiny or old, and clear them out together.",
+          "Filter a folder down to the files that match rules you set, like very short, tiny or old, and clear them out together.",
       },
       {
         href: "/docs/features/originals",
@@ -118,7 +118,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         href: "/docs/general-concepts/filters",
         title: "Filters",
         summary:
-          "One filter builder shared by Cleanup, Content Review and Organize, so you only learn it once.",
+          "One filter builder shared by the Files pages, Duplicates, Observatory and Organize, so you only learn it once.",
       },
     ],
   },
@@ -134,8 +134,9 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       },
       {
         href: "/docs/features/content-review",
-        title: "Content Review",
-        summary: "Find pictures that may be inappropriate and set them aside together.",
+        title: "Finding pictures by what is in them",
+        summary:
+          "Filter your pictures by what they show, such as inappropriate content, and set them aside together.",
         landing: "filter inappropriate images",
       },
       {
@@ -206,12 +207,13 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       {
         href: "/docs/observatory/libraries",
         title: "Libraries and settings",
-        summary: "Add folders, switch between them, and remove or restore a library.",
+        summary: "Switch between libraries, choose where each starts, and clear the cache.",
       },
       {
         href: "/docs/observatory/setup-and-rescanning",
-        title: "Setting up and rescanning",
-        summary: "Understand a scan, what a rescan removes, and what to back up.",
+        title: "Setting up and refreshing",
+        summary:
+          "See where Observatory gets its files, how to bring it up to date, and what to back up.",
       },
     ],
   },

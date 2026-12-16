@@ -1,9 +1,7 @@
 import { req } from "./client";
-import { compressApi } from "./compress";
 import type { SpliceMergeRequest, SplicePreflight, SplicePreflightRequest } from "@/types/splice";
 
 export const spliceApi = {
-  libraryFiles: compressApi.libraryFiles,
   preflight: (body: SplicePreflightRequest) =>
     req<SplicePreflight>("/splice/preflight", { method: "POST", body: JSON.stringify(body) }),
   merge: (body: SpliceMergeRequest) =>

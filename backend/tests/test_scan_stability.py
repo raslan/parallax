@@ -31,7 +31,7 @@ def sessions(tmp_path, monkeypatch):
 
     for mod in (app.database, image_scanner, image_extract, scanner, audio_scanner):
         monkeypatch.setattr(mod, "SessionLocal", factory)
-    monkeypatch.setattr(image_scanner, "THUMBNAIL_DIR", str(tmp_path / "thumbs"))
+    monkeypatch.setattr("app.services.thumbs.ROOT", str(tmp_path / "thumbs"))
     yield factory
     engine.dispose()
 
@@ -194,8 +194,11 @@ def test_image_scan_tolerates_rows_inserted_mid_scan(sessions, tmp_path, no_nude
     db.close()
 
 
-def test_image_scan_defers_thumbnails_to_followup_job(sessions, tmp_path, no_nudenet, warm_calls):
-    from app.services.image_scanner import _warm_image_thumbnails, scan_image_library
+def test_an_image_scan_makes_no_thumbnails_itself_and_queues_the_warm_up(
+    sessions, tmp_path, no_nudenet, warm_calls
+):
+    from app.services import thumb_warm
+    from app.services.image_scanner import scan_image_library
 
     root = tmp_path / "imgs"
     _make_images(str(root), 3)
@@ -204,16 +207,10 @@ def test_image_scan_defers_thumbnails_to_followup_job(sessions, tmp_path, no_nud
     scan_image_library(lib_id, job_id, True, True, False)
 
     assert not os.path.isdir(tmp_path / "thumbs") or not os.listdir(tmp_path / "thumbs")
-    assert [(a[0], a[1], a[2]) for a in warm_calls] == [(None, _warm_image_thumbnails, lib_id)]
-
-    _warm_image_thumbnails(lib_id)
-
+    assert [c[1:] for c in warm_calls] == [(thumb_warm.warm, "image", lib_id)]
     db = sessions()
-    ids = [r.id for r in db.query(ImageFile).all()]
-    warm = db.query(Job).filter(Job.type == JobType.THUMBNAIL_WARM).one()
+    assert db.query(Job).filter(Job.type == JobType.THUMBNAIL_WARM).count() == 0
     db.close()
-    assert warm.status == JobStatus.COMPLETED and warm.total_files == 3
-    assert all(os.path.exists(tmp_path / "thumbs" / f"{i}.jpg") for i in ids)
 
 
 def test_image_scan_skips_pixel_decode_when_nothing_needs_it(
@@ -395,20 +392,6 @@ def test_queue_marks_crashed_job_failed(sessions):
     db.close()
 
 
-def test_get_or_create_image_thumbnail(sessions, tmp_path):
-    from app.services.image_scanner import get_or_create_image_thumbnail
-
-    [p] = _make_images(str(tmp_path / "imgs"), 1)
-    out = get_or_create_image_thumbnail(42, p)
-    assert out == str(tmp_path / "thumbs" / "42.jpg") and os.path.exists(out)
-    assert not [n for n in os.listdir(tmp_path / "thumbs") if n.endswith(".tmp")]
-    assert get_or_create_image_thumbnail(42, p) == out
-    bad = tmp_path / "bad.png"
-    bad.write_bytes(b"not an image")
-    assert get_or_create_image_thumbnail(43, str(bad)) is None
-    assert not os.path.exists(tmp_path / "thumbs" / "43.jpg")
-
-
 def test_thumbnail_endpoint_generates_on_first_request(sessions, tmp_path, client, monkeypatch):
     from app.api import images as images_api
 
@@ -423,8 +406,8 @@ def test_thumbnail_endpoint_generates_on_first_request(sessions, tmp_path, clien
     db.close()
 
     r = client.get(f"/api/images/{rid}/thumbnail")
-    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
-    assert os.path.exists(tmp_path / "thumbs" / f"{rid}.jpg")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    assert os.path.exists(tmp_path / "thumbs" / "image" / f"{rid}.480.webp")
     assert client.get("/api/images/99999/thumbnail").status_code == 404
 
 
@@ -436,3 +419,65 @@ def test_load_image_for_scan_header_only(tmp_path):
     assert arr is None and meta["width"] == 64 and meta["height"] == 48
     meta, arr = _load_image_for_scan(p, 400)
     assert isinstance(arr, np.ndarray)
+
+
+def test_a_scan_held_up_by_the_watcher_says_so_and_clears_it_after():
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    job = SimpleNamespace(current_file=None)
+    seen = []
+    db = SimpleNamespace(commit=lambda: seen.append(job.current_file))
+    stack = ExitStack()
+    with common.watcher_applying("image", 41) as free:
+        assert free
+        t = threading.Thread(
+            target=lambda: common.enter_scan_guard(stack, db, job, "image", 41), daemon=True
+        )
+        t.start()
+        deadline = threading.Event()
+        while job.current_file != common.WATCHER_WAIT_NOTE and not deadline.wait(0.01):
+            pass
+        assert common.scan_active("image", 41)
+    t.join(timeout=5)
+
+    assert seen == [common.WATCHER_WAIT_NOTE, None]
+    assert job.current_file is None
+    assert common.scan_active("image", 41)
+    stack.close()
+    assert not common.scan_active("image", 41)
+
+
+def test_a_scan_does_not_wait_for_the_watcher_on_another_library():
+    with common.watcher_applying("image", 51):
+        done = threading.Event()
+
+        def scan():
+            with common.library_scan_active("image", 52):
+                done.set()
+
+        threading.Thread(target=scan, daemon=True).start()
+
+        assert done.wait(timeout=5)
+
+
+def test_the_watcher_stands_down_for_a_library_a_scan_owns():
+    with common.library_scan_active("video", 61):
+        with common.watcher_applying("video", 61) as free:
+            assert free is False
+    with common.watcher_applying("video", 61) as free:
+        assert free is True
+
+
+def test_a_scan_that_is_not_held_up_leaves_the_job_note_alone():
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    job = SimpleNamespace(current_file=None)
+    commits = []
+    db = SimpleNamespace(commit=lambda: commits.append(1))
+    with ExitStack() as stack:
+        common.enter_scan_guard(stack, db, job, "image", 42)
+
+        assert commits == []
+        assert job.current_file is None

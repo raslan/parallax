@@ -1,17 +1,12 @@
-import { audioOriginalsApi, qk } from "@/lib/api";
-import { OriginalsPage, type OriginalsKind } from "@/components/originals/OriginalsPage";
+import { OriginalsPage } from "@/components/originals/OriginalsPage";
+import { originalsKind } from "@/lib/originalsKind";
 
-const audioOriginalsKind: OriginalsKind = {
-  title: "Audio Originals",
-  subtitle: "Browse and restore compressed-audio backups.",
-  listKey: qk.audioOriginals,
-  list: (libraryId) => audioOriginalsApi.list(libraryId),
-  restore: (path) => audioOriginalsApi.restore(path),
-  restoreBatch: (paths) => audioOriginalsApi.restoreBatch(paths),
-  deleteFile: (path) => audioOriginalsApi.deleteFile(path),
-  deleteLibraryOriginals: (libraryId) => audioOriginalsApi.deleteLibraryOriginals(libraryId),
-};
+const audio = originalsKind(
+  "audio",
+  "Audio Originals",
+  "Audio you replaced or removed, kept until you delete it. Restore to get a file back.",
+);
 
 export function AudioOriginals() {
-  return <OriginalsPage kind={audioOriginalsKind} />;
+  return <OriginalsPage kind={audio} />;
 }

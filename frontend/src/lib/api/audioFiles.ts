@@ -1,13 +1,11 @@
 import { BASE, req } from "./client";
-import type { AudioFile } from "@/types/audio";
 
 export const audioFilesApi = {
-  list: (library_id: number) => req<AudioFile[]>(`/audio-files?library_id=${library_id}`),
-
-  deleteFiles: (fileIds: number[], opts?: { keep_original?: boolean }) =>
+  /** Moves them to the library's `_originals/`. */
+  deleteFiles: (library_id: number, file_ids: number[]) =>
     req<void>(`/audio-files/delete`, {
       method: "POST",
-      body: JSON.stringify({ file_ids: fileIds, keep_original: opts?.keep_original ?? true }),
+      body: JSON.stringify({ library_id, file_ids }),
     }),
 
   streamUrl: (id: number) => `${BASE}/audio-files/${id}/stream`,

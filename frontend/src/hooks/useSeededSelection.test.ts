@@ -24,6 +24,15 @@ describe("seedFromGroups", () => {
     expect(seed).toEqual(s(2, 3));
     expect(visible).toEqual(s(1, 2, 3, 4));
   });
+
+  it("suggests nothing but keeps every copy tickable when told not to", () => {
+    const { seed, visible } = seedFromGroups(
+      [{ files: [{ id: 1 }, { id: 2 }], keep_id: 1 }],
+      false,
+    );
+    expect(seed).toEqual(s());
+    expect(visible).toEqual(s(1, 2));
+  });
 });
 
 describe("applyOverrides", () => {

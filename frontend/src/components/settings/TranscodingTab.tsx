@@ -13,6 +13,7 @@ export function TranscodingTab() {
     (v) => ({
       max_concurrent_transcodes: v.maxConcurrent,
       max_concurrent_audio_transcodes: v.maxConcurrentAudio,
+      max_concurrent_image_compress: v.maxConcurrentImage,
     }),
   );
   const encoderFamily = settings?.encoder_family ?? "software";
@@ -109,6 +110,31 @@ export function TranscodingTab() {
               <Controller
                 control={form.control}
                 name="maxConcurrentAudio"
+                render={({ field }) => (
+                  <div className="flex items-center gap-4">
+                    <Slider
+                      min={1}
+                      max={32}
+                      value={[field.value ?? 1]}
+                      onValueChange={([v]) => field.onChange(v ?? 1)}
+                      className="touch-target w-48"
+                    />
+                    <span className="text-sm font-mono w-4 text-center">{field.value}</span>
+                  </div>
+                )}
+              />
+            </div>
+            <div className="space-y-3">
+              <div>
+                <p className="text-sm font-medium">Concurrent image compressions</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  How many files Image Compress works on in parallel. Image compression runs on CPU,
+                  and large photos take more memory the more run at once.
+                </p>
+              </div>
+              <Controller
+                control={form.control}
+                name="maxConcurrentImage"
                 render={({ field }) => (
                   <div className="flex items-center gap-4">
                     <Slider

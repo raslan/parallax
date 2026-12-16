@@ -3,7 +3,6 @@ import re
 import threading
 import time
 
-from app.services import image_scanner, scanner
 from app.services import thumbnail_common as tc
 
 
@@ -114,71 +113,6 @@ def test_generator_exception_propagates(tmp_path):
         raise AssertionError("expected OSError")
 
 
-def test_video_library_thumbnail_success_failure_marker(tmp_path, monkeypatch):
-    monkeypatch.setattr(scanner, "THUMBNAILS_DIR", str(tmp_path / "thumbs"))
-    calls: list[tuple] = []
-
-    def frame(src, out, duration=None):
-        calls.append((src, out, duration))
-        if "bad" in src:
-            return False
-        with open(out, "wb") as fh:
-            fh.write(b"jpg")
-        return True
-
-    monkeypatch.setattr(scanner, "grab_frame", frame)
-    out = scanner.get_or_create_thumbnail(7, "/m/good.mkv", duration=12.0)
-    assert out == str(tmp_path / "thumbs" / "7.jpg")
-    assert calls == [("/m/good.mkv", out, 12.0)]
-    assert scanner.get_or_create_thumbnail(7, "/m/good.mkv") == out and len(calls) == 1
-
-    assert scanner.get_or_create_thumbnail(8, "/m/bad.mkv") is None
-    assert (tmp_path / "thumbs" / "8.jpg.failed").exists()
-    assert scanner.get_or_create_thumbnail(8, "/m/bad.mkv") is None and len(calls) == 2
-    scanner.clear_thumbnail_failed_marker(8)
-    assert scanner.get_or_create_thumbnail(8, "/m/bad.mkv") is None and len(calls) == 3
-
-
-def test_video_library_thumbnail_pre_deletes_a_stale_file(tmp_path, monkeypatch):
-    thumbs = tmp_path / "thumbs"
-    thumbs.mkdir()
-    monkeypatch.setattr(scanner, "THUMBNAILS_DIR", str(thumbs))
-    seen: list[bool] = []
-    monkeypatch.setattr(
-        scanner, "grab_frame", lambda s, o, d=None: seen.append(os.path.exists(o)) or False
-    )
-    (thumbs / "9.jpg").write_bytes(b"old")
-    assert scanner.get_or_create_thumbnail(9, "/m/x.mkv") == str(thumbs / "9.jpg")
-    (thumbs / "9.jpg").write_bytes(b"old")
-    assert scanner.generate_thumbnail("/m/x.mkv", 9) is False
-    assert seen == [False] and not (thumbs / "9.jpg").exists()
-
-
-def test_image_library_thumbnail_failure_leaves_no_marker_and_retries(tmp_path, monkeypatch):
-    monkeypatch.setattr(image_scanner, "THUMBNAIL_DIR", str(tmp_path / "thumbs"))
-    calls: list[str] = []
-
-    def bad(src, out):
-        calls.append(out)
-        with open(out, "wb") as fh:
-            fh.write(b"half")
-        raise OSError("decode")
-
-    monkeypatch.setattr(image_scanner, "generate_thumbnail", bad)
-    (tmp_path / "thumbs").mkdir()
-    for _ in range(2):
-        assert image_scanner.get_or_create_image_thumbnail(5, "/m/x.png") is None
-    assert len(calls) == 2 and calls[0].endswith(".tmp")
-    assert list((tmp_path / "thumbs").iterdir()) == []
-
-
-def test_semaphores_are_public_and_shared_by_the_scanners():
-    assert tc.THUMBNAIL_GEN_LIMIT >= 1
-    assert scanner.VIDEO_THUMB_SEMAPHORE is tc.VIDEO_THUMB_SEMAPHORE
-    assert image_scanner.IMAGE_THUMB_SEMAPHORE is tc.IMAGE_THUMB_SEMAPHORE
-    assert tc.VIDEO_THUMB_SEMAPHORE is not tc.IMAGE_THUMB_SEMAPHORE
-
-
 _DAY = 86400
 _NOW = 1_800_000_000.0
 _NAME = re.compile(r"[0-9a-f]{40}(\.\d+\.tmp)?\.dat(\.failed)?")
@@ -262,3 +196,12 @@ def test_evict_spares_a_young_video_frame_being_decoded(tmp_path):
     frame.write_bytes(b"x")
     os.utime(frame, (_NOW, _NOW))
     assert tc.evict(str(tmp_path), name, max_bytes=0, now=_NOW) == 0 and frame.exists()
+
+
+def test_the_library_thumbnails_share_the_two_generation_pools():
+    from app.services import thumbs
+
+    assert tc.THUMBNAIL_GEN_LIMIT >= 1
+    assert thumbs.VIDEO_THUMB_SEMAPHORE is tc.VIDEO_THUMB_SEMAPHORE
+    assert thumbs.IMAGE_THUMB_SEMAPHORE is tc.IMAGE_THUMB_SEMAPHORE
+    assert tc.VIDEO_THUMB_SEMAPHORE is not tc.IMAGE_THUMB_SEMAPHORE

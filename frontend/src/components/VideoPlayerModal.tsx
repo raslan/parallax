@@ -1,5 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { useModalFocus } from "@/hooks/useModalFocus";
 import { useVideoZoom } from "@/hooks/useVideoZoom";
+import { seekWithArrows } from "@/lib/arrowSeek";
 import { Loader2, X } from "lucide-react";
 import { streamApi } from "@/lib/api";
 import { notifyUnauthorized } from "@/lib/api/client";
@@ -24,6 +26,8 @@ interface PlayableFile {
   duration?: number | null;
   codec_name?: string | null;
   video_bitrate?: number | null;
+  /** Audio files state one bitrate, under this name. */
+  bitrate?: number | null;
 }
 
 export function VideoPlayerModal({
@@ -46,6 +50,7 @@ export function VideoPlayerModal({
 }) {
   const [tracks, setTracks] = useState<SubtitleTrack[]>([]);
   const [tracksReady, setTracksReady] = useState(false);
+  const bitrate = file.video_bitrate ?? file.bitrate;
 
   // Some source files carry an audio codec (AC3/DTS/TrueHD 5.1 etc.) the
   // browser can't decode natively — video plays, audio is silent. The backend
@@ -73,13 +78,15 @@ export function VideoPlayerModal({
     noop,
   );
 
+  const dialog = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useModalFocus(dialog, { onEscape: onClose });
+  // The arrows seek 5 s, as in Observatory's viewer; captured so Video.js never also seeks.
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+    const onKey = (e: KeyboardEvent) => void seekWithArrows(e, "[data-media-player]");
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
 
   // Fetch subtitle tracks before mounting the player so its <track> children
   // are in the DOM from the first render.
@@ -104,7 +111,15 @@ export function VideoPlayerModal({
   }, [subtitleTracksUrl, prepStatus]);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center" onClick={onClose}>
+    <div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center outline-hidden"
+      onClick={onClose}
+    >
       <div className="fixed inset-0 bg-black/85" />
       <div
         className={`relative z-10 w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4 ${isAudio ? "max-w-lg" : "max-w-5xl"}`}
@@ -112,7 +127,11 @@ export function VideoPlayerModal({
       >
         <div className="flex items-center justify-between shrink-0">
           <TapHint content={file.path}>
-            <p className="min-w-0 text-white text-sm font-medium truncate pr-4" title={file.path}>
+            <p
+              id={titleId}
+              className="min-w-0 text-white text-sm font-medium truncate pr-4"
+              title={file.path}
+            >
               {file.filename}
             </p>
           </TapHint>
@@ -124,7 +143,7 @@ export function VideoPlayerModal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div ref={stage} className="min-h-0 flex-1">
+        <div ref={stage} data-media-player className="min-h-0 flex-1">
           {(prepStatus === "checking" || prepStatus === "running") && (
             <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
               <Loader2 className="h-6 w-6 animate-spin text-white/70" />
@@ -173,7 +192,7 @@ export function VideoPlayerModal({
           {file.size ? formatSize(file.size) : ""}
           {file.duration ? ` · ${formatDuration(file.duration)}` : ""}
           {file.codec_name ? ` · ${file.codec_name.toUpperCase()}` : ""}
-          {file.video_bitrate ? ` · ${formatBitrate(file.video_bitrate)}` : ""}
+          {bitrate ? ` · ${formatBitrate(bitrate)}` : ""}
           {" · "}
           {file.path}
         </p>

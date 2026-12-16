@@ -22,16 +22,20 @@ A few image details worth knowing:
 
 ## Always ignored
 
-- Anything inside an `_originals` folder (and `_quarantine` for images), so backups never appear as library files.
-- Hidden files, meaning names that start with a dot.
+- Anything inside an `_originals` folder, so backups never appear as library files.
+- Hidden files and folders, meaning names that start with a dot. A folder like `.thumbnails` is skipped completely, and anything a library already held inside one is removed at the next check.
 - Files Parallax is itself still writing, such as the temporary copy made while compressing. They are recognised by `.compressing` or `.transcoding` in the name.
 
 ## What a scan does
 
 A scan walks the library folder and, for each file it has not seen, reads its details: length, size, format, bitrate, resolution and dates. It also removes entries for files that have disappeared. It does not change your files.
 
+- **Refresh** (the quick one) skips any video or audio file whose size and date match what Parallax already knows, so a second pass over a big library is fast. A file it could not read last time is tried again.
+- **Rescan** reads every file again, even unchanged ones. Use it when Parallax has learned to read something new from your files. Both buttons are on the folder's card in **Settings → Libraries**.
 - **Videos and audio** get details only. Thumbnails are made when you first look at a file, and a background job fills in the rest after the scan.
-- **Images** can also be prepared for [Duplicates](/docs/features/duplicates) and [Content Review](/docs/features/content-review) while scanning, using the options you pick for the library.
+- **Images** only get their details and thumbnails. Fingerprints for [Duplicates](/docs/features/duplicates) and detections are worked out later, when a page needs them or when you choose **Compute** in **What is computed** (see [Libraries](/docs/general-concepts/libraries#what-is-computed)). Image scans only add pictures they have not seen, so Refresh and Rescan do the same there.
+
+If a library's top folder cannot be found, for example because a drive is unplugged, nothing is removed. A folder that is missing from the inside of a library is different: its files are removed from the library, since the folder really is gone.
 
 A large scan can be watched on the Jobs page, and its progress is saved as it goes.
 
@@ -41,13 +45,13 @@ Parallax watches every library folder for changes. When something happens it wai
 
 When the pause ends, the library is **compared against the disk as a whole**, not just the files that triggered it. New files are added and missing ones removed. Looking at everything catches deletions of whole folders, files moved to the trash and files that were replaced, which do not always report each file individually.
 
-On top of that, every library is **re-checked every 90 seconds**, and once at startup. That picks up anything that changed while Parallax was stopped, and covers situations where the system lost some change notifications, for example during a very large copy.
+On top of that, every library is **re-checked against the disk on a schedule**, and once at startup. That picks up anything that changed while Parallax was stopped, and covers situations where the system lost some change notifications, for example during a very large copy. The schedule is **Settings → Libraries → Library check**, from every 5 minutes to once a day, and by default every hour. A check that finds nothing new writes nothing, so a long interval is only about how soon an unnoticed change appears; changes Parallax does hear about show up within seconds either way.
 
 ## Things that can make it lag
 
-- **Network shares.** Change notifications often do not cross a network mount, so the 90 second check is what keeps those libraries current.
-- **A scan in progress.** While a library is being scanned, the watcher leaves it alone and tries again afterwards, so the two never fight over the same files.
-- **Pictures added by the watcher** get their details and thumbnail only. They are not yet prepared for Content Review or duplicates. Both pages notice and prepare any that are missing the first time you use them.
+- **Network shares.** Change notifications often do not cross a network mount, so the scheduled check is what keeps those libraries current. If your shares change often, set **Library check** to a shorter interval.
+- **A scan in progress.** If you start a scan while the watcher is still importing the same library, the scan waits for the watcher to finish the file it is on, then takes over, and the job says so. The watcher leaves the rest to the next check, so the two never fight over the same files.
+- **Pictures added by the watcher** get their details and thumbnail only. They are not yet prepared for duplicates or detections. The pages that need them notice and offer to prepare any that are missing.
 
 ## Related
 

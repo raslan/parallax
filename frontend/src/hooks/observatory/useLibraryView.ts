@@ -1,9 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { libraryFields } from "@/lib/observatoryFields";
 import { groupByFolder } from "@/lib/observatoryGroups";
 import type { FavoritesLayout, LibraryBrowse, LibraryKind, ObsEntry } from "@/types/observatory";
-import { useEntryFilter } from "./useEntryFilter";
+import { useKindFilter } from "./useKindFilter";
 import { useEntrySort } from "./useEntrySort";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
 import { useObservatoryFolder } from "./useObservatoryFolder";
@@ -30,9 +29,8 @@ export function useLibraryView() {
     setFavoritesLayoutState(v);
     setFavoritesIn(null);
   }, []);
-  const filter = useEntryFilter(libraryFields, path);
-
   const { rootId } = useCurrentRoot();
+  const filter = useKindFilter(kind, setKind, path, rootId);
   const folder = useObservatoryFolder(path, { sort, dir }, rootId);
   const favorites = useObservatoryFavorites(rootId);
 
@@ -88,7 +86,10 @@ export function useLibraryView() {
     openFavoriteGroup,
     setFavoritesIn,
     kind,
-    setKind,
+    setKind: filter.changeKind,
+    registry: filter.offered,
+    detections: filter.detections,
+    needsDetections: filter.needsDetections,
     sort,
     sortDir: dir,
     setSort,

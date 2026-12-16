@@ -55,7 +55,6 @@ def seeded(engine, tmp_path):
     s.a, s.a_path = add(lib, "a.jpg")
     s.b, s.b_path = add(lib, "b.png")
     s.gif, _ = add(lib, "c.gif")
-    s.quar, _ = add(lib, "q.jpg", ImageStatus.QUARANTINED)
     s.foreign, _ = add(other, "e.jpg")
     yield s
     mine = [s.lib, s.other]
@@ -94,7 +93,7 @@ def test_different_libraries_is_422(client, seeded):
 
 
 def test_everything_skipped_is_422(client, seeded, fakes):
-    r = _post(client, [seeded.quar, seeded.gif])
+    r = _post(client, [seeded.gif])
     assert r.status_code == 422
     assert r.json()["detail"] == "None of the selected images can be compressed"
     assert fakes.enqueued == []
@@ -103,7 +102,7 @@ def test_everything_skipped_is_422(client, seeded, fakes):
 def test_skipped_list_and_job_row(client, seeded, engine):
     r = _post(
         client,
-        [seeded.a, seeded.quar, seeded.gif, seeded.b],
+        [seeded.a, seeded.gif, seeded.b],
         format="webp",
         quality=70,
         max_resolution=2000,
@@ -114,9 +113,8 @@ def test_skipped_list_and_job_row(client, seeded, engine):
     assert r.status_code == 200
     data = r.json()
     skipped = {s["id"]: s["reason"] for s in data["skipped"]}
-    assert skipped[seeded.quar] == "image is quarantined"
     assert skipped[seeded.gif]
-    assert set(skipped) == {seeded.quar, seeded.gif}
+    assert set(skipped) == {seeded.gif}
 
     seeded_db = sessionmaker(bind=engine)()
     try:
@@ -132,14 +130,14 @@ def test_skipped_list_and_job_row(client, seeded, engine):
         assert settings["strip_metadata"] is True
         assert settings["keep_original"] is False
         assert settings["live_photos"] == "skip"
-        assert settings["file_ids"] == [seeded.a, seeded.quar, seeded.gif, seeded.b]
-        assert {s["id"] for s in settings["skipped"]} == {seeded.quar, seeded.gif}
+        assert settings["file_ids"] == [seeded.a, seeded.gif, seeded.b]
+        assert {s["id"] for s in settings["skipped"]} == {seeded.gif}
     finally:
         seeded_db.close()
 
 
 def test_enqueue_gets_runner_and_runnable_ids(client, seeded, fakes):
-    r = _post(client, [seeded.a, seeded.quar, seeded.b], quality=60, max_resolution=1000)
+    r = _post(client, [seeded.a, seeded.b], quality=60, max_resolution=1000)
     assert r.status_code == 200
     job_id = r.json()["job_id"]
     assert fakes.enqueued == [

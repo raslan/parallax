@@ -3,9 +3,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
-import { observatoryApi } from "@/lib/api";
-import type { ObsAllEntry } from "@/types/observatory";
+import { api, imageApi } from "@/lib/api";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
 import {
   chooseInViewOptions,
@@ -65,14 +65,16 @@ function renderAt(url: string) {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <Loc />
-        <CurrentRootProvider>
-          <div style={{ overflowY: "auto" }}>
-            <Routes>
-              <Route path="/observatory" element={<Library />} />
-              <Route path="/observatory/folders" element={<p>folders page</p>} />
-            </Routes>
-          </div>
-        </CurrentRootProvider>
+        <ConfirmProvider>
+          <CurrentRootProvider>
+            <div style={{ overflowY: "auto" }}>
+              <Routes>
+                <Route path="/observatory" element={<Library />} />
+                <Route path="/observatory/folders" element={<p>folders page</p>} />
+              </Routes>
+            </div>
+          </CurrentRootProvider>
+        </ConfirmProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -147,20 +149,44 @@ describe("Library landing", () => {
     expect(screen.queryByRole("button", { name: "Feed" })).toBeNull();
   });
 
-  it("keeps View & Filter open while another kind loads", async () => {
+  it("keeps View & Filter open while another kind is chosen", async () => {
     renderAt("/observatory?root=1");
     await loaded();
-    vi.spyOn(observatoryApi, "allFiles").mockImplementation(
-      () => new Promise<ObsAllEntry[]>(() => {}),
-    );
     const sheet = await openViewOptions();
     fireEvent.click(within(sheet).getByRole("radio", { name: "Videos" }));
-    await waitFor(() => expect(observatoryApi.allFiles).toHaveBeenCalled());
     expect(screen.getByRole("dialog", { name: "View & Filter" })).toBe(sheet);
     expect(within(sheet).getByRole("combobox", { name: "Sort" })).toBeTruthy();
     closeViewOptions();
-    expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "View & Filter, 1 active" })).toBeTruthy();
+  });
+
+  it("offers to measure the photos that lack content detections while a filter needs them", async () => {
+    const base = vi.mocked(api.getCatalogue).getMockImplementation()!;
+    vi.mocked(api.getCatalogue).mockImplementation(async (...args) =>
+      (await base(...args)).map((r) => ({
+        ...r,
+        ...(r.kind === "image" ? { missing: ["detections" as const] } : {}),
+      })),
+    );
+    vi.spyOn(api, "getCatalogueHeavy").mockResolvedValue([]);
+    const scan = vi.spyOn(imageApi, "scanContent").mockResolvedValue({ job_id: 9, missing: 1 });
+    renderAt("/observatory?root=1");
+    await loaded();
+    expect(screen.queryByText(/lack content detections/)).toBeNull();
+
+    const sheet = await openViewOptions();
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Photos" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add filter" }));
+    fireEvent.click(await screen.findByText("Detections"));
+    closeViewOptions();
+
+    const bar = await screen.findByText(/lack content detections in this library/);
+    expect(bar.textContent).toMatch(/^[\d,]+ files? lacks? content detections/);
+    expect(scan).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Measure" }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Measure" }));
+    await waitFor(() => expect(scan).toHaveBeenCalledTimes(1));
   });
 
   it("opens the viewer without leaving the page", async () => {
@@ -175,23 +201,21 @@ describe("Library landing", () => {
   });
 
   it("shows the loading state while the library reads", async () => {
-    vi.spyOn(observatoryApi, "allFiles").mockImplementation(
-      () => new Promise<ObsAllEntry[]>(() => {}),
-    );
+    vi.spyOn(api, "getCatalogue").mockImplementation(() => new Promise(() => {}));
     renderAt("/observatory?root=1");
-    await waitFor(() => expect(observatoryApi.allFiles).toHaveBeenCalled());
+    await waitFor(() => expect(api.getCatalogue).toHaveBeenCalled());
     expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
   });
 
   it("shows the read error with a retry, not the skeleton", async () => {
-    vi.spyOn(observatoryApi, "allFiles").mockRejectedValue(new Error("library is unavailable"));
+    vi.spyOn(api, "getCatalogue").mockRejectedValue(new Error("library is unavailable"));
     renderAt("/observatory?root=1");
     expect(await screen.findByText(/library is unavailable/)).toBeTruthy();
     expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
   });
 
   it("says so when the library is empty, and when there are no favorites", async () => {
-    vi.spyOn(observatoryApi, "allFiles").mockResolvedValue([]);
+    vi.spyOn(api, "getCatalogue").mockResolvedValue([]);
     renderAt("/observatory?root=1");
     expect(await screen.findByText("No photos or videos here")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
@@ -199,7 +223,7 @@ describe("Library landing", () => {
   });
 
   it("still says no favorites for a kind with none starred", async () => {
-    vi.spyOn(observatoryApi, "allFiles").mockResolvedValue([]);
+    vi.spyOn(api, "getCatalogue").mockResolvedValue([]);
     renderAt("/observatory?root=1");
     fireEvent.click(await screen.findByRole("radio", { name: "Favorites" }));
     await chooseInViewOptions("Show", "Videos");
@@ -208,8 +232,8 @@ describe("Library landing", () => {
   });
 
   it("shows the choose-a-folder state when no library exists", async () => {
-    vi.spyOn(observatoryApi, "roots").mockResolvedValue([]);
+    vi.spyOn(api, "getLibraryFolders").mockResolvedValue([]);
     renderAt("/observatory");
-    expect(await screen.findByText("Choose your media folder")).toBeTruthy();
+    expect(await screen.findByText("Add your media folder")).toBeTruthy();
   });
 });

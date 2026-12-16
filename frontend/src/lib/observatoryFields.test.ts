@@ -1,107 +1,127 @@
 import { describe, expect, it } from "vitest";
-import { audioFields, libraryFields, nameMatches, observatoryFields } from "./observatoryFields";
+import { audioEntryFields, fieldsFor, nameMatches, type Heavy } from "./observatoryFields";
+import type { CatalogueRow } from "@/types/catalogue";
 import type { ObsEntry } from "@/types/observatory";
 
-const F = Object.fromEntries(observatoryFields.map((f) => [f.key, f]));
+const NONE: Heavy = new Map();
+const keys = (fields: { key: string }[]) => fields.map((f) => f.key);
 
-const row = (over: Partial<ObsEntry>): ObsEntry => ({
-  relPath: "a/x.jpg",
-  name: "x.jpg",
-  kind: "image",
-  size: 1024 * 1024,
-  mtime: 0,
-  width: 4000,
-  height: 3000,
-  duration: null,
-  orientation: 1,
-  takenAt: null,
-  missing: false,
-  favorite: false,
-  ...over,
-});
+function entry(over: Partial<CatalogueRow> = {}): ObsEntry {
+  const row: CatalogueRow = {
+    id: 1,
+    kind: "image",
+    library_id: 1,
+    rel_path: "a/x.jpg",
+    name: "x.jpg",
+    size: 1024 * 1024,
+    width: 4000,
+    height: 3000,
+    has_thumbnail: false,
+    has: [],
+    missing: [],
+    ...over,
+  };
+  return {
+    relPath: row.rel_path,
+    name: row.name,
+    kind: row.kind,
+    size: row.size ?? 0,
+    mtime: row.mtime ?? 0,
+    width: row.width ?? null,
+    height: row.height ?? null,
+    duration: row.duration ?? null,
+    orientation: row.orientation ?? null,
+    takenAt: row.taken_at ?? null,
+    missing: false,
+    favorite: false,
+    row,
+  };
+}
 
-describe("observatoryFields", () => {
-  it("offers only the cheap catalogue fields", () => {
-    expect(observatoryFields.map((f) => f.key)).toEqual([
-      "filename",
-      "kind",
-      "size",
-      "takenAt",
-      "addedAt",
-      "mtime",
-      "duration",
-      "resolution",
-      "orientation",
+const field = (kind: "all" | "image" | "video", key: string, heavy: Heavy = NONE) =>
+  fieldsFor(kind, heavy).find((f) => f.key === key)!;
+
+describe("fieldsFor", () => {
+  it("offers all kinds only what photos and videos share", () => {
+    expect(keys(fieldsFor("all", NONE)).sort()).toEqual(
+      ["added", "date", "file_modified", "filename", "orientation", "resolution", "size"].sort(),
+    );
+  });
+
+  it("adds the video fields for videos", () => {
+    const video = keys(fieldsFor("video", NONE));
+    expect(video).toEqual(expect.arrayContaining(["duration", "fps", "size", "resolution"]));
+    expect(video.some((k) => k.startsWith("label:"))).toBe(false);
+  });
+
+  it("adds the image fields for photos, content detections and scan status among them", () => {
+    const image = keys(fieldsFor("image", NONE));
+    expect(image).toEqual(
+      expect.arrayContaining(["status", "detections", "no_detections", "label:FACE_FEMALE"]),
+    );
+    expect(image).not.toContain("duration");
+  });
+
+  it("judges a shared field by the kind of each entry", () => {
+    const size = field("all", "size");
+    const photo = entry({ kind: "image", size: 30 * 1024 * 1024 });
+    const clip = entry({ kind: "video", size: 30 * 1024 * 1024, duration: 10 });
+    expect(size.test!(photo, "gt", 20)).toBe(true);
+    expect(size.test!(clip, "gt", 20)).toBe(true);
+    expect(size.test!(clip, "gt", 40)).toBe(false);
+  });
+
+  it("fails every test for an entry with no row, like a file with no value", () => {
+    const gone = { ...entry(), row: null };
+    expect(field("video", "size").test!(gone, "lt", 1000000)).toBe(false);
+  });
+
+  it("filters photos on content detections once they are loaded", () => {
+    const heavy: Heavy = new Map([
+      [1, { id: 1, detections: [{ label: "FACE_FEMALE", confidence: 0.9 }] }],
     ]);
-  });
+    const label = field("image", "label:FACE_FEMALE", heavy);
+    const scanned = entry({ has: ["detections"] });
 
-  it("names the three dates for what they mean", () => {
-    expect([F.takenAt!.label, F.addedAt!.label, F.mtime!.label]).toEqual([
-      "Content date",
-      "Added to library",
-      "Date modified",
-    ]);
-  });
-
-  it("filters each date on its own value, falling back to the file date when it has none", () => {
-    const now = Date.now() / 1000;
-    const recent = { n: 7, unit: "days" };
-    const old = now - 86400 * 30;
-    expect(F.takenAt!.test!(row({ takenAt: null, mtime: now - 86400 }), "gt", recent)).toBe(true);
-    expect(F.addedAt!.test!(row({ addedAt: null, mtime: now - 86400 }), "gt", recent)).toBe(true);
-    const shot = row({ takenAt: old, addedAt: now - 3600, mtime: now - 86400 * 2 });
-    expect(F.takenAt!.test!(shot, "gt", recent)).toBe(false);
-    expect(F.addedAt!.test!(shot, "gt", recent)).toBe(true);
-    expect(F.mtime!.test!(shot, "gt", recent)).toBe(true);
-  });
-
-  it("matches kind", () => {
-    expect(F.kind!.test!(row({ kind: "audio" }), "eq", "audio")).toBe(true);
-    expect(F.kind!.test!(row({ kind: "image" }), "eq", "audio")).toBe(false);
+    expect(label.test!(scanned, "gte", 70)).toBe(true);
+    expect(field("image", "label:FACE_FEMALE", NONE).test!(scanned, "gte", 70)).toBe(false);
+    expect(label.test!(entry({ id: 2 }), "gte", 70)).toBe(false);
+    expect(label.needs).toBe("detections");
   });
 
   it("reads the stored size as the displayed one, never swapping it again", () => {
-    const upright = row({ orientation: 6, width: 3000, height: 4000 });
-    expect(F.orientation!.test!(upright, "eq", "portrait")).toBe(true);
-    expect(F.orientation!.test!(upright, "eq", "landscape")).toBe(false);
-    expect(F.orientation!.test!(row({}), "eq", "landscape")).toBe(true);
+    const orientation = field("image", "orientation");
+    const upright = entry({ orientation: 6, width: 3000, height: 4000 });
+    expect(orientation.test!(upright, "eq", "portrait")).toBe(true);
+    expect(orientation.test!(upright, "eq", "landscape")).toBe(false);
+  });
+
+  it("names the dates for what they mean, and judges a photo with no date by its modified time", () => {
+    const labels = fieldsFor("image", NONE)
+      .filter((f) => ["date", "added", "file_modified"].includes(f.key))
+      .map((f) => f.label);
+    expect(labels).toEqual(["Content date", "Added to library", "Date modified"]);
+    const now = Date.now() / 1000;
+    const recent = { n: 7, unit: "days" };
+    expect(field("image", "date").test!(entry({ mtime: now - 86400 }), "gt", recent)).toBe(true);
   });
 
   it("matches names after NFC normalisation", () => {
-    const decomposed = row({ name: "café.jpg" });
-    expect(F.filename!.test!(decomposed, "contains", { text: "café" })).toBe(true);
+    expect(
+      field("video", "filename").test!(entry({ name: "café.mp4" }), "contains", { text: "café" }),
+    ).toBe(true);
   });
 });
 
-describe("libraryFields", () => {
-  it("is the same set without an Audio kind option", () => {
-    expect(libraryFields.map((f) => f.key)).toEqual(observatoryFields.map((f) => f.key));
-    const kind = libraryFields.find((f) => f.key === "kind")!;
-    expect(kind.options?.map((o) => o.value)).toEqual(["video", "image"]);
-  });
-});
+describe("audioEntryFields", () => {
+  const A = Object.fromEntries(audioEntryFields.map((f) => [f.key, f]));
+  const rec = (over: Partial<CatalogueRow> = {}) =>
+    entry({ kind: "audio", name: "Rain on tin roof.flac", duration: 90, ...over });
 
-describe("audioFields", () => {
-  const A = Object.fromEntries(audioFields.map((f) => [f.key, f]));
-  const rec = (over: Partial<ObsEntry> = {}) =>
-    row({
-      kind: "audio",
-      name: "Rain on tin roof.flac",
-      duration: 90,
-      width: null,
-      height: null,
-      ...over,
-    });
-
-  it("offers what a recording has: name, size, the three dates and length", () => {
-    expect(audioFields.map((f) => f.key)).toEqual([
-      "filename",
-      "size",
-      "takenAt",
-      "addedAt",
-      "mtime",
-      "duration",
-    ]);
+  it("offers what a recording has: length, the dates, size and name", () => {
+    expect(keys(audioEntryFields).sort()).toEqual(
+      ["added", "date", "duration", "file_modified", "filename", "size"].sort(),
+    );
   });
 
   it("filters by name, length and modified date", () => {
@@ -109,10 +129,12 @@ describe("audioFields", () => {
     expect(A.filename!.test!(rec(), "not_contains", { text: "tin roof" })).toBe(false);
     expect(A.duration!.test!(rec({ duration: 90 }), "gt", 60)).toBe(true);
     const now = Date.now() / 1000;
-    expect(A.mtime!.test!(rec({ mtime: now - 86400 }), "gt", { n: 7, unit: "days" })).toBe(true);
-    expect(A.mtime!.test!(rec({ mtime: now - 86400 * 30 }), "gt", { n: 7, unit: "days" })).toBe(
-      false,
+    expect(A.file_modified!.test!(rec({ mtime: now - 86400 }), "gt", { n: 7, unit: "days" })).toBe(
+      true,
     );
+    expect(
+      A.file_modified!.test!(rec({ mtime: now - 86400 * 30 }), "gt", { n: 7, unit: "days" }),
+    ).toBe(false);
   });
 });
 
@@ -129,7 +151,7 @@ describe("nameMatches", () => {
   });
 
   it("treats composed and decomposed accents as the same name", () => {
-    expect(nameMatches("cafe\u0301.mp3", "caf\u00e9")).toBe(true);
-    expect(nameMatches("caf\u00e9.mp3", "cafe\u0301")).toBe(true);
+    expect(nameMatches("café.mp3", "café")).toBe(true);
+    expect(nameMatches("café.mp3", "café")).toBe(true);
   });
 });

@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
-from app.models.job import Job, JobStatus, JobType
+from app.models.job import Job, JobLog, JobStatus, JobType
 from app.services import audio_toolbox as tb
 
 
@@ -142,3 +142,23 @@ def test_runner_wires_progress_cb_and_sets_current_file(seeded, engine, monkeypa
     assert job.processed_files == 2
     assert job.current_file is None
     db.close()
+
+
+def test_runner_writes_a_line_per_file_and_a_summary(seeded, engine, monkeypatch):
+    job_id, file_ids = seeded
+    Session = sessionmaker(bind=engine)
+    monkeypatch.setattr(tb, "SessionLocal", Session)
+
+    def fake_fix_one(path, *_args, **_kwargs):
+        return (True, None) if path.endswith("a.mp3") else (False, "boom")
+
+    monkeypatch.setattr(tb, "_toolbox_fix_one", fake_fix_one)
+
+    tb.run_audio_toolbox_job(job_id, file_ids, {"normalize": True}, True)
+
+    db = Session()
+    lines = [row.message for row in db.query(JobLog).filter(JobLog.job_id == job_id)]
+    db.close()
+    for expected in ("Fixing: a.mp3", "Done: a.mp3", "Failed: b.mp3 — boom"):
+        assert expected in lines
+    assert lines[-1] == "Audio Toolbox fix complete — 1 succeeded, 1 failed"

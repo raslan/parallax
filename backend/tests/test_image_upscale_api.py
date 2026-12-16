@@ -178,17 +178,6 @@ def test_start_replace_passes_replace_and_keep_original(client, seeded):
     assert settings["replace"] is True and settings["keep_original"] is False
 
 
-def test_start_skips_already_quarantined_images(client, seeded):
-    row = seeded.db.get(ImageFile, seeded.b)
-    row.status = "quarantined"
-    seeded.db.commit()
-    r = _post(client, file_ids=[seeded.a, seeded.b])
-    assert r.status_code == 200
-    assert r.json()["skipped"] == [{"id": seeded.b, "reason": "image is quarantined"}]
-    ((_, _, args),) = api._enqueued
-    assert args[1] == [seeded.a]
-
-
 def test_start_prescale_rejects_non_native_scale(client, seeded):
     r = _post(client, file_ids=[seeded.a], tier="natural", scale=2, prescale=50)
     assert r.status_code == 422 and "native" in r.json()["detail"]

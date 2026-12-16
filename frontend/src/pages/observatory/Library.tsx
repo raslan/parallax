@@ -2,22 +2,22 @@ import { useCallback, useMemo } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { FolderOpen } from "lucide-react";
 import { ChooseFolderState } from "@/components/observatory/ChooseFolderState";
-import { ScanStatus } from "@/components/observatory/ScanStatus";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { EntryTile } from "@/components/observatory/EntryTile";
 import { JustifiedRows } from "@/components/observatory/JustifiedRows";
+import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ObservatoryControls } from "@/components/observatory/ObservatoryControls";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ViewerModal } from "@/components/observatory/ViewerModal";
 import { GRID_SIZES } from "@/lib/observatoryGrid";
-import { libraryFields } from "@/lib/observatoryFields";
 import { entryAspect } from "@/lib/observatoryMedia";
 import { folderHref, observatoryHref } from "@/lib/observatoryRoutes";
 import { useAllFilesView } from "@/hooks/observatory/useAllFilesView";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useGridSize } from "@/hooks/observatory/useGridSize";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
+import { useDetectionsBar } from "@/hooks/observatory/useDetectionsBar";
 import { useViewer } from "@/hooks/observatory/useViewer";
 import type { ObsAllEntry, ObsEntry } from "@/types/observatory";
 
@@ -52,7 +52,7 @@ export function Library() {
 
 function AllFiles() {
   const v = useAllFilesView();
-  const { root, rootId, isLoading, error, refetch } = useCurrentRoot();
+  const { rootId, isLoading, error, refetch } = useCurrentRoot();
   const [gridSize, setGridSize] = useGridSize();
   const grid = GRID_SIZES[gridSize];
   const navigate = useNavigate();
@@ -67,6 +67,7 @@ function AllFiles() {
   // What the viewer steps through, in display order; missing files are never openable.
   const viewable = useMemo(() => v.entries.filter((e) => !e.missing), [v.entries]);
   const viewer = useViewer(viewable);
+  const detectionsBar = useDetectionsBar(v.needsDetections, v.all.data, "", "all");
 
   if (isLoading) return <LoadingState />;
   if (error) {
@@ -97,7 +98,6 @@ function AllFiles() {
 
   return (
     <div className={SHELL}>
-      {root && <ScanStatus root={root} />}
       <ObservatoryControls
         browse={v.browse}
         onBrowse={v.setBrowse}
@@ -117,9 +117,11 @@ function AllFiles() {
         gridSize={gridSize}
         onGridSize={setGridSize}
         showSort={v.all.isPending || v.all.data.length > 0}
-        registry={libraryFields}
+        registry={v.registry}
         builder={v.builder}
       />
+
+      {detectionsBar && <ScanMissingBar {...detectionsBar} />}
 
       {v.all.isPending ? (
         // Only the grid waits: another kind is chosen in "View & Filter", which must stay open.

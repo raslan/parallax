@@ -1,56 +1,57 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Loader2, ScanSearch, Trash2 } from "lucide-react";
-import { EmptyState } from "@/components/EmptyState";
-import { QueryError } from "@/components/QueryError";
+import { Copy, Loader2, ScanSearch } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api/client";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
 import { ListSkeleton } from "@/components/Skeletons";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { VideoPlayerModal } from "@/components/VideoPlayerModal";
+import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { WorkingState } from "@/components/WorkingState";
+import { AudioDuplicateCriteriaPanel } from "@/components/audio-duplicates/AudioDuplicateCriteriaPanel";
+import { ShellBody } from "@/components/browse/ShellBody";
+import { FileListRow } from "@/components/FileSelectGrid";
 import { Badge } from "@/components/ui/badge";
-import { audioDuplicatesApi, audioFilesApi, audioLibrariesApi, api, qk } from "@/lib/api";
+import { DuplicateSummaryBar, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useDeleteAudioFiles } from "@/hooks/useDeleteAudioFiles";
+import { useJobPoll } from "@/hooks/useJobPoll";
+import { useLiveFiles } from "@/hooks/useLiveFiles";
+import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
+import { useShellAudioFiles } from "@/hooks/useShellFiles";
+import { useWorkerRequest } from "@/hooks/useWorkerRequest";
+import { api, audioDuplicatesApi, audioFilesApi, qk } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
+import { audioFields } from "@/lib/audioFields";
 import type {
   AudioDuplicateGroup,
   ClusterRequest,
   ClusterResponse,
 } from "@/lib/clusterAudioDuplicates";
 import {
-  anyAudioCriteriaEnabled,
-  DEFAULT_AUDIO_CRITERIA,
-  type AudioDuplicateCriteria,
-} from "@/types/audioDuplicate";
-import {
+  AUDIO_CRITERIA_KEY,
   LIVE_QUIET_MS,
   audioCriteriaReachFurther,
   audioDialsStale,
   ignoreLiveStream,
+  loadAudioCriteria,
   measuredAudioDials,
+  suggestsDeletions,
 } from "@/lib/duplicateCriteria";
+import { searchByName } from "@/lib/fileRows";
+import { formatBitrate, formatDuration, formatSize } from "@/lib/format";
+import { scopeOptions } from "@/lib/libraryScope";
 import type { AudioFile } from "@/types/audio";
-import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { AudioDuplicateCriteriaPanel } from "@/components/audio-duplicates/AudioDuplicateCriteriaPanel";
-import { LibraryBar } from "@/components/LibraryBar";
-import {
-  formatSize,
-  formatDuration,
-  formatBitrate,
-  describeSelection,
-  sumSizeOf,
-} from "@/lib/format";
-import { useLiveFiles } from "@/hooks/useLiveFiles";
-import { useJobPoll } from "@/hooks/useJobPoll";
-import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
-import { useWorkerRequest } from "@/hooks/useWorkerRequest";
-import { PageGrid } from "@/components/PageGrid";
-import { FileListRow } from "@/components/FileSelectGrid";
-import { WorkingState } from "@/components/WorkingState";
-import { useConfirm } from "@/hooks/useConfirm";
-import { PageTitle } from "@/components/PageTitle";
+import type { AudioDuplicateCriteria } from "@/types/audioDuplicate";
+import type { HeavyField } from "@/types/catalogue";
 
-// Stable reference so `files` doesn't get a fresh `[]` identity every render
-// while the query has no data yet — a fresh identity would re-trigger the
-// clustering effect every render.
+// What matching and the keeper choice read beyond the slim catalogue row.
+const DUPLICATE_HEAVY: HeavyField[] = ["shared_audio", "sample_rate", "channels"];
+
+// Stable references: a fresh `[]` every render would re-trigger the clustering effect.
 const EMPTY_FILES: AudioFile[] = [];
 const EMPTY_GROUPS: AudioDuplicateGroup[] = [];
 
@@ -59,10 +60,8 @@ const createClusterWorker = () =>
     type: "module",
   });
 
-// Runs clusterAudioDuplicates() in a Web Worker (the shared `useWorkerRequest`
-// plumbing, same as hooks/useClusterDuplicates for the video page) so the O(n^2)
-// fingerprint stage never blocks the main thread. Stale responses are dropped via a
-// request-id check.
+// Runs clusterAudioDuplicates() in a Web Worker so the O(n^2) fingerprint stage never blocks
+// the main thread.
 function useClusterAudioDuplicates(files: AudioFile[], criteria: AudioDuplicateCriteria) {
   const request = useMemo(() => ({ files, criteria }), [files, criteria]);
   const { response, pending } = useWorkerRequest<ClusterRequest, ClusterResponse>(
@@ -155,15 +154,19 @@ function GroupCard({
 
 export function AudioDuplicates() {
   const queryClient = useQueryClient();
-  const confirm = useConfirm();
-  const { data: libraries = [], isSuccess: librariesLoaded } = useQuery({
-    queryKey: qk.audioLibraries(),
-    queryFn: () => audioLibrariesApi.listLibraries(),
-  });
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [scroller, pageRef] = useScrollParent();
+  const builder = useQueryBuilder(audioFields);
+  const { evaluate } = builder;
+  const {
+    shell,
+    browse,
+    libraryId: selectedId,
+    files: scoped,
+    heavyQ,
+  } = useShellAudioFiles("audio-duplicates", DUPLICATE_HEAVY);
+  const [search, setSearch] = useState("");
   const [playingFile, setPlayingFile] = useState<AudioFile | null>(null);
-  const [criteria, setCriteria] = useState<AudioDuplicateCriteria>(DEFAULT_AUDIO_CRITERIA);
+  const [criteria, setCriteria] = useState<AudioDuplicateCriteria>(loadAudioCriteria);
   const [resultsStale, setResultsStale] = useState(false);
   const [lastExtractedCriteria, setLastExtractedCriteria] = useState<AudioDuplicateCriteria | null>(
     null,
@@ -177,10 +180,8 @@ export function AudioDuplicates() {
   const sentCriteria = useRef<AudioDuplicateCriteria | null>(null);
 
   useEffect(() => {
-    if (selectedId != null || !librariesLoaded) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (libraries.length > 0) setSelectedId(libraries[0]!.id);
-  }, [libraries, librariesLoaded, selectedId]);
+    localStorage.setItem(AUDIO_CRITERIA_KEY, JSON.stringify(criteria));
+  }, [criteria]);
 
   const { data: allJobs } = useQuery({
     queryKey: qk.jobs(),
@@ -198,7 +199,7 @@ export function AudioDuplicates() {
     onTerminal: (job) => {
       quietUntil.current = Date.now() + LIVE_QUIET_MS;
       if (job.status === "completed" && selectedId != null) {
-        void queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
+        void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
         setResultsStale(false);
         setLastExtractedCriteria(sentCriteria.current ?? criteria);
       }
@@ -215,16 +216,18 @@ export function AudioDuplicates() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, allJobs]);
 
-  const {
-    data: files = EMPTY_FILES,
-    isLoading: filesLoading,
-    error: filesError,
-    refetch: refetchFiles,
-  } = useQuery({
-    queryKey: qk.audioFiles(selectedId ?? -1),
-    queryFn: () => audioFilesApi.list(selectedId as number),
-    enabled: selectedId != null,
-  });
+  // The open folder and scope, past the filters and the name box.
+  const files = useMemo(
+    () =>
+      scoped
+        ? searchByName(
+            scoped.filter((f) => evaluate(f)),
+            search,
+          )
+        : EMPTY_FILES,
+    [scoped, evaluate, search],
+  );
+  const filesLoading = !scoped || heavyQ.isLoading;
 
   useLiveFiles("audio", selectedId, () => {
     if (ignoreLiveStream(extracting, quietUntil.current, Date.now())) return;
@@ -238,7 +241,7 @@ export function AudioDuplicates() {
   // so they survive a recompute. Nothing is seeded when no criteria are
   // enabled (clusterAudioDuplicates returns nothing then anyway).
   const { seed, visible } = useMemo(
-    () => seedFromGroups(anyAudioCriteriaEnabled(criteria) ? groups : []),
+    () => seedFromGroups(groups, suggestsDeletions(criteria)),
     [groups, criteria],
   );
   const {
@@ -247,44 +250,37 @@ export function AudioDuplicates() {
     clear: clearDelete,
     reset: resetDelete,
   } = useSeededSelection(seed, visible);
+  const { deleting, deleteFiles } = useDeleteAudioFiles(files);
+
+  // Another library, folder or scope is another set of files: its picks and its run baseline do
+  // not carry over.
+  const scopeKey = `${browse.library}|${browse.folder}|${browse.scope}`;
+  const [seenScope, setSeenScope] = useState(scopeKey);
+  if (seenScope !== scopeKey) {
+    setSeenScope(scopeKey);
+    resetDelete();
+    setLastExtractedCriteria(null);
+  }
 
   const handleFindDuplicates = async () => {
     if (!selectedId) return;
     sentCriteria.current = criteria;
     try {
-      const { job_id } = await audioDuplicatesApi.findDuplicates(selectedId, criteria);
+      const { job_id } = await audioDuplicatesApi.findDuplicates(
+        selectedId,
+        criteria,
+        scopeOptions(browse.scope, browse.folder),
+      );
       start(job_id);
     } catch (e) {
       toast.error(getErrorMessage(e));
     }
   };
 
-  const handleDelete = async () => {
-    if (!selectedId || deleteIds.size === 0) return;
-    if (
-      !(await confirm({
-        title: "Move to originals?",
-        description: `Move ${describeSelection(deleteIds.size, "file", sumSizeOf(files, deleteIds))} to _originals/ and remove from library?`,
-        confirmText: "Move",
-        destructive: true,
-      }))
-    )
-      return;
-    setDeleting(true);
-    try {
-      await audioFilesApi.deleteFiles([...deleteIds]);
-      void queryClient.invalidateQueries({ queryKey: qk.audioFiles(selectedId) });
-      clearDelete();
-    } finally {
-      setDeleting(false);
-    }
-  };
-
   // "Results may be incomplete": files changed on disk (useLiveFiles), the criteria now reach
   // further than the last Find duplicates run, or the two Shared audio sliders that change what
   // the server measures no longer match what the stored values were measured with. That
-  // baseline is recorded by the server with the job, so it survives a reload — unlike this
-  // page's criteria, which are page state and start from the defaults on every visit.
+  // baseline is recorded by the server with the job, so it survives a reload.
   const criteriaOutgrewExtraction = useMemo(
     () =>
       lastExtractedCriteria !== null && audioCriteriaReachFurther(criteria, lastExtractedCriteria),
@@ -305,10 +301,110 @@ export function AudioDuplicates() {
     0,
   );
 
+  const body = (
+    <ShellBody
+      shell={shell}
+      scroller={scroller}
+      icon={Copy}
+      search={search}
+      onSearch={setSearch}
+      registry={audioFields}
+      builder={builder}
+      sheetChildren={
+        <div className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">Duplicate criteria</p>
+          <AudioDuplicateCriteriaPanel criteria={criteria} onChange={setCriteria} />
+        </div>
+      }
+      error={heavyQ.error ? { error: heavyQ.error, retry: () => void heavyQ.refetch() } : null}
+    >
+      <div className="space-y-4">
+        {jobError && (
+          <div className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm text-destructive">
+            {jobError}
+          </div>
+        )}
+
+        {showStaleBanner && groups.length > 0 && (
+          <StaleResultsBanner
+            message={
+              resultsStale || criteriaOutgrewExtraction
+                ? `Results may be incomplete — ${resultsStale ? "files changed" : "criteria now reach further than the last run"}.`
+                : "Shared audio was measured with different Sounds alike / Shared for at least settings than the ones set now."
+            }
+            action="Find duplicates"
+            onAction={handleFindDuplicates}
+            disabled={extracting}
+          />
+        )}
+
+        {groups.length > 0 && (
+          <DuplicateSummaryBar
+            groups={groups.length}
+            clustering={clustering}
+            selected={deleteIds.size}
+            recoverable={recoverable}
+            deleting={deleting}
+            onDelete={() => void deleteFiles(deleteIds).then((done) => done && clearDelete())}
+          />
+        )}
+
+        {filesLoading && <ListSkeleton rows={6} />}
+
+        {!filesLoading && files.length > 0 && groups.length === 0 && (extracting || clustering) && (
+          <WorkingState
+            title="Finding duplicates"
+            message="Comparing your library's audio…"
+            progress={extracting ? progress : null}
+          />
+        )}
+
+        {!filesLoading && files.length > 0 && groups.length === 0 && !extracting && !clustering && (
+          <EmptyState
+            icon={Copy}
+            title="No duplicates found"
+            description="No files match every enabled criterion. Adjust criteria above, or run Find duplicates if shared audio hasn't been measured yet."
+          />
+        )}
+
+        {!filesLoading && files.length === 0 && (
+          <EmptyState
+            icon={Copy}
+            title="No files to compare"
+            description="Nothing in this folder and scope, or the filters hide it all."
+            size="sm"
+          />
+        )}
+
+        {groups.length > 0 && (
+          <VirtualizedGrid
+            mode="list"
+            dynamicHeight
+            items={groups}
+            getKey={(group) => group.keep_id}
+            itemHeight={220}
+            scrollElement={scroller}
+            // A list adds no gap between its rows, so each card brings its own.
+            renderItem={(group) => (
+              <div className="pb-4">
+                <GroupCard
+                  group={group}
+                  deleteIds={deleteIds}
+                  onToggle={toggleDelete}
+                  onPlay={setPlayingFile}
+                />
+              </div>
+            )}
+          />
+        )}
+      </div>
+    </ShellBody>
+  );
+
   return (
-    <div className="p-4 md:p-8 space-y-6 md:h-full flex flex-col">
+    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       {/* On a phone the button takes its own line, so the text keeps the width. */}
-      <div className="flex items-start justify-between gap-4 shrink-0 max-sm:flex-wrap">
+      <div className="flex items-start justify-between gap-4 max-sm:flex-wrap">
         <div>
           <PageTitle>Duplicates</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
@@ -333,133 +429,11 @@ export function AudioDuplicates() {
         </div>
       </div>
 
-      {libraries.length > 0 && (
-        <LibraryBar
-          libraries={libraries}
-          libraryId={selectedId}
-          onLibraryChange={(id) => {
-            setSelectedId(id);
-            resetDelete();
-            setLastExtractedCriteria(null);
-          }}
-        />
-      )}
-
-      <div className="shrink-0 rounded-lg border bg-card p-4">
+      <div className="rounded-lg border bg-card p-4">
         <AudioDuplicateCriteriaPanel criteria={criteria} onChange={setCriteria} />
       </div>
 
-      {jobError && (
-        <div className="shrink-0 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm text-destructive">
-          {jobError}
-        </div>
-      )}
-
-      {showStaleBanner && groups.length > 0 && (
-        <div className="shrink-0 flex items-center justify-between gap-x-3 gap-y-2 max-sm:flex-wrap rounded-md border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-sm">
-          <span className="text-amber-400">
-            {resultsStale || criteriaOutgrewExtraction
-              ? `Results may be incomplete — ${resultsStale ? "files changed" : "criteria now reach further than the last run"}.`
-              : "Shared audio was measured with different Sounds alike / Shared for at least settings than the ones set now."}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleFindDuplicates}
-            disabled={extracting}
-            className="ml-auto shrink-0 pointer-coarse:h-11"
-          >
-            Find duplicates
-          </Button>
-        </div>
-      )}
-
-      {groups.length > 0 && (
-        // On a phone the counts take the card's width and the button sits under them, at its own
-        // size on the right.
-        <div className="shrink-0 flex items-center justify-between gap-3 max-sm:flex-wrap rounded-lg border border-border bg-card px-4 py-3">
-          <p className="text-sm max-sm:w-full">
-            <span className="font-semibold tabular-nums font-mono">{groups.length}</span> duplicate
-            group{groups.length !== 1 ? "s" : ""} found
-            {clustering && (
-              <span className="text-muted-foreground ml-2 inline-flex items-center gap-1">
-                <Loader2 className="h-3 w-3 animate-spin" /> recomputing…
-              </span>
-            )}
-            {deleteIds.size > 0 && (
-              <span className="text-muted-foreground ml-2">
-                · <span className="font-mono font-semibold text-foreground">{deleteIds.size}</span>{" "}
-                selected for deletion
-                {recoverable > 0 && <span> · {formatSize(recoverable)} recoverable</span>}
-              </span>
-            )}
-          </p>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={handleDelete}
-            disabled={deleting || deleteIds.size === 0}
-            className="ml-auto shrink-0 pointer-coarse:h-11"
-          >
-            {deleting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                Deleting…
-              </>
-            ) : (
-              <>
-                <Trash2 className="h-3.5 w-3.5 mr-2" />
-                Delete {deleteIds.size > 0 ? deleteIds.size : ""} Selected
-              </>
-            )}
-          </Button>
-        </div>
-      )}
-
-      <div className="flex-1 min-h-0 flex flex-col">
-        {filesLoading && <ListSkeleton rows={6} />}
-        {filesError && <QueryError error={filesError} onRetry={() => void refetchFiles()} />}
-
-        {!filesLoading && files.length > 0 && groups.length === 0 && (extracting || clustering) && (
-          <WorkingState
-            title="Finding duplicates"
-            message="Comparing your library's audio…"
-            progress={extracting ? progress : null}
-          />
-        )}
-
-        {!filesLoading && files.length > 0 && groups.length === 0 && !extracting && !clustering && (
-          <EmptyState
-            icon={Copy}
-            title="No duplicates found"
-            description="No files match every enabled criterion. Adjust criteria above, or run Find duplicates if shared audio hasn't been measured yet."
-          />
-        )}
-
-        {groups.length > 0 && (
-          <div className="flex-1 min-h-0">
-            <PageGrid
-              mode="list"
-              dynamicHeight
-              items={groups}
-              getKey={(group) => group.keep_id}
-              itemHeight={220}
-              resetKey={`${selectedId}-${groups.length}`}
-              // A list adds no gap between its rows, so each card brings its own.
-              renderItem={(group) => (
-                <div className="pb-4">
-                  <GroupCard
-                    group={group}
-                    deleteIds={deleteIds}
-                    onToggle={toggleDelete}
-                    onPlay={setPlayingFile}
-                  />
-                </div>
-              )}
-            />
-          </div>
-        )}
-      </div>
+      {body}
 
       {playingFile && (
         <VideoPlayerModal

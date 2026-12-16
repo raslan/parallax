@@ -9,8 +9,8 @@
  * invalidation.
  */
 
+import type { CatalogueKind } from "@/types/catalogue";
 import type { ImageCompressFormat } from "@/types/imageCompress";
-import type { ObsFolderOptions } from "@/types/observatory";
 
 export const qk = {
   // ── auth (who is signed in; drives AuthGate) ──
@@ -21,33 +21,28 @@ export const qk = {
   statsTimeseries: (bucket: string, days: number) => ["stats", "timeseries", bucket, days] as const,
   statsBreakdown: (by: string, days: number) => ["stats", "breakdown", by, days] as const,
 
+  libraryFolders: () => ["library-folders"] as const,
+  removedLibraryFolders: () => ["library-folders", "removed"] as const,
+  libraryFolderLeftovers: (id: number) => ["library-folders", id, "leftovers"] as const,
+  libraryFolderPreview: (path: string) => ["library-folders", "preview", path] as const,
+  catalogue: (folderId: number, kind: CatalogueKind) => ["catalogue", folderId, kind] as const,
+  catalogueHeavy: (folderId: number, kind: CatalogueKind, fields: string[], scope = "") =>
+    ["catalogue", "heavy", folderId, kind, fields.join(","), scope] as const,
+
   libraries: () => ["libraries"] as const,
-  libraryStats: () => ["libraries", "stats"] as const,
-  libraryLeftovers: (id: number) => ["libraries", id, "leftovers"] as const,
-  libraryBrowse: (id: number, path = "", sortBy = "", sortDir = "") =>
-    ["libraries", id, "browse", path, sortBy, sortDir] as const,
 
   imageLibraries: () => ["image-libraries"] as const,
-  imageLibraryLeftovers: (id: number) => ["image-libraries", id, "leftovers"] as const,
 
   audioLibraries: () => ["audio-libraries"] as const,
-  audioLibraryLeftovers: (id: number) => ["audio-libraries", id, "leftovers"] as const,
-  audioFiles: (libraryId: number) => ["audio-files", libraryId] as const,
-  // Under audioFiles, so invalidating a library's files refreshes this too.
+  // Under "audio-files", which live updates invalidate.
   audioAboveTarget: (libraryId: number, codec: string, kbps: number) =>
     ["audio-files", libraryId, "above-target", codec, kbps] as const,
   audioCompressCodecs: () => ["audio-compress", "codecs"] as const,
-  audioOriginals: (libraryId?: number) =>
-    libraryId === undefined
-      ? (["audio-originals"] as const)
-      : (["audio-originals", libraryId] as const),
-
   files: (params?: unknown) =>
     params === undefined ? (["files"] as const) : (["files", params] as const),
 
   images: (params?: unknown) =>
     params === undefined ? (["images"] as const) : (["images", params] as const),
-  imageQuarantined: () => ["images", "quarantined"] as const,
   imageLiveClips: (ids: number[]) =>
     ["images", "live-clips", [...ids].sort((a, b) => a - b)] as const,
   imageCompressEstimate: (
@@ -68,23 +63,13 @@ export const qk = {
     ] as const,
   upscaleTiers: () => ["image-upscale", "tiers"] as const,
   credits: () => ["credits"] as const,
-  imageDuplicates: (libraryId: number, params?: unknown) =>
-    params === undefined
-      ? (["image-duplicates", libraryId] as const)
-      : (["image-duplicates", libraryId, params] as const),
 
   jobs: () => ["jobs"] as const,
   job: (id: number) => ["jobs", id] as const,
   jobLogs: (id: number) => ["jobs", id, "logs"] as const,
 
-  duplicateFiles: (libraryId: number) => ["duplicate-files", libraryId] as const,
-
-  cleanupFiles: (libraryId: number) => ["cleanup", libraryId] as const,
-
-  originals: (libraryId?: number) =>
-    libraryId === undefined ? (["originals"] as const) : (["originals", libraryId] as const),
-
-  downloads: () => ["downloads"] as const,
+  originals: (kind: string) => ["originals", kind] as const,
+  maintenance: (task: string) => ["maintenance", task] as const,
 
   organizeRoot: () => ["organize", "root"] as const,
   organizeScan: () => ["organize", "scan"] as const,
@@ -128,11 +113,6 @@ export const qk = {
   compressResolutions: () => ["compress", "resolutions"] as const,
   compressAudioOptions: () => ["compress", "audio-options"] as const,
   compressEncoderFamilies: () => ["compress", "encoder-families"] as const,
-  compressFiles: (libraryId: number) => ["compress", "files", libraryId] as const,
-
-  toolboxFiles: (libraryId: number) => ["toolbox", "files", libraryId] as const,
-
-  spliceFiles: (libraryId: number) => ["splice", "files", libraryId] as const,
   splicePreflight: (ids: number[], referenceId: number | null, name: string, codec: string) =>
     ["splice", "preflight", ids.join(","), referenceId, name, codec] as const,
 
@@ -170,35 +150,18 @@ export const qk = {
   subtitleUnmatched: (path: string) => ["subtitles", "unmatched", path] as const,
   subtitleYts: (query: string) => ["subtitles", "yts", query] as const,
 
-  identifyFiles: (libraryId: number) => ["identify", "files", libraryId] as const,
-  identifyEpisodes: (tmdbId: number) => ["identify", "episodes", tmdbId] as const,
-  identifySeason: (tmdbId: number, season: number) =>
-    ["identify", "episodes", tmdbId, season] as const,
-
   observatory: {
     all: () => ["observatory"] as const,
-    roots: () => ["observatory", "roots"] as const,
-    removedRoots: () => ["observatory", "removedRoots"] as const,
-    // The root id is the LAST element of each key (null or undefined while no library is chosen yet), so the kind
-    // stays at index 1 and the path at index 2, which the favorite patching relies on.
-    folder: (path?: string, opts?: ObsFolderOptions, rootId?: number | null) =>
-      path === undefined
-        ? (["observatory", "folder"] as const)
-        : (["observatory", "folder", path, opts ?? {}, rootId] as const),
-    search: (q: string, rootId?: number | null) => ["observatory", "search", q, rootId] as const,
-    favorites: (rootId?: number | null) => ["observatory", "favorites", rootId] as const,
-    favoriteFolders: (rootId?: number | null) =>
-      ["observatory", "favoriteFolders", rootId] as const,
-    allFiles: (
-      kind: string | undefined,
-      sort: string,
-      dir: string | undefined,
-      rootId?: number | null,
-    ) => ["observatory", "allFiles", kind, sort, dir, rootId] as const,
+    // What you chose in one library (favorites, names, covers); every screen's view is built from it
+    // and the library's catalogue rows.
+    data: (folderId?: number | null) =>
+      folderId === undefined
+        ? (["observatory", "data"] as const)
+        : (["observatory", "data", folderId] as const),
+    coverColor: (folderId: number, folder: string, path: string) =>
+      ["observatory", "coverColor", folderId, folder, path] as const,
     peaks: (relPath: string, rootId?: number | null, size?: number, mtime?: number) =>
       ["observatory", "peaks", relPath, rootId, size, mtime] as const,
-    liveClip: (relPath: string, rootId?: number | null) =>
-      ["observatory", "liveClip", relPath, rootId] as const,
     subtitles: (relPath: string, rootId?: number | null) =>
       ["observatory", "subtitles", relPath, rootId] as const,
   },

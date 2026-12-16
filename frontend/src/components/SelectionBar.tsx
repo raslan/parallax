@@ -36,9 +36,14 @@ export function SelectionBar({
   bytes,
   summary,
   onClear,
+  onSelectAll,
+  selectAllDisabled,
   crowded = false,
   children,
 }: {
+  /** Puts Select all ahead of the page's actions. */
+  onSelectAll?: () => void;
+  selectAllDisabled?: boolean;
   /**
    * Too many actions for one line on a narrow desktop layout (a tablet): there they take a row
    * of their own under the count and Clear, instead of wrapping one or two off the end.
@@ -68,6 +73,16 @@ export function SelectionBar({
   }, [height]);
 
   if (count === 0) return null;
+  const actions = (
+    <>
+      {onSelectAll && (
+        <Button variant="outline" size="sm" disabled={selectAllDisabled} onClick={onSelectAll}>
+          Select all
+        </Button>
+      )}
+      {children}
+    </>
+  );
   const status = (
     <span
       className={cn(
@@ -109,7 +124,7 @@ export function SelectionBar({
       // One line as wide as its content; content wider than the screen wraps, so no action
       // is ever pushed off it.
       className={cn(
-        "fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 md:gap-y-2 rounded-xl border border-border bg-card px-4 py-2 md:py-2.5 shadow-xl pointer-coarse:[&_button]:min-h-11",
+        "fixed inset-x-safe-4 bottom-[calc(var(--bottom-nav-h)+1.5rem)] z-30 flex animate-slide-up-fade md:inset-x-auto md:left-1/2 md:w-max md:max-w-[calc(100vw-2rem)] md:-translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 md:gap-y-2 rounded-xl border-2 border-primary/60 bg-popover px-4 py-2 md:py-2.5 shadow-2xl ring-4 ring-primary/10 pointer-coarse:[&_button]:min-h-11",
         !isDesktop && "sm:flex-nowrap",
       )}
     >
@@ -121,13 +136,13 @@ export function SelectionBar({
           {status}
           {summary}
           {clear}
-          <div className="flex basis-full gap-x-3 *:grow">{children}</div>
+          <div className="flex basis-full gap-x-3 *:grow">{actions}</div>
         </>
       ) : isDesktop ? (
         <>
           {status}
           {summary}
-          {children}
+          {actions}
           {clear}
         </>
       ) : (
@@ -142,7 +157,7 @@ export function SelectionBar({
               </div>
             )}
             <div className="ml-auto flex flex-wrap justify-end gap-x-3 gap-y-2 *:grow max-sm:grow">
-              {children}
+              {actions}
             </div>
           </div>
         </>

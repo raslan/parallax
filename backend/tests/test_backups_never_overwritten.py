@@ -68,6 +68,10 @@ def test_a_second_job_keeps_the_first_backup(tmp_path, name, make, first, second
     after_first = (tmp_path / name).read_bytes()
     second(src)
 
-    backups = {p.name: p.read_bytes() for p in (tmp_path / "_originals").iterdir()}
+    backups = {
+        p.name: p.read_bytes()
+        for p in next((tmp_path / "_originals").glob("*/")).iterdir()
+        if p.name != ".plexignore"
+    }
     assert backups.pop(name) == true_original
     assert list(backups.values()) == [after_first]

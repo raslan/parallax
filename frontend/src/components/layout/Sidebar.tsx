@@ -1,5 +1,4 @@
 import { NavLink } from "react-router";
-import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSectionNav } from "./nav-config";
 
@@ -28,9 +27,6 @@ export function Sidebar({ className }: { className?: string }) {
             <NavLink key={to} to={to} className={({ isActive }) => navClass(isActive)}>
               <Icon className="h-4 w-4 shrink-0" />
               {label}
-              {label === "Libraries" && (
-                <Plus aria-hidden className="ml-auto h-3.5 w-3.5 opacity-40" />
-              )}
             </NavLink>
           ))}
         </div>

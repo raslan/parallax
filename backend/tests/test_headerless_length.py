@@ -8,11 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
 from app.models.job import Job, JobStatus, JobType
-from app.models.observatory import ObsEntry, ObsPeaks
 from app.services import audio_scanner, fs_watcher, length_backfill, media_length
-from app.services import observatory_peaks_job as peaks_job
-from app.services.observatory_roots import add_root
-from app.services.observatory_scanner import scan_root
 from tests.audio_samples import HEADERLESS_S, headerless_mp3, needs_ffmpeg, raw_aac, tone
 
 pytestmark = needs_ffmpeg
@@ -138,7 +134,7 @@ def _stale_rows(sessions, media):
 def test_stored_lengths_are_put_right_once(fs_db, media, walks, monkeypatch):
     monkeypatch.setattr(length_backfill, "SessionLocal", fs_db)
     _stale_rows(fs_db, media)
-    length_backfill.correct_stored_lengths(observatory=False)
+    length_backfill.correct_stored_lengths()
     durations = _durations(fs_db)
     assert durations["a.mp3"] == TRUE and durations["b.aac"] == TRUE
     assert durations["c.mp3"] == pytest.approx(4, abs=0.1)
@@ -146,70 +142,29 @@ def test_stored_lengths_are_put_right_once(fs_db, media, walks, monkeypatch):
     assert sorted(walks) == ["a.mp3", "b.aac"]
 
     walks.clear()
-    length_backfill.correct_stored_lengths(observatory=False)
+    length_backfill.correct_stored_lengths()
     assert walks == []
 
 
-@pytest.fixture
-def observatory(obs_db, media, monkeypatch):
+def test_a_corrected_length_drops_the_stored_waveform(fs_db, obs_db, media, walks, monkeypatch):
+    from app.models.library_folder import LibraryFolder
+    from app.models.observatory import ObsLibPeaks
+    from app.services import observatory_data
+
+    monkeypatch.setattr(length_backfill, "SessionLocal", fs_db)
     sessions = sessionmaker(bind=obs_db.get_bind())
-    monkeypatch.setattr(length_backfill, "ObsSession", sessions)
-    monkeypatch.setattr(peaks_job, "ObsSession", sessions)
-    root = add_root(obs_db, os.path.realpath(media))
-    return sessions, root.id
-
-
-def _scan_root(sessions, root_id, **kwargs):
-    with sessions() as db:
-        return scan_root(root_id, db, lambda: False, **kwargs)
-
-
-def _entries(sessions) -> dict:
-    with sessions() as db:
-        return {e.rel_path: e.duration for e in db.scalars(select(ObsEntry))}
-
-
-def _age_rows(sessions, root_id):
-    with sessions() as db:
-        for entry in db.scalars(select(ObsEntry)):
-            entry.duration, entry.length_checked = WRONG, None
-            db.add(ObsPeaks(root_id=root_id, rel_path=entry.rel_path, buckets=bytes(1024)))
+    monkeypatch.setattr(observatory_data, "ObsSession", sessions)
+    monkeypatch.setattr(observatory_data, "SessionLocal", fs_db)
+    _stale_rows(fs_db, media)
+    with fs_db() as db:
+        folder = LibraryFolder(name="m", path=str(media))
+        db.add(folder)
         db.commit()
-
-
-def _peaks(sessions) -> set:
+        folder_id = folder.id
     with sessions() as db:
-        return set(db.scalars(select(ObsPeaks.rel_path)))
-
-
-def test_an_observatory_scan_records_true_lengths(observatory, walks):
-    sessions, root_id = observatory
-    _scan_root(sessions, root_id)
-    assert _entries(sessions)["a.mp3"] == TRUE and _entries(sessions)["b.aac"] == TRUE
-    walks.clear()
-    _scan_root(sessions, root_id)
-    assert walks == []
-
-
-@pytest.mark.parametrize("how", ["start-up", "rescan", "refresh"])
-def test_observatory_lengths_and_their_waveforms_are_put_right(observatory, walks, how):
-    sessions, root_id = observatory
-    _scan_root(sessions, root_id)
-    _age_rows(sessions, root_id)
-    walks.clear()
-    if how == "start-up":
-        length_backfill.correct_stored_lengths(parallax=False)
-    else:
-        _scan_root(sessions, root_id, refresh=how == "refresh")
-    assert _entries(sessions)["a.mp3"] == TRUE and _entries(sessions)["b.aac"] == TRUE
-    assert sorted(walks) == ["a.mp3", "b.aac"]
-    assert not {"a.mp3", "b.aac"} & _peaks(sessions)
-
-
-def test_waveforms_drawn_against_a_length_that_has_since_changed_are_not_stored(observatory):
-    sessions, root_id = observatory
-    _scan_root(sessions, root_id)
-    peaks_job._store(root_id, "a.mp3", bytes(1024), 1, 1, WRONG)
-    assert _peaks(sessions) == set()
-    peaks_job._store(root_id, "a.mp3", bytes(1024), 1, 1, _entries(sessions)["a.mp3"])
-    assert _peaks(sessions) == {"a.mp3"}
+        for name in ("a.mp3", "c.mp3"):
+            db.add(ObsLibPeaks(folder_id=folder_id, rel_path=name, buckets=bytes(1024)))
+        db.commit()
+    length_backfill.correct_stored_lengths()
+    with sessions() as db:
+        assert set(db.scalars(select(ObsLibPeaks.rel_path))) == set()

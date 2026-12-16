@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
-import { observatoryApi } from "@/lib/api/observatory";
-import { qk } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useObservatoryAll } from "./useObservatoryAll";
 import { useObservatoryFolder } from "./useObservatoryFolder";
 import { useObservatorySearch } from "./useObservatorySearch";
 import { useObservatoryFavorites } from "./useObservatoryFavorites";
-import { mockObservatoryApi } from "@/test/mockObservatoryApi";
+import { fixtureFolders, mockObservatoryApi } from "@/test/mockObservatoryApi";
+import { qk } from "@/lib/api/queryKeys";
+import type { CatalogueRow } from "@/types/catalogue";
+import { useObservatoryLibrary } from "./useObservatoryLibrary";
 import { observatoryWrapper } from "@/test/observatoryWrapper";
 import { useCurrentRoot } from "./useCurrentRoot";
 import { useFolderAlias } from "./useFolderAlias";
@@ -34,7 +36,7 @@ describe("observatory hooks", () => {
       wrapper: wrapperFor(),
       initialProps: { q: "  " },
     });
-    expect(result.current.fetchStatus).toBe("idle");
+    expect(result.current.data).toBeUndefined();
     rerender({ q: "rain" });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data!.audio.length).toBeGreaterThan(0);
@@ -88,28 +90,18 @@ describe("observatory hooks", () => {
     const { result } = renderHook(() => useObservatoryFolder("Travel", {}, null), {
       wrapper: wrapperFor(),
     });
-    expect(result.current.fetchStatus).toBe("idle");
+    expect(result.current.data).toBeUndefined();
   });
 
-  it("all files names its library in the request and the cache key", async () => {
-    const spy = vi.spyOn(observatoryApi, "allFiles");
+  it("all files comes from its own library's rows", async () => {
+    const spy = vi.spyOn(api, "getCatalogue");
     const { result } = renderHook(
       () => useObservatoryAll("video", { sort: "added", dir: "desc" }, 2),
       { wrapper: wrapperFor() },
     );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(spy).toHaveBeenCalledWith("video", { sort: "added", dir: "desc" }, 2);
-    expect(qk.observatory.allFiles("video", "added", "desc", 2)).toEqual([
-      "observatory",
-      "allFiles",
-      "video",
-      "added",
-      "desc",
-      2,
-    ]);
-    expect(qk.observatory.allFiles("video", "added", "desc", 2)).not.toEqual(
-      qk.observatory.allFiles("video", "added", "desc", 1),
-    );
+    expect(spy).toHaveBeenCalledWith(2, "video");
+    expect(spy).not.toHaveBeenCalledWith(1, expect.anything());
     expect(result.current.data!.every((e) => e.kind === "video")).toBe(true);
     expect(result.current.data!.map((e) => e.folder)).toContain("Recipes");
     expect(result.current.data!.some((e) => e.folderName === "Kitchen")).toBe(true);
@@ -120,7 +112,7 @@ describe("observatory hooks", () => {
       () => useObservatoryAll(undefined, { sort: "name", dir: "asc" }, null),
       { wrapper: wrapperFor() },
     );
-    expect(result.current.fetchStatus).toBe("idle");
+    expect(result.current.data).toBeUndefined();
   });
 });
 
@@ -144,5 +136,26 @@ describe("useSubtitleTracks", () => {
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(result.current).toEqual([]);
+  });
+});
+
+describe("useObservatoryLibrary", () => {
+  it("ignores cached rows of a kind the folder does not have", async () => {
+    fixtureFolders()[0]!.libraries = [{ kind: "video", id: 11 }];
+    const { client, wrapper } = observatoryWrapper();
+    const stale: CatalogueRow = {
+      id: 9,
+      kind: "audio",
+      library_id: 99,
+      rel_path: "gone/old.mp3",
+      name: "old.mp3",
+      has_thumbnail: false,
+      has: [],
+      missing: [],
+    };
+    client.setQueryData(qk.catalogue(1, "audio"), [stale]);
+    const { result } = renderHook(() => useObservatoryLibrary(1), { wrapper });
+    await waitFor(() => expect(result.current.library).not.toBeNull());
+    expect(result.current.library!.rows.some((r) => r.kind === "audio")).toBe(false);
   });
 });

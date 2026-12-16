@@ -11,9 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.utils import player_file_response
 from app.database import SessionLocal, get_db
 from app.models.audio_file import AudioFile
-from app.schemas import AudioFileRead
-from app.services import stats
-from app.services.originals_common import move_to_originals
+from app.services import originals, stats
 
 router = APIRouter(prefix="/audio-files", tags=["audio-files"])
 
@@ -68,24 +66,6 @@ async def stream_audio_files(library_id: int | None = Query(None)):
     )
 
 
-def _to_audio_read(f: AudioFile) -> AudioFileRead:
-    return AudioFileRead.model_validate(f)
-
-
-@router.get("", response_model=list[AudioFileRead])
-def list_audio_files(
-    library_id: int = Query(...),
-    db: Session = Depends(get_db),
-):
-    items = (
-        db.query(AudioFile)
-        .filter(AudioFile.library_id == library_id)
-        .order_by(AudioFile.filename)
-        .all()
-    )
-    return [_to_audio_read(f) for f in items]
-
-
 @router.get("/{file_id}/stream")
 def stream_audio_file(file_id: int, db: Session = Depends(get_db)):
     """The file's audio for the player, with Range support. Ogg Opus, and an MP3 or raw AAC file
@@ -100,27 +80,22 @@ def stream_audio_file(file_id: int, db: Session = Depends(get_db)):
 
 
 class AudioFileDeleteRequest(BaseModel):
+    library_id: int
     file_ids: list[int]
-    keep_original: bool = True
 
 
 @router.post("/delete", status_code=204)
 def delete_audio_files(body: AudioFileDeleteRequest, db: Session = Depends(get_db)):
+    """Move the library's picked files into its `_originals/` and drop them from the library."""
     removed = removed_bytes = 0
     failed: list[str] = []
     for file_id in body.file_ids:
         row = db.get(AudioFile, file_id)
-        if row is None:
+        if row is None or row.library_id != body.library_id:
             continue
         if os.path.isfile(row.path):
             try:
-                if body.keep_original:
-                    move_to_originals(row.path, row.filename, row.id)
-                else:
-                    try:
-                        os.remove(row.path)
-                    except FileNotFoundError:
-                        pass
+                originals.back_up(db, "audio", row.path)
             except OSError as exc:
                 # Stays on disk and in the library; the others still go (see libraries.py).
                 failed.append(f"{row.filename} ({exc})")

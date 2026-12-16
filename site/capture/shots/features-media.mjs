@@ -4,14 +4,14 @@ export default [
     kind: "still",
     route: "/images",
     alt: "The Images page showing a library as a grid of photo thumbnails, with filters and search along the top.",
-    waitFor: [/Browse and manage images/],
+    waitFor: [/Browse, filter and tidy your images/],
     crop: { rect: { x: 240, y: 80, width: 1184, height: 560 } },
     budgetKB: 220,
   },
   {
     id: "features/files/audio",
     kind: "still",
-    route: "/audio-files",
+    route: "/audio-files?lib={lib:Library}",
     alt: "The Audio Files page: a list of tracks with their format, duration, bitrate and size.",
     waitFor: [/Kevin MacLeod|\.mp3/],
     crop: { rect: { x: 240, y: 80, width: 1184, height: 420 } },
@@ -20,25 +20,20 @@ export default [
     id: "features/duplicates/images",
     kind: "still",
     route: "/image-duplicates",
-    alt: "Image duplicates: a similarity slider, a Find Duplicates button, and groups of look-alike pictures.",
-    waitFor: [/Min similarity/],
+    alt: "Image duplicates: a row of criteria chips, an Extract button, and groups of look-alike pictures with the copy to keep marked.",
+    waitFor: [/Extract/],
     setup: async (page) => {
       await page
-        .getByRole("button", { name: /find duplicates/i })
+        .getByText(/duplicate groups? found/)
         .first()
-        .click();
-      await page
-        .getByText(/similar|duplicate group|group/i)
-        .first()
-        .waitFor({ timeout: 60000 })
-        .catch(() => {});
+        .waitFor({ timeout: 60000 });
     },
     crop: { rect: { x: 240, y: 80, width: 1184, height: 560 } },
   },
   {
     id: "features/duplicates/audio",
     kind: "still",
-    route: "/audio-duplicates",
+    route: "/audio-duplicates?lib={lib:Library}",
     alt: "Audio duplicates: criteria chips for duration and shared audio, and a group of matching tracks with the one to keep listed first and marked.",
     waitFor: [/Duplicates/],
     setup: async (page) => {
@@ -60,7 +55,7 @@ export default [
   {
     id: "features/compress/audio",
     kind: "still",
-    route: "/audio-compress",
+    route: "/audio-compress?lib={lib:Library}",
     alt: "Audio compression settings: output format, file type, a bitrate slider with a quality label, and the estimated size and saving.",
     waitFor: [/Compress/],
     setup: async (page) => {
@@ -71,14 +66,6 @@ export default [
       await page.getByText("Bitrate", { exact: true }).first().waitFor();
     },
     crop: { rect: { x: 832, y: 0, width: 608, height: 690 } },
-  },
-  {
-    id: "features/originals/quarantined",
-    kind: "still",
-    route: "/image-quarantined",
-    alt: "The Quarantined page listing images set aside, each with restore and permanent-delete buttons.",
-    waitFor: [/Quarantined/],
-    crop: { rect: { x: 240, y: 80, width: 1184, height: 360 } },
   },
   {
     id: "features/image-upscale/options",
@@ -101,9 +88,16 @@ export default [
     kind: "still",
     route: "/image-compress",
     alt: "The image Compress settings: Format, a Quality slider, Max resolution, a Strip metadata switch, and the estimated size and saving for the selected pictures.",
-    waitFor: [/Make images smaller/, /\d+ images/],
+    waitFor: [/Make images smaller/, /omar-elsharawy/],
     setup: async (page) => {
-      await page.getByRole("button", { name: "All", exact: true }).click();
+      const cards = page.locator("main img");
+      await cards.nth(0).click();
+      await cards.nth(1).click();
+      await cards.nth(2).click();
+      await page
+        .getByText(/3 selected/)
+        .first()
+        .waitFor({ timeout: 10000 });
       await page
         .getByRole("button", { name: /same format/i })
         .first()
@@ -117,11 +111,36 @@ export default [
     crop: { rect: { x: 832, y: 0, width: 608, height: 810 } },
   },
   {
+    id: "features/image-compress/live-photos",
+    kind: "still",
+    route: "/image-compress",
+    alt: "The Live Photos window on image Compress: a choice between keeping the clip beside the compressed photo and skipping Live Photos, with Cancel and Compress buttons.",
+    waitFor: [/Make images smaller/, /live/i],
+    setup: async (page) => {
+      await page
+        .locator("main")
+        .getByText(/^live\.HEIC$/i)
+        .first()
+        .click();
+      await page
+        .getByText(/1 selected/)
+        .first()
+        .waitFor({ timeout: 10000 });
+      await page
+        .getByRole("button", { name: /^Compress/ })
+        .last()
+        .click();
+      await page.getByText(/What happens to their motion clips/).waitFor({ timeout: 15000 });
+      await page.waitForTimeout(600);
+    },
+    crop: { selectors: ["div.fixed.inset-0.z-50 > div.relative"], pad: 24 },
+  },
+  {
     id: "features/image-compress/page",
     kind: "still",
     route: "/image-compress",
     alt: "The image Compress page with three pictures selected, and the bar at the bottom showing the estimated size, the saving and the Compress button.",
-    waitFor: [/Make images smaller/, /\d+ images/],
+    waitFor: [/Make images smaller/, /omar-elsharawy/],
     setup: async (page) => {
       const cards = page.locator("main img");
       await cards.nth(0).click();

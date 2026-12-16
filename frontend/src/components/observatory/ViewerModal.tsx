@@ -9,6 +9,7 @@ import {
 } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { seekWithArrows } from "@/lib/arrowSeek";
 import { FeedChrome } from "@/components/observatory/FeedChrome";
 import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/LivePhoto";
 import { PausedPlayButton } from "@/components/observatory/PausedPlayButton";
@@ -16,7 +17,6 @@ import { ViewerFooter, ViewerTitleBar } from "@/components/observatory/ViewerBar
 import { ViewerVideo } from "@/components/observatory/ViewerVideo";
 import { ZoomStage } from "@/components/ZoomStage";
 import { useFeedStep } from "@/hooks/observatory/useFeedStep";
-import { useLiveClip } from "@/hooks/observatory/useLiveClip";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 import { useViewerOverlay } from "@/hooks/observatory/useViewerOverlay";
 import { flipFrom } from "@/lib/flip";
@@ -34,17 +34,11 @@ const OWN_TOUCH = "[role='slider'], input, [data-ob-player]";
 // On a touch screen the video fills the width, so a swipe across it must navigate: only the
 // player's own control surfaces (`[data-interactive]` is its control bar) keep their drags.
 const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interactive]";
-// The seek bar is left out of the slider rule: its own 1 s step would otherwise beat our 5 s.
-const OWN_ARROWS =
-  "input, select, textarea, a[href], [role='slider']:not(.media-time-slider-thumb), [role^='menu']";
 const CONTROLS = "button, a, input, [role='slider'], [data-ob-player]";
 /** A press that moved this far is a drag or swipe, not a click. */
 const STILL_PX = 8;
 const isStill = (from: { x: number; y: number } | null, e: { clientX: number; clientY: number }) =>
   !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) <= STILL_PX;
-const EDGE_S = 0.5;
-/** Seconds an arrow seeks in the viewer (audio's waveform uses the same step). */
-const KEY_SEEK_S = 5;
 
 /**
  * The grid tile of an entry, when it is mounted (a virtualised row may be off screen). The last
@@ -146,7 +140,7 @@ function ViewerBody({
     };
   }, []);
 
-  const clip = useLiveClip(entry, rootId);
+  const clip = entry.kind === "image" && !entry.missing ? (entry.liveClip ?? null) : null;
   const [livePlaying, setLivePlaying] = useState<string | null>(null);
   const playing = clip !== null && livePlaying === entry.relPath;
   const setPlaying = useCallback((on: boolean) => setLivePlaying(on ? latest.current : null), []);
@@ -234,34 +228,8 @@ function ViewerBody({
       const t = e.target;
       // At a playback boundary the arrows pause, then step files; everywhere else the player
       // owns them. Captured, so Video.js never also seeks past the edge.
-      const media =
-        t instanceof HTMLElement
-          ? t.closest("[data-ob-player]")?.querySelector<HTMLMediaElement>("video, audio")
-          : null;
-      const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-      if (
-        media &&
-        media.duration > 0 &&
-        step !== 0 &&
-        !(t instanceof HTMLElement && t.closest(OWN_ARROWS))
-      ) {
-        // The viewer owns the arrows for video: 5 s steps (matching audio), and at an edge the
-        // boundary rule. Video.js would otherwise seek 10 s.
-        e.preventDefault();
-        e.stopPropagation();
-        const atEdge =
-          step === 1 ? media.currentTime >= media.duration - EDGE_S : media.currentTime <= EDGE_S;
-        if (atEdge) {
-          if (!media.paused) media.pause();
-          else if (!e.repeat) go(index + step);
-        } else {
-          media.currentTime = Math.min(
-            media.duration,
-            Math.max(0, media.currentTime + step * KEY_SEEK_S),
-          );
-        }
+      if (seekWithArrows(e, "[data-ob-player]", (step, repeat) => !repeat && go(index + step)))
         return;
-      }
       if (t instanceof HTMLElement && t.closest(OWN_KEYS)) return;
       if (e.key === "ArrowLeft") go(index - 1);
       else if (e.key === "ArrowRight") go(index + 1);

@@ -5,6 +5,8 @@ import { formatSize } from "@/lib/format";
 export interface SmartSelectOption {
   id: string;
   label: string;
+  /** The line above the label, "Select all that are" unless the label is not a description. */
+  heading?: string;
   hint?: string;
   count: number;
   bytes: number;
@@ -50,7 +52,7 @@ export function SmartSelect({ options }: { options: SmartSelectOption[] }) {
           >
             <div className="mb-0.5 flex items-center gap-1 text-2xs text-primary/80">
               <ListChecks className="h-3 w-3" />
-              Select all that are
+              {o.heading ?? "Select all that are"}
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-sm font-medium">{o.label}</span>

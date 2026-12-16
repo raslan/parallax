@@ -10,15 +10,25 @@ delete events for `rm -rf subdir/`, a trash move, or delete-and-recreate, so
 trusting delete events alone leaves stale rows forever.
 """
 
+import itertools
 import logging
 import os
 import threading
+import time
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Literal
 
 from app.services.audio_scanner import AUDIO_EXTENSIONS
-from app.services.common import EXCLUDED_DIRS, apply_lock, scan_active
+from app.services.common import (
+    EXCLUDED_DIRS,
+    apply_lock,
+    in_ignored_dir,
+    scan_active,
+    watcher_applying,
+)
 from app.services.image_scanner import SUPPORTED_EXTENSIONS as _IMAGE_EXTS
+from app.services.image_scanner import image_state, index_new_image, repair_live_clips
 from app.services.scanner import VIDEO_EXTENSIONS as _VIDEO_EXTS
 
 logger = logging.getLogger(__name__)
@@ -48,11 +58,12 @@ _pending: dict[_Key, _Pending] = {}
 # Belt-and-braces sweep so drift can't accumulate when fs events are missed
 # entirely (inotify queue overflow, a filesystem that doesn't report to
 # inotify at all — some network mounts, virtiofs). Same reconcile as a fire.
-_RECONCILE_INTERVAL = 90.0
+LIBRARY_CHECK_KEY = "library_check_minutes"
+_CHECK_DEFAULT_MINUTES = 60
 _reconcile_stop = threading.Event()
+_interval_changed = threading.Event()
 # Serializes _apply_*_changes so a periodic reconcile and a live fire (or two
-# reconciles) never work the same library from two threads at once. Shared with
-# `common.library_scan_active`, which takes it briefly at scan start-up.
+# reconciles) never work the same library from two threads at once.
 # ponytail: one global lock — libraries are few and this isn't hot. Per-library
 # locks only if that stops being true.
 _apply_lock = apply_lock
@@ -74,6 +85,7 @@ def init() -> None:
 def shutdown() -> None:
     global _observer
     _reconcile_stop.set()
+    _interval_changed.set()
     with _lock:
         for p in _pending.values():
             if p.timer:
@@ -91,9 +103,10 @@ def _apply(kind: Kind, library_id: int, changed: frozenset[str]) -> bool:
     """Run one library's reconcile under `_apply_lock`. Returns False (doing
     nothing) when a scan of that library is running: the scan owns its rows, and
     reconciling alongside it inserts paths the scan hasn't reached yet, which
-    its own INSERT then collides with (UNIQUE path)."""
-    with _apply_lock:
-        if scan_active(kind, library_id):
+    its own INSERT then collides with (UNIQUE path). A scan that starts meanwhile
+    stops the apply between files (`scan_active`); the rest waits for the next sweep."""
+    with _apply_lock, watcher_applying(kind, library_id) as free:
+        if not free:
             return False
         if kind == "image":
             _apply_image_changes(library_id, changed)
@@ -104,6 +117,11 @@ def _apply(kind: Kind, library_id: int, changed: frozenset[str]) -> bool:
         else:
             logger.warning("fs_watcher: unknown watch kind %r for library %s", kind, library_id)
     return True
+
+
+def _until_scan(kind: Kind, library_id: int, paths: frozenset[str]) -> Iterator[str]:
+    """`paths` one by one, ending when a scan takes the library (the next sweep does the rest)."""
+    return itertools.takewhile(lambda _p: not scan_active(kind, library_id), paths)
 
 
 def _arm_timer(key: _Key, p: _Pending) -> None:
@@ -155,13 +173,8 @@ def _folder_missing(kind: str, library) -> bool:
 
 
 def _refresh_video_file(db, f, path: str, *, is_new: bool) -> None:
-    from app.services.scanner import (
-        PROBED_COLUMNS,
-        _now,
-        clear_thumbnail_failed_marker,
-        probe_metadata,
-        thumbnail_path,
-    )
+    from app.services import thumbs
+    from app.services.scanner import PROBED_COLUMNS, _now, probe_metadata
 
     def snapshot() -> tuple:
         return (f.size, f.file_date, f.file_mtime, *(getattr(f, k) for k in PROBED_COLUMNS))
@@ -182,16 +195,9 @@ def _refresh_video_file(db, f, path: str, *, is_new: bool) -> None:
     if is_new or before != after:
         f.scanned_at = _now()
         db.commit()
-        if not is_new:
-            # Content genuinely changed under an existing path (e.g. a file replaced outside
-            # Parallax) — the old thumbnail is now stale. Remove it so the next view lazily
-            # regenerates from the new bytes instead of serving the old ones forever
-            # (get_or_create_thumbnail only fills in misses).
-            try:
-                os.remove(thumbnail_path(f.id))
-            except FileNotFoundError:
-                pass
-        clear_thumbnail_failed_marker(f.id)
+        # The content is new (or an id was reused): drop the old thumbnail, so the next view
+        # makes one from the new bytes and a failure marker does not outlive the old file.
+        thumbs.drop("video", f.id)
     else:
         # Re-probed values are identical — a spurious fs event (e.g. another process touching
         # the file's mtime with no real content change). Discard the no-op assignments so the
@@ -204,12 +210,8 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.database import SessionLocal
     from app.models.file import File, FileStatus
     from app.models.library import Library
-    from app.services.scanner import (
-        _find_video_files,
-        _now,
-        clear_thumbnail_failed_marker,
-        thumbnail_path,
-    )
+    from app.services import thumb_warm, thumbs
+    from app.services.scanner import _find_video_files, _now
 
     db = SessionLocal()
     try:
@@ -224,13 +226,9 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
         # actually keeps the DB in step with the disk.
         pruned = 0
         for f in db.query(File).filter(File.library_id == library_id).all():
-            if os.path.exists(f.path):
+            if os.path.exists(f.path) and not in_ignored_dir(library.path, f.path):
                 continue
-            try:
-                os.remove(thumbnail_path(f.id))
-            except FileNotFoundError:
-                pass
-            clear_thumbnail_failed_marker(f.id)
+            thumbs.drop("video", f.id)
             db.delete(f)
             pruned += 1
         db.commit()
@@ -282,7 +280,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
             for obj in new_objs:
                 existing_changed[obj.path] = obj
 
-        for path in changed:
+        for path in _until_scan("video", library_id, changed):
             if not os.path.exists(path):
                 continue
             f = existing_changed.get(path)
@@ -308,6 +306,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
                 len(changed),
                 pruned,
             )
+            thumb_warm.enqueue("video", library_id)
     except Exception:
         logger.exception("Watcher: error in video incremental scan for library %d", library_id)
     finally:
@@ -318,14 +317,13 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
     from app.database import SessionLocal
     from app.models.image import ImageDetection, ImageFile
     from app.models.image_library import ImageLibrary
+    from app.services import thumb_warm, thumbs
     from app.services.common import now
-    from app.services.image_scanner import (
-        _thumbnail_path,
-        collect_image_paths,
-    )
-    from app.services.image_scanner import (
-        generate_thumbnail as img_thumb,
-    )
+    from app.services.image_scanner import collect_image_paths
+    from app.services.live_photo import CLIP_EXTENSION
+
+    clip_events = frozenset(p for p in changed if p.lower().endswith(CLIP_EXTENSION))
+    changed = changed - clip_events
 
     db = SessionLocal()
     try:
@@ -338,13 +336,10 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
         # move, or delete-and-recreate, so stat every row in the library.
         pruned = 0
         for f in db.query(ImageFile).filter(ImageFile.library_id == library_id).all():
-            if os.path.exists(f.path):
+            if os.path.exists(f.path) and not in_ignored_dir(library.path, f.path):
                 continue
             db.query(ImageDetection).filter(ImageDetection.image_id == f.id).delete()
-            try:
-                os.remove(_thumbnail_path(f.id))
-            except FileNotFoundError:
-                pass
+            thumbs.drop("image", f.id)
             db.delete(f)
             pruned += 1
         db.commit()
@@ -361,13 +356,13 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
         from app.models.image import ImageStatus
         from app.services.image_analyzer import get_image_metadata
 
-        for path in changed:
+        for path in _until_scan("image", library_id, changed):
             if not os.path.exists(path):
                 continue
             try:
                 f = db.query(ImageFile).filter(ImageFile.path == path).first()
                 if f:
-                    before = (f.size, f.width, f.height, f.exif_date, f.exif_gps, f.exif_camera)
+                    before = image_state(f)
                     meta = get_image_metadata(path)
                     f.size = meta["size"]
                     f.width = meta["width"]
@@ -375,11 +370,14 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     f.exif_date = meta["exif_date"]
                     f.exif_gps = meta["exif_gps"]
                     f.exif_camera = meta["exif_camera"]
-                    after = (f.size, f.width, f.height, f.exif_date, f.exif_gps, f.exif_camera)
+                    f.orientation = meta["orientation"]
+                    f.file_mtime = os.path.getmtime(path)
+                    f.status, f.scan_error = ImageStatus.SCANNED, None
+                    after = image_state(f)
                     if before != after:
                         f.scanned_at = now()
                         db.commit()
-                        img_thumb(path, _thumbnail_path(f.id))
+                        thumbs.drop("image", f.id)
                     else:
                         # Spurious fs event, nothing actually changed — don't
                         # bump ImageFile.updated_at with a no-op write.
@@ -389,30 +387,13 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     db.expire(library)
                     if db.get(ImageLibrary, library_id) is None:
                         return
-                    meta = get_image_metadata(path)
-                    ext = os.path.splitext(path)[1].lower().lstrip(".")
-                    f = ImageFile(
-                        library_id=library_id,
-                        path=path,
-                        filename=os.path.basename(path),
-                        extension=ext,
-                        size=meta["size"],
-                        width=meta["width"],
-                        height=meta["height"],
-                        exif_date=meta["exif_date"],
-                        exif_gps=meta["exif_gps"],
-                        exif_camera=meta["exif_camera"],
-                        status=ImageStatus.SCANNED,
-                        scanned_at=now(),
-                    )
-                    db.add(f)
-                    db.commit()
-                    db.refresh(f)
-                    img_thumb(path, _thumbnail_path(f.id))
+                    index_new_image(db, library_id, path, get_image_metadata)
             except Exception:
                 # One bad image costs only itself, not the rest of the batch.
                 db.rollback()
                 logger.exception("Watcher: could not refresh %s", path)
+
+        repair_live_clips(db, library_id, changed, clip_events)
 
         if changed or pruned:
             logger.info(
@@ -421,6 +402,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                 len(changed),
                 pruned,
             )
+            thumb_warm.enqueue("image", library_id)
     except Exception:
         logger.exception("Watcher: error in image incremental scan for library %d", library_id)
     finally:
@@ -516,7 +498,7 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
         # actually keeps the DB in step with the disk.
         pruned = 0
         for f in db.query(AudioFile).filter(AudioFile.library_id == library_id).all():
-            if os.path.exists(f.path):
+            if os.path.exists(f.path) and not in_ignored_dir(library.path, f.path):
                 continue
             db.delete(f)
             pruned += 1
@@ -570,7 +552,7 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
             for obj in new_objs:
                 existing_changed[obj.path] = obj
 
-        for path in changed:
+        for path in _until_scan("audio", library_id, changed):
             if not os.path.exists(path):
                 continue
             f = existing_changed.get(path)
@@ -601,9 +583,10 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
 
 
 class _Handler:
-    def __init__(self, library_id: int, kind: Kind) -> None:
+    def __init__(self, library_id: int, kind: Kind, root: str | None = None) -> None:
         self.library_id = library_id
         self.kind = kind
+        self.root = root
         self.valid_exts = {
             "video": _VIDEO_EXTS,
             "image": _IMAGE_EXTS,
@@ -615,10 +598,15 @@ class _Handler:
         for d in EXCLUDED_DIRS:
             if f"/{d}/" in norm or norm.endswith(f"/{d}"):
                 return False
+        if self.root and in_ignored_dir(self.root, path):
+            return False
         name = os.path.basename(norm)
         if name.startswith(".") or ".compressing" in name or ".transcoding" in name:
             return False
-        return os.path.splitext(name)[1].lower() in self.valid_exts
+        return os.path.splitext(name)[1].lower() in self.valid_exts or self._is_clip(path)
+
+    def _is_clip(self, path: str) -> bool:
+        return self.kind == "image" and path.lower().endswith(".mov")
 
     def _record(self, path: str, deleted: bool) -> None:
         if not self._is_relevant(path):
@@ -626,7 +614,8 @@ class _Handler:
         key: _Key = (self.kind, self.library_id)
         with _lock:
             p = _pending.setdefault(key, _Pending())
-            if deleted:
+            # A clip is never a row: its add or removal both mean "re-pair the photo".
+            if deleted and not self._is_clip(path):
                 p.deleted.add(path)
                 p.changed.discard(path)
             else:
@@ -660,7 +649,7 @@ def watch_library(library_id: int, path: str, kind: Kind = "video") -> None:
     with _lock:
         if key in _handles:
             return
-        handler = _Handler(library_id, kind)
+        handler = _Handler(library_id, kind, path)
         handle = _observer.schedule(handler, path, recursive=True)
         _handles[key] = handle
     logger.info("Watching %s library %d → %s", kind, library_id, path)
@@ -701,7 +690,7 @@ def watch_all_libraries() -> None:
     finally:
         db.close()
 
-    # Reconcile every library against disk now and every _RECONCILE_INTERVAL
+    # Reconcile every library against disk now and on the Settings → Libraries interval
     # thereafter, so files added/deleted while the app was down — or missed
     # because fs events never arrived at all — get picked up without a live
     # event. Daemon thread: a large library's walk+probe must not block
@@ -727,18 +716,52 @@ def reconcile_all() -> None:
     finally:
         db.close()
 
-    # One library per lock hold, not the whole sweep: a scan starting up waits on
-    # `_apply_lock` (see common.library_scan_active), so it should wait out one
-    # library's apply, not every library's.
+    # One library per lock hold, not the whole sweep: a swap waits on `_apply_lock`, so it
+    # should wait out one library's apply, not every library's.
     for kind, ids in (("video", videos), ("image", images), ("audio", audios)):
         for lid in ids:
             _apply(kind, lid, frozenset())
 
 
+def library_check_minutes(db) -> int:
+    """How often the whole-library check runs, from Settings → Libraries (an hour by default)."""
+    from app.models.settings import get_setting
+
+    try:
+        return max(1, int(get_setting(db, LIBRARY_CHECK_KEY, str(_CHECK_DEFAULT_MINUTES))))
+    except ValueError:
+        return _CHECK_DEFAULT_MINUTES
+
+
+def _check_interval_seconds() -> float:
+    from app.database import SessionLocal
+
+    with SessionLocal() as db:
+        return library_check_minutes(db) * 60.0
+
+
+def check_interval_changed() -> None:
+    """Wake the reconcile loop so a new check interval applies now, not after the old wait."""
+    _interval_changed.set()
+
+
+def _wait_for_next_check() -> bool:
+    """Sleep until the next check is due; False when the watcher is shutting down."""
+    started = time.monotonic()
+    while True:
+        _interval_changed.clear()
+        left = started + _check_interval_seconds() - time.monotonic()
+        if left <= 0:
+            return not _reconcile_stop.is_set()
+        _interval_changed.wait(left)
+        if _reconcile_stop.is_set():
+            return False
+
+
 def _reconcile_loop() -> None:
     reconcile_all()
     logger.info("Watcher: startup reconcile complete")
-    while not _reconcile_stop.wait(_RECONCILE_INTERVAL):
+    while _wait_for_next_check():
         try:
             reconcile_all()
         except Exception:

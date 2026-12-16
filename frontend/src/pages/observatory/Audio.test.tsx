@@ -4,10 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
 import { AudioPlayerProvider } from "@/components/observatory/AudioPlayerProvider";
-import { observatoryApi } from "@/lib/api";
+import { api, observatoryApi } from "@/lib/api";
 import { AudioEngine } from "@/lib/audio/engine";
 import { fakeAudio } from "@/lib/audio/testFakes";
-import type { ObsEntry, ObsFolderView } from "@/types/observatory";
 import { CurrentRootProvider } from "@/components/observatory/CurrentRootProvider";
 import { fileUrl } from "@/lib/observatoryMedia";
 import { mockObservatoryApi } from "@/test/mockObservatoryApi";
@@ -87,22 +86,6 @@ function renderAt(url: string) {
 }
 
 const FIELD = "/observatory/audio?path=Audio%2FField%20recordings";
-
-const clip = (name: string, extra: Partial<ObsEntry> = {}): ObsEntry => ({
-  relPath: `Audio/Mixed/${name}`,
-  name,
-  kind: "audio",
-  size: 1,
-  mtime: 0,
-  width: null,
-  height: null,
-  duration: 60,
-  orientation: null,
-  takenAt: null,
-  missing: false,
-  favorite: false,
-  ...extra,
-});
 
 describe("Audio page", () => {
   it("shows the open folder and its recordings from ?path=", async () => {
@@ -244,33 +227,6 @@ describe("Audio page", () => {
     expect(top).toBe(0);
   });
 
-  it("a missing row is dimmed and not playable, and stays out of the queue", async () => {
-    const view: ObsFolderView = {
-      folder: {
-        relPath: "Audio/Mixed",
-        name: "Mixed",
-        alias: null,
-        cover: null,
-        coverPicked: false,
-        color: null,
-        counts: { video: 0, image: 0, audio: 2, folders: 0 },
-        inside: { video: 0, image: 0, audio: 2 },
-      },
-      breadcrumbs: [{ relPath: "", name: "Library" }],
-      subfolders: [],
-      entries: [clip("gone.mp3", { missing: true }), clip("here.mp3")],
-    };
-    vi.spyOn(observatoryApi, "folder").mockResolvedValue(view);
-    const engine = renderAt("/observatory/audio?path=Audio%2FMixed");
-    const gone = await screen.findByRole("button", { name: "Play gone.mp3" });
-    expect(gone.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(gone);
-    expect(engine.currentPath).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Play here.mp3" }));
-    expect(engine.currentPath).toBe("Audio/Mixed/here.mp3");
-    expect(engine.index).toBe(0);
-  });
-
   describe("finding a recording", () => {
     const sortBox = () => screen.getByRole("combobox", { name: "Sort" });
 
@@ -354,7 +310,7 @@ describe("Audio page", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Add filter" }));
       expect(screen.queryByText("Resolution")).toBeNull();
       expect(screen.getByText("Duration")).toBeTruthy();
-      fireEvent.click(await screen.findByText("Name"));
+      fireEvent.click(await screen.findByText("Filename"));
       fireEvent.change(await screen.findByPlaceholderText("Type to match…"), {
         target: { value: "forest" },
       });
@@ -366,7 +322,6 @@ describe("Audio page", () => {
     });
 
     it("offers every sort Parallax's file pages do, plus a direction toggle", async () => {
-      const folder = vi.spyOn(observatoryApi, "folder");
       renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
       await openViewOptions();
@@ -383,31 +338,26 @@ describe("Audio page", () => {
         "Sort: Date modified",
       ]);
       fireEvent.click(screen.getByRole("option", { name: "Sort: Duration" }));
-      await waitFor(() =>
-        expect(
-          folder.mock.calls.some((c) => c[1]?.sort === "duration" && c[1]?.dir === "desc"),
-        ).toBe(true),
-      );
-      const toggle = screen.getByRole("button", { name: "Descending: Z to A, largest first" });
+      const toggle = await screen.findByRole("button", {
+        name: "Descending: Z to A, largest first",
+      });
       fireEvent.click(toggle);
-      await waitFor(() =>
-        expect(
-          folder.mock.calls.some((c) => c[1]?.sort === "duration" && c[1]?.dir === "asc"),
-        ).toBe(true),
-      );
       expect(
-        screen.getByRole("button", { name: "Ascending: A to Z, smallest first" }),
+        await screen.findByRole("button", { name: "Ascending: A to Z, smallest first" }),
       ).toBeTruthy();
     });
 
-    it("sorts, and the choice reaches the folder request", async () => {
-      const folder = vi.spyOn(observatoryApi, "folder");
+    it("sorts, and the choice orders the list", async () => {
       renderAt(FIELD);
       await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+      const order = () =>
+        screen.getAllByRole("button", { name: /^Play / }).map((b) => b.getAttribute("aria-label"));
+      expect(order()[0]).toBe("Play Café ambience — Lisboa.mp3");
       await openViewOptions();
       fireEvent.keyDown(sortBox(), { key: "ArrowDown" });
       fireEvent.click(await screen.findByRole("option", { name: "Sort: Size" }));
-      await waitFor(() => expect(folder.mock.calls.some((c) => c[1]?.sort === "size")).toBe(true));
+      closeViewOptions();
+      await waitFor(() => expect(order()[0]).toBe("Play forest at dawn.wav"));
     });
 
     it("the quick name box is forgotten when another folder opens", async () => {
@@ -457,55 +407,39 @@ describe("Audio page", () => {
     expect(screen.getByRole("radio", { name: "Browse" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("explains an empty folder", async () => {
-    vi.spyOn(observatoryApi, "folder").mockResolvedValue({
-      folder: {
-        relPath: "Audio/Empty",
-        name: "Empty",
-        alias: null,
-        cover: null,
-        coverPicked: false,
-        color: null,
-        counts: { video: 0, image: 0, audio: 0, folders: 0 },
-        inside: { video: 0, image: 0, audio: 0 },
-      },
-      breadcrumbs: [{ relPath: "", name: "Library" }],
-      subfolders: [],
-      entries: [],
-    });
-    renderAt("/observatory/audio?path=Audio%2FEmpty");
+  it("explains a folder with no recordings", async () => {
+    renderAt("/observatory/audio?path=Travel%2FIceland");
     expect(await screen.findByText("No recordings here")).toBeTruthy();
   });
 
   it("shows an error with a retry when the folder fails", async () => {
-    vi.spyOn(observatoryApi, "folder").mockRejectedValue(new Error("boom"));
+    vi.spyOn(api, "getCatalogue").mockRejectedValue(new Error("boom"));
     renderAt(FIELD);
     expect(await screen.findByText("Couldn't open this folder")).toBeTruthy();
   });
 });
 
 describe("Audio page with a big folder", () => {
-  const big: ObsFolderView = {
-    folder: {
-      relPath: "Audio/Big",
-      name: "Big",
-      alias: null,
-      cover: null,
-      coverPicked: false,
-      color: null,
-      counts: { video: 0, image: 0, audio: 1100, folders: 0 },
-      inside: { video: 0, image: 0, audio: 1100 },
-    },
-    breadcrumbs: [{ relPath: "", name: "Library" }],
-    subfolders: [],
-    entries: Array.from({ length: 1100 }, (_, i) => ({
-      ...clip(`take ${String(i).padStart(4, "0")}.wav`),
-      relPath: `Audio/Big/take ${String(i).padStart(4, "0")}.wav`,
-    })),
-  };
+  const big = Array.from({ length: 1100 }, (_, i) => ({
+    id: i + 1,
+    kind: "audio" as const,
+    library_id: 13,
+    rel_path: `Audio/Big/take ${String(i).padStart(4, "0")}.wav`,
+    name: `take ${String(i).padStart(4, "0")}.wav`,
+    size: 1,
+    mtime: 1,
+    duration: 5,
+    has_thumbnail: false,
+    has: [],
+    missing: [],
+  }));
+  const bigRows = () =>
+    vi
+      .spyOn(api, "getCatalogue")
+      .mockImplementation(async (_id, kind) => (kind === "audio" ? big : []));
 
   it("mounts only a window of the 1,100 rows", async () => {
-    vi.spyOn(observatoryApi, "folder").mockResolvedValue(big);
+    bigRows();
     renderAt("/observatory/audio?path=Audio%2FBig");
     expect(await screen.findByRole("button", { name: "Play take 0000.wav" })).toBeTruthy();
     const rows = screen.getAllByRole("button", { name: /^Play take/ });
@@ -514,7 +448,7 @@ describe("Audio page with a big folder", () => {
   });
 
   it("the listing never asks for peaks, so a big folder loads at once", async () => {
-    vi.spyOn(observatoryApi, "folder").mockResolvedValue(big);
+    bigRows();
     const peaks = vi.spyOn(observatoryApi, "peaks").mockResolvedValue([]);
     renderAt("/observatory/audio?path=Audio%2FBig");
     fireEvent.click(await screen.findByRole("button", { name: "Play take 0000.wav" }));

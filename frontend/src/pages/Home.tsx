@@ -61,10 +61,10 @@ const QUICK_START: readonly QuickStartItem[] = [
     hint: "Match by size, length, visuals or audio.",
   },
   {
-    to: "/cleanup",
+    to: "/files",
     icon: Scissors,
     title: "Clean out a folder",
-    hint: "Delete files that match a filter you build.",
+    hint: "Filter your videos, then delete what matches.",
   },
   {
     to: "/toolbox",
@@ -85,10 +85,10 @@ const QUICK_START: readonly QuickStartItem[] = [
     hint: "Opus, AAC or MP3 at a target bitrate.",
   },
   {
-    to: "/content-review",
+    to: "/images",
     icon: ShieldAlert,
     title: "Review images",
-    hint: "Flag and quarantine by detected content.",
+    hint: "Filter by detected content, then delete.",
   },
   {
     to: "/subtitles",
