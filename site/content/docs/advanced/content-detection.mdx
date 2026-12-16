@@ -35,7 +35,7 @@ Each detection is one of the labels above, a confidence between 0 and 100 percen
 Two settings on **Settings → AI Models** control how a batch of pictures is processed:
 
 - **Scan batch size** (1 to 32, default 4) is how many pictures go into the model together. Bigger batches are faster and need more memory.
-- **Scan prefetch** (1 to 20, default 4) is how many batches are read from disk ahead of time, so the model is never waiting on the drive. Higher uses more memory.
+- **Scan prefetch** (1 to 20, default 4) is how many pictures are read ahead of time, so the model is not left waiting. It is also how many are decoded at once, never more than your CPU has cores. Higher uses more memory.
 
 Detection always runs on the processor. It does not use a graphics card, even if one is available.
 

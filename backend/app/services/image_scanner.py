@@ -1,7 +1,7 @@
 import contextlib
 import os
-import queue as _queue
-import threading
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 
 import imagehash
 import numpy as np
@@ -117,6 +117,18 @@ def generate_thumbnail(src_path: str, out_path: str) -> None:
         img.save(out_path, "JPEG", quality=85)
 
 
+def _load_ahead(pool: ThreadPoolExecutor, paths: list[str], window: int, load_size, decode):
+    """Yield `(path, loaded)` in order, with at most `window` files loading or waiting."""
+    pending: deque = deque()
+    for path in paths:
+        pending.append((path, pool.submit(_load_image_for_scan, path, load_size, decode=decode)))
+        if len(pending) > window:
+            first, future = pending.popleft()
+            yield first, future.result()
+    for path, future in pending:
+        yield path, future.result()
+
+
 def scan_image_library(
     library_id: int,
     job_id: int,
@@ -130,7 +142,7 @@ def scan_image_library(
 
     db = SessionLocal()
     job = None
-    stop = threading.Event()
+    decoders = None
     scan_guard = contextlib.ExitStack()
     try:
         library = db.get(ImageLibrary, library_id)
@@ -212,38 +224,9 @@ def scan_image_library(
         )
         arm_cancel(job_id)
 
-        # Queue holds (path, (meta, arr)) or (path, None) per image, then None sentinel.
-        work_q: _queue.Queue = _queue.Queue(maxsize=prefetch)
-
-        def _put(item) -> None:
-            # Bounded put that gives up once `stop` is set, so an early consumer
-            # exit (cancel / failure) can't leave this thread blocked forever.
-            while not stop.is_set():
-                try:
-                    work_q.put(item, timeout=0.5)
-                    return
-                except _queue.Full:
-                    continue
-
-        def producer() -> None:
-            try:
-                for path in new_paths:
-                    if stop.is_set() or should_cancel(job_id):
-                        break
-                    _put((path, _load_image_for_scan(path, load_size, decode=need_pixels)))
-            finally:
-                _put(None)  # sentinel, even if loading blew up
-
-        prod = threading.Thread(target=producer, daemon=True, name="image-scan-producer")
-        prod.start()
-
-        def _next_item():
-            while True:
-                try:
-                    return work_q.get(timeout=1.0)
-                except _queue.Empty:
-                    if not prod.is_alive():
-                        return None
+        workers = max(1, min(prefetch, os.cpu_count() or 1))
+        decoders = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="image-scan")
+        loaded = _load_ahead(decoders, new_paths, prefetch + 1, load_size, need_pixels)
 
         succeeded = 0
         failed = 0
@@ -260,7 +243,7 @@ def scan_image_library(
 
             batch: list[tuple[str, dict | None, np.ndarray | None]] = []
             while len(batch) < batch_size:
-                item = _next_item()
+                item = next(loaded, None)
                 if item is None:
                     done = True
                     break
@@ -377,7 +360,6 @@ def scan_image_library(
             job.processed_files = processed
             db.commit()
 
-        prod.join(timeout=30)
         library.last_scanned_at = now()
         db.commit()
 
@@ -392,7 +374,8 @@ def scan_image_library(
     except Exception as e:
         fail_job(db, job, e)
     finally:
-        stop.set()
+        if decoders:
+            decoders.shutdown(cancel_futures=True)
         scan_guard.close()
         from app.services.image_analyzer import release_sessions
 

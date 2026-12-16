@@ -119,9 +119,8 @@ export function ModelsTab() {
           <div>
             <p className="text-sm font-medium">Scan prefetch</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Image batches to pre-load into memory while the AI models process the current one.
-              Overlaps disk reads with GPU inference. Higher values use more RAM but keep the GPU
-              continuously fed.
+              Images to read ahead while the current batch is checked, and how many are decoded at
+              once (never more than your CPU cores). Higher values can scan faster but use more RAM.
             </p>
           </div>
           {isLoading ? (

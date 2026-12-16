@@ -1,5 +1,6 @@
 import os
 import shutil
+import threading
 
 import pytest
 from PIL import Image
@@ -213,3 +214,31 @@ def test_a_full_audio_rescan_probes_every_file_again(
     audio_scanner.scan_audio_library(lib_id, _job(fs_db, JobType.AUDIO_SCAN, lib_id), full=True)
 
     assert sorted(probed) == sorted(str(p) for p in tracks)
+
+
+def test_an_image_scan_decodes_several_files_at_once(
+    fs_db, no_followup, no_nudenet, monkeypatch, tmp_path
+):
+    root = tmp_path / "photos"
+    for i in range(6):
+        _png(root / f"{i}.png")
+    (library_id,) = _add(fs_db, ImageLibrary(name="p", path=str(root)))
+    # Each load waits for a second one to be running: a one-at-a-time scan breaks the barrier.
+    together = threading.Barrier(2, timeout=5)
+    real_load = image_scanner._load_image_for_scan
+
+    def load(*args, **kwargs):
+        together.wait()
+        return real_load(*args, **kwargs)
+
+    monkeypatch.setattr(image_scanner, "_load_image_for_scan", load)
+    job_id = _job(fs_db, JobType.SCAN, library_id)
+
+    image_scanner.scan_image_library(library_id, job_id)
+
+    assert _job_state(fs_db, job_id) == (JobStatus.COMPLETED, None)
+    s = fs_db()
+    try:
+        assert [r.status for r in s.query(ImageFile)] == ["scanned"] * 6
+    finally:
+        s.close()
