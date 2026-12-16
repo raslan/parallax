@@ -155,7 +155,7 @@ def test_one_bad_file_does_not_stop_the_rest_and_some_failing_completes(env):
     res = _results(job)
     assert res[0]["skipped"] == "could not read image" and res[0]["error"] is None
     assert res[1]["output"] == str(gp)
-    assert "not compressed" in (job.error or "")
+    assert job.error is None
     _no_temp(env.dir)
     assert (env.dir / "bad.jpg").read_bytes() == b"not an image"
 
@@ -171,6 +171,7 @@ def test_all_failing_is_failed_but_skips_alone_are_not(env, monkeypatch):
     job = env.run([a, b])
     assert job.status == JobStatus.FAILED
     assert all(r["error"] for r in _results(job))
+    assert "2 file(s) failed: a.jpg: " in job.error and "disk exploded" in job.error
     _no_temp(env.dir)
 
     gone, gp = env.add("gone.jpg")
@@ -210,7 +211,7 @@ def test_a_missing_row_between_good_files_keeps_progress_consistent(env):
     assert [r["id"] for r in res] == [a, 9999, b]
     assert res[0]["output"] and res[1]["skipped"] and res[2]["output"]
     assert job.total_files == 3 and job.processed_files == 3
-    assert "1 file(s) not compressed" in (job.error or "")
+    assert job.error is None
 
 
 def test_keep_clip_leaves_the_clip_in_place(env):

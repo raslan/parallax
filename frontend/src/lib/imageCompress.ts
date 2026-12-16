@@ -134,3 +134,19 @@ export function aggregateEstimate(
     library: totalsFor(files, estimate),
   };
 }
+
+/** The banner for a finished job, naming deliberate skips from the `results` the runner stores. */
+export function imageCompressDoneLabel(settings: string | null | undefined): string {
+  let results: { output?: string | null; skipped?: string | null }[] = [];
+  try {
+    const parsed = (JSON.parse(settings ?? "{}") as { results?: typeof results }).results;
+    if (Array.isArray(parsed)) results = parsed;
+  } catch {
+    // unreadable settings: the plain label
+  }
+  const skipped = results.filter((r) => !r.output && r.skipped);
+  if (skipped.length === 0) return "Compression complete";
+  const reasons = [...new Set(skipped.map((r) => r.skipped))].slice(0, 2).join("; ");
+  const files = `${skipped.length} ${skipped.length === 1 ? "image was" : "images were"} skipped`;
+  return `Compression complete: ${files} (${reasons})`;
+}

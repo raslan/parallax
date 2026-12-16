@@ -46,6 +46,7 @@ import {
   countConverted,
   FORMAT_LABEL,
   formatGroup,
+  imageCompressDoneLabel,
   liveKeepClipAllowed,
 } from "@/lib/imageCompress";
 
@@ -476,7 +477,7 @@ export function ImageCompress() {
       <BulkJobProgress
         job={bulk}
         startError={start.error ? getErrorMessage(start.error) : null}
-        labels={COMPRESS_LABELS}
+        labels={{ ...COMPRESS_LABELS, done: imageCompressDoneLabel(bulk.job?.settings) }}
       />
 
       {skipped.library === libraryId && skipped.list.length > 0 && (

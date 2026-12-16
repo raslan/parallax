@@ -33,6 +33,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    failure_message,
     log,
     now,
     should_cancel,
@@ -93,7 +94,14 @@ def _compress_one(
     keep_original: bool,
     live_photos: str,
 ) -> dict:
-    result = {"id": src.id, "output": None, "skipped": None, "error": None, "clip": None}
+    result = {
+        "id": src.id,
+        "name": os.path.basename(src.path),
+        "output": None,
+        "skipped": None,
+        "error": None,
+        "clip": None,
+    }
     if not os.path.isfile(src.path):
         result["skipped"] = "source file no longer exists"
         return result
@@ -318,9 +326,10 @@ def run_image_compress_job(
         if status != JobStatus.CANCELLED:
             fields["progress"] = 100.0
         bad = [r for r in results if not r["output"]]
-        if bad and not cancelled:
-            reasons = "; ".join((r["error"] or r["skipped"] or "failed") for r in bad[:3])
-            fields["error"] = f"{len(bad)} file(s) not compressed: {reasons}"[:512]
+        # A skip is a deliberate outcome, kept in `results` for the page to word; only a file that
+        # went wrong makes the job's `error`.
+        if failed and not cancelled:
+            fields["error"] = failure_message([(r["name"], r["error"]) for r in failed])[:512]
         _set_job(job_id, **fields)
         verdict = "cancelled" if cancelled else "complete"
         _log(job_id, f"Compress {verdict} — {len(ok)} succeeded, {len(bad)} not compressed")
