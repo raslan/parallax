@@ -34,14 +34,11 @@ jobs:
         run: npm ci
 
       # The same gates as the commit hook, so a commit that skipped it is still caught.
-      - name: Lint
+      - name: Lint and types
         run: npm run lint
 
       - name: Format
         run: npm run format:check
-
-      - name: Types
-        run: npx tsc -b
 
       - name: Dead code
         run: npm run knip

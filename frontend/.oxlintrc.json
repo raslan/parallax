@@ -6,7 +6,7 @@
     "./scripts/oxlint-plugin-parallax.mjs"
   ],
   "categories": { "correctness": "off" },
-  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "options": { "typeAware": true, "typeCheck": true, "reportUnusedDisableDirectives": "error" },
   "env": { "builtin": true, "es2020": true, "browser": true },
   "ignorePatterns": ["dist"],
   "rules": {
