@@ -3,13 +3,7 @@ import type { AudioTrack } from "@/types/file";
 export type CatalogueKind = "video" | "image" | "audio";
 
 export type Measurement =
-  | "byte_hash"
-  | "phash"
-  | "phash_frames"
-  | "detections"
-  | "fingerprint"
-  | "estimators"
-  | "thumbnails";
+  "byte_hash" | "phash" | "phash_frames" | "detections" | "fingerprint" | "thumbnails";
 
 /** One slim row per file. The server omits null fields, so every optional field may be absent. */
 export interface CatalogueRow {
@@ -56,9 +50,6 @@ export interface CatalogueHeavy {
   phash?: string;
   phash_frames?: string;
   byte_hash?: string;
-  /** Compression Estimators: the source's mean quantizer and share of large video packets. */
-  qp_mean?: number;
-  packet_share?: number;
   shared_audio?: string;
   sample_rate?: number;
   channels?: number;

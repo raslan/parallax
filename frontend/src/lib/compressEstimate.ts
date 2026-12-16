@@ -1,14 +1,11 @@
 import type { EncoderFamilies } from "@/types/compress";
-import { ESTIMATOR_FIT, type EstimatorFit } from "./estimatorFit";
 
 // The size estimate for video Compress, worked out in the page from the file's own numbers.
 //
 // A HEVC target from a modelled source codec on a profiled encoder uses the density model: the
 // source's bitrate per pixel per frame tells how much a re-encode can save, and the encoder's own
-// curve tells how the quality setting moves it. When the file has Compression Estimators (its
-// mean quantizer and packet share, measured from its stream) and its codec has a fit, the first
-// factor also takes those, which is closer on short clips. Anything else uses the flat per-codec
-// table and is reported as rough.
+// curve tells how the quality setting moves it. Anything else uses the flat per-codec table and is
+// reported as rough.
 
 /** Fitted on a set of re-encodes: size ratio at the anchor setting = exp(a + b·ln(density)). */
 const SOURCE_FIT: Record<string, { a: number; b: number }> = {
@@ -95,9 +92,6 @@ export type EstimateInput = {
   height: number | null;
   fps: number | null;
   duration: number | null;
-  /** Compression Estimators, null until measured. */
-  qpMean?: number | null;
-  packetShare?: number | null;
   targetCodec: string;
   crf: number;
   speed: string;
@@ -130,29 +124,6 @@ function sourceDensity(
   return bitrate / (width * height * fps);
 }
 
-type Measured = { qp: number; packetShare: number; duration: number };
-
-/** The estimators tier's ratio, or "outside" when the file lies beyond what the fit saw, or null
- * when there is no fit or no measurement to use. */
-function estimatorRatio(
-  fit: EstimatorFit | undefined,
-  density: number | null,
-  m: Measured | null,
-): number | "outside" | null {
-  if (!fit || density === null || !m || m.duration <= 0 || m.packetShare <= 0) return null;
-  const [dMin, dMax] = fit.range.density;
-  const [qMin, qMax] = fit.range.qp;
-  if (density < dMin || density > dMax || m.qp < qMin || m.qp > qMax) return "outside";
-  const [b0, b1, b2, b3, b4] = fit.b;
-  const ln =
-    b0 +
-    b1 * Math.log(density) +
-    b2 * m.qp +
-    b3 * Math.log(m.duration) +
-    b4 * Math.log(m.packetShare);
-  return Math.min(Math.max(Math.exp(ln), RATIO_MIN), RATIO_MAX);
-}
-
 function baseRatio(codec: string | null, density: number | null): number | null {
   if (!codec || density === null) return null;
   const fit = SOURCE_FIT[codec.toLowerCase()];
@@ -178,31 +149,20 @@ function videoRatio(
   family: string | undefined,
   setting: number,
   speed: string,
-  measured: Measured | null,
-): { ratio: number; tier: "estimators" | "density"; lowConfidence: boolean } | null {
+): number | null {
+  const base = baseRatio(codec, density);
   const profile = family ? PROFILES[family] : undefined;
-  if (density === null || !profile) return null;
-  const fromFit = codec
-    ? estimatorRatio(ESTIMATOR_FIT[codec.toLowerCase()], density, measured)
-    : null;
-  const base = typeof fromFit === "number" ? fromFit : baseRatio(codec, density);
-  if (base === null) return null;
+  if (base === null || !profile) return null;
   const rel = curveAt(profile.curve, setting) / curveAt(profile.curve, ANCHOR);
-  return {
-    ratio: base * profile.multiplier * rel * (profile.speed[speed] ?? 1),
-    tier: typeof fromFit === "number" ? "estimators" : "density",
-    lowConfidence: fromFit === "outside",
-  };
+  return base * profile.multiplier * rel * (profile.speed[speed] ?? 1);
 }
 
 /** Estimated size in bytes, and whether it is rough (the flat table, not the density model).
- * `tier` says which model made it, and `lowConfidence` that the file's measurements lie outside
- * what the estimators fit saw (so the density model answered). `families` is the encoder family per
- * output codec; until it has loaded the estimate is rough. */
+ * `families` is the encoder family per output codec; until it has loaded the estimate is rough. */
 export function estimateVideoSize(
   i: EstimateInput,
   families: EncoderFamilies | undefined,
-): { bytes: number; rough: boolean; tier?: "estimators" | "density"; lowConfidence?: boolean } {
+): { bytes: number; rough: boolean } {
   if (!i.size) return { bytes: 0, rough: false };
   const audioBefore = Math.min(i.audioBefore, i.size);
   const videoBytes = i.size - audioBefore;
@@ -213,25 +173,9 @@ export function estimateVideoSize(
     // Only the container's total is known: the video is what is left after the audio.
     if (!bitrate && i.duration && i.duration > 0) bitrate = (videoBytes * 8) / i.duration;
     const density = sourceDensity(bitrate, i.width, i.height, i.fps);
-    const measured =
-      i.qpMean != null && i.packetShare != null && i.duration != null
-        ? { qp: i.qpMean, packetShare: i.packetShare, duration: i.duration }
-        : null;
-    const made = videoRatio(
-      i.codecName,
-      density,
-      families[i.targetCodec],
-      i.crf,
-      i.speed,
-      measured,
-    );
-    if (made !== null) {
-      return {
-        bytes: Math.round(videoBytes * made.ratio * resF + i.audioAfter),
-        rough: false,
-        tier: made.tier,
-        lowConfidence: made.lowConfidence,
-      };
+    const ratio = videoRatio(i.codecName, density, families[i.targetCodec], i.crf, i.speed);
+    if (ratio !== null) {
+      return { bytes: Math.round(videoBytes * ratio * resF + i.audioAfter), rough: false };
     }
   }
 

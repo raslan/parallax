@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { ESTIMATOR_FIT } from "./estimatorFit";
+import { describe, expect, it } from "vitest";
 import { estimateLabel, estimateVideoSize, type EstimateInput } from "./compressEstimate";
 
 const NVENC_AT_ANCHOR = 34_501_686;
@@ -140,57 +139,5 @@ describe("estimateLabel", () => {
 
   it("shows a dash for an empty file", () => {
     expect(estimateLabel(0, 0)).toEqual({ text: "—", tone: "none" });
-  });
-});
-
-describe("estimateVideoSize, estimators tier", () => {
-  // A made-up fit for the mechanics: ratio = exp(-1 + 0.5·ln(density) + 0.01·QP + 0.1·ln(duration)
-  // + 0.2·ln(packet share)), valid for densities 0.01 to 0.2 and QP 20 to 50.
-  const FIT = {
-    b: [-1, 0.5, 0.01, 0.1, 0.2] as [number, number, number, number, number],
-    range: { density: [0.01, 0.2] as [number, number], qp: [20, 50] as [number, number] },
-  };
-  const DENSITY = 2_500_000 / (1920 * 1080 * 25);
-  const MEASURED = { duration: 60, qpMean: 30, packetShare: 0.5 };
-  const hand = Math.exp(
-    -1 + 0.5 * Math.log(DENSITY) + 0.01 * 30 + 0.1 * Math.log(60) + 0.2 * Math.log(0.5),
-  );
-
-  afterEach(() => {
-    delete ESTIMATOR_FIT.hevc;
-  });
-
-  it("uses the fit's ratio, with the same encoder curve, when the file is measured", () => {
-    ESTIMATOR_FIT.hevc = FIT;
-    const got = estimateVideoSize({ ...FILE, ...MEASURED }, NVENC);
-    expect(got).toMatchObject({ rough: false, tier: "estimators", lowConfidence: false });
-    expect(got.bytes).toBeCloseTo(FILE.size * hand, -2);
-    const fast = estimateVideoSize({ ...FILE, ...MEASURED, speed: "fast" }, NVENC).bytes;
-    expect(fast / got.bytes).toBeCloseTo(1.14, 2);
-  });
-
-  it("stays on the density model without a fit for the codec or without measurements", () => {
-    const density = estimateVideoSize(FILE, NVENC);
-    expect(estimateVideoSize({ ...FILE, ...MEASURED }, NVENC)).toMatchObject({
-      bytes: density.bytes,
-      tier: "density",
-      lowConfidence: false,
-    });
-    ESTIMATOR_FIT.hevc = FIT;
-    expect(
-      estimateVideoSize({ ...FILE, duration: 60, qpMean: null, packetShare: null }, NVENC),
-    ).toMatchObject({ tier: "density", lowConfidence: false });
-  });
-
-  it("does not extrapolate: outside what the fit saw it answers with the density model", () => {
-    ESTIMATOR_FIT.hevc = FIT;
-    const density = estimateVideoSize(FILE, NVENC).bytes;
-    for (const patch of [{ qpMean: 55 }, { videoBitrate: 100_000_000 }]) {
-      expect(estimateVideoSize({ ...FILE, ...MEASURED, ...patch }, NVENC)).toMatchObject({
-        tier: "density",
-        lowConfidence: true,
-      });
-    }
-    expect(estimateVideoSize({ ...FILE, ...MEASURED, qpMean: 55 }, NVENC).bytes).toBe(density);
   });
 });

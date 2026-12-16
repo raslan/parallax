@@ -52,12 +52,6 @@ class File(Base):
     # JSON [[other_file_id, share_of_shorter_found_in_the_other], ...] — a relation to other
     # files in the library, so (unlike the columns above) it is rewritten by every Extract.
     shared_audio: Mapped[str] = mapped_column(Text, nullable=True)
-    # The Compression Estimators measurement (`services/estimators.py`): the source's mean quantizer
-    # and share of large video packets, null when unreadable. `estimator_version` says which
-    # formula the pair was measured for, and is null until the file is measured.
-    qp_mean: Mapped[float | None] = mapped_column(Float, nullable=True)
-    packet_share: Mapped[float | None] = mapped_column(Float, nullable=True)
-    estimator_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now()
     )

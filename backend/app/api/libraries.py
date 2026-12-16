@@ -178,33 +178,6 @@ async def find_duplicates_endpoint(
     return {"job_id": job.id, "message": "Duplicate extraction queued"}
 
 
-@router.post("/{library_id}/measure-estimators", status_code=202)
-async def measure_estimators_endpoint(
-    library_id: int,
-    folder: str | None = None,
-    recurse: bool | None = None,
-    db: Session = Depends(get_db),
-):
-    """Measure the Compression Estimators of the files in scope that have none: two numbers read
-    from each video's own stream that sharpen the Compress size estimate."""
-    lib = db.get(Library, library_id)
-    if not lib:
-        raise HTTPException(404, "Library not found")
-    scope = _scope_or_400(lib, folder, recurse)
-    if db.query(func.count(File.id)).filter(File.library_id == library_id).scalar() == 0:
-        raise HTTPException(422, "Scan the library first to index files")
-    if active_job_exists(db, library_id, JobType.COMPRESS_ESTIMATORS):
-        raise HTTPException(409, "Compression Estimators are already being measured")
-    from app.services.estimators import run_estimators_job
-
-    job = Job(type=JobType.COMPRESS_ESTIMATORS, status=JobStatus.PENDING, library_id=library_id)
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    await enqueue(job.id, run_estimators_job, job.id, library_id, scope)
-    return {"job_id": job.id, "message": "Measuring queued"}
-
-
 @router.post("/{library_id}/warm-thumbnails", status_code=202)
 async def warm_thumbnails_endpoint(
     library_id: int,

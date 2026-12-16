@@ -105,11 +105,7 @@ describe("Compress on the browse shell", () => {
   it("asks for each file's audio tracks, for the whole library", async () => {
     renderPage("/compress");
     await screen.findByText("top.mp4");
-    expect(calls.heavy).toHaveBeenCalledWith(1, "video", [
-      "audio_tracks",
-      "qp_mean",
-      "packet_share",
-    ]);
+    expect(calls.heavy).toHaveBeenCalledWith(1, "video", ["audio_tracks"]);
   });
 
   it("selects only what is in view", async () => {

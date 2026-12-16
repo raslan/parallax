@@ -23,7 +23,6 @@ vi.mock("@/lib/api", async (importActual) => {
       scanLibrary: vi.fn(),
       getCatalogue: vi.fn(),
       findDuplicates: vi.fn(),
-      measureEstimators: vi.fn(),
       warmThumbnails: vi.fn(),
       getJob: vi.fn(),
       deleteFolderMeasurement: vi.fn(),
@@ -196,22 +195,6 @@ describe("LibrariesTab", () => {
         {},
       ),
     );
-  });
-
-  it("Compression estimators are computed by their own job", async () => {
-    a.getCatalogue.mockResolvedValue([
-      { ...row("1.mp4", true), has: [], missing: ["estimators"] },
-    ] as never);
-    a.measureEstimators.mockResolvedValue({ job_id: 5, message: "" });
-    a.getJob.mockResolvedValue({ id: 5, status: "completed" } as never);
-    open();
-    fireEvent.click(await screen.findByRole("button", { name: "What is computed in Holidays" }));
-    expect(await screen.findByText("Compression estimators")).toBeTruthy();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Compute 1 missing" }));
-
-    await waitFor(() => expect(a.measureEstimators).toHaveBeenCalledWith(4, {}));
-    expect(a.findDuplicates).not.toHaveBeenCalled();
   });
 
   it("missing thumbnails are made by their own job", async () => {

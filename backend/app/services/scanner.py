@@ -125,14 +125,6 @@ def grab_frame(
         return False
 
 
-def forget_estimators_if_changed(file_obj: File, meta: dict) -> None:
-    """A file whose bytes changed (another size or date than its row records) is measured again by
-    Compression Estimators, so its stored measurement goes. Call before the row takes `meta`."""
-    changed = meta["size"] != file_obj.size or meta["file_mtime"] != file_obj.file_mtime
-    if file_obj.estimator_version is not None and changed:
-        file_obj.qp_mean = file_obj.packet_share = file_obj.estimator_version = None
-
-
 # The File columns a probe fills in. One list for the scan, `rescan_file` and the watcher, so a new
 # probed column cannot be added to one and forgotten in another.
 PROBED_COLUMNS = (
@@ -291,7 +283,6 @@ def rescan_file(db, file_obj: File) -> None:
     """
     path = file_obj.path
     meta = probe_metadata(path)
-    forget_estimators_if_changed(file_obj, meta)
     if meta["size"] is not None:
         file_obj.size = meta["size"]
     if meta["probe_ok"]:
@@ -480,7 +471,6 @@ def scan_library(library_id: int, full: bool = False):
                         _log(db, job.id, f"Failed to scan {by_id[fid].filename}: {err}", "warning")
                     else:
                         file_obj = by_id[fid]
-                        forget_estimators_if_changed(file_obj, meta)
                         if meta["size"] is not None:
                             file_obj.size = meta["size"]
                         if meta["probe_ok"]:

@@ -16,7 +16,6 @@ COLUMNS: dict[str, dict[str, dict[str, Any]]] = {
         "phash": {"phash": None, "phash_frames": None, "phash_scanned_at": None},
         "phash_frames": {"phash_frames": None},
         "fingerprint": {"shared_audio": None},
-        "estimators": {"qp_mean": None, "packet_share": None, "estimator_version": None},
         "thumbnails": {},  # files on disk, not columns: see `clear_measurement`
     },
     "image": {

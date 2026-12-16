@@ -19,9 +19,6 @@ function start(
       ? api.warmThumbnails(libraryId, scope)
       : imageApi.warmThumbnails(libraryId, scope);
   }
-  if (kind === "video" && measurement === "estimators") {
-    return api.measureEstimators(libraryId, scope);
-  }
   if (kind === "video") {
     return api.findDuplicates(
       libraryId,
