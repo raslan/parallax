@@ -10,7 +10,15 @@ import {
 } from "./prefs";
 
 export type EngineEvent =
-  "play" | "pause" | "ended" | "error" | "duration" | "seeked" | "track" | "rate" | "clear";
+  | "play"
+  | "pause"
+  | "ended"
+  | "error"
+  | "duration"
+  | "seeked"
+  | "track"
+  | "rate"
+  | "clear";
 export type Sink = (position: number, duration: number) => void;
 
 /** Seconds kept before the end when seeking, so a seek can never itself end (and advance) the track. */

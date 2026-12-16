@@ -161,8 +161,7 @@ function tokenize(text: string): Atom[] {
     let split = cur === null || cur.kind !== kind;
     if (!split && kind === KIND_LETTER && prev) {
       const next = chars[i + 1];
-      if (isLower(prev) && isUpper(ch))
-        split = true; // camelCase
+      if (isLower(prev) && isUpper(ch)) split = true; // camelCase
       else if (isUpper(prev) && isUpper(ch) && next !== undefined && isLower(next)) split = true; // HTMLParser
     }
     if (split) {

@@ -3,7 +3,12 @@ import { sortByValue } from "@/lib/fileRows";
 import type { ImageFile } from "@/types/image";
 
 export type ImageSortKey =
-  "filename" | "size" | "exif_date" | "created_at" | "file_mtime" | "width";
+  | "filename"
+  | "size"
+  | "exif_date"
+  | "created_at"
+  | "file_mtime"
+  | "width";
 
 export const IMAGE_SORT_OPTIONS: { value: ImageSortKey; label: string }[] = [
   { value: "filename", label: "Name" },

@@ -3,7 +3,12 @@ import type { AudioTrack } from "@/types/file";
 export type CatalogueKind = "video" | "image" | "audio";
 
 export type Measurement =
-  "byte_hash" | "phash" | "phash_frames" | "detections" | "fingerprint" | "thumbnails";
+  | "byte_hash"
+  | "phash"
+  | "phash_frames"
+  | "detections"
+  | "fingerprint"
+  | "thumbnails";
 
 /** One slim row per file. The server omits null fields, so every optional field may be absent. */
 export interface CatalogueRow {

@@ -5,10 +5,23 @@ import type { FileDetails, FolderNodeInfo, OrganizeFile, OrganizeTagInfo } from 
 export type FolderSortKey = "files" | "size" | "name";
 
 type TagSortKey =
-  "tag_title" | "tag_description" | "tag_artist" | "tag_album" | "tag_genre" | "tag_date";
+  | "tag_title"
+  | "tag_description"
+  | "tag_artist"
+  | "tag_album"
+  | "tag_genre"
+  | "tag_date";
 
 export type FileSortKey =
-  "name" | "size" | "added" | "kind" | "duration" | "resolution" | "codec" | "bitrate" | TagSortKey;
+  | "name"
+  | "size"
+  | "added"
+  | "kind"
+  | "duration"
+  | "resolution"
+  | "codec"
+  | "bitrate"
+  | TagSortKey;
 
 export const FOLDER_SORT_OPTIONS: { value: FolderSortKey; label: string }[] = [
   { value: "files", label: "Files" },

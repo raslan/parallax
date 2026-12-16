@@ -127,7 +127,13 @@ export interface TitleChoice {
 export type MatchScope = "missing" | "all";
 
 export type MatchStatus =
-  "ready" | "has_real" | "replaces_machine" | "none" | "checking" | "flagged" | "failed";
+  | "ready"
+  | "has_real"
+  | "replaces_machine"
+  | "none"
+  | "checking"
+  | "flagged"
+  | "failed";
 
 /** Why automatic save left a row for the user. */
 export type LeftReason =
@@ -148,7 +154,8 @@ export type MatchVerdict = "use" | "use_and_sync" | "skip";
 
 /** The length check of a row's top candidate, or why it could not be read. */
 export type LengthResult =
-  { length: LengthVerdict; last: number; videoDuration: number | null } | { error: string };
+  | { length: LengthVerdict; last: number; videoDuration: number | null }
+  | { error: string };
 
 export interface MatchRowState {
   key: string;

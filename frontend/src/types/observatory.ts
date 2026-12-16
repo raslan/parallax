@@ -5,7 +5,14 @@ import type { CatalogueRow } from "@/types/catalogue";
 export type ObsKind = "video" | "image" | "audio";
 
 export type ObsSort =
-  "name" | "extension" | "size" | "duration" | "bitrate" | "date" | "added" | "modified";
+  | "name"
+  | "extension"
+  | "size"
+  | "duration"
+  | "bitrate"
+  | "date"
+  | "added"
+  | "modified";
 export type ObsSortDir = "asc" | "desc";
 
 export type LibraryKind = "all" | "image" | "video";

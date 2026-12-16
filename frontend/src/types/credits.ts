@@ -1,5 +1,12 @@
 export type CreditHow =
-  "shipped" | "installed" | "downloaded" | "adapted" | "service" | "media" | "site" | "inspiration";
+  | "shipped"
+  | "installed"
+  | "downloaded"
+  | "adapted"
+  | "service"
+  | "media"
+  | "site"
+  | "inspiration";
 
 interface CreditGroup {
   id: string;

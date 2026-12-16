@@ -25,7 +25,13 @@ import { currentLineIndex } from "@/lib/subtitleLines";
 import { LineList } from "./LineList";
 
 export type CompareVerdict =
-  "use" | "use_and_sync" | "skip" | "keep" | "sync" | "find_another" | "delete";
+  | "use"
+  | "use_and_sync"
+  | "skip"
+  | "keep"
+  | "sync"
+  | "find_another"
+  | "delete";
 
 const NO_OWNER = "No video owns this file. Rename it so it is named for the video first.";
 
