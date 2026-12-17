@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 Commits follow the [Conventional Commits](https://www.conventionalcommits.org/) spec.
 
+## [4.4.1](https://github.com/raslan/parallax/compare/v4.4.0...v4.4.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **site:** drop an eslint-disable the site never lints ([3f7d823](https://github.com/raslan/parallax/commit/3f7d823489d0581c952a632625600000155dfd25))
+
 ## [4.4.0](https://github.com/raslan/parallax/compare/v4.3.1...v4.4.0) (2026-12-10)
 
 
