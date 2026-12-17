@@ -155,6 +155,11 @@ class ShowBulkBody(BaseModel):
     video_ids: list[int] = Field(max_length=5000, description="The videos to act on.")
 
 
+class ShowSourceRemovalPreview(BaseModel):
+    videos: int = Field(description="Videos that would be deleted with the source.")
+    files: int = Field(description="Of those, the ones whose file is on disk.")
+
+
 class ShowBulkOut(BaseModel):
     done: list[int] = Field(description="Videos the action was applied to.")
     skipped: list[int] = Field(

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.show import Show, ShowSeason, ShowVideo, ShowVideoState
+from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
 from app.services import show_files, show_health, show_seasons
 
 _CARRY = (
@@ -190,6 +190,39 @@ def exclusive(show_id: int) -> Iterator[None]:
     finally:
         with _gate:
             _running.discard(show_id)
+
+
+def delete_source_videos(db: Session, show: Show, source: ShowSource) -> int:
+    """Deletes the source's videos with their files and sidecars (held ones too) and their
+    records, then the season folders and registry rows left empty. Returns how many went.
+    If a file cannot be removed, the ones already gone lose their records and the rest stay."""
+    with exclusive(show.id):
+        videos = show_health.source_videos(db, source)
+        for v in videos:
+            if v.path and not show_health.inside(show, v.path):
+                raise MoveError("A file is outside the show folder, so nothing was deleted.")
+        seasons = {v.season for v in videos if v.season is not None}
+        try:
+            for v in videos:
+                if v.path:
+                    show_health.remove_files(v.path)
+                db.delete(v)
+            db.flush()
+        except OSError:
+            db.commit()
+            raise
+        emptied = [
+            s
+            for s in seasons
+            if db.query(ShowVideo.id).filter_by(show_id=show.id, season=s).first() is None
+        ]
+        if emptied:
+            db.query(ShowSeason).filter(
+                ShowSeason.show_id == show.id, ShowSeason.season.in_(emptied)
+            ).delete(synchronize_session=False)
+        db.commit()
+        tidy(show, emptied)
+        return len(videos)
 
 
 def move_videos(db: Session, show: Show, video_ids: list[int], target: int | None) -> Moved:

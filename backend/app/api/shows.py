@@ -41,6 +41,7 @@ from app.show_schemas import (
     ShowReorderOut,
     ShowSourceCreate,
     ShowSourceOut,
+    ShowSourceRemovalPreview,
     ShowSourceUpdate,
     ShowsSettings,
     ShowSyncAllOut,
@@ -323,11 +324,40 @@ def update_source(
     return ShowSourceOut.model_validate(source)
 
 
-@router.delete("/{show_id}/sources/{source_id}", summary="Remove a source", status_code=204)
-def delete_source(show_id: int, source_id: int, db: Session = Depends(get_db)) -> None:
+@router.get(
+    "/{show_id}/sources/{source_id}/removal-preview",
+    summary="Count what removing a source with its videos would delete",
+)
+def source_removal_preview(
+    show_id: int, source_id: int, db: Session = Depends(get_db)
+) -> ShowSourceRemovalPreview:
+    show = _get(db, show_id)
+    videos = show_health.source_videos(db, _get_source(show, source_id))
+    files = sum(1 for v in videos if v.path and os.path.isfile(v.path))
+    return ShowSourceRemovalPreview(videos=len(videos), files=files)
+
+
+@router.delete(
+    "/{show_id}/sources/{source_id}",
+    summary="Remove a source, and its videos when asked",
+    status_code=204,
+)
+def delete_source(
+    show_id: int, source_id: int, delete_videos: bool = False, db: Session = Depends(get_db)
+) -> None:
     show = _get(db, show_id)
     _refuse_while_syncing(show_id)
-    show.sources.remove(_get_source(show, source_id))
+    source = _get_source(show, source_id)
+    if delete_videos:
+        try:
+            show_move.delete_source_videos(db, show, source)
+        except show_health.HealthError as e:
+            raise HTTPException(e.status, str(e)) from None
+        except OSError:
+            raise HTTPException(
+                500, "A file could not be removed. Check the show's folder."
+            ) from None
+    show.sources.remove(source)
     for i, s in enumerate(show.sources):
         s.position = i
     db.commit()

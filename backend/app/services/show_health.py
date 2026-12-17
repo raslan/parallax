@@ -5,7 +5,7 @@ import time
 
 from sqlalchemy.orm import Session
 
-from app.models.show import Show, ShowVideo, ShowVideoState
+from app.models.show import Show, ShowSource, ShowVideo, ShowVideoState
 from app.services import show_files
 
 _LIVE = (
@@ -79,15 +79,38 @@ def delete_video(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
         raise HealthError("Only a video in the show can be deleted.")
     if not inside(show, video.path):
         raise HealthError("This file is outside the show folder, so it was left alone.")
-    folder, name = os.path.split(video.path)
+    remove_files(video.path)
+    video.state, video.path = ShowVideoState.DELETED, None
+    db.commit()
+    return video
+
+
+def remove_files(path: str) -> None:
+    folder, name = os.path.split(path)
     if os.path.isdir(folder):
         own = show_files.sidecars(folder, name, (".nfo", *show_files.SUBTITLE_EXTENSIONS))
         for other in [name, *own]:
             if os.path.exists(os.path.join(folder, other)):
                 os.remove(os.path.join(folder, other))
-    video.state, video.path = ShowVideoState.DELETED, None
-    db.commit()
-    return video
+
+
+_REMOVABLE = (
+    ShowVideoState.FILED,
+    ShowVideoState.MISSING,
+    ShowVideoState.HELD,
+    ShowVideoState.REJECTED,
+    ShowVideoState.SKIPPED,
+    ShowVideoState.FAILED,
+)
+
+
+def source_videos(db: Session, source: ShowSource) -> list[ShowVideo]:
+    """The source's records a removal can delete: everything but the ones already deleted."""
+    return (
+        db.query(ShowVideo)
+        .filter(ShowVideo.source_id == source.id, ShowVideo.state.in_(_REMOVABLE))
+        .all()
+    )
 
 
 def redownload(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
