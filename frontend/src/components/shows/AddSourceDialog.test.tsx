@@ -262,3 +262,78 @@ describe("AddSourceDialog", () => {
     ).toBe(true);
   });
 });
+
+describe("AddSourceDialog with a link to one video", () => {
+  const clip = (): ShowProbe => ({
+    kind: "video",
+    id: "abc",
+    title: "One clip",
+    supports_sections: false,
+    playlists: [],
+  });
+
+  async function setupVideo(seasonsInUse: number[] = [], errors: Record<string, string> = {}) {
+    const onProbe = vi.fn().mockResolvedValue(clip());
+    const onSubmit = vi.fn();
+    render(
+      <AddSourceDialog
+        open
+        onOpenChange={() => {}}
+        busy={false}
+        onProbe={onProbe}
+        onListVideos={vi.fn()}
+        onSubmit={onSubmit}
+        seasonsInUse={seasonsInUse}
+        errors={errors}
+        failure={null}
+        onEdit={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://y/watch?v=abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await screen.findByText("One clip");
+    return { onSubmit };
+  }
+
+  it("names it a video and offers only a season number and hold for review", async () => {
+    await setupVideo();
+    expect(screen.getByText(/Video/)).toBeTruthy();
+    expect(screen.getByLabelText("Season number")).toBeTruthy();
+    expect(screen.getByText("Hold for review")).toBeTruthy();
+    expect(screen.queryByText("Seasons")).toBeNull();
+    expect(screen.queryByText("First sync")).toBeNull();
+    expect(screen.queryByText("Shorts")).toBeNull();
+    expect(screen.queryByText("Playlists to use")).toBeNull();
+  });
+
+  it("suggests the lowest free season and sends one fixed source", async () => {
+    const { onSubmit } = await setupVideo([1, 2]);
+    expect((screen.getByLabelText("Season number") as HTMLInputElement).value).toBe("3");
+    fireEvent.click(screen.getByText("Hold for review"));
+    submit();
+    expect(onSubmit).toHaveBeenCalledWith([
+      {
+        url: "https://y/watch?v=abc",
+        season_rule: "fixed",
+        season_number: 3,
+        hold_for_review: true,
+        first_sync_mode: "all",
+        first_sync_value: null,
+        include_shorts: false,
+        include_live: false,
+      },
+    ]);
+  });
+
+  it("blocks a season the show already uses", async () => {
+    await setupVideo([1, 2]);
+    fireEvent.change(screen.getByLabelText("Season number"), { target: { value: "2" } });
+    expect(screen.getByRole("alert").textContent).toMatch(/already used/);
+    expect(screen.getByRole("button", { name: "Add source" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("shows the server's refusal", async () => {
+    await setupVideo([], { "https://y/watch?v=abc": "This show already has that video" });
+    expect(screen.getByText("This show already has that video")).toBeTruthy();
+  });
+});

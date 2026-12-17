@@ -39,6 +39,13 @@ describe("SourceList", () => {
     expect(screen.getByText("Held")).toBeTruthy();
   });
 
+  it("labels a single video as a video", () => {
+    env.desktop = true;
+    renderList([{ ...source(1, "One clip"), kind: "video" }]);
+    expect(screen.getByText("Video:")).toBeTruthy();
+    expect(screen.getByText("One clip")).toBeTruthy();
+  });
+
   it("edits a source from its pencil", () => {
     env.desktop = true;
     const onEdit = vi.fn();

@@ -14,7 +14,9 @@ import {
   buildSourcePayloads,
   choicesReady,
   clashingPlaylists,
+  initialSeasons,
   lowestFreeSeason,
+  videoSeasonClash,
   type SeasonsChoice,
   type SourceChoices,
 } from "@/lib/showSources";
@@ -26,6 +28,7 @@ import type {
   ShowVideo,
 } from "@/types/shows";
 
+const KIND_LABEL = { channel: "Channel", playlist: "Playlist", video: "Video" } as const;
 const LABEL = "text-xs font-medium uppercase tracking-widest text-muted-foreground";
 
 interface Props {
@@ -45,7 +48,7 @@ interface Props {
   onEdit: (url: string) => void;
 }
 
-/** Add a channel or playlist to a show. The page owns every request; the form owns its choices. */
+/** Add a video, channel or playlist to a show. The page owns every request; the form owns its choices. */
 export function AddSourceDialog({ open, onOpenChange, ...rest }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -249,6 +252,48 @@ function FirstSyncField({
   );
 }
 
+function Refusal({ message }: { message: string | null | undefined }) {
+  return message ? (
+    <p role="alert" className="text-xs text-destructive">
+      {message}
+    </p>
+  ) : null;
+}
+
+function VideoSeasonField({
+  value,
+  clash,
+  onChange,
+}: {
+  value: string;
+  clash: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label className="flex items-center gap-2 text-sm">
+        Season number
+        <Input
+          type="number"
+          min={1}
+          max={999}
+          inputMode="numeric"
+          aria-label="Season number"
+          aria-invalid={clash || undefined}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-8 w-20 text-base tabular-nums md:text-sm pointer-coarse:h-11"
+        />
+      </label>
+      {clash && (
+        <p role="alert" className="text-xs text-destructive">
+          This season is already used in the show.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function LinkField({
   onProbe,
   onFound,
@@ -343,7 +388,7 @@ function AddSourceForm({
     setProbe(result);
     setProbeUrl(wanted);
     setPicked([]);
-    setSeasons({});
+    setSeasons(initialSeasons(result, seasonsInUse));
     setOutside(false);
     setStartVideo(null);
   };
@@ -379,14 +424,14 @@ function AddSourceForm({
   const clashing = choices ? clashingPlaylists(choices) : [];
   const canSubmit = !!choices && choicesReady(choices) && !busy;
 
-  const kindLabel = probe?.kind === "playlist" ? "Playlist" : "Channel";
+  const isVideo = probe?.kind === "video";
 
   return (
     <div className="space-y-4">
       <DialogHeader>
         <DialogTitle>Add source</DialogTitle>
         <p className="text-sm text-muted-foreground">
-          A channel or a playlist. You can add more later.
+          A video, a channel or a playlist. You can add more later.
         </p>
       </DialogHeader>
 
@@ -396,8 +441,19 @@ function AddSourceForm({
         <>
           <p className="min-w-0 truncate text-sm">
             <span className="font-medium">{probe.title}</span>
-            <span className="text-muted-foreground"> · {kindLabel}</span>
+            <span className="text-muted-foreground"> · {KIND_LABEL[probe.kind]}</span>
           </p>
+
+          {isVideo && (
+            <VideoSeasonField
+              value={seasons[probe.id] ?? ""}
+              clash={videoSeasonClash({ probe, seasons, usedSeasons: seasonsInUse })}
+              onChange={(value) => {
+                onEdit(probeUrl);
+                setSeasons({ [probe.id]: value });
+              }}
+            />
+          )}
 
           {hasPlaylists && (
             <>
@@ -426,38 +482,34 @@ function AddSourceForm({
             </>
           )}
 
-          {errors[probeUrl] && (
-            <p role="alert" className="text-xs text-destructive">
-              {errors[probeUrl]}
-            </p>
-          )}
-          {failure && (
-            <p role="alert" className="text-xs text-destructive">
-              {failure}
-            </p>
-          )}
+          <Refusal message={errors[probeUrl]} />
+          <Refusal message={failure} />
 
-          <SeasonsRuleField
-            value={seasonsChoice}
-            onChange={setSeasonsChoice}
-            oneSeasonLabel={
-              probe.kind === "channel" && hasPlaylists ? "One per playlist" : "One season"
-            }
-          />
+          {!isVideo && (
+            <>
+              <SeasonsRuleField
+                value={seasonsChoice}
+                onChange={setSeasonsChoice}
+                oneSeasonLabel={
+                  probe.kind === "channel" && hasPlaylists ? "One per playlist" : "One season"
+                }
+              />
 
-          <FirstSyncField
-            key={`${probeUrl}|${shorts}|${live}`}
-            url={probeUrl}
-            shorts={shorts}
-            live={live}
-            onListVideos={onListVideos}
-            mode={firstSync}
-            onMode={setFirstSync}
-            count={latestCount}
-            onCount={setLatestCount}
-            start={startVideo}
-            onStart={setStartVideo}
-          />
+              <FirstSyncField
+                key={`${probeUrl}|${shorts}|${live}`}
+                url={probeUrl}
+                shorts={shorts}
+                live={live}
+                onListVideos={onListVideos}
+                mode={firstSync}
+                onMode={setFirstSync}
+                count={latestCount}
+                onCount={setLatestCount}
+                start={startVideo}
+                onStart={setStartVideo}
+              />
+            </>
+          )}
 
           <HoldField value={hold} onChange={setHold} />
 

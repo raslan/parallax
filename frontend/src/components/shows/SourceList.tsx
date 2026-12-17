@@ -72,7 +72,7 @@ export function SourceList({
         )}
         {sources.length === 0 ? (
           <p className="rounded-md border border-dashed border-border bg-px-surface p-4 text-sm text-muted-foreground">
-            No sources yet. Add a channel or a playlist to fill this show.
+            No sources yet. Add a video, a channel or a playlist to fill this show.
           </p>
         ) : (
           <ul
@@ -87,7 +87,7 @@ export function SourceList({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">
                     <span className="text-muted-foreground">
-                      {s.kind === "playlist" ? "Playlist" : "Channel"}:{" "}
+                      {{ channel: "Channel", playlist: "Playlist", video: "Video" }[s.kind]}:{" "}
                     </span>
                     {s.title}
                   </p>

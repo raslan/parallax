@@ -165,4 +165,12 @@ describe("EditSourceDialog", () => {
     expect(screen.getByText(/none are in the show yet/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Select them/ })).toBeNull();
   });
+
+  it("offers a video only its season number and hold for review", () => {
+    open({}, source({ kind: "video", title: "One clip" }));
+    expect(screen.getByLabelText("Season number")).toBeTruthy();
+    expect(screen.getByText("Hold for review")).toBeTruthy();
+    expect(screen.queryByText("Seasons")).toBeNull();
+    expect(screen.queryByText("Shorts")).toBeNull();
+  });
 });

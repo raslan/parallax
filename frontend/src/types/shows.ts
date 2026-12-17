@@ -19,7 +19,7 @@ export interface ShowSource {
   show_id: number;
   position: number;
   url: string;
-  kind: "channel" | "playlist";
+  kind: "channel" | "playlist" | "video";
   title: string;
   season_rule: SeasonRule;
   season_number: number;
@@ -146,7 +146,7 @@ export interface PlaylistRef {
 }
 
 export interface ShowProbe {
-  kind: "channel" | "playlist";
+  kind: "channel" | "playlist" | "video";
   id: string;
   title: string;
   playlists: PlaylistRef[];

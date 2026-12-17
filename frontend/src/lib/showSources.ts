@@ -32,6 +32,20 @@ export const choiceOfRule = (rule: ShowSource["season_rule"]): SeasonsChoice =>
 
 /** The sources a filled-in Add source form stands for, in position order. */
 export function buildSourcePayloads(c: SourceChoices): NewSourcePayload[] {
+  if (c.probe.kind === "video") {
+    return [
+      {
+        url: c.url,
+        season_rule: "fixed",
+        season_number: videoSeason(c),
+        hold_for_review: c.hold,
+        first_sync_mode: "all",
+        first_sync_value: null,
+        include_shorts: false,
+        include_live: false,
+      },
+    ];
+  }
   const rule = ruleOfChoice(c.seasonsChoice);
   const firstSyncValue =
     c.firstSync === "latest"
@@ -66,6 +80,18 @@ export function buildSourcePayloads(c: SourceChoices): NewSourcePayload[] {
   return out;
 }
 
+/** The season a single video goes into: what was typed, else the lowest free one. */
+const videoSeason = (c: SourceChoices) =>
+  seasonOf(c.seasons[c.probe.id], lowestFreeSeason(c.usedSeasons));
+
+/** A single video's season is already used in the show, or is not a number from 1 to 999. */
+export const videoSeasonClash = (c: Pick<SourceChoices, "probe" | "seasons" | "usedSeasons">) =>
+  c.probe.kind === "video" && c.usedSeasons.includes(seasonOf(c.seasons[c.probe.id], 0));
+
+/** The seasons a freshly looked-up link starts with: a video starts on the lowest free one. */
+export const initialSeasons = (probe: ShowProbe, usedSeasons: number[]): Record<string, string> =>
+  probe.kind === "video" ? { [probe.id]: String(lowestFreeSeason(usedSeasons)) } : {};
+
 /** The smallest season number not in `taken`. */
 export function lowestFreeSeason(taken: Iterable<number>): number {
   const used = new Set(taken);
@@ -85,6 +111,9 @@ export function clashingPlaylists(c: SourceChoices): string[] {
 
 /** Whether the form can be submitted: something to add, a usable first-sync choice, no clashing seasons. */
 export function choicesReady(c: SourceChoices): boolean {
+  if (c.probe.kind === "video") {
+    return seasonOf(c.seasons[c.probe.id], 0) > 0 && !videoSeasonClash(c);
+  }
   const needsPick = c.probe.playlists.length > 0 && c.picked.length === 0 && !c.outside;
   const missingStart = c.firstSync === "from_video" && !c.startVideo;
   const badCount = c.firstSync === "latest" && !(Number(c.latestCount) > 0);

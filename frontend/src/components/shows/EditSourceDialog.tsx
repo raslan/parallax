@@ -72,6 +72,8 @@ function SectionLine({
   );
 }
 
+const hasSections = (s: ShowSource) => s.kind === "channel" || s.include_shorts || s.include_live;
+
 export interface EditSourceDialogProps {
   source: ShowSource | null;
   draft: SourceDraft | null;
@@ -93,8 +95,7 @@ export function EditSourceDialog(p: EditSourceDialogProps) {
   const { source, draft } = p;
   const rule = draft ? ruleOfChoice(draft.seasonsChoice) : "fixed";
   const showNumber = rule === "fixed" || rule === "cuts";
-  const showSections =
-    source && (source.kind === "channel" || source.include_shorts || source.include_live);
+  const showSections = source && hasSections(source);
   return (
     <Dialog open={source !== null} onOpenChange={(open) => !open && p.onCancel()}>
       <FitDialogContent onClose={p.onCancel} className="sm:max-w-xl wrap-anywhere">
@@ -109,11 +110,13 @@ export function EditSourceDialog(p: EditSourceDialogProps) {
               </p>
             </DialogHeader>
 
-            <SeasonsRuleField
-              value={draft.seasonsChoice}
-              onChange={(seasonsChoice) => p.onDraft({ ...draft, seasonsChoice })}
-              oneSeasonLabel="One season"
-            />
+            {source.kind !== "video" && (
+              <SeasonsRuleField
+                value={draft.seasonsChoice}
+                onChange={(seasonsChoice) => p.onDraft({ ...draft, seasonsChoice })}
+                oneSeasonLabel="One season"
+              />
+            )}
 
             {showNumber && (
               <div className="space-y-1.5">
