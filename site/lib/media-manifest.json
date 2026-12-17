@@ -3356,5 +3356,60 @@
     "height": 520,
     "bytes": 55148,
     "quality": 90
+  },
+  "observatory-page/library": {
+    "id": "observatory-page/library",
+    "kind": "still",
+    "alt": "Observatory's library on a black page: a wide grid of video thumbnails, each tile with its file name underneath.",
+    "route": "/observatory/folders?path=videos%2FMovies",
+    "src": "observatory-page/library.webp",
+    "width": 1440,
+    "height": 760,
+    "bytes": 245680,
+    "quality": 90
+  },
+  "observatory-page/teaser": {
+    "id": "observatory-page/teaser",
+    "kind": "still",
+    "alt": "A close view of Observatory's library: a grid of video thumbnails on a black page.",
+    "route": "/observatory/folders?path=videos%2FMovies",
+    "src": "observatory-page/teaser.webp",
+    "width": 1296,
+    "height": 810,
+    "bytes": 231624,
+    "quality": 90
+  },
+  "observatory-page/feed-now": {
+    "id": "observatory-page/feed-now",
+    "kind": "still",
+    "alt": "Observatory's Feed on a phone: one video fills the screen, with its name and folder at the top and the star, Live and Feed buttons down the right edge.",
+    "route": "/observatory/folders?path=videos%2FClips",
+    "src": "observatory-page/feed-now.webp",
+    "width": 390,
+    "height": 844,
+    "bytes": 54874,
+    "quality": 90
+  },
+  "observatory-page/feed-next": {
+    "id": "observatory-page/feed-next",
+    "kind": "still",
+    "alt": "Observatory's Feed on a phone after one step down: the next video fills the screen in the same layout.",
+    "route": "/observatory/folders?path=videos%2FClips",
+    "src": "observatory-page/feed-next.webp",
+    "width": 390,
+    "height": 844,
+    "bytes": 21580,
+    "quality": 90
+  },
+  "observatory-page/audio": {
+    "id": "observatory-page/audio",
+    "kind": "still",
+    "alt": "Observatory's full-screen audio player: the recording's name, the whole waveform, the transport, and the speed, repeat, volume and boost controls.",
+    "route": "/observatory/audio?path=audio%2FKevin%20MacLeod",
+    "src": "observatory-page/audio.webp",
+    "width": 1440,
+    "height": 900,
+    "bytes": 31226,
+    "quality": 90
   }
 }

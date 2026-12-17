@@ -61,7 +61,7 @@ async function loadShots() {
     .sort()) {
     const mod = await import(pathToFileURL(join(dir, f)).href);
     for (const s of mod.default) {
-      shots.push({ ...s, _file: f, theme: DEFAULT_THEME });
+      shots.push({ ...s, _file: f, theme: s.pinTheme ?? DEFAULT_THEME });
       // `themes: true` films the same shot once per landing theme: `<id>` is the default look, `<id>.<theme>` the rest.
       if (s.themes)
         for (const theme of LANDING_THEMES)
@@ -141,7 +141,7 @@ async function settle(page, shot) {
   await page.waitForLoadState("networkidle");
   // The app stamps its saved theme on <html>; shots filmed in another look override it for this page only
   // (nothing is saved to the demo's settings).
-  if (shot.themes || shot.baseId)
+  if (shot.themes || shot.baseId || shot.pinTheme)
     await page.evaluate((t) => (document.documentElement.dataset.theme = t), shot.theme);
   for (const w of shot.waitFor ?? []) {
     await (typeof w === "string" ? page.locator(w) : page.getByText(w))
