@@ -218,6 +218,7 @@ def test_routes_delete_redownload_forget(client, engine, tmp_path):
         for model in (ShowVideo, ShowSource, Show):
             s.query(model).delete()
         show = Show(name="Beta", folder=str(folder))
+        show.sources.append(ShowSource(url="u", kind="playlist"))
         s.add(show)
         s.flush()
         for n in (1, 2):
@@ -225,6 +226,7 @@ def test_routes_delete_redownload_forget(client, engine, tmp_path):
             f.write_bytes(b"clip")
             v = ShowVideo(
                 show_id=show.id,
+                source_id=show.sources[0].id,
                 video_id=f"v{n}",
                 title=f"T{n}",
                 season=1,
