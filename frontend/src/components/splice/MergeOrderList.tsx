@@ -1,17 +1,6 @@
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useSortSensors } from "@/hooks/useSortSensors";
 import type { VideoFile } from "@/types/file";
 import type { SplicePreflightFile } from "@/types/splice";
 import { MergeOrderRow } from "./MergeOrderRow";
@@ -33,10 +22,7 @@ export function MergeOrderList({
   onRemove: (id: number) => void;
   onPickReference: (id: number) => void;
 }) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const sensors = useSortSensors();
 
   function handleDragEnd(e: DragEndEvent) {
     const { active, over } = e;

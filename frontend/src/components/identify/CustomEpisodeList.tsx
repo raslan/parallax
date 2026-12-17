@@ -1,21 +1,10 @@
 import { useEffect, useState } from "react";
-import {
-  DndContext,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Loader2, ArrowUpDown, GripVertical } from "lucide-react";
+import { Loader2, ArrowUpDown } from "lucide-react";
+import { DragHandle } from "@/components/DragHandle";
+import { useSortSensors } from "@/hooks/useSortSensors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -138,15 +127,7 @@ function SortableRow({
         isDragging ? "relative z-10 shadow-lg" : ""
       }`}
     >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        className="touch-target shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
-        aria-label="Drag to reorder"
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
+      <DragHandle {...attributes} {...listeners} aria-label="Drag to reorder" />
 
       <img
         src={api.identifyThumbnailUrl(row.path)}
@@ -200,10 +181,7 @@ function SeasonBlock({
   onReorder: (fromPath: string, toPath: string) => void;
   onSetEpisode: (path: string, episode: number) => void;
 }) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const sensors = useSortSensors();
 
   function handleDragEnd(e: DragEndEvent) {
     const { active, over } = e;
@@ -295,15 +273,7 @@ function SeasonHeader({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`flex items-center gap-2 ${isDragging ? "relative z-10" : ""}`}
     >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        className="touch-target shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
-        aria-label="Drag to reorder seasons"
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
+      <DragHandle {...attributes} {...listeners} aria-label="Drag to reorder seasons" />
       <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
         Season
       </span>
@@ -348,10 +318,7 @@ export function CustomEpisodeList({
 }: CustomEpisodeListProps) {
   const totalCount = groups.reduce((n, g) => n + g.rows.length, 0);
   const grouped = groupFoldersAsSeasons && groups.length > 1;
-  const seasonSensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const seasonSensors = useSortSensors();
 
   function handleSeasonDragEnd(e: DragEndEvent) {
     const { active, over } = e;
