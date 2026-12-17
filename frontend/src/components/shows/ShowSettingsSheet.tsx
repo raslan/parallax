@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
-import { Folder } from "lucide-react";
+import { Folder, Trash2 } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { DirPicker } from "@/components/DirPicker";
 import {
@@ -32,7 +32,9 @@ export function ShowSettingsSheet({
   showName,
   form,
   impersonateTargets,
+  onDelete,
 }: {
+  onDelete: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   showName: string;
@@ -114,6 +116,21 @@ export function ShowSettingsSheet({
               form={form as unknown as UseFormReturn<QualityFieldValues>}
               impersonateTargets={impersonateTargets}
             />
+          </div>
+
+          <div className="space-y-1.5 border-t border-border/30 pt-4">
+            <p className={LABEL}>Delete show</p>
+            <p className="text-3xs text-muted-foreground">
+              You choose next whether its files stay on disk.
+            </p>
+            <Button
+              variant="outline"
+              onClick={onDelete}
+              className="text-destructive hover:text-destructive pointer-coarse:h-11"
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete show…
+            </Button>
           </div>
         </div>
 

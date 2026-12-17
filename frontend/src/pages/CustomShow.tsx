@@ -15,6 +15,8 @@ import { useEventSource } from "@/hooks/useEventSource";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useShowSourceRemoval } from "@/hooks/useShowSourceRemoval";
 import { RemoveSourceDialog } from "@/components/shows/RemoveSourceDialog";
+import { DeleteShowDialog } from "@/components/shows/DeleteShowDialog";
+import { useShowDeletion } from "@/hooks/useShowDeletion";
 import { useShowEpisodeActions } from "@/hooks/useShowEpisodeActions";
 import { useShowSettings } from "@/hooks/useShowSettings";
 import { useShowMove } from "@/hooks/useShowMove";
@@ -96,6 +98,7 @@ export function CustomShow() {
     meta: { skipErrorToast: true },
   });
   const removal = useShowSourceRemoval(id, refresh);
+  const deletion = useShowDeletion(id, show.data);
 
   const rows = useShowEpisodeActions(id);
   const pick = useShowEpisodeSelection(listed);
@@ -205,8 +208,14 @@ export function CustomShow() {
           showName={data.name}
           form={settings.form}
           impersonateTargets={settings.impersonateTargets}
+          onDelete={() => {
+            setSettingsOpen(false);
+            deletion.start();
+          }}
         />
       )}
+
+      <DeleteShowDialog key={String(deletion.dialog.open)} {...deletion.dialog} />
 
       <AddSourceDialog
         open={adding}

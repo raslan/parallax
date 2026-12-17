@@ -5,6 +5,7 @@ import type {
   Show,
   ShowEpisode,
   ShowMoveResult,
+  ShowRemovalPreview,
   ShowReorderResult,
   ShowReorderSeason,
   ShowProbe,
@@ -46,7 +47,9 @@ export const showsApi = {
       method: "POST",
       body: JSON.stringify({ video_id: videoId, dry_run: dryRun }),
     }),
-  deleteShow: (id: number) => req<void>(`/shows/${id}`, { method: "DELETE" }),
+  deleteShow: (id: number, deleteFiles = false) =>
+    req<void>(`/shows/${id}${deleteFiles ? "?delete_files=true" : ""}`, { method: "DELETE" }),
+  showRemovalPreview: (id: number) => req<ShowRemovalPreview>(`/shows/${id}/removal-preview`),
   probeShowUrl: (url: string) =>
     req<ShowProbe>("/shows/probe", { method: "POST", body: JSON.stringify({ url }) }),
   listShowVideos: (url: string, shorts: boolean, live: boolean) =>

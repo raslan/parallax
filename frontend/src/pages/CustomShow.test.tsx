@@ -12,6 +12,8 @@ vi.mock("@/lib/api", async (importOriginal) => {
       ...actual.api,
       getShow: vi.fn(),
       deleteShowSource: vi.fn(),
+      deleteShow: vi.fn(),
+      showRemovalPreview: vi.fn(),
       showSourceRemovalPreview: vi.fn(),
       probeShowUrl: vi.fn(),
       addShowSourcesBulk: vi.fn(),
@@ -38,7 +40,7 @@ vi.mock("@/hooks/useEventSource", async () => {
 vi.mock("@/hooks/useIsDesktop", () => ({ useIsDesktop: () => true }));
 const confirmMock = vi.hoisted(() => vi.fn((_opts: unknown) => Promise.resolve(true)));
 vi.mock("@/hooks/useConfirm", () => ({ useConfirm: () => confirmMock }));
-const toastSpy = vi.hoisted(() => ({ error: vi.fn() }));
+const toastSpy = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("sonner", () => ({ toast: toastSpy }));
 
 vi.stubGlobal(
@@ -106,6 +108,7 @@ function renderPage() {
       <MemoryRouter initialEntries={["/custom-shows/4"]}>
         <Routes>
           <Route path="/custom-shows/:id" element={<CustomShow />} />
+          <Route path="/custom-shows" element={<p>The shows list</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -428,5 +431,47 @@ describe("CustomShow", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "First list" }));
     fireEvent.click(screen.getByRole("button", { name: "Add source" }));
     expect(await screen.findByText("Too many sources")).toBeTruthy();
+  });
+});
+
+describe("CustomShow delete", () => {
+  async function openDialog() {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.showRemovalPreview).mockResolvedValue({
+      videos: 3,
+      files: 2,
+      folder_stays: false,
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Settings/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Delete show…/ }));
+  }
+
+  it("keeps the files by default, then goes to the list", async () => {
+    vi.mocked(api.deleteShow).mockResolvedValue(undefined);
+    await openDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete show" }));
+    await waitFor(() => expect(api.deleteShow).toHaveBeenCalledWith(4, false));
+    expect(await screen.findByText("The shows list")).toBeTruthy();
+    expect(toastSpy.success).toHaveBeenCalled();
+  });
+
+  it("sends delete_files when the second choice is picked", async () => {
+    vi.mocked(api.deleteShow).mockResolvedValue(undefined);
+    await openDialog();
+    fireEvent.click(await screen.findByText("Delete the files too"));
+    expect(await screen.findByText(/deletes 3 videos .*2 files/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete show and files" }));
+    await waitFor(() => expect(api.deleteShow).toHaveBeenCalledWith(4, true));
+    expect(await screen.findByText("The shows list")).toBeTruthy();
+  });
+
+  it("stays on the page and toasts when the delete fails", async () => {
+    vi.mocked(api.deleteShow).mockRejectedValue(new Error("A file could not be removed."));
+    await openDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete show" }));
+    await waitFor(() => expect(api.deleteShow).toHaveBeenCalled());
+    expect(screen.queryByText("The shows list")).toBeNull();
+    expect(toastSpy.success).not.toHaveBeenCalled();
   });
 });

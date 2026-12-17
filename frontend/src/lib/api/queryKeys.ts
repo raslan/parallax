@@ -102,6 +102,7 @@ export const qk = {
   showEpisodes: (id: number) => ["shows", id, "episodes"] as const,
   showSourceRemoval: (id: number, sourceId: number) =>
     ["shows", id, "sources", sourceId, "removal"] as const,
+  showRemoval: (id: number) => ["shows", id, "removal"] as const,
   showsSettings: () => ["shows", "settings"] as const,
 
   settings: () => ["settings"] as const,

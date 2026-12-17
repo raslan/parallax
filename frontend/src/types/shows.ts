@@ -8,6 +8,12 @@ export interface SourceRemovalPreview {
   files: number;
 }
 
+export interface ShowRemovalPreview {
+  videos: number;
+  files: number;
+  folder_stays: boolean;
+}
+
 export interface ShowSource {
   id: number;
   show_id: number;

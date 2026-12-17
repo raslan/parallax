@@ -58,6 +58,7 @@ function Harness({ save }: { save: (p: ShowSettingsPatch) => void }) {
       showName={show.name}
       form={form}
       impersonateTargets={["chrome"]}
+      onDelete={vi.fn()}
     />
   );
 }
