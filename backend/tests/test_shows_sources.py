@@ -209,3 +209,90 @@ def test_season_number_cannot_change_once_the_season_exists(client, show, probe,
         s.commit()
     assert client.patch(url, json={"season_number": 7}).status_code == 409
     assert client.patch(url, json={"season_number": 6}).status_code == 200
+
+
+def _bulk(client, show, *items):
+    return client.post(f"/api/shows/{show['id']}/sources/bulk", json={"sources": list(items)})
+
+
+def _item(url, **body):
+    return {"url": url, **body}
+
+
+def _sources(client, show):
+    return client.get(f"/api/shows/{show['id']}").json()["sources"]
+
+
+def test_bulk_adds_every_source_in_order(client, show, probe):
+    r = _bulk(
+        client,
+        show,
+        _item("https://y/playlist?list=a", season_number=1),
+        _item("https://y/playlist?list=b", season_number=2),
+    )
+    assert r.status_code == 201
+    assert [(s["position"], s["season_number"]) for s in r.json()] == [(0, 1), (1, 2)]
+    assert len(_sources(client, show)) == 2
+
+
+def test_bulk_season_clash_with_the_show_adds_nothing(client, show, probe):
+    _add(client, show, "https://y/playlist?list=a", season_number=1)
+    r = _bulk(
+        client,
+        show,
+        _item("https://y/playlist?list=b", season_number=2),
+        _item("https://y/playlist?list=c", season_number=1),
+    )
+    assert r.status_code == 422
+    assert [e["loc"] for e in r.json()["detail"]] == [["body", "sources", 1]]
+    assert len(_sources(client, show)) == 1
+
+
+def test_bulk_season_clash_within_the_batch(client, show, probe):
+    r = _bulk(
+        client,
+        show,
+        _item("https://y/playlist?list=a", season_number=3),
+        _item("https://y/playlist?list=b", season_number=3),
+    )
+    assert r.status_code == 422
+    assert [e["loc"][2] for e in r.json()["detail"]] == [1]
+    assert _sources(client, show) == []
+
+
+def test_bulk_duplicate_url_on_the_show_and_in_the_batch(client, show, probe):
+    _add(client, show, "https://y/playlist?list=a", season_number=1)
+    r = _bulk(
+        client,
+        show,
+        _item("HTTPS://Y/playlist?list=a", season_number=2),
+        _item("https://y/playlist?list=b", season_number=3),
+        _item("https://y/playlist?list=b", season_number=4),
+    )
+    assert r.status_code == 422
+    assert [e["loc"][2] for e in r.json()["detail"]] == [0, 2]
+    assert len(_sources(client, show)) == 1
+
+
+def test_bulk_probe_failure_is_reported_per_item_and_saves_nothing(client, show, probe):
+    r = _bulk(
+        client,
+        show,
+        _item("https://y/playlist?list=a", season_number=1),
+        _item("https://y/bad", season_number=2),
+    )
+    assert r.status_code == 422
+    err = r.json()["detail"][0]
+    assert err["loc"][2] == 1 and "single video" in err["msg"]
+    assert _sources(client, show) == []
+
+
+def test_show_lists_the_season_numbers_in_use(client, show, probe, engine):
+    from app.models.show import ShowSeason
+
+    _add(client, show, "https://y/playlist?list=a", season_number=2)
+    _add(client, show, "https://y/@chan", season_rule="uploader")
+    with Session(engine) as s:
+        s.add(ShowSeason(show_id=show["id"], season=5, key="section:shorts", title="Shorts"))
+        s.commit()
+    assert client.get(f"/api/shows/{show['id']}").json()["season_numbers_in_use"] == [2, 5]

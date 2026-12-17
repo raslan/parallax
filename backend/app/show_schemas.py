@@ -112,6 +112,11 @@ class ShowOut(BaseModel):
     missing_count: int = 0
     syncing: bool = False
     has_poster: bool = Field(False, description="Whether the show's poster file exists yet.")
+    season_numbers_in_use: list[int] = Field(
+        [],
+        description="Season numbers a new fixed source cannot take: registered, on a video, "
+        "or claimed by a source.",
+    )
 
     @field_validator("options", mode="before")
     @classmethod
@@ -197,6 +202,15 @@ class ShowSourceCreate(BaseModel):
             raise ValueError("Pick the video to start at")
         self.first_sync_value = value or None if self.first_sync_mode != "all" else None
         return self
+
+
+class ShowSourcesBulkBody(BaseModel):
+    sources: list[ShowSourceCreate] = Field(
+        min_length=1,
+        max_length=100,
+        description="Sources to add together. Either all are added or none; a refusal lists "
+        "each bad item by its place in this list.",
+    )
 
 
 class ShowSourceUpdate(BaseModel):

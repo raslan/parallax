@@ -42,6 +42,7 @@ from app.show_schemas import (
     ShowSourceCreate,
     ShowSourceOut,
     ShowSourceRemovalPreview,
+    ShowSourcesBulkBody,
     ShowSourceUpdate,
     ShowsSettings,
     ShowSyncAllOut,
@@ -133,6 +134,7 @@ def _out(db: Session, show: Show) -> ShowOut:
             "missing_count": by_state.get(ShowVideoState.MISSING, 0),
             "syncing": show_sync.sync_active(show.id),
             "has_poster": os.path.isfile(os.path.join(show.folder, "poster.jpg")),
+            "season_numbers_in_use": sorted(show_seasons.used_numbers(db, show)),
         }
     )
 
@@ -283,11 +285,18 @@ def add_source(
     if body.season_rule in ("fixed", "cuts"):
         _check_season_free(db, show, body.season_number)
     found = _probed(body.url, playlists=False)
-    source = ShowSource(
+    source = _new_source(body, found, max((s.position for s in show.sources), default=-1) + 1)
+    show.sources.append(source)
+    db.commit()
+    return ShowSourceOut.model_validate(source)
+
+
+def _new_source(body: ShowSourceCreate, found: show_listing.Probe, position: int) -> ShowSource:
+    return ShowSource(
         url=body.url.strip(),
         kind=found.kind,
         title=found.title,
-        position=max((s.position for s in show.sources), default=-1) + 1,
+        position=position,
         season_rule=body.season_rule,
         season_number=body.season_number,
         hold_for_review=body.hold_for_review,
@@ -296,9 +305,47 @@ def add_source(
         first_sync_mode=body.first_sync_mode,
         first_sync_value=body.first_sync_value,
     )
-    show.sources.append(source)
+
+
+def _item_error(index: int, message: str) -> dict:
+    return {"loc": ["body", "sources", index], "msg": message, "type": "value_error"}
+
+
+@router.post(
+    "/{show_id}/sources/bulk",
+    summary="Add several sources to a show at once",
+    status_code=201,
+)
+def add_sources_bulk(
+    show_id: int, body: ShowSourcesBulkBody, db: Session = Depends(get_db)
+) -> list[ShowSourceOut]:
+    show = _get(db, show_id)
+    taken = set(show_seasons.used_numbers(db, show))
+    urls = {_norm_url(s.url) for s in show.sources}
+    errors: list[dict] = []
+    probes: dict[int, show_listing.Probe] = {}
+    for i, item in enumerate(body.sources):
+        key = _norm_url(item.url)
+        if key in urls:
+            errors.append(_item_error(i, "This show already has that channel or playlist"))
+            continue
+        urls.add(key)
+        if item.season_rule in ("fixed", "cuts"):
+            if item.season_number in taken:
+                errors.append(_item_error(i, f"Season {item.season_number} is already in use"))
+                continue
+            taken.add(item.season_number)
+        try:
+            probes[i] = show_listing.probe_url(item.url.strip(), playlists=False)
+        except show_listing.ListingError as e:
+            errors.append(_item_error(i, str(e)))
+    if errors:
+        raise HTTPException(422, errors)
+    position = max((s.position for s in show.sources), default=-1) + 1
+    created = [_new_source(item, probes[i], position + i) for i, item in enumerate(body.sources)]
+    show.sources.extend(created)
     db.commit()
-    return ShowSourceOut.model_validate(source)
+    return [ShowSourceOut.model_validate(s) for s in created]
 
 
 @router.patch("/{show_id}/sources/{source_id}", summary="Change a source")
