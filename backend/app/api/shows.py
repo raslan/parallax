@@ -11,7 +11,14 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, get_db
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
-from app.services import show_health, show_listing, show_review, show_seasons, show_sync
+from app.services import (
+    show_health,
+    show_listing,
+    show_move,
+    show_review,
+    show_seasons,
+    show_sync,
+)
 from app.services.common import spawn
 from app.services.show_options import get_base_dir, resolve_folder, safe_show_name, set_base_dir
 from app.show_schemas import (
@@ -21,8 +28,10 @@ from app.show_schemas import (
     ShowBulkBody,
     ShowBulkOut,
     ShowCreate,
-    ShowCutPointBody,
+    ShowCutBody,
     ShowEpisodeOut,
+    ShowMoveBody,
+    ShowMoveOut,
     ShowOut,
     ShowPlaylistOut,
     ShowProbeBody,
@@ -311,38 +320,6 @@ def update_source(
     return ShowSourceOut.model_validate(source)
 
 
-@router.post(
-    "/{show_id}/sources/{source_id}/cut-points",
-    summary="Start or stop a new season at a video",
-)
-def set_cut_point(
-    show_id: int, source_id: int, body: ShowCutPointBody, db: Session = Depends(get_db)
-) -> ShowSourceOut:
-    show = _get(db, show_id)
-    source = _get_source(show, source_id)
-    if source.season_rule != "cuts":
-        raise HTTPException(400, "This source does not split its seasons at chosen videos")
-    known = (
-        db.query(ShowVideo.id)
-        .filter(
-            ShowVideo.show_id == show.id,
-            ShowVideo.source_id == source.id,
-            ShowVideo.video_id == body.video_id,
-        )
-        .first()
-    )
-    if known is None:
-        raise HTTPException(404, "Video not found in this source")
-    cuts = json.loads(source.cut_points or "[]")
-    if body.add and body.video_id not in cuts:
-        cuts.append(body.video_id)
-    elif not body.add and body.video_id in cuts:
-        cuts.remove(body.video_id)
-    source.cut_points = json.dumps(cuts)
-    db.commit()
-    return ShowSourceOut.model_validate(source)
-
-
 @router.delete("/{show_id}/sources/{source_id}", summary="Remove a source", status_code=204)
 def delete_source(show_id: int, source_id: int, db: Session = Depends(get_db)) -> None:
     show = _get(db, show_id)
@@ -533,6 +510,32 @@ def redownload_videos(
     show_id: int, body: ShowBulkBody, db: Session = Depends(get_db)
 ) -> ShowBulkOut:
     return _bulk(db, show_id, body, show_health.redownload)
+
+
+def _moved(db: Session, show_id: int, act) -> ShowMoveOut:
+    show = _get(db, show_id)
+    _refuse_while_syncing(show_id)
+    try:
+        r = act(show)
+    except show_health.HealthError as e:
+        raise HTTPException(e.status, str(e)) from None
+    except OSError:
+        raise HTTPException(
+            500, "A file could not be moved, so nothing was changed. Check the show's folder."
+        ) from None
+    return ShowMoveOut(season=r.season, moved=r.moved, renumbered=r.renumbered)
+
+
+@router.post("/{show_id}/videos/move", summary="Move filed videos to a new or existing season")
+def move_videos(show_id: int, body: ShowMoveBody, db: Session = Depends(get_db)) -> ShowMoveOut:
+    return _moved(db, show_id, lambda s: show_move.move_videos(db, s, body.video_ids, body.season))
+
+
+@router.post(
+    "/{show_id}/videos/cut", summary="Start a new season at a video and move the later ones too"
+)
+def cut_season(show_id: int, body: ShowCutBody, db: Session = Depends(get_db)) -> ShowMoveOut:
+    return _moved(db, show_id, lambda s: show_move.cut_here(db, s, body.video_id))
 
 
 @router.post("/{show_id}/review/approve-all", summary="File every held video, or the ones given")

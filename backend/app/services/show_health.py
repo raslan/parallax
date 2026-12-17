@@ -68,7 +68,7 @@ def refresh_missing(db: Session, show: Show, *, throttle: bool = False) -> list[
     return changed
 
 
-def _inside(show: Show, path: str) -> bool:
+def inside(show: Show, path: str) -> bool:
     root = os.path.realpath(show.folder)
     return os.path.realpath(path).startswith(root + os.sep)
 
@@ -77,7 +77,7 @@ def delete_video(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
     """Removes the file, its info file and subtitles; the record stays, so it is not fetched."""
     if video.state not in (ShowVideoState.FILED, ShowVideoState.MISSING) or not video.path:
         raise HealthError("Only a video in the show can be deleted.")
-    if not _inside(show, video.path):
+    if not inside(show, video.path):
         raise HealthError("This file is outside the show folder, so it was left alone.")
     folder, name = os.path.split(video.path)
     if os.path.isdir(folder):

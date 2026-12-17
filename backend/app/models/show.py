@@ -49,7 +49,6 @@ class ShowSource(Base):
     first_sync_mode: Mapped[str] = mapped_column(String(16), nullable=False, default="all")
     first_sync_value: Mapped[str | None] = mapped_column(Text, nullable=True)
     first_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    cut_points: Mapped[str] = mapped_column(Text, nullable=False, default="[]", server_default="[]")
 
 
 class ShowVideoState:

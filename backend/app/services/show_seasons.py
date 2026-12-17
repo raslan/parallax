@@ -1,7 +1,5 @@
 """The per-show season registry: a season is created the first time something needs it."""
 
-import json
-
 from sqlalchemy.orm import Session
 
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo
@@ -52,21 +50,6 @@ def _age(video: ShowVideo) -> str:
     return video.upload_date or ""
 
 
-def _cut_videos(db: Session, show: Show, source: ShowSource) -> list[tuple[int, ShowVideo]]:
-    """(its number in the source's cut list, the video), oldest first."""
-    ids = json.loads(source.cut_points or "[]")
-    rows = {
-        v.video_id: v
-        for v in db.query(ShowVideo).filter(
-            ShowVideo.show_id == show.id,
-            ShowVideo.source_id == source.id,
-            ShowVideo.video_id.in_(ids),
-        )
-    }
-    cuts = [(i + 1, rows[vid]) for i, vid in enumerate(ids) if vid in rows]
-    return sorted(cuts, key=lambda c: _age(c[1]))
-
-
 def _ensure(db: Session, show: Show, key: str, title: str | None, number: int | None) -> int:
     row = db.query(ShowSeason).filter_by(show_id=show.id, key=key).first()
     if row is not None:
@@ -80,15 +63,26 @@ def _ensure(db: Session, show: Show, key: str, title: str | None, number: int | 
 
 
 def _cut_season(db: Session, show: Show, source: ShowSource, video: ShowVideo) -> int:
-    """A season starts at its cut video and runs to the next cut, so a video joins the nearest
-    cut that is as old as it or older; before every cut it is in the source's first season."""
-    cuts = _cut_videos(db, show, source)
+    """Where the user's moves left the source's videos: a new video joins the season of the
+    nearest one uploaded on or before it, or of the oldest one when it is older than all."""
+    rows = (
+        db.query(ShowVideo)
+        .filter(
+            ShowVideo.show_id == show.id,
+            ShowVideo.source_id == source.id,
+            ShowVideo.id != video.id,
+            ShowVideo.section == "videos",
+            ShowVideo.season.is_not(None),
+            ShowVideo.season < _YEAR_LIMIT,
+        )
+        .all()
+    )
+    if not rows:
+        return _ensure(db, show, f"source:{source.id}", source.title or None, source.season_number)
     mine = _age(video)
-    target = max((i for i, (_, c) in enumerate(cuts) if _age(c) <= mine), default=-1)
-    result = _ensure(db, show, f"source:{source.id}", source.title or None, source.season_number)
-    for n, cut in cuts[: target + 1]:
-        result = _ensure(db, show, f"cut:{source.id}:{n}", cut.title or None, None)
-    return result
+    older = [v for v in rows if _age(v) <= mine]
+    pick = max(older, key=lambda v: (_age(v), v.id)) if older else min(rows, key=_age)
+    return pick.season or 1
 
 
 def season_for(db: Session, show: Show, source: ShowSource, video: ShowVideo, section: str) -> int:

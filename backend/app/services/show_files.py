@@ -107,6 +107,99 @@ def _write_show_metadata(show: Show, video: ShowVideo, final: str, season: int) 
                 f.write(data)
 
 
+class Journal:
+    """What a batch of moves did on disk, so a failure can put it all back."""
+
+    def __init__(self) -> None:
+        self.moved: list[tuple[str, str]] = []
+        self.made_dirs: list[str] = []
+        self.made_files: list[str] = []
+        self.overwritten: dict[str, str] = {}
+
+    def undo(self) -> None:
+        for path, text in self.overwritten.items():
+            _best_effort(lambda path=path, text=text: _write(path, text))
+        for path in self.made_files:
+            _best_effort(lambda path=path: os.remove(path))
+        for src, dest in reversed(self.moved):
+            _best_effort(lambda src=src, dest=dest: shutil.move(dest, src))
+        for folder in reversed(self.made_dirs):
+            _best_effort(lambda folder=folder: os.rmdir(folder))
+
+
+def _best_effort(act) -> None:
+    try:
+        act()
+    except OSError:
+        pass
+
+
+def _title(video: ShowVideo, episode: int) -> str:
+    return (video.title or "").strip() or f"Episode {episode}"
+
+
+def _episode_nfo(show: Show, video: ShowVideo, season: int, episode: int) -> str:
+    return nfo.build_episode_nfo(
+        title=_title(video, episode),
+        show_title=show.name,
+        season=season,
+        episode=episode,
+        aired=video.upload_date,
+    )
+
+
+def _new_season_folder(
+    db: Session, show: Show, video: ShowVideo, season: int, final: str, journal: Journal
+) -> None:
+    _write_season_nfo(db, show, season, os.path.dirname(final), True)
+    journal.made_files.append(os.path.join(os.path.dirname(final), "season.nfo"))
+    if not show.write_metadata:
+        return
+    before = {p for p, _ in artwork.artwork_paths(show.folder, season) if os.path.exists(p)}
+    _write_show_metadata(show, video, final, season)
+    journal.made_files += [
+        p
+        for p, _ in artwork.artwork_paths(show.folder, season)
+        if p not in before and os.path.exists(p)
+    ]
+
+
+def relocate(
+    db: Session, show: Show, video: ShowVideo, season: int, episode: int, journal: Journal
+) -> str:
+    """Moves a filed video, its own subtitles and NFO to the SxxExx name in a season folder and
+    rewrites the NFO. Everything done is noted in the journal. The record is left to the caller."""
+    src = video.path or ""
+    folder = season_dir(show.folder, season)
+    made = not os.path.isdir(folder)
+    if made:
+        os.makedirs(folder)
+        journal.made_dirs.append(folder)
+    src_dir, src_name = os.path.split(src)
+    own = sidecars(src_dir, src_name, (".nfo", *SUBTITLE_EXTENSIONS))
+    name = _episode_file_name(
+        show.name, season, episode, _title(video, episode), os.path.splitext(src_name)[1]
+    )
+    final = _free_path(folder, name)
+    src_stem, final_stem = os.path.splitext(src_name)[0], os.path.splitext(final)[0]
+    pairs = [(src, final)] + [
+        (os.path.join(src_dir, n), final_stem + n[len(src_stem) :]) for n in own
+    ]
+    for a, b in pairs:
+        shutil.move(a, b)
+        journal.moved.append((a, b))
+    nfo_path = final_stem + ".nfo"
+    if os.path.exists(nfo_path):
+        with open(nfo_path, encoding="utf-8") as f:
+            journal.overwritten[nfo_path] = f.read()
+    else:
+        journal.made_files.append(nfo_path)
+    _write(nfo_path, _episode_nfo(show, video, season, episode))
+    if made:
+        _new_season_folder(db, show, video, season, final, journal)
+    return final
+
+
 def file_video(db: Session, show: Show, video: ShowVideo, src_path: str) -> str:
     """Moves the downloaded file into its season folder, names it SxxExx and writes the NFOs."""
     season, episode = video.season or 1, video.episode or 1
@@ -115,22 +208,14 @@ def file_video(db: Session, show: Show, video: ShowVideo, src_path: str) -> str:
     os.makedirs(folder, exist_ok=True)
     _write_season_nfo(db, show, season, folder, was_new)
 
-    title = (video.title or "").strip() or f"Episode {episode}"
-    name = _episode_file_name(show.name, season, episode, title, os.path.splitext(src_path)[1])
+    name = _episode_file_name(
+        show.name, season, episode, _title(video, episode), os.path.splitext(src_path)[1]
+    )
     final = _free_path(folder, name)
     shutil.move(src_path, final)
     _move_sidecars(src_path, final)
 
-    _write(
-        os.path.splitext(final)[0] + ".nfo",
-        nfo.build_episode_nfo(
-            title=title,
-            show_title=show.name,
-            season=season,
-            episode=episode,
-            aired=video.upload_date,
-        ),
-    )
+    _write(os.path.splitext(final)[0] + ".nfo", _episode_nfo(show, video, season, episode))
     if show.write_metadata:
         _write_show_metadata(show, video, final, season)
     video.path = final

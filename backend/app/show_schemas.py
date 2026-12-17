@@ -34,9 +34,21 @@ class ShowUpdate(BaseModel):
     options: ShowDownloadOptions | None = None
 
 
-class ShowCutPointBody(BaseModel):
-    video_id: str = Field(min_length=1, description="The video that starts a new season.")
-    add: bool = Field(True, description="True to add the cut, false to remove it.")
+class ShowMoveBody(BaseModel):
+    video_ids: list[int] = Field(min_length=1, description="The filed videos to move.")
+    season: int | None = Field(
+        None, ge=1, description="An existing season to move them to; leave out for a new one."
+    )
+
+
+class ShowCutBody(BaseModel):
+    video_id: int = Field(description="The video that starts a new season, with every later one.")
+
+
+class ShowMoveOut(BaseModel):
+    season: int = Field(description="The season the videos are in now.")
+    moved: int
+    renumbered: int = Field(description="Videos left behind that took a lower episode number.")
 
 
 class ShowSourceOut(BaseModel):
@@ -56,14 +68,6 @@ class ShowSourceOut(BaseModel):
     first_sync_mode: str
     first_sync_value: str | None
     first_synced_at: datetime | None
-    cut_points: list[str] = Field(
-        default_factory=list, description="The videos that start a new season."
-    )
-
-    @field_validator("cut_points", mode="before")
-    @classmethod
-    def _parse_cut_points(cls, value):
-        return json.loads(value or "[]") if isinstance(value, str) else value
 
 
 class ShowOut(BaseModel):
