@@ -33,33 +33,56 @@ beforeEach(() => {
   env.confirm.mockClear();
   vi.mocked(api.moveShowVideos)
     .mockReset()
-    .mockResolvedValue({ season: 3, moved: 1, renumbered: 2 });
+    .mockResolvedValue({
+      season: 3,
+      moved: 1,
+      renumbered: 2,
+      sources: [2],
+      shifted: [2],
+      emptied: [],
+    });
   vi.mocked(api.cutShowSeason)
     .mockReset()
-    .mockResolvedValue({ season: 3, moved: 3, renumbered: 0 });
+    .mockResolvedValue({
+      season: 3,
+      moved: 3,
+      renumbered: 0,
+      sources: [2],
+      shifted: [],
+      emptied: [],
+    });
 });
 
 describe("useShowMove", () => {
-  it("confirms with the counts, then moves", async () => {
+  it("previews on the server, confirms with its answer, then moves", async () => {
     const { result } = renderHook(() => useShowMove(7, all), { wrapper });
     await act(() => result.current.moveRows([ep(2)], null));
     expect(env.confirm.mock.calls[0]?.[0]).toMatchObject({
       description:
-        "Move 1 episode to a new season. Only this episode moves. Season 2 renumbers E3..E4 to close the gap.",
+        "Move 1 episode to a new season. Only this episode moves. Season 2 renumbers to close the gap.",
     });
-    expect(api.moveShowVideos).toHaveBeenCalledWith(7, [2], null);
+    expect(api.moveShowVideos).toHaveBeenNthCalledWith(1, 7, [2], null, true);
+    expect(api.moveShowVideos).toHaveBeenNthCalledWith(2, 7, [2], null, false);
+  });
+
+  it("does not move when the confirm is declined", async () => {
+    env.ok = false;
+    const { result } = renderHook(() => useShowMove(7, all), { wrapper });
+    await act(() => result.current.moveRows([ep(2)], null));
+    expect(api.moveShowVideos).toHaveBeenCalledTimes(1);
   });
 
   it("cuts only after the confirm, and not when it is declined", async () => {
     const { result } = renderHook(() => useShowMove(7, all), { wrapper });
     env.ok = false;
     await act(() => result.current.moves.onCut(ep(2)) as unknown as Promise<void>);
-    expect(api.cutShowSeason).not.toHaveBeenCalled();
+    expect(api.cutShowSeason).toHaveBeenCalledTimes(1);
+    expect(api.cutShowSeason).toHaveBeenCalledWith(7, 2, true);
     env.ok = true;
     await act(async () => {
       result.current.moves.onCut(ep(2));
     });
-    await vi.waitFor(() => expect(api.cutShowSeason).toHaveBeenCalledWith(7, 2));
+    await vi.waitFor(() => expect(api.cutShowSeason).toHaveBeenCalledWith(7, 2, false));
     expect(env.confirm.mock.calls.at(-1)?.[0].description).toContain("the 2 episodes after it");
   });
 });

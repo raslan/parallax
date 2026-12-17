@@ -139,6 +139,9 @@ export interface ShowMoveResult {
   season: number;
   moved: number;
   renumbered: number;
+  sources: number[];
+  shifted: number[];
+  emptied: number[];
 }
 
 export interface ShowVideo {

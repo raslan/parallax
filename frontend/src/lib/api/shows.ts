@@ -23,10 +23,10 @@ export const showsApi = {
     req<Show>("/shows", { method: "POST", body: JSON.stringify(body) }),
   updateShow: (id: number, body: Partial<Pick<Show, "name"> & ShowSettingsPatch>) =>
     req<Show>(`/shows/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
-  moveShowVideos: (showId: number, videoIds: number[], season: number | null) =>
+  moveShowVideos: (showId: number, videoIds: number[], season: number | null, dryRun = false) =>
     req<ShowMoveResult>(`/shows/${showId}/videos/move`, {
       method: "POST",
-      body: JSON.stringify({ video_ids: videoIds, season }),
+      body: JSON.stringify({ video_ids: videoIds, season, dry_run: dryRun }),
     }),
   reorderShow: (
     showId: number,
@@ -41,10 +41,10 @@ export const showsApi = {
         dry_run: opts.dryRun ?? false,
       }),
     }),
-  cutShowSeason: (showId: number, videoId: number) =>
+  cutShowSeason: (showId: number, videoId: number, dryRun = false) =>
     req<ShowMoveResult>(`/shows/${showId}/videos/cut`, {
       method: "POST",
-      body: JSON.stringify({ video_id: videoId }),
+      body: JSON.stringify({ video_id: videoId, dry_run: dryRun }),
     }),
   deleteShow: (id: number) => req<void>(`/shows/${id}`, { method: "DELETE" }),
   probeShowUrl: (url: string) =>
