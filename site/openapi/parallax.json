@@ -7992,6 +7992,241 @@
         }
       }
     },
+    "/api/shows/settings": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Get the base folder for new shows",
+        "operationId": "get_settings_api_shows_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowsSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["shows"],
+        "summary": "Set the base folder for new shows",
+        "operationId": "put_settings_api_shows_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowsSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowsSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "List shows",
+        "operationId": "list_shows_api_shows_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShowOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Shows Api Shows Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["shows"],
+        "summary": "Create a show",
+        "operationId": "create_show_api_shows_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Get one show",
+        "operationId": "get_show_api_shows__show_id__get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["shows"],
+        "summary": "Change a show",
+        "operationId": "update_show_api_shows__show_id__patch",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["shows"],
+        "summary": "Delete a show's records, never its files",
+        "operationId": "delete_show_api_shows__show_id__delete",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/splice/preflight": {
       "post": {
         "tags": ["splice"],
@@ -13243,6 +13478,138 @@
         "type": "object",
         "title": "SettingsUpdate"
       },
+      "ShowCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Name",
+            "description": "The show's name."
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder",
+            "description": "A folder of its own; leave out to use the base folder plus the name."
+          }
+        },
+        "type": "object",
+        "required": ["name"],
+        "title": "ShowCreate"
+      },
+      "ShowOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "folder": {
+            "type": "string",
+            "title": "Folder"
+          },
+          "episode_order": {
+            "type": "string",
+            "title": "Episode Order"
+          },
+          "write_metadata": {
+            "type": "boolean",
+            "title": "Write Metadata"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "folder", "episode_order", "write_metadata", "created_at"],
+        "title": "ShowOut"
+      },
+      "ShowUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder",
+            "description": "Changing it never moves files."
+          },
+          "episode_order": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["playlist", "upload_date", "manual"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Order"
+          },
+          "write_metadata": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Write Metadata"
+          }
+        },
+        "type": "object",
+        "title": "ShowUpdate"
+      },
+      "ShowsSettings": {
+        "properties": {
+          "base_dir": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Base Dir",
+            "description": "The folder new shows are created in."
+          }
+        },
+        "type": "object",
+        "required": ["base_dir"],
+        "title": "ShowsSettings"
+      },
       "SpliceMergeRequest": {
         "properties": {
           "file_ids": {
@@ -14365,6 +14732,10 @@
     {
       "name": "galleries",
       "description": "Fetch galleries and albums of images and clips."
+    },
+    {
+      "name": "shows",
+      "description": "Custom shows built from channels and playlists."
     },
     {
       "name": "models",

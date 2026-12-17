@@ -639,3 +639,32 @@ class ObsStreamBody(ObsModel):
     plays_hev1: bool = Field(
         True, description="Whether the asking browser can play HEVC tagged hev1 in an MP4."
     )
+
+
+class ShowCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=256, description="The show's name.")
+    folder: str | None = Field(
+        None, description="A folder of its own; leave out to use the base folder plus the name."
+    )
+
+
+class ShowUpdate(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=256)
+    folder: str | None = Field(None, description="Changing it never moves files.")
+    episode_order: Literal["playlist", "upload_date", "manual"] | None = None
+    write_metadata: bool | None = None
+
+
+class ShowOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: int
+    name: str
+    folder: str
+    episode_order: str
+    write_metadata: bool
+    created_at: datetime | None
+
+
+class ShowsSettings(BaseModel):
+    base_dir: str = Field(min_length=1, description="The folder new shows are created in.")

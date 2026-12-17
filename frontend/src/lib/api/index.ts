@@ -13,6 +13,7 @@ import { organizeApi } from "./organize";
 import { catalogueApi } from "./catalogue";
 import { libraryFoldersApi } from "./libraryFolders";
 import { toolUpdatesApi } from "./toolUpdates";
+import { showsApi } from "./shows";
 
 export const api = {
   ...toolUpdatesApi,
@@ -27,6 +28,7 @@ export const api = {
   ...identifyApi,
   ...downloadsApi,
   ...galleriesApi,
+  ...showsApi,
   ...organizeApi,
   ...catalogueApi,
   ...libraryFoldersApi,

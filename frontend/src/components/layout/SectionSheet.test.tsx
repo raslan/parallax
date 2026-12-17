@@ -40,6 +40,17 @@ describe("SectionSheet", () => {
     expect(screen.queryByRole("link", { name: /^Files$/ })).toBeNull();
   });
 
+  it("heads the Tools pages with General and Download, and no other section", () => {
+    renderSheet("tools");
+    expect(screen.getByText("General")).toBeDefined();
+    expect(screen.getByText("Download")).toBeDefined();
+    expect(screen.getByRole("link", { name: /Custom Shows/ })).toBeDefined();
+    cleanup();
+    renderSheet("images");
+    expect(screen.queryByText("General")).toBeNull();
+    expect(screen.queryByText("Download")).toBeNull();
+  });
+
   it("asks for the settings list instead of leaving the page", () => {
     const onShowSettings = vi.fn();
     const onOpenChange = renderSheet("images", vi.fn(), onShowSettings);

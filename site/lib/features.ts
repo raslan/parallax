@@ -163,6 +163,11 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         summary:
           "Fetch whole galleries and albums of pictures and clips, and keep them up to date.",
       },
+      {
+        href: "/docs/tools/custom-shows",
+        title: "Custom Shows",
+        summary: "Build shows from channels and playlists.",
+      },
     ],
   },
   {

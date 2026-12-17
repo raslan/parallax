@@ -97,6 +97,10 @@ export const qk = {
   galleryListTypes: (name: string) => ["galleries", "urllists", name, "types"] as const,
   galleryListDir: (name: string) => ["galleries", "urllists", name, "dir"] as const,
 
+  shows: () => ["shows"] as const,
+  show: (id: number) => ["shows", id] as const,
+  showsSettings: () => ["shows", "settings"] as const,
+
   settings: () => ["settings"] as const,
 
   subtitlePacks: () => ["subtitle-packs"] as const,

@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      listShows: vi.fn(),
+      createShow: vi.fn(),
+      getShowsSettings: vi.fn(),
+      putShowsSettings: vi.fn(),
+    },
+  };
+});
+
+vi.mock("@/components/DirPicker", () => ({
+  DirPicker: ({ onSelect }: { onSelect: (p: string) => void }) => (
+    <button type="button" onClick={() => onSelect("/media/picked")}>
+      pick /media/picked
+    </button>
+  ),
+}));
+
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
+import { api } from "@/lib/api";
+import { CustomShows } from "./CustomShows";
+
+const show = (id: number, name: string) => ({
+  id,
+  name,
+  folder: `/shows/${name}`,
+  episode_order: "playlist" as const,
+  write_metadata: true,
+  created_at: null,
+});
+
+function renderPage() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <CustomShows />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.mocked(api.getShowsSettings).mockResolvedValue({ base_dir: "/shows" });
+  vi.mocked(api.putShowsSettings).mockImplementation(async (b) => b);
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("Custom Shows page", () => {
+  it("shows an empty state with a New show button, and a created show appears as a card", async () => {
+    vi.mocked(api.listShows)
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([show(1, "Alpha")]);
+    vi.mocked(api.createShow).mockResolvedValue(show(1, "Alpha"));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "New show" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Alpha" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create show" }));
+
+    expect(await screen.findByText("/shows/Alpha")).toBeDefined();
+    expect(vi.mocked(api.createShow).mock.calls[0]![0]).toEqual({ name: "Alpha" });
+  });
+
+  it("sends a folder of its own, and Use global drops it again", async () => {
+    vi.mocked(api.listShows).mockResolvedValue([]);
+    vi.mocked(api.createShow).mockResolvedValue(show(1, "Alpha"));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "New show" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Alpha" } });
+    fireEvent.click(screen.getByRole("button", { name: "Choose a folder" }));
+    fireEvent.change(screen.getByLabelText("Folder"), { target: { value: "/elsewhere/a" } });
+    fireEvent.click(screen.getByRole("button", { name: "Use global" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create show" }));
+    await waitFor(() => expect(api.createShow).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.createShow).mock.calls[0]![0]).toEqual({ name: "Alpha" });
+  });
+
+  it("refuses an empty name without calling the server", async () => {
+    vi.mocked(api.listShows).mockResolvedValue([]);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "New show" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create show" }));
+    expect(await screen.findByText("Give the show a name")).toBeDefined();
+    expect(api.createShow).not.toHaveBeenCalled();
+  });
+
+  it("filters the cards with the search box and restores them when it is cleared", async () => {
+    vi.mocked(api.listShows).mockResolvedValue([show(1, "Alpha"), show(2, "Beta")]);
+    renderPage();
+
+    const box = await screen.findByLabelText("Search shows…");
+    fireEvent.change(box, { target: { value: "bet" } });
+    expect(screen.queryByText("Alpha")).toBeNull();
+    expect(screen.getByText("Beta")).toBeDefined();
+    fireEvent.change(box, { target: { value: "" } });
+    expect(screen.getByText("Alpha")).toBeDefined();
+  });
+
+  it("saves a new base folder as soon as it is picked", async () => {
+    vi.mocked(api.listShows).mockResolvedValue([]);
+    renderPage();
+
+    expect(await screen.findByText("/shows")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "pick /media/picked" }));
+    await waitFor(() =>
+      expect(api.putShowsSettings).toHaveBeenCalledWith({ base_dir: "/media/picked" }),
+    );
+    expect(await screen.findByText("/media/picked")).toBeDefined();
+  });
+});

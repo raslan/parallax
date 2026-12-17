@@ -42,6 +42,7 @@ def init_db():
         original,
         schedule,
         settings,
+        show,
         stats,
     )
 
