@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useShowEpisodeActions } from "@/hooks/useShowEpisodeActions";
 import { useShowSettings } from "@/hooks/useShowSettings";
-import { useShowCutPoints } from "@/hooks/useShowCutPoints";
+import { useShowMove } from "@/hooks/useShowMove";
 import { useAddShowSources } from "@/hooks/useAddShowSources";
 import { useShowEpisodeSelection } from "@/hooks/useShowEpisodeSelection";
 import { EpisodeSelectionBar } from "@/components/shows/EpisodeSelectionBar";
@@ -99,7 +99,7 @@ export function CustomShow() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useShowSettings(id, show.data);
-  const cuts = useShowCutPoints(id, show.data);
+  const move = useShowMove(id, listed);
 
   const removeSource = async (source: ShowSource) => {
     const ok = await confirm({
@@ -195,8 +195,7 @@ export function CustomShow() {
             onDelete={(e) => void rows.remove(e)}
             onRedownload={rows.redownload}
             onForget={(e) => void rows.forget(e)}
-            cutSources={cuts.cutSources}
-            onCut={cuts.onCut}
+            moves={move.moves}
             selection={{ selected: pick.selected, onToggle: pick.toggle, onSetMany: pick.setMany }}
           />
         )}
@@ -207,6 +206,9 @@ export function CustomShow() {
         forgettable={pick.forgettable}
         deletable={pick.deletable}
         fetchable={pick.fetchable}
+        movable={pick.movable}
+        seasons={move.seasons}
+        onMove={move.moveRows}
         onClear={pick.clear}
         onForget={rows.forgetMany}
         onDelete={rows.removeMany}

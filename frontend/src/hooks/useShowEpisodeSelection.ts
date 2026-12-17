@@ -28,5 +28,6 @@ export function useShowEpisodeSelection(listed: ShowEpisode[]) {
     forgettable: picked.filter((e) => gone(e) || e.state === "failed"),
     deletable: picked.filter((e) => e.state === "filed"),
     fetchable: picked.filter((e) => gone(e) && e.source_id != null),
+    movable: picked.filter((e) => e.state === "filed" && e.season != null),
   };
 }

@@ -76,7 +76,6 @@ const show = {
       first_sync_mode: "all" as const,
       first_sync_value: null,
       first_synced_at: null,
-      cut_points: [] as string[],
     },
   ],
 };

@@ -104,51 +104,51 @@ describe("EpisodeTable", () => {
     expect(screen.getByText("Forget")).toBeTruthy();
   });
 
-  it("offers Start new season here only for a source with the cuts rule", async () => {
-    const onCut = vi.fn();
-    const open = (title: string) =>
-      fireEvent.pointerDown(screen.getByLabelText(`Actions for ${title}`), {
+  it("offers the three moves on a filed row, with the other seasons to pick from", async () => {
+    const moves = { seasons: [1, 2, 3], onMove: vi.fn(), onCut: vi.fn() };
+    render(
+      <EpisodeTable
+        query=""
+        onDelete={vi.fn()}
+        onRedownload={vi.fn()}
+        onForget={vi.fn()}
+        moves={moves}
+        episodes={[ep(1, 1, "filed", "Pick me"), ep(2, 2, "filed", "Other")]}
+      />,
+    );
+    const open = () =>
+      fireEvent.pointerDown(screen.getByLabelText("Actions for Pick me"), {
         button: 0,
         ctrlKey: false,
       });
-    render(
-      <EpisodeTable
-        query=""
-        onDelete={vi.fn()}
-        onRedownload={vi.fn()}
-        onForget={vi.fn()}
-        cutSources={new Map([[1, []]])}
-        onCut={onCut}
-        episodes={[ep(1, 1, "filed", "Cut here"), { ...ep(2, 1, "filed", "Plain"), source_id: 2 }]}
-      />,
-    );
-    open("Plain");
-    expect(screen.queryByText("Start new season here")).toBeNull();
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    open("Cut here");
-    fireEvent.click(await screen.findByText("Start new season here"));
-    expect(onCut).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), true);
+    open();
+    fireEvent.click(await screen.findByText("Move to new season"));
+    expect(moves.onMove).toHaveBeenCalledWith([expect.objectContaining({ id: 1 })], null);
+    open();
+    fireEvent.click(await screen.findByText("Start new season here (and all after)"));
+    expect(moves.onCut).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+    open();
+    fireEvent.keyDown(await screen.findByText("Move to season…"), { key: "ArrowRight" });
+    expect(await screen.findByText("Season 3")).toBeTruthy();
+    expect(screen.queryByText("Season 1", { selector: "[role=menuitem]" })).toBeNull();
+    fireEvent.click(screen.getByText("Season 2", { selector: "[role=menuitem]" }));
+    expect(moves.onMove).toHaveBeenLastCalledWith([expect.objectContaining({ id: 1 })], 2);
   });
 
-  it("offers to undo a season start on a video that already is one", async () => {
-    const onCut = vi.fn();
+  it("offers no move on a missing row", async () => {
     render(
       <EpisodeTable
         query=""
         onDelete={vi.fn()}
         onRedownload={vi.fn()}
         onForget={vi.fn()}
-        cutSources={new Map([[1, ["v1"]]])}
-        onCut={onCut}
-        episodes={[ep(1, 1, "filed", "Cut here")]}
+        moves={{ seasons: [1], onMove: vi.fn(), onCut: vi.fn() }}
+        episodes={[ep(1, 1, "missing", "Gone")]}
       />,
     );
-    fireEvent.pointerDown(screen.getByLabelText("Actions for Cut here"), {
-      button: 0,
-      ctrlKey: false,
-    });
-    fireEvent.click(await screen.findByText("Remove season start"));
-    expect(onCut).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), false);
+    fireEvent.pointerDown(screen.getByLabelText("Actions for Gone"), { button: 0, ctrlKey: false });
+    await screen.findByText("Forget");
+    expect(screen.queryByText("Move to new season")).toBeNull();
   });
 
   it("lists videos with no season yet under Not filed yet, with their badge and reason", () => {

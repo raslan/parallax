@@ -18,7 +18,6 @@ export interface ShowSource {
   first_sync_mode: FirstSyncMode;
   first_sync_value: string | null;
   first_synced_at: string | null;
-  cut_points: string[];
 }
 
 interface ShowDownloadOptions {
@@ -115,6 +114,12 @@ export interface ShowProbe {
   title: string;
   playlists: PlaylistRef[];
   supports_sections: boolean;
+}
+
+export interface ShowMoveResult {
+  season: number;
+  moved: number;
+  renumbered: number;
 }
 
 export interface ShowVideo {
