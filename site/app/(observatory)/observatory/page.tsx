@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ObClip } from "@/components/observatory/ob-clip";
 import { ObDots } from "@/components/observatory/ob-dots";
 import { ObShot } from "@/components/observatory/ob-shot";
 import { ObservatoryMark } from "@/components/observatory/observatory-mark";
@@ -63,10 +64,7 @@ export default function ObservatoryPage() {
           Feed
         </h2>
         <div className="ob-media">
-          <div className="ob-phones">
-            <ObShot id="observatory-page/feed-next" className="ob-phone ob-phone-next" />
-            <ObShot id="observatory-page/feed-now" className="ob-phone ob-phone-now" />
-          </div>
+          <ObClip id="observatory-page/feed" className="ob-phone" />
         </div>
         <p className="ob-text">
           Open one video and just keep going. No title bar, no counter, nothing between you and the

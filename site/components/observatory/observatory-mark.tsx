@@ -1,24 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useReducedMotion } from "./use-reduced-motion";
 
 const ORBIT_PATH = "M-40 0 A40 15 0 1 1 40 0 A40 15 0 1 1 -40 0";
-const QUERY = "(prefers-reduced-motion: reduce)";
-
-function subscribe(onChange: () => void) {
-  const mq = window.matchMedia(QUERY);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
-}
-
-// The server and the first paint assume reduced motion, so SMIL never starts for people who asked for none.
-function useReducedMotion() {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(QUERY).matches,
-    () => true,
-  );
-}
 
 /** The Observatory mark: a mono "O" with a tilted ring and a crosshair star that orbits when `animate` is set. */
 export function ObservatoryMark({

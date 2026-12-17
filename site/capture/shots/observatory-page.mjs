@@ -56,36 +56,26 @@ export default [
     budgetKB: 420,
   },
   {
-    id: "observatory-page/feed-now",
+    id: "observatory-page/feed",
     pinTheme: "oled",
-    kind: "still",
+    kind: "clip",
     route: "/observatory/folders?path=videos%2FVertical",
-    alt: "Observatory's Feed on a phone: one video fills the screen, with its name and folder at the top and the star, Live and Feed buttons down the right edge.",
+    alt: "Observatory's Feed on a phone: one tall video fills the screen, then the next video slides in, and the one after it, each with its name at the top and the star and Feed buttons down the right edge.",
     viewport: PHONE,
     waitFor: [/Sintel - Vertical Cut/],
     setup: openFeed,
-    crop: { rect: { x: 0, y: 0, ...PHONE } },
-    settleMs: 600,
-    budgetKB: 420,
-  },
-  {
-    id: "observatory-page/feed-next",
-    pinTheme: "oled",
-    kind: "still",
-    route: "/observatory/folders?path=videos%2FVertical",
-    alt: "Observatory's Feed on a phone after one step down: the next video fills the screen in the same layout.",
-    viewport: PHONE,
-    waitFor: [/Sintel - Vertical Cut/],
-    setup: async (page) => {
-      await openFeed(page);
-      await page.keyboard.press("ArrowDown");
-      await page.waitForTimeout(1200);
-      await decoded(page);
-      await page.waitForTimeout(800);
+    steps: async (page, { sleep }) => {
+      await sleep(1800);
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press("ArrowDown");
+        await sleep(1000);
+        await decoded(page);
+        await sleep(1800);
+      }
     },
     crop: { rect: { x: 0, y: 0, ...PHONE } },
-    settleMs: 600,
-    budgetKB: 420,
+    tailMs: 600,
+    budgetKB: 900,
   },
   {
     id: "observatory-page/audio",

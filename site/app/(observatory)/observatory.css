@@ -224,33 +224,14 @@
   --ob-pw: calc(var(--ob-mh) * 0.462);
 }
 
-.ob-phones {
-  position: relative;
-  width: var(--ob-pw);
-  height: var(--ob-mh);
-  margin-right: calc(var(--ob-pw) * 0.4);
-}
-
 .ob-phone {
   display: block;
   width: var(--ob-pw);
   height: var(--ob-mh);
+  object-fit: cover;
   border-radius: 26px;
   border: 1px solid #2a2a33;
   background: #0b0b10;
-}
-
-.ob-phone-next {
-  position: absolute;
-  top: 30px;
-  left: calc(var(--ob-pw) * 0.4);
-  opacity: 0.45;
-  transform: scale(0.94);
-  transform-origin: top left;
-}
-
-.ob-phone-now {
-  position: relative;
 }
 
 /* Listen: the capture is mostly black, so only the player's own area is shown. */
