@@ -31,6 +31,7 @@ from app.services.download_common import (
     ProcessGroup,
     ResizableSemaphore,
     cookies_to_tempfile,
+    embed_metadata_args,
 )
 from app.services.download_common import (
     format_selector as _format_selector,
@@ -102,12 +103,11 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     cmd: list[str] = ytdlp.argv()
 
     cmd += ["--progress", "--newline", "--concurrent-fragments", str(frags)]
-    # Embed upload date / title / description as container tags so downstream tools
-    # (e.g. Identify's custom-show mode) can sort by real upload date, and chapters so
-    # players get chapter markers. Both are on unless the row says otherwise; a row
+    # Embed upload date / title / description / views as container tags (Identify's custom-show
+    # mode sorts by upload date) and chapters. Both are on unless the row says otherwise; a row
     # saved before the options existed has no key and keeps embedding.
     if options.get("embed_metadata", True):
-        cmd.append("--embed-metadata")
+        cmd += embed_metadata_args()
     if options.get("embed_chapters", True):
         cmd.append("--embed-chapters")
 

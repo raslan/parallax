@@ -524,6 +524,7 @@ def test_ytdlp_args_defaults_match_downloads_selector():
     assert args[args.index("--merge-output-format") + 1] == "mkv"
     assert args[args.index("--concurrent-fragments") + 1] == "4"
     assert "--embed-metadata" in args and "--embed-chapters" in args
+    assert "%(view_count|0)s:%(meta_VIEW_COUNT)s" in args
     assert "--retries" in args and "--socket-timeout" in args
     for absent in ("-x", "--write-subs", "--impersonate", "--referer", "--throttled-rate"):
         assert absent not in args

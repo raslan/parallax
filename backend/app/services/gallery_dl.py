@@ -35,6 +35,7 @@ from app.services.download_common import (
     ProcessGroup,
     ResizableSemaphore,
     cookies_to_tempfile,
+    embed_metadata_args,
     format_selector,
     format_sort,
 )
@@ -251,8 +252,7 @@ def ytdlp_args(opts: GalleryOptions, url: str, playlist_end: int | None = None) 
         str(opts.httpTimeout),
         "--concurrent-fragments",
         str(opts.ytConcurrentFragments),
-        # Same always-on tags as Downloads: upload date / title / description / chapters.
-        "--embed-metadata",
+        *embed_metadata_args(),
         "--embed-chapters",
     ]
     # yt-dlp's own archive: it skips an archived video from the id in its URL, before any
