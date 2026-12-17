@@ -585,7 +585,7 @@
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-weight: 700;
   font-size: clamp(2rem, 6vw, 3.5rem);
-  letter-spacing: -0.06em;
+  letter-spacing: -0.03em;
   line-height: 1;
   color: #f2f2f6;
   white-space: nowrap;
