@@ -52,6 +52,18 @@ describe("Sidebar", () => {
     );
   });
 
+  it("heads the Tools pages with General and Download, and no other section", () => {
+    at("/downloads");
+    expect(screen.getByText("General")).toBeDefined();
+    expect(screen.getByText("Download")).toBeDefined();
+    expect(screen.getByRole("link", { name: /Custom Shows/ }).getAttribute("href")).toBe(
+      "/custom-shows",
+    );
+    cleanup();
+    at("/files");
+    expect(screen.queryByText("General")).toBeNull();
+  });
+
   it("has no Jobs or Settings link", () => {
     at("/files");
     expect(screen.queryByRole("link", { name: /^Jobs$/ })).toBeNull();

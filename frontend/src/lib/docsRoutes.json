@@ -27,6 +27,7 @@
     "/subtitles": "tools/subtitles",
     "/downloads": "tools/downloads",
     "/galleries": "tools/galleries",
+    "/custom-shows": "tools/custom-shows",
     "/observatory": "observatory/library",
     "/observatory/folders": "observatory/folders",
     "/observatory/audio": "observatory/audio"

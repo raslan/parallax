@@ -7992,6 +7992,1606 @@
         }
       }
     },
+    "/api/shows/settings": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Get the base folder for new shows",
+        "operationId": "get_settings_api_shows_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowsSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["shows"],
+        "summary": "Set the base folder for new shows",
+        "operationId": "put_settings_api_shows_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowsSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowsSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/poster": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "A show's poster",
+        "operationId": "show_poster_api_shows__show_id__poster_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "List shows",
+        "operationId": "list_shows_api_shows_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShowOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Shows Api Shows Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["shows"],
+        "summary": "Create a show",
+        "operationId": "create_show_api_shows_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/sync-all": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Sync every show that is not already syncing",
+        "operationId": "sync_all_api_shows_sync_all_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSyncAllOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Get one show",
+        "operationId": "get_show_api_shows__show_id__get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["shows"],
+        "summary": "Change a show",
+        "operationId": "update_show_api_shows__show_id__patch",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["shows"],
+        "summary": "Delete a show, and its files when asked",
+        "operationId": "delete_show_api_shows__show_id__delete",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "delete_files",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Delete Files"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/probe": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Look up a video, channel or playlist link",
+        "operationId": "probe_api_shows_probe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowProbeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowProbeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/videos": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "List the videos a link leads to",
+        "operationId": "list_videos_api_shows_videos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowVideosBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShowVideoOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Videos Api Shows Videos Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sources": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Add a source to a show",
+        "operationId": "add_source_api_shows__show_id__sources_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowSourceCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSourceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sources/bulk": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Add several sources to a show at once",
+        "operationId": "add_sources_bulk_api_shows__show_id__sources_bulk_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowSourcesBulkBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShowSourceOut"
+                  },
+                  "title": "Response Add Sources Bulk Api Shows  Show Id  Sources Bulk Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sources/{source_id}": {
+      "patch": {
+        "tags": ["shows"],
+        "summary": "Change a source",
+        "operationId": "update_source_api_shows__show_id__sources__source_id__patch",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowSourceUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSourceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["shows"],
+        "summary": "Remove a source, and its videos when asked",
+        "operationId": "delete_source_api_shows__show_id__sources__source_id__delete",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "delete_videos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Delete Videos"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sync": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Look for new videos and file them",
+        "operationId": "start_sync_api_shows__show_id__sync_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSyncStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sync/cancel": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Stop the running sync of a show",
+        "operationId": "cancel_sync_api_shows__show_id__sync_cancel_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSyncStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/stream": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Live progress of a show's sync",
+        "operationId": "sync_stream_api_shows__show_id__stream_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/videos": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "List a show's episodes and their states",
+        "operationId": "show_episodes_api_shows__show_id__videos_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShowEpisodeOut"
+                  },
+                  "title": "Response Show Episodes Api Shows  Show Id  Videos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/videos/{video_id}/approve": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "File a held video",
+        "operationId": "approve_video_api_shows__show_id__videos__video_id__approve_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowApproveBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowEpisodeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/videos/{video_id}/reject": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Delete a held video for good",
+        "operationId": "reject_video_api_shows__show_id__videos__video_id__reject_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowEpisodeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/videos/{video_id}/delete": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Delete a filed video's file",
+        "operationId": "delete_video_api_shows__show_id__videos__video_id__delete_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowEpisodeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/videos/{video_id}/redownload": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Fetch a missing video again",
+        "operationId": "redownload_video_api_shows__show_id__videos__video_id__redownload_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowEpisodeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/videos/{video_id}/forget": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Drop a missing or deleted video's record",
+        "operationId": "forget_video_api_shows__show_id__videos__video_id__forget_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "video_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Video Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/bulk/forget": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Forget several videos at once",
+        "operationId": "forget_videos_api_shows__show_id__bulk_forget_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowBulkBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowBulkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/bulk/delete": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Delete several filed videos' files",
+        "operationId": "delete_videos_api_shows__show_id__bulk_delete_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowBulkBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowBulkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/bulk/redownload": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Fetch several missing videos again",
+        "operationId": "redownload_videos_api_shows__show_id__bulk_redownload_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowBulkBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowBulkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/videos/move": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Move filed videos to a new or existing season",
+        "operationId": "move_videos_api_shows__show_id__videos_move_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowMoveBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowMoveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/videos/cut": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Start a new season at a video and move the later ones too",
+        "operationId": "cut_season_api_shows__show_id__videos_cut_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowCutBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowMoveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/review/approve-all": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "File every held video, or the ones given",
+        "operationId": "approve_all_api_shows__show_id__review_approve_all_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowApproveAllBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowApproveAllOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/removal-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Count what deleting a show with its files would remove",
+        "operationId": "show_removal_preview_api_shows__show_id__removal_preview_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowRemovalPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/reorder": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Set the order of episodes within and across seasons",
+        "operationId": "reorder_show_api_shows__show_id__reorder_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowReorderBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowReorderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sources/{source_id}/renumber-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Count what giving a source's season a new number would rename",
+        "description": "Read-only, like the change preview: the videos and files a season renumber would rename,\nor the reason it would be refused (a number in use, a running sync or move, a missing file).\nA refusal comes back in the body, not as an error. Nothing is saved.",
+        "operationId": "source_renumber_preview_api_shows__show_id__sources__source_id__renumber_preview_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "season_number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999,
+              "minimum": 1,
+              "title": "Season Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSourceRenumberPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sources/{source_id}/removal-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Count what removing a source with its videos would delete",
+        "operationId": "source_removal_preview_api_shows__show_id__sources__source_id__removal_preview_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSourceRemovalPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sources/{source_id}/change-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Count what turning Shorts or live streams on or off would do",
+        "description": "Read-only. Turning a kind on lists the source, which takes a moment, and counts the\nvideos the next sync would fetch; turning it off counts the videos of that kind already in the\nshow. A value equal to the source's current one is no change. Nothing is saved.",
+        "operationId": "source_change_preview_api_shows__show_id__sources__source_id__change_preview_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "include_shorts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Include Shorts"
+            }
+          },
+          {
+            "name": "include_live",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Include Live"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSourceChangePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/splice/preflight": {
       "post": {
         "tags": ["splice"],
@@ -12944,6 +14544,18 @@
             "type": "integer",
             "title": "Max Concurrent Downloads"
           },
+          "shows_concurrent_downloads": {
+            "type": "integer",
+            "title": "Shows Concurrent Downloads"
+          },
+          "shows_delay_seconds": {
+            "type": "integer",
+            "title": "Shows Delay Seconds"
+          },
+          "shows_delay_jitter_seconds": {
+            "type": "integer",
+            "title": "Shows Delay Jitter Seconds"
+          },
           "ytdlp_channel": {
             "type": "string",
             "title": "Ytdlp Channel"
@@ -12994,6 +14606,9 @@
           "gpu_accel_count",
           "download_dir",
           "max_concurrent_downloads",
+          "shows_concurrent_downloads",
+          "shows_delay_seconds",
+          "shows_delay_jitter_seconds",
           "ytdlp_channel",
           "theme",
           "encoder_family",
@@ -13215,6 +14830,48 @@
             ],
             "title": "Max Concurrent Downloads"
           },
+          "shows_concurrent_downloads": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows Concurrent Downloads",
+            "description": "Videos all shows download at once; 0 follows the Downloads limit"
+          },
+          "shows_delay_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3600.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows Delay Seconds",
+            "description": "Seconds to wait between show videos"
+          },
+          "shows_delay_jitter_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3600.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows Delay Jitter Seconds",
+            "description": "Up to this many extra random seconds to wait"
+          },
           "ytdlp_channel": {
             "anyOf": [
               {
@@ -13242,6 +14899,1294 @@
         },
         "type": "object",
         "title": "SettingsUpdate"
+      },
+      "ShowApproveAllBody": {
+        "properties": {
+          "video_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Ids",
+            "description": "Only these held videos; leave out for every held video."
+          }
+        },
+        "type": "object",
+        "title": "ShowApproveAllBody"
+      },
+      "ShowApproveAllOut": {
+        "properties": {
+          "approved": {
+            "type": "integer",
+            "title": "Approved"
+          },
+          "skipped": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "Held videos that could not be filed; they stay held."
+          }
+        },
+        "type": "object",
+        "required": ["approved", "skipped"],
+        "title": "ShowApproveAllOut"
+      },
+      "ShowApproveBody": {
+        "properties": {
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9999.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season",
+            "description": "Leave out to keep the proposal."
+          },
+          "episode": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 99999.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode",
+            "description": "Leave out to keep the proposal."
+          }
+        },
+        "type": "object",
+        "title": "ShowApproveBody"
+      },
+      "ShowBulkBody": {
+        "properties": {
+          "video_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Video Ids",
+            "description": "The videos to act on."
+          }
+        },
+        "type": "object",
+        "required": ["video_ids"],
+        "title": "ShowBulkBody"
+      },
+      "ShowBulkOut": {
+        "properties": {
+          "done": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Done",
+            "description": "Videos the action was applied to."
+          },
+          "skipped": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "Videos left alone: in another state, not in this show, or refused."
+          }
+        },
+        "type": "object",
+        "required": ["done", "skipped"],
+        "title": "ShowBulkOut"
+      },
+      "ShowCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Name",
+            "description": "The show's name."
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder",
+            "description": "A folder of its own; leave out to use the base folder plus the name."
+          }
+        },
+        "type": "object",
+        "required": ["name"],
+        "title": "ShowCreate"
+      },
+      "ShowCutBody": {
+        "properties": {
+          "video_id": {
+            "type": "integer",
+            "title": "Video Id",
+            "description": "The video that starts a new season, with every later one."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Only report what would change.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["video_id"],
+        "title": "ShowCutBody"
+      },
+      "ShowDownloadOptions": {
+        "properties": {
+          "quality": {
+            "type": "string",
+            "title": "Quality",
+            "default": "best"
+          },
+          "codec": {
+            "type": "string",
+            "title": "Codec",
+            "default": "auto"
+          },
+          "download_subs": {
+            "type": "boolean",
+            "title": "Download Subs",
+            "default": false
+          },
+          "sub_langs": {
+            "type": "string",
+            "title": "Sub Langs",
+            "default": "en"
+          },
+          "impersonate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impersonate"
+          },
+          "embed_metadata": {
+            "type": "boolean",
+            "title": "Embed Metadata",
+            "default": true
+          },
+          "embed_chapters": {
+            "type": "boolean",
+            "title": "Embed Chapters",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ShowDownloadOptions"
+      },
+      "ShowEpisodeOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "video_id": {
+            "type": "string",
+            "title": "Video Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "uploader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploader"
+          },
+          "upload_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Date"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "season_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Title"
+          },
+          "episode": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error",
+            "description": "Why a failed video failed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "video_id",
+          "title",
+          "uploader",
+          "upload_date",
+          "duration",
+          "thumbnail_url",
+          "season",
+          "season_title",
+          "episode",
+          "state",
+          "source_id"
+        ],
+        "title": "ShowEpisodeOut"
+      },
+      "ShowMoveBody": {
+        "properties": {
+          "video_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Video Ids",
+            "description": "The filed videos to move."
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season",
+            "description": "An existing season to move them to; leave out for a new one."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Only report what would change.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["video_ids"],
+        "title": "ShowMoveBody"
+      },
+      "ShowMoveOut": {
+        "properties": {
+          "season": {
+            "type": "integer",
+            "title": "Season",
+            "description": "The season the videos are in now."
+          },
+          "moved": {
+            "type": "integer",
+            "title": "Moved"
+          },
+          "renumbered": {
+            "type": "integer",
+            "title": "Renumbered",
+            "description": "Videos left behind that took a lower episode number."
+          },
+          "sources": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "The seasons the videos came from.",
+            "default": []
+          },
+          "shifted": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Shifted",
+            "description": "Seasons whose later episodes took lower numbers.",
+            "default": []
+          },
+          "emptied": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Emptied",
+            "description": "Seasons left with no records at all, removed.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": ["season", "moved", "renumbered"],
+        "title": "ShowMoveOut"
+      },
+      "ShowOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "folder": {
+            "type": "string",
+            "title": "Folder"
+          },
+          "episode_order": {
+            "type": "string",
+            "title": "Episode Order"
+          },
+          "write_metadata": {
+            "type": "boolean",
+            "title": "Write Metadata"
+          },
+          "options": {
+            "$ref": "#/components/schemas/ShowDownloadOptions"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ShowSourceOut"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "episode_count": {
+            "type": "integer",
+            "title": "Episode Count",
+            "default": 0
+          },
+          "season_count": {
+            "type": "integer",
+            "title": "Season Count",
+            "default": 0
+          },
+          "held_count": {
+            "type": "integer",
+            "title": "Held Count",
+            "default": 0
+          },
+          "missing_count": {
+            "type": "integer",
+            "title": "Missing Count",
+            "default": 0
+          },
+          "syncing": {
+            "type": "boolean",
+            "title": "Syncing",
+            "default": false
+          },
+          "has_poster": {
+            "type": "boolean",
+            "title": "Has Poster",
+            "description": "Whether the show's poster file exists yet.",
+            "default": false
+          },
+          "season_numbers_in_use": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Season Numbers In Use",
+            "description": "Season numbers a new fixed source cannot take: registered, on a video, or claimed by a source.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "folder", "episode_order", "write_metadata", "created_at"],
+        "title": "ShowOut"
+      },
+      "ShowPlaylistOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": ["id", "title", "url"],
+        "title": "ShowPlaylistOut"
+      },
+      "ShowProbeBody": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Url",
+            "description": "A video, channel or playlist link."
+          }
+        },
+        "type": "object",
+        "required": ["url"],
+        "title": "ShowProbeBody"
+      },
+      "ShowProbeOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["channel", "playlist", "video"],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "playlists": {
+            "items": {
+              "$ref": "#/components/schemas/ShowPlaylistOut"
+            },
+            "type": "array",
+            "title": "Playlists"
+          },
+          "supports_sections": {
+            "type": "boolean",
+            "title": "Supports Sections",
+            "description": "Whether the site has Shorts and live tabs."
+          }
+        },
+        "type": "object",
+        "required": ["kind", "id", "title", "playlists", "supports_sections"],
+        "title": "ShowProbeOut"
+      },
+      "ShowRemovalPreview": {
+        "properties": {
+          "videos": {
+            "type": "integer",
+            "title": "Videos",
+            "description": "Videos the show lists, which a delete with files removes."
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "Of those, the ones whose file is on disk."
+          },
+          "folder_stays": {
+            "type": "boolean",
+            "title": "Folder Stays",
+            "description": "True when the show folder holds files the show does not track, so it stays."
+          }
+        },
+        "type": "object",
+        "required": ["videos", "files", "folder_stays"],
+        "title": "ShowRemovalPreview"
+      },
+      "ShowReorderBody": {
+        "properties": {
+          "seasons": {
+            "items": {
+              "$ref": "#/components/schemas/ShowReorderSeason"
+            },
+            "type": "array",
+            "title": "Seasons",
+            "description": "The whole layout: every filed video of the show exactly once."
+          },
+          "remove_seasons": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Remove Seasons",
+            "description": "Seasons the layout leaves with no records that should be removed.",
+            "default": []
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Only report what would change.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["seasons"],
+        "title": "ShowReorderBody"
+      },
+      "ShowReorderOut": {
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "title": "Changed",
+            "description": "Videos that get a new season or episode number."
+          },
+          "created": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Created",
+            "description": "Numbers of the new seasons."
+          },
+          "emptied": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Emptied",
+            "description": "Seasons left with no records at all."
+          },
+          "removed": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Removed",
+            "description": "Seasons removed."
+          }
+        },
+        "type": "object",
+        "required": ["changed", "created", "emptied", "removed"],
+        "title": "ShowReorderOut"
+      },
+      "ShowReorderSeason": {
+        "properties": {
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season",
+            "description": "An existing season, or leave out for a new one."
+          },
+          "video_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Video Ids",
+            "description": "The filed videos of the season, in the order wanted."
+          }
+        },
+        "type": "object",
+        "required": ["video_ids"],
+        "title": "ShowReorderSeason"
+      },
+      "ShowSectionChange": {
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": ["on", "off"],
+            "title": "Direction",
+            "description": "Whether the setting is being turned on or off."
+          },
+          "supported": {
+            "type": "boolean",
+            "title": "Supported",
+            "description": "False when the link has no Shorts or live tabs."
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count",
+            "description": "On: videos of that kind the next sync would fetch, or null when the source could not be listed. Off: filed or missing videos of that kind already in the show."
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held",
+            "description": "Off: videos of that kind held for review."
+          },
+          "episode_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Episode Ids",
+            "description": "Off: the episodes counted, to pick in the list."
+          }
+        },
+        "type": "object",
+        "required": ["direction", "supported", "count", "held", "episode_ids"],
+        "title": "ShowSectionChange"
+      },
+      "ShowSourceChangePreview": {
+        "properties": {
+          "shorts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShowSectionChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when Shorts is not changing."
+          },
+          "live": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShowSectionChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when live streams is not changing."
+          }
+        },
+        "type": "object",
+        "required": ["shorts", "live"],
+        "title": "ShowSourceChangePreview"
+      },
+      "ShowSourceCreate": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Url",
+            "description": "A video, channel or playlist link."
+          },
+          "season_rule": {
+            "type": "string",
+            "enum": ["fixed", "uploader", "year", "cuts"],
+            "title": "Season Rule",
+            "default": "fixed"
+          },
+          "season_number": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Season Number",
+            "description": "Used by the fixed rule.",
+            "default": 1
+          },
+          "hold_for_review": {
+            "type": "boolean",
+            "title": "Hold For Review",
+            "default": false
+          },
+          "include_shorts": {
+            "type": "boolean",
+            "title": "Include Shorts",
+            "default": false
+          },
+          "include_live": {
+            "type": "boolean",
+            "title": "Include Live",
+            "default": false
+          },
+          "first_sync_mode": {
+            "type": "string",
+            "enum": ["all", "latest", "from_video"],
+            "title": "First Sync Mode",
+            "default": "all"
+          },
+          "first_sync_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Sync Value",
+            "description": "How many for latest, the video's id for from_video."
+          }
+        },
+        "type": "object",
+        "required": ["url"],
+        "title": "ShowSourceCreate"
+      },
+      "ShowSourceOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "show_id": {
+            "type": "integer",
+            "title": "Show Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "season_rule": {
+            "type": "string",
+            "title": "Season Rule"
+          },
+          "season_number": {
+            "type": "integer",
+            "title": "Season Number"
+          },
+          "hold_for_review": {
+            "type": "boolean",
+            "title": "Hold For Review"
+          },
+          "include_shorts": {
+            "type": "boolean",
+            "title": "Include Shorts"
+          },
+          "include_live": {
+            "type": "boolean",
+            "title": "Include Live"
+          },
+          "first_sync_mode": {
+            "type": "string",
+            "title": "First Sync Mode"
+          },
+          "first_sync_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Sync Value"
+          },
+          "first_synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Synced At"
+          },
+          "season_locked": {
+            "type": "boolean",
+            "title": "Season Locked",
+            "description": "True when the source's season exists, so its season number can no longer change. Only filled in when one show is fetched.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "show_id",
+          "position",
+          "url",
+          "kind",
+          "title",
+          "season_rule",
+          "season_number",
+          "hold_for_review",
+          "include_shorts",
+          "include_live",
+          "first_sync_mode",
+          "first_sync_value",
+          "first_synced_at"
+        ],
+        "title": "ShowSourceOut"
+      },
+      "ShowSourceRemovalPreview": {
+        "properties": {
+          "videos": {
+            "type": "integer",
+            "title": "Videos",
+            "description": "Videos that would be deleted with the source."
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "Of those, the ones whose file is on disk."
+          }
+        },
+        "type": "object",
+        "required": ["videos", "files"],
+        "title": "ShowSourceRemovalPreview"
+      },
+      "ShowSourceRenumberPreview": {
+        "properties": {
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season",
+            "description": "The source's season now, or null when refused."
+          },
+          "to": {
+            "type": "integer",
+            "title": "To",
+            "description": "The number asked for."
+          },
+          "renamed": {
+            "type": "integer",
+            "title": "Renamed",
+            "description": "Filed and missing videos whose name takes the new number."
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "Of those, the ones whose file is on disk."
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held",
+            "description": "Held videos: their files stay, their record takes the number."
+          },
+          "records": {
+            "type": "integer",
+            "title": "Records",
+            "description": "Other records (deleted, failed...) renumbered, no files."
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal",
+            "description": "Why the season cannot be renumbered, in plain words."
+          }
+        },
+        "type": "object",
+        "required": ["season", "to", "renamed", "files", "held", "records", "refusal"],
+        "title": "ShowSourceRenumberPreview"
+      },
+      "ShowSourceUpdate": {
+        "properties": {
+          "season_rule": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["fixed", "uploader", "year", "cuts"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Rule"
+          },
+          "season_number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 999.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Number"
+          },
+          "hold_for_review": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold For Review"
+          },
+          "include_shorts": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include Shorts"
+          },
+          "include_live": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include Live"
+          },
+          "move_existing": {
+            "type": "boolean",
+            "title": "Move Existing",
+            "description": "With a new season number for a source whose season already exists: also renumber that season (its folder, files, NFOs and records). Off, the number of an existing season cannot change. Not a setting of the source; it is not saved.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ShowSourceUpdate"
+      },
+      "ShowSourcesBulkBody": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ShowSourceCreate"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Sources",
+            "description": "Sources to add together. Either all are added or none; a refusal lists each bad item by its place in this list."
+          }
+        },
+        "type": "object",
+        "required": ["sources"],
+        "title": "ShowSourcesBulkBody"
+      },
+      "ShowSyncAllOut": {
+        "properties": {
+          "started": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Started"
+          },
+          "skipped": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": ["started", "skipped"],
+        "title": "ShowSyncAllOut"
+      },
+      "ShowSyncStarted": {
+        "properties": {
+          "started": {
+            "type": "boolean",
+            "title": "Started"
+          }
+        },
+        "type": "object",
+        "required": ["started"],
+        "title": "ShowSyncStarted"
+      },
+      "ShowUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder",
+            "description": "Changing it never moves files."
+          },
+          "episode_order": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["playlist", "upload_date", "manual"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Order"
+          },
+          "write_metadata": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Write Metadata"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShowDownloadOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ShowUpdate"
+      },
+      "ShowVideoOut": {
+        "properties": {
+          "video_id": {
+            "type": "string",
+            "title": "Video Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail"
+          },
+          "uploader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploader"
+          },
+          "section": {
+            "type": "string",
+            "enum": ["videos", "shorts", "live"],
+            "title": "Section"
+          }
+        },
+        "type": "object",
+        "required": ["video_id", "title", "duration", "thumbnail", "uploader", "section"],
+        "title": "ShowVideoOut"
+      },
+      "ShowVideosBody": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Url"
+          },
+          "shorts": {
+            "type": "boolean",
+            "title": "Shorts",
+            "default": false
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["url"],
+        "title": "ShowVideosBody"
+      },
+      "ShowsSettings": {
+        "properties": {
+          "base_dir": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Base Dir",
+            "description": "The folder new shows are created in."
+          }
+        },
+        "type": "object",
+        "required": ["base_dir"],
+        "title": "ShowsSettings"
       },
       "SpliceMergeRequest": {
         "properties": {
@@ -14365,6 +17310,10 @@
     {
       "name": "galleries",
       "description": "Fetch galleries and albums of images and clips."
+    },
+    {
+      "name": "shows",
+      "description": "Custom shows built from channels and playlists."
     },
     {
       "name": "models",

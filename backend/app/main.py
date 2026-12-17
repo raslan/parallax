@@ -41,6 +41,8 @@ from app.api.organize import sandbox_error_handler
 from app.api.originals import router as originals_router
 from app.api.settings import get_theme, safe_theme_id
 from app.api.settings import router as settings_router
+from app.api.show_previews import router as show_previews_router
+from app.api.shows import router as shows_router
 from app.api.splice import router as splice_router
 from app.api.stats import router as stats_router
 from app.api.stream import router as stream_router
@@ -308,6 +310,9 @@ async def lifespan(app: FastAPI):
         originals.recover(db)  # back-ups a stop interrupted
     _reap_orphaned_downloads()
     _reap_orphaned_galleries()
+    from app.services import show_sync
+
+    show_sync.reap_orphans()
     from app.services.subtitle_preview import sweep_previews
 
     sweep_previews()  # temporary candidate previews never outlive an hour
@@ -456,6 +461,7 @@ _OPENAPI_TAGS = [
     },
     {"name": "downloads", "description": "Save videos and audio from links."},
     {"name": "galleries", "description": "Fetch galleries and albums of images and clips."},
+    {"name": "shows", "description": "Custom shows built from channels and playlists."},
     {"name": "models", "description": "Content detection models: list, download, remove."},
     {
         "name": "stream",
@@ -521,6 +527,8 @@ app.include_router(tool_updates_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
 app.include_router(credits_router, prefix="/api")
 app.include_router(galleries_router, prefix="/api")
+app.include_router(shows_router, prefix="/api")
+app.include_router(show_previews_router, prefix="/api")
 app.include_router(splice_router, prefix="/api", tags=["splice"])
 app.include_router(toolbox_router, prefix="/api", tags=["toolbox"])
 app.include_router(stream_router, prefix="/api")

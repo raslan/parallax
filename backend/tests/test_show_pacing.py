@@ -1,0 +1,266 @@
+import asyncio
+import os
+from pathlib import Path
+
+import pytest
+
+from app.models.download import Download, DownloadStatus
+from app.models.settings import set_setting
+from app.models.show import Show, ShowSource, ShowVideo
+from app.services import artwork, show_listing, show_pool, show_sync
+from app.services.show_listing import Entry
+
+
+@pytest.fixture(autouse=True)
+def env(fs_db, monkeypatch):
+    monkeypatch.setattr(show_sync, "SessionLocal", fs_db)
+    monkeypatch.setattr(artwork, "generate_show_artwork", lambda *a, **k: [])
+    show_sync._active.clear()
+    show_sync._runs.clear()
+    show_pool.pool = show_pool.Pool()
+    return fs_db
+
+
+@pytest.fixture
+def listing(monkeypatch):
+    state = {}
+    monkeypatch.setattr(
+        show_listing, "list_entries", lambda url, *, shorts, live: list(state.get(url, []))
+    )
+    return state
+
+
+@pytest.fixture
+def downloads(monkeypatch):
+    stats = {"active": 0, "peak": 0, "ceiling": []}
+
+    async def fake(download_id, max_concurrent=2):
+        stats["ceiling"].append(max_concurrent)
+        stats["active"] += 1
+        stats["peak"] = max(stats["peak"], stats["active"])
+        for _ in range(5):
+            await asyncio.sleep(0)
+        with show_sync.SessionLocal() as db:
+            d = db.get(Download, download_id)
+            path = os.path.join(d.output_dir, f"{d.title}.mp4")
+            await asyncio.to_thread(Path(path).write_bytes, b"clip")
+            d.status, d.output_path = DownloadStatus.COMPLETED, path
+            db.commit()
+        stats["active"] -= 1
+
+    monkeypatch.setattr(show_sync, "run_download", fake)
+    return stats
+
+
+@pytest.fixture
+def waits(monkeypatch):
+    seen = []
+
+    async def fake_sleep(seconds):
+        seen.append((seconds, show_pool.pool.busy))
+
+    monkeypatch.setattr(show_pool, "sleep", fake_sleep)
+    return seen
+
+
+def entries(prefix, n):
+    return [
+        Entry(
+            f"{prefix}{i}",
+            f"T {prefix}{i}",
+            f"https://x.example/{prefix}{i}",
+            i,
+            60.0,
+            None,
+            "U",
+            "videos",
+        )
+        for i in range(n)
+    ]
+
+
+def make_show(env, tmp_path, name):
+    folder = tmp_path / name
+    folder.mkdir()
+    with env() as db:
+        s = Show(name=name, folder=str(folder))
+        s.sources.append(
+            ShowSource(url=f"https://x.example/{name}", kind="playlist", title="P", season_number=1)
+        )
+        db.add(s)
+        db.commit()
+        return s.id
+
+
+def put(env, **settings):
+    with env() as db:
+        for k, v in settings.items():
+            set_setting(db, k, str(v))
+
+
+def run_all(*ids):
+    async def go():
+        await asyncio.gather(*(show_sync.run_sync(i) for i in ids))
+
+    asyncio.run(go())
+
+
+def test_unset_concurrency_follows_the_downloads_setting(env, tmp_path, listing, downloads):
+    put(env, max_concurrent_downloads=2)
+    sid = make_show(env, tmp_path, "Alpha")
+    listing["https://x.example/Alpha"] = entries("a", 5)
+    run_all(sid)
+    assert downloads["peak"] == 2
+    assert set(downloads["ceiling"]) == {2}
+
+
+def test_shows_value_lowers_the_pool(env, tmp_path, listing, downloads):
+    put(env, max_concurrent_downloads=3, shows_concurrent_downloads=1)
+    sid = make_show(env, tmp_path, "Alpha")
+    listing["https://x.example/Alpha"] = entries("a", 4)
+    run_all(sid)
+    assert downloads["peak"] == 1
+
+
+def test_shows_value_never_passes_the_downloads_limit(env, tmp_path, listing, downloads):
+    put(env, max_concurrent_downloads=2, shows_concurrent_downloads=5)
+    sid = make_show(env, tmp_path, "Alpha")
+    listing["https://x.example/Alpha"] = entries("a", 6)
+    run_all(sid)
+    assert downloads["peak"] == 2
+
+
+def test_zero_means_same_as_downloads(env, tmp_path, listing, downloads):
+    put(env, max_concurrent_downloads=3, shows_concurrent_downloads=0)
+    sid = make_show(env, tmp_path, "Alpha")
+    listing["https://x.example/Alpha"] = entries("a", 6)
+    run_all(sid)
+    assert downloads["peak"] == 3
+
+
+def test_two_shows_at_once_share_one_pool(env, tmp_path, listing, downloads):
+    put(env, max_concurrent_downloads=3, shows_concurrent_downloads=2)
+    a = make_show(env, tmp_path, "Alpha")
+    b = make_show(env, tmp_path, "Beta")
+    listing["https://x.example/Alpha"] = entries("a", 4)
+    listing["https://x.example/Beta"] = entries("b", 4)
+    run_all(a, b)
+    assert downloads["peak"] == 2
+    with env() as db:
+        assert db.query(ShowVideo).count() == 8
+
+
+def test_delay_separates_videos_but_not_the_first_or_the_last(
+    env, tmp_path, listing, downloads, waits
+):
+    put(env, max_concurrent_downloads=1, shows_delay_seconds=30)
+    sid = make_show(env, tmp_path, "Alpha")
+    listing["https://x.example/Alpha"] = entries("a", 3)
+    run_all(sid)
+    assert [w for w, _ in waits] == [30, 30]
+
+
+def test_a_single_video_never_waits(env, tmp_path, listing, downloads, waits):
+    put(env, shows_delay_seconds=30)
+    sid = make_show(env, tmp_path, "Alpha")
+    listing["https://x.example/Alpha"] = entries("a", 1)
+    run_all(sid)
+    assert waits == []
+
+
+def test_no_delay_by_default(env, tmp_path, listing, downloads, waits):
+    put(env, max_concurrent_downloads=1)
+    sid = make_show(env, tmp_path, "Alpha")
+    listing["https://x.example/Alpha"] = entries("a", 3)
+    run_all(sid)
+    assert waits == []
+
+
+def test_a_waiting_slot_still_counts_against_the_pool(env, tmp_path, listing, downloads, waits):
+    put(env, max_concurrent_downloads=1, shows_delay_seconds=5)
+    a = make_show(env, tmp_path, "Alpha")
+    b = make_show(env, tmp_path, "Beta")
+    listing["https://x.example/Alpha"] = entries("a", 1)
+    listing["https://x.example/Beta"] = entries("b", 1)
+    run_all(a, b)
+    assert waits == [(5, 1)]
+    assert downloads["peak"] == 1
+
+
+def test_delay_applies_across_shows(env, tmp_path, listing, downloads, waits):
+    put(env, max_concurrent_downloads=2, shows_concurrent_downloads=1, shows_delay_seconds=10)
+    a = make_show(env, tmp_path, "Alpha")
+    b = make_show(env, tmp_path, "Beta")
+    listing["https://x.example/Alpha"] = entries("a", 2)
+    listing["https://x.example/Beta"] = entries("b", 2)
+    run_all(a, b)
+    assert [w for w, _ in waits] == [10, 10, 10]
+
+
+def test_jitter_adds_a_random_part(env, tmp_path, listing, downloads, waits, monkeypatch):
+    asked = []
+    monkeypatch.setattr(show_pool.secrets, "randbelow", lambda n: asked.append(n) or n - 1)
+    put(env, max_concurrent_downloads=1, shows_delay_seconds=10, shows_delay_jitter_seconds=4)
+    sid = make_show(env, tmp_path, "Alpha")
+    listing["https://x.example/Alpha"] = entries("a", 2)
+    run_all(sid)
+    assert asked == [5]
+    assert [w for w, _ in waits] == [14]
+
+
+def test_cancel_ends_a_wait_and_the_sync(env, tmp_path, listing, downloads):
+    put(env, max_concurrent_downloads=1, shows_delay_seconds=3600)
+    sid = make_show(env, tmp_path, "Alpha")
+    listing["https://x.example/Alpha"] = entries("a", 3)
+
+    async def go():
+        task = asyncio.create_task(show_sync.run_sync(sid))
+        for _ in range(2000):
+            if show_sync.snapshot(sid)["waiting"]:
+                break
+            await asyncio.sleep(0.01)
+        assert show_sync.snapshot(sid)["waiting"] == 1
+        show_sync.cancel_sync(sid)
+        await asyncio.wait_for(task, 5)
+
+    asyncio.run(go())
+    assert not show_sync.sync_active(sid)
+    assert show_pool.pool.busy == 0
+    with env() as db:
+        states = sorted(v.state for v in db.query(ShowVideo))
+    assert states == ["failed", "failed", "filed"]
+
+
+def test_settings_round_trip_and_validation(client):
+    got = client.get("/api/settings").json()
+    assert got["shows_concurrent_downloads"] == 0
+    assert got["shows_delay_seconds"] == 0
+    assert got["shows_delay_jitter_seconds"] == 0
+    r = client.patch(
+        "/api/settings",
+        json={
+            "shows_concurrent_downloads": 3,
+            "shows_delay_seconds": 20,
+            "shows_delay_jitter_seconds": 5,
+        },
+    )
+    assert r.status_code == 200
+    got = client.get("/api/settings").json()
+    assert (got["shows_concurrent_downloads"], got["shows_delay_seconds"]) == (3, 20)
+    assert got["shows_delay_jitter_seconds"] == 5
+    for bad in (
+        {"shows_concurrent_downloads": 6},
+        {"shows_concurrent_downloads": -1},
+        {"shows_delay_seconds": 3601},
+        {"shows_delay_seconds": -1},
+        {"shows_delay_jitter_seconds": 3601},
+    ):
+        assert client.patch("/api/settings", json=bad).status_code == 422
+    client.patch(
+        "/api/settings",
+        json={
+            "shows_concurrent_downloads": 0,
+            "shows_delay_seconds": 0,
+            "shows_delay_jitter_seconds": 0,
+        },
+    )

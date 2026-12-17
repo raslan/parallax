@@ -53,6 +53,11 @@ class DownloadRequest(BaseModel):
     unmask_segments: bool = False
 
 
+def visible_downloads(db: Session):
+    """Downloads the Downloads page lists: a show's own downloads belong to its page."""
+    return db.query(Download).filter(Download.show_id.is_(None))
+
+
 def _serialize(d: Download) -> dict:
     return {
         "id": d.id,
@@ -202,7 +207,7 @@ async def retry_all_failed(db: Session = Depends(get_db)):
     """
     max_concurrent = int(get_setting(db, "max_concurrent_downloads", "2"))
     old_rows = (
-        db.query(Download)
+        visible_downloads(db)
         .filter(Download.status.in_([DownloadStatus.FAILED, DownloadStatus.CANCELLED]))
         .all()
     )
@@ -279,7 +284,7 @@ def clear_downloads(req: ClearDownloadsRequest, db: Session = Depends(get_db)):
     allowed = {DownloadStatus.COMPLETED, DownloadStatus.FAILED, DownloadStatus.CANCELLED}
     statuses = [s for s in req.statuses if s in allowed]
 
-    rows = db.query(Download).filter(Download.status.in_(statuses)).all()
+    rows = visible_downloads(db).filter(Download.status.in_(statuses)).all()
     for d in rows:
         _cleanup_part_files(d.output_dir, output_stem(d))
         db.delete(d)
@@ -292,7 +297,7 @@ def clear_downloads(req: ClearDownloadsRequest, db: Session = Depends(get_db)):
 def stop_all_downloads(db: Session = Depends(get_db)):
     """Cancel all pending/running downloads and drop records (not resumable)."""
     active = (
-        db.query(Download)
+        visible_downloads(db)
         .filter(Download.status.in_([DownloadStatus.PENDING, DownloadStatus.RUNNING]))
         .all()
     )
@@ -319,7 +324,9 @@ async def stream_downloads():
             # tabs/reconnects would otherwise exhaust the pool.
             db = SessionLocal()
             try:
-                downloads = db.query(Download).order_by(Download.created_at.desc()).limit(200).all()
+                downloads = (
+                    visible_downloads(db).order_by(Download.created_at.desc()).limit(200).all()
+                )
                 active_statuses = {DownloadStatus.PENDING, DownloadStatus.RUNNING}
                 any_active = any(d.status in active_statuses for d in downloads)
                 payload = json.dumps([_serialize(d) for d in downloads])

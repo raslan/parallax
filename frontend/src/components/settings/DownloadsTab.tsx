@@ -13,12 +13,16 @@ import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { LabeledSlider } from "@/components/LabeledSlider";
 import { downloadsSettingsSchema, seedDownloads } from "@/lib/schemas/settings";
 import { SaveButton } from "./SaveButton";
+import { ShowsPacingCard } from "./ShowsPacingCard";
 import { useSettingsForm } from "./useSettingsForm";
 
 export function DownloadsTab() {
   const { form, save } = useSettingsForm(downloadsSettingsSchema, seedDownloads, (v) => ({
     download_dir: v.downloadDir,
     max_concurrent_downloads: v.maxConcurrentDownloads,
+    shows_concurrent_downloads: v.showsConcurrentDownloads,
+    shows_delay_seconds: v.showsDelaySeconds,
+    shows_delay_jitter_seconds: v.showsDelayJitterSeconds,
     ytdlp_channel: v.ytdlpChannel,
   }));
   const [showDirPicker, setShowDirPicker] = useState(false);
@@ -113,6 +117,8 @@ export function DownloadsTab() {
           />
         </CardContent>
       </Card>
+
+      <ShowsPacingCard form={form} />
 
       <Card>
         <CardContent className="pt-6 space-y-3">

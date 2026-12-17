@@ -14,7 +14,7 @@ import {
 import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
 import { useTheme } from "@/hooks/useTheme";
 import { THEME_META } from "@/themes/registry";
-import { SECTIONS, filterSectionItems, useSectionNav } from "./nav-config";
+import { SECTIONS, filterSectionItems, groupedItems, useSectionNav } from "./nav-config";
 
 /**
  * Jump-to-anything palette. Pages come from `SECTIONS` (respecting which media
@@ -56,25 +56,32 @@ export function CommandPalette({
           <CommandInput placeholder="Jump to a page or run an action…" autoFocus />
           <CommandList>
             <CommandEmpty>No results.</CommandEmpty>
-            {SECTIONS.map((section) => (
-              <CommandGroup key={section.id} heading={section.label}>
-                {filterSectionItems(
+            {SECTIONS.flatMap((section) =>
+              groupedItems(
+                filterSectionItems(
                   section,
                   hasVideoLibraries,
                   hasImageLibraries,
                   hasAudioLibraries,
-                ).map((item) => (
-                  <CommandItem
-                    key={item.to}
-                    value={`${section.label} ${item.label}`}
-                    onSelect={() => run(() => navigate(item.to))}
-                  >
-                    <item.icon />
-                    {item.label}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
+                ),
+              ).map(({ group, items }) => (
+                <CommandGroup
+                  key={`${section.id}-${group ?? ""}`}
+                  heading={group ? `${section.label} · ${group}` : section.label}
+                >
+                  {items.map((item) => (
+                    <CommandItem
+                      key={item.to}
+                      value={`${section.label} ${item.label}`}
+                      onSelect={() => run(() => navigate(item.to))}
+                    >
+                      <item.icon />
+                      {item.label}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )),
+            )}
             <CommandSeparator />
             <CommandGroup heading="Actions">
               <CommandItem value="Open Home overview" onSelect={() => run(() => navigate("/"))}>

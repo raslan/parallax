@@ -3268,5 +3268,93 @@
     "height": 338,
     "bytes": 36640,
     "quality": 90
+  },
+  "tools/custom-shows/list": {
+    "id": "tools/custom-shows/list",
+    "kind": "still",
+    "alt": "The Custom Shows page: the base folder, then each show as a poster card with its seasons and episodes, and badges for held and missing videos.",
+    "route": "/custom-shows",
+    "src": "tools/custom-shows/list.webp",
+    "width": 1184,
+    "height": 600,
+    "bytes": 71526,
+    "quality": 90
+  },
+  "tools/custom-shows/show": {
+    "id": "tools/custom-shows/show",
+    "kind": "still",
+    "alt": "A show's page: counts for episodes, seasons and held videos, a banner for videos waiting for review, the sources feeding the show, and the episodes grouped by season.",
+    "route": "/custom-shows",
+    "src": "tools/custom-shows/show.webp",
+    "width": 1184,
+    "height": 820,
+    "bytes": 80082,
+    "quality": 90
+  },
+  "tools/custom-shows/add-source": {
+    "id": "tools/custom-shows/add-source",
+    "kind": "still",
+    "alt": "The Add source dialog after looking up a channel: its playlists are listed with a season number for each, followed by the season, first sync and new videos choices.",
+    "route": "/custom-shows",
+    "src": "tools/custom-shows/add-source.webp",
+    "width": 592,
+    "height": 814,
+    "bytes": 67860,
+    "quality": 90
+  },
+  "tools/custom-shows/selection": {
+    "id": "tools/custom-shows/selection",
+    "kind": "still",
+    "alt": "Two episodes ticked in a season, with the bar floating below them offering Delete, Move to new season and Move to season.",
+    "route": "/custom-shows",
+    "src": "tools/custom-shows/selection.webp",
+    "width": 1216,
+    "height": 420,
+    "bytes": 53816,
+    "quality": 90
+  },
+  "tools/custom-shows/reorder": {
+    "id": "tools/custom-shows/reorder",
+    "kind": "still",
+    "alt": "Reorder mode: each season lists its episodes with a grip to drag them, and a bar at the bottom with Done and Save order.",
+    "route": "/custom-shows",
+    "src": "tools/custom-shows/reorder.webp",
+    "width": 1216,
+    "height": 844,
+    "bytes": 95844,
+    "quality": 90
+  },
+  "tools/custom-shows/edit-source": {
+    "id": "tools/custom-shows/edit-source",
+    "kind": "still",
+    "alt": "The Edit source dialog for a playlist: its season number, the option to also move the videos already in the season with a preview of what will be renamed, and the review choice.",
+    "route": "/custom-shows",
+    "src": "tools/custom-shows/edit-source.webp",
+    "width": 592,
+    "height": 516,
+    "bytes": 68214,
+    "quality": 90
+  },
+  "tools/custom-shows/delete-show": {
+    "id": "tools/custom-shows/delete-show",
+    "kind": "still",
+    "alt": "The delete show confirmation with Delete the files too chosen: it counts the videos and files that would be removed and says whether the show's folder goes too.",
+    "route": "/custom-shows",
+    "src": "tools/custom-shows/delete-show.webp",
+    "width": 528,
+    "height": 326,
+    "bytes": 38766,
+    "quality": 90
+  },
+  "app/settings/custom-shows-downloads": {
+    "id": "app/settings/custom-shows-downloads",
+    "kind": "still",
+    "alt": "Settings, Downloads: the Custom Shows downloads card with how many videos at once, the wait between videos and a random extra wait.",
+    "route": "/settings?tab=downloads",
+    "src": "app/settings/custom-shows-downloads.webp",
+    "width": 1216,
+    "height": 520,
+    "bytes": 55148,
+    "quality": 90
   }
 }

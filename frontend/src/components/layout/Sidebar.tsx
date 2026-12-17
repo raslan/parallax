@@ -1,6 +1,8 @@
+import { Fragment } from "react";
 import { NavLink, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
-import { useSectionNav } from "./nav-config";
+import { groupedItems, useSectionNav } from "./nav-config";
+import { NavGroupHeading } from "./NavGroupHeading";
 import { SettingsLinks } from "./SettingsLinks";
 
 function navClass(isActive: boolean) {
@@ -31,11 +33,16 @@ export function Sidebar({ className }: { className?: string }) {
           {onSettings ? (
             <SettingsLinks rowClass={navClass} />
           ) : (
-            items.map(({ to, icon: Icon, label }) => (
-              <NavLink key={to} to={to} className={({ isActive }) => navClass(isActive)}>
-                <Icon className="h-4 w-4 shrink-0" />
-                {label}
-              </NavLink>
+            groupedItems(items).map(({ group, items: run }) => (
+              <Fragment key={group ?? ""}>
+                {group && <NavGroupHeading>{group}</NavGroupHeading>}
+                {run.map(({ to, icon: Icon, label }) => (
+                  <NavLink key={to} to={to} className={({ isActive }) => navClass(isActive)}>
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {label}
+                  </NavLink>
+                ))}
+              </Fragment>
             ))
           )}
         </div>

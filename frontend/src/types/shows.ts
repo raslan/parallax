@@ -1,0 +1,219 @@
+export type EpisodeOrder = "playlist" | "upload_date" | "manual";
+
+type SeasonRule = "fixed" | "uploader" | "year" | "cuts";
+export type FirstSyncMode = "all" | "latest" | "from_video";
+
+export interface SourceRemovalPreview {
+  videos: number;
+  files: number;
+}
+
+export interface ShowRemovalPreview {
+  videos: number;
+  files: number;
+  folder_stays: boolean;
+}
+
+export interface ShowSource {
+  id: number;
+  show_id: number;
+  position: number;
+  url: string;
+  kind: "channel" | "playlist" | "video";
+  title: string;
+  season_rule: SeasonRule;
+  season_number: number;
+  hold_for_review: boolean;
+  include_shorts: boolean;
+  include_live: boolean;
+  first_sync_mode: FirstSyncMode;
+  first_sync_value: string | null;
+  first_synced_at: string | null;
+  /** The source's season exists, so its season number can no longer change. */
+  season_locked: boolean;
+}
+
+/** The fields of a source that can be edited after it was added; only changed ones are sent. */
+export type SourceChanges = Partial<
+  Pick<
+    ShowSource,
+    "season_rule" | "season_number" | "hold_for_review" | "include_shorts" | "include_live"
+  >
+> & {
+  /** With a new number for an existing season: also renumber that season's videos. */
+  move_existing?: boolean;
+};
+
+/** What renumbering a source's season would do, or why it would be refused. */
+export interface SourceRenumberPreview {
+  season: number | null;
+  to: number;
+  renamed: number;
+  files: number;
+  held: number;
+  records: number;
+  refusal: string | null;
+}
+
+export interface SectionChange {
+  direction: "on" | "off";
+  supported: boolean;
+  /** On: videos the next sync would fetch, null when the source could not be listed. Off: the videos already in the show. */
+  count: number | null;
+  held: number;
+  episode_ids: number[];
+}
+
+export interface SourceChangePreview {
+  shorts: SectionChange | null;
+  live: SectionChange | null;
+}
+
+interface ShowDownloadOptions {
+  quality: string;
+  codec: string;
+  download_subs: boolean;
+  sub_langs: string;
+  impersonate: string | null;
+  embed_metadata: boolean;
+  embed_chapters: boolean;
+}
+
+export interface ShowSettingsPatch {
+  folder: string;
+  episode_order: EpisodeOrder;
+  write_metadata: boolean;
+  options: ShowDownloadOptions;
+}
+
+export interface Show {
+  id: number;
+  name: string;
+  folder: string;
+  episode_order: EpisodeOrder;
+  write_metadata: boolean;
+  options: ShowDownloadOptions;
+  created_at: string | null;
+  last_synced_at: string | null;
+  sources: ShowSource[];
+  episode_count: number;
+  season_count: number;
+  held_count: number;
+  missing_count: number;
+  syncing: boolean;
+  has_poster: boolean;
+  season_numbers_in_use: number[];
+}
+
+export type EpisodeState =
+  | "downloading"
+  | "held"
+  | "filed"
+  | "missing"
+  | "deleted"
+  | "rejected"
+  | "skipped"
+  | "failed";
+
+export interface ShowEpisode {
+  id: number;
+  video_id: string;
+  title: string;
+  uploader: string | null;
+  upload_date: string | null;
+  duration: number | null;
+  thumbnail_url: string | null;
+  season: number | null;
+  season_title: string | null;
+  episode: number | null;
+  state: EpisodeState;
+  source_id: number | null;
+  last_error: string | null;
+}
+
+export interface SyncSnapshot {
+  active: boolean;
+  phase: "listing" | "downloading" | "filing" | null;
+  error: string | null;
+  total: number;
+  done: number;
+  waiting: number;
+  queued: number;
+  videos: {
+    id: number;
+    title: string;
+    progress: number;
+    speed: string | null;
+    eta: string | null;
+  }[];
+}
+
+export interface SyncAllResult {
+  started: number[];
+  skipped: number[];
+}
+
+export interface PlaylistRef {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface ShowProbe {
+  kind: "channel" | "playlist" | "video";
+  id: string;
+  title: string;
+  playlists: PlaylistRef[];
+  supports_sections: boolean;
+}
+
+export interface ShowReorderSeason {
+  /** null is a new season. */
+  season: number | null;
+  video_ids: number[];
+}
+
+export interface ShowReorderResult {
+  changed: number;
+  created: number[];
+  emptied: number[];
+  removed: number[];
+}
+
+export interface ShowMoveResult {
+  season: number;
+  moved: number;
+  renumbered: number;
+  sources: number[];
+  shifted: number[];
+  emptied: number[];
+}
+
+export interface ShowVideo {
+  video_id: string;
+  title: string | null;
+  duration: number | null;
+  thumbnail: string | null;
+  uploader: string | null;
+  section: "videos" | "shorts" | "live";
+}
+
+export interface NewSourcePayload {
+  url: string;
+  season_rule: SeasonRule;
+  season_number: number;
+  hold_for_review: boolean;
+  include_shorts: boolean;
+  include_live: boolean;
+  first_sync_mode: FirstSyncMode;
+  first_sync_value: string | null;
+}
+
+export interface ShowsSettings {
+  base_dir: string;
+}
+
+export interface NewShowPayload {
+  name: string;
+  folder?: string;
+}

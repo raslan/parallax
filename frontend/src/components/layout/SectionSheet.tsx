@@ -1,8 +1,16 @@
+import { Fragment } from "react";
 import { NavLink, useLocation } from "react-router";
 import { Briefcase, Settings } from "lucide-react";
 import { FitSheetContent } from "@/components/FitSheetContent";
 import { Sheet, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { SECTIONS, sectionItemsById, useSectionNav, type SectionId } from "./nav-config";
+import {
+  SECTIONS,
+  groupedItems,
+  sectionItemsById,
+  useSectionNav,
+  type SectionId,
+} from "./nav-config";
+import { NavGroupHeading } from "./NavGroupHeading";
 import { cn } from "@/lib/utils";
 import { SettingsLinks } from "./SettingsLinks";
 
@@ -51,16 +59,21 @@ export function SectionSheet({
         </SheetDescription>
         <nav className="mt-4 flex flex-col gap-1">
           {settings && <SettingsLinks rowClass={rowClass} onSelect={close} />}
-          {items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={close}
-              className={({ isActive }) => rowClass(isActive)}
-            >
-              <item.icon className="h-4 w-4 shrink-0" />
-              {item.label}
-            </NavLink>
+          {groupedItems(items).map(({ group, items: run }) => (
+            <Fragment key={group ?? ""}>
+              {group && <NavGroupHeading>{group}</NavGroupHeading>}
+              {run.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={close}
+                  className={({ isActive }) => rowClass(isActive)}
+                >
+                  <item.icon className="h-4 w-4 shrink-0" />
+                  {item.label}
+                </NavLink>
+              ))}
+            </Fragment>
           ))}
           <div className="my-2 h-px bg-[hsl(var(--sidebar-border))]" />
           <NavLink to="/jobs" onClick={close} className={({ isActive }) => rowClass(isActive)}>

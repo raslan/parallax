@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, ArrowLeft, Folder, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TapHint } from "@/components/TapHint";
@@ -22,26 +22,44 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
   const [error, setError] = useState("");
   const [manualPath, setManualPath] = useState("");
 
-  const browse = async (path: string) => {
+  const alive = useRef(true);
+
+  /** `nearest` retries the parent folders until one exists, for a start that may be gone. */
+  const browse = async (start: string, nearest = false) => {
     setLoading(true);
     setError("");
+    let path = start;
     try {
-      const res = await api.fsBrowse(path);
-      setCurrentPath(res.path);
-      setDirs(res.dirs);
-      setParent(res.parent);
-      setManualPath("");
+      for (;;) {
+        try {
+          const res = await api.fsBrowse(path);
+          if (!alive.current) return;
+          setCurrentPath(res.path);
+          setDirs(res.dirs);
+          setParent(res.parent);
+          setManualPath("");
+          return;
+        } catch (e: unknown) {
+          const up = path.replace(/\/[^/]*\/*$/, "") || "/";
+          if (!nearest || up === path) throw e;
+          path = up;
+        }
+      }
     } catch (e: unknown) {
-      setError(getErrorMessage(e, "Cannot open directory"));
+      if (alive.current) setError(getErrorMessage(e, "Cannot open directory"));
     } finally {
-      setLoading(false);
+      if (alive.current) setLoading(false);
     }
   };
 
   useEffect(() => {
+    alive.current = true;
     // Browse is async and calls setState in callback
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void browse(initialPath);
+    void browse(initialPath, true);
+    return () => {
+      alive.current = false;
+    };
     // Browses once on mount; a later `initialPath` change must not reset the user's place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -79,6 +79,13 @@ def build_episode_nfo(
     return _render(root)
 
 
+def build_season_nfo(title: str, season: int) -> str:
+    root = ET.Element("season")
+    ET.SubElement(root, "title").text = title
+    ET.SubElement(root, "seasonnumber").text = str(season)
+    return _render(root)
+
+
 def build_tvshow_nfo(
     *, title: str, premiered: str | None = None, with_artwork: bool = False
 ) -> str:

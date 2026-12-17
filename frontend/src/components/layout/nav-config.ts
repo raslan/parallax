@@ -16,11 +16,17 @@ import {
   Maximize2,
   AudioLines,
   GalleryThumbnails,
+  Tv,
   type LucideIcon,
 } from "lucide-react";
 
 /** @public */
-export type NavItem = { to: string; icon: LucideIcon; label: string };
+export type NavItem = {
+  to: string;
+  icon: LucideIcon;
+  label: string;
+  group?: "General" | "Download";
+};
 export type SectionId = "videos" | "images" | "tools" | "audio";
 export type Section = { id: SectionId; label: string; icon: LucideIcon; items: NavItem[] };
 
@@ -67,14 +73,29 @@ export const SECTIONS: Section[] = [
     label: "Tools",
     icon: Wrench,
     items: [
-      { to: "/organize", icon: FolderTree, label: "Organize" },
-      { to: "/identify", icon: Wand2, label: "Identify" },
-      { to: "/subtitles", icon: Captions, label: "Subtitles" },
-      { to: "/downloads", icon: Download, label: "Downloads" },
-      { to: "/galleries", icon: GalleryThumbnails, label: "Galleries" },
+      { to: "/organize", icon: FolderTree, label: "Organize", group: "General" },
+      { to: "/identify", icon: Wand2, label: "Identify", group: "General" },
+      { to: "/subtitles", icon: Captions, label: "Subtitles", group: "General" },
+      { to: "/downloads", icon: Download, label: "Downloads", group: "Download" },
+      { to: "/galleries", icon: GalleryThumbnails, label: "Galleries", group: "Download" },
+      { to: "/custom-shows", icon: Tv, label: "Custom Shows", group: "Download" },
     ],
   },
 ];
+
+/** Items split into runs of the same group, in order; a section without groups is one run. */
+export function groupedItems(
+  items: NavItem[],
+): { group: NavItem["group"] | null; items: NavItem[] }[] {
+  const runs: { group: NavItem["group"] | null; items: NavItem[] }[] = [];
+  for (const item of items) {
+    const group = item.group ?? null;
+    const last = runs[runs.length - 1];
+    if (last && last.group === group) last.items.push(item);
+    else runs.push({ group, items: [item] });
+  }
+  return runs;
+}
 
 /** Longest-prefix match so `/image-compress` beats `/images` and `/audio-files` beats `/audio` etc. */
 export function routeToTab(pathname: string): SectionId | null {

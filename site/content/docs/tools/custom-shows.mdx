@@ -1,0 +1,207 @@
+---
+title: Custom Shows
+description: Turn channels, playlists and single videos into shows that Plex, Jellyfin and Kodi understand, and keep them up to date.
+---
+
+Custom Shows builds a TV show out of videos you follow online. You give it a channel, a playlist or a single video, and Parallax downloads the videos, sorts them into seasons, numbers the episodes and writes the little info files and artwork that media servers read. Later it checks again and files only what is new.
+
+You choose how it is organised. Parallax never reshuffles your shows on its own, so an episode number you have seen stays put until you change it.
+
+<Shot id="tools/custom-shows/list" />
+
+Please only download things you have the right to keep.
+
+## What a show is
+
+A show is a folder on your disk with a name, and one or more **sources** feeding it. A source is a channel, a playlist or one video. Inside the folder you get one folder per season, and every episode is named the way media servers expect, like `Backyard Astronomy - S01E03 - Title.mkv`.
+
+Alongside the videos Parallax writes a `tvshow.nfo`, an info file for every episode and season, and a poster and backdrop made from a frame of the first episode. Plex, Jellyfin and Kodi read these to show proper titles and dates. Plex ignores the season titles, which is a limit of Plex, not of Parallax.
+
+You can see which videos Parallax knows about, which are filed, and which are missing, on the show's own page.
+
+## Making a show
+
+1. Open **Tools → Custom Shows** and click **New show**.
+2. Type a **Name**. The **Folder** is filled in for you: the base folder shown at the top of the page, plus the name. Click the browse button to pick a different folder for just this show.
+3. Click **Create show**, then add a source (next section).
+
+The base folder starts as `/media/shows`. Change it with **Change** in the **Base folder** card at the top of the page. A show's folder is fixed when it is made, so changing the base folder later only affects shows you make afterwards. Parallax creates the folder the first time the show syncs.
+
+A show's folder is just a folder, not a library. If it sits inside a folder you have added as a library, the library notices the new files by itself within a few seconds.
+
+## Adding sources
+
+Open a show and click **Add source**, paste a link, and click **Look up**. Parallax tells you what it found.
+
+<Shot id="tools/custom-shows/add-source" />
+
+- **A channel** gives you everything it has published, with the newest videos picked up on later syncs.
+- **A playlist** gives you that playlist.
+- **A single video** is added on its own. The only choice is its **Season number**, and you cannot turn a single video into a source of Shorts or live streams.
+
+If a channel has playlists of its own, they are listed. Tick the ones you want and give each its own season number, so every playlist becomes its own season. Tick **Also take videos outside these playlists** to include the rest of the channel too. A channel's Shorts and live streams have their own ticks and always land in their own seasons, called Shorts and Live streams, whatever else you chose.
+
+You can add many sources to one show. A video that is in two of them is downloaded once, and the source higher in the list decides its season.
+
+### How the seasons are chosen
+
+Under **Seasons** you pick how a source's videos are split up:
+
+- **One season** (or **One per playlist**, for a channel with playlists) puts everything in the season number you give it.
+- **By uploader** makes a season for every channel that uploaded a video, named after it. This suits a playlist that gathers videos from many channels.
+- **By upload year** makes a season for each year, numbered with the year itself, for example Season 2024.
+- **Split at videos I pick** keeps the source in one season until you cut it yourself (see below).
+
+Season numbers in a show are never used twice. If you type one that is taken, the dialog says so and will not let you continue.
+
+### What the first sync fetches
+
+For a channel or playlist that already has a long history, **First sync** decides how much to take the first time:
+
+- **Everything** downloads every video.
+- **Latest** downloads only the newest videos, as many as you type.
+- **Start at a chosen video** downloads from the video you pick onward. Click **Pick a video…** and choose from the list.
+
+Videos left out this way are remembered as skipped, so they are not downloaded by a later sync. Only videos published after you added the source are picked up from then on.
+
+### Hold for review
+
+Under **New videos** you can choose **File directly** or **Hold for review**. A held video is downloaded but kept aside. A banner on the show's page says how many are waiting, and its **Review** button opens a list where you can fix the season and episode number of each video, then **Approve** to file it or **Reject** to delete it. **Approve all** files the lot. This is good for a playlist where you want a look before things land in your show.
+
+## Syncing
+
+Click **Sync** on a show, or **Sync all** at the top of the list, to look for new videos. A bar on the show's page shows how many videos are being fetched, the overall progress, and the ones that are downloading right now. **Cancel** stops it.
+
+<Shot id="tools/custom-shows/show" />
+
+New videos are downloaded into a hidden `.pending` folder inside the show's folder, then moved into their season with the right name once they finish. Media servers skip that folder, so half-finished files never show up in Plex, Jellyfin or Kodi.
+
+Only one sync runs for a show at a time, and while it runs you cannot move, reorder or delete anything in that show. Those buttons tell you to wait. Other shows can sync at the same time.
+
+Show downloads never appear on the **Downloads** page. Their progress is only on the show's page.
+
+### How new videos are numbered
+
+A new video takes the lowest episode number that is free in its season. A video you removed with **Forget** frees its number again. Videos that you delete but keep a record of hold on to theirs.
+
+In a show's **Settings** (the button at the top of its page) you can pick the **Episode order** for new videos:
+
+- **Playlist** numbers them in the order the source lists them. A channel is numbered oldest first.
+- **Upload date** numbers them by the day they were published, undated videos last.
+- **Manual** is for when you plan to arrange everything yourself.
+
+The same panel has **Write info and artwork for each episode**, the video quality options (the same ones as on the Downloads page), and the show's **Folder**. Changing the folder there does not move any files.
+
+### Videos that are not available
+
+Some videos cannot be downloaded: private videos, members-only videos, removed ones and ones from a closed channel. Parallax quietly ignores them. They get no episode, they are not counted, and they are never tried again.
+
+A video that is blocked only in your country is different, because that can change. It is shown as **Failed** and tried again on the next sync.
+
+## Choosing and fixing episodes
+
+Episodes are grouped by season on the show's page. Use the search box to find one. A row's menu has **Download again**, **Forget** and **Delete**, depending on what makes sense for it:
+
+- **Missing** means the file is gone from the disk, for example because you deleted it elsewhere. Parallax does nothing on its own. Choose **Download again** to fetch it into the same place, or **Forget** to drop it.
+- **Deleted** means you deleted it from Parallax. The record stays, so the video is not downloaded again later. **Download again** brings it back.
+- **Forget** removes the record, so the video counts as brand new on the next sync and its episode number is free to use.
+- **Delete** removes the video file, its subtitles and its info file.
+
+<Shot id="tools/custom-shows/selection" />
+
+Tick several episodes, or **Select all**, or **Select all in season**, and a bar appears with **Forget**, **Delete** and **Download again**. Each button shows how many of your picks it applies to, such as "Delete 4 of 6", so you can see what it will touch. Searching only hides rows. What you ticked stays ticked.
+
+### Moving and cutting seasons
+
+Pick one or more filed episodes and the bar offers **Move to new season** and **Move to season…** (an existing one). The same choices are in a row's menu. The old season closes the gap, so its episodes are renumbered to stay in a row. Files and info files are renamed to match.
+
+A row's menu also has two ways to split a season at that episode:
+
+- **Move to new season** moves only that video.
+- **Start new season here (and all after)** moves that video and every later video of its season into a new season.
+
+Both take effect right away, after a confirm that says what will change. Cutting a source that uses **Split at videos I pick** also decides where new videos go: a new video joins the season of the nearest video uploaded on or before it. This follows upload dates, so videos from the same day, or a playlist in a custom order, may land one season off. You can always move them.
+
+### Reordering
+
+Click **Reorder** above the episode list to rearrange freely. Drag an episode to a new place in its season, or into another season, or onto the new-season area. Nothing is touched on disk until you click **Save order**.
+
+<Shot id="tools/custom-shows/reorder" />
+
+**Save order** shows you a summary of what will be renamed, and offers to remove seasons left empty. **Discard** (or **Done**, when nothing changed) throws your changes away. Parallax asks before you leave the page with an unsaved order, if you close the tab or click a link. The browser's Back button does not ask, so press **Discard** or **Save order** first.
+
+If the show changes while you are reordering, because a sync finished, the board warns you and disables **Save order**. Discard it and start again, so no wrong numbers are written.
+
+## Editing a source
+
+Click the pencil on a source in the **Sources** card to edit it.
+
+<Shot id="tools/custom-shows/edit-source" />
+
+Changes to the season choice, the review setting and the Shorts and live ticks apply to **new videos only**. Videos already in the show keep their seasons. Turning Shorts or Live streams on or off shows how many videos are involved first, with a button to select them in the episode list.
+
+If the source owns a season of its own, its **Season number** is locked, because the folder and files already carry it. Tick **Also move the videos already in this season** to change it anyway. Parallax renames the season's folder and every file, tag and info file in it, and shows exactly what will change before you save. Episode numbers stay as they are. The change is refused if the new number is taken, or if a sync is running.
+
+## Removing a source
+
+Choose **Remove source** in the source's menu. You pick:
+
+- **Keep the videos** (the default) takes the source away but leaves every video and file in the show.
+- **Delete this source's videos** deletes those videos and files, with their subtitles and info files, and any season left empty. A video that also came from another source is kept. A count is shown first. Other episodes keep their numbers.
+
+If a file cannot be removed half-way through, Parallax keeps the source and marks what is already gone, so a sync does not fetch it again. Fix the problem and remove the source again.
+
+## Deleting a show
+
+Open the show's **Settings** and choose **Delete show…**.
+
+<Shot id="tools/custom-shows/delete-show" />
+
+You pick **Keep the files on disk** or **Delete the files too**. Keeping them forgets the show in Parallax and leaves everything in its folder as it is. Deleting removes every video Parallax filed, with its subtitles, info files and the artwork it wrote, and the empty folders left behind. The show's own folder is removed only when nothing else is inside it, so anything of yours in there stays. It never deletes a folder and everything under it.
+
+## Going slowly, to avoid being blocked
+
+Sites sometimes slow down or block a visitor who downloads a lot at once. Open **Settings → Downloads** and find the **Custom Shows downloads** card. Every show that syncs shares these settings.
+
+<Shot id="app/settings/custom-shows-downloads" />
+
+- **Videos at once** is how many videos download together. The default, **Same as Downloads**, uses the **Max concurrent downloads** setting above it. You can pick 1 to 5, but never more than that setting allows.
+- **Wait between videos (seconds)** is the pause after a video before the next one starts. 0 means no pause.
+- **Add up to (random) seconds** adds a random extra wait, from 0 up to the number you type, so the pace looks less regular.
+
+For a very big channel, one video at a time with a wait of a few seconds is a gentle choice. The waits count across every show, so two shows syncing at once still keep the same pace together.
+
+## In Plex, Jellyfin and Kodi
+
+Add the show's folder, or the base folder to get every show at once, as a **TV Shows** library in your media server. Season folders are named `Season 01`, `Season 02` and so on, and a year season is named after its year.
+
+If a show was made with different options, such as no info files, the media server will guess the details from the file names instead.
+
+## Questions and fixes
+
+**A video I expected is not in the show.**
+It may be an unavailable video (private, removed or members only), which is ignored on purpose. It may also have been left out by the **First sync** choice, or be held for review, so check the **Review** banner.
+
+**Everything shows as Missing.**
+The show's folder may be empty or its drive unplugged. Parallax does not mark anything missing when the folder looks empty, and a sync stops with a message telling you to check the drive.
+
+**A sync stops with an error about a source.**
+The link may have become private or been deleted. The message names the source. The rest of the sources still sync.
+
+**Move, reorder or delete says to wait.**
+A sync is running for that show. Wait for it to finish or press **Cancel**.
+
+**Two shows have the same video.**
+Each show keeps its own records, so the same video can be in two different shows.
+
+**Changing a season number is refused.**
+Another source or season in the show already uses that number. Pick a free one.
+
+## Advanced
+
+- Every video has a record in a small database, kept in the same data folder as the rest of Parallax. The record is also the download history and the ignore list, so a file on disk never decides what is downloaded.
+- The states are downloading, held, filed, missing, deleted, rejected, skipped and failed. Only failed ones are tried again by a sync.
+- Parallax lists a source quickly without opening every video, and compares it with the records to find what is new.
+- The files stay in a `.pending/sync-` folder until finished, with `.ignore` and `.nomedia` markers so media servers pass over it.
+- Season numbers other than years stay below 1000, so they cannot clash with a year season.
+- Moves, reorders and renumbers write to disk first and the records last. If a rename fails, everything done so far is put back.

@@ -1,6 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Star, X } from "lucide-react";
+import { Star, X } from "lucide-react";
+import { DragHandle } from "@/components/DragHandle";
 import type { VideoFile } from "@/types/file";
 import type { SplicePreflightFile } from "@/types/splice";
 import { Badge } from "@/components/ui/badge";
@@ -40,15 +41,7 @@ export function MergeOrderRow({
         isDragging && "relative z-10 shadow-lg",
       )}
     >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        aria-label="Drag to reorder"
-        className="touch-target shrink-0 cursor-grab touch-none rounded p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
+      <DragHandle {...attributes} {...listeners} aria-label="Drag to reorder" />
       <span className="w-5 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
         {position}
       </span>

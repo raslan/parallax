@@ -97,6 +97,18 @@ export const qk = {
   galleryListTypes: (name: string) => ["galleries", "urllists", name, "types"] as const,
   galleryListDir: (name: string) => ["galleries", "urllists", name, "dir"] as const,
 
+  shows: () => ["shows"] as const,
+  show: (id: number) => ["shows", id] as const,
+  showEpisodes: (id: number) => ["shows", id, "episodes"] as const,
+  showSourceRemoval: (id: number, sourceId: number) =>
+    ["shows", id, "sources", sourceId, "removal"] as const,
+  showSourceChange: (id: number, sourceId: number, shorts: boolean | null, live: boolean | null) =>
+    ["shows", id, "sources", sourceId, "change", shorts, live] as const,
+  showSourceRenumber: (id: number, sourceId: number, to: number) =>
+    ["shows", id, "sources", sourceId, "renumber", to] as const,
+  showRemoval: (id: number) => ["shows", id, "removal"] as const,
+  showsSettings: () => ["shows", "settings"] as const,
+
   settings: () => ["settings"] as const,
 
   subtitlePacks: () => ["subtitle-packs"] as const,

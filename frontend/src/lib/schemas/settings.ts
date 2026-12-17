@@ -47,6 +47,17 @@ export type AiModelsForm = z.infer<typeof aiModelsSchema>;
 export const downloadsSettingsSchema = z.object({
   downloadDir: z.string().trim().min(1, "Directory is required"),
   maxConcurrentDownloads: z.number().int().min(1).max(5),
+  showsConcurrentDownloads: z.number().int().min(0).max(5),
+  showsDelaySeconds: z
+    .number("Enter a number of seconds")
+    .int("Use whole seconds")
+    .min(0, "Cannot be negative")
+    .max(3600, "At most 3600 seconds"),
+  showsDelayJitterSeconds: z
+    .number("Enter a number of seconds")
+    .int("Use whole seconds")
+    .min(0, "Cannot be negative")
+    .max(3600, "At most 3600 seconds"),
   ytdlpChannel: z.enum(["stable", "nightly"]),
 });
 export type DownloadsSettingsForm = z.infer<typeof downloadsSettingsSchema>;
@@ -81,5 +92,8 @@ export const seedAiModels = (s: Settings): AiModelsForm => ({
 export const seedDownloads = (s: Settings): DownloadsSettingsForm => ({
   downloadDir: s.download_dir ?? "/media/downloads",
   maxConcurrentDownloads: s.max_concurrent_downloads ?? 2,
+  showsConcurrentDownloads: s.shows_concurrent_downloads ?? 0,
+  showsDelaySeconds: s.shows_delay_seconds ?? 0,
+  showsDelayJitterSeconds: s.shows_delay_jitter_seconds ?? 0,
   ytdlpChannel: s.ytdlp_channel === "nightly" ? "nightly" : "stable",
 });

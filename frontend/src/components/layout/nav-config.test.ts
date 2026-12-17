@@ -3,6 +3,7 @@ import {
   routeToTab,
   routeLabel,
   filterSectionItems,
+  groupedItems,
   SECTIONS,
   sectionItemsById,
 } from "./nav-config";
@@ -95,7 +96,32 @@ describe("sectionItemsById", () => {
       "Subtitles",
       "Downloads",
       "Galleries",
+      "Custom Shows",
     ]);
+  });
+
+  it("groups the Tools items under General and Download", () => {
+    const tools = SECTIONS.find((s) => s.id === "tools")!;
+    const groups = Object.fromEntries(tools.items.map((i) => [i.label, i.group]));
+    expect(groups).toEqual({
+      Organize: "General",
+      Identify: "General",
+      Subtitles: "General",
+      Downloads: "Download",
+      Galleries: "Download",
+      "Custom Shows": "Download",
+    });
+    expect(routeToTab("/custom-shows/3")).toBe("tools");
+  });
+
+  it("splits items into runs of the same group, and leaves ungrouped sections whole", () => {
+    const tools = SECTIONS.find((s) => s.id === "tools")!;
+    expect(groupedItems(tools.items).map((g) => [g.group, g.items.length])).toEqual([
+      ["General", 3],
+      ["Download", 3],
+    ]);
+    const videos = SECTIONS.find((s) => s.id === "videos")!;
+    expect(groupedItems(videos.items)).toEqual([{ group: null, items: videos.items }]);
   });
 
   it("lists Organize under Tools and routes it to the tools section", () => {
