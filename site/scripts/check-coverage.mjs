@@ -123,6 +123,14 @@ for (const file of mdxFiles) {
     }
   }
 }
+// The Observatory page and the landing teaser show stills through <ObShot>, which lives in app code.
+for (const file of walk(path.join(site, "app"), (f) => f.endsWith(".tsx"))) {
+  for (const m of read(file).matchAll(/<ObShot\s+id="([^"]+)"/g)) {
+    usedShots.add(m[1]);
+    if (!manifest[m[1]])
+      fail(`${rel(file)}: <ObShot id="${m[1]}" /> is not in lib/media-manifest.json`);
+  }
+}
 for (const [id, entry] of Object.entries(manifest)) {
   for (const key of ["src", "poster"]) {
     if (entry[key] && !existsSync(path.join(site, "public/media", entry[key]))) {

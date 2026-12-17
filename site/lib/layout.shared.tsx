@@ -31,6 +31,7 @@ export function SidebarFooter() {
 // landing page has its own colour strip, so there is no theme picker here.
 const homeLinks: LinkItemType[] = [
   { text: "Documentation", url: "/docs" },
+  { text: "Observatory", url: "/observatory" },
   { text: "API reference", url: "/docs/api" },
   { text: "Changelog", url: "/docs/getting-started/changelog" },
   { text: "Acknowledgements", url: "/docs/acknowledgements" },

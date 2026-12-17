@@ -543,6 +543,60 @@
   }
 }
 
+/* The Observatory teaser: a pure-black full-width panel that ignores the theme the visitor picked. */
+.lp-observatory {
+  --lp-bg: #000;
+  --lp-fg: #e9e9ee;
+  --lp-muted: #a0a0ac;
+  --lp-line: #33333d;
+  --lp-accent: #fff;
+  position: relative;
+  max-width: none;
+  margin: 0;
+  background: #000;
+  color: var(--lp-fg);
+  overflow: hidden;
+}
+.lp-ob-inner {
+  display: grid;
+  gap: 1.75rem;
+  align-items: center;
+  max-width: 76rem;
+  margin: 0 auto;
+}
+.lp-ob-shot {
+  min-width: 0;
+}
+.lp-ob-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 12%, #000 100%),
+    linear-gradient(to bottom, #000 60%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 12%, #000 100%),
+    linear-gradient(to bottom, #000 60%, transparent);
+  mask-composite: intersect;
+}
+.lp-ob-copy h2 {
+  font-size: clamp(2.1rem, 6.5vw, 3.75rem);
+}
+.lp-ob-copy p {
+  margin-top: 1rem;
+  max-width: 26rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--lp-muted);
+}
+@media (min-width: 1024px) {
+  .lp-ob-inner {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    gap: 4rem;
+  }
+}
+
 .lp-more-section h2 {
   font-size: clamp(2.1rem, 6.5vw, 3.75rem);
 }

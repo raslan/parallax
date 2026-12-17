@@ -17,5 +17,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     .getPages()
     .map((p) => p.url)
     .filter((url) => !SKIP.some((s) => url === s || url.startsWith(`${s}/`)));
-  return ["/", ...docs].map((path) => ({ url: `${SITE_URL}${path === "/" ? "" : path}` }));
+  return ["/", "/observatory", ...docs].map((path) => ({
+    url: `${SITE_URL}${path === "/" ? "" : path}`,
+  }));
 }

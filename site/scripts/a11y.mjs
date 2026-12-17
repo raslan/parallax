@@ -36,6 +36,7 @@ const ONLY_THEME = opt("--theme", "");
 // reference (tables, code), and the acknowledgements list.
 const PAGES = [
   "/",
+  "/observatory",
   "/docs",
   "/docs/tools/organize",
   "/docs/features/duplicates",

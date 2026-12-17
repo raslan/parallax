@@ -4,6 +4,7 @@ import Link from "next/link";
 import { LateFonts } from "@/components/landing/late-fonts";
 import { LoopVideo } from "@/components/landing/loop-video";
 import { Motion, Stars } from "@/components/landing/motion";
+import { ObShot } from "@/components/observatory/ob-shot";
 import { ThemeDots } from "@/components/landing/theme-dots";
 import { ZoomImage } from "@/components/landing/zoom-image";
 import type { CameraKey, ClipTake } from "@/components/landing/loop-video";
@@ -232,6 +233,26 @@ export default function LandingPage() {
             </div>
           </section>
         ))}
+
+        <section className="lp-section lp-observatory" aria-labelledby="ob-teaser-title">
+          <div className="lp-ob-inner">
+            <div className="lp-ob-shot" data-reveal="late" data-parallax="0.04">
+              <ObShot id="observatory-page/teaser" />
+            </div>
+            <div className="lp-ob-copy" data-reveal>
+              <h2 id="ob-teaser-title" className="lp-display">
+                Observatory
+              </h2>
+              <p>Parallax is where you manage it. Observatory is where you enjoy it.</p>
+              <Link href="/observatory" className="lp-link lp-more">
+                Visit Observatory
+                <svg className="lp-link-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 12h15M13 5.5 19.5 12 13 18.5" />
+                </svg>
+              </Link>
+            </div>
+          </div>
+        </section>
 
         <section className="lp-section lp-more-section" aria-labelledby="more-title">
           <h2 id="more-title" className="lp-display" data-reveal>
