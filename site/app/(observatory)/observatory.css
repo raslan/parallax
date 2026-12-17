@@ -147,9 +147,10 @@
 
 .ob-sub {
   margin: 18px 0 0;
-  font-size: clamp(16px, 2.2vw, 22px);
+  font-family: "Playfair Variable", "Playfair", Georgia, "Times New Roman", serif;
+  font-optical-sizing: auto;
+  font-size: clamp(19px, 2.6vw, 28px);
   line-height: 1.4;
-  letter-spacing: 0.01em;
   color: var(--ob-dim);
 }
 
@@ -289,10 +290,10 @@
 }
 
 .ob-about {
-  max-width: 520px;
+  max-width: 560px;
   margin: 26px 0 0;
-  font-size: 15px;
-  line-height: 1.7;
+  font-size: 17px;
+  line-height: 1.65;
   color: #c9c9d2;
 }
 
