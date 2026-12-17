@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronRight, MoreHorizontal, Pencil, Plus } from "lucide-react";
 import { ToolbarSearch } from "@/components/DataToolbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,10 +29,12 @@ const seasonBadge = (s: ShowSource) =>
 export function SourceList({
   sources,
   onAdd,
+  onEdit,
   onRemove,
 }: {
   sources: ShowSource[];
   onAdd: () => void;
+  onEdit: (source: ShowSource) => void;
   onRemove: (source: ShowSource) => void;
 }) {
   const desktop = useIsDesktop();
@@ -110,6 +112,15 @@ export function SourceList({
                     )}
                   </div>
                 </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Edit ${s.title}`}
+                  className="shrink-0 pointer-coarse:size-11"
+                  onClick={() => onEdit(s)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button

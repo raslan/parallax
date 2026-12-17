@@ -13,6 +13,8 @@ import type {
   ShowSource,
   ShowsSettings,
   ShowVideo,
+  SourceChangePreview,
+  SourceChanges,
   SourceRemovalPreview,
   SyncAllResult,
 } from "@/types/shows";
@@ -70,6 +72,23 @@ export const showsApi = {
     }),
   showSourceRemovalPreview: (showId: number, sourceId: number) =>
     req<SourceRemovalPreview>(`/shows/${showId}/sources/${sourceId}/removal-preview`),
+  updateShowSource: (showId: number, sourceId: number, body: SourceChanges) =>
+    req<ShowSource>(`/shows/${showId}/sources/${sourceId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  showSourceChangePreview: (
+    showId: number,
+    sourceId: number,
+    ask: { shorts: boolean | null; live: boolean | null },
+  ) => {
+    const params = new URLSearchParams();
+    if (ask.shorts !== null) params.set("include_shorts", String(ask.shorts));
+    if (ask.live !== null) params.set("include_live", String(ask.live));
+    return req<SourceChangePreview>(
+      `/shows/${showId}/sources/${sourceId}/change-preview?${params}`,
+    );
+  },
   syncShow: (id: number) => req<{ started: boolean }>(`/shows/${id}/sync`, { method: "POST" }),
   cancelShowSync: (id: number) =>
     req<{ started: boolean }>(`/shows/${id}/sync/cancel`, { method: "POST" }),

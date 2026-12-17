@@ -1,4 +1,4 @@
-import type { FirstSyncMode, NewSourcePayload, ShowProbe } from "@/types/shows";
+import type { FirstSyncMode, NewSourcePayload, ShowProbe, ShowSource } from "@/types/shows";
 
 export type SeasonsChoice = "playlist" | "uploader" | "year" | "cuts";
 
@@ -20,14 +20,19 @@ export interface SourceChoices {
   usedSeasons: number[];
 }
 
-const seasonOf = (raw: string | undefined, fallback: number) => {
+export const seasonOf = (raw: string | undefined, fallback: number) => {
   const n = Number(raw);
   return Number.isInteger(n) && n >= 1 && n <= 999 ? n : fallback;
 };
 
+export const ruleOfChoice = (choice: SeasonsChoice) => (choice === "playlist" ? "fixed" : choice);
+
+export const choiceOfRule = (rule: ShowSource["season_rule"]): SeasonsChoice =>
+  rule === "fixed" ? "playlist" : rule;
+
 /** The sources a filled-in Add source form stands for, in position order. */
 export function buildSourcePayloads(c: SourceChoices): NewSourcePayload[] {
-  const rule = c.seasonsChoice === "playlist" ? "fixed" : c.seasonsChoice;
+  const rule = ruleOfChoice(c.seasonsChoice);
   const firstSyncValue =
     c.firstSync === "latest"
       ? c.latestCount.trim()

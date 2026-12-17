@@ -13,7 +13,9 @@ import { StatStrip } from "@/components/shows/StatStrip";
 import { SyncProgress } from "@/components/shows/SyncProgress";
 import { useEventSource } from "@/hooks/useEventSource";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useShowSourceEdit } from "@/hooks/useShowSourceEdit";
 import { useShowSourceRemoval } from "@/hooks/useShowSourceRemoval";
+import { EditSourceDialog } from "@/components/shows/EditSourceDialog";
 import { RemoveSourceDialog } from "@/components/shows/RemoveSourceDialog";
 import { DeleteShowDialog } from "@/components/shows/DeleteShowDialog";
 import { useShowDeletion } from "@/hooks/useShowDeletion";
@@ -102,6 +104,7 @@ export function CustomShow() {
 
   const rows = useShowEpisodeActions(id);
   const pick = useShowEpisodeSelection(listed);
+  const edit = useShowSourceEdit(id, show.data, pick.setMany);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useShowSettings(id, show.data);
@@ -156,10 +159,16 @@ export function CustomShow() {
       {data && <StatStrip show={data} />}
 
       {data ? (
-        <SourceList sources={data.sources} onAdd={() => setAdding(true)} onRemove={removal.start} />
+        <SourceList
+          sources={data.sources}
+          onAdd={() => setAdding(true)}
+          onEdit={edit.start}
+          onRemove={removal.start}
+        />
       ) : (
         <Skeleton className="h-24 w-full" />
       )}
+      <EditSourceDialog {...edit.dialog} />
       <RemoveSourceDialog
         key={removal.removing?.id}
         source={removal.removing}

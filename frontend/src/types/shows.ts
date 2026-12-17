@@ -29,6 +29,30 @@ export interface ShowSource {
   first_sync_mode: FirstSyncMode;
   first_sync_value: string | null;
   first_synced_at: string | null;
+  /** The source's season exists, so its season number can no longer change. */
+  season_locked: boolean;
+}
+
+/** The fields of a source that can be edited after it was added; only changed ones are sent. */
+export type SourceChanges = Partial<
+  Pick<
+    ShowSource,
+    "season_rule" | "season_number" | "hold_for_review" | "include_shorts" | "include_live"
+  >
+>;
+
+export interface SectionChange {
+  direction: "on" | "off";
+  supported: boolean;
+  /** On: videos the next sync would fetch, null when the source could not be listed. Off: the videos already in the show. */
+  count: number | null;
+  held: number;
+  episode_ids: number[];
+}
+
+export interface SourceChangePreview {
+  shorts: SectionChange | null;
+  live: SectionChange | null;
 }
 
 interface ShowDownloadOptions {

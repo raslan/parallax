@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { ToolbarSearch } from "@/components/DataToolbar";
 import { FitDialogContent } from "@/components/FitDialogContent";
+import { HoldField, SectionsField, SeasonsRuleField } from "@/components/shows/SourceFields";
 import { VideoPicker } from "@/components/shows/VideoPicker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -436,24 +437,13 @@ function AddSourceForm({
             </p>
           )}
 
-          <div className="space-y-1.5">
-            <p className={LABEL}>Seasons</p>
-            <ChoiceGroup
-              label="Seasons"
-              value={seasonsChoice}
-              onChange={setSeasonsChoice}
-              options={[
-                {
-                  value: "playlist",
-                  label:
-                    probe.kind === "channel" && hasPlaylists ? "One per playlist" : "One season",
-                },
-                { value: "uploader", label: "By uploader" },
-                { value: "year", label: "By upload year" },
-                { value: "cuts", label: "Split at videos I pick" },
-              ]}
-            />
-          </div>
+          <SeasonsRuleField
+            value={seasonsChoice}
+            onChange={setSeasonsChoice}
+            oneSeasonLabel={
+              probe.kind === "channel" && hasPlaylists ? "One per playlist" : "One season"
+            }
+          />
 
           <FirstSyncField
             key={`${probeUrl}|${shorts}|${live}`}
@@ -469,38 +459,10 @@ function AddSourceForm({
             onStart={setStartVideo}
           />
 
-          <div className="space-y-1.5">
-            <p className={LABEL}>New videos</p>
-            <ChoiceGroup
-              label="New videos"
-              value={hold}
-              onChange={setHold}
-              options={[
-                { value: false, label: "File directly" },
-                { value: true, label: "Hold for review" },
-              ]}
-            />
-          </div>
+          <HoldField value={hold} onChange={setHold} />
 
           {probe.supports_sections && (
-            <div className="flex flex-wrap gap-x-6 gap-y-1">
-              <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-                <Checkbox
-                  checked={shorts}
-                  onCheckedChange={(v) => setShorts(v === true)}
-                  className="touch-target"
-                />
-                Shorts
-              </label>
-              <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-                <Checkbox
-                  checked={live}
-                  onCheckedChange={(v) => setLive(v === true)}
-                  className="touch-target"
-                />
-                Live streams
-              </label>
-            </div>
+            <SectionsField shorts={shorts} live={live} onShorts={setShorts} onLive={setLive} />
           )}
         </>
       )}

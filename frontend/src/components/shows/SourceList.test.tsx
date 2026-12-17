@@ -24,10 +24,11 @@ const source = (id: number, title: string): ShowSource => ({
   first_sync_mode: "all",
   first_sync_value: null,
   first_synced_at: null,
+  season_locked: false,
 });
 
 const renderList = (sources: ShowSource[]) =>
-  render(<SourceList sources={sources} onAdd={vi.fn()} onRemove={vi.fn()} />);
+  render(<SourceList sources={sources} onAdd={vi.fn()} onEdit={vi.fn()} onRemove={vi.fn()} />);
 
 describe("SourceList", () => {
   it("is open on a desktop and shows each source with its season", () => {
@@ -36,6 +37,15 @@ describe("SourceList", () => {
     expect(screen.getByText("Part One")).toBeTruthy();
     expect(screen.getByText("Season 2")).toBeTruthy();
     expect(screen.getByText("Held")).toBeTruthy();
+  });
+
+  it("edits a source from its pencil", () => {
+    env.desktop = true;
+    const onEdit = vi.fn();
+    const sources = [source(1, "Part One"), source(2, "Part Two")];
+    render(<SourceList sources={sources} onAdd={vi.fn()} onEdit={onEdit} onRemove={vi.fn()} />);
+    fireEvent.click(screen.getByLabelText("Edit Part Two"));
+    expect(onEdit).toHaveBeenCalledWith(sources[1]);
   });
 
   it("starts folded away on a phone and opens from its heading", () => {

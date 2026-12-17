@@ -15,6 +15,8 @@ vi.mock("@/lib/api", async (importOriginal) => {
       deleteShow: vi.fn(),
       showRemovalPreview: vi.fn(),
       showSourceRemovalPreview: vi.fn(),
+      updateShowSource: vi.fn(),
+      showSourceChangePreview: vi.fn(),
       probeShowUrl: vi.fn(),
       addShowSourcesBulk: vi.fn(),
       listShowEpisodes: vi.fn(),
@@ -97,6 +99,7 @@ const withSource = {
       first_sync_mode: "all" as const,
       first_sync_value: null,
       first_synced_at: null,
+      season_locked: false,
     },
   ],
 };
@@ -473,5 +476,56 @@ describe("CustomShow delete", () => {
     await waitFor(() => expect(api.deleteShow).toHaveBeenCalled());
     expect(screen.queryByText("The shows list")).toBeNull();
     expect(toastSpy.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("CustomShow, edit source", () => {
+  const channelShow = {
+    ...withSource,
+    season_numbers_in_use: [1, 2],
+    sources: [{ ...withSource.sources[0]!, kind: "channel" as const }],
+  };
+
+  async function openEdit(show = channelShow) {
+    vi.mocked(api.getShow).mockResolvedValue(show);
+    renderPage();
+    await screen.findByText("Part One");
+    fireEvent.click(screen.getByLabelText("Edit Part One"));
+    return await screen.findByRole("dialog");
+  }
+
+  it("opens from the pencil and says the changes are for later syncs", async () => {
+    const dialog = await openEdit();
+    expect(within(dialog).getByText(/future syncs only/)).toBeTruthy();
+    expect(
+      (within(dialog).getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("sends only the fields that changed, then toasts", async () => {
+    vi.mocked(api.updateShowSource).mockResolvedValue(channelShow.sources[0]!);
+    const dialog = await openEdit();
+    fireEvent.click(within(dialog).getByText("Hold for review"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(api.updateShowSource).toHaveBeenCalledWith(4, 9, { hold_for_review: true }),
+    );
+    await waitFor(() => expect(toastSpy.success).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("selects the episodes of a kind that is turned off and closes", async () => {
+    const on = { ...channelShow.sources[0]!, include_shorts: true };
+    vi.mocked(api.listShowEpisodes).mockResolvedValue([episode(1, 1, 1, "Apple talk")]);
+    vi.mocked(api.showSourceChangePreview).mockResolvedValue({
+      shorts: { direction: "off", supported: true, count: 1, held: 0, episode_ids: [1] },
+      live: null,
+    });
+    const dialog = await openEdit({ ...channelShow, sources: [on] });
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Shorts" }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Select them/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.updateShowSource).not.toHaveBeenCalled();
+    expect(await screen.findByText(/1 selected/)).toBeTruthy();
   });
 });
