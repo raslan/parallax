@@ -8292,7 +8292,7 @@
     "/api/shows/probe": {
       "post": {
         "tags": ["shows"],
-        "summary": "Look up a channel or playlist link",
+        "summary": "Look up a video, channel or playlist link",
         "operationId": "probe_api_shows_probe_post",
         "requestBody": {
           "content": {
@@ -8331,7 +8331,7 @@
     "/api/shows/videos": {
       "post": {
         "tags": ["shows"],
-        "summary": "List the videos of a channel or playlist link",
+        "summary": "List the videos a link leads to",
         "operationId": "list_videos_api_shows_videos_post",
         "requestBody": {
           "content": {
@@ -15390,7 +15390,7 @@
             "type": "string",
             "minLength": 1,
             "title": "Url",
-            "description": "A channel or playlist link."
+            "description": "A video, channel or playlist link."
           }
         },
         "type": "object",
@@ -15401,7 +15401,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["channel", "playlist"],
+            "enum": ["channel", "playlist", "video"],
             "title": "Kind"
           },
           "id": {
@@ -15623,7 +15623,7 @@
             "type": "string",
             "minLength": 1,
             "title": "Url",
-            "description": "A channel or playlist link."
+            "description": "A video, channel or playlist link."
           },
           "season_rule": {
             "type": "string",

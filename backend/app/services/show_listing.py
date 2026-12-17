@@ -1,4 +1,4 @@
-"""Reading a channel or playlist link: what it is, which playlists a channel has, and its videos."""
+"""Reading a video, channel or playlist link: what it is, a channel's playlists, and its videos."""
 
 import json
 import subprocess
@@ -11,6 +11,7 @@ from app.services import node_runtime, ytdlp
 PROBE_TIMEOUT = 90
 LIST_TIMEOUT = 600
 _YOUTUBE_CHANNEL_PREFIXES = ("/@", "/channel/", "/c/", "/user/")
+_UNAVAILABLE = ("private", "needs_auth", "subscriber_only", "premium_only")
 _TAB_NAMES = ("videos", "shorts", "streams", "playlists", "featured", "live", "podcasts")
 
 
@@ -27,7 +28,7 @@ class PlaylistRef:
 
 @dataclass
 class Probe:
-    kind: Literal["channel", "playlist"]
+    kind: Literal["channel", "playlist", "video"]
     id: str
     title: str
     playlists: list[PlaylistRef]
@@ -49,7 +50,7 @@ class Entry:
 
 def _dump(url: str, timeout: int = PROBE_TIMEOUT) -> dict:
     if url.lstrip().startswith("-"):
-        raise ListingError("That is not a link to a channel or playlist.")
+        raise ListingError("That is not a link to a video, channel or playlist.")
     node_runtime.try_install()
     try:
         result = ytdlp.run(
@@ -61,7 +62,8 @@ def _dump(url: str, timeout: int = PROBE_TIMEOUT) -> dict:
         raise ListingError("The downloader could not be started.") from None
     if result.returncode != 0 or not result.stdout.strip():
         raise ListingError(
-            "That link could not be read. It may be private, deleted, or not a channel or playlist."
+            "That link could not be read. It may be private, deleted, or not a video, channel "
+            "or playlist."
         )
     try:
         data = json.loads(result.stdout.strip())
@@ -109,12 +111,25 @@ def _playlists_of(channel_url: str) -> list[PlaylistRef]:
     return refs
 
 
+def _is_playlist_dump(data: dict) -> bool:
+    return data.get("_type") == "playlist"
+
+
+def _probe_video(data: dict, url: str) -> Probe:
+    if not data.get("id"):
+        raise ListingError("That link could not be read. It may be private or deleted.")
+    if data.get("availability") in _UNAVAILABLE:
+        raise ListingError("That video is private or limited to members, so it cannot be added.")
+    extractor = data.get("extractor_key") or data.get("extractor") or ""
+    return Probe("video", str(data["id"]), data.get("title") or url, [], extractor, False)
+
+
 def probe_url(url: str, *, playlists: bool = True) -> Probe:
-    """What a link is. A single video raises ListingError; `playlists=False` skips the channel's
+    """What a link is: a channel, a playlist or one video. `playlists=False` skips the channel's
     playlist lookup for callers that only need the kind and title."""
     data = _dump(url)
-    if data.get("_type") != "playlist":
-        raise ListingError("That link is a single video. Add a channel or a playlist instead.")
+    if not _is_playlist_dump(data):
+        return _probe_video(data, url)
     extractor = data.get("extractor_key") or data.get("extractor") or ""
     kind: Literal["channel", "playlist"] = (
         "playlist" if data.get("webpage_url_basename") == "playlist" else "channel"
@@ -151,8 +166,10 @@ def _entries(
         if required:
             raise
         return []
+    # A link to one video dumps the video itself, with no entries.
+    items = data.get("entries") or [] if _is_playlist_dump(data) else [data]
     out = []
-    for i, e in enumerate(data.get("entries") or [], start=1):
+    for i, e in enumerate(items, start=1):
         if not e or not e.get("id"):
             continue
         out.append(

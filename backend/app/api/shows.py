@@ -23,6 +23,7 @@ from app.services import (
     show_seasons,
     show_source_change,
     show_sync,
+    show_video_source,
 )
 from app.services.common import spawn
 from app.services.show_options import get_base_dir, resolve_folder, safe_show_name, set_base_dir
@@ -263,9 +264,14 @@ def _norm_url(url: str) -> str:
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
 
 
+_ALREADY_VIDEO = show_video_source.ALREADY_VIDEO
+_ALREADY_SOURCE = "This show already has that channel or playlist"
+
+
 def _check_url_new(show: Show, url: str) -> None:
-    if any(_norm_url(s.url) == _norm_url(url) for s in show.sources):
-        raise HTTPException(409, "This show already has that channel or playlist")
+    same = next((s for s in show.sources if _norm_url(s.url) == _norm_url(url)), None)
+    if same is not None:
+        raise HTTPException(409, _ALREADY_VIDEO if same.kind == "video" else _ALREADY_SOURCE)
 
 
 def _get_source(show: Show, source_id: int) -> ShowSource:
@@ -275,7 +281,7 @@ def _get_source(show: Show, source_id: int) -> ShowSource:
     return source
 
 
-@router.post("/probe", summary="Look up a channel or playlist link")
+@router.post("/probe", summary="Look up a video, channel or playlist link")
 def probe(body: ShowProbeBody) -> ShowProbeOut:
     found = _probed(body.url)
     return ShowProbeOut(
@@ -287,7 +293,7 @@ def probe(body: ShowProbeBody) -> ShowProbeOut:
     )
 
 
-@router.post("/videos", summary="List the videos of a channel or playlist link")
+@router.post("/videos", summary="List the videos a link leads to")
 def list_videos(body: ShowVideosBody) -> list[ShowVideoOut]:
     try:
         entries = show_listing.list_entries(body.url.strip(), shorts=body.shorts, live=body.live)
@@ -316,6 +322,8 @@ def add_source(
         if body.season_rule in ("fixed", "cuts"):
             _check_season_free(db, show, body.season_number)
         found = _probed(body.url, playlists=False)
+        if refusal := show_video_source.refusal(db, show, found, body.season_rule):
+            raise HTTPException(*refusal)
         source = _new_source(body, found, max((s.position for s in show.sources), default=-1) + 1)
         show.sources.append(source)
         db.commit()
@@ -333,6 +341,8 @@ def _adding_sources(show_id: int):
 
 
 def _new_source(body: ShowSourceCreate, found: show_listing.Probe, position: int) -> ShowSource:
+    if found.kind == "video":
+        body = body.model_copy(update={"first_sync_mode": "all", "first_sync_value": None})
     return ShowSource(
         url=body.url.strip(),
         kind=found.kind,
@@ -363,24 +373,35 @@ def add_sources_bulk(
     with _adding_sources(show_id):
         show = _get(db, show_id)
         taken = set(show_seasons.used_numbers(db, show))
-        urls = {_norm_url(s.url) for s in show.sources}
+        urls = {_norm_url(s.url): s.kind for s in show.sources}
         errors: list[dict] = []
         probes: dict[int, show_listing.Probe] = {}
+        videos: set[str] = set()
         for i, item in enumerate(body.sources):
             key = _norm_url(item.url)
             if key in urls:
-                errors.append(_item_error(i, "This show already has that channel or playlist"))
+                text = _ALREADY_VIDEO if urls[key] == "video" else _ALREADY_SOURCE
+                errors.append(_item_error(i, text))
                 continue
-            urls.add(key)
+            urls[key] = "new"
             if item.season_rule in ("fixed", "cuts"):
                 if item.season_number in taken:
                     errors.append(_item_error(i, f"Season {item.season_number} is already in use"))
                     continue
                 taken.add(item.season_number)
             try:
-                probes[i] = show_listing.probe_url(item.url.strip(), playlists=False)
+                found = show_listing.probe_url(item.url.strip(), playlists=False)
             except show_listing.ListingError as e:
                 errors.append(_item_error(i, str(e)))
+                continue
+            refusal = show_video_source.refusal(db, show, found, item.season_rule)
+            if refusal is None and found.kind == "video" and found.id in videos:
+                refusal = (409, _ALREADY_VIDEO)
+            videos.add(found.id)
+            if refusal:
+                errors.append(_item_error(i, refusal[1]))
+            else:
+                probes[i] = found
         if errors:
             raise HTTPException(422, errors)
         position = max((s.position for s in show.sources), default=-1) + 1
@@ -399,6 +420,12 @@ def update_source(
     show = _get(db, show_id)
     source = _get_source(show, source_id)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    if source.kind == "video" and (
+        changes.get("season_rule", "fixed") != "fixed"
+        or changes.get("include_shorts")
+        or changes.get("include_live")
+    ):
+        raise HTTPException(400, "A single video has only its season number to change")
     rule = changes.get("season_rule", source.season_rule)
     number = changes.get("season_number", source.season_number)
     owns_season = (

@@ -481,3 +481,70 @@ def test_the_reaper_says_the_restart_interrupted_it(env, show):
         db.commit()
     show_sync.reap_orphans()
     assert "restart" in rows(env, show)["x"].last_error
+
+
+@pytest.fixture
+def video_show(env, tmp_path):
+    folder = tmp_path / "Clips"
+    folder.mkdir()
+    with env() as db:
+        s = Show(name="Clips", folder=str(folder))
+        s.sources.append(
+            ShowSource(
+                url="https://x.example/watch?v=a",
+                kind="video",
+                title="Title a",
+                season_rule="fixed",
+                season_number=7,
+            )
+        )
+        db.add(s)
+        db.commit()
+        return s.id
+
+
+def test_a_video_source_files_its_one_video_into_the_chosen_season(
+    env, video_show, listing, downloads, tmp_path
+):
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(video_show))
+    got = rows(env, video_show)
+    assert list(got) == ["a"]
+    assert (got["a"].state, got["a"].season, got["a"].episode) == (ShowVideoState.FILED, 7, 1)
+    assert "Clips - S07E01 - Title a.mp4" in os.listdir(tmp_path / "Clips" / "Season 07")
+
+
+def test_a_video_source_holds_for_review_and_syncs_once(env, video_show, listing, downloads):
+    with env() as db:
+        db.query(ShowSource).update({"hold_for_review": True})
+        db.commit()
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(video_show))
+    asyncio.run(show_sync.run_sync(video_show))
+    assert rows(env, video_show)["a"].state == ShowVideoState.HELD
+    assert downloads.seen == ["https://x.example/a"]
+
+
+@pytest.mark.parametrize("state", [ShowVideoState.REJECTED, ShowVideoState.DELETED])
+def test_a_video_source_never_fetches_a_video_the_owner_removed(
+    env, video_show, listing, downloads, state
+):
+    with env() as db:
+        db.add(ShowVideo(show_id=video_show, video_id="a", title="a", state=state))
+        db.commit()
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(video_show))
+    assert downloads.seen == []
+    assert rows(env, video_show)["a"].state == state
+
+
+def test_an_unavailable_video_source_reports_the_listing_error(
+    env, video_show, downloads, monkeypatch
+):
+    def gone(url, *, shorts, live):
+        raise show_listing.ListingError("That link could not be read.")
+
+    monkeypatch.setattr(show_listing, "list_entries", gone)
+    asyncio.run(show_sync.run_sync(video_show))
+    assert rows(env, video_show) == {}
+    assert "could not be read" in show_sync.snapshot(video_show)["error"]

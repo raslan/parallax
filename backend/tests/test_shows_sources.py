@@ -28,6 +28,9 @@ def probe(monkeypatch):
     def fake(url, **_):
         if "bad" in url:
             raise show_listing.ListingError("That link is a single video.")
+        if "watch?v=" in url:
+            vid = url.split("watch?v=")[1]
+            return show_listing.Probe("video", vid, f"Clip {vid}", [], "Youtube", False)
         kind = "playlist" if "list=" in url else "channel"
         return show_listing.Probe(kind, url, f"T {url[-3:]}", [], "YoutubeTab", True)
 
@@ -348,3 +351,163 @@ def test_bulk_non_fixed_rules_skip_the_season_clash_check(client, show, probe):
 def test_show_list_leaves_season_numbers_out(client, show, probe):
     _add(client, show, "https://y/playlist?list=a", season_number=2)
     assert client.get("/api/shows").json()[0]["season_numbers_in_use"] == []
+
+
+VIDEO = "https://www.youtube.com/watch?v="
+
+
+def _video_row(engine, show, video_id, state, source_id=None):
+    from app.models.show import ShowVideo
+
+    with Session(engine) as s:
+        s.add(ShowVideo(show_id=show["id"], video_id=video_id, state=state, source_id=source_id))
+        s.commit()
+
+
+def test_probe_route_reports_a_video(client, probe):
+    got = client.post("/api/shows/probe", json={"url": VIDEO + "abc"}).json()
+    assert (got["kind"], got["id"], got["title"], got["playlists"]) == (
+        "video",
+        "abc",
+        "Clip abc",
+        [],
+    )
+    assert got["supports_sections"] is False
+
+
+def test_videos_route_lists_the_one_video(client, monkeypatch):
+    entry = show_listing.Entry("abc", "Clip abc", VIDEO + "abc", 1, 30.0, None, "Up", "videos")
+    monkeypatch.setattr(show_listing, "list_entries", lambda url, *, shorts, live: [entry])
+    got = client.post("/api/shows/videos", json={"url": VIDEO + "abc"}).json()
+    assert [v["video_id"] for v in got] == ["abc"]
+
+
+def test_a_video_is_added_as_a_fixed_season_source(client, show, probe):
+    r = _add(client, show, VIDEO + "abc", season_number=4, hold_for_review=True)
+    assert r.status_code == 201
+    got = r.json()
+    assert (got["kind"], got["title"], got["season_rule"], got["season_number"]) == (
+        "video",
+        "Clip abc",
+        "fixed",
+        4,
+    )
+    assert got["hold_for_review"] is True
+    assert (got["include_shorts"], got["include_live"], got["first_sync_mode"]) == (
+        False,
+        False,
+        "all",
+    )
+
+
+def test_a_video_source_ignores_shorts_live_and_first_sync_choices(client, show, probe):
+    got = _add(
+        client,
+        show,
+        VIDEO + "abc",
+        include_shorts=True,
+        include_live=True,
+        first_sync_mode="latest",
+        first_sync_value="5",
+    ).json()
+    assert (got["include_shorts"], got["include_live"], got["first_sync_mode"]) == (
+        False,
+        False,
+        "all",
+    )
+    assert got["first_sync_value"] is None
+
+
+@pytest.mark.parametrize("rule", ["uploader", "year", "cuts"])
+def test_a_video_source_takes_only_the_fixed_rule(client, show, probe, rule):
+    r = _add(client, show, VIDEO + "abc", season_rule=rule)
+    assert r.status_code == 400
+    assert _sources(client, show) == []
+
+
+def test_a_video_season_clash_is_refused_like_any_source(client, show, probe):
+    _add(client, show, "https://y/playlist?list=a", season_number=2)
+    assert _add(client, show, VIDEO + "abc", season_number=2).status_code == 409
+    assert len(_sources(client, show)) == 1
+
+
+def test_the_same_video_link_twice_is_refused(client, show, probe):
+    assert _add(client, show, VIDEO + "abc", season_number=1).is_success
+    r = _add(client, show, VIDEO + "abc", season_number=2)
+    assert r.status_code == 409
+    assert r.json()["detail"] == "This show already has that video"
+
+
+def test_a_video_the_show_already_has_is_refused(client, show, probe, engine):
+    _video_row(engine, show, "abc", "filed")
+    r = _add(client, show, VIDEO + "abc")
+    assert r.status_code == 409
+    assert "already has that video" in r.json()["detail"]
+    assert _sources(client, show) == []
+
+
+@pytest.mark.parametrize("state", ["deleted", "rejected"])
+def test_a_video_the_owner_removed_stays_out_and_the_refusal_says_so(
+    client, show, probe, engine, state
+):
+    _video_row(engine, show, "abc", state)
+    r = _add(client, show, VIDEO + "abc")
+    assert r.status_code == 409
+    assert "removed or rejected" in r.json()["detail"]
+    assert _sources(client, show) == []
+
+
+def test_the_unavailable_message_reaches_the_person_and_saves_nothing(client, show, monkeypatch):
+    def gone(url, **_):
+        raise show_listing.ListingError("That video is private, so it cannot be added.")
+
+    monkeypatch.setattr(show_listing, "probe_url", gone)
+    r = _add(client, show, VIDEO + "abc")
+    assert r.status_code == 400
+    assert "cannot be added" in r.json()["detail"]
+    assert _sources(client, show) == []
+
+
+def test_bulk_accepts_video_items(client, show, probe):
+    r = _bulk(
+        client,
+        show,
+        _item("https://y/playlist?list=a", season_number=1),
+        _item(VIDEO + "abc", season_number=2, include_shorts=True, first_sync_mode="all"),
+    )
+    assert r.status_code == 201
+    assert [s["kind"] for s in r.json()] == ["playlist", "video"]
+
+
+def test_bulk_refuses_a_known_video_a_repeat_and_a_non_fixed_rule(client, show, probe, engine):
+    _video_row(engine, show, "known", "filed")
+    r = _bulk(
+        client,
+        show,
+        _item(VIDEO + "known", season_number=1),
+        _item(VIDEO + "new", season_number=2),
+        _item("https://y/watch?v=new", season_number=3),
+        _item(VIDEO + "other", season_rule="year"),
+    )
+    assert r.status_code == 422
+    assert [e["loc"][2] for e in r.json()["detail"]] == [0, 2, 3]
+    assert _sources(client, show) == []
+
+
+def test_a_video_source_can_change_its_season_and_hold_but_not_its_rule(client, show, probe):
+    source = _add(client, show, VIDEO + "abc", season_number=1).json()
+    url = f"/api/shows/{show['id']}/sources/{source['id']}"
+    got = client.patch(url, json={"season_number": 5, "hold_for_review": True}).json()
+    assert (got["season_number"], got["hold_for_review"]) == (5, True)
+    assert client.patch(url, json={"season_rule": "year"}).status_code == 400
+    assert client.patch(url, json={"include_shorts": True}).status_code == 400
+    assert client.get(f"/api/shows/{show['id']}").json()["sources"][0]["season_rule"] == "fixed"
+
+
+def test_previews_of_a_video_source_work(client, show, probe, engine):
+    source = _add(client, show, VIDEO + "abc").json()
+    _video_row(engine, show, "abc", "filed", source["id"])
+    base = f"/api/shows/{show['id']}/sources/{source['id']}"
+    assert client.get(base + "/removal-preview").json() == {"videos": 1, "files": 0}
+    got = client.get(base + "/change-preview", params={"include_shorts": True}).json()
+    assert got["shorts"]["supported"] is False and got["shorts"]["count"] == 0

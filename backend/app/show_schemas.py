@@ -218,7 +218,7 @@ class ShowSyncAllOut(BaseModel):
 
 
 class ShowSourceCreate(BaseModel):
-    url: str = Field(min_length=1, description="A channel or playlist link.")
+    url: str = Field(min_length=1, description="A video, channel or playlist link.")
     season_rule: Literal["fixed", "uploader", "year", "cuts"] = "fixed"
     season_number: int = Field(1, ge=1, le=999, description="Used by the fixed rule.")
     hold_for_review: bool = False
@@ -258,7 +258,7 @@ class ShowSourceUpdate(BaseModel):
 
 
 class ShowProbeBody(BaseModel):
-    url: str = Field(min_length=1, description="A channel or playlist link.")
+    url: str = Field(min_length=1, description="A video, channel or playlist link.")
 
 
 class ShowPlaylistOut(BaseModel):
@@ -268,7 +268,7 @@ class ShowPlaylistOut(BaseModel):
 
 
 class ShowProbeOut(BaseModel):
-    kind: Literal["channel", "playlist"]
+    kind: Literal["channel", "playlist", "video"]
     id: str
     title: str
     playlists: list[ShowPlaylistOut]

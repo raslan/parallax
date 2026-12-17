@@ -72,10 +72,52 @@ def test_probe_playlist(monkeypatch):
     assert (probe.kind, probe.title, probe.playlists) == ("playlist", "Mixed bag", [])
 
 
-def test_probe_single_video_raises_listing_error(monkeypatch):
-    _fake(monkeypatch, {"watch": {"_type": "video", "id": "v1", "title": "One"}})
-    with pytest.raises(show_listing.ListingError, match="single video"):
+VIDEO_DUMP = {
+    "_type": "video",
+    "id": "v1",
+    "title": "One",
+    "duration": 42,
+    "uploader": "Alpha",
+    "thumbnail": "https://img.example/v1.jpg",
+    "webpage_url": "https://www.youtube.com/watch?v=v1",
+    "extractor_key": "Youtube",
+}
+
+
+def test_probe_single_video_returns_a_video(monkeypatch):
+    _fake(monkeypatch, {"watch": VIDEO_DUMP})
+    probe = show_listing.probe_url("https://www.youtube.com/watch?v=v1")
+    assert (probe.kind, probe.id, probe.title) == ("video", "v1", "One")
+    assert probe.playlists == [] and probe.supports_sections is False
+
+
+@pytest.mark.parametrize("availability", ["private", "needs_auth", "subscriber_only"])
+def test_probe_of_a_video_that_cannot_be_had_is_refused(monkeypatch, availability):
+    _fake(monkeypatch, {"watch": {**VIDEO_DUMP, "availability": availability}})
+    with pytest.raises(show_listing.ListingError, match="cannot be added"):
         show_listing.probe_url("https://www.youtube.com/watch?v=v1")
+
+
+def test_a_video_link_lists_as_one_entry(monkeypatch):
+    _fake(monkeypatch, {"watch": VIDEO_DUMP})
+    got = show_listing.list_entries("https://www.youtube.com/watch?v=v1", shorts=True, live=True)
+    assert len(got) == 1
+    e = got[0]
+    assert (e.video_id, e.title, e.duration, e.uploader, e.section) == (
+        "v1",
+        "One",
+        42,
+        "Alpha",
+        "videos",
+    )
+    assert e.url == "https://www.youtube.com/watch?v=v1"
+    assert e.thumbnail == "https://img.example/v1.jpg"
+
+
+def test_an_unreadable_video_link_raises_when_listed(monkeypatch):
+    _fake(monkeypatch, {"watch": ("ERROR: Private video", 1)})
+    with pytest.raises(show_listing.ListingError):
+        show_listing.list_entries("https://www.youtube.com/watch?v=v1", shorts=False, live=False)
 
 
 def test_probe_failure_raises_listing_error(monkeypatch):
