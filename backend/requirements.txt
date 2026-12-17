@@ -1,5 +1,5 @@
-fastapi==0.165.2
-uvicorn[standard]==0.55.0
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
 sqlalchemy==2.0.59
 python-multipart==0.0.34
 imagehash==4.3.2
@@ -16,12 +16,12 @@ onnxruntime==1.32.0
 watchdog==4.0.2
 ffsubsync==0.5.1
 gallery-dl==1.32.22
-yt-dlp[default,curl-cffi]==2026.12.6
+yt-dlp[default,curl-cffi]==2026.12.12
 ncnn==1.0.20261020
 mutagen==1.48.1
-ctranslate2==4.9.2
+ctranslate2==4.9.3
 sentencepiece==0.2.3
 faster-whisper==1.2.1
-av==19.0.2
+av==19.1.0
 tokenizers==0.23.3
-huggingface-hub==2.6.0
+huggingface-hub==2.7.0
