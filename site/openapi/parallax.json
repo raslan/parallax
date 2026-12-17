@@ -14401,6 +14401,18 @@
             "type": "integer",
             "title": "Max Concurrent Downloads"
           },
+          "shows_concurrent_downloads": {
+            "type": "integer",
+            "title": "Shows Concurrent Downloads"
+          },
+          "shows_delay_seconds": {
+            "type": "integer",
+            "title": "Shows Delay Seconds"
+          },
+          "shows_delay_jitter_seconds": {
+            "type": "integer",
+            "title": "Shows Delay Jitter Seconds"
+          },
           "ytdlp_channel": {
             "type": "string",
             "title": "Ytdlp Channel"
@@ -14451,6 +14463,9 @@
           "gpu_accel_count",
           "download_dir",
           "max_concurrent_downloads",
+          "shows_concurrent_downloads",
+          "shows_delay_seconds",
+          "shows_delay_jitter_seconds",
           "ytdlp_channel",
           "theme",
           "encoder_family",
@@ -14671,6 +14686,48 @@
               }
             ],
             "title": "Max Concurrent Downloads"
+          },
+          "shows_concurrent_downloads": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows Concurrent Downloads",
+            "description": "Videos all shows download at once; 0 follows the Downloads limit"
+          },
+          "shows_delay_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3600.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows Delay Seconds",
+            "description": "Seconds to wait between show videos"
+          },
+          "shows_delay_jitter_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3600.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows Delay Jitter Seconds",
+            "description": "Up to this many extra random seconds to wait"
           },
           "ytdlp_channel": {
             "anyOf": [

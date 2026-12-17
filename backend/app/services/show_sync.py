@@ -20,6 +20,7 @@ from app.services import (
     show_health,
     show_listing,
     show_options,
+    show_pool,
     show_records,
 )
 from app.services.common import now
@@ -34,6 +35,9 @@ class Run:
     phase: str | None = None
     error: str | None = None
     cancelled: bool = False
+    waiting: int = 0
+    tasks: list[asyncio.Task] = field(default_factory=list)
+    working: set[asyncio.Task | None] = field(default_factory=set)
 
 
 _active: set[int] = set()
@@ -242,6 +246,22 @@ def _refresh_missing(show_id: int) -> None:
             show_health.refresh_missing(db, show)
 
 
+async def _paced_download(run: Run, pacing, download_id: int, max_concurrent: int) -> None:
+    task = asyncio.current_task()
+
+    def waiting(n: int) -> None:
+        run.waiting += n
+
+    await show_pool.run_paced(
+        pacing,
+        lambda: run_download(download_id, max_concurrent),
+        cancelled=lambda: run.cancelled,
+        waiting=waiting,
+        started=lambda: run.working.add(task),
+        finished=lambda: run.working.discard(task),
+    )
+
+
 async def _sync(show_id: int, run: Run) -> None:
     with SessionLocal() as db:
         show = db.get(Show, show_id)
@@ -272,6 +292,7 @@ async def _sync(show_id: int, run: Run) -> None:
             )
         }
         max_concurrent = int(get_setting(db, "max_concurrent_downloads", "2"))
+        pacing = show_pool.read_pacing(db)
         db.expunge_all()
     run.phase = "listing"
     listings, listed = await _list_sources(sources, run)
@@ -294,9 +315,12 @@ async def _sync(show_id: int, run: Run) -> None:
         download_ids = [v.download_id for v in videos if v.download_id]
     try:
         run.phase = "downloading"
-        results = await asyncio.gather(
-            *(run_download(i, max_concurrent) for i in download_ids), return_exceptions=True
-        )
+        show_pool.pool.set_limit(pacing.slots)
+        run.tasks = [
+            asyncio.ensure_future(_paced_download(run, pacing, i, max_concurrent))
+            for i in download_ids
+        ]
+        results = await asyncio.gather(*run.tasks, return_exceptions=True)
         for r in results:
             if isinstance(r, Exception):
                 logger.error("show %s: a download raised", show_id, exc_info=r)
@@ -340,6 +364,9 @@ def cancel_sync(show_id: int) -> None:
     if run is None or show_id not in _active:
         return
     run.cancelled = True
+    for task in run.tasks:
+        if task not in run.working:
+            task.cancel()
     with SessionLocal() as db:
         ids = [
             i
@@ -389,6 +416,7 @@ def snapshot(show_id: int) -> dict:
         "error": run.error,
         "total": len(run.video_ids),
         "done": done,
+        "waiting": run.waiting,
         "queued": max(len(run.video_ids) - done - len(videos), 0),
         "videos": videos,
     }

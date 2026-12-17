@@ -21,6 +21,9 @@ export interface Settings {
   gpu_accel_count: number;
   download_dir: string;
   max_concurrent_downloads: number;
+  shows_concurrent_downloads: number;
+  shows_delay_seconds: number;
+  shows_delay_jitter_seconds: number;
   ytdlp_channel: string;
   theme: string;
   encoder_family: string;
@@ -46,6 +49,9 @@ export interface UpdateSettingsBody {
   gpu_accel_count?: number;
   download_dir?: string;
   max_concurrent_downloads?: number;
+  shows_concurrent_downloads?: number;
+  shows_delay_seconds?: number;
+  shows_delay_jitter_seconds?: number;
   ytdlp_channel?: string;
   theme?: string;
 }

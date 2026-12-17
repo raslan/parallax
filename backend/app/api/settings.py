@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.settings import get_setting, set_setting
 from app.queue import update_max_concurrent
-from app.services import fs_watcher, gpu_accel, playback_copy, thumbs, translate_packs
+from app.services import fs_watcher, gpu_accel, playback_copy, show_pool, thumbs, translate_packs
 from app.services.downloader import set_max_concurrent as set_max_concurrent_downloads
 from app.services.gpu_pool import detect_gpus
 from app.services.image_analyzer import release_sessions
@@ -90,6 +90,9 @@ class SettingsRead(BaseModel):
     gpu_accel_count: int
     download_dir: str
     max_concurrent_downloads: int
+    shows_concurrent_downloads: int
+    shows_delay_seconds: int
+    shows_delay_jitter_seconds: int
     ytdlp_channel: str
     theme: str
     encoder_family: str
@@ -122,6 +125,18 @@ class SettingsUpdate(BaseModel):
     gpu_accel_count: int | None = Field(default=None, ge=0, le=64)
     download_dir: str | None = Field(default=None, max_length=512)
     max_concurrent_downloads: int | None = Field(default=None, ge=1, le=5)
+    shows_concurrent_downloads: int | None = Field(
+        default=None,
+        ge=0,
+        le=5,
+        description="Videos all shows download at once; 0 follows the Downloads limit",
+    )
+    shows_delay_seconds: int | None = Field(
+        default=None, ge=0, le=3600, description="Seconds to wait between show videos"
+    )
+    shows_delay_jitter_seconds: int | None = Field(
+        default=None, ge=0, le=3600, description="Up to this many extra random seconds to wait"
+    )
     ytdlp_channel: str | None = Field(default=None, pattern="^(stable|nightly)$")
     theme: str | None = Field(default=None, pattern=THEME_ID_PATTERN)
 
@@ -158,6 +173,9 @@ def _read_settings(db: Session) -> SettingsRead:
         gpu_accel_count=gpu_accel.read_settings(db)[1],
         download_dir=get_setting(db, _DOWNLOAD_DIR_KEY, _DOWNLOAD_DIR_DEFAULT),
         max_concurrent_downloads=int(get_setting(db, _MAX_DOWNLOADS_KEY, _MAX_DOWNLOADS_DEFAULT)),
+        shows_concurrent_downloads=int(get_setting(db, show_pool.CONCURRENT_KEY, "0")),
+        shows_delay_seconds=int(get_setting(db, show_pool.DELAY_KEY, "0")),
+        shows_delay_jitter_seconds=int(get_setting(db, show_pool.JITTER_KEY, "0")),
         ytdlp_channel=get_setting(db, _YTDLP_CHANNEL_KEY, _YTDLP_CHANNEL_DEFAULT),
         theme=get_theme(db),
         encoder_family=get_encoder_family(),
@@ -244,6 +262,13 @@ def update_settings(body: SettingsUpdate, db: Session = Depends(get_db)):
     if body.max_concurrent_downloads is not None:
         set_setting(db, _MAX_DOWNLOADS_KEY, str(body.max_concurrent_downloads))
         set_max_concurrent_downloads(body.max_concurrent_downloads)
+    for key, value in (
+        (show_pool.CONCURRENT_KEY, body.shows_concurrent_downloads),
+        (show_pool.DELAY_KEY, body.shows_delay_seconds),
+        (show_pool.JITTER_KEY, body.shows_delay_jitter_seconds),
+    ):
+        if value is not None:
+            set_setting(db, key, str(value))
     if body.ytdlp_channel is not None:
         set_setting(db, _YTDLP_CHANNEL_KEY, body.ytdlp_channel)
 

@@ -99,6 +99,7 @@ export interface SyncSnapshot {
   error: string | null;
   total: number;
   done: number;
+  waiting: number;
   queued: number;
   videos: {
     id: number;

@@ -50,6 +50,9 @@ export function SyncProgress({
           </li>
         ))}
       </ul>
+      {snapshot.waiting > 0 && (
+        <p className="text-xs text-muted-foreground">Waiting before the next video</p>
+      )}
       {snapshot.queued > 0 && (
         <p className="text-xs text-muted-foreground tabular-nums">{snapshot.queued} queued</p>
       )}

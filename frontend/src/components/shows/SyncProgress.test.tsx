@@ -12,6 +12,7 @@ const base: SyncSnapshot = {
   error: null,
   total: 7,
   done: 2,
+  waiting: 0,
   queued: 3,
   videos: [
     { id: 1, title: "First clip", progress: 30, speed: "1 MiB/s", eta: null },
@@ -36,6 +37,11 @@ describe("SyncProgress", () => {
     // (2 + 0.3 + 0.8) / 7 = 44.28%
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("44");
     expect(screen.queryByText(/queued/)).toBeNull();
+  });
+
+  it("says when it is waiting between videos", () => {
+    render(<SyncProgress snapshot={{ ...base, waiting: 1 }} onCancel={vi.fn()} />);
+    expect(screen.getByText("Waiting before the next video")).toBeTruthy();
   });
 
   it("never counts past the total", () => {
