@@ -35,6 +35,22 @@ export const showsApi = {
     req<{ started: boolean }>(`/shows/${id}/sync/cancel`, { method: "POST" }),
   syncAllShows: () => req<SyncAllResult>("/shows/sync-all", { method: "POST" }),
   listShowEpisodes: (id: number) => req<ShowEpisode[]>(`/shows/${id}/videos`),
+  approveShowVideo: (
+    showId: number,
+    videoId: number,
+    body: { season?: number; episode?: number },
+  ) =>
+    req<ShowEpisode>(`/shows/${showId}/videos/${videoId}/approve`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  rejectShowVideo: (showId: number, videoId: number) =>
+    req<ShowEpisode>(`/shows/${showId}/videos/${videoId}/reject`, { method: "POST" }),
+  approveAllShowVideos: (showId: number, videoIds?: number[]) =>
+    req<{ approved: number }>(`/shows/${showId}/review/approve-all`, {
+      method: "POST",
+      body: JSON.stringify({ video_ids: videoIds }),
+    }),
   showSyncStreamUrl: (id: number) => `${BASE}/shows/${id}/stream`,
   getShowsSettings: () => req<ShowsSettings>("/shows/settings"),
   putShowsSettings: (body: ShowsSettings) =>

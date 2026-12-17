@@ -180,6 +180,28 @@ describe("CustomShow sync and episodes", () => {
   });
 });
 
+describe("CustomShow review alert", () => {
+  it("links to the review page only while videos are held", async () => {
+    vi.mocked(api.getShow).mockResolvedValue({ ...withSource, held_count: 1 });
+    const first = renderPage();
+    expect(await screen.findByText("1 video is waiting for review.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Review/ }).getAttribute("href")).toBe(
+      "/custom-shows/4/review",
+    );
+    first.unmount();
+
+    vi.mocked(api.getShow).mockResolvedValue({ ...withSource, held_count: 4 });
+    const second = renderPage();
+    expect(await screen.findByText("4 videos are waiting for review.")).toBeTruthy();
+    second.unmount();
+
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    renderPage();
+    await screen.findByText("Alpha");
+    expect(screen.queryByText(/waiting for review/)).toBeNull();
+  });
+});
+
 describe("CustomShow", () => {
   it("shows the header, the sources and an empty episodes area", async () => {
     vi.mocked(api.getShow).mockResolvedValue(withSource);

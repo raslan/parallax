@@ -8,6 +8,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { ToolbarSearch } from "@/components/DataToolbar";
 import { AddSourceDialog } from "@/components/shows/AddSourceDialog";
 import { EpisodeTable } from "@/components/shows/EpisodeTable";
+import { ReviewAlert } from "@/components/shows/ReviewAlert";
 import { SourceList } from "@/components/shows/SourceList";
 import { StatStrip } from "@/components/shows/StatStrip";
 import { SyncProgress } from "@/components/shows/SyncProgress";
@@ -161,6 +162,8 @@ export function CustomShow() {
       </div>
 
       <SyncProgress snapshot={snapshot} onCancel={() => cancel.mutate()} />
+
+      <ReviewAlert showId={id} show={data} />
 
       {data && <StatStrip show={data} />}
 

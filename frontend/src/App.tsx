@@ -27,6 +27,7 @@ const Organize = page(() => import("@/pages/Organize"), "Organize");
 const Galleries = page(() => import("@/pages/Galleries"), "Galleries");
 const CustomShows = page(() => import("@/pages/CustomShows"), "CustomShows");
 const CustomShow = page(() => import("@/pages/CustomShow"), "CustomShow");
+const CustomShowReview = page(() => import("@/pages/CustomShowReview"), "CustomShowReview");
 const Compress = page(() => import("@/pages/Compress"), "Compress");
 const Toolbox = page(() => import("@/pages/Toolbox"), "Toolbox");
 const Splice = page(() => import("@/pages/Splice"), "Splice");
@@ -81,6 +82,7 @@ export default function App() {
                   <Route path="/galleries" element={<Galleries />} />
                   <Route path="/custom-shows" element={<CustomShows />} />
                   <Route path="/custom-shows/:id" element={<CustomShow />} />
+                  <Route path="/custom-shows/:id/review" element={<CustomShowReview />} />
                   <Route path="/compress" element={<Compress />} />
                   <Route path="/toolbox" element={<Toolbox />} />
                   <Route path="/splice" element={<Splice />} />
