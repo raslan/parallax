@@ -14,7 +14,6 @@ import os
 import re
 import select
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -41,6 +40,7 @@ from app.services.download_common import (
     parse_impersonate_targets,
 )
 from app.services.gallery_archive import seed_ytdlp_archive, ytdlp_archive_path
+from app.services.gallery_dl_install import GALLERY_DL_PKG_DIR
 from app.services.gallery_leftovers import leftover_sweep, report_args, report_options
 from app.services.gallery_options import load_options
 
@@ -70,16 +70,6 @@ PATH_RESTRICT = {
     "~": "～",
     "$": "＄",
 }
-GALLERY_DL_PKG_DIR = os.path.join(GALLERY_DL_DIR, "site")
-GALLERY_DL_NIGHTLY_SPEC = "gallery-dl @ https://codeberg.org/mikf/gallery-dl/archive/master.tar.gz"
-# gallery-dl's `ytdl:` backend imports yt-dlp as a Python module (the standalone binary the
-# Downloads page uses can't be imported), so it rides along in the same --target dir. The
-# `.dev0` bound makes pip prefer yt-dlp's nightly builds without a global --pre, which would
-# also admit pre-release *dependencies*. `curl-cffi` is its own extra (not part of `default`):
-# without it `--impersonate` has no targets and the module can't fetch from sites that
-# fingerprint TLS.
-YTDLP_NIGHTLY_SPEC = "yt-dlp[default,curl-cffi]>=2026.1.1.dev0"
-
 EXT_SETS: dict[str, tuple[str, ...]] = {
     "video": ("mp4", "mkv", "m4v", "webm", "mov", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "ts"),
     "audio": ("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma"),
@@ -834,45 +824,3 @@ def get_gallerydl_info() -> dict:
     version = result.stdout.strip() or None
     path = GALLERY_DL_PKG_DIR if os.path.isdir(GALLERY_DL_PKG_DIR) else "site-packages"
     return {"installed": True, "version": version, "path": path}
-
-
-def install_gallerydl() -> None:
-    """pip-install the gallery-dl and yt-dlp nightlies into GALLERY_DL_PKG_DIR, atomically.
-    Blocking — callers wrap in asyncio.to_thread."""
-    os.makedirs(GALLERY_DL_DIR, exist_ok=True)
-    staging = GALLERY_DL_PKG_DIR + ".new"
-    if os.path.isdir(staging):
-        shutil.rmtree(staging, ignore_errors=True)
-    try:
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pip",
-                "install",
-                "--target",
-                staging,
-                "--upgrade",
-                GALLERY_DL_NIGHTLY_SPEC,
-                YTDLP_NIGHTLY_SPEC,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=600,
-        )
-        backup = GALLERY_DL_PKG_DIR + ".old"
-        if os.path.isdir(backup):
-            shutil.rmtree(backup, ignore_errors=True)
-        if os.path.isdir(GALLERY_DL_PKG_DIR):
-            os.replace(GALLERY_DL_PKG_DIR, backup)
-        os.replace(staging, GALLERY_DL_PKG_DIR)
-        if os.path.isdir(backup):
-            shutil.rmtree(backup, ignore_errors=True)
-    except subprocess.CalledProcessError as e:
-        shutil.rmtree(staging, ignore_errors=True)
-        tail = (e.stderr or e.stdout or "").strip()[-800:]
-        raise RuntimeError(f"pip install failed (exit {e.returncode}): {tail}") from e
-    except Exception:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise

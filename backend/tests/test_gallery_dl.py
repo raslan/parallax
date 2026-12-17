@@ -12,25 +12,17 @@ from app.models.gallery_download import GalleryDownload, GalleryDownloadStatus
 from app.schemas import GalleryOptions
 from app.services import gallery_dl, node_runtime
 from app.services.gallery_dl import (
-    GALLERY_DL_NIGHTLY_SPEC,
-    YTDLP_NIGHTLY_SPEC,
     _ladder,
     _run_gallery_sync,
     build_gallerydl_cmd,
     classify_line,
     folder_name_from_info,
-    install_gallerydl,
     safe_folder_name,
     type_filter_expr,
     ytdl_stop_position,
     ytdlp_args,
     ytdlp_sleep_requests,
 )
-
-
-def test_nightly_spec_is_git_free():
-    assert GALLERY_DL_NIGHTLY_SPEC.startswith("gallery-dl @ https://")
-    assert "git+" not in GALLERY_DL_NIGHTLY_SPEC
 
 
 def test_gallery_options_defaults():
@@ -285,29 +277,6 @@ def test_force_cancel_removes_nothing(tmp_path, monkeypatch):
         s.delete(row)
         s.commit()
     assert [p.exists() for p in (older, done, inflight)] == [True, True, True]
-
-
-def test_ytdlp_nightly_spec_allows_prereleases_for_ytdlp_only():
-    assert YTDLP_NIGHTLY_SPEC.startswith("yt-dlp[default,curl-cffi]>=")
-    assert YTDLP_NIGHTLY_SPEC.endswith(".dev0")
-
-
-def test_install_gallerydl_installs_gallerydl_and_ytdlp_together(tmp_path, monkeypatch):
-    seen = {}
-
-    def fake_run(cmd, **kw):
-        seen["cmd"] = cmd
-        os.makedirs(cmd[cmd.index("--target") + 1])
-
-    monkeypatch.setattr(gallery_dl, "GALLERY_DL_DIR", str(tmp_path))
-    monkeypatch.setattr(gallery_dl, "GALLERY_DL_PKG_DIR", str(tmp_path / "site"))
-    monkeypatch.setattr(gallery_dl.subprocess, "run", fake_run)
-    install_gallerydl()
-
-    assert GALLERY_DL_NIGHTLY_SPEC in seen["cmd"]
-    assert YTDLP_NIGHTLY_SPEC in seen["cmd"]
-    assert "--pre" not in seen["cmd"]
-    assert (tmp_path / "site").is_dir()
 
 
 def test_safe_folder_name():

@@ -14,6 +14,8 @@ import threading
 import urllib.request
 from collections.abc import Sequence
 
+import requests
+
 
 class ResizableSemaphore:
     """asyncio.Semaphore whose concurrency limit can change at runtime.
@@ -66,6 +68,15 @@ def install_binary(url: str, dest: str) -> None:
         if os.path.exists(tmp):
             os.remove(tmp)
         raise
+
+
+def latest_release_tag(releases_latest_url: str) -> str:
+    """The tag GitHub's `releases/latest` page redirects to. No API, so no rate limit. Blocking."""
+    response = requests.head(releases_latest_url, allow_redirects=False, timeout=20)
+    _, found, tag = response.headers.get("Location", "").partition("/releases/tag/")
+    if not found:
+        raise RuntimeError(f"no release behind {releases_latest_url}")
+    return tag
 
 
 def probe_version(path: str, args: Sequence[str] = ("--version",)) -> str | None:

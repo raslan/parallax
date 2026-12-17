@@ -31,6 +31,7 @@ import { downloadOptionsSchema, type DownloadOptions } from "@/lib/schemas/downl
 import { zodResolver } from "@/lib/zodResolver";
 import { YtdlpBanner } from "@/components/downloads/YtdlpBanner";
 import { CookiesModal } from "@/components/downloads-common/CookiesModal";
+import { NewVersionBadge } from "@/components/downloads-common/NewVersionBadge";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -420,6 +421,7 @@ export function Downloads() {
                     )}
                     Update
                   </button>
+                  {ytdlp.newVersion && <NewVersionBadge />}
                   {hasFailed && (
                     <button
                       onClick={handleRetryAllFailed}

@@ -7040,6 +7040,26 @@
         }
       }
     },
+    "/api/tool-updates": {
+      "get": {
+        "tags": ["downloads"],
+        "summary": "Get Tool Updates",
+        "description": "What the last background check found. Answers at once and never goes to the network.",
+        "operationId": "get_tool_updates_api_tool_updates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolStatusList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/stats/summary": {
       "get": {
         "tags": ["stats"],
@@ -13535,6 +13555,70 @@
         "type": "object",
         "required": ["t", "jobs", "files", "bytes_saved"],
         "title": "TimeseriesPoint"
+      },
+      "ToolStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "installed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest",
+            "description": "Null until a check has reached the source"
+          },
+          "update_available": {
+            "type": "boolean",
+            "title": "Update Available"
+          }
+        },
+        "type": "object",
+        "required": ["id", "installed", "latest", "update_available"],
+        "title": "ToolStatus"
+      },
+      "ToolStatusList": {
+        "properties": {
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolStatus"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": ["tools", "checked_at"],
+        "title": "ToolStatusList"
       },
       "ToolboxStartRequest": {
         "properties": {

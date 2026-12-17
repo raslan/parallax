@@ -8,6 +8,7 @@ from app.config import DATA_DIR
 from app.services import node_runtime
 from app.services.download_common import (
     install_binary,
+    latest_release_tag,
     parse_impersonate_targets,
     probe_version,
     resolve_binary,
@@ -43,6 +44,16 @@ def get_ytdlp_info() -> dict:
     if path is None:
         return {"installed": False, "version": None, "path": None}
     return {"installed": True, "version": probe_version(path), "path": path}
+
+
+def downloaded_version() -> str | None:
+    """The version of the copy in the data volume; the image's fallback does not count."""
+    return probe_version(_YTDLP_BIN) if os.path.isfile(_YTDLP_BIN) else None
+
+
+def latest_version(channel: str) -> str:
+    url = _YTDLP_URLS.get(channel, _YTDLP_URLS["stable"])
+    return latest_release_tag(url.partition("/download/")[0])
 
 
 def install_ytdlp(channel: str = "stable") -> None:

@@ -1,6 +1,6 @@
 {
   "backend/app/services/compressor.py": 1103,
   "backend/app/services/downloader.py": 815,
-  "backend/app/services/gallery_dl.py": 878,
+  "backend/app/services/gallery_dl.py": 826,
   "backend/app/services/toolbox.py": 934
 }

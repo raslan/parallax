@@ -70,13 +70,25 @@ def _install(name: str, digest: str) -> None:
                 os.remove(leftover)
 
 
+def installed_version() -> str | None:
+    return probe_version(NODE_BIN)
+
+
+def _newest() -> tuple[str, str, str]:
+    with _open("SHASUMS256.txt") as response:
+        shasums = response.read().decode()
+    return latest_release(shasums, platform.machine())
+
+
+def latest_version() -> str:
+    return _newest()[0]
+
+
 def update_node() -> None:
     """Install the newest release of the line unless it is already here. Blocking."""
     with _lock:
-        with _open("SHASUMS256.txt") as response:
-            shasums = response.read().decode()
-        version, name, digest = latest_release(shasums, platform.machine())
-        if probe_version(NODE_BIN) == version:
+        version, name, digest = _newest()
+        if installed_version() == version:
             return
         _install(name, digest)
         logger.info("Installed Node %s", version)

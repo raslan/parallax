@@ -13,6 +13,7 @@ from app.api.utils import player_file_response
 from app.database import SessionLocal, get_db
 from app.models.download import Download, DownloadStatus
 from app.models.settings import get_setting
+from app.services import tool_updates
 from app.services.common import spawn
 from app.services.downloader import (
     _cleanup_part_files,
@@ -25,7 +26,7 @@ from app.services.downloader import (
     sanitize_collision_name,
     unique_playlist_dir,
 )
-from app.services.ytdlp_binary import get_ytdlp_info, install_ytdlp, list_impersonate_targets
+from app.services.ytdlp_binary import get_ytdlp_info, list_impersonate_targets
 
 router = APIRouter(prefix="/downloads", tags=["downloads"])
 
@@ -354,10 +355,12 @@ async def ytdlp_impersonate_targets():
 
 
 @router.post("/ytdlp/update")
-async def ytdlp_update(db: Session = Depends(get_db)):
-    channel = get_setting(db, "ytdlp_channel", "stable")
-    await asyncio.to_thread(install_ytdlp, channel)
-    return {"message": f"yt-dlp updated ({channel})"}
+async def ytdlp_update():
+    try:
+        changed = await asyncio.to_thread(tool_updates.update_each, "ytdlp", "node")
+    except tool_updates.ERRORS as e:
+        raise HTTPException(status_code=502, detail=f"yt-dlp update failed: {e}") from e
+    return {"message": "yt-dlp updated" if changed else "Already up to date"}
 
 
 @router.get("/{download_id}/thumbnail")

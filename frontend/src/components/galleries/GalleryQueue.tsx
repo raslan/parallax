@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGalleryDlStatus } from "@/hooks/useGalleryDlStatus";
 import { GalleryRow } from "./GalleryRow";
+import { NewVersionBadge } from "@/components/downloads-common/NewVersionBadge";
 
 type Filter = "all" | "active" | "done" | "failed";
 
@@ -93,6 +94,7 @@ export function GalleryQueue({
             )}
             Update
           </button>
+          {gdl.newVersion && <NewVersionBadge />}
           {hasFailed && (
             <button
               onClick={onRetryAllFailed}
