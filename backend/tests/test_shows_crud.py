@@ -37,8 +37,8 @@ def test_create_show_freezes_folder_from_global_base(client):
     assert client.post("/api/shows", json={"name": "Beta"}).json()["folder"] == "/c/Beta"
 
 
-def test_default_base_is_shows(client):
-    assert client.get("/api/shows/settings").json() == {"base_dir": "/shows"}
+def test_default_base_is_media_shows(client):
+    assert client.get("/api/shows/settings").json() == {"base_dir": "/media/shows"}
 
 
 def test_create_show_with_override_uses_override(client):

@@ -6,7 +6,7 @@ from app.services.renamer import safe_name
 from app.show_schemas import ShowDownloadOptions
 
 BASE_DIR_KEY = "shows_base_dir"
-DEFAULT_BASE_DIR = "/shows"
+DEFAULT_BASE_DIR = "/media/shows"
 
 
 def get_base_dir(db) -> str:

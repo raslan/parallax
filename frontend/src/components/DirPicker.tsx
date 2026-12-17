@@ -38,10 +38,33 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
     }
   };
 
+  const openNearest = async (start: string) => {
+    let path = start;
+    for (;;) {
+      try {
+        const res = await api.fsBrowse(path);
+        setCurrentPath(res.path);
+        setDirs(res.dirs);
+        setParent(res.parent);
+        setLoading(false);
+        return;
+      } catch (e: unknown) {
+        const up = path.replace(/\/[^/]*\/*$/, "") || "/";
+        if (up === path || path === "/") {
+          setError(getErrorMessage(e, "Cannot open directory"));
+          setLoading(false);
+          return;
+        }
+        path = up;
+      }
+    }
+  };
+
   useEffect(() => {
     // Browse is async and calls setState in callback
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void browse(initialPath);
+    setLoading(true);
+    void openNearest(initialPath);
     // Browses once on mount; a later `initialPath` change must not reset the user's place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
