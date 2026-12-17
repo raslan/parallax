@@ -16,8 +16,10 @@ export interface SourceChoices {
   hold: boolean;
   shorts: boolean;
   live: boolean;
-  /** Fixed season numbers the show already uses. */
+  /** Fixed season numbers the show already uses, saved sources of this session included. */
   usedSeasons: number[];
+  /** Links already saved in this session; they no longer count against `usedSeasons`. */
+  saved: string[];
 }
 
 const seasonOf = (raw: string | undefined, fallback: number) => {
@@ -72,7 +74,9 @@ export function lowestFreeSeason(taken: Iterable<number>): number {
 /** Whether two of the new sources share a season, or one is already used in the show. */
 export function seasonsClash(c: SourceChoices): boolean {
   if (c.seasonsChoice !== "playlist") return false;
-  const seasons = buildSourcePayloads(c).map((s) => s.season_number);
+  const seasons = buildSourcePayloads(c)
+    .filter((s) => !c.saved.includes(s.url))
+    .map((s) => s.season_number);
   return new Set(seasons).size !== seasons.length || seasons.some((n) => c.usedSeasons.includes(n));
 }
 

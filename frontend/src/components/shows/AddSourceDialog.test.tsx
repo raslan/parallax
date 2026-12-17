@@ -47,7 +47,7 @@ const videos: ShowVideo[] = [
   },
 ];
 
-async function setup(found: ShowProbe = probe(), usedSeasons: number[] = []) {
+async function setup(found: ShowProbe = probe(), usedSeasons: number[] = [], saved: string[] = []) {
   const onProbe = vi.fn().mockResolvedValue(found);
   const onListVideos = vi.fn().mockResolvedValue(videos);
   const onSubmit = vi.fn();
@@ -60,6 +60,7 @@ async function setup(found: ShowProbe = probe(), usedSeasons: number[] = []) {
       onListVideos={onListVideos}
       onSubmit={onSubmit}
       usedSeasons={usedSeasons}
+      saved={saved}
     />,
   );
   fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://y/@alpha" } });
@@ -166,6 +167,38 @@ describe("AddSourceDialog", () => {
     expect(screen.getByRole("button", { name: "Add source" }).hasAttribute("disabled")).toBe(true);
   });
 
+  it("keeps the season typed for a playlist when it is unticked and ticked again", async () => {
+    await setup();
+    tick("Part One");
+    fireEvent.change(screen.getByLabelText("Season for Part One"), { target: { value: "7" } });
+    tick("Part One");
+    tick("Part One");
+    expect(screen.getByLabelText("Season for Part One")).toHaveProperty("value", "7");
+  });
+
+  it("asks for the videos again when Shorts or Live is ticked after the picker opened", async () => {
+    const { onListVideos } = await setup();
+    fireEvent.click(screen.getByRole("radio", { name: "Start at a chosen video" }));
+    fireEvent.click(screen.getByRole("button", { name: /Pick a video/ }));
+    await screen.findByText("First clip");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Shorts" }));
+    fireEvent.click(screen.getByRole("button", { name: /Pick a video/ }));
+    await waitFor(() =>
+      expect(onListVideos).toHaveBeenLastCalledWith("https://y/@alpha", true, false),
+    );
+  });
+
+  it("flags a season already taken by a source saved earlier, but not the saved one itself", async () => {
+    const saved = ["https://y/playlist?list=p1"];
+    await setup(probe(), [1], saved);
+    tick("Part One");
+    fireEvent.change(screen.getByLabelText("Season for Part One"), { target: { value: "1" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    tick("Part Two");
+    fireEvent.change(screen.getByLabelText("Season for Part Two"), { target: { value: "1" } });
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
+
   it("filters playlists without losing ticks or seasons", async () => {
     const { onSubmit } = await setup();
     tick("Part One");
@@ -194,6 +227,7 @@ describe("AddSourceDialog", () => {
         onListVideos={vi.fn()}
         onSubmit={vi.fn()}
         usedSeasons={[]}
+        saved={[]}
       />,
     );
     fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://y/watch?v=1" } });

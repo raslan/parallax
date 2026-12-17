@@ -37,6 +37,8 @@ vi.mock("@/hooks/useEventSource", async () => {
 vi.mock("@/hooks/useIsDesktop", () => ({ useIsDesktop: () => true }));
 const confirmMock = vi.hoisted(() => vi.fn((_opts: unknown) => Promise.resolve(true)));
 vi.mock("@/hooks/useConfirm", () => ({ useConfirm: () => confirmMock }));
+const toastSpy = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock("sonner", () => ({ toast: toastSpy }));
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -121,6 +123,7 @@ const episode = (id: number, season: number, n: number, title: string) => ({
   episode: n,
   state: "filed" as const,
   source_id: 9,
+  last_error: null,
 });
 
 beforeEach(() => {
@@ -150,6 +153,23 @@ describe("CustomShow sync and episodes", () => {
     expect(busy.hasAttribute("disabled")).toBe(true);
     fireEvent.click(busy);
     expect(api.syncShow).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not released by an error left over from the previous run", async () => {
+    stream.snapshot = {
+      active: false,
+      phase: null,
+      error: "Old problem",
+      total: 0,
+      done: 0,
+      videos: [],
+    };
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.syncShow).mockResolvedValue({ started: true });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /^Sync$/ }));
+    const busy = await screen.findByRole("button", { name: /Syncing/ });
+    expect(busy.hasAttribute("disabled")).toBe(true);
   });
 
   it("disables Sync and shows per-video progress while the stream says active", async () => {
@@ -338,5 +358,35 @@ describe("CustomShow", () => {
     await waitFor(() => expect(api.addShowSource).toHaveBeenCalledTimes(3));
     const urls = vi.mocked(api.addShowSource).mock.calls.map((c) => c[1].url);
     expect(urls).toEqual(["https://y/p1", "https://y/p2", "https://y/p2"]);
+  });
+
+  it("names the source that failed and how many were saved", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.probeShowUrl).mockResolvedValue({
+      kind: "channel",
+      id: "c",
+      title: "Chan",
+      supports_sections: false,
+      playlists: [
+        { id: "p1", title: "First list", url: "https://y/p1" },
+        { id: "p2", title: "Second list", url: "https://y/p2" },
+      ],
+    });
+    vi.mocked(api.addShowSource)
+      .mockResolvedValueOnce(withSource.sources[0]!)
+      .mockRejectedValueOnce(new Error("409: Season 3 is already in use"));
+    renderPage();
+    await screen.findByText("Part One");
+    fireEvent.click(screen.getByRole("button", { name: "Add source" }));
+    fireEvent.change(await screen.findByLabelText("Link"), { target: { value: "https://y/@c" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "First list" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Second list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add source" }));
+    await waitFor(() =>
+      expect(toastSpy.error).toHaveBeenCalledWith(
+        expect.stringMatching(/^Added 1 of 2\. Second list failed: /),
+      ),
+    );
   });
 });

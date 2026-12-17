@@ -78,6 +78,7 @@ export interface ShowEpisode {
   episode: number | null;
   state: EpisodeState;
   source_id: number | null;
+  last_error: string | null;
 }
 
 export interface SyncSnapshot {

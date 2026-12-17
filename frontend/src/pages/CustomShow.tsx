@@ -19,17 +19,18 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { useShowEpisodeActions } from "@/hooks/useShowEpisodeActions";
 import { useShowSettings } from "@/hooks/useShowSettings";
 import { useShowCutPoints } from "@/hooks/useShowCutPoints";
-import type { NewSourcePayload, ShowSource, SyncSnapshot } from "@/types/shows";
+import { useAddShowSources } from "@/hooks/useAddShowSources";
+import type { ShowSource, SyncSnapshot } from "@/types/shows";
 
 export function CustomShow() {
   const id = Number(useParams().id);
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [adding, setAdding] = useState(false);
-  const [saved, setSaved] = useState<string[]>([]);
+  const { saved, forgetSaved, add: addSources } = useAddShowSources(id, () => setAdding(false));
   const closeAdd = (open: boolean) => {
     setAdding(open);
-    if (!open) setSaved([]);
+    if (!open) forgetSaved();
   };
 
   const show = useQuery({
@@ -46,9 +47,10 @@ export function CustomShow() {
   const [query, setQuery] = useState("");
   const [started, setStarted] = useState(false);
   const wasActive = useRef(false);
+  const staleError = useRef<string | null>(null);
   useEventSource<SyncSnapshot>(Number.isInteger(id) ? api.showSyncStreamUrl(id) : null, (snap) => {
     setSnapshot(snap);
-    if (snap.active || snap.error) setStarted(false);
+    if (snap.active || (snap.error && snap.error !== staleError.current)) setStarted(false);
     if (wasActive.current && !snap.active) refresh();
     wasActive.current = snap.active;
   });
@@ -65,6 +67,7 @@ export function CustomShow() {
   const sync = useMutation({
     mutationFn: () => api.syncShow(id),
     onSuccess: () => {
+      staleError.current = snapshot?.error ?? null;
       setStarted(true);
       void qc.invalidateQueries({ queryKey: qk.show(id) });
     },
@@ -83,16 +86,6 @@ export function CustomShow() {
     mutationFn: (v: { url: string; shorts: boolean; live: boolean }) =>
       api.listShowVideos(v.url, v.shorts, v.live),
     meta: { skipErrorToast: true },
-  });
-  const addSources = useMutation({
-    mutationFn: async (sources: NewSourcePayload[]) => {
-      for (const s of sources.filter((p) => !saved.includes(p.url))) {
-        await api.addShowSource(id, s);
-        setSaved((urls) => [...urls, s.url]);
-      }
-    },
-    onSuccess: () => closeAdd(false),
-    onSettled: refresh,
   });
   const remove = useMutation({
     mutationFn: (sourceId: number) => api.deleteShowSource(id, sourceId),
@@ -220,11 +213,12 @@ export function CustomShow() {
         onOpenChange={closeAdd}
         busy={addSources.isPending}
         usedSeasons={(data?.sources ?? [])
-          .filter((s) => s.season_rule === "fixed" && !saved.includes(s.url))
+          .filter((s) => s.season_rule === "fixed")
           .map((s) => s.season_number)}
+        saved={saved}
         onProbe={(url) => probe.mutateAsync(url)}
         onListVideos={(url, shorts, live) => listVideos.mutateAsync({ url, shorts, live })}
-        onSubmit={(sources) => addSources.mutate(sources)}
+        onSubmit={(sources, titles) => addSources.mutate({ sources, titles })}
       />
     </div>
   );

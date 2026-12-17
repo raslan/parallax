@@ -19,6 +19,7 @@ const ep = (id: number, season: number, state: EpisodeState, title: string): Sho
   episode: id,
   state,
   source_id: 1,
+  last_error: null,
 });
 
 describe("EpisodeTable", () => {
@@ -148,6 +149,49 @@ describe("EpisodeTable", () => {
     });
     fireEvent.click(await screen.findByText("Remove season start"));
     expect(onCut).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), false);
+  });
+
+  it("lists videos with no season yet under Not filed yet, with their badge and reason", () => {
+    render(
+      <EpisodeTable
+        query=""
+        episodes={[
+          { ...ep(1, 1, "filed", "Kept") },
+          {
+            ...ep(5, 1, "failed", "Broke"),
+            season: null,
+            episode: null,
+            last_error: "The download did not finish.",
+          },
+          { ...ep(6, 1, "downloading", "Coming"), season: null, episode: null },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Not filed yet")).toBeTruthy();
+    expect(screen.getByText("Broke")).toBeTruthy();
+    expect(screen.getByText("Coming")).toBeTruthy();
+    expect(screen.getByText("Failed")).toBeTruthy();
+    expect(screen.getByText("The download did not finish.")).toBeTruthy();
+  });
+
+  it("offers Forget on a failed video", async () => {
+    const onForget = vi.fn();
+    render(
+      <EpisodeTable
+        query=""
+        onDelete={vi.fn()}
+        onRedownload={vi.fn()}
+        onForget={onForget}
+        episodes={[ep(7, 1, "failed", "Broke")]}
+      />,
+    );
+    fireEvent.pointerDown(screen.getByLabelText("Actions for Broke"), {
+      button: 0,
+      ctrlKey: false,
+    });
+    expect(screen.queryByText("Download again")).toBeNull();
+    fireEvent.click(await screen.findByText("Forget"));
+    expect(onForget).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
   });
 
   it("says nothing matches when the search empties every season", () => {

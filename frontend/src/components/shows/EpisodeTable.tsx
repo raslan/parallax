@@ -52,7 +52,8 @@ function RowMenu({
   onCut,
 }: { episode: ShowEpisode; actions: EpisodeActions } & CutProps) {
   const gone = e.state === "missing" || e.state === "deleted";
-  if (!gone && e.state !== "filed") return null;
+  const failed = e.state === "failed";
+  if (!gone && !failed && e.state !== "filed") return null;
   const label = e.title || "Untitled";
   const item = "pointer-coarse:min-h-11";
   const cuts = e.source_id == null ? undefined : cutSources?.get(e.source_id);
@@ -70,14 +71,14 @@ function RowMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {cuts && onCut && (
+        {cuts && onCut && !failed && (
           <DropdownMenuItem className={item} onSelect={() => onCut(e, !isCut)}>
             {isCut ? "Remove season start" : "Start new season here"}
           </DropdownMenuItem>
         )}
-        {gone ? (
+        {gone || failed ? (
           <>
-            {e.source_id != null && (
+            {gone && e.source_id != null && (
               <DropdownMenuItem className={item} onSelect={() => actions.onRedownload(e)}>
                 Download again
               </DropdownMenuItem>
@@ -138,6 +139,9 @@ function EpisodeRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm wrap-anywhere">{e.title || "Untitled"}</p>
+        {e.state === "failed" && e.last_error && (
+          <p className="text-xs text-destructive wrap-anywhere">{e.last_error}</p>
+        )}
         <p className="mt-0.5 hidden items-center gap-1.5 font-mono text-xs text-muted-foreground tabular-nums stacked:flex">
           <span>{code(e)}</span>
           <span>· {meta}</span>
@@ -172,9 +176,11 @@ export function EpisodeTable({
   const [listRef] = useAutoAnimate<HTMLDivElement>();
   const needle = query.trim().toLowerCase();
   const seasons = new Map<number, ShowEpisode[]>();
+  const unfiled: ShowEpisode[] = [];
   for (const e of episodes) {
-    if (e.season == null || !matchesEpisode(e, needle)) continue;
-    seasons.set(e.season, [...(seasons.get(e.season) ?? []), e]);
+    if (!matchesEpisode(e, needle)) continue;
+    if (e.season == null) unfiled.push(e);
+    else seasons.set(e.season, [...(seasons.get(e.season) ?? []), e]);
   }
   const ordered = [...seasons.entries()].sort(([a], [b]) => a - b);
 
@@ -188,7 +194,7 @@ export function EpisodeTable({
 
   return (
     <div ref={listRef} className="@container/filelist space-y-3">
-      {needle && ordered.length === 0 && (
+      {needle && ordered.length === 0 && unfiled.length === 0 && (
         <p className="text-sm text-muted-foreground">No episode matches that search.</p>
       )}
       {ordered.map(([season, rows]) => (
@@ -223,6 +229,21 @@ export function EpisodeTable({
           </CollapsibleContent>
         </Collapsible>
       ))}
+      {unfiled.length > 0 && (
+        <section className="rounded-md border border-border bg-px-surface">
+          <p className="flex items-center gap-2 rounded-t-md border-b border-border/50 px-3 py-2 text-sm font-medium">
+            <span className="min-w-0 truncate">Not filed yet</span>
+            <span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
+              {unfiled.length} {unfiled.length === 1 ? "video" : "videos"}
+            </span>
+          </p>
+          <ul className="divide-y divide-border/50">
+            {unfiled.map((e) => (
+              <EpisodeRow key={e.id} episode={e} actions={actions} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

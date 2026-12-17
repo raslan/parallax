@@ -339,3 +339,12 @@ def test_an_empty_season_folder_marks_nothing_missing(env, synced, tmp_path):
 def test_a_missing_season_folder_marks_nothing_missing(env, synced, tmp_path):
     shutil.rmtree(tmp_path / "Alpha" / "Season 01")
     assert refresh(env, synced) == []
+
+
+def test_a_failed_video_can_be_forgotten(env, synced):
+    with env() as db:
+        v = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
+        v.state = ShowVideoState.FAILED
+        db.commit()
+        show_health.forget(db, db.get(Show, synced), v)
+    assert "a" not in rows(env, synced)

@@ -20,7 +20,11 @@ export function CustomShows() {
   const [picking, setPicking] = useState(false);
   const [listRef] = useAutoAnimate<HTMLDivElement>();
 
-  const shows = useQuery({ queryKey: qk.shows(), queryFn: () => api.listShows() });
+  const shows = useQuery({
+    queryKey: qk.shows(),
+    queryFn: () => api.listShows(),
+    refetchInterval: (q) => (q.state.data?.some((s) => s.syncing) ? 2000 : false),
+  });
   const settings = useQuery({
     queryKey: qk.showsSettings(),
     queryFn: () => api.getShowsSettings(),

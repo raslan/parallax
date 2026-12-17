@@ -144,6 +144,18 @@ describe("Custom Shows page", () => {
     await waitFor(() => expect(api.syncAllShows).toHaveBeenCalledTimes(1));
   });
 
+  it("keeps refreshing the cards while a show is syncing, then stops", async () => {
+    vi.mocked(api.listShows)
+      .mockResolvedValueOnce([{ ...show(1, "Alpha"), syncing: true }])
+      .mockResolvedValue([show(1, "Alpha")]);
+    renderPage();
+    expect(await screen.findByText("Syncing")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Syncing")).toBeNull(), { timeout: 4000 });
+    const calls = vi.mocked(api.listShows).mock.calls.length;
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(vi.mocked(api.listShows).mock.calls.length).toBe(calls);
+  });
+
   it("saves a new base folder as soon as it is picked", async () => {
     vi.mocked(api.listShows).mockResolvedValue([]);
     renderPage();

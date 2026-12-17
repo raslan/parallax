@@ -49,9 +49,13 @@ async function approveBatch(
   }
   const rest = shown.filter((x) => !edits[x.id]).map((x) => x.id);
   if (rest.length > 0) {
-    const result = await api.approveAllShowVideos(showId, rest);
-    approved += result.approved;
-    failed += result.skipped.length;
+    try {
+      const result = await api.approveAllShowVideos(showId, rest);
+      approved += result.approved;
+      failed += result.skipped.length;
+    } catch {
+      failed += rest.length;
+    }
   }
   return { filed, approved, failed, total: shown.length };
 }

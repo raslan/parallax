@@ -93,6 +93,7 @@ const held = (id: number, title: string, episode: number): ShowEpisode => ({
   episode,
   state: "held",
   source_id: 9,
+  last_error: null,
 });
 
 const EPISODES: ShowEpisode[] = [
@@ -210,6 +211,19 @@ describe("CustomShowReview", () => {
       expect(toastSpy.warning).toHaveBeenCalledWith("Approved 1 of 3. 2 could not be filed."),
     );
     expect(api.approveAllShowVideos).toHaveBeenCalledWith(4, [1, 2]);
+  });
+
+  it("reports the partial result and forgets filed edits when the batch call fails", async () => {
+    vi.mocked(api.approveAllShowVideos).mockRejectedValue(new Error("server down"));
+    renderPage();
+    await screen.findByText("Apple talk");
+    const input = screen.getByLabelText("Episode for Cherry talk") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Approve all (3)" }));
+    await waitFor(() =>
+      expect(toastSpy.warning).toHaveBeenCalledWith("Approved 1 of 3. 2 could not be filed."),
+    );
+    await waitFor(() => expect(input.value).toBe("12"));
   });
 
   it("sends a typed zero as typed so the server refuses it", async () => {

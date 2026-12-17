@@ -120,7 +120,7 @@ def redownload(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
 
 def forget(db: Session, show: Show, video: ShowVideo) -> None:
     """Drops the record: the video counts as new again and its episode number is free."""
-    if video.state not in (ShowVideoState.MISSING, ShowVideoState.DELETED):
-        raise HealthError("Only a missing or deleted video can be forgotten.")
+    if video.state not in (ShowVideoState.MISSING, ShowVideoState.DELETED, ShowVideoState.FAILED):
+        raise HealthError("Only a missing, deleted or failed video can be forgotten.")
     db.delete(video)
     db.commit()

@@ -33,9 +33,12 @@ interface Props {
   busy: boolean;
   onProbe: (url: string) => Promise<ShowProbe>;
   onListVideos: (url: string, shorts: boolean, live: boolean) => Promise<ShowVideo[]>;
-  onSubmit: (sources: NewSourcePayload[]) => void;
-  /** Fixed season numbers the show already uses. */
+  /** `titles` maps each source's link to the name to show a person. */
+  onSubmit: (sources: NewSourcePayload[], titles: Record<string, string>) => void;
+  /** Fixed season numbers the show already uses, saved sources of this session included. */
   usedSeasons: number[];
+  /** Links saved in this session, left out of the clash check. */
+  saved: string[];
 }
 
 /** Add a channel or playlist to a show. The page owns every request; the form owns its choices. */
@@ -294,6 +297,7 @@ function AddSourceForm({
   onListVideos,
   onSubmit,
   usedSeasons,
+  saved,
 }: Omit<Props, "open" | "onOpenChange"> & { onCancel: () => void }) {
   const [probe, setProbe] = useState<ShowProbe | null>(null);
   const [probeUrl, setProbeUrl] = useState("");
@@ -323,7 +327,9 @@ function AddSourceForm({
       return;
     }
     const taken = [...usedSeasons, ...picked.map((p) => Number(seasons[p]))];
-    setSeasons((s) => ({ ...s, [id]: String(lowestFreeSeason(taken)) }));
+    const typed = seasons[id];
+    const keep = typed !== undefined && !taken.includes(Number(typed));
+    setSeasons((s) => ({ ...s, [id]: keep ? typed : String(lowestFreeSeason(taken)) }));
     setPicked([...picked, id]);
   };
 
@@ -342,6 +348,7 @@ function AddSourceForm({
     shorts,
     live,
     usedSeasons,
+    saved,
   };
   const clash = !!choices && seasonsClash(choices);
   const canSubmit = !!choices && choicesReady(choices) && !busy;
@@ -413,7 +420,7 @@ function AddSourceForm({
           </div>
 
           <FirstSyncField
-            key={probeUrl}
+            key={`${probeUrl}|${shorts}|${live}`}
             url={probeUrl}
             shorts={shorts}
             live={live}
@@ -470,7 +477,14 @@ function AddSourceForm({
           type="button"
           disabled={!canSubmit}
           className="pointer-coarse:h-11"
-          onClick={() => choices && onSubmit(buildSourcePayloads(choices))}
+          onClick={() => {
+            if (!choices || !probe) return;
+            const titles = Object.fromEntries([
+              ...probe.playlists.map((p) => [p.url, p.title]),
+              [probeUrl, probe.title],
+            ]);
+            onSubmit(buildSourcePayloads(choices), titles);
+          }}
         >
           {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Add source
