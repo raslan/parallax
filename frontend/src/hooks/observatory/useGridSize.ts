@@ -4,9 +4,9 @@ import { GRID_STORAGE_KEY, isGridSize, type GridSize } from "@/lib/observatoryGr
 function read(): GridSize {
   try {
     const v = localStorage.getItem(GRID_STORAGE_KEY);
-    return isGridSize(v) ? v : "s";
+    return isGridSize(v) ? v : "l";
   } catch {
-    return "s";
+    return "l";
   }
 }
 
