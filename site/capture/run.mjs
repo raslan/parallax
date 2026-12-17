@@ -326,16 +326,17 @@ async function runStill(browser, shot, tmp) {
 }
 
 async function runClip(browser, shot, tmp) {
+  const vp = shot.viewport ?? VIEWPORT;
   const ctx = await browser.newContext({
-    viewport: VIEWPORT,
+    viewport: vp,
     colorScheme: "dark",
-    recordVideo: { dir: tmp, size: VIEWPORT },
+    recordVideo: { dir: tmp, size: vp },
   });
   await startFromAll(ctx);
   const t0 = Date.now();
   const page = await ctx.newPage();
   await settle(page, shot);
-  const rect = await cropRect(page, shot.crop);
+  const rect = await cropRect(page, shot.crop, vp);
   const startSec = (Date.now() - t0) / 1000;
   await shot.steps(page, { sleep });
   await sleep(shot.tailMs ?? 900);
