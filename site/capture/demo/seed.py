@@ -366,7 +366,7 @@ def seed_demo_original_file() -> None:
 
 
 # Observatory's Feed is made for phone-shaped video, and the demo has none, so a landscape clip would
-# film letterboxed. Two centre-cropped 9:16 cuts of the demo's own open films go in
+# film letterboxed. Three centre-cropped 9:16 cuts of the demo's own open films go in
 # library/videos/Vertical/ (never pristine/); skipped if present. Needs ffmpeg on the host.
 # (file name, source under library/videos, start second, seconds)
 VERTICAL_CLIPS = [
@@ -374,7 +374,7 @@ VERTICAL_CLIPS = [
     ("Tears of Steel - Vertical Cut.mp4", "Movies/Tears of Steel (2012).mp4", 20, 20),
     ("Big Buck Bunny - Vertical Cut.mp4", "Movies/Big Buck Bunny (2008).mp4", 25, 20),
 ]
-VERTICAL_WANTED = 2
+VERTICAL_WANTED = 3
 
 
 def seed_vertical_clips() -> None:
