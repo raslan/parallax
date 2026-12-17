@@ -41,6 +41,7 @@ from app.api.organize import sandbox_error_handler
 from app.api.originals import router as originals_router
 from app.api.settings import get_theme, safe_theme_id
 from app.api.settings import router as settings_router
+from app.api.show_previews import router as show_previews_router
 from app.api.shows import router as shows_router
 from app.api.splice import router as splice_router
 from app.api.stats import router as stats_router
@@ -527,6 +528,7 @@ app.include_router(stats_router, prefix="/api")
 app.include_router(credits_router, prefix="/api")
 app.include_router(galleries_router, prefix="/api")
 app.include_router(shows_router, prefix="/api")
+app.include_router(show_previews_router, prefix="/api")
 app.include_router(splice_router, prefix="/api", tags=["splice"])
 app.include_router(toolbox_router, prefix="/api", tags=["toolbox"])
 app.include_router(stream_router, prefix="/api")

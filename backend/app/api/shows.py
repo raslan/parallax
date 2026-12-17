@@ -11,6 +11,8 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.show_lookup import find_show as _get
+from app.api.show_lookup import find_source as _get_source
 from app.database import SessionLocal, get_db
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
 from app.services import (
@@ -18,10 +20,10 @@ from app.services import (
     show_health,
     show_listing,
     show_move,
+    show_renumber,
     show_reorder,
     show_review,
     show_seasons,
-    show_source_change,
     show_sync,
     show_video_source,
 )
@@ -45,11 +47,8 @@ from app.show_schemas import (
     ShowRemovalPreview,
     ShowReorderBody,
     ShowReorderOut,
-    ShowSectionChange,
-    ShowSourceChangePreview,
     ShowSourceCreate,
     ShowSourceOut,
-    ShowSourceRemovalPreview,
     ShowSourcesBulkBody,
     ShowSourceUpdate,
     ShowsSettings,
@@ -61,13 +60,6 @@ from app.show_schemas import (
 )
 
 router = APIRouter(prefix="/shows", tags=["shows"])
-
-
-def _get(db: Session, show_id: int) -> Show:
-    show = db.get(Show, show_id)
-    if show is None:
-        raise HTTPException(404, "Show not found")
-    return show
 
 
 def _checked_name(name: str) -> str:
@@ -274,13 +266,6 @@ def _check_url_new(show: Show, url: str) -> None:
         raise HTTPException(409, _ALREADY_VIDEO if same.kind == "video" else _ALREADY_SOURCE)
 
 
-def _get_source(show: Show, source_id: int) -> ShowSource:
-    source = next((s for s in show.sources if s.id == source_id), None)
-    if source is None:
-        raise HTTPException(404, "Source not found")
-    return source
-
-
 @router.post("/probe", summary="Look up a video, channel or playlist link")
 def probe(body: ShowProbeBody) -> ShowProbeOut:
     found = _probed(body.url)
@@ -420,6 +405,7 @@ def update_source(
     show = _get(db, show_id)
     source = _get_source(show, source_id)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    move_existing = changes.pop("move_existing", False)
     if source.kind == "video" and (
         changes.get("season_rule", "fixed") != "fixed"
         or changes.get("include_shorts")
@@ -432,7 +418,9 @@ def update_source(
         db.query(ShowSeason.id).filter_by(show_id=show.id, key=f"source:{source.id}").first()
     )
     if number != source.season_number and owns_season:
-        raise HTTPException(409, "This source's season already exists, so its number is fixed")
+        if not move_existing:
+            raise HTTPException(409, "This source's season already exists, so its number is fixed")
+        _renumber_season(db, show, source, number, rule)
     claims = rule in ("fixed", "cuts")
     changed = number != source.season_number or source.season_rule not in ("fixed", "cuts")
     if claims and changed and not owns_season:
@@ -443,44 +431,18 @@ def update_source(
     return ShowSourceOut.model_validate(source)
 
 
-@router.get(
-    "/{show_id}/sources/{source_id}/removal-preview",
-    summary="Count what removing a source with its videos would delete",
-)
-def source_removal_preview(
-    show_id: int, source_id: int, db: Session = Depends(get_db)
-) -> ShowSourceRemovalPreview:
-    show = _get(db, show_id)
-    videos = show_health.source_videos(db, _get_source(show, source_id))
-    files = sum(1 for v in videos if v.path and os.path.isfile(v.path))
-    return ShowSourceRemovalPreview(videos=len(videos), files=files)
-
-
-@router.get(
-    "/{show_id}/sources/{source_id}/change-preview",
-    summary="Count what turning Shorts or live streams on or off would do",
-)
-def source_change_preview(
-    show_id: int,
-    source_id: int,
-    include_shorts: bool | None = None,
-    include_live: bool | None = None,
-    db: Session = Depends(get_db),
-) -> ShowSourceChangePreview:
-    """Read-only. Turning a kind on lists the source, which takes a moment, and counts the
-    videos the next sync would fetch; turning it off counts the videos of that kind already in the
-    show. A value equal to the source's current one is no change. Nothing is saved."""
-    source = _get_source(_get(db, show_id), source_id)
-    plan = show_source_change.prepare(db, source, {"shorts": include_shorts, "live": include_live})
-    db.close()
-    found = show_source_change.finish(plan)
-    return ShowSourceChangePreview(
-        shorts=_section_out(found.get("shorts")), live=_section_out(found.get("live"))
-    )
-
-
-def _section_out(change: show_source_change.SectionChange | None) -> ShowSectionChange | None:
-    return ShowSectionChange(**vars(change)) if change else None
+def _renumber_season(db: Session, show: Show, source: ShowSource, number: int, rule: str) -> None:
+    if rule != source.season_rule:
+        raise HTTPException(409, "Change the rule on its own; moving videos only renumbers.")
+    _refuse_while_syncing(show.id)
+    try:
+        show_renumber.renumber(db, show, source, number)
+    except show_health.HealthError as e:
+        raise HTTPException(e.status, str(e)) from None
+    except OSError:
+        raise HTTPException(
+            500, "A file could not be moved, so nothing was changed. Check the show's folder."
+        ) from None
 
 
 @router.delete(

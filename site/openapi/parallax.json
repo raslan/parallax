@@ -8584,137 +8584,6 @@
         }
       }
     },
-    "/api/shows/{show_id}/sources/{source_id}/removal-preview": {
-      "get": {
-        "tags": ["shows"],
-        "summary": "Count what removing a source with its videos would delete",
-        "operationId": "source_removal_preview_api_shows__show_id__sources__source_id__removal_preview_get",
-        "parameters": [
-          {
-            "name": "show_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Show Id"
-            }
-          },
-          {
-            "name": "source_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Source Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShowSourceRemovalPreview"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/shows/{show_id}/sources/{source_id}/change-preview": {
-      "get": {
-        "tags": ["shows"],
-        "summary": "Count what turning Shorts or live streams on or off would do",
-        "description": "Read-only. Turning a kind on lists the source, which takes a moment, and counts the\nvideos the next sync would fetch; turning it off counts the videos of that kind already in the\nshow. A value equal to the source's current one is no change. Nothing is saved.",
-        "operationId": "source_change_preview_api_shows__show_id__sources__source_id__change_preview_get",
-        "parameters": [
-          {
-            "name": "show_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Show Id"
-            }
-          },
-          {
-            "name": "source_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Source Id"
-            }
-          },
-          {
-            "name": "include_shorts",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Include Shorts"
-            }
-          },
-          {
-            "name": "include_live",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Include Live"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShowSourceChangePreview"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/shows/{show_id}/sync": {
       "post": {
         "tags": ["shows"],
@@ -9514,6 +9383,198 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ShowReorderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sources/{source_id}/renumber-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Count what giving a source's season a new number would rename",
+        "description": "Read-only, like the change preview: the videos and files a season renumber would rename,\nor the reason it would be refused (a number in use, a running sync or move, a missing file).\nA refusal comes back in the body, not as an error. Nothing is saved.",
+        "operationId": "source_renumber_preview_api_shows__show_id__sources__source_id__renumber_preview_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "season_number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999,
+              "minimum": 1,
+              "title": "Season Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSourceRenumberPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sources/{source_id}/removal-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Count what removing a source with its videos would delete",
+        "operationId": "source_removal_preview_api_shows__show_id__sources__source_id__removal_preview_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSourceRemovalPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sources/{source_id}/change-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Count what turning Shorts or live streams on or off would do",
+        "description": "Read-only. Turning a kind on lists the source, which takes a moment, and counts the\nvideos the next sync would fetch; turning it off counts the videos of that kind already in the\nshow. A value equal to the source's current one is no change. Nothing is saved.",
+        "operationId": "source_change_preview_api_shows__show_id__sources__source_id__change_preview_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "include_shorts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Include Shorts"
+            }
+          },
+          {
+            "name": "include_live",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Include Live"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSourceChangePreview"
                 }
               }
             }
@@ -15793,6 +15854,62 @@
         "required": ["videos", "files"],
         "title": "ShowSourceRemovalPreview"
       },
+      "ShowSourceRenumberPreview": {
+        "properties": {
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season",
+            "description": "The source's season now, or null when refused."
+          },
+          "to": {
+            "type": "integer",
+            "title": "To",
+            "description": "The number asked for."
+          },
+          "renamed": {
+            "type": "integer",
+            "title": "Renamed",
+            "description": "Filed and missing videos whose name takes the new number."
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "Of those, the ones whose file is on disk."
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held",
+            "description": "Held videos: their files stay, their record takes the number."
+          },
+          "records": {
+            "type": "integer",
+            "title": "Records",
+            "description": "Other records (deleted, failed...) renumbered, no files."
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal",
+            "description": "Why the season cannot be renumbered, in plain words."
+          }
+        },
+        "type": "object",
+        "required": ["season", "to", "renamed", "files", "held", "records", "refusal"],
+        "title": "ShowSourceRenumberPreview"
+      },
       "ShowSourceUpdate": {
         "properties": {
           "season_rule": {
@@ -15852,6 +15969,12 @@
               }
             ],
             "title": "Include Live"
+          },
+          "move_existing": {
+            "type": "boolean",
+            "title": "Move Existing",
+            "description": "With a new season number for a source whose season already exists: also renumber that season (its folder, files, NFOs and records). Off, the number of an existing season cannot change. Not a setting of the source; it is not saved.",
+            "default": false
           }
         },
         "type": "object",

@@ -200,6 +200,24 @@ def relocate(
     return final
 
 
+def renamed_path(show: Show, video: ShowVideo, season: int, episode: int) -> str:
+    """Where `relocate` would put the video, for a record whose file is gone."""
+    name = _episode_file_name(
+        show.name, season, episode, _title(video, episode), os.path.splitext(video.path or "")[1]
+    )
+    return os.path.join(season_dir(show.folder, season), name)
+
+
+def rewrite_season_nfo(show: Show, season: int, title: str | None, journal: Journal) -> None:
+    """Gives a season folder's NFO its new number; a folder without one is left alone."""
+    path = os.path.join(season_dir(show.folder, season), "season.nfo")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        journal.overwritten[path] = f.read()
+    _write(path, nfo.build_season_nfo(title or f"Season {season}", season))
+
+
 def stash(video: ShowVideo, folder: str, journal: Journal) -> str:
     """Moves a filed video and its own sidecars into an empty folder, keeping their names, so a
     batch of renames never meets a name still in use. Returns the video's new path."""

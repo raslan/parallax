@@ -255,6 +255,22 @@ class ShowSourceUpdate(BaseModel):
     hold_for_review: bool | None = None
     include_shorts: bool | None = None
     include_live: bool | None = None
+    move_existing: bool = Field(
+        False,
+        description="With a new season number for a source whose season already exists: also "
+        "renumber that season (its folder, files, NFOs and records). Off, the number of an "
+        "existing season cannot change. Not a setting of the source; it is not saved.",
+    )
+
+
+class ShowSourceRenumberPreview(BaseModel):
+    season: int | None = Field(description="The source's season now, or null when refused.")
+    to: int = Field(description="The number asked for.")
+    renamed: int = Field(description="Filed and missing videos whose name takes the new number.")
+    files: int = Field(description="Of those, the ones whose file is on disk.")
+    held: int = Field(description="Held videos: their files stay, their record takes the number.")
+    records: int = Field(description="Other records (deleted, failed...) renumbered, no files.")
+    refusal: str | None = Field(description="Why the season cannot be renumbered, in plain words.")
 
 
 class ShowProbeBody(BaseModel):
