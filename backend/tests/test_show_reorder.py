@@ -3,7 +3,7 @@ import os
 import pytest
 
 from app.models.show import Show, ShowSeason, ShowVideo, ShowVideoState
-from app.services import show_files, show_move, show_reorder, show_sync
+from app.services import show_files, show_health, show_move, show_reorder, show_sync
 from app.services.show_move import MoveError
 from tests import test_show_move as base
 
@@ -206,22 +206,22 @@ def test_route_previews_applies_and_answers_409_during_a_sync(client, api):
 def test_a_running_move_blocks_a_reorder_and_the_lock_is_released(env, client, api):
     db, show, _ = seeded(env, 2)
     ids = [vid(db, show, f"s1e{e}") for e in (1, 2)]
-    show_move._running.add(show.id)
+    show_health._running.add(show.id)
     try:
         with pytest.raises(MoveError, match="already running"):
             show_reorder.reorder(db, show, [L(1, ids[::-1])], [])
     finally:
-        show_move._running.discard(show.id)
+        show_health._running.discard(show.id)
     show_reorder.reorder(db, show, [L(1, ids[::-1])], [])
-    assert show.id not in show_move._running
+    assert show.id not in show_health._running
     show_id, route_ids = api
-    show_move._running.add(show_id)
+    show_health._running.add(show_id)
     try:
         body = {"seasons": [{"season": 1, "video_ids": list(route_ids.values())}]}
         r = client.post(f"/api/shows/{show_id}/reorder", json=body)
         assert r.status_code == 409 and "already running" in r.json()["detail"]
     finally:
-        show_move._running.discard(show_id)
+        show_health._running.discard(show_id)
 
 
 def _fail(monkeypatch, db, name):

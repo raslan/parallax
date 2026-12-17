@@ -39,10 +39,12 @@ class ShowMoveBody(BaseModel):
     season: int | None = Field(
         None, ge=1, description="An existing season to move them to; leave out for a new one."
     )
+    dry_run: bool = Field(False, description="Only report what would change.")
 
 
 class ShowCutBody(BaseModel):
     video_id: int = Field(description="The video that starts a new season, with every later one.")
+    dry_run: bool = Field(False, description="Only report what would change.")
 
 
 class ShowReorderSeason(BaseModel):
@@ -73,6 +75,9 @@ class ShowMoveOut(BaseModel):
     season: int = Field(description="The season the videos are in now.")
     moved: int
     renumbered: int = Field(description="Videos left behind that took a lower episode number.")
+    sources: list[int] = Field([], description="The seasons the videos came from.")
+    shifted: list[int] = Field([], description="Seasons whose later episodes took lower numbers.")
+    emptied: list[int] = Field([], description="Seasons left with no records at all, removed.")
 
 
 class ShowSourceOut(BaseModel):

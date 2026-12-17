@@ -91,6 +91,16 @@ def _refuse_while_syncing(show_id: int) -> None:
         raise HTTPException(409, "This show is syncing. Stop the sync first.")
 
 
+@contextmanager
+def _exclusive(show_id: int):
+    """Refuses with 409 while a move, cut or reorder holds the show."""
+    try:
+        with show_health.exclusive(show_id):
+            yield
+    except show_health.MoveError as e:
+        raise HTTPException(409, str(e)) from None
+
+
 def _commit(db: Session) -> None:
     try:
         db.commit()
@@ -433,6 +443,8 @@ def delete_source(
 @router.post("/{show_id}/sync", summary="Look for new videos and file them", status_code=202)
 async def start_sync(show_id: int, db: Session = Depends(get_db)) -> ShowSyncStarted:
     _get(db, show_id)
+    if show_health.locked(show_id):
+        raise HTTPException(409, "A move is running for this show. Try again when it is done.")
     if not show_sync.claim(show_id):
         raise HTTPException(409, "This show is already syncing")
     spawn(show_sync.run_sync(show_id))
@@ -535,19 +547,21 @@ def _review(db: Session, show: Show, video: ShowVideo, act) -> ShowEpisodeOut:
 def approve_video(
     show_id: int, video_id: int, body: ShowApproveBody, db: Session = Depends(get_db)
 ) -> ShowEpisodeOut:
-    show, video = _held_video(db, show_id, video_id)
-    return _review(
-        db,
-        show,
-        video,
-        lambda: show_review.approve(db, show, video, season=body.season, episode=body.episode),
-    )
+    with _exclusive(show_id):
+        show, video = _held_video(db, show_id, video_id)
+        return _review(
+            db,
+            show,
+            video,
+            lambda: show_review.approve(db, show, video, season=body.season, episode=body.episode),
+        )
 
 
 @router.post("/{show_id}/videos/{video_id}/reject", summary="Delete a held video for good")
 def reject_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> ShowEpisodeOut:
-    show, video = _held_video(db, show_id, video_id)
-    return _review(db, show, video, lambda: show_review.reject(db, show, video))
+    with _exclusive(show_id):
+        show, video = _held_video(db, show_id, video_id)
+        return _review(db, show, video, lambda: show_review.reject(db, show, video))
 
 
 def _guarded(db: Session, act) -> None:
@@ -569,14 +583,16 @@ def _health(db: Session, show: Show, video: ShowVideo, act) -> ShowEpisodeOut:
 
 @router.post("/{show_id}/videos/{video_id}/delete", summary="Delete a filed video's file")
 def delete_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> ShowEpisodeOut:
-    show, video = _held_video(db, show_id, video_id)
-    return _health(db, show, video, lambda: show_health.delete_video(db, show, video))
+    with _exclusive(show_id):
+        show, video = _held_video(db, show_id, video_id)
+        return _health(db, show, video, lambda: show_health.delete_video(db, show, video))
 
 
 @router.post("/{show_id}/videos/{video_id}/redownload", summary="Fetch a missing video again")
 def redownload_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> ShowEpisodeOut:
-    show, video = _held_video(db, show_id, video_id)
-    return _health(db, show, video, lambda: show_health.redownload(db, show, video))
+    with _exclusive(show_id):
+        show, video = _held_video(db, show_id, video_id)
+        return _health(db, show, video, lambda: show_health.redownload(db, show, video))
 
 
 @router.post(
@@ -585,13 +601,15 @@ def redownload_video(show_id: int, video_id: int, db: Session = Depends(get_db))
     status_code=204,
 )
 def forget_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> None:
-    show, video = _held_video(db, show_id, video_id)
-    _guarded(db, lambda: show_health.forget(db, show, video))
+    with _exclusive(show_id):
+        show, video = _held_video(db, show_id, video_id)
+        _guarded(db, lambda: show_health.forget(db, show, video))
 
 
 def _bulk(db: Session, show_id: int, body: ShowBulkBody, act) -> ShowBulkOut:
-    show = _get(db, show_id)
-    done, skipped = show_health.bulk(db, show, body.video_ids, act)
+    with _exclusive(show_id):
+        show = _get(db, show_id)
+        done, skipped = show_health.bulk(db, show, body.video_ids, act)
     return ShowBulkOut(done=done, skipped=skipped)
 
 
@@ -623,27 +641,32 @@ def _moved(db: Session, show_id: int, act) -> ShowMoveOut:
         raise HTTPException(
             500, "A file could not be moved, so nothing was changed. Check the show's folder."
         ) from None
-    return ShowMoveOut(season=r.season, moved=r.moved, renumbered=r.renumbered)
+    return ShowMoveOut(**vars(r))
 
 
 @router.post("/{show_id}/videos/move", summary="Move filed videos to a new or existing season")
 def move_videos(show_id: int, body: ShowMoveBody, db: Session = Depends(get_db)) -> ShowMoveOut:
-    return _moved(db, show_id, lambda s: show_move.move_videos(db, s, body.video_ids, body.season))
+    return _moved(
+        db,
+        show_id,
+        lambda s: show_move.move_videos(db, s, body.video_ids, body.season, body.dry_run),
+    )
 
 
 @router.post(
     "/{show_id}/videos/cut", summary="Start a new season at a video and move the later ones too"
 )
 def cut_season(show_id: int, body: ShowCutBody, db: Session = Depends(get_db)) -> ShowMoveOut:
-    return _moved(db, show_id, lambda s: show_move.cut_here(db, s, body.video_id))
+    return _moved(db, show_id, lambda s: show_move.cut_here(db, s, body.video_id, body.dry_run))
 
 
 @router.post("/{show_id}/review/approve-all", summary="File every held video, or the ones given")
 def approve_all(
     show_id: int, body: ShowApproveAllBody, db: Session = Depends(get_db)
 ) -> ShowApproveAllOut:
-    show = _get(db, show_id)
-    approved, skipped = show_review.approve_all(db, show, body.video_ids)
+    with _exclusive(show_id):
+        show = _get(db, show_id)
+        approved, skipped = show_review.approve_all(db, show, body.video_ids)
     return ShowApproveAllOut(approved=approved, skipped=skipped)
 
 
@@ -651,8 +674,9 @@ def approve_all(
 def delete_show(show_id: int, db: Session = Depends(get_db)) -> None:
     show = _get(db, show_id)
     _refuse_while_syncing(show_id)
-    db.delete(show)
-    db.commit()
+    with _exclusive(show_id):
+        db.delete(show)
+        db.commit()
 
 
 @router.post("/{show_id}/reorder", summary="Set the order of episodes within and across seasons")

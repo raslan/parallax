@@ -14795,6 +14795,12 @@
             "type": "integer",
             "title": "Video Id",
             "description": "The video that starts a new season, with every later one."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Only report what would change.",
+            "default": false
           }
         },
         "type": "object",
@@ -15008,6 +15014,12 @@
             ],
             "title": "Season",
             "description": "An existing season to move them to; leave out for a new one."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Only report what would change.",
+            "default": false
           }
         },
         "type": "object",
@@ -15029,6 +15041,33 @@
             "type": "integer",
             "title": "Renumbered",
             "description": "Videos left behind that took a lower episode number."
+          },
+          "sources": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "The seasons the videos came from.",
+            "default": []
+          },
+          "shifted": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Shifted",
+            "description": "Seasons whose later episodes took lower numbers.",
+            "default": []
+          },
+          "emptied": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Emptied",
+            "description": "Seasons left with no records at all, removed.",
+            "default": []
           }
         },
         "type": "object",

@@ -1,7 +1,10 @@
 """Videos that vanished or were removed: detect missing files, delete, download again, forget."""
 
 import os
+import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from sqlalchemy.orm import Session
 
@@ -25,6 +28,32 @@ class HealthError(Exception):
     status = 409
 
 
+class MoveError(HealthError):
+    pass
+
+
+_running: set[int] = set()
+_gate = threading.Lock()
+
+
+def locked(show_id: int) -> bool:
+    return show_id in _running
+
+
+@contextmanager
+def exclusive(show_id: int) -> Iterator[None]:
+    """Held while files of a show are being moved or removed; a second holder is refused."""
+    with _gate:
+        if show_id in _running:
+            raise MoveError("A move is already running for this show.")
+        _running.add(show_id)
+    try:
+        yield
+    finally:
+        with _gate:
+            _running.discard(show_id)
+
+
 def folder_usable(folder: str) -> bool:
     """False for a folder that is gone or empty, as an unmounted drive's mount point is."""
     try:
@@ -36,7 +65,10 @@ def folder_usable(folder: str) -> bool:
 def refresh_missing(db: Session, show: Show, *, throttle: bool = False) -> list[ShowVideo]:
     """Marks filed videos whose file is gone as missing and restores ones that came back.
     Returns the videos that changed. Stats only; touches nothing when the show folder or a
-    season folder is unusable. `throttle` skips it when it ran for this show a moment ago."""
+    season folder is unusable, or while a move holds the show. `throttle` skips it when it ran
+    for this show a moment ago."""
+    if locked(show.id):
+        return []
     if throttle and time.monotonic() - _last_run.get(show.id, -_WINDOW) < _WINDOW:
         return []
     _last_run[show.id] = time.monotonic()

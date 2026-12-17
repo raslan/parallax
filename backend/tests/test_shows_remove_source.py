@@ -173,12 +173,18 @@ def test_a_file_that_cannot_be_removed_keeps_the_rest_and_the_source(
 
     monkeypatch.setattr(show_health, "remove_files", flaky)
     before = _names(engine)
+    with Session(engine) as s:
+        deleted = s.query(ShowVideo).filter_by(state=ShowVideoState.DELETED).count()
     r = client.delete(_url(world) + "?delete_videos=true")
     assert r.status_code == 500
     assert "already removed are gone" in r.json()["detail"]
     assert len(client.get(f"/api/shows/{world['show']}").json()["sources"]) == 2
-    assert len(before) - len(_names(engine)) == 1
+    assert _names(engine) == before
     assert "b1" in _names(engine)
+    with Session(engine) as s:
+        assert s.query(ShowVideo).filter_by(state=ShowVideoState.DELETED).count() == deleted + 1
+    monkeypatch.setattr(show_health, "remove_files", real)
+    assert client.delete(_url(world) + "?delete_videos=true").status_code == 204
 
 
 def test_hidden_skipped_rows_are_not_counted_or_deleted(client, engine, world):

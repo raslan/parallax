@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
-from app.services import artwork, show_files, show_move, show_sync
+from app.services import artwork, show_files, show_health, show_move, show_sync
 
 
 @pytest.fixture(autouse=True)
@@ -281,17 +281,17 @@ def test_a_second_move_on_the_same_show_is_refused_and_the_lock_is_released(env)
         show = db.get(Show, show_id)
         v = seed(db, show, tmp, 1, 1)
         w = seed(db, show, tmp, 1, 2)
-        show_move._running.add(show.id)
+        show_health._running.add(show.id)
         try:
             with pytest.raises(show_move.MoveError, match="already running"):
                 show_move.move_videos(db, show, [v.id], None)
             with pytest.raises(show_move.MoveError, match="already running"):
                 show_move.cut_here(db, show, v.id)
         finally:
-            show_move._running.discard(show.id)
+            show_health._running.discard(show.id)
         with pytest.raises(show_move.NotFound):
             show_move.move_videos(db, show, [v.id], 9)
-        assert show.id not in show_move._running
+        assert show.id not in show_health._running
         show_move.move_videos(db, show, [w.id], None)
 
 
@@ -325,13 +325,119 @@ def test_move_route_returns_the_new_season(client, api):
     r = client.post(
         f"/api/shows/{show_id}/videos/move", json={"video_ids": [ids["s1e1"]], "season": None}
     )
-    assert r.json() == {"season": 2, "moved": 1, "renumbered": 2}
+    assert r.json() == {
+        "season": 2,
+        "moved": 1,
+        "renumbered": 2,
+        "sources": [1],
+        "shifted": [1],
+        "emptied": [],
+    }
 
 
 def test_cut_route_moves_the_rest(client, api):
     show_id, ids = api
     r = client.post(f"/api/shows/{show_id}/videos/cut", json={"video_id": ids["s1e2"]})
-    assert r.json() == {"season": 2, "moved": 2, "renumbered": 0}
+    assert r.json() == {
+        "season": 2,
+        "moved": 2,
+        "renumbered": 0,
+        "sources": [1],
+        "shifted": [],
+        "emptied": [],
+    }
+
+
+def test_dry_run_reports_the_move_and_the_cut_without_changing_anything(client, api, engine):
+    show_id, ids = api
+    with Session(engine) as s:
+        before = rows(s, s.get(Show, show_id))
+        folder = s.get(Show, show_id).folder
+    files = tree(Show(folder=folder))
+    mv = client.post(
+        f"/api/shows/{show_id}/videos/move",
+        json={"video_ids": [ids["s1e2"]], "season": None, "dry_run": True},
+    ).json()
+    assert mv == {
+        "season": 2,
+        "moved": 1,
+        "renumbered": 1,
+        "sources": [1],
+        "shifted": [1],
+        "emptied": [],
+    }
+    cut = client.post(
+        f"/api/shows/{show_id}/videos/cut", json={"video_id": ids["s1e1"], "dry_run": True}
+    ).json()
+    assert cut["moved"] == 3 and cut["emptied"] == [1] and cut["season"] == 2
+    with Session(engine) as s:
+        assert rows(s, s.get(Show, show_id)) == before
+        assert s.query(ShowSeason).filter_by(show_id=show_id).count() == 1
+    assert tree(Show(folder=folder)) == files
+
+
+def test_a_season_holding_a_rejected_record_is_not_reported_as_emptied(client, api, engine):
+    show_id, ids = api
+    with Session(engine) as s:
+        show = s.get(Show, show_id)
+        s.add(
+            ShowVideo(
+                show_id=show_id,
+                source_id=show.sources[0].id,
+                video_id="rej",
+                title="R",
+                season=1,
+                episode=9,
+                state=ShowVideoState.REJECTED,
+            )
+        )
+        s.commit()
+    body = {"video_ids": list(ids.values()), "season": None, "dry_run": True}
+    r = client.post(f"/api/shows/{show_id}/videos/move", json=body).json()
+    assert r["emptied"] == []
+    real = client.post(f"/api/shows/{show_id}/videos/move", json={**body, "dry_run": False}).json()
+    assert real["emptied"] == []
+
+
+def test_the_other_actions_answer_409_while_a_move_holds_the_show(client, api, engine):
+    show_id, ids = api
+    base = f"/api/shows/{show_id}"
+    show_health._running.add(show_id)
+    try:
+        vid = ids["s1e1"]
+        calls = [
+            client.post(f"{base}/videos/{vid}/delete"),
+            client.post(f"{base}/videos/{vid}/redownload"),
+            client.post(f"{base}/videos/{vid}/forget"),
+            client.post(f"{base}/videos/{vid}/approve", json={}),
+            client.post(f"{base}/videos/{vid}/reject"),
+            client.post(f"{base}/bulk/delete", json={"video_ids": [vid]}),
+            client.post(f"{base}/bulk/forget", json={"video_ids": [vid]}),
+            client.post(f"{base}/bulk/redownload", json={"video_ids": [vid]}),
+            client.post(f"{base}/review/approve-all", json={}),
+            client.post(f"{base}/sync"),
+            client.delete(base),
+        ]
+        assert [r.status_code for r in calls] == [409] * len(calls)
+    finally:
+        show_health._running.discard(show_id)
+    assert client.post(f"{base}/videos/{ids['s1e1']}/delete").status_code == 200
+
+
+def test_a_sync_cannot_claim_a_show_mid_move_and_refresh_marks_nothing(env):
+    fs_db, show_id, tmp = env
+    with fs_db() as db:
+        show = db.get(Show, show_id)
+        v = seed(db, show, tmp, 1, 1)
+        os.remove(v.path)
+        show_health._running.add(show_id)
+        try:
+            assert show_sync.claim(show_id) is False
+            assert show_health.refresh_missing(db, show) == []
+        finally:
+            show_health._running.discard(show_id)
+        assert show_sync.claim(show_id) is True
+        assert [x.video_id for x in show_health.refresh_missing(db, show)] == ["s1e1"]
 
 
 def test_routes_answer_409_while_a_sync_runs_and_404_for_strangers(client, api):
@@ -355,10 +461,10 @@ def test_routes_answer_409_while_a_sync_runs_and_404_for_strangers(client, api):
 
 def test_route_answers_409_while_another_move_runs(client, api):
     show_id, ids = api
-    show_move._running.add(show_id)
+    show_health._running.add(show_id)
     try:
         r = client.post(f"/api/shows/{show_id}/videos/move", json={"video_ids": [ids["s1e1"]]})
         assert r.status_code == 409
         assert "already running" in r.json()["detail"]
     finally:
-        show_move._running.discard(show_id)
+        show_health._running.discard(show_id)

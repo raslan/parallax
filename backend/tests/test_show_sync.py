@@ -130,13 +130,77 @@ def test_reaper_marks_downloading_as_failed(env, show):
 def test_missing_show_folder_stops_sync_with_error(env, show, listing, downloads, tmp_path):
     with env() as db:
         s = db.get(Show, show)
-        s.folder = str(tmp_path / "gone" / "Alpha")
+        s.folder = str(tmp_path / "gone" / "deeper" / "Alpha")
         db.commit()
     listing["entries"] = [entry("a")]
     asyncio.run(show_sync.run_sync(show))
     assert downloads.seen == [] and rows(env, show) == {}
     assert "folder" in show_sync.snapshot(show)["error"].lower()
     assert not show_sync.sync_active(show)
+    assert not (tmp_path / "gone").exists()
+
+
+def test_a_missing_base_folder_is_created_when_its_own_parent_is_in_use(
+    env, show, listing, downloads, tmp_path
+):
+    with env() as db:
+        db.get(Show, show).folder = str(tmp_path / "shows" / "Fresh")
+        db.commit()
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    assert rows(env, show)["a"].state == ShowVideoState.FILED
+    assert (tmp_path / "shows" / "Fresh").is_dir()
+
+
+def test_a_missing_base_folder_under_an_empty_mount_point_is_refused(
+    env, show, listing, downloads, tmp_path
+):
+    (tmp_path / "mnt").mkdir()
+    with env() as db:
+        db.get(Show, show).folder = str(tmp_path / "mnt" / "shows" / "Fresh")
+        db.commit()
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    assert downloads.seen == [] and not (tmp_path / "mnt" / "shows").exists()
+    assert "folder" in show_sync.snapshot(show)["error"].lower()
+
+
+def test_a_show_with_records_and_a_missing_folder_is_not_recreated(
+    env, show, listing, downloads, tmp_path
+):
+    with env() as db:
+        db.get(Show, show).folder = str(tmp_path / "shows" / "Fresh")
+        db.add(ShowVideo(show_id=show, video_id="x", title="x", season=1, episode=1, state="filed"))
+        db.commit()
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    assert downloads.seen == [] and not (tmp_path / "shows").exists()
+
+
+def test_a_redownload_that_turns_out_unavailable_frees_its_number(
+    env, show, listing, downloads, tmp_path
+):
+    (tmp_path / "Alpha" / "kept.txt").write_text("x")
+    with env() as db:
+        db.add(
+            ShowVideo(
+                show_id=show,
+                source_id=db.query(ShowSource).first().id,
+                video_id="a",
+                title="a",
+                season=1,
+                episode=3,
+                state=ShowVideoState.FAILED,
+            )
+        )
+        db.commit()
+    listing["entries"] = [entry("a")]
+    downloads.fail.add("a")
+    downloads.errors["a"] = "ERROR: [youtube] a: Private video. Sign in"
+    asyncio.run(show_sync.run_sync(show))
+    row = rows(env, show)["a"]
+    assert row.state == ShowVideoState.SKIPPED
+    assert (row.season, row.episode) == (None, None)
 
 
 def test_a_new_shows_folder_is_created_when_its_parent_exists(

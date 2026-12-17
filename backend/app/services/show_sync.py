@@ -46,8 +46,8 @@ def sync_active(show_id: int) -> bool:
 
 
 def claim(show_id: int) -> bool:
-    """Marks a sync as started; False when one is already active."""
-    if show_id in _active:
+    """Marks a sync as started; False when one is already active or a move holds the show."""
+    if show_id in _active or show_health.locked(show_id):
         return False
     _active.add(show_id)
     return True
@@ -63,6 +63,11 @@ def _prepare_folder(db: Session, show: Show) -> str | None:
     parent = os.path.dirname(show.folder.rstrip("/"))
     if not has_records and os.path.isdir(parent):
         os.mkdir(show.folder)
+        return None
+    # One missing level (the base folder) is made, but only under a folder with content, so an
+    # unmounted drive's empty mount point is never filled.
+    if not has_records and show_health.folder_usable(os.path.dirname(parent)):
+        os.makedirs(show.folder)
         return None
     return "The show's folder is missing. Check that its drive is connected, then sync again."
 
@@ -160,6 +165,7 @@ def _collect(db: Session, videos: list[ShowVideo]) -> list[tuple[ShowVideo, str]
             done.append((v, d.output_path))
         elif reason := permanent_reason(d.error if d else None):
             v.state, v.last_error = ShowVideoState.SKIPPED, reason
+            v.season = v.episode = None
         else:
             v.state, v.last_error = ShowVideoState.FAILED, "The download did not finish."
     return done
