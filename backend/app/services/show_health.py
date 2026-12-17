@@ -1,6 +1,7 @@
 """Videos that vanished or were removed: detect missing files, delete, download again, forget."""
 
 import os
+import time
 
 from sqlalchemy.orm import Session
 
@@ -16,6 +17,10 @@ _LIVE = (
 )
 
 
+_WINDOW = 30.0
+_last_run: dict[int, float] = {}
+
+
 class HealthError(Exception):
     status = 409
 
@@ -28,9 +33,13 @@ def folder_usable(folder: str) -> bool:
         return False
 
 
-def refresh_missing(db: Session, show: Show) -> list[ShowVideo]:
+def refresh_missing(db: Session, show: Show, *, throttle: bool = False) -> list[ShowVideo]:
     """Marks filed videos whose file is gone as missing and restores ones that came back.
-    Returns the videos that changed. Stats only; touches nothing when the folder is unusable."""
+    Returns the videos that changed. Stats only; touches nothing when the show folder or a
+    season folder is unusable. `throttle` skips it when it ran for this show a moment ago."""
+    if throttle and time.monotonic() - _last_run.get(show.id, -_WINDOW) < _WINDOW:
+        return []
+    _last_run[show.id] = time.monotonic()
     if not folder_usable(show.folder):
         return []
     changed: list[ShowVideo] = []
@@ -39,7 +48,13 @@ def refresh_missing(db: Session, show: Show) -> list[ShowVideo]:
         ShowVideo.state.in_([ShowVideoState.FILED, ShowVideoState.MISSING]),
         ShowVideo.path.is_not(None),
     )
+    usable: dict[str, bool] = {}
     for v in rows:
+        folder = os.path.dirname(v.path or "")
+        if folder not in usable:
+            usable[folder] = folder_usable(folder)
+        if not usable[folder]:
+            continue
         present = v.path is not None and os.path.isfile(v.path)
         if v.state == ShowVideoState.FILED and not present:
             v.state = ShowVideoState.MISSING
@@ -98,6 +113,7 @@ def redownload(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
     if clash:
         raise HealthError("This season and episode number is now taken by another video.")
     video.state, video.path = ShowVideoState.FAILED, None
+    video.last_error = "Waiting to be downloaded again at the next sync."
     db.commit()
     return video
 

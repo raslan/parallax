@@ -103,6 +103,7 @@ class ShowEpisodeOut(BaseModel):
     episode: int | None
     state: str
     source_id: int | None
+    last_error: str | None = Field(None, description="Why a failed video failed.")
 
 
 class ShowApproveBody(BaseModel):

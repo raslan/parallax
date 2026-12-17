@@ -2,12 +2,13 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo
-from app.services import show_sync
+from app.services import show_health, show_sync
 
 
 @pytest.fixture(autouse=True)
 def _clean(engine, monkeypatch):
     calls = []
+    show_health._last_run.clear()
 
     async def fake_run(show_id):
         calls.append(show_id)
@@ -103,3 +104,14 @@ def test_removing_a_source_while_it_syncs_is_409(client, engine):
     assert client.delete(url).status_code == 409
     show_sync._active.discard(show_id)
     assert client.delete(url).status_code == 204
+
+
+def test_videos_route_carries_the_failure_reason(client, engine):
+    show_id = _show(client, "Alpha")
+    with Session(engine) as s:
+        s.add(
+            ShowVideo(show_id=show_id, video_id="a", title="a", state="failed", last_error="Oops")
+        )
+        s.commit()
+    got = client.get(f"/api/shows/{show_id}/videos").json()
+    assert got[0]["last_error"] == "Oops"

@@ -137,6 +137,7 @@ def init_db():
             "ALTER TABLE downloads ADD COLUMN show_id INTEGER",
             "ALTER TABLE shows ADD COLUMN last_synced_at DATETIME",
             "ALTER TABLE show_sources ADD COLUMN cut_points TEXT NOT NULL DEFAULT '[]'",
+            "ALTER TABLE show_videos ADD COLUMN last_error TEXT",
             "ALTER TABLE files ADD COLUMN file_mtime REAL",
             "ALTER TABLE images ADD COLUMN file_mtime REAL",
             "ALTER TABLE files ADD COLUMN byte_hash TEXT",
@@ -201,6 +202,7 @@ def init_db():
                 "ON images(library_id, updated_at)"
             )
         )
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_downloads_show_id ON downloads(show_id)"))
 
         # Remove orphaned records left by prior race conditions. Delete children
         # before parents so FK enforcement (now ON) doesn't reject the deletes.

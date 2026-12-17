@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.show import Show, ShowSource, ShowVideo
@@ -95,12 +94,14 @@ def plan_skipped(
 
 
 def next_episode(db: Session, show_id: int, season: int) -> int:
-    top = (
-        db.query(func.max(ShowVideo.episode))
-        .filter(ShowVideo.show_id == show_id, ShowVideo.season == season)
-        .scalar()
-    )
-    return (top or 0) + 1
+    """The lowest episode number no record of the season holds, a forgotten one's included."""
+    taken = {
+        n
+        for (n,) in db.query(ShowVideo.episode).filter(
+            ShowVideo.show_id == show_id, ShowVideo.season == season, ShowVideo.episode.is_not(None)
+        )
+    }
+    return next(n for n in range(1, len(taken) + 2) if n not in taken)
 
 
 def _channels_oldest_first(

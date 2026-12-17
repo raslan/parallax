@@ -18,6 +18,7 @@ def env(fs_db, monkeypatch):
     monkeypatch.setattr(artwork, "generate_show_artwork", lambda *a, **k: [])
     show_sync._active.clear()
     show_sync._runs.clear()
+    show_health._last_run.clear()
     return fs_db
 
 
@@ -315,3 +316,26 @@ def test_delete_leaves_a_longer_titled_siblings_subtitles(env, show, listing, do
         show_health.delete_video(db, db.get(Show, show), v)
         assert not os.path.exists(stem + ".en.srt")
         assert os.path.exists(stem + ".Bar.srt") and os.path.exists(stem + ".Bar.mp4")
+
+
+def test_throttled_refresh_skips_the_file_checks_within_the_window(env, synced):
+    show_health._last_run.clear()
+    with env() as db:
+        show = db.get(Show, synced)
+        assert show_health.refresh_missing(db, show, throttle=True) == []
+        os.remove(rows(env, synced)["a"].path)
+        assert show_health.refresh_missing(db, show, throttle=True) == []
+        assert [v.video_id for v in show_health.refresh_missing(db, show)] == ["a"]
+
+
+def test_an_empty_season_folder_marks_nothing_missing(env, synced, tmp_path):
+    season = tmp_path / "Alpha" / "Season 01"
+    shutil.rmtree(season)
+    season.mkdir()
+    assert refresh(env, synced) == []
+    assert {v.state for v in rows(env, synced).values()} == {ShowVideoState.FILED}
+
+
+def test_a_missing_season_folder_marks_nothing_missing(env, synced, tmp_path):
+    shutil.rmtree(tmp_path / "Alpha" / "Season 01")
+    assert refresh(env, synced) == []

@@ -272,3 +272,71 @@ def test_empty_folder_of_a_show_with_records_is_not_synced_into(
     asyncio.run(show_sync.run_sync(show))
     assert downloads.seen == [] and os.listdir(tmp_path / "Alpha") == []
     assert "folder" in show_sync.snapshot(show)["error"].lower()
+
+
+def test_the_show_stays_locked_until_every_download_has_stopped(
+    env, show, listing, downloads, monkeypatch
+):
+    finished = []
+
+    async def fake(download_id, max_concurrent=2):
+        if not finished and download_id == min(d for (d,) in _download_ids(env, show)):
+            raise RuntimeError("one download blew up")
+        await asyncio.sleep(0.05)
+        finished.append(download_id)
+
+    monkeypatch.setattr(show_sync, "run_download", fake)
+    listing["entries"] = [entry("a"), entry("b")]
+    asyncio.run(show_sync.run_sync(show))
+    assert len(finished) == 1
+    assert {v.state for v in rows(env, show).values()} == {ShowVideoState.FAILED}
+
+
+def _download_ids(env, show_id):
+    with env() as db:
+        return db.query(Download.id).filter(Download.show_id == show_id).all()
+
+
+def test_finished_download_rows_are_pruned_at_the_next_sync(env, show, listing, downloads):
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    first = _download_ids(env, show)
+    assert len(first) == 1
+    listing["entries"] = [entry("a"), entry("b")]
+    asyncio.run(show_sync.run_sync(show))
+    got = _download_ids(env, show)
+    assert len(got) == 1
+    assert rows(env, show)["a"].download_id is None
+    assert rows(env, show)["b"].download_id == got[0][0]
+
+
+def test_downloads_are_indexed_by_show():
+    assert any(c.name == "show_id" for i in Download.__table__.indexes for c in i.columns)
+
+
+def test_a_failed_video_says_why_and_a_retry_clears_it(env, show, listing, downloads):
+    listing["entries"] = [entry("a")]
+    downloads.fail.add("a")
+    asyncio.run(show_sync.run_sync(show))
+    assert "did not finish" in rows(env, show)["a"].last_error
+    downloads.fail.clear()
+    asyncio.run(show_sync.run_sync(show))
+    assert rows(env, show)["a"].last_error is None
+
+
+def test_a_filing_error_is_the_reason(env, show, listing, downloads, monkeypatch):
+    def broken(db, s, v, path):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(show_sync.show_files, "file_video", broken)
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    assert "could not be moved" in rows(env, show)["a"].last_error
+
+
+def test_the_reaper_says_the_restart_interrupted_it(env, show):
+    with env() as db:
+        db.add(ShowVideo(show_id=show, video_id="x", title="x", state="downloading"))
+        db.commit()
+    show_sync.reap_orphans()
+    assert "restart" in rows(env, show)["x"].last_error

@@ -35,7 +35,7 @@ class Download(Base):
     playlist_title: Mapped[str] = mapped_column(Text, nullable=True)
     # JSON: format, quality, audio_only, container, trim, extra_args, subtitle_langs
     options: Mapped[str] = mapped_column(Text, nullable=True)
-    show_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    show_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     started_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
     finished_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)

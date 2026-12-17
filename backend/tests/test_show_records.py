@@ -155,7 +155,33 @@ def test_playlist_batches_keep_listing_order_beside_a_channel(db, show):
 
 
 def test_assign_keeps_numbers_already_given(db, show):
-    done = video(db, show, "d", season=1, episode=5)
+    done = video(db, show, "d", season=1, episode=1)
     new = video(db, show, "n")
     show_records.assign(db, show, [done, new])
-    assert (done.episode, new.episode) == (5, 6)
+    assert (done.episode, new.episode) == (1, 2)
+
+
+def test_next_episode_takes_the_lowest_free_number(db, show):
+    video(db, show, "a", season=1, episode=1, state=ShowVideoState.FILED)
+    video(db, show, "c", season=1, episode=3, state=ShowVideoState.FILED)
+    video(db, show, "d", season=1, episode=4, state=ShowVideoState.DELETED)
+    assert show_records.next_episode(db, show.id, 1) == 2
+
+
+def test_a_batch_fills_gaps_in_order_then_continues(db, show):
+    video(db, show, "a", season=1, episode=1, state=ShowVideoState.FILED)
+    video(db, show, "d", season=1, episode=4, state=ShowVideoState.FILED)
+    batch = [video(db, show, n) for n in ("x", "y", "z")]
+    show_records.assign(db, show, batch)
+    assert [v.episode for v in batch] == [2, 3, 5]
+
+
+def test_forgetting_a_middle_episode_frees_its_number(db, show):
+    middle = video(db, show, "b", season=1, episode=2, state=ShowVideoState.MISSING)
+    video(db, show, "a", season=1, episode=1, state=ShowVideoState.FILED)
+    video(db, show, "c", season=1, episode=3, state=ShowVideoState.FILED)
+    db.delete(middle)
+    db.flush()
+    new = video(db, show, "n")
+    show_records.assign(db, show, [new])
+    assert new.episode == 2

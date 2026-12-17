@@ -152,7 +152,7 @@ def create_show(body: ShowCreate, db: Session = Depends(get_db)) -> ShowOut:
 @router.get("/{show_id}", summary="Get one show")
 def get_show(show_id: int, db: Session = Depends(get_db)) -> ShowOut:
     show = _get(db, show_id)
-    show_health.refresh_missing(db, show)
+    show_health.refresh_missing(db, show, throttle=True)
     return _out(db, show)
 
 
@@ -387,10 +387,9 @@ async def sync_stream(show_id: int) -> StreamingResponse:
 def show_episodes(
     show_id: int, state: str | None = None, db: Session = Depends(get_db)
 ) -> list[ShowEpisodeOut]:
-    show_health.refresh_missing(db, _get(db, show_id))
-    titles = {
-        n: t for n, t in db.query(ShowSeason.season, ShowSeason.title).filter_by(show_id=show_id)
-    }
+    show = _get(db, show_id)
+    show_health.refresh_missing(db, show, throttle=True)
+    titles = _season_titles(db, show)
     query = db.query(ShowVideo).filter(ShowVideo.show_id == show_id)
     if state:
         query = query.filter(ShowVideo.state.in_(state.split(",")))
@@ -417,6 +416,7 @@ def _episode_out(v: ShowVideo, titles: dict[int, str | None]) -> ShowEpisodeOut:
         episode=v.episode,
         state=v.state,
         source_id=v.source_id,
+        last_error=v.last_error,
     )
 
 

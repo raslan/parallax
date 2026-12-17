@@ -129,7 +129,7 @@ def _collect(db: Session, videos: list[ShowVideo]) -> list[tuple[ShowVideo, str]
         ):
             done.append((v, d.output_path))
         else:
-            v.state = ShowVideoState.FAILED
+            v.state, v.last_error = ShowVideoState.FAILED, "The download did not finish."
     return done
 
 
@@ -146,10 +146,11 @@ def _file_all(db: Session, show: Show, done: list[tuple[ShowVideo, str]]) -> Non
             continue
         try:
             show_files.file_video(db, show, v, path)
-            v.state = ShowVideoState.FILED
+            v.state, v.last_error = ShowVideoState.FILED, None
         except OSError:
             logger.exception("show %s: could not file %s", show.id, v.video_id)
             v.state = ShowVideoState.FAILED
+            v.last_error = "The file could not be moved into the show folder."
         db.commit()
 
 
@@ -182,6 +183,20 @@ def _sweep_staging(show_folder: str, held_paths: list[str]) -> None:
             shutil.rmtree(folder, ignore_errors=True)
 
 
+def _prune_downloads(db: Session, show_id: int) -> None:
+    """Drops the hidden download rows of videos that are no longer in flight."""
+    finished = db.query(ShowVideo).filter(
+        ShowVideo.show_id == show_id,
+        ShowVideo.download_id.is_not(None),
+        ShowVideo.state.not_in([ShowVideoState.DOWNLOADING, ShowVideoState.HELD]),
+    )
+    ids = [v.download_id for v in finished]
+    for v in finished:
+        v.download_id = None
+    db.query(Download).filter(Download.id.in_(ids)).delete(synchronize_session=False)
+    db.commit()
+
+
 def _refresh_missing(show_id: int) -> None:
     with SessionLocal() as db:
         show = db.get(Show, show_id)
@@ -204,6 +219,7 @@ async def _sync(show_id: int, run: Run) -> None:
             ShowVideo.path.is_not(None),
         )
         _sweep_staging(show.folder, [p for (p,) in held])
+        _prune_downloads(db, show_id)
         db.expunge_all()
     await asyncio.to_thread(_refresh_missing, show_id)
     with SessionLocal() as db:
@@ -240,7 +256,12 @@ async def _sync(show_id: int, run: Run) -> None:
         download_ids = [v.download_id for v in videos if v.download_id]
     try:
         run.phase = "downloading"
-        await asyncio.gather(*(run_download(i, max_concurrent) for i in download_ids))
+        results = await asyncio.gather(
+            *(run_download(i, max_concurrent) for i in download_ids), return_exceptions=True
+        )
+        for r in results:
+            if isinstance(r, Exception):
+                logger.error("show %s: a download raised", show_id, exc_info=r)
         run.phase = "filing"
         await asyncio.to_thread(_finish, show_id, run.video_ids)
     finally:
@@ -272,7 +293,7 @@ def _fail_unfinished(show_id: int) -> None:
     with SessionLocal() as db:
         db.query(ShowVideo).filter(
             ShowVideo.show_id == show_id, ShowVideo.state == ShowVideoState.DOWNLOADING
-        ).update({"state": ShowVideoState.FAILED})
+        ).update({"state": ShowVideoState.FAILED, "last_error": "The sync stopped unexpectedly."})
         db.commit()
 
 
@@ -296,7 +317,7 @@ def cancel_sync(show_id: int) -> None:
 def reap_orphans() -> None:
     with SessionLocal() as db:
         db.query(ShowVideo).filter(ShowVideo.state == ShowVideoState.DOWNLOADING).update(
-            {"state": ShowVideoState.FAILED}
+            {"state": ShowVideoState.FAILED, "last_error": "The app restarted during the download."}
         )
         db.commit()
 
