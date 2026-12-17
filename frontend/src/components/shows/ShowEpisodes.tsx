@@ -41,32 +41,28 @@ export function ShowEpisodes({
   const staging = reorder.active;
   return (
     <section aria-label="Episodes" className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-xs font-medium uppercase tracking-widest text-muted-foreground">
           Episodes
         </p>
-        {!staging && (
-          <div className="flex flex-wrap items-center gap-2">
-            {listed.some((e) => e.state === "filed") && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={syncing}
-                onClick={reorder.enter}
-                className="pointer-coarse:h-11"
-              >
-                Reorder
-              </Button>
-            )}
-            {listed.length > 0 && (
-              <ToolbarSearch
-                value={query}
-                onChange={onQuery}
-                placeholder="Search episodes…"
-                className="w-full sm:w-64"
-              />
-            )}
-          </div>
+        {!staging && listed.some((e) => e.state === "filed") && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={syncing}
+            onClick={reorder.enter}
+            className="pointer-coarse:h-11"
+          >
+            Reorder
+          </Button>
+        )}
+        {!staging && listed.length > 0 && (
+          <ToolbarSearch
+            value={query}
+            onChange={onQuery}
+            placeholder="Search episodes…"
+            className="w-full sm:w-64"
+          />
         )}
       </div>
       {staging ? (
