@@ -1,44 +1,18 @@
 import Link from "next/link";
 import { ObDots } from "@/components/observatory/ob-dots";
+import { ObShot } from "@/components/observatory/ob-shot";
 import { ObservatoryMark } from "@/components/observatory/observatory-mark";
 import { ObSky } from "@/components/observatory/ob-sky";
 import { GITHUB_URL } from "@/lib/layout.shared";
-import manifestJson from "@/lib/media-manifest.json";
-import { pageMetadata } from "@/lib/seo";
+import { pageMetadata, OBSERVATORY_PREVIEW_IMAGE } from "@/lib/seo";
 
 export const metadata = pageMetadata({
   title: "Observatory",
   description:
     "Observatory is the viewing side of Parallax: browse your library, keep going in Feed, and play audio with every control you need.",
   path: "/observatory",
+  image: OBSERVATORY_PREVIEW_IMAGE,
 });
-
-type Entry = { alt: string; src: string; width: number; height: number };
-const manifest = manifestJson as unknown as Record<string, Entry>;
-
-function ObShot({
-  id,
-  className,
-  priority,
-}: {
-  id: string;
-  className?: string;
-  priority?: boolean;
-}) {
-  const shot = manifest[id];
-  if (!shot) throw new Error(`<ObShot id="${id}" /> has no entry in lib/media-manifest.json`);
-  // eslint-disable-next-line @next/next/no-img-element -- static export, images are pre-optimised WebP
-  return (
-    <img
-      className={className}
-      src={`/media/${shot.src}`}
-      alt={shot.alt}
-      width={shot.width}
-      height={shot.height}
-      loading={priority ? "eager" : "lazy"}
-    />
-  );
-}
 
 const CONTROLS = [
   "Speed",

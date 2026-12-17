@@ -48,6 +48,25 @@ await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(300);
 await page.screenshot({ path: join(SITE, "public/og.png"), type: "png" });
 
+// The Observatory page's preview: pure black, the white mark (orbit frozen) and wordmark, the pitch line.
+const mark = `<svg viewBox="-50 -50 100 100" style="width:1.9em;height:1.9em;margin:-.5em -.62em -.5em -.52em;overflow:visible;flex:none;color:#fff;filter:drop-shadow(0 0 18px #ffffff40)">
+<text x="0" y="22" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="62" font-weight="700" fill="currentColor">O</text>
+<g transform="rotate(-25)"><ellipse rx="40" ry="15" fill="none" stroke="currentColor" stroke-width=".8" opacity=".5"/>
+<circle cx="40" r="2.6" fill="currentColor"/><line x1="40" y1="-5.5" x2="40" y2="5.5" stroke="currentColor" opacity=".6"/>
+<line x1="34.5" y1="0" x2="45.5" y2="0" stroke="currentColor" opacity=".6"/></g></svg>`;
+writeFileSync(
+  join(tmp, "og-observatory.html"),
+  `<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;overflow:hidden;background:#000;color:#f2f2f6;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.word{display:flex;align-items:center;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;font-size:120px;letter-spacing:-.03em;line-height:1}
+.sub{margin-top:44px;font-size:30px;line-height:1.45;color:#8b8b96;text-align:center}
+</style><div class="word">${mark}<span>bservatory</span></div>
+<p class="sub">Parallax is where you manage it.<br>Observatory is where you enjoy it.</p>`,
+);
+await page.goto(pathToFileURL(join(tmp, "og-observatory.html")).href);
+await page.screenshot({ path: join(SITE, "public/og-observatory.png"), type: "png" });
+
 // iOS home-screen icon: the favicon artwork, full bleed.
 const svg = readFileSync(join(SITE, "app/icon.svg"), "utf8").replace(" rx='3'", "");
 await page.setViewportSize({ width: 180, height: 180 });
@@ -60,4 +79,4 @@ await page.screenshot({ path: join(SITE, "app/apple-icon.png"), type: "png" });
 
 await page.context().browser().close();
 rmSync(tmp, { recursive: true, force: true });
-console.log("og: wrote public/og.png and app/apple-icon.png");
+console.log("og: wrote public/og.png, public/og-observatory.png and app/apple-icon.png");
