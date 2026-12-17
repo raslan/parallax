@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { api, qk } from "@/lib/api";
 import { dropVideo, stagedChanges, startLayout, toPayload, type Column } from "@/lib/showReorder";
 import type { ShowEpisode, ShowReorderResult } from "@/types/shows";
@@ -28,11 +29,22 @@ export function useShowReorder(showId: number, episodes: ShowEpisode[] | undefin
   const origin = new Map<number, string>(
     start.flatMap((c) => c.ids.map((id) => [id, c.key] as const)),
   );
+  const filedNow = startLayout(episodes ?? [])
+    .flatMap((c) => c.ids)
+    .sort((a, b) => a - b)
+    .join();
+  const filedThen = start
+    .flatMap((c) => c.ids)
+    .sort((a, b) => a - b)
+    .join();
+  const changes = state ? stagedChanges(state.start, state.layout) : 0;
+  useLeaveGuard(changes > 0);
   return {
     active: state != null,
+    stale: state != null && filedNow !== filedThen,
     layout: state?.layout ?? [],
     origin,
-    changes: state ? stagedChanges(state.start, state.layout) : 0,
+    changes,
     busy: preview.isPending || save.isPending,
     summary,
     enter: () => {

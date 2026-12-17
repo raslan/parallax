@@ -20,6 +20,7 @@ export function ReorderPanel({
         episodes={episodes.filter((e) => e.season != null)}
         origin={reorder.origin}
         changes={reorder.changes}
+        stale={reorder.stale}
         busy={reorder.busy || syncing}
         onDrop={reorder.drop}
         onSave={reorder.review}

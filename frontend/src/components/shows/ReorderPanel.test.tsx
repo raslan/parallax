@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { DragEndEvent } from "@dnd-kit/core";
+import { MemoryRouter } from "react-router";
+
+vi.mock("@/hooks/useConfirm", () => ({ useConfirm: () => vi.fn() }));
 
 const drag = vi.hoisted(() => ({ end: null as null | ((e: DragEndEvent) => void) }));
 vi.mock("@dnd-kit/core", async (importOriginal) => {
@@ -30,15 +33,26 @@ const ep = (id: number, season: number, episode: number, state = "filed"): ShowE
   ({ id, season, episode, state, title: `Title ${id}`, thumbnail_url: null }) as ShowEpisode;
 const episodes = [ep(1, 1, 1), ep(2, 1, 2), ep(3, 1, 3, "missing"), ep(4, 2, 1)];
 
+const live = vi.hoisted(() => ({ list: null as unknown as ShowEpisode[] }));
+
 function Harness() {
-  const reorder = useShowReorder(7, episodes);
+  const reorder = useShowReorder(7, live.list);
   return (
     <>
       <button onClick={reorder.enter}>Start</button>
-      {reorder.active && <ReorderPanel reorder={reorder} episodes={episodes} syncing={false} />}
+      {reorder.active && <ReorderPanel reorder={reorder} episodes={live.list} syncing={false} />}
     </>
   );
 }
+
+const harness = () => (
+  <MemoryRouter>
+    <QueryClientProvider client={client}>
+      <Harness />
+    </QueryClientProvider>
+  </MemoryRouter>
+);
+const client = new QueryClient();
 
 const dragEnd = (active: number, over: number | string) =>
   act(() => drag.end?.({ active: { id: active }, over: { id: over } } as unknown as DragEndEvent));
@@ -50,13 +64,11 @@ beforeEach(() => {
     emptied: [2],
     removed: [],
   });
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <Harness />
-    </QueryClientProvider>,
-  );
+  live.list = episodes;
+  view = render(harness());
   fireEvent.click(screen.getByText("Start"));
 });
+let view: ReturnType<typeof render>;
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -104,6 +116,27 @@ describe("staged reorder", () => {
       ],
       { removeSeasons: [2] },
     );
+  });
+
+  it("warns and blocks Save when a video is filed or removed meanwhile, but allows Discard", () => {
+    dragEnd(2, 1);
+    live.list = [...episodes, ep(9, 1, 4)];
+    view.rerender(harness());
+    expect(screen.getByRole("alert").textContent).toContain(
+      "The show changed while you were reordering. Discard to reload.",
+    );
+    expect((screen.getByText("Save order") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText("Discard") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("moves a row to another season from its menu, without dragging", async () => {
+    fireEvent.pointerDown(screen.getByLabelText("Move Title 1 to another season"), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByText("Move to Season 2"));
+    expect(screen.getByText("2 changes")).toBeTruthy();
+    expect(screen.getByLabelText("Season 2").textContent).toContain("Title 1");
   });
 
   it("a drop on the new season zone adds a season to the payload", async () => {

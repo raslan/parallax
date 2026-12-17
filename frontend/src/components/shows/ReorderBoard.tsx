@@ -1,7 +1,14 @@
 import { closestCenter, DndContext, useDroppable, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Film } from "lucide-react";
+import type { ReactNode } from "react";
+import { Film, MoreHorizontal } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DragHandle } from "@/components/DragHandle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,7 +32,55 @@ const Thumb = ({ e }: { e: ShowEpisode }) =>
     </div>
   );
 
-function MovableRow({ episode: e, moved }: { episode: ShowEpisode; moved: boolean }) {
+function MoveMenu({
+  episode: e,
+  from,
+  columns,
+  onDrop,
+}: {
+  episode: ShowEpisode;
+  from: string;
+  columns: Column[];
+  onDrop: (activeId: number, overId: number | string) => void;
+}) {
+  const item = "pointer-coarse:min-h-11";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Move ${e.title || "Untitled"} to another season`}
+          className="shrink-0 pointer-coarse:size-11"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {columns
+          .filter((c) => c.key !== from)
+          .map((c) => (
+            <DropdownMenuItem key={c.key} className={item} onSelect={() => onDrop(e.id, c.key)}>
+              {c.season == null ? "Move to the new season" : `Move to Season ${c.season}`}
+            </DropdownMenuItem>
+          ))}
+        <DropdownMenuItem className={item} onSelect={() => onDrop(e.id, NEW_SEASON_ZONE)}>
+          Move to a new season
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function MovableRow({
+  episode: e,
+  moved,
+  menu,
+}: {
+  episode: ShowEpisode;
+  moved: boolean;
+  menu: ReactNode;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: e.id,
   });
@@ -46,6 +101,7 @@ function MovableRow({ episode: e, moved }: { episode: ShowEpisode; moved: boolea
           Moved
         </Badge>
       )}
+      {menu}
     </li>
   );
 }
@@ -69,7 +125,11 @@ function Season({
   origin,
   byId,
   title,
+  columns,
+  onDrop,
 }: {
+  columns: Column[];
+  onDrop: (activeId: number, overId: number | string) => void;
   byId: ReadonlyMap<number, ShowEpisode>;
   column: Column;
   fixed: ShowEpisode[];
@@ -92,7 +152,18 @@ function Season({
         <SortableContext items={column.ids} strategy={verticalListSortingStrategy}>
           {column.ids.map((id) => {
             const e = byId.get(id);
-            return e && <MovableRow key={id} episode={e} moved={origin.get(id) !== column.key} />;
+            return (
+              e && (
+                <MovableRow
+                  key={id}
+                  episode={e}
+                  moved={origin.get(id) !== column.key}
+                  menu={
+                    <MoveMenu episode={e} from={column.key} columns={columns} onDrop={onDrop} />
+                  }
+                />
+              )
+            );
           })}
         </SortableContext>
         {fixed.map((e) => (
@@ -128,10 +199,13 @@ export function ReorderBoard({
   origin,
   changes,
   busy,
+  stale,
   onDrop,
   onSave,
   onDiscard,
 }: {
+  /** The show's filed videos changed after the order was started. */
+  stale: boolean;
   layout: Column[];
   episodes: ShowEpisode[];
   origin: ReadonlyMap<number, string>;
@@ -155,6 +229,14 @@ export function ReorderBoard({
         downloading, held or missing stay where they are. Future videos are added after the ones
         already in their season, whatever order you set here.
       </p>
+      {stale && (
+        <p
+          role="alert"
+          className="rounded-md border border-warning/50 px-3 py-2 text-sm text-warning"
+        >
+          The show changed while you were reordering. Discard to reload.
+        </p>
+      )}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handle}>
         <div className="space-y-3">
           {layout.map((c) => (
@@ -162,6 +244,8 @@ export function ReorderBoard({
               key={c.key}
               column={c}
               byId={byId}
+              columns={layout}
+              onDrop={onDrop}
               fixed={fixedIn(c.season)}
               origin={origin}
               title={c.season == null ? "New season" : `Season ${c.season}`}
@@ -183,7 +267,11 @@ export function ReorderBoard({
           >
             {changes === 0 ? "Done" : "Discard"}
           </Button>
-          <Button onClick={onSave} disabled={busy || changes === 0} className="pointer-coarse:h-11">
+          <Button
+            onClick={onSave}
+            disabled={busy || stale || changes === 0}
+            className="pointer-coarse:h-11"
+          >
             Save order
           </Button>
         </div>
