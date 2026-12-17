@@ -40,7 +40,9 @@ def _free_path(folder: str, name: str) -> str:
     return path
 
 
-def sidecars(folder: str, video_name: str, extensions: tuple[str, ...] = SUBTITLE_EXTENSIONS):
+def sidecars(
+    folder: str, video_name: str, extensions: tuple[str, ...] = SUBTITLE_EXTENSIONS
+) -> list[str]:
     """Names of the files beside a video that are its own: stem.ext or stem.lang.ext, never one
     that starts with a longer-named sibling video's stem."""
     stem = os.path.splitext(video_name)[0]
