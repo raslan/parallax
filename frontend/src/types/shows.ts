@@ -116,6 +116,19 @@ export interface ShowProbe {
   supports_sections: boolean;
 }
 
+export interface ShowReorderSeason {
+  /** null is a new season. */
+  season: number | null;
+  video_ids: number[];
+}
+
+export interface ShowReorderResult {
+  changed: number;
+  created: number[];
+  emptied: number[];
+  removed: number[];
+}
+
 export interface ShowMoveResult {
   season: number;
   moved: number;

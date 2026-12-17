@@ -4,9 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { api, qk } from "@/lib/api";
 import { getErrorMessage, httpStatus } from "@/lib/api/client";
-import { ToolbarSearch } from "@/components/DataToolbar";
 import { AddSourceDialog } from "@/components/shows/AddSourceDialog";
-import { EpisodeTable } from "@/components/shows/EpisodeTable";
 import { ReviewAlert } from "@/components/shows/ReviewAlert";
 import { ShowHeader } from "@/components/shows/ShowHeader";
 import { SourceList } from "@/components/shows/SourceList";
@@ -19,6 +17,8 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { useShowEpisodeActions } from "@/hooks/useShowEpisodeActions";
 import { useShowSettings } from "@/hooks/useShowSettings";
 import { useShowMove } from "@/hooks/useShowMove";
+import { useShowReorder } from "@/hooks/useShowReorder";
+import { ShowEpisodes } from "@/components/shows/ShowEpisodes";
 import { useAddShowSources } from "@/hooks/useAddShowSources";
 import { useShowEpisodeSelection } from "@/hooks/useShowEpisodeSelection";
 import { EpisodeSelectionBar } from "@/components/shows/EpisodeSelectionBar";
@@ -100,6 +100,7 @@ export function CustomShow() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useShowSettings(id, show.data);
   const move = useShowMove(id, episodes.data, rows.busy);
+  const reorder = useShowReorder(id, episodes.data);
 
   const removeSource = async (source: ShowSource) => {
     const ok = await confirm({
@@ -168,41 +169,25 @@ export function CustomShow() {
         <Skeleton className="h-24 w-full" />
       )}
 
-      <section aria-label="Episodes" className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            Episodes
-          </p>
-          {listed.length > 0 && (
-            <ToolbarSearch
-              value={query}
-              onChange={setQuery}
-              placeholder="Search episodes…"
-              className="w-full sm:w-64"
-            />
-          )}
-        </div>
-        {episodes.isLoading ? (
-          <Skeleton className="h-24 w-full" />
-        ) : listed.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border bg-px-surface p-4 text-sm text-muted-foreground">
-            No episodes yet.
-          </p>
-        ) : (
-          <EpisodeTable
-            episodes={listed}
-            query={query}
-            onDelete={(e) => void rows.remove(e)}
-            onRedownload={rows.redownload}
-            onForget={(e) => void rows.forget(e)}
-            moves={move.moves}
-            selection={{ selected: pick.selected, onToggle: pick.toggle, onSetMany: pick.setMany }}
-          />
-        )}
-      </section>
+      <ShowEpisodes
+        all={episodes.data ?? []}
+        listed={listed}
+        loading={episodes.isLoading}
+        syncing={syncing}
+        query={query}
+        onQuery={setQuery}
+        reorder={reorder}
+        actions={{
+          onDelete: (e) => void rows.remove(e),
+          onRedownload: rows.redownload,
+          onForget: (e) => void rows.forget(e),
+        }}
+        moves={move.moves}
+        selection={{ selected: pick.selected, onToggle: pick.toggle, onSetMany: pick.setMany }}
+      />
 
       <EpisodeSelectionBar
-        picked={pick.picked}
+        picked={reorder.active ? [] : pick.picked}
         forgettable={pick.forgettable}
         deletable={pick.deletable}
         fetchable={pick.fetchable}

@@ -5,6 +5,8 @@ import type {
   Show,
   ShowEpisode,
   ShowMoveResult,
+  ShowReorderResult,
+  ShowReorderSeason,
   ShowProbe,
   ShowSettingsPatch,
   ShowSource,
@@ -24,6 +26,19 @@ export const showsApi = {
     req<ShowMoveResult>(`/shows/${showId}/videos/move`, {
       method: "POST",
       body: JSON.stringify({ video_ids: videoIds, season }),
+    }),
+  reorderShow: (
+    showId: number,
+    seasons: ShowReorderSeason[],
+    opts: { removeSeasons?: number[]; dryRun?: boolean } = {},
+  ) =>
+    req<ShowReorderResult>(`/shows/${showId}/reorder`, {
+      method: "POST",
+      body: JSON.stringify({
+        seasons,
+        remove_seasons: opts.removeSeasons ?? [],
+        dry_run: opts.dryRun ?? false,
+      }),
     }),
   cutShowSeason: (showId: number, videoId: number) =>
     req<ShowMoveResult>(`/shows/${showId}/videos/cut`, {
