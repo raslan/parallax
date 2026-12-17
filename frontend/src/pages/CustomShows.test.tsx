@@ -123,6 +123,8 @@ describe("Custom Shows page", () => {
     const imgs = container.querySelectorAll("img");
     expect(imgs).toHaveLength(1);
     expect(imgs[0]!.getAttribute("src")).toContain("/api/shows/1/poster");
+    fireEvent.error(imgs[0]!);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
   });
 
   it("sends a folder of its own, and Use global drops it again", async () => {

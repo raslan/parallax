@@ -357,6 +357,9 @@ def test_a_video_gone_for_good_is_skipped_and_never_retried(
     [
         "ERROR: unable to download video data: HTTP Error 503",
         "ERROR: [youtube] a: Unable to connect",
+        "ERROR: [youtube] a: Video unavailable. Not made available in your country",
+        "ERROR: [youtube] a: This video is not available from your location",
+        "ERROR: [youtube] a: Video unavailable. Blocked in your region",
         "WARNING: Private video list ignored",
         None,
     ],

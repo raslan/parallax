@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Tv } from "lucide-react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge";
@@ -5,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import type { Show } from "@/types/shows";
 
 export function ShowCard({ show }: { show: Show }) {
+  const [posterFailed, setPosterFailed] = useState(false);
   return (
     <Link
       to={`/custom-shows/${show.id}`}
@@ -12,11 +14,12 @@ export function ShowCard({ show }: { show: Show }) {
     >
       <Card className="min-w-0 animate-fade-in overflow-hidden bg-px-surface transition-colors hover:bg-accent/40">
         <div className="flex aspect-2/3 w-full items-center justify-center bg-primary/10 text-primary">
-          {show.has_poster ? (
+          {show.has_poster && !posterFailed ? (
             <img
               src={`/api/shows/${show.id}/poster?v=${encodeURIComponent(show.last_synced_at ?? "")}`}
               alt=""
               loading="lazy"
+              onError={() => setPosterFailed(true)}
               className="h-full w-full object-cover"
             />
           ) : (

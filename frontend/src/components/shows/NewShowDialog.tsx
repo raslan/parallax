@@ -80,7 +80,7 @@ export function NewShowDialog({
                   <div className="flex gap-2">
                     <Input
                       id="new-show-folder"
-                      placeholder="/shows/My show"
+                      placeholder="/media/shows/My show"
                       autoCapitalize="none"
                       autoCorrect="off"
                       spellCheck={false}

@@ -128,11 +128,17 @@ _GONE_FOR_GOOD = (
 )
 
 
+# Geo-blocks read "Video unavailable" too, yet clear after a region or VPN change.
+_MAY_CLEAR = ("country", "region", "location", "geo")
+
+
 def permanent_reason(error: str | None) -> str | None:
     """Why a download error means the video can never be had, or None for a passing failure.
     Only yt-dlp's ERROR lines count, as its warnings say nothing about the video."""
     lines = (ln.lower() for ln in (error or "").splitlines() if ln.lstrip().startswith("ERROR"))
     text = " ".join(lines)
+    if any(w in text for w in _MAY_CLEAR):
+        return None
     for patterns, reason in _GONE_FOR_GOOD:
         if any(p in text for p in patterns):
             return reason
