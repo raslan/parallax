@@ -3,6 +3,11 @@ export type EpisodeOrder = "playlist" | "upload_date" | "manual";
 type SeasonRule = "fixed" | "uploader" | "year" | "cuts";
 export type FirstSyncMode = "all" | "latest" | "from_video";
 
+export interface SourceRemovalPreview {
+  videos: number;
+  files: number;
+}
+
 export interface ShowSource {
   id: number;
   show_id: number;

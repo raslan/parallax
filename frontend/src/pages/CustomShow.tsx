@@ -13,7 +13,8 @@ import { StatStrip } from "@/components/shows/StatStrip";
 import { SyncProgress } from "@/components/shows/SyncProgress";
 import { useEventSource } from "@/hooks/useEventSource";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useConfirm } from "@/hooks/useConfirm";
+import { useShowSourceRemoval } from "@/hooks/useShowSourceRemoval";
+import { RemoveSourceDialog } from "@/components/shows/RemoveSourceDialog";
 import { useShowEpisodeActions } from "@/hooks/useShowEpisodeActions";
 import { useShowSettings } from "@/hooks/useShowSettings";
 import { useShowMove } from "@/hooks/useShowMove";
@@ -22,12 +23,11 @@ import { ShowEpisodes } from "@/components/shows/ShowEpisodes";
 import { useAddShowSources } from "@/hooks/useAddShowSources";
 import { useShowEpisodeSelection } from "@/hooks/useShowEpisodeSelection";
 import { EpisodeSelectionBar } from "@/components/shows/EpisodeSelectionBar";
-import type { ShowSource, SyncSnapshot } from "@/types/shows";
+import type { SyncSnapshot } from "@/types/shows";
 
 export function CustomShow() {
   const id = Number(useParams().id);
   const qc = useQueryClient();
-  const confirm = useConfirm();
   const [adding, setAdding] = useState(false);
   const { saved, forgetSaved, add: addSources } = useAddShowSources(id, () => setAdding(false));
   const closeAdd = (open: boolean) => {
@@ -89,10 +89,7 @@ export function CustomShow() {
       api.listShowVideos(v.url, v.shorts, v.live),
     meta: { skipErrorToast: true },
   });
-  const remove = useMutation({
-    mutationFn: (sourceId: number) => api.deleteShowSource(id, sourceId),
-    onSettled: refresh,
-  });
+  const removal = useShowSourceRemoval(id, refresh);
 
   const rows = useShowEpisodeActions(id);
   const pick = useShowEpisodeSelection(listed);
@@ -101,16 +98,6 @@ export function CustomShow() {
   const settings = useShowSettings(id, show.data);
   const move = useShowMove(id, episodes.data, rows.busy);
   const reorder = useShowReorder(id, episodes.data);
-
-  const removeSource = async (source: ShowSource) => {
-    const ok = await confirm({
-      title: "Remove this source?",
-      description: `${source.title} stops feeding this show. Videos already in the show stay.`,
-      confirmText: "Remove",
-      destructive: true,
-    });
-    if (ok) remove.mutate(source.id);
-  };
 
   const data = show.data;
   const back = (
@@ -160,14 +147,17 @@ export function CustomShow() {
       {data && <StatStrip show={data} />}
 
       {data ? (
-        <SourceList
-          sources={data.sources}
-          onAdd={() => setAdding(true)}
-          onRemove={(s) => void removeSource(s)}
-        />
+        <SourceList sources={data.sources} onAdd={() => setAdding(true)} onRemove={removal.start} />
       ) : (
         <Skeleton className="h-24 w-full" />
       )}
+      <RemoveSourceDialog
+        key={removal.removing?.id}
+        source={removal.removing}
+        preview={removal.preview}
+        onCancel={removal.cancel}
+        onConfirm={removal.confirm}
+      />
 
       <ShowEpisodes
         all={episodes.data ?? []}

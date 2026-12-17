@@ -12,6 +12,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       ...actual.api,
       getShow: vi.fn(),
       deleteShowSource: vi.fn(),
+      showSourceRemovalPreview: vi.fn(),
       probeShowUrl: vi.fn(),
       addShowSource: vi.fn(),
       listShowEpisodes: vi.fn(),
@@ -317,7 +318,25 @@ describe("CustomShow", () => {
       ctrlKey: false,
     });
     fireEvent.click(await screen.findByText("Remove source"));
-    await waitFor(() => expect(api.deleteShowSource).toHaveBeenCalledWith(4, 9));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(api.deleteShowSource).toHaveBeenCalledWith(4, 9, false));
+  });
+
+  it("sends the delete choice when the videos are to go too", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.deleteShowSource).mockResolvedValue(undefined);
+    vi.mocked(api.showSourceRemovalPreview).mockResolvedValue({ videos: 5, files: 4 });
+    renderPage();
+    await screen.findByText("Part One");
+    fireEvent.pointerDown(screen.getByLabelText("Actions for Part One"), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByText("Remove source"));
+    fireEvent.click(await screen.findByText("Delete this source's videos"));
+    expect(await screen.findByText(/deletes 5 videos/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove and delete videos" }));
+    await waitFor(() => expect(api.deleteShowSource).toHaveBeenCalledWith(4, 9, true));
   });
 
   it("does not add a source twice when a retry follows a partial failure", async () => {

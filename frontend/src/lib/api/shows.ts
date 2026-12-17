@@ -12,6 +12,7 @@ import type {
   ShowSource,
   ShowsSettings,
   ShowVideo,
+  SourceRemovalPreview,
   SyncAllResult,
 } from "@/types/shows";
 
@@ -55,8 +56,12 @@ export const showsApi = {
     }),
   addShowSource: (showId: number, body: NewSourcePayload) =>
     req<ShowSource>(`/shows/${showId}/sources`, { method: "POST", body: JSON.stringify(body) }),
-  deleteShowSource: (showId: number, sourceId: number) =>
-    req<void>(`/shows/${showId}/sources/${sourceId}`, { method: "DELETE" }),
+  deleteShowSource: (showId: number, sourceId: number, deleteVideos = false) =>
+    req<void>(`/shows/${showId}/sources/${sourceId}${deleteVideos ? "?delete_videos=true" : ""}`, {
+      method: "DELETE",
+    }),
+  showSourceRemovalPreview: (showId: number, sourceId: number) =>
+    req<SourceRemovalPreview>(`/shows/${showId}/sources/${sourceId}/removal-preview`),
   syncShow: (id: number) => req<{ started: boolean }>(`/shows/${id}/sync`, { method: "POST" }),
   cancelShowSync: (id: number) =>
     req<{ started: boolean }>(`/shows/${id}/sync/cancel`, { method: "POST" }),
