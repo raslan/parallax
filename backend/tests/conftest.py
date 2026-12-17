@@ -10,7 +10,7 @@ from app.main import app
 from app.models.auth import AuthSession, User
 from app.services import auth as auth_svc
 
-TEST_DB_URL = f"sqlite:///./test_images{os.environ.get('PYTEST_XDIST_WORKER', '')}.db"
+TEST_DB_URL = f"sqlite:///{os.path.join(os.environ.get('DATA_DIR', '.'), 'test_images.db')}"
 
 
 @pytest.fixture(scope="session")
@@ -53,6 +53,25 @@ def _empty_subf2m_page_cache():
     subf2m_provider._page_cache.clear()
     yield
     subf2m_provider._page_cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _software_only_hardware(monkeypatch):
+    """No test may touch a GPU, and none may depend on the machine it runs on.
+
+    The encoder pick, the GPU list and the Vulkan probe are process caches filled from the host
+    (`ffmpeg -encoders` plus a test encode, `nvidia-smi`, a Vulkan subprocess), so they are
+    pre-seeded with the software answer. A test of the probing itself resets the cache and fakes
+    the subprocess calls.
+    """
+    from app.services import encoder, gpu_pool, upscale_runtime
+
+    monkeypatch.setattr(
+        encoder, "_encoders", {"h264": "libx264", "hevc": "libx265", "av1": "libsvtav1"}
+    )
+    monkeypatch.setattr(gpu_pool, "_gpus", [])
+    monkeypatch.setattr(upscale_runtime, "_probe_done", True)
+    monkeypatch.setattr(upscale_runtime, "_probe_index", None)
 
 
 @pytest.fixture(autouse=True)
