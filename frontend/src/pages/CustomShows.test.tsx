@@ -63,6 +63,7 @@ const show = (id: number, name: string) => ({
   missing_count: 0,
   syncing: false,
   has_poster: false,
+  season_numbers_in_use: [],
 });
 
 function renderPage() {
@@ -106,6 +107,7 @@ describe("Custom Shows page", () => {
       {
         ...show(1, "Alpha"),
         has_poster: true,
+        season_numbers_in_use: [],
         season_count: 2,
         episode_count: 5,
         held_count: 3,

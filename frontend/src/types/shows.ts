@@ -58,6 +58,7 @@ export interface Show {
   missing_count: number;
   syncing: boolean;
   has_poster: boolean;
+  season_numbers_in_use: number[];
 }
 
 export type EpisodeState =

@@ -47,7 +47,11 @@ const videos: ShowVideo[] = [
   },
 ];
 
-async function setup(found: ShowProbe = probe(), usedSeasons: number[] = [], saved: string[] = []) {
+async function setup(
+  found: ShowProbe = probe(),
+  seasonsInUse: number[] = [],
+  errors: Record<string, string> = {},
+) {
   const onProbe = vi.fn().mockResolvedValue(found);
   const onListVideos = vi.fn().mockResolvedValue(videos);
   const onSubmit = vi.fn();
@@ -59,8 +63,9 @@ async function setup(found: ShowProbe = probe(), usedSeasons: number[] = [], sav
       onProbe={onProbe}
       onListVideos={onListVideos}
       onSubmit={onSubmit}
-      usedSeasons={usedSeasons}
-      saved={saved}
+      seasonsInUse={seasonsInUse}
+      errors={errors}
+      failure={null}
     />,
   );
   fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://y/@alpha" } });
@@ -145,7 +150,7 @@ describe("AddSourceDialog", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.change(screen.getByLabelText("Season for Part Two"), { target: { value: "1" } });
     expect(screen.getByRole("button", { name: "Add source" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("alert").textContent).toMatch(/share a season/);
+    expect(screen.getByRole("alert").textContent).toMatch(/already used/);
   });
 
   it("proposes the lowest unused season after ticks come and go", async () => {
@@ -164,6 +169,7 @@ describe("AddSourceDialog", () => {
     expect(screen.getByLabelText("Season for Part One")).toHaveProperty("value", "3");
     fireEvent.change(screen.getByLabelText("Season for Part One"), { target: { value: "2" } });
     expect(screen.getByRole("alert").textContent).toMatch(/already used/);
+    expect(screen.getByLabelText("Season for Part One").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByRole("button", { name: "Add source" }).hasAttribute("disabled")).toBe(true);
   });
 
@@ -188,15 +194,22 @@ describe("AddSourceDialog", () => {
     );
   });
 
-  it("flags a season already taken by a source saved earlier, but not the saved one itself", async () => {
-    const saved = ["https://y/playlist?list=p1"];
-    await setup(probe(), [1], saved);
+  it("blocks a season picked twice in the same batch, on the row that repeats it", async () => {
+    await setup();
     tick("Part One");
-    fireEvent.change(screen.getByLabelText("Season for Part One"), { target: { value: "1" } });
-    expect(screen.queryByRole("alert")).toBeNull();
     tick("Part Two");
     fireEvent.change(screen.getByLabelText("Season for Part Two"), { target: { value: "1" } });
-    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByLabelText("Season for Part Two").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Season for Part One").getAttribute("aria-invalid")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add source" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("shows a server refusal under the row it belongs to", async () => {
+    await setup(probe(), [], { "https://y/playlist?list=p2": "Season 2 is already in use" });
+    tick("Part One");
+    tick("Part Two");
+    expect(screen.getByText("Season 2 is already in use")).toBeTruthy();
   });
 
   it("filters playlists without losing ticks or seasons", async () => {
@@ -226,8 +239,9 @@ describe("AddSourceDialog", () => {
         onProbe={onProbe}
         onListVideos={vi.fn()}
         onSubmit={vi.fn()}
-        usedSeasons={[]}
-        saved={[]}
+        seasonsInUse={[]}
+        errors={{}}
+        failure={null}
       />,
     );
     fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://y/watch?v=1" } });

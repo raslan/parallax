@@ -56,6 +56,11 @@ export const showsApi = {
     }),
   addShowSource: (showId: number, body: NewSourcePayload) =>
     req<ShowSource>(`/shows/${showId}/sources`, { method: "POST", body: JSON.stringify(body) }),
+  addShowSourcesBulk: (showId: number, sources: NewSourcePayload[]) =>
+    req<ShowSource[]>(`/shows/${showId}/sources/bulk`, {
+      method: "POST",
+      body: JSON.stringify({ sources }),
+    }),
   deleteShowSource: (showId: number, sourceId: number, deleteVideos = false) =>
     req<void>(`/shows/${showId}/sources/${sourceId}${deleteVideos ? "?delete_videos=true" : ""}`, {
       method: "DELETE",

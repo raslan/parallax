@@ -46,6 +46,7 @@ const show: Show = {
   missing_count: 0,
   syncing: false,
   has_poster: false,
+  season_numbers_in_use: [],
 };
 
 function Harness({ save }: { save: (p: ShowSettingsPatch) => void }) {

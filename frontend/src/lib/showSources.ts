@@ -16,10 +16,8 @@ export interface SourceChoices {
   hold: boolean;
   shorts: boolean;
   live: boolean;
-  /** Fixed season numbers the show already uses, saved sources of this session included. */
+  /** Season numbers the show already uses, as the server reports them. */
   usedSeasons: number[];
-  /** Links already saved in this session; they no longer count against `usedSeasons`. */
-  saved: string[];
 }
 
 const seasonOf = (raw: string | undefined, fallback: number) => {
@@ -71,13 +69,13 @@ export function lowestFreeSeason(taken: Iterable<number>): number {
   return n;
 }
 
-/** Whether two of the new sources share a season, or one is already used in the show. */
-export function seasonsClash(c: SourceChoices): boolean {
-  if (c.seasonsChoice !== "playlist") return false;
-  const seasons = buildSourcePayloads(c)
-    .filter((s) => !c.saved.includes(s.url))
-    .map((s) => s.season_number);
-  return new Set(seasons).size !== seasons.length || seasons.some((n) => c.usedSeasons.includes(n));
+/** The picked playlists whose season is already used in the show or by another picked one. */
+export function clashingPlaylists(c: SourceChoices): string[] {
+  if (c.seasonsChoice !== "playlist") return [];
+  const numbers = c.picked.map((id) => seasonOf(c.seasons[id], 0));
+  return c.picked.filter(
+    (_, i) => c.usedSeasons.includes(numbers[i]!) || numbers.indexOf(numbers[i]!) !== i,
+  );
 }
 
 /** Whether the form can be submitted: something to add, a usable first-sync choice, no clashing seasons. */
@@ -85,5 +83,5 @@ export function choicesReady(c: SourceChoices): boolean {
   const needsPick = c.probe.playlists.length > 0 && c.picked.length === 0 && !c.outside;
   const missingStart = c.firstSync === "from_video" && !c.startVideo;
   const badCount = c.firstSync === "latest" && !(Number(c.latestCount) > 0);
-  return !needsPick && !missingStart && !badCount && !seasonsClash(c);
+  return !needsPick && !missingStart && !badCount && clashingPlaylists(c).length === 0;
 }

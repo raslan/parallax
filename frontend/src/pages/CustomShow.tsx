@@ -29,10 +29,15 @@ export function CustomShow() {
   const id = Number(useParams().id);
   const qc = useQueryClient();
   const [adding, setAdding] = useState(false);
-  const { saved, forgetSaved, add: addSources } = useAddShowSources(id, () => setAdding(false));
+  const {
+    errors: sourceErrors,
+    failure,
+    forget,
+    add: addSources,
+  } = useAddShowSources(id, () => setAdding(false));
   const closeAdd = (open: boolean) => {
     setAdding(open);
-    if (!open) forgetSaved();
+    if (!open) forget();
   };
 
   const show = useQuery({
@@ -206,13 +211,12 @@ export function CustomShow() {
         open={adding}
         onOpenChange={closeAdd}
         busy={addSources.isPending}
-        usedSeasons={(data?.sources ?? [])
-          .filter((s) => s.season_rule === "fixed")
-          .map((s) => s.season_number)}
-        saved={saved}
+        seasonsInUse={data?.season_numbers_in_use ?? []}
+        errors={sourceErrors}
+        failure={failure}
         onProbe={(url) => probe.mutateAsync(url)}
         onListVideos={(url, shorts, live) => listVideos.mutateAsync({ url, shorts, live })}
-        onSubmit={(sources, titles) => addSources.mutate({ sources, titles })}
+        onSubmit={(sources) => addSources.mutate(sources)}
       />
     </div>
   );

@@ -60,6 +60,7 @@ const show = {
   missing_count: 0,
   syncing: false,
   has_poster: false,
+  season_numbers_in_use: [],
   sources: [
     {
       id: 9,

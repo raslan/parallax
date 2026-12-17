@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 
@@ -14,7 +14,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       deleteShowSource: vi.fn(),
       showSourceRemovalPreview: vi.fn(),
       probeShowUrl: vi.fn(),
-      addShowSource: vi.fn(),
+      addShowSourcesBulk: vi.fn(),
       listShowEpisodes: vi.fn(),
       syncShow: vi.fn(),
       cancelShowSync: vi.fn(),
@@ -78,6 +78,7 @@ const withSource = {
   missing_count: 0,
   syncing: false,
   has_poster: false,
+  season_numbers_in_use: [1],
   sources: [
     {
       id: 9,
@@ -339,7 +340,7 @@ describe("CustomShow", () => {
     await waitFor(() => expect(api.deleteShowSource).toHaveBeenCalledWith(4, 9, true));
   });
 
-  it("does not add a source twice when a retry follows a partial failure", async () => {
+  it("adds every picked source in one bulk call", async () => {
     vi.mocked(api.getShow).mockResolvedValue(withSource);
     vi.mocked(api.probeShowUrl).mockResolvedValue({
       kind: "channel",
@@ -351,10 +352,7 @@ describe("CustomShow", () => {
         { id: "p2", title: "Second list", url: "https://y/p2" },
       ],
     });
-    vi.mocked(api.addShowSource)
-      .mockResolvedValueOnce(withSource.sources[0]!)
-      .mockRejectedValueOnce(new Error("409: Season 3 is already used"))
-      .mockResolvedValue(withSource.sources[0]!);
+    vi.mocked(api.addShowSourcesBulk).mockResolvedValue([withSource.sources[0]!]);
     renderPage();
     await screen.findByText("Part One");
     fireEvent.click(screen.getByRole("button", { name: "Add source" }));
@@ -365,21 +363,17 @@ describe("CustomShow", () => {
     expect(screen.getByLabelText("Season for First list")).toHaveProperty("value", "2");
     expect(screen.getByLabelText("Season for Second list")).toHaveProperty("value", "3");
 
-    const submit = () => fireEvent.click(screen.getByRole("button", { name: "Add source" }));
-    submit();
-    await waitFor(() => expect(api.addShowSource).toHaveBeenCalledTimes(2));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Add source" }).hasAttribute("disabled")).toBe(
-        false,
-      ),
-    );
-    submit();
-    await waitFor(() => expect(api.addShowSource).toHaveBeenCalledTimes(3));
-    const urls = vi.mocked(api.addShowSource).mock.calls.map((c) => c[1].url);
-    expect(urls).toEqual(["https://y/p1", "https://y/p2", "https://y/p2"]);
+    fireEvent.click(screen.getByRole("button", { name: "Add source" }));
+    await waitFor(() => expect(api.addShowSourcesBulk).toHaveBeenCalledTimes(1));
+    const sent = vi.mocked(api.addShowSourcesBulk).mock.calls[0]!;
+    expect(sent[0]).toBe(4);
+    expect(sent[1].map((s) => [s.url, s.season_number])).toEqual([
+      ["https://y/p1", 2],
+      ["https://y/p2", 3],
+    ]);
   });
 
-  it("names the source that failed and how many were saved", async () => {
+  it("puts the server's per-item refusal on the matching playlist and adds nothing", async () => {
     vi.mocked(api.getShow).mockResolvedValue(withSource);
     vi.mocked(api.probeShowUrl).mockResolvedValue({
       kind: "channel",
@@ -391,9 +385,13 @@ describe("CustomShow", () => {
         { id: "p2", title: "Second list", url: "https://y/p2" },
       ],
     });
-    vi.mocked(api.addShowSource)
-      .mockResolvedValueOnce(withSource.sources[0]!)
-      .mockRejectedValueOnce(new Error("409: Season 3 is already in use"));
+    vi.mocked(api.addShowSourcesBulk).mockRejectedValue(
+      new Error(
+        `422: ${JSON.stringify({
+          detail: [{ loc: ["body", "sources", 1], msg: "Season 3 is already in use" }],
+        })}`,
+      ),
+    );
     renderPage();
     await screen.findByText("Part One");
     fireEvent.click(screen.getByRole("button", { name: "Add source" }));
@@ -402,10 +400,7 @@ describe("CustomShow", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "First list" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Second list" }));
     fireEvent.click(screen.getByRole("button", { name: "Add source" }));
-    await waitFor(() =>
-      expect(toastSpy.error).toHaveBeenCalledWith(
-        expect.stringMatching(/^Added 1 of 2\. Second list failed: /),
-      ),
-    );
+    const row = (await screen.findByText("Season 3 is already in use")).closest("li")!;
+    expect(within(row).getByText("Second list")).toBeTruthy();
   });
 });

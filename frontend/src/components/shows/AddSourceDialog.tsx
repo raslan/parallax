@@ -12,8 +12,8 @@ import { getErrorMessage } from "@/lib/api/client";
 import {
   buildSourcePayloads,
   choicesReady,
+  clashingPlaylists,
   lowestFreeSeason,
-  seasonsClash,
   type SeasonsChoice,
   type SourceChoices,
 } from "@/lib/showSources";
@@ -33,12 +33,13 @@ interface Props {
   busy: boolean;
   onProbe: (url: string) => Promise<ShowProbe>;
   onListVideos: (url: string, shorts: boolean, live: boolean) => Promise<ShowVideo[]>;
-  /** `titles` maps each source's link to the name to show a person. */
-  onSubmit: (sources: NewSourcePayload[], titles: Record<string, string>) => void;
-  /** Fixed season numbers the show already uses, saved sources of this session included. */
-  usedSeasons: number[];
-  /** Links saved in this session, left out of the clash check. */
-  saved: string[];
+  onSubmit: (sources: NewSourcePayload[]) => void;
+  /** Season numbers the show already uses. */
+  seasonsInUse: number[];
+  /** The server's refusal for each source link it turned down. */
+  errors: Record<string, string>;
+  /** A refusal that belongs to no single source. */
+  failure: string | null;
 }
 
 /** Add a channel or playlist to a show. The page owns every request; the form owns its choices. */
@@ -57,6 +58,8 @@ function PlaylistRows({
   picked,
   seasons,
   showSeasons,
+  clashing,
+  errors,
   onToggle,
   onSeason,
 }: {
@@ -64,6 +67,8 @@ function PlaylistRows({
   picked: string[];
   seasons: Record<string, string>;
   showSeasons: boolean;
+  clashing: string[];
+  errors: Record<string, string>;
   onToggle: (id: string) => void;
   onSeason: (id: string, value: string) => void;
 }) {
@@ -88,10 +93,12 @@ function PlaylistRows({
       <ul className="max-h-52 divide-y divide-border/50 overflow-y-auto rounded-md border border-border">
         {shown.map((p) => {
           const on = picked.includes(p.id);
+          const clash = on && showSeasons && clashing.includes(p.id);
+          const message = on ? errors[p.url] : undefined;
           return (
             <li
               key={p.id}
-              className="flex min-w-0 items-center gap-3 px-3 py-2 pointer-coarse:min-h-11"
+              className="flex min-w-0 flex-wrap items-center gap-x-3 px-3 py-2 pointer-coarse:min-h-11"
             >
               <label className="flex min-w-0 flex-1 items-center gap-3 text-sm">
                 <Checkbox
@@ -111,12 +118,19 @@ function PlaylistRows({
                     max={999}
                     inputMode="numeric"
                     aria-label={`Season for ${p.title}`}
+                    aria-invalid={clash || undefined}
                     value={seasons[p.id] ?? ""}
                     onChange={(e) => onSeason(p.id, e.target.value)}
                     className="h-8 w-16 text-base tabular-nums md:text-sm pointer-coarse:h-11"
                   />
                 </label>
               )}
+              {clash && (
+                <p role="alert" className="basis-full pl-8 text-xs text-destructive">
+                  This season is already used in the show or by another playlist here.
+                </p>
+              )}
+              {message && <p className="basis-full pl-8 text-xs text-destructive">{message}</p>}
             </li>
           );
         })}
@@ -296,8 +310,9 @@ function AddSourceForm({
   onProbe,
   onListVideos,
   onSubmit,
-  usedSeasons,
-  saved,
+  seasonsInUse,
+  errors,
+  failure,
 }: Omit<Props, "open" | "onOpenChange"> & { onCancel: () => void }) {
   const [probe, setProbe] = useState<ShowProbe | null>(null);
   const [probeUrl, setProbeUrl] = useState("");
@@ -326,7 +341,7 @@ function AddSourceForm({
       setPicked(picked.filter((p) => p !== id));
       return;
     }
-    const taken = [...usedSeasons, ...picked.map((p) => Number(seasons[p]))];
+    const taken = [...seasonsInUse, ...picked.map((p) => Number(seasons[p]))];
     const typed = seasons[id];
     const keep = typed !== undefined && !taken.includes(Number(typed));
     setSeasons((s) => ({ ...s, [id]: keep ? typed : String(lowestFreeSeason(taken)) }));
@@ -347,10 +362,9 @@ function AddSourceForm({
     hold,
     shorts,
     live,
-    usedSeasons,
-    saved,
+    usedSeasons: seasonsInUse,
   };
-  const clash = !!choices && seasonsClash(choices);
+  const clashing = choices ? clashingPlaylists(choices) : [];
   const canSubmit = !!choices && choicesReady(choices) && !busy;
 
   const kindLabel = probe?.kind === "playlist" ? "Playlist" : "Channel";
@@ -380,6 +394,8 @@ function AddSourceForm({
                 picked={picked}
                 seasons={seasons}
                 showSeasons={seasonsChoice === "playlist"}
+                clashing={clashing}
+                errors={errors}
                 onToggle={toggle}
                 onSeason={(id, value) => setSeasons((s) => ({ ...s, [id]: value }))}
               />
@@ -394,9 +410,14 @@ function AddSourceForm({
             </>
           )}
 
-          {clash && (
+          {errors[probeUrl] && (
             <p role="alert" className="text-xs text-destructive">
-              Two playlists share a season, or a season is already used in this show.
+              {errors[probeUrl]}
+            </p>
+          )}
+          {failure && (
+            <p role="alert" className="text-xs text-destructive">
+              {failure}
             </p>
           )}
 
@@ -479,11 +500,7 @@ function AddSourceForm({
           className="pointer-coarse:h-11"
           onClick={() => {
             if (!choices || !probe) return;
-            const titles = Object.fromEntries([
-              ...probe.playlists.map((p) => [p.url, p.title]),
-              [probeUrl, probe.title],
-            ]);
-            onSubmit(buildSourcePayloads(choices), titles);
+            onSubmit(buildSourcePayloads(choices));
           }}
         >
           {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
