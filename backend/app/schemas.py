@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -655,6 +655,25 @@ class ShowUpdate(BaseModel):
     write_metadata: bool | None = None
 
 
+class ShowSourceOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: int
+    show_id: int
+    position: int
+    url: str
+    kind: str
+    title: str
+    season_rule: str
+    season_number: int
+    hold_for_review: bool
+    include_shorts: bool
+    include_live: bool
+    first_sync_mode: str
+    first_sync_value: str | None
+    first_synced_at: datetime | None
+
+
 class ShowOut(BaseModel):
     model_config = {"from_attributes": True}
 
@@ -664,6 +683,71 @@ class ShowOut(BaseModel):
     episode_order: str
     write_metadata: bool
     created_at: datetime | None
+    sources: list[ShowSourceOut] = []
+
+
+class ShowSourceCreate(BaseModel):
+    url: str = Field(min_length=1, description="A channel or playlist link.")
+    season_rule: Literal["fixed", "uploader", "year", "cuts"] = "fixed"
+    season_number: int = Field(1, ge=1, le=999, description="Used by the fixed rule.")
+    hold_for_review: bool = False
+    include_shorts: bool = False
+    include_live: bool = False
+    first_sync_mode: Literal["all", "latest", "from_video"] = "all"
+    first_sync_value: str | None = Field(
+        None, description="How many for latest, the video's id for from_video."
+    )
+
+    @model_validator(mode="after")
+    def _first_sync_value_fits_mode(self):
+        value = (self.first_sync_value or "").strip()
+        if self.first_sync_mode == "latest" and not (value.isdigit() and int(value) > 0):
+            raise ValueError("Latest needs a number of videos")
+        if self.first_sync_mode == "from_video" and not value:
+            raise ValueError("Pick the video to start at")
+        self.first_sync_value = value or None if self.first_sync_mode != "all" else None
+        return self
+
+
+class ShowSourceUpdate(BaseModel):
+    season_rule: Literal["fixed", "uploader", "year", "cuts"] | None = None
+    season_number: int | None = Field(None, ge=1, le=999)
+    hold_for_review: bool | None = None
+    include_shorts: bool | None = None
+    include_live: bool | None = None
+
+
+class ShowProbeBody(BaseModel):
+    url: str = Field(min_length=1, description="A channel or playlist link.")
+
+
+class ShowPlaylistOut(BaseModel):
+    id: str
+    title: str
+    url: str
+
+
+class ShowProbeOut(BaseModel):
+    kind: Literal["channel", "playlist"]
+    id: str
+    title: str
+    playlists: list[ShowPlaylistOut]
+    supports_sections: bool = Field(description="Whether the site has Shorts and live tabs.")
+
+
+class ShowVideosBody(BaseModel):
+    url: str = Field(min_length=1)
+    shorts: bool = False
+    live: bool = False
+
+
+class ShowVideoOut(BaseModel):
+    video_id: str
+    title: str | None
+    duration: float | None
+    thumbnail: str | None
+    uploader: str | None
+    section: Literal["videos", "shorts", "live"]
 
 
 class ShowsSettings(BaseModel):

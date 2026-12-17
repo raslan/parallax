@@ -1,0 +1,126 @@
+import json
+import subprocess
+
+import pytest
+
+from app.services import show_listing, ytdlp
+
+
+def _done(data, code=0):
+    return subprocess.CompletedProcess([], code, stdout=json.dumps(data), stderr="")
+
+
+def _fake(monkeypatch, routes):
+    """routes: substring of the url -> payload (dict) or (stdout, code). Records every url run."""
+    seen = []
+
+    def run(args, timeout):
+        url = args[-1]
+        seen.append(url)
+        for part, payload in routes.items():
+            if part in url:
+                if isinstance(payload, tuple):
+                    return subprocess.CompletedProcess([], payload[1], stdout="", stderr=payload[0])
+                return _done(payload)
+        return subprocess.CompletedProcess([], 1, stdout="", stderr="ERROR: not found")
+
+    monkeypatch.setattr(ytdlp, "run", run)
+    return seen
+
+
+CHANNEL = "https://www.youtube.com/@alpha"
+CHANNEL_DUMP = {
+    "_type": "playlist",
+    "id": "UC1",
+    "title": "Alpha - Videos",
+    "channel": "Alpha",
+    "channel_url": "https://www.youtube.com/channel/UC1",
+    "webpage_url": CHANNEL + "/videos",
+    "webpage_url_basename": "videos",
+    "extractor_key": "YoutubeTab",
+    "entries": [],
+}
+PLAYLISTS_DUMP = {
+    "_type": "playlist",
+    "entries": [
+        {"id": "PL1", "title": "Part One", "url": "https://www.youtube.com/playlist?list=PL1"},
+        {"id": "PL2", "title": "Part Two", "url": "https://www.youtube.com/playlist?list=PL2"},
+        None,
+    ],
+}
+
+
+def test_probe_channel_returns_playlists(monkeypatch):
+    _fake(monkeypatch, {"/playlists": PLAYLISTS_DUMP, "@alpha": CHANNEL_DUMP})
+    probe = show_listing.probe_url(CHANNEL)
+    assert (probe.kind, probe.id, probe.title) == ("channel", "UC1", "Alpha")
+    assert [(p.id, p.title) for p in probe.playlists] == [("PL1", "Part One"), ("PL2", "Part Two")]
+    assert probe.supports_sections is True
+
+
+def test_probe_playlist(monkeypatch):
+    dump = {
+        "_type": "playlist",
+        "id": "PL9",
+        "title": "Mixed bag",
+        "webpage_url_basename": "playlist",
+        "extractor_key": "YoutubeTab",
+        "entries": [{"id": "v1"}],
+    }
+    _fake(monkeypatch, {"list=PL9": dump})
+    probe = show_listing.probe_url("https://www.youtube.com/playlist?list=PL9")
+    assert (probe.kind, probe.title, probe.playlists) == ("playlist", "Mixed bag", [])
+
+
+def test_probe_single_video_raises_listing_error(monkeypatch):
+    _fake(monkeypatch, {"watch": {"_type": "video", "id": "v1", "title": "One"}})
+    with pytest.raises(show_listing.ListingError, match="single video"):
+        show_listing.probe_url("https://www.youtube.com/watch?v=v1")
+
+
+def test_probe_failure_raises_listing_error(monkeypatch):
+    _fake(monkeypatch, {"private": ("ERROR: Private playlist", 1)})
+    with pytest.raises(show_listing.ListingError):
+        show_listing.probe_url("https://www.youtube.com/playlist?list=private")
+
+
+def test_channel_listing_adds_shorts_and_streams_tabs_only_when_ticked(monkeypatch):
+    def tab(name):
+        return {"_type": "playlist", "entries": [{"id": f"{name}1", "title": name, "duration": 5}]}
+
+    seen = _fake(
+        monkeypatch,
+        {"/videos": tab("v"), "/shorts": tab("s"), "/streams": tab("l")},
+    )
+    plain = show_listing.list_entries(CHANNEL, shorts=False, live=False)
+    assert seen == [CHANNEL + "/videos"]
+    assert [e.section for e in plain] == ["videos"]
+
+    seen.clear()
+    full = show_listing.list_entries(CHANNEL, shorts=True, live=True)
+    assert seen == [CHANNEL + "/videos", CHANNEL + "/shorts", CHANNEL + "/streams"]
+    assert [(e.video_id, e.section) for e in full] == [
+        ("v1", "videos"),
+        ("s1", "shorts"),
+        ("l1", "live"),
+    ]
+    assert [e.index for e in full] == [1, 1, 1]
+
+
+def test_non_youtube_probe_reports_no_sections_and_ignores_ticks(monkeypatch):
+    dump = {
+        "_type": "playlist",
+        "id": "c1",
+        "title": "Other",
+        "webpage_url_basename": "playlist",
+        "extractor_key": "Vimeo",
+        "entries": [{"id": "x1", "title": "T", "url": "https://other.example/v/x1"}],
+    }
+    seen = _fake(monkeypatch, {"other.example": dump})
+    url = "https://other.example/c1"
+    probe = show_listing.probe_url(url)
+    assert probe.supports_sections is False
+    entries = show_listing.list_entries(url, shorts=True, live=True)
+    assert seen[-1] == url
+    assert len(seen) == 2
+    assert [e.section for e in entries] == ["videos"]

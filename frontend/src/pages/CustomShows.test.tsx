@@ -45,6 +45,7 @@ const show = (id: number, name: string) => ({
   episode_order: "playlist" as const,
   write_metadata: true,
   created_at: null,
+  sources: [],
 });
 
 function renderPage() {

@@ -1,5 +1,13 @@
 import { req } from "./client";
-import type { NewShowPayload, Show, ShowsSettings } from "@/types/shows";
+import type {
+  NewShowPayload,
+  NewSourcePayload,
+  Show,
+  ShowProbe,
+  ShowSource,
+  ShowsSettings,
+  ShowVideo,
+} from "@/types/shows";
 
 export const showsApi = {
   listShows: () => req<Show[]>("/shows"),
@@ -9,6 +17,17 @@ export const showsApi = {
   updateShow: (id: number, body: Partial<Pick<Show, "name" | "folder" | "episode_order">>) =>
     req<Show>(`/shows/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteShow: (id: number) => req<void>(`/shows/${id}`, { method: "DELETE" }),
+  probeShowUrl: (url: string) =>
+    req<ShowProbe>("/shows/probe", { method: "POST", body: JSON.stringify({ url }) }),
+  listShowVideos: (url: string, shorts: boolean, live: boolean) =>
+    req<ShowVideo[]>("/shows/videos", {
+      method: "POST",
+      body: JSON.stringify({ url, shorts, live }),
+    }),
+  addShowSource: (showId: number, body: NewSourcePayload) =>
+    req<ShowSource>(`/shows/${showId}/sources`, { method: "POST", body: JSON.stringify(body) }),
+  deleteShowSource: (showId: number, sourceId: number) =>
+    req<void>(`/shows/${showId}/sources/${sourceId}`, { method: "DELETE" }),
   getShowsSettings: () => req<ShowsSettings>("/shows/settings"),
   putShowsSettings: (body: ShowsSettings) =>
     req<ShowsSettings>("/shows/settings", { method: "PUT", body: JSON.stringify(body) }),

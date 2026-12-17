@@ -1,0 +1,129 @@
+import pytest
+from sqlalchemy.orm import Session
+
+from app.models.settings import Setting
+from app.services import show_listing
+
+
+@pytest.fixture(autouse=True)
+def _clean_shows(engine):
+    from app.models.show import Show, ShowSource
+
+    def wipe():
+        with Session(engine) as s:
+            s.query(ShowSource).delete()
+            s.query(Show).delete()
+            s.query(Setting).filter(Setting.key == "shows_base_dir").delete()
+            s.commit()
+
+    wipe()
+    yield
+    wipe()
+
+
+@pytest.fixture
+def probe(monkeypatch):
+    def fake(url, **_):
+        if "bad" in url:
+            raise show_listing.ListingError("That link is a single video.")
+        kind = "playlist" if "list=" in url else "channel"
+        return show_listing.Probe(kind, url, f"T {url[-3:]}", [], "YoutubeTab", True)
+
+    monkeypatch.setattr(show_listing, "probe_url", fake)
+
+
+@pytest.fixture
+def show(client):
+    return client.post("/api/shows", json={"name": "Alpha"}).json()
+
+
+def _add(client, show, url, **body):
+    return client.post(f"/api/shows/{show['id']}/sources", json={"url": url, **body})
+
+
+def test_fixed_season_number_already_used_by_another_source_is_409(client, show, probe):
+    assert _add(client, show, "https://y/playlist?list=a", season_number=2).status_code == 201
+    r = _add(client, show, "https://y/playlist?list=b", season_number=2)
+    assert r.status_code == 409
+    assert len(client.get(f"/api/shows/{show['id']}").json()["sources"]) == 1
+
+
+def test_add_playlist_source_assigns_next_position(client, show, probe):
+    first = _add(client, show, "https://y/playlist?list=a", season_number=1).json()
+    second = _add(client, show, "https://y/playlist?list=b", season_number=2).json()
+    assert (first["position"], second["position"]) == (0, 1)
+    assert second["kind"] == "playlist"
+    assert second["season_rule"] == "fixed"
+    assert second["first_sync_mode"] == "all"
+
+
+def test_probe_failure_is_400_and_saves_nothing(client, show, probe):
+    r = _add(client, show, "https://y/bad")
+    assert r.status_code == 400
+    assert "single video" in r.json()["detail"]
+    assert client.get(f"/api/shows/{show['id']}").json()["sources"] == []
+
+
+def test_picking_playlists_creates_one_source_each_with_given_seasons(client, show, probe):
+    for n, season in (("a", 1), ("b", 2), ("c", 3)):
+        assert _add(client, show, f"https://y/playlist?list={n}", season_number=season).is_success
+    sources = client.get(f"/api/shows/{show['id']}").json()["sources"]
+    got = [(s["kind"], s["season_number"]) for s in sources]
+    assert got == [("playlist", i) for i in (1, 2, 3)]
+
+
+def test_outside_videos_source_is_last(client, show, probe):
+    _add(client, show, "https://y/playlist?list=a", season_number=1)
+    _add(client, show, "https://y/playlist?list=b", season_number=2)
+    _add(client, show, "https://y/@chan", season_number=3)
+    sources = client.get(f"/api/shows/{show['id']}").json()["sources"]
+    assert [s["kind"] for s in sources] == ["playlist", "playlist", "channel"]
+
+
+def test_delete_source_keeps_other_positions_ordered(client, show, probe):
+    ids = [
+        _add(client, show, f"https://y/playlist?list={n}", season_number=i).json()["id"]
+        for i, n in enumerate("abc", 1)
+    ]
+    assert client.delete(f"/api/shows/{show['id']}/sources/{ids[1]}").status_code == 204
+    sources = client.get(f"/api/shows/{show['id']}").json()["sources"]
+    assert [s["id"] for s in sources] == [ids[0], ids[2]]
+    assert [s["position"] for s in sources] == [0, 1]
+    assert client.delete(f"/api/shows/{show['id']}/sources/{ids[1]}").status_code == 404
+
+
+def test_shorts_and_live_dropped_when_the_site_has_no_sections(client, show, monkeypatch):
+    monkeypatch.setattr(
+        show_listing,
+        "probe_url",
+        lambda url, **_: show_listing.Probe("channel", "c", "Other", [], "Vimeo", False),
+    )
+    r = _add(client, show, "https://o/c", include_shorts=True, include_live=True).json()
+    assert (r["include_shorts"], r["include_live"]) == (False, False)
+
+
+def test_patch_source_checks_season_conflict_and_deleting_show_removes_sources(
+    client, show, probe, engine
+):
+    a = _add(client, show, "https://y/playlist?list=a", season_number=1).json()
+    _add(client, show, "https://y/playlist?list=b", season_number=2)
+    url = f"/api/shows/{show['id']}/sources/{a['id']}"
+    assert client.patch(url, json={"season_number": 2}).status_code == 409
+    assert client.patch(url, json={"hold_for_review": True}).json()["hold_for_review"] is True
+    client.delete(f"/api/shows/{show['id']}")
+    from app.models.show import ShowSource
+
+    with Session(engine) as s:
+        assert s.query(ShowSource).count() == 0
+
+
+def test_probe_endpoint_maps_errors(client, probe):
+    ok = client.post("/api/shows/probe", json={"url": "https://y/@chan"})
+    assert ok.status_code == 200
+    assert ok.json()["kind"] == "channel"
+    assert client.post("/api/shows/probe", json={"url": "https://y/bad"}).status_code == 400
+
+
+def test_first_sync_latest_needs_a_number(client, show, probe):
+    r = _add(client, show, "https://y/@chan", first_sync_mode="latest", first_sync_value="x")
+    assert r.status_code == 422
