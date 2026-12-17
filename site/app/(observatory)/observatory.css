@@ -120,34 +120,34 @@
 }
 
 .ob-word {
-  display: flex;
-  justify-content: center;
-  align-items: center;
   margin: 0;
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-weight: 700;
   font-size: clamp(34px, 10.5vw, 104px);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.06em;
   line-height: 1;
   color: #f2f2f6;
   white-space: nowrap;
 }
 
+/* 1.613em makes the glyph (62/100 of the box) one em tall. The margin edge is the inline baseline,
+   so the -0.4em bottom margin leaves the O's baseline 0.052em low, which the vertical-align cancels. */
 .ob-omark {
-  width: 1.9em;
-  height: 1.9em;
-  margin: -0.5em -0.62em -0.5em -0.52em;
+  display: inline-block;
+  width: 1.613em;
+  height: 1.613em;
+  margin: -0.4em -0.48em -0.4em -0.5em;
+  vertical-align: -0.052em;
   overflow: visible;
-  flex: none;
   color: #fff;
   filter: drop-shadow(0 0 18px #ffffff40);
 }
 
 .ob-sub {
-  margin: 30px 0 0;
+  margin: 18px 0 0;
   font-size: clamp(16px, 2.2vw, 22px);
-  line-height: 1.55;
-  letter-spacing: 0.02em;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
   color: var(--ob-dim);
 }
 
