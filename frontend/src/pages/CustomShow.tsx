@@ -20,6 +20,8 @@ import { useShowEpisodeActions } from "@/hooks/useShowEpisodeActions";
 import { useShowSettings } from "@/hooks/useShowSettings";
 import { useShowCutPoints } from "@/hooks/useShowCutPoints";
 import { useAddShowSources } from "@/hooks/useAddShowSources";
+import { useShowEpisodeSelection } from "@/hooks/useShowEpisodeSelection";
+import { EpisodeSelectionBar } from "@/components/shows/EpisodeSelectionBar";
 import type { ShowSource, SyncSnapshot } from "@/types/shows";
 
 export function CustomShow() {
@@ -93,6 +95,7 @@ export function CustomShow() {
   });
 
   const rows = useShowEpisodeActions(id);
+  const pick = useShowEpisodeSelection(listed);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useShowSettings(id, show.data);
@@ -194,9 +197,21 @@ export function CustomShow() {
             onForget={(e) => void rows.forget(e)}
             cutSources={cuts.cutSources}
             onCut={cuts.onCut}
+            selection={{ selected: pick.selected, onToggle: pick.toggle, onSetMany: pick.setMany }}
           />
         )}
       </section>
+
+      <EpisodeSelectionBar
+        picked={pick.picked}
+        forgettable={pick.forgettable}
+        deletable={pick.deletable}
+        fetchable={pick.fetchable}
+        onClear={pick.clear}
+        onForget={rows.forgetMany}
+        onDelete={rows.removeMany}
+        onRedownload={rows.redownloadMany}
+      />
 
       {data && (
         <ShowSettingsSheet

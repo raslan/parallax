@@ -198,4 +198,46 @@ describe("EpisodeTable", () => {
     render(<EpisodeTable query="zzz" episodes={[ep(1, 1, "filed", "Kept")]} />);
     expect(screen.getByText("No episode matches that search.")).toBeTruthy();
   });
+
+  describe("selection", () => {
+    const eps = [
+      ep(1, 1, "filed", "Kept"),
+      ep(2, 1, "missing", "Gone"),
+      ep(3, 2, "failed", "Broke"),
+      ep(4, 2, "downloading", "Busy"),
+    ];
+    const setup = (query = "") => {
+      const onToggle = vi.fn();
+      const onSetMany = vi.fn();
+      render(
+        <EpisodeTable
+          query={query}
+          episodes={eps}
+          selection={{ selected: new Set([2]), onToggle, onSetMany }}
+        />,
+      );
+      return { onToggle, onSetMany };
+    };
+
+    it("toggles a row and skips rows no action reaches", () => {
+      const { onToggle } = setup();
+      fireEvent.click(screen.getByLabelText("Select Kept"));
+      expect(onToggle).toHaveBeenCalledWith(1);
+      expect(screen.queryByLabelText("Select Busy")).toBeNull();
+    });
+
+    it("selects a whole season, and shows it half-picked", () => {
+      const { onSetMany } = setup();
+      const box = screen.getByLabelText("Select all in season 1");
+      expect(box.getAttribute("data-state")).toBe("indeterminate");
+      fireEvent.click(box);
+      expect(onSetMany).toHaveBeenCalledWith([1, 2], true);
+    });
+
+    it("select all covers only the rows the search shows", () => {
+      const { onSetMany } = setup("brok");
+      fireEvent.click(screen.getByLabelText("Select all episodes"));
+      expect(onSetMany).toHaveBeenCalledWith([3], true);
+    });
+  });
 });

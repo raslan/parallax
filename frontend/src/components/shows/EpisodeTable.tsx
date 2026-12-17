@@ -3,6 +3,7 @@ import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { ChevronRight, Film, MoreHorizontal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { EMPTY_VALUE, formatDuration } from "@/lib/format";
+import { isSelectable } from "@/hooks/useShowEpisodeSelection";
 import { cn } from "@/lib/utils";
 import type { EpisodeState, ShowEpisode } from "@/types/shows";
 
@@ -100,24 +102,65 @@ function RowMenu({
   );
 }
 
+export interface EpisodeSelection {
+  selected: ReadonlySet<number>;
+  onToggle: (id: number) => void;
+  onSetMany: (ids: number[], on: boolean) => void;
+}
+
+function PickBox({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean | "indeterminate";
+  onChange: () => void;
+}) {
+  return (
+    <label className="flex shrink-0 items-center justify-center pointer-coarse:size-11">
+      <Checkbox aria-label={label} checked={checked} onCheckedChange={onChange} />
+    </label>
+  );
+}
+
+const groupState = (rows: ShowEpisode[], selected: ReadonlySet<number>) => {
+  const n = rows.filter((e) => selected.has(e.id)).length;
+  return n === 0 ? false : n === rows.length ? true : ("indeterminate" as const);
+};
+
 function EpisodeRow({
   episode: e,
   actions,
   cutSources,
   onCut,
+  selection,
 }: {
   episode: ShowEpisode;
   actions: EpisodeActions | undefined;
+  selection?: EpisodeSelection;
 } & CutProps) {
   const badge = BADGES[e.state];
   const meta = e.duration == null ? EMPTY_VALUE : formatDuration(e.duration);
+  const picked = selection?.selected.has(e.id) ?? false;
   return (
     <li
       className={cn(
         "flex min-w-0 items-center gap-3 px-3 py-2",
         (e.state === "deleted" || e.state === "missing") && "opacity-70",
+        picked && "bg-primary/10",
       )}
     >
+      {selection &&
+        (isSelectable(e) ? (
+          <PickBox
+            label={`Select ${e.title || "Untitled"}`}
+            checked={picked}
+            onChange={() => selection.onToggle(e.id)}
+          />
+        ) : (
+          <span className="w-4 shrink-0 pointer-coarse:w-11" aria-hidden />
+        ))}
       {e.thumbnail_url ? (
         <img
           src={e.thumbnail_url}
@@ -169,7 +212,13 @@ export function EpisodeTable({
   onForget,
   cutSources,
   onCut,
-}: { episodes: ShowEpisode[]; query: string } & Partial<EpisodeActions> & CutProps) {
+  selection,
+}: {
+  episodes: ShowEpisode[];
+  query: string;
+  selection?: EpisodeSelection;
+} & Partial<EpisodeActions> &
+  CutProps) {
   const actions =
     onDelete && onRedownload && onForget ? { onDelete, onRedownload, onForget } : undefined;
   const [closed, setClosed] = useState<ReadonlySet<number>>(new Set());
@@ -183,6 +232,20 @@ export function EpisodeTable({
     else seasons.set(e.season, [...(seasons.get(e.season) ?? []), e]);
   }
   const ordered = [...seasons.entries()].sort(([a], [b]) => a - b);
+  const pickable = [...ordered.flatMap(([, rows]) => rows), ...unfiled].filter(isSelectable);
+  const setGroup = (rows: ShowEpisode[], on: boolean) =>
+    selection?.onSetMany(
+      rows.filter(isSelectable).map((e) => e.id),
+      on,
+    );
+  const groupBox = (rows: ShowEpisode[], label: string) => {
+    const pick = rows.filter(isSelectable);
+    if (!selection || pick.length === 0) return null;
+    const state = groupState(pick, selection.selected);
+    return (
+      <PickBox label={label} checked={state} onChange={() => setGroup(rows, state !== true)} />
+    );
+  };
 
   const toggle = (season: number, open: boolean) =>
     setClosed((prev) => {
@@ -197,6 +260,21 @@ export function EpisodeTable({
       {needle && ordered.length === 0 && unfiled.length === 0 && (
         <p className="text-sm text-muted-foreground">No episode matches that search.</p>
       )}
+      {selection && pickable.length > 0 && (
+        <div className="flex items-center gap-2 px-3 text-xs text-muted-foreground">
+          <PickBox
+            label="Select all episodes"
+            checked={groupState(pickable, selection.selected)}
+            onChange={() =>
+              selection.onSetMany(
+                pickable.map((e) => e.id),
+                groupState(pickable, selection.selected) !== true,
+              )
+            }
+          />
+          Select all{needle ? " shown" : ""}
+        </div>
+      )}
       {ordered.map(([season, rows]) => (
         <Collapsible
           key={season}
@@ -204,16 +282,19 @@ export function EpisodeTable({
           onOpenChange={(open) => toggle(season, open)}
           className="rounded-md border border-border bg-px-surface"
         >
-          <CollapsibleTrigger className="group sticky top-0 z-10 flex w-full min-w-0 items-center gap-2 rounded-t-md border-b border-border/50 bg-px-surface px-3 py-2 text-left text-sm font-medium pointer-coarse:min-h-11">
-            <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
-            <span className="min-w-0 truncate">
-              Season {season}
-              {rows[0]?.season_title ? ` · ${rows[0].season_title}` : ""}
-            </span>
-            <span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
-              {rows.length} {rows.length === 1 ? "episode" : "episodes"}
-            </span>
-          </CollapsibleTrigger>
+          <div className="sticky top-0 z-10 flex min-w-0 items-center gap-3 rounded-t-md border-b border-border/50 bg-px-surface px-3">
+            {groupBox(rows, `Select all in season ${season}`)}
+            <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm font-medium pointer-coarse:min-h-11">
+              <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
+              <span className="min-w-0 truncate">
+                Season {season}
+                {rows[0]?.season_title ? ` · ${rows[0].season_title}` : ""}
+              </span>
+              <span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
+                {rows.length} {rows.length === 1 ? "episode" : "episodes"}
+              </span>
+            </CollapsibleTrigger>
+          </div>
           <CollapsibleContent>
             <ul className="divide-y divide-border/50">
               {rows.map((e) => (
@@ -223,6 +304,7 @@ export function EpisodeTable({
                   actions={actions}
                   cutSources={cutSources}
                   onCut={onCut}
+                  selection={selection}
                 />
               ))}
             </ul>
@@ -239,7 +321,7 @@ export function EpisodeTable({
           </p>
           <ul className="divide-y divide-border/50">
             {unfiled.map((e) => (
-              <EpisodeRow key={e.id} episode={e} actions={actions} />
+              <EpisodeRow key={e.id} episode={e} actions={actions} selection={selection} />
             ))}
           </ul>
         </section>

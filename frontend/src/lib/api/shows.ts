@@ -58,6 +58,11 @@ export const showsApi = {
     req<ShowEpisode>(`/shows/${showId}/videos/${videoId}/redownload`, { method: "POST" }),
   forgetShowVideo: (showId: number, videoId: number) =>
     req<void>(`/shows/${showId}/videos/${videoId}/forget`, { method: "POST" }),
+  bulkShowVideos: (showId: number, kind: "forget" | "delete" | "redownload", videoIds: number[]) =>
+    req<{ done: number[]; skipped: number[] }>(`/shows/${showId}/bulk/${kind}`, {
+      method: "POST",
+      body: JSON.stringify({ video_ids: videoIds }),
+    }),
   approveAllShowVideos: (showId: number, videoIds?: number[]) =>
     req<{ approved: number; skipped: number[] }>(`/shows/${showId}/review/approve-all`, {
       method: "POST",
