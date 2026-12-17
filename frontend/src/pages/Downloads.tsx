@@ -9,7 +9,6 @@ import {
   Loader2,
   Settings2,
   Link,
-  RefreshCw,
   ShieldCheck,
   RotateCcw,
 } from "lucide-react";
@@ -31,7 +30,7 @@ import { downloadOptionsSchema, type DownloadOptions } from "@/lib/schemas/downl
 import { zodResolver } from "@/lib/zodResolver";
 import { YtdlpBanner } from "@/components/downloads/YtdlpBanner";
 import { CookiesModal } from "@/components/downloads-common/CookiesModal";
-import { NewVersionBadge } from "@/components/downloads-common/NewVersionBadge";
+import { ToolVersionLine } from "@/components/downloads-common/ToolVersionLine";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -323,6 +322,13 @@ export function Downloads() {
               </RouterLink>
               .
             </p>
+            <ToolVersionLine
+              label={ytdlp.version && `yt-dlp ${ytdlp.version}`}
+              updating={ytdlp.updating}
+              newVersion={ytdlp.newVersion}
+              onUpdate={() => void ytdlp.update()}
+              updateTitle="Update yt-dlp to latest"
+            />
           </div>
 
           {ytdlp.missing && !ytdlpBannerDismissed && (
@@ -403,25 +409,6 @@ export function Downloads() {
                 </div>
                 {/* Wraps between actions, never inside a label. */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 *:whitespace-nowrap pointer-coarse:gap-x-5 pointer-coarse:*:min-h-11">
-                  {ytdlp.version && (
-                    <span className="text-3xs text-muted-foreground font-mono pointer-coarse:content-center">
-                      yt-dlp {ytdlp.version}
-                    </span>
-                  )}
-                  <button
-                    onClick={ytdlp.update}
-                    disabled={ytdlp.updating}
-                    className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
-                    title="Update yt-dlp to latest"
-                  >
-                    {ytdlp.updating ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-3 w-3" />
-                    )}
-                    Update
-                  </button>
-                  {ytdlp.newVersion && <NewVersionBadge />}
                   {hasFailed && (
                     <button
                       onClick={handleRetryAllFailed}

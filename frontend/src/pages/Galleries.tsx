@@ -24,6 +24,8 @@ import { YtdlOptionsSheet } from "@/components/galleries/YtdlOptionsSheet";
 import { ytdlSummary } from "@/lib/galleryYtdl";
 import { GalleryDlBanner } from "@/components/galleries/GalleryDlBanner";
 import { PageTitle } from "@/components/PageTitle";
+import { Link as RouterLink } from "react-router";
+import { ToolVersionLine } from "@/components/downloads-common/ToolVersionLine";
 
 type Filter = "all" | "active" | "done" | "failed";
 
@@ -334,6 +336,23 @@ export function Galleries() {
             <p className="text-sm text-muted-foreground mt-1">
               Download image &amp; video galleries with gallery-dl.
             </p>
+            <ToolVersionLine
+              label={gdl.version && `gallery-dl ${gdl.version}`}
+              updating={gdl.updating}
+              newVersion={gdl.newVersion}
+              onUpdate={gdl.update}
+              updateTitle="Update gallery-dl to latest nightly"
+            >
+              <span className="text-3xs text-muted-foreground pointer-coarse:content-center">
+                yt-dlp channel:{" "}
+                <RouterLink
+                  to="/settings?tab=downloads"
+                  className="underline underline-offset-2 hover:text-primary transition-colors"
+                >
+                  Settings → Downloads
+                </RouterLink>
+              </span>
+            </ToolVersionLine>
           </div>
 
           {gdl.missing && !bannerDismissed && (

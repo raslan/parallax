@@ -1,14 +1,11 @@
-import { Loader2, RefreshCw, RotateCcw, StopCircle, Trash2, FolderDown } from "lucide-react";
+import { RotateCcw, StopCircle, Trash2, FolderDown } from "lucide-react";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { Link as RouterLink } from "react-router";
 import type { GalleryDownload } from "@/types/gallery";
 import { SectionHeader } from "@/components/SectionHeader";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useGalleryDlStatus } from "@/hooks/useGalleryDlStatus";
 import { GalleryRow } from "./GalleryRow";
-import { NewVersionBadge } from "@/components/downloads-common/NewVersionBadge";
 
 type Filter = "all" | "active" | "done" | "failed";
 
@@ -35,7 +32,6 @@ export function GalleryQueue({
   onClearCompleted: () => void;
   onClearAll: () => void;
 }) {
-  const gdl = useGalleryDlStatus();
   const [listRef] = useAutoAnimate<HTMLDivElement>();
 
   const activeCount = rows.filter((r) => r.status === "pending" || r.status === "running").length;
@@ -77,34 +73,6 @@ export function GalleryQueue({
 
         {/* Wraps between actions, never inside a label. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 *:whitespace-nowrap pointer-coarse:gap-x-5 pointer-coarse:*:min-h-11">
-          {gdl.version && (
-            <span className="text-3xs text-muted-foreground font-mono pointer-coarse:content-center">
-              gallery-dl {gdl.version}
-            </span>
-          )}
-          <button
-            onClick={gdl.update}
-            disabled={gdl.updating}
-            className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
-            title="Update gallery-dl to latest nightly"
-          >
-            {gdl.updating ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3 w-3" />
-            )}
-            Update
-          </button>
-          {gdl.newVersion && <NewVersionBadge />}
-          <span className="text-3xs text-muted-foreground pointer-coarse:content-center">
-            yt-dlp channel:{" "}
-            <RouterLink
-              to="/settings?tab=downloads"
-              className="underline underline-offset-2 hover:text-primary transition-colors"
-            >
-              Settings → Downloads
-            </RouterLink>
-          </span>
           {hasFailed && (
             <button
               onClick={onRetryAllFailed}
