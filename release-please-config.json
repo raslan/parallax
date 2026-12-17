@@ -1,4 +1,5 @@
 {
+  "last-release-sha": "ec856b1b60907850e99b2443a57892fb2927e44d",
   "packages": {
     ".": {
       "release-type": "simple",
