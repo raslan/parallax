@@ -17,7 +17,9 @@ export function EpisodeSelectionBar({
   onForget,
   onDelete,
   onRedownload,
+  busy = false,
 }: {
+  busy?: boolean;
   picked: ShowEpisode[];
   forgettable: ShowEpisode[];
   deletable: ShowEpisode[];
@@ -40,6 +42,7 @@ export function EpisodeSelectionBar({
           <Button
             key={g.label}
             size="sm"
+            disabled={busy}
             variant={g.destructive ? "destructive" : "outline"}
             onClick={() =>
               void g.run(g.rows).then((ok) => {

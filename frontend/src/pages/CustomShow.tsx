@@ -211,6 +211,7 @@ export function CustomShow() {
         onForget={rows.forgetMany}
         onDelete={rows.removeMany}
         onRedownload={rows.redownloadMany}
+        busy={rows.busy}
       />
 
       {data && (

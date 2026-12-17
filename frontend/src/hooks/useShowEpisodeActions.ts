@@ -42,6 +42,7 @@ export function useShowEpisodeActions(showId: number) {
   const n = (rows: ShowEpisode[]) => (rows.length === 1 ? "1 video" : `${rows.length} videos`);
 
   return {
+    busy: many.isPending,
     redownloadMany: (rows: ShowEpisode[]) => bulk("redownload", rows),
     removeMany: async (rows: ShowEpisode[]) => {
       const ok = await confirm({

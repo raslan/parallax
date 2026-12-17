@@ -415,3 +415,49 @@ def test_bulk_redownload_skips_wrong_states_and_other_shows(client, engine, tmp_
 
 def test_bulk_route_for_an_unknown_show_is_404(client):
     assert client.post("/api/shows/99999/bulk/forget", json={"video_ids": [1]}).status_code == 404
+
+
+def test_bulk_skips_refused_videos_and_keeps_going(client, engine, tmp_path):
+    folder = tmp_path / "BulkE"
+    folder.mkdir()
+    outside = tmp_path / "elsewhere.mp4"
+    outside.write_bytes(b"clip")
+    with Session(engine) as s:
+        show = Show(name="BulkE", folder=str(folder))
+        show.sources.append(ShowSource(url="u", kind="playlist"))
+        s.add(show)
+        s.flush()
+        src = show.sources[0].id
+
+        def add(n, state, *, source=src, path=None, episode=None):
+            v = ShowVideo(
+                show_id=show.id,
+                source_id=source,
+                video_id=f"e{n}",
+                title=f"T{n}",
+                season=1,
+                episode=episode or n,
+                path=path,
+                state=state,
+            )
+            s.add(v)
+            s.flush()
+            return v.id
+
+        sourceless = add(1, ShowVideoState.DELETED, source=None)
+        clashed = add(2, ShowVideoState.MISSING)
+        add(3, ShowVideoState.FAILED, episode=2)
+        fetchable = add(4, ShowVideoState.MISSING)
+        stray = add(5, ShowVideoState.FILED, path=str(outside))
+        s.commit()
+        show_id = show.id
+
+    r = client.post(
+        f"/api/shows/{show_id}/bulk/redownload",
+        json={"video_ids": [sourceless, clashed, fetchable]},
+    ).json()
+    assert r == {"done": [fetchable], "skipped": [sourceless, clashed]}
+
+    r = client.post(f"/api/shows/{show_id}/bulk/delete", json={"video_ids": [stray]}).json()
+    assert r == {"done": [], "skipped": [stray]}
+    assert outside.exists()
