@@ -28,7 +28,7 @@ from app.config import GALLERY_DL_DIR
 from app.database import SessionLocal
 from app.models.gallery_download import GalleryDownload, GalleryDownloadStatus
 from app.schemas import GalleryOptions
-from app.services import node_runtime
+from app.services import node_runtime, ytdlp
 from app.services.common import now
 from app.services.download_common import (
     AUDIO_CONTAINERS,
@@ -37,7 +37,6 @@ from app.services.download_common import (
     cookies_to_tempfile,
     format_selector,
     format_sort,
-    parse_impersonate_targets,
 )
 from app.services.gallery_archive import seed_ytdlp_archive, ytdlp_archive_path
 from app.services.gallery_dl_install import GALLERY_DL_PKG_DIR
@@ -83,9 +82,9 @@ def _gallery_dl_argv_prefix() -> list[str]:
 
 
 def _gallery_dl_env() -> dict[str, str]:
-    """os.environ with GALLERY_DL_PKG_DIR prepended to PYTHONPATH, so a page-installed
-    nightly (pip --target) shadows the requirements.txt stable in site-packages."""
-    env = os.environ.copy()
+    """The shared yt-dlp's environment with Galleries' own gallery-dl ahead of it on
+    PYTHONPATH, so both installed copies shadow the image's."""
+    env = ytdlp.env()
     existing = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = GALLERY_DL_PKG_DIR + (os.pathsep + existing if existing else "")
     # The container user has no home dir, so both tools' `~/.cache` default resolves to an
@@ -206,23 +205,6 @@ def ytdl_stop_position(
         timer.cancel()
         proc.kill()
         proc.wait()
-
-
-def list_ytdl_impersonate_targets() -> list[str]:
-    """Impersonate targets the *pip* yt-dlp (gallery-dl's ytdl backend) can actually use.
-
-    Asked of the module in `_gallery_dl_env()` rather than the Downloads page's standalone
-    binary — they are separate installs, and only the module needs curl_cffi to be present.
-    Blocking — wrap in asyncio.to_thread. [] when yt-dlp can't be run.
-    """
-    cmd = [sys.executable, "-m", "yt_dlp", "--list-impersonate-targets"]
-    try:
-        result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=30, env=_gallery_dl_env(), check=False
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return []
-    return parse_impersonate_targets(result.stdout)
 
 
 def archive_path(opts: GalleryOptions) -> str:

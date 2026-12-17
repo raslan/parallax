@@ -1,5 +1,6 @@
 import { Loader2, RefreshCw, RotateCcw, StopCircle, Trash2, FolderDown } from "lucide-react";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
+import { Link as RouterLink } from "react-router";
 import type { GalleryDownload } from "@/types/gallery";
 import { SectionHeader } from "@/components/SectionHeader";
 import { Card } from "@/components/ui/card";
@@ -95,6 +96,15 @@ export function GalleryQueue({
             Update
           </button>
           {gdl.newVersion && <NewVersionBadge />}
+          <span className="text-3xs text-muted-foreground pointer-coarse:content-center">
+            yt-dlp channel:{" "}
+            <RouterLink
+              to="/settings?tab=downloads"
+              className="underline underline-offset-2 hover:text-primary transition-colors"
+            >
+              Settings → Downloads
+            </RouterLink>
+          </span>
           {hasFailed && (
             <button
               onClick={onRetryAllFailed}

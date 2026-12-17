@@ -18,17 +18,13 @@ NODE_BIN = os.path.join(DATA_DIR, "node")
 # The current LTS line. Moving to the next one is a deliberate change here.
 _RELEASES = "https://nodejs.org/dist/latest-v26.x/"
 _ARCH = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}
-# First yt-dlp release that knows --js-runtimes; an older one exits on the unknown option.
-_FIRST_WITH_JS_RUNTIMES = "2025.11"
 _INSTALL_ERRORS = (OSError, RuntimeError, tarfile.TarError)
 
 _lock = threading.Lock()
 
 
-def js_runtime_args(ytdlp_version: str | None = None) -> list[str]:
-    """yt-dlp options naming Node, or none for a release too old to take them."""
-    if ytdlp_version and ytdlp_version < _FIRST_WITH_JS_RUNTIMES:
-        return []
+def js_runtime_args() -> list[str]:
+    """The yt-dlp options naming Node."""
     return ["--js-runtimes", f"node:{NODE_BIN}"]
 
 

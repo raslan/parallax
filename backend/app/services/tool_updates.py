@@ -12,7 +12,7 @@ from datetime import datetime
 
 from app.database import SessionLocal
 from app.models.settings import get_setting
-from app.services import gallery_dl_install, node_runtime, ytdlp_binary
+from app.services import gallery_dl_install, node_runtime, ytdlp
 from app.services.common import now
 from app.services.subtitle_sync import ensure_alass
 
@@ -31,16 +31,17 @@ class Tool:
     install: Callable[[str], None]
 
 
+# yt-dlp first: a gallery-dl that fails to install must not hold it back.
 TOOLS = {
+    "ytdlp": Tool(
+        lambda _: ytdlp.installed_version(),
+        ytdlp.latest_version,
+        ytdlp.install_ytdlp,
+    ),
     "gallery": Tool(
         lambda _: gallery_dl_install.installed_version(),
         lambda _: gallery_dl_install.latest_version(),
         lambda _: gallery_dl_install.install_gallerydl(),
-    ),
-    "ytdlp": Tool(
-        lambda _: ytdlp_binary.downloaded_version(),
-        ytdlp_binary.latest_version,
-        ytdlp_binary.install_ytdlp,
     ),
     "node": Tool(
         lambda _: node_runtime.installed_version(),

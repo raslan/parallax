@@ -9,6 +9,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import urllib.request
@@ -68,6 +69,34 @@ def install_binary(url: str, dest: str) -> None:
         if os.path.exists(tmp):
             os.remove(tmp)
         raise
+
+
+def pip_install_dir(dest: str, specs: Sequence[str], marker: tuple[str, str] | None = None) -> None:
+    """pip-install *specs* into *dest*, replacing it only once complete. *marker* is a
+    (file name, text) written inside it. Blocking."""
+    staging, backup = dest + ".new", dest + ".old"
+    shutil.rmtree(staging, ignore_errors=True)
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--target", staging, "--upgrade", *specs],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+        if marker:
+            with open(os.path.join(staging, marker[0]), "w", encoding="utf-8") as f:
+                f.write(marker[1])
+        shutil.rmtree(backup, ignore_errors=True)
+        if os.path.isdir(dest):
+            os.replace(dest, backup)
+        os.replace(staging, dest)
+        shutil.rmtree(backup, ignore_errors=True)
+    except subprocess.CalledProcessError as e:
+        tail = (e.stderr or e.stdout or "").strip()[-800:]
+        raise RuntimeError(f"pip install failed (exit {e.returncode}): {tail}") from e
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 def latest_release_tag(releases_latest_url: str) -> str:

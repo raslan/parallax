@@ -178,6 +178,12 @@ class Deprecated:
 
 
 DEPRECATED = (
+    Deprecated(
+        "yt-dlp-program",
+        "yt-dlp program",
+        "Replaced by the copy both download pages share.",
+        os.path.join(DATA_DIR, "yt-dlp"),
+    ),
     Deprecated("deno", "Deno", "Replaced by Node.js.", os.path.join(DATA_DIR, "deno")),
     Deprecated(
         "deno-cache",

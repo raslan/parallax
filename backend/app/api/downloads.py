@@ -26,7 +26,7 @@ from app.services.downloader import (
     sanitize_collision_name,
     unique_playlist_dir,
 )
-from app.services.ytdlp_binary import get_ytdlp_info, list_impersonate_targets
+from app.services.ytdlp import get_ytdlp_info, list_impersonate_targets
 
 router = APIRouter(prefix="/downloads", tags=["downloads"])
 

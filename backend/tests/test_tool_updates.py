@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from app.services import gallery_dl_install, tool_updates
+from app.services import download_common, gallery_dl_install, tool_updates, ytdlp
 
 
 @pytest.fixture
@@ -80,21 +80,59 @@ def test_gallery_install_records_the_commit_it_built(tmp_path, monkeypatch):
 
     def fake_run(cmd, **kw):
         seen["cmd"] = cmd
-        package = os.path.join(cmd[cmd.index("--target") + 1], "yt_dlp")
-        os.makedirs(package)
-        with open(os.path.join(package, "version.py"), "w") as f:
-            f.write("__version__ = '2026.12.14.235905'\n")
+        os.makedirs(cmd[cmd.index("--target") + 1])
 
     monkeypatch.setattr(gallery_dl_install, "GALLERY_DL_DIR", str(tmp_path))
     monkeypatch.setattr(gallery_dl_install, "GALLERY_DL_PKG_DIR", str(tmp_path / "site"))
-    monkeypatch.setattr(gallery_dl_install.subprocess, "run", fake_run)
+    monkeypatch.setattr(download_common.subprocess, "run", fake_run)
     assert gallery_dl_install.installed_version() is None
 
     gallery_dl_install.install_gallerydl("abcdef0123456789")
 
     assert gallery_dl_install.gallery_dl_spec("abcdef0123456789") in seen["cmd"]
-    assert gallery_dl_install.YTDLP_NIGHTLY_SPEC in seen["cmd"]
-    assert gallery_dl_install.YTDLP_NIGHTLY_SPEC.endswith(".dev0")
-    assert "--pre" not in seen["cmd"]
-    assert gallery_dl_install.installed_version() == "abcdef0123 / 2026.12.14.235905"
+    assert not any("yt-dlp" in a for a in seen["cmd"])
+    assert gallery_dl_install.installed_version() == "abcdef0123"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["site"]
+
+
+@pytest.fixture
+def shared_ytdlp(tmp_path, monkeypatch):
+    """A fake pip and release page. `latest` is per channel; returns the pip requirements."""
+    latest = {"stable": "2026.12.12", "nightly": "2026.12.14.235905"}
+    specs: list[str] = []
+
+    def fake_run(cmd, **kw):
+        specs.append(cmd[-1])
+        package = os.path.join(cmd[cmd.index("--target") + 1], "yt_dlp")
+        os.makedirs(package)
+        with open(os.path.join(package, "version.py"), "w") as f:
+            f.write(f"__version__ = '{cmd[-1].split('==')[1].removesuffix('.dev0')}'\n")
+
+    monkeypatch.setattr(ytdlp, "_ROOT", str(tmp_path))
+    monkeypatch.setattr(ytdlp, "latest_version", lambda channel: latest[channel])
+    monkeypatch.setattr(download_common.subprocess, "run", fake_run)
+    return latest, specs
+
+
+def test_ytdlp_installs_the_exact_release_of_the_channel(shared_ytdlp):
+    _, specs = shared_ytdlp
+    assert ytdlp.installed_version() is None
+    ytdlp.install_ytdlp("stable")
+    assert ytdlp.installed_version() == "2026.12.12"
+    ytdlp.install_ytdlp("nightly")
+    assert ytdlp.installed_version() == "2026.12.14.235905"
+    assert specs == [
+        "yt-dlp[default,curl-cffi]==2026.12.12",
+        "yt-dlp[default,curl-cffi]==2026.12.14.235905.dev0",
+    ]
+    assert ytdlp.env()["PYTHONPATH"].split(os.pathsep)[0] == ytdlp.current_dir()
+
+
+def test_ytdlp_keeps_the_copy_a_running_download_started_with(shared_ytdlp, tmp_path):
+    latest, _ = shared_ytdlp
+    folders = []
+    for version in ("2026.01.01", "2026.02.02", "2026.03.03"):
+        latest["stable"] = version
+        ytdlp.install_ytdlp("stable")
+        folders.append(ytdlp.current_dir())
+    assert [os.path.isdir(f) for f in folders] == [False, True, True]

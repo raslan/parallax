@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 from app.database import SessionLocal
 from app.models.download import Download, DownloadStatus
-from app.services import node_runtime
+from app.services import node_runtime, ytdlp
 from app.services.common import now
 from app.services.download_common import (
     AUDIO_CONTAINERS as _AUDIO_CONTAINERS,
@@ -39,7 +39,7 @@ from app.services.download_common import (
     format_sort as _format_sort,
 )
 from app.services.hls_unmask import UnmaskServer
-from app.services.ytdlp_binary import get_ytdlp_info, js_args, ytdlp_bin
+from app.services.ytdlp import get_ytdlp_info
 
 logger = logging.getLogger(__name__)
 
@@ -88,10 +88,9 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
         frags = 4
     frags = max(1, min(frags, 64))
 
-    cmd: list[str] = [ytdlp_bin() or "yt-dlp"]
+    cmd: list[str] = ytdlp.argv()
 
     cmd += ["--progress", "--newline", "--concurrent-fragments", str(frags)]
-    cmd += js_args()
     # Embed upload date / title / description as container tags so downstream tools
     # (e.g. Identify's custom-show mode) can sort by real upload date, and chapters so
     # players get chapter markers. Both are on unless the row says otherwise; a row
@@ -194,17 +193,8 @@ def fetch_playlist_info(url: str) -> dict | None:
     Returns None if the URL is not a playlist, or on any error.
     Blocking — wrap in asyncio.to_thread.
     """
-    bin_path = ytdlp_bin()
-    if not bin_path:
-        return None
     try:
-        result = subprocess.run(
-            [bin_path, "--dump-single-json", "--flat-playlist", "--no-warnings", *js_args(), url],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
+        result = ytdlp.run(["--dump-single-json", "--flat-playlist", "--no-warnings", url], 60)
     except subprocess.TimeoutExpired:
         return None
     except Exception:
@@ -564,13 +554,10 @@ def _run_download_sync(download_id: int) -> None:
 
         # Prefetch metadata (best-effort — don't fail if this errors)
         try:
-            meta_cmd = [ytdlp_bin() or "yt-dlp", "--dump-json", "--no-playlist", *js_args()]
+            meta_args = ["--dump-json", "--no-playlist"]
             if cookies_tmp and os.path.isfile(cookies_tmp):
-                meta_cmd += ["--cookies", cookies_tmp]
-            meta_cmd.append(stream_url)
-            meta_result = subprocess.run(
-                meta_cmd, capture_output=True, text=True, timeout=30, check=False
-            )
+                meta_args += ["--cookies", cookies_tmp]
+            meta_result = ytdlp.run([*meta_args, stream_url], 30)
             if meta_result.returncode == 0 and meta_result.stdout.strip():
                 meta = json.loads(meta_result.stdout.strip().splitlines()[0])
                 download.title = meta.get("title") or meta.get("fulltitle")
@@ -661,6 +648,7 @@ def _run_download_sync(download_id: int) -> None:
                     stderr=subprocess.STDOUT,
                     text=True,
                     start_new_session=True,
+                    env=ytdlp.env(),
                 )
             except FileNotFoundError:
                 download.status = DownloadStatus.FAILED

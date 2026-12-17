@@ -73,7 +73,5 @@ def test_ensure_leaves_an_installed_copy_alone(release, tmp_path):
     assert seen == []
 
 
-def test_js_runtime_args_skips_releases_without_the_option():
-    assert node_runtime.js_runtime_args("2025.09.26") == []
-    assert node_runtime.js_runtime_args("2026.12.06")[0] == "--js-runtimes"
-    assert node_runtime.js_runtime_args(None)[1].startswith("node:")
+def test_js_runtime_args_name_the_downloaded_node():
+    assert node_runtime.js_runtime_args() == ["--js-runtimes", f"node:{node_runtime.NODE_BIN}"]

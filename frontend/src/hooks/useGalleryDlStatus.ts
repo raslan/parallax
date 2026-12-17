@@ -5,7 +5,7 @@ import { useNewVersion } from "@/hooks/useNewVersion";
 
 export function useGalleryDlStatus() {
   const qc = useQueryClient();
-  const newVersion = useNewVersion("gallery", "node");
+  const newVersion = useNewVersion("gallery", "ytdlp", "node");
   const { data } = useQuery({
     queryKey: qk.galleryDlInfo(),
     queryFn: () => api.galleryDlInfo(),

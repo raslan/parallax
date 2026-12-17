@@ -139,7 +139,9 @@ export function DownloadsTab() {
             name="ytdlpChannel"
             render={({ field }) => (
               <div>
-                <p className="text-xs text-muted-foreground mb-2">Release channel</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Release channel, for Downloads and Galleries
+                </p>
                 <ChoiceGroup
                   label="Release channel"
                   value={field.value}

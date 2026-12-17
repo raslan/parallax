@@ -16,14 +16,13 @@ from app.schemas import (
     UrlFileBody,
     UrlListRename,
 )
-from app.services import tool_updates
+from app.services import tool_updates, ytdlp
 from app.services.common import spawn
 from app.services.gallery_archive import archive_info, reset_archive
 from app.services.gallery_dl import (
     archive_path,
     cancel_gallery,
     get_gallerydl_info,
-    list_ytdl_impersonate_targets,
     run_gallery,
     set_gallery_max_parallel,
 )
@@ -388,14 +387,14 @@ def gdl_info():
 
 @router.get("/ytdl/impersonate-targets")
 async def ytdl_impersonate_targets():
-    targets = await asyncio.to_thread(list_ytdl_impersonate_targets)
+    targets = await asyncio.to_thread(ytdlp.list_impersonate_targets)
     return {"targets": targets}
 
 
 @router.post("/gdl/update")
 async def gdl_update():
     try:
-        changed = await asyncio.to_thread(tool_updates.update_each, "gallery", "node")
+        changed = await asyncio.to_thread(tool_updates.update_each, "ytdlp", "gallery", "node")
     except tool_updates.ERRORS as e:
         raise HTTPException(status_code=502, detail=f"gallery-dl update failed: {e}") from e
     return {"message": "gallery-dl updated" if changed else "Already up to date"}
