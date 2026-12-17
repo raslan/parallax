@@ -166,7 +166,8 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       {
         href: "/docs/tools/custom-shows",
         title: "Custom Shows",
-        summary: "Build shows from channels and playlists.",
+        summary:
+          "Turn channels, playlists and single videos into shows for Plex, Jellyfin and Kodi, and keep them up to date.",
       },
     ],
   },
