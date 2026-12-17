@@ -20,7 +20,7 @@ export function ShowHeader({
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 max-sm:basis-full">
         <PageTitle>
-          <span className="break-words">{show.name}</span>
+          <span className="wrap-anywhere">{show.name}</span>
         </PageTitle>
         <p className="mt-1 text-sm text-muted-foreground">
           Episodes are filed into season folders as new videos appear.

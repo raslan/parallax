@@ -158,7 +158,7 @@ export function ReviewList({
               desktop ? "flex gap-4" : "space-y-3",
             )}
           >
-            <Thumb video={v} className={desktop ? "w-56" : "w-full"} />
+            <Thumb video={v} className={desktop ? "w-44 shrink-0" : "w-full"} />
             <div className="min-w-0 flex-1 space-y-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium wrap-anywhere">{title}</p>
@@ -166,7 +166,7 @@ export function ReviewList({
                   <p className="mt-0.5 text-xs text-muted-foreground wrap-anywhere">{meta}</p>
                 )}
               </div>
-              <div className={cn("flex gap-3", desktop ? "items-end" : "flex-col")}>
+              <div className={cn("flex gap-3", desktop ? "flex-wrap items-end" : "flex-col")}>
                 <div className="flex gap-3">
                   <NumberField
                     label="Season"
@@ -181,7 +181,7 @@ export function ReviewList({
                     onChange={(value) => onEdit(v.id, "episode", value)}
                   />
                 </div>
-                <div className={cn("flex gap-2", desktop ? "ml-auto" : "w-full")}>
+                <div className={cn("flex flex-wrap gap-2", desktop ? "ml-auto" : "w-full")}>
                   <Button
                     variant="outline"
                     aria-label={`Reject ${title}`}
