@@ -244,9 +244,15 @@ AUDIO_CONTAINERS = {"mp3", "m4a", "opus", "flac", "wav"}
 
 
 def embed_metadata_args() -> list[str]:
-    """`--embed-metadata` plus a VIEW_COUNT tag. `|0` turns a missing or null count into "0";
-    the upper-case key is what Matroska/WebM keeps (MP4 drops custom tags)."""
-    return ["--embed-metadata", "--parse-metadata", "%(view_count|0)s:%(meta_VIEW_COUNT)s"]
+    """`--embed-metadata` plus a VIEW_COUNT tag. `|0` turns a missing or null count into "0".
+    MP4 drops custom tags unless the metadata pass gets `-movflags use_metadata_tags`."""
+    return [
+        "--embed-metadata",
+        "--parse-metadata",
+        "%(view_count|0)s:%(meta_VIEW_COUNT)s",
+        "--ppa",
+        "Metadata+ffmpeg_o:-movflags use_metadata_tags",
+    ]
 
 
 def format_sort(quality: str) -> str | None:

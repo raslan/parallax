@@ -222,6 +222,8 @@ def test_embed_metadata_args_name_the_tag_with_a_zero_default():
         "--embed-metadata",
         "--parse-metadata",
         "%(view_count|0)s:%(meta_VIEW_COUNT)s",
+        "--ppa",
+        "Metadata+ffmpeg_o:-movflags use_metadata_tags",
     ]
 
 
@@ -233,8 +235,10 @@ def test_build_ytdlp_cmd_view_count_follows_embed_metadata():
     assert embed_metadata_args()[2] in on
     off = build_ytdlp_cmd("http://x/v", "/out", {"embed_metadata": False})
     assert "--parse-metadata" not in off
+    assert "--ppa" not in off
 
 
+@pytest.mark.parametrize("ext", ["mkv", "webm", "mp4"])
 @pytest.mark.parametrize(
     ("info", "want"),
     [
@@ -242,15 +246,17 @@ def test_build_ytdlp_cmd_view_count_follows_embed_metadata():
         ({"view_count": None}, {"VIEW_COUNT": "0"}),
     ],
 )
-def test_view_count_round_trip_through_ytdlp_postprocessing(tmp_path, info, want):
+def test_view_count_round_trip_through_ytdlp_postprocessing(tmp_path, info, want, ext):
     import json
 
     pytest.importorskip("yt_dlp")
     from app.services.download_common import embed_metadata_args
 
-    src = tmp_path / "src.mkv"
+    src = tmp_path / f"src.{ext}"
+    codec = ["-c:v", "libvpx"] if ext == "webm" else []
     subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=10", str(src)],
+        ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=10"]
+        + [*codec, str(src)],
         check=True,
     )
     info_json = tmp_path / "info.json"
@@ -260,7 +266,7 @@ def test_view_count_round_trip_through_ytdlp_postprocessing(tmp_path, info, want
                 "id": "x",
                 "title": "t",
                 "url": src.as_uri(),
-                "ext": "mkv",
+                "ext": ext,
                 "extractor": "generic",
                 "extractor_key": "Generic",
                 "webpage_url": "http://x/v",
@@ -284,7 +290,7 @@ def test_view_count_round_trip_through_ytdlp_postprocessing(tmp_path, info, want
             "format_tags",
             "-of",
             "json",
-            str(out / "o.mkv"),
+            str(out / f"o.{ext}"),
         ],
         check=True,
         capture_output=True,
