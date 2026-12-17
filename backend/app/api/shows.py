@@ -342,6 +342,9 @@ def _review(db: Session, show: Show, video: ShowVideo, act) -> ShowEpisodeOut:
         act()
     except show_review.ReviewError as e:
         raise HTTPException(e.status, str(e)) from None
+    except OSError:
+        db.rollback()
+        raise HTTPException(500, "The file could not be moved. Check the show's folder.") from None
     titles = dict(db.query(ShowSeason.season, ShowSeason.title).filter_by(show_id=show.id))
     return _episode_out(video, titles)
 
@@ -370,7 +373,8 @@ def approve_all(
     show_id: int, body: ShowApproveAllBody, db: Session = Depends(get_db)
 ) -> ShowApproveAllOut:
     show = _get(db, show_id)
-    return ShowApproveAllOut(approved=show_review.approve_all(db, show, body.video_ids))
+    approved, skipped = show_review.approve_all(db, show, body.video_ids)
+    return ShowApproveAllOut(approved=approved, skipped=skipped)
 
 
 @router.delete("/{show_id}", summary="Delete a show's records, never its files", status_code=204)

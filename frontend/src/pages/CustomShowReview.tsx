@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router";
+import { toast } from "sonner";
 import { api, qk } from "@/lib/api";
 import { getErrorMessage, httpStatus } from "@/lib/api/client";
 import { PageTitle } from "@/components/PageTitle";
@@ -15,17 +16,44 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/hooks/useConfirm";
 import type { ShowEpisode } from "@/types/shows";
 
-const positive = (text: string | undefined): number | undefined => {
+const typed = (text: string | undefined): number | undefined => {
   const n = Number.parseInt(text ?? "", 10);
-  return n >= 1 ? n : undefined;
+  return Number.isNaN(n) ? undefined : n;
 };
 
 function numbersFor(v: ShowEpisode, edit: ReviewEdit | undefined) {
   if (!edit) return {};
   return {
-    season: positive(edit.season ?? String(v.season ?? "")),
-    episode: positive(edit.episode ?? String(v.episode ?? "")),
+    season: typed(edit.season ?? String(v.season ?? "")),
+    episode: typed(edit.episode ?? String(v.episode ?? "")),
   };
+}
+
+/** Edited videos go one by one with their numbers, the rest in one call. */
+async function approveBatch(
+  showId: number,
+  shown: ShowEpisode[],
+  edits: Readonly<Record<number, ReviewEdit>>,
+) {
+  const filed: number[] = [];
+  let approved = 0;
+  let failed = 0;
+  for (const v of shown.filter((x) => edits[x.id])) {
+    try {
+      await api.approveShowVideo(showId, v.id, numbersFor(v, edits[v.id]));
+      filed.push(v.id);
+      approved += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  const rest = shown.filter((x) => !edits[x.id]).map((x) => x.id);
+  if (rest.length > 0) {
+    const result = await api.approveAllShowVideos(showId, rest);
+    approved += result.approved;
+    failed += result.skipped.length;
+  }
+  return { filed, approved, failed, total: shown.length };
 }
 
 export function CustomShowReview() {
@@ -69,14 +97,12 @@ export function CustomShowReview() {
     onSettled: refresh,
   });
   const approveShown = useMutation({
-    mutationFn: async () => {
-      const edited = shown.filter((v) => edits[v.id]);
-      for (const v of edited) {
-        await api.approveShowVideo(id, v.id, numbersFor(v, edits[v.id]));
-        forget([v.id]);
+    mutationFn: () => approveBatch(id, shown, edits),
+    onSuccess: (r) => {
+      forget(r.filed);
+      if (r.failed > 0) {
+        toast.warning(`Approved ${r.approved} of ${r.total}. ${r.failed} could not be filed.`);
       }
-      const rest = shown.filter((v) => !edits[v.id]).map((v) => v.id);
-      if (rest.length > 0) await api.approveAllShowVideos(id, rest);
     },
     onSettled: refresh,
   });

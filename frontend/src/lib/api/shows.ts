@@ -47,7 +47,7 @@ export const showsApi = {
   rejectShowVideo: (showId: number, videoId: number) =>
     req<ShowEpisode>(`/shows/${showId}/videos/${videoId}/reject`, { method: "POST" }),
   approveAllShowVideos: (showId: number, videoIds?: number[]) =>
-    req<{ approved: number }>(`/shows/${showId}/review/approve-all`, {
+    req<{ approved: number; skipped: number[] }>(`/shows/${showId}/review/approve-all`, {
       method: "POST",
       body: JSON.stringify({ video_ids: videoIds }),
     }),

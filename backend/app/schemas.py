@@ -720,6 +720,7 @@ class ShowApproveAllBody(BaseModel):
 
 class ShowApproveAllOut(BaseModel):
     approved: int
+    skipped: list[int] = Field(description="Held videos that could not be filed; they stay held.")
 
 
 class ShowSyncStarted(BaseModel):

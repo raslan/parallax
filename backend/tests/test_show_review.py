@@ -168,7 +168,7 @@ def test_rejecting_the_last_file_removes_its_staging_folder(env, held_show):
 
 def test_approve_all_files_every_held_video(env, held_show, tmp_path):
     with env() as db:
-        assert show_review.approve_all(db, db.get(Show, held_show)) == 2
+        assert show_review.approve_all(db, db.get(Show, held_show)) == (2, [])
     assert {v.state for v in held(env, held_show).values()} == {ShowVideoState.FILED}
     assert len(os.listdir(tmp_path / "Alpha" / "Season 01")) >= 4
 
@@ -176,9 +176,58 @@ def test_approve_all_files_every_held_video(env, held_show, tmp_path):
 def test_approve_all_with_ids_approves_only_those(env, held_show):
     with env() as db:
         only = db.query(ShowVideo).filter_by(video_id="b").one().id
-        assert show_review.approve_all(db, db.get(Show, held_show), [only]) == 1
+        assert show_review.approve_all(db, db.get(Show, held_show), [only]) == (1, [])
     got = held(env, held_show)
     assert (got["a"].state, got["b"].state) == (ShowVideoState.HELD, ShowVideoState.FILED)
+
+
+def test_approve_all_reports_the_videos_it_could_not_file(env, held_show):
+    with env() as db:
+        b = db.query(ShowVideo).filter_by(video_id="b").one()
+        db.add(
+            ShowVideo(
+                show_id=held_show,
+                video_id="taken",
+                title="t",
+                season=b.season,
+                episode=b.episode,
+                state=ShowVideoState.FILED,
+            )
+        )
+        db.commit()
+        done, skipped = show_review.approve_all(db, db.get(Show, held_show))
+        assert (done, skipped) == (1, [b.id])
+        assert {v.state for v in db.query(ShowVideo)} == {
+            ShowVideoState.FILED,
+            ShowVideoState.HELD,
+        }
+
+
+def test_rejecting_keeps_a_sibling_whose_name_starts_with_the_same_stem(env, held_show):
+    with env() as db:
+        a = db.query(ShowVideo).filter_by(video_id="a").one()
+        b = db.query(ShowVideo).filter_by(video_id="b").one()
+        folder = os.path.dirname(a.path)
+        a_path = os.path.join(folder, "Part 1.mp4")
+        b_path = os.path.join(folder, "Part 1. Intro.mp4")
+        os.replace(a.path, a_path)
+        os.replace(b.path, b_path)
+        Path(folder, "Part 1. Intro.en.srt").write_text("sub")
+        Path(folder, "Part 1.en.srt").write_text("sub")
+        a.path, b.path = a_path, b_path
+        db.commit()
+        show_review.reject(db, db.get(Show, held_show), a)
+    assert os.path.isfile(b_path) and os.path.isfile(os.path.join(folder, "Part 1. Intro.en.srt"))
+    assert not os.path.exists(a_path)
+    assert not os.path.exists(os.path.join(folder, "Part 1.en.srt"))
+
+
+def test_a_number_below_one_is_refused(env, held_show):
+    with pytest.raises(show_review.InvalidNumber):
+        _approve(env, held_show, "a", season=0)
+    with pytest.raises(show_review.InvalidNumber):
+        _approve(env, held_show, "a", episode=-1)
+    assert held(env, held_show)["a"].state == ShowVideoState.HELD
 
 
 def test_pending_is_ignored_by_scanner(tmp_path):
@@ -233,6 +282,27 @@ def test_approve_route_files_the_video_and_conflicts_return_409(client, api_show
 def test_approve_all_route_takes_optional_ids(client, api_show):
     show_id, (first, second) = api_show
     url = f"/api/shows/{show_id}/review/approve-all"
-    assert client.post(url, json={"video_ids": [first]}).json() == {"approved": 1}
-    assert client.post(url, json={}).json() == {"approved": 1}
-    assert client.post(url, json={}).json() == {"approved": 0}
+    assert client.post(url, json={"video_ids": [first]}).json() == {"approved": 1, "skipped": []}
+    assert client.post(url, json={}).json() == {"approved": 1, "skipped": []}
+    assert client.post(url, json={}).json() == {"approved": 0, "skipped": []}
+
+
+def test_approve_route_reports_a_file_that_cannot_be_moved(client, api_show, monkeypatch):
+    from app.services import show_files
+
+    def broken(*a, **k):
+        raise OSError("disk gone")
+
+    monkeypatch.setattr(show_files, "file_video", broken)
+    show_id, (first, _) = api_show
+    got = client.post(f"/api/shows/{show_id}/videos/{first}/approve", json={})
+    assert got.status_code == 500 and "could not be moved" in got.json()["detail"]
+    held_now = client.get(f"/api/shows/{show_id}/videos", params={"state": "held"}).json()
+    assert first in [v["id"] for v in held_now]
+
+
+def test_approve_route_refuses_a_number_below_one(client, api_show):
+    show_id, (first, _) = api_show
+    url = f"/api/shows/{show_id}/videos/{first}/approve"
+    assert client.post(url, json={"season": 0}).status_code == 422
+    assert client.post(url, json={"episode": -3}).status_code == 422

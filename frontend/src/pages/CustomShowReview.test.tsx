@@ -28,6 +28,9 @@ vi.mock("@/hooks/useConfirm", () => ({
   },
 }));
 
+const toastSpy = vi.hoisted(() => ({ warning: vi.fn() }));
+vi.mock("sonner", () => ({ toast: toastSpy }));
+
 import { api } from "@/lib/api";
 import { CustomShowReview } from "./CustomShowReview";
 import type { ShowEpisode } from "@/types/shows";
@@ -109,7 +112,7 @@ beforeEach(() => {
   vi.mocked(api.listShowEpisodes).mockResolvedValue(EPISODES);
   vi.mocked(api.approveShowVideo).mockResolvedValue({ ...held(1, "A", 1), state: "filed" });
   vi.mocked(api.rejectShowVideo).mockResolvedValue({ ...held(1, "A", 1), state: "rejected" });
-  vi.mocked(api.approveAllShowVideos).mockResolvedValue({ approved: 3 });
+  vi.mocked(api.approveAllShowVideos).mockResolvedValue({ approved: 3, skipped: [] });
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -182,6 +185,31 @@ describe("CustomShowReview", () => {
       expect(api.approveShowVideo).toHaveBeenCalledWith(4, 3, { season: 2, episode: 40 }),
     );
     await waitFor(() => expect(api.approveAllShowVideos).toHaveBeenCalledWith(4, [1, 2]));
+  });
+
+  it("tells the user how many could not be filed, from the batch and from edited ones", async () => {
+    vi.mocked(api.approveShowVideo).mockRejectedValue(new Error("taken"));
+    vi.mocked(api.approveAllShowVideos).mockResolvedValue({ approved: 1, skipped: [2] });
+    renderPage();
+    await screen.findByText("Apple talk");
+    fireEvent.change(screen.getByLabelText("Episode for Cherry talk"), {
+      target: { value: "40" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Approve all (3)" }));
+    await waitFor(() =>
+      expect(toastSpy.warning).toHaveBeenCalledWith("Approved 1 of 3. 2 could not be filed."),
+    );
+    expect(api.approveAllShowVideos).toHaveBeenCalledWith(4, [1, 2]);
+  });
+
+  it("sends a typed zero as typed so the server refuses it", async () => {
+    renderPage();
+    await screen.findByText("Apple talk");
+    fireEvent.change(screen.getByLabelText("Season for Apple talk"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Approve Apple talk" }));
+    await waitFor(() =>
+      expect(api.approveShowVideo).toHaveBeenCalledWith(4, 1, { season: 0, episode: 10 }),
+    );
   });
 
   it("renders the stacked phone layout when not on a desktop", async () => {
