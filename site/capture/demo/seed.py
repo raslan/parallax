@@ -365,6 +365,42 @@ def seed_demo_original_file() -> None:
         print(f"originals: wrote {dest.name}")
 
 
+# Observatory's Feed is made for phone-shaped video, and the demo has none, so a landscape clip would
+# film letterboxed. Two centre-cropped 9:16 cuts of the demo's own open films go in
+# library/videos/Vertical/ (never pristine/); skipped if present. Needs ffmpeg on the host.
+# (file name, source under library/videos, start second, seconds)
+VERTICAL_CLIPS = [
+    ("Sintel - Vertical Cut.mp4", "Movies/Sintel (2010).mkv", 48, 20),
+    ("Tears of Steel - Vertical Cut.mp4", "Movies/Tears of Steel (2012).mp4", 20, 20),
+    ("Big Buck Bunny - Vertical Cut.mp4", "Movies/Big Buck Bunny (2008).mp4", 25, 20),
+]
+VERTICAL_WANTED = 2
+
+
+def seed_vertical_clips() -> None:
+    root = HERE / "library" / "videos"
+    if not root.exists():
+        return
+    folder = root / "Vertical"
+    made = 0
+    for name, source, start, seconds in VERTICAL_CLIPS:
+        if len(list(folder.glob("*.mp4"))) >= VERTICAL_WANTED:
+            break
+        src, dest = root / source, folder / name
+        if dest.exists() or not src.exists():
+            continue
+        folder.mkdir(exist_ok=True)
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-i", str(src), "-t", str(seconds),
+             "-vf", "crop=ih*9/16:ih,scale=720:1280,setsar=1", "-c:v", "libx264", "-preset", "fast",
+             "-crf", "27", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k",
+             "-movflags", "+faststart", str(dest)],
+            check=True,
+        )
+        made += 1
+    print(f"vertical clips: {made} written")
+
+
 def seed_demo_original(folders: dict[str, dict]) -> None:
     """Delete the copy through the app so its backup shows on the Originals page."""
     if has_demo_original():
@@ -391,6 +427,7 @@ def main() -> None:
     print("settings: TMDB key set, theme=parallax, nudenet_model=640m")
 
     seed_demo_original_file()
+    seed_vertical_clips()
     folders = seed_folders()
     seed_demo_original(folders)
 
