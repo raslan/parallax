@@ -32,7 +32,7 @@ def refresh_missing(db: Session, show: Show) -> list[ShowVideo]:
         ShowVideo.path.is_not(None),
     )
     for v in rows:
-        present = os.path.isfile(v.path)
+        present = v.path is not None and os.path.isfile(v.path)
         if v.state == ShowVideoState.FILED and not present:
             v.state = ShowVideoState.MISSING
         elif v.state == ShowVideoState.MISSING and present:

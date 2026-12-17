@@ -130,6 +130,7 @@ def assign(db: Session, show: Show, batch: list[ShowVideo]) -> None:
         source = sources.get(v.source_id) if v.source_id is not None else None
         if source is None:
             source = show.sources[0]
-        v.season = show_seasons.season_for(db, show, source, v, v.section or "videos")
-        v.episode = next_episode(db, show.id, v.season)
+        season = show_seasons.season_for(db, show, source, v, v.section or "videos")
+        v.season = season
+        v.episode = next_episode(db, show.id, season)
         db.flush()

@@ -2,7 +2,10 @@ import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { Eraser, Folder, FolderTree, Info, Music, Video } from "lucide-react";
 import {
-  DownloadQualityFields,
+  EmbedFields,
+  ImpersonateField,
+  QualityCodecFields,
+  SubtitleFields,
   type QualityFieldValues,
 } from "@/components/downloads-common/DownloadQualityFields";
 import { DirPicker } from "@/components/DirPicker";
@@ -37,6 +40,7 @@ export function OptionsPanel({
   const [showDirPicker, setShowDirPicker] = useState(false);
   const { register, setValue, watch } = form;
   const opts = watch();
+  const qualityForm = form as unknown as UseFormReturn<QualityFieldValues>;
   const set = <K extends keyof DownloadOptions>(key: K, value: DownloadOptions[K]) =>
     setValue(key, value as never, { shouldDirty: true });
 
@@ -78,11 +82,7 @@ export function OptionsPanel({
         />
       </div>
 
-      <DownloadQualityFields
-        form={form as unknown as UseFormReturn<QualityFieldValues>}
-        impersonateTargets={impersonateTargets}
-        audioOnly={opts.audioOnly}
-      />
+      <QualityCodecFields form={qualityForm} audioOnly={opts.audioOnly} />
 
       <div className="space-y-1.5">
         <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -182,6 +182,8 @@ export function OptionsPanel({
         )}
       </div>
 
+      <SubtitleFields form={qualityForm} />
+
       <div className="space-y-1.5">
         <label className="flex items-center gap-2 cursor-pointer">
           <Checkbox
@@ -194,6 +196,8 @@ export function OptionsPanel({
           </span>
         </label>
       </div>
+
+      <EmbedFields form={qualityForm} />
 
       <div className="space-y-1.5">
         <label className="flex items-start gap-2 cursor-pointer">
@@ -216,6 +220,8 @@ export function OptionsPanel({
       </div>
 
       <OptionSection title="Advanced">
+        <ImpersonateField form={qualityForm} impersonateTargets={impersonateTargets} />
+
         <div className="space-y-1.5">
           <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
             Anti-throttle

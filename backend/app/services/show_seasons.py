@@ -49,7 +49,9 @@ def _cut_videos(db: Session, show: Show, source: ShowSource) -> list[tuple[int, 
     rows = {
         v.video_id: v
         for v in db.query(ShowVideo).filter(
-            ShowVideo.show_id == show.id, ShowVideo.video_id.in_(ids)
+            ShowVideo.show_id == show.id,
+            ShowVideo.source_id == source.id,
+            ShowVideo.video_id.in_(ids),
         )
     }
     cuts = [(i + 1, rows[vid]) for i, vid in enumerate(ids) if vid in rows]

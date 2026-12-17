@@ -86,7 +86,7 @@ def _out(db: Session, show: Show) -> ShowOut:
         .group_by(ShowVideo.state)
         .all()
     )
-    by_state = dict(counted)
+    by_state: dict[str, int] = {row[0]: row[1] for row in counted}
     seasons = (
         db.query(func.count(func.distinct(ShowVideo.season)))
         .filter(
@@ -349,6 +349,11 @@ def show_episodes(
     return [_episode_out(v, titles) for v in rows]
 
 
+def _season_titles(db: Session, show: Show) -> dict[int, str | None]:
+    rows = db.query(ShowSeason).filter_by(show_id=show.id)
+    return {s.season: s.title for s in rows}
+
+
 def _episode_out(v: ShowVideo, titles: dict[int, str | None]) -> ShowEpisodeOut:
     return ShowEpisodeOut(
         id=v.id,
@@ -382,8 +387,7 @@ def _review(db: Session, show: Show, video: ShowVideo, act) -> ShowEpisodeOut:
     except OSError:
         db.rollback()
         raise HTTPException(500, "The file could not be moved. Check the show's folder.") from None
-    titles = dict(db.query(ShowSeason.season, ShowSeason.title).filter_by(show_id=show.id))
-    return _episode_out(video, titles)
+    return _episode_out(video, _season_titles(db, show))
 
 
 @router.post("/{show_id}/videos/{video_id}/approve", summary="File a held video")
@@ -419,8 +423,7 @@ def _guarded(db: Session, act) -> None:
 
 def _health(db: Session, show: Show, video: ShowVideo, act) -> ShowEpisodeOut:
     _guarded(db, act)
-    titles = dict(db.query(ShowSeason.season, ShowSeason.title).filter_by(show_id=show.id))
-    return _episode_out(video, titles)
+    return _episode_out(video, _season_titles(db, show))
 
 
 @router.post("/{show_id}/videos/{video_id}/delete", summary="Delete a filed video's file")

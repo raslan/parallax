@@ -76,6 +76,17 @@ def test_adding_cut_point_does_not_renumber_filed_videos(db, setup):
     assert {v.season for v in later} == {2}
 
 
+def test_a_cut_naming_another_sources_video_is_ignored(db, setup):
+    show, source, videos = setup
+    other = ShowSource(url="o", kind="playlist", title="Other", position=1, season_number=2)
+    show.sources.append(other)
+    db.flush()
+    videos[3].source_id = other.id
+    source.cut_points = json.dumps(["v3"])
+    got = {show_seasons.season_for(db, show, source, v, "videos") for v in videos.values()}
+    assert got == {1}
+
+
 def test_cut_season_keys_follow_the_source(db, setup):
     show, source, videos = setup
     source.cut_points = json.dumps(["v5"])
