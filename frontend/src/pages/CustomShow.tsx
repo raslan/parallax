@@ -33,6 +33,7 @@ export function CustomShow() {
     errors: sourceErrors,
     failure,
     forget,
+    clearError: clearSourceError,
     add: addSources,
   } = useAddShowSources(id, () => setAdding(false));
   const closeAdd = (open: boolean) => {
@@ -214,6 +215,7 @@ export function CustomShow() {
         seasonsInUse={data?.season_numbers_in_use ?? []}
         errors={sourceErrors}
         failure={failure}
+        onEdit={clearSourceError}
         onProbe={(url) => probe.mutateAsync(url)}
         onListVideos={(url, shorts, live) => listVideos.mutateAsync({ url, shorts, live })}
         onSubmit={(sources) => addSources.mutate(sources)}

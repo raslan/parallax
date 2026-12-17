@@ -402,5 +402,31 @@ describe("CustomShow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add source" }));
     const row = (await screen.findByText("Season 3 is already in use")).closest("li")!;
     expect(within(row).getByText("Second list")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Season for Second list"), { target: { value: "9" } });
+    expect(screen.queryByText("Season 3 is already in use")).toBeNull();
+  });
+
+  it("shows a refusal that matches no row as a general failure", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.probeShowUrl).mockResolvedValue({
+      kind: "channel",
+      id: "c",
+      title: "Chan",
+      supports_sections: false,
+      playlists: [{ id: "p1", title: "First list", url: "https://y/p1" }],
+    });
+    vi.mocked(api.addShowSourcesBulk).mockRejectedValue(
+      new Error(
+        `422: ${JSON.stringify({ detail: [{ loc: ["body", "sources"], msg: "Too many sources" }] })}`,
+      ),
+    );
+    renderPage();
+    await screen.findByText("Part One");
+    fireEvent.click(screen.getByRole("button", { name: "Add source" }));
+    fireEvent.change(await screen.findByLabelText("Link"), { target: { value: "https://y/@c" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "First list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add source" }));
+    expect(await screen.findByText("Too many sources")).toBeTruthy();
   });
 });

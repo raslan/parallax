@@ -40,6 +40,8 @@ interface Props {
   errors: Record<string, string>;
   /** A refusal that belongs to no single source. */
   failure: string | null;
+  /** The person changed the choices behind this link, so its server refusal no longer applies. */
+  onEdit: (url: string) => void;
 }
 
 /** Add a channel or playlist to a show. The page owns every request; the form owns its choices. */
@@ -60,6 +62,7 @@ function PlaylistRows({
   showSeasons,
   clashing,
   errors,
+  onEdit,
   onToggle,
   onSeason,
 }: {
@@ -69,6 +72,7 @@ function PlaylistRows({
   showSeasons: boolean;
   clashing: string[];
   errors: Record<string, string>;
+  onEdit: (url: string) => void;
   onToggle: (id: string) => void;
   onSeason: (id: string, value: string) => void;
 }) {
@@ -103,7 +107,10 @@ function PlaylistRows({
               <label className="flex min-w-0 flex-1 items-center gap-3 text-sm">
                 <Checkbox
                   checked={on}
-                  onCheckedChange={() => onToggle(p.id)}
+                  onCheckedChange={() => {
+                    onEdit(p.url);
+                    onToggle(p.id);
+                  }}
                   aria-label={p.title}
                   className="touch-target"
                 />
@@ -120,7 +127,10 @@ function PlaylistRows({
                     aria-label={`Season for ${p.title}`}
                     aria-invalid={clash || undefined}
                     value={seasons[p.id] ?? ""}
-                    onChange={(e) => onSeason(p.id, e.target.value)}
+                    onChange={(e) => {
+                      onEdit(p.url);
+                      onSeason(p.id, e.target.value);
+                    }}
                     className="h-8 w-16 text-base tabular-nums md:text-sm pointer-coarse:h-11"
                   />
                 </label>
@@ -313,6 +323,7 @@ function AddSourceForm({
   seasonsInUse,
   errors,
   failure,
+  onEdit,
 }: Omit<Props, "open" | "onOpenChange"> & { onCancel: () => void }) {
   const [probe, setProbe] = useState<ShowProbe | null>(null);
   const [probeUrl, setProbeUrl] = useState("");
@@ -396,13 +407,17 @@ function AddSourceForm({
                 showSeasons={seasonsChoice === "playlist"}
                 clashing={clashing}
                 errors={errors}
+                onEdit={onEdit}
                 onToggle={toggle}
                 onSeason={(id, value) => setSeasons((s) => ({ ...s, [id]: value }))}
               />
               <label className="flex items-center gap-3 text-sm pointer-coarse:min-h-11">
                 <Checkbox
                   checked={outside}
-                  onCheckedChange={(v) => setOutside(v === true)}
+                  onCheckedChange={(v) => {
+                    onEdit(probeUrl);
+                    setOutside(v === true);
+                  }}
                   className="touch-target"
                 />
                 Also take videos outside these playlists

@@ -4,16 +4,19 @@ import { api, qk } from "@/lib/api";
 import { errorBody, getErrorMessage } from "@/lib/api/client";
 import type { NewSourcePayload } from "@/types/shows";
 
-/** The server's per-item refusals as `link -> message`, or null when the error is not one. */
-function itemErrors(e: unknown, sources: NewSourcePayload[]): Record<string, string> | null {
+/** The server's refusals split into `link -> message` rows and the messages that match no row. */
+function itemErrors(e: unknown, sources: NewSourcePayload[]) {
   const detail = errorBody(e)?.detail;
   if (!Array.isArray(detail)) return null;
-  const out: Record<string, string> = {};
+  const rows: Record<string, string> = {};
+  const rest: string[] = [];
   for (const item of detail as { loc?: unknown[]; msg?: unknown }[]) {
-    const url = sources[Number(item?.loc?.[2])]?.url;
-    if (url && typeof item.msg === "string") out[url] = item.msg;
+    if (typeof item?.msg !== "string") continue;
+    const url = sources[Number(item.loc?.[2])]?.url;
+    if (url) rows[url] = item.msg;
+    else rest.push(item.msg);
   }
-  return Object.keys(out).length ? out : null;
+  return { rows, rest };
 }
 
 /** Saves the sources of the Add source form in one request: all of them or none. */
@@ -28,9 +31,12 @@ export function useAddShowSources(showId: number, onDone: () => void) {
       try {
         return await api.addShowSourcesBulk(showId, sources);
       } catch (e) {
-        const rows = itemErrors(e, sources);
-        if (rows) setErrors(rows);
-        else setFailure(getErrorMessage(e, "The sources could not be added"));
+        const found = itemErrors(e, sources);
+        if (found) setErrors(found.rows);
+        if (!found || found.rest.length || !Object.keys(found.rows).length)
+          setFailure(
+            found?.rest.join("; ") || getErrorMessage(e, "The sources could not be added"),
+          );
         throw e;
       }
     },
@@ -42,5 +48,11 @@ export function useAddShowSources(showId: number, onDone: () => void) {
     setErrors({});
     setFailure(null);
   };
-  return { errors, failure, forget, add };
+  const clearError = (url: string) =>
+    setErrors((rows) => {
+      if (!(url in rows)) return rows;
+      const { [url]: _gone, ...rest } = rows;
+      return rest;
+    });
+  return { errors, failure, forget, clearError, add };
 }

@@ -1,6 +1,8 @@
 import asyncio
 import json
 import os
+import threading
+from contextlib import contextmanager
 from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -109,7 +111,7 @@ def put_settings(body: ShowsSettings, db: Session = Depends(get_db)) -> ShowsSet
     return ShowsSettings(base_dir=path)
 
 
-def _out(db: Session, show: Show) -> ShowOut:
+def _out(db: Session, show: Show, *, with_numbers: bool = False) -> ShowOut:
     counted = (
         db.query(ShowVideo.state, func.count())
         .filter(ShowVideo.show_id == show.id)
@@ -134,7 +136,9 @@ def _out(db: Session, show: Show) -> ShowOut:
             "missing_count": by_state.get(ShowVideoState.MISSING, 0),
             "syncing": show_sync.sync_active(show.id),
             "has_poster": os.path.isfile(os.path.join(show.folder, "poster.jpg")),
-            "season_numbers_in_use": sorted(show_seasons.used_numbers(db, show)),
+            "season_numbers_in_use": (
+                sorted(show_seasons.used_numbers(db, show)) if with_numbers else []
+            ),
         }
     )
 
@@ -180,7 +184,7 @@ def create_show(body: ShowCreate, db: Session = Depends(get_db)) -> ShowOut:
 def get_show(show_id: int, db: Session = Depends(get_db)) -> ShowOut:
     show = _get(db, show_id)
     show_health.refresh_missing(db, show, throttle=True)
-    return _out(db, show)
+    return _out(db, show, with_numbers=True)
 
 
 @router.patch("/{show_id}", summary="Change a show")
@@ -280,15 +284,26 @@ def list_videos(body: ShowVideosBody) -> list[ShowVideoOut]:
 def add_source(
     show_id: int, body: ShowSourceCreate, db: Session = Depends(get_db)
 ) -> ShowSourceOut:
-    show = _get(db, show_id)
-    _check_url_new(show, body.url)
-    if body.season_rule in ("fixed", "cuts"):
-        _check_season_free(db, show, body.season_number)
-    found = _probed(body.url, playlists=False)
-    source = _new_source(body, found, max((s.position for s in show.sources), default=-1) + 1)
-    show.sources.append(source)
-    db.commit()
-    return ShowSourceOut.model_validate(source)
+    with _adding_sources(show_id):
+        show = _get(db, show_id)
+        _check_url_new(show, body.url)
+        if body.season_rule in ("fixed", "cuts"):
+            _check_season_free(db, show, body.season_number)
+        found = _probed(body.url, playlists=False)
+        source = _new_source(body, found, max((s.position for s in show.sources), default=-1) + 1)
+        show.sources.append(source)
+        db.commit()
+        return ShowSourceOut.model_validate(source)
+
+
+_ADDING: dict[int, threading.Lock] = {}
+
+
+@contextmanager
+def _adding_sources(show_id: int):
+    """One add at a time per show, so a second request sees the first one's sources."""
+    with _ADDING.setdefault(show_id, threading.Lock()):
+        yield
 
 
 def _new_source(body: ShowSourceCreate, found: show_listing.Probe, position: int) -> ShowSource:
@@ -319,33 +334,36 @@ def _item_error(index: int, message: str) -> dict:
 def add_sources_bulk(
     show_id: int, body: ShowSourcesBulkBody, db: Session = Depends(get_db)
 ) -> list[ShowSourceOut]:
-    show = _get(db, show_id)
-    taken = set(show_seasons.used_numbers(db, show))
-    urls = {_norm_url(s.url) for s in show.sources}
-    errors: list[dict] = []
-    probes: dict[int, show_listing.Probe] = {}
-    for i, item in enumerate(body.sources):
-        key = _norm_url(item.url)
-        if key in urls:
-            errors.append(_item_error(i, "This show already has that channel or playlist"))
-            continue
-        urls.add(key)
-        if item.season_rule in ("fixed", "cuts"):
-            if item.season_number in taken:
-                errors.append(_item_error(i, f"Season {item.season_number} is already in use"))
+    with _adding_sources(show_id):
+        show = _get(db, show_id)
+        taken = set(show_seasons.used_numbers(db, show))
+        urls = {_norm_url(s.url) for s in show.sources}
+        errors: list[dict] = []
+        probes: dict[int, show_listing.Probe] = {}
+        for i, item in enumerate(body.sources):
+            key = _norm_url(item.url)
+            if key in urls:
+                errors.append(_item_error(i, "This show already has that channel or playlist"))
                 continue
-            taken.add(item.season_number)
-        try:
-            probes[i] = show_listing.probe_url(item.url.strip(), playlists=False)
-        except show_listing.ListingError as e:
-            errors.append(_item_error(i, str(e)))
-    if errors:
-        raise HTTPException(422, errors)
-    position = max((s.position for s in show.sources), default=-1) + 1
-    created = [_new_source(item, probes[i], position + i) for i, item in enumerate(body.sources)]
-    show.sources.extend(created)
-    db.commit()
-    return [ShowSourceOut.model_validate(s) for s in created]
+            urls.add(key)
+            if item.season_rule in ("fixed", "cuts"):
+                if item.season_number in taken:
+                    errors.append(_item_error(i, f"Season {item.season_number} is already in use"))
+                    continue
+                taken.add(item.season_number)
+            try:
+                probes[i] = show_listing.probe_url(item.url.strip(), playlists=False)
+            except show_listing.ListingError as e:
+                errors.append(_item_error(i, str(e)))
+        if errors:
+            raise HTTPException(422, errors)
+        position = max((s.position for s in show.sources), default=-1) + 1
+        created = [
+            _new_source(item, probes[i], position + i) for i, item in enumerate(body.sources)
+        ]
+        show.sources.extend(created)
+        db.commit()
+        return [ShowSourceOut.model_validate(s) for s in created]
 
 
 @router.patch("/{show_id}/sources/{source_id}", summary="Change a source")

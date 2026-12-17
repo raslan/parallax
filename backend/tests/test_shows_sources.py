@@ -296,3 +296,55 @@ def test_show_lists_the_season_numbers_in_use(client, show, probe, engine):
         s.add(ShowSeason(show_id=show["id"], season=5, key="section:shorts", title="Shorts"))
         s.commit()
     assert client.get(f"/api/shows/{show['id']}").json()["season_numbers_in_use"] == [2, 5]
+
+
+def test_two_simultaneous_adds_of_the_same_source_only_one_succeeds(client, show, monkeypatch):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    def slow(url, **_):
+        time.sleep(0.3)
+        return show_listing.Probe("playlist", url, "T", [], "YoutubeTab", True)
+
+    monkeypatch.setattr(show_listing, "probe_url", slow)
+    url = "https://y/playlist?list=a"
+    with ThreadPoolExecutor(2) as pool:
+        single = pool.submit(_add, client, show, url, season_number=1)
+        bulk = pool.submit(_bulk, client, show, _item(url, season_number=1))
+        codes = sorted([single.result().status_code, bulk.result().status_code])
+    assert codes in ([201, 409], [201, 422])
+    assert len(_sources(client, show)) == 1
+
+
+def test_bulk_refuses_an_empty_list_and_more_than_100(client, show, probe):
+    assert _bulk(client, show).status_code == 422
+    too_many = [_item(f"https://y/playlist?list={i}", season_number=i + 1) for i in range(101)]
+    assert _bulk(client, show, *too_many).status_code == 422
+
+
+def test_bulk_cuts_rule_claims_its_season_number(client, show, probe):
+    r = _bulk(
+        client,
+        show,
+        _item("https://y/playlist?list=a", season_rule="cuts", season_number=2),
+        _item("https://y/playlist?list=b", season_number=2),
+    )
+    assert r.status_code == 422
+    assert [e["loc"][2] for e in r.json()["detail"]] == [1]
+
+
+def test_bulk_non_fixed_rules_skip_the_season_clash_check(client, show, probe):
+    r = _bulk(
+        client,
+        show,
+        _item("https://y/@one", season_rule="uploader", season_number=1),
+        _item("https://y/@two", season_rule="year", season_number=1),
+        _item("https://y/playlist?list=a", season_number=1),
+    )
+    assert r.status_code == 201
+    assert len(r.json()) == 3
+
+
+def test_show_list_leaves_season_numbers_out(client, show, probe):
+    _add(client, show, "https://y/playlist?list=a", season_number=2)
+    assert client.get("/api/shows").json()[0]["season_numbers_in_use"] == []

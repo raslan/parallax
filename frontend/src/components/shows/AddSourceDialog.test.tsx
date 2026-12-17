@@ -55,6 +55,7 @@ async function setup(
   const onProbe = vi.fn().mockResolvedValue(found);
   const onListVideos = vi.fn().mockResolvedValue(videos);
   const onSubmit = vi.fn();
+  const onEdit = vi.fn();
   render(
     <AddSourceDialog
       open
@@ -66,12 +67,13 @@ async function setup(
       seasonsInUse={seasonsInUse}
       errors={errors}
       failure={null}
+      onEdit={onEdit}
     />,
   );
   fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://y/@alpha" } });
   fireEvent.click(screen.getByRole("button", { name: "Look up" }));
   await screen.findByText("Part One");
-  return { onProbe, onListVideos, onSubmit };
+  return { onProbe, onListVideos, onSubmit, onEdit };
 }
 
 const tick = (name: string) => fireEvent.click(screen.getByRole("checkbox", { name }));
@@ -212,6 +214,13 @@ describe("AddSourceDialog", () => {
     expect(screen.getByText("Season 2 is already in use")).toBeTruthy();
   });
 
+  it("tells the page a row's refusal is stale once its season is edited", async () => {
+    const { onEdit } = await setup();
+    tick("Part Two");
+    fireEvent.change(screen.getByLabelText("Season for Part Two"), { target: { value: "4" } });
+    expect(onEdit).toHaveBeenCalledWith("https://y/playlist?list=p2");
+  });
+
   it("filters playlists without losing ticks or seasons", async () => {
     const { onSubmit } = await setup();
     tick("Part One");
@@ -242,6 +251,7 @@ describe("AddSourceDialog", () => {
         seasonsInUse={[]}
         errors={{}}
         failure={null}
+        onEdit={vi.fn()}
       />,
     );
     fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://y/watch?v=1" } });
