@@ -26,7 +26,6 @@ export function ObShot({
   return (
     <picture>
       {phone && <source media="(max-width: 767px)" srcSet={`/media/${phone.src}`} />}
-      {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are pre-optimised WebP */}
       <img
         className={className}
         src={`/media/${shot.src}`}
