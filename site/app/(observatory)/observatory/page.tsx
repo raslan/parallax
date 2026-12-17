@@ -96,7 +96,7 @@ export default function ObservatoryPage() {
 
       <section className="ob-screen ob-close" aria-labelledby="ob-close-title">
         <ObSky seed={1} />
-        <ObservatoryMark className="ob-bigmark" />
+        <ObservatoryMark className="ob-bigmark" animate />
         <h2 id="ob-close-title" className="ob-sr">
           Made for enjoying what you already have
         </h2>
