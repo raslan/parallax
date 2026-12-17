@@ -56,13 +56,12 @@ export function FolderHero({
           className="absolute inset-0 -z-10 size-full object-cover"
         />
       )}
-      <div className="absolute inset-0 -z-10" style={{ backgroundImage: "var(--ob-scrim)" }} />
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Folder options"
           className={cn(
             OB_ICON_CONTROL,
-            "absolute right-3 top-3 flex items-center justify-center rounded-full bg-black/40 text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+            "absolute right-3 top-3 flex items-center justify-center rounded-full bg-black/55 text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
           )}
         >
           <MoreHorizontal className="size-4" aria-hidden />
@@ -74,26 +73,31 @@ export function FolderHero({
           <DropdownMenuItem onSelect={onReset}>Reset name and cover</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <div className="flex min-h-48 flex-col justify-end gap-1 px-5 pb-5 pt-16 text-white">
-        {breadcrumbs.length > 1 && (
-          <FolderCrumbs
-            crumbs={breadcrumbs.slice(0, -1)}
-            onNavigate={onNavigate}
-            className="opacity-80"
-          />
-        )}
-        <h1 className="text-4xl font-light tracking-tight wrap-anywhere">
-          {folder.alias ?? folder.name}
-        </h1>
-        <p className="text-xs opacity-70">
-          {counts.join(", ")}
-          {counts.length > 0 && audio > 0 && ". "}
-          {audio > 0 && (
-            <Link to={folderHref(folder.relPath, rootId, true)} className="underline">
-              {plural(audio, "recording", "recordings")} in Audio
-            </Link>
+      <div className="flex min-h-48 flex-col justify-end pt-8 text-white">
+        <div
+          className="flex flex-col gap-1 px-5 pb-5 pt-8"
+          style={{ backgroundImage: "var(--ob-scrim)" }}
+        >
+          {breadcrumbs.length > 1 && (
+            <FolderCrumbs
+              crumbs={breadcrumbs.slice(0, -1)}
+              onNavigate={onNavigate}
+              className="opacity-90"
+            />
           )}
-        </p>
+          <h1 className="text-4xl font-light tracking-tight wrap-anywhere">
+            {folder.alias ?? folder.name}
+          </h1>
+          <p className="text-xs opacity-85">
+            {counts.join(", ")}
+            {counts.length > 0 && audio > 0 && ". "}
+            {audio > 0 && (
+              <Link to={folderHref(folder.relPath, rootId, true)} className="underline">
+                {plural(audio, "recording", "recordings")} in Audio
+              </Link>
+            )}
+          </p>
+        </div>
       </div>
     </section>
   );

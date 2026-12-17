@@ -145,10 +145,10 @@ describe("Folders page", () => {
     renderAt("/observatory/folders?path=Travel");
     const heading = await screen.findByRole("heading", { name: "Travel" });
     const hero = heading.closest("section")!;
-    const scrim = [...hero.querySelectorAll<HTMLElement>("[style]")].find((el) =>
-      el.style.backgroundImage.includes("--ob-scrim"),
-    );
-    expect(scrim).toBeTruthy();
+    // On the text block itself: a scrim sized to the banner fades out before it reaches the title.
+    const block = heading.parentElement!;
+    expect(hero.contains(block)).toBe(true);
+    expect(block.style.backgroundImage).toContain("--ob-scrim");
   });
 
   it("the kind switch filters rows", async () => {

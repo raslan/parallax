@@ -40,17 +40,16 @@ export function FolderCard({
       className="group relative block aspect-4/3 w-full animate-ob-rise stagger overflow-hidden rounded-(--ob-radius-card) text-left ob-lift focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       {src && <Thumb src={src} aspect={4 / 3} />}
+      <span aria-hidden className="absolute inset-0 bg-black/20" />
       <span
-        aria-hidden
-        className="absolute inset-0 bg-black/20"
+        className="absolute inset-x-0 bottom-0 min-w-0 px-3 pb-3 pt-8 text-white"
         style={{ backgroundImage: "var(--ob-scrim)" }}
-      />
-      <span className="absolute inset-x-0 bottom-0 min-w-0 p-3 text-white">
+      >
         <span className="block truncate text-sm font-medium" title={name}>
           {name}
         </span>
         {parts.length > 0 && (
-          <span className="block truncate text-2xs text-white/80">{parts.join(", ")}</span>
+          <span className="block truncate text-2xs text-white/85">{parts.join(", ")}</span>
         )}
       </span>
     </button>
