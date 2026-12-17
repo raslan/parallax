@@ -5,6 +5,7 @@ import { LateFonts } from "@/components/landing/late-fonts";
 import { LoopVideo } from "@/components/landing/loop-video";
 import { Motion, Stars } from "@/components/landing/motion";
 import { ObShot } from "@/components/observatory/ob-shot";
+import { ObservatoryMark } from "@/components/observatory/observatory-mark";
 import { ThemeDots } from "@/components/landing/theme-dots";
 import { ZoomImage } from "@/components/landing/zoom-image";
 import type { CameraKey, ClipTake } from "@/components/landing/loop-video";
@@ -240,8 +241,9 @@ export default function LandingPage() {
               <ObShot id="observatory-page/teaser" />
             </div>
             <div className="lp-ob-copy" data-reveal>
-              <h2 id="ob-teaser-title" className="lp-display">
-                Observatory
+              <h2 id="ob-teaser-title" className="lp-ob-word" aria-label="Observatory">
+                <ObservatoryMark className="lp-ob-omark" animate />
+                <span aria-hidden="true">bservatory</span>
               </h2>
               <p>Parallax is where you manage it. Observatory is where you enjoy it.</p>
               <Link href="/observatory" className="lp-link lp-more">
