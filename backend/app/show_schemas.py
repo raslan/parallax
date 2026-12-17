@@ -97,6 +97,11 @@ class ShowSourceOut(BaseModel):
     first_sync_mode: str
     first_sync_value: str | None
     first_synced_at: datetime | None
+    season_locked: bool = Field(
+        False,
+        description="True when the source's season exists, so its season number can no longer "
+        "change. Only filled in when one show is fetched.",
+    )
 
 
 class ShowOut(BaseModel):
@@ -168,6 +173,24 @@ class ShowBulkBody(BaseModel):
 class ShowSourceRemovalPreview(BaseModel):
     videos: int = Field(description="Videos that would be deleted with the source.")
     files: int = Field(description="Of those, the ones whose file is on disk.")
+
+
+class ShowSectionChange(BaseModel):
+    direction: Literal["on", "off"] = Field(
+        description="Whether the setting is being turned on or off."
+    )
+    supported: bool = Field(description="False when the link has no Shorts or live tabs.")
+    count: int | None = Field(
+        description="On: videos of that kind the next sync would fetch, or null when the "
+        "source could not be listed. Off: filed or missing videos of that kind already in the show."
+    )
+    held: int = Field(description="Off: videos of that kind held for review.")
+    episode_ids: list[int] = Field(description="Off: the episodes counted, to pick in the list.")
+
+
+class ShowSourceChangePreview(BaseModel):
+    shorts: ShowSectionChange | None = Field(description="Null when Shorts is not changing.")
+    live: ShowSectionChange | None = Field(description="Null when live streams is not changing.")
 
 
 class ShowRemovalPreview(BaseModel):

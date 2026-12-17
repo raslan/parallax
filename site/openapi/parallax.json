@@ -8633,6 +8633,88 @@
         }
       }
     },
+    "/api/shows/{show_id}/sources/{source_id}/change-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Count what turning Shorts or live streams on or off would do",
+        "description": "Read-only. Turning a kind on lists the source, which takes a moment, and counts the\nvideos the next sync would fetch; turning it off counts the videos of that kind already in the\nshow. A value equal to the source's current one is no change. Nothing is saved.",
+        "operationId": "source_change_preview_api_shows__show_id__sources__source_id__change_preview_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "include_shorts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Include Shorts"
+            }
+          },
+          {
+            "name": "include_live",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Include Live"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSourceChangePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shows/{show_id}/sync": {
       "post": {
         "tags": ["shows"],
@@ -15463,6 +15545,78 @@
         "required": ["video_ids"],
         "title": "ShowReorderSeason"
       },
+      "ShowSectionChange": {
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": ["on", "off"],
+            "title": "Direction",
+            "description": "Whether the setting is being turned on or off."
+          },
+          "supported": {
+            "type": "boolean",
+            "title": "Supported",
+            "description": "False when the link has no Shorts or live tabs."
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count",
+            "description": "On: videos of that kind the next sync would fetch, or null when the source could not be listed. Off: filed or missing videos of that kind already in the show."
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held",
+            "description": "Off: videos of that kind held for review."
+          },
+          "episode_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Episode Ids",
+            "description": "Off: the episodes counted, to pick in the list."
+          }
+        },
+        "type": "object",
+        "required": ["direction", "supported", "count", "held", "episode_ids"],
+        "title": "ShowSectionChange"
+      },
+      "ShowSourceChangePreview": {
+        "properties": {
+          "shorts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShowSectionChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when Shorts is not changing."
+          },
+          "live": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShowSectionChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when live streams is not changing."
+          }
+        },
+        "type": "object",
+        "required": ["shorts", "live"],
+        "title": "ShowSourceChangePreview"
+      },
       "ShowSourceCreate": {
         "properties": {
           "url": {
@@ -15595,6 +15749,12 @@
               }
             ],
             "title": "First Synced At"
+          },
+          "season_locked": {
+            "type": "boolean",
+            "title": "Season Locked",
+            "description": "True when the source's season exists, so its season number can no longer change. Only filled in when one show is fetched.",
+            "default": false
           }
         },
         "type": "object",

@@ -172,16 +172,19 @@ def _entries(
     return out
 
 
+def has_sections(url: str) -> bool:
+    """Whether the link is a YouTube channel, the only kind with Shorts and live tabs."""
+    return (
+        _is_youtube_url(url)
+        and not _is_playlist_url(url)
+        and urlparse(url).path.startswith(_YOUTUBE_CHANNEL_PREFIXES)
+    )
+
+
 def list_entries(url: str, *, shorts: bool, live: bool) -> list[Entry]:
     """A playlist's videos, or a channel's Videos tab plus the Shorts and Streams tabs when asked.
     The two extra tabs exist only on YouTube; elsewhere the ticks are ignored."""
-    parsed = urlparse(url)
-    is_channel = (
-        _is_youtube_url(url)
-        and not _is_playlist_url(url)
-        and parsed.path.startswith(_YOUTUBE_CHANNEL_PREFIXES)
-    )
-    if not is_channel:
+    if not has_sections(url):
         return _entries(url, "videos", required=True)
     root = _channel_root(url)
     found = _entries(root + "/videos", "videos", required=True)
@@ -190,3 +193,12 @@ def list_entries(url: str, *, shorts: bool, live: bool) -> list[Entry]:
     if live:
         found += _entries(root + "/streams", "live", required=False)
     return found
+
+
+def list_section(url: str, section: Literal["shorts", "live"]) -> list[Entry]:
+    """One extra tab of a channel; empty for a link without them. Unlike a sync, a tab that
+    cannot be read raises ListingError, so a caller can tell nothing from unknown."""
+    if not has_sections(url):
+        return []
+    tab = "shorts" if section == "shorts" else "streams"
+    return _entries(_channel_root(url) + "/" + tab, section, required=True)

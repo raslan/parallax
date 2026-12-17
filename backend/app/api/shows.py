@@ -21,6 +21,7 @@ from app.services import (
     show_reorder,
     show_review,
     show_seasons,
+    show_source_change,
     show_sync,
 )
 from app.services.common import spawn
@@ -43,6 +44,8 @@ from app.show_schemas import (
     ShowRemovalPreview,
     ShowReorderBody,
     ShowReorderOut,
+    ShowSectionChange,
+    ShowSourceChangePreview,
     ShowSourceCreate,
     ShowSourceOut,
     ShowSourceRemovalPreview,
@@ -123,6 +126,14 @@ def put_settings(body: ShowsSettings, db: Session = Depends(get_db)) -> ShowsSet
     return ShowsSettings(base_dir=path)
 
 
+def _owned_seasons(db: Session, show: Show) -> set[int]:
+    """Ids of the sources whose own season already exists."""
+    keys = db.query(ShowSeason.key).filter(
+        ShowSeason.show_id == show.id, ShowSeason.key.like("source:%")
+    )
+    return {int(k.removeprefix("source:")) for (k,) in keys if k.removeprefix("source:").isdigit()}
+
+
 def _out(db: Session, show: Show, *, with_numbers: bool = False) -> ShowOut:
     counted = (
         db.query(ShowVideo.state, func.count())
@@ -139,8 +150,11 @@ def _out(db: Session, show: Show, *, with_numbers: bool = False) -> ShowOut:
         )
         .scalar()
     )
-    return ShowOut.model_validate(show).model_copy(
+    owned = _owned_seasons(db, show) if with_numbers else set()
+    out = ShowOut.model_validate(show)
+    return out.model_copy(
         update={
+            "sources": [s.model_copy(update={"season_locked": s.id in owned}) for s in out.sources],
             "episode_count": by_state.get(ShowVideoState.FILED, 0)
             + by_state.get(ShowVideoState.MISSING, 0),
             "season_count": seasons or 0,
@@ -387,13 +401,14 @@ def update_source(
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     rule = changes.get("season_rule", source.season_rule)
     number = changes.get("season_number", source.season_number)
-    if (
-        number != source.season_number
-        and db.query(ShowSeason.id).filter_by(show_id=show.id, key=f"source:{source.id}").first()
-    ):
+    owns_season = (
+        db.query(ShowSeason.id).filter_by(show_id=show.id, key=f"source:{source.id}").first()
+    )
+    if number != source.season_number and owns_season:
         raise HTTPException(409, "This source's season already exists, so its number is fixed")
     claims = rule in ("fixed", "cuts")
-    if claims and (number != source.season_number or source.season_rule not in ("fixed", "cuts")):
+    changed = number != source.season_number or source.season_rule not in ("fixed", "cuts")
+    if claims and changed and not owns_season:
         _check_season_free(db, show, number, skip=source.id)
     for key, value in changes.items():
         setattr(source, key, value)
@@ -412,6 +427,33 @@ def source_removal_preview(
     videos = show_health.source_videos(db, _get_source(show, source_id))
     files = sum(1 for v in videos if v.path and os.path.isfile(v.path))
     return ShowSourceRemovalPreview(videos=len(videos), files=files)
+
+
+@router.get(
+    "/{show_id}/sources/{source_id}/change-preview",
+    summary="Count what turning Shorts or live streams on or off would do",
+)
+def source_change_preview(
+    show_id: int,
+    source_id: int,
+    include_shorts: bool | None = None,
+    include_live: bool | None = None,
+    db: Session = Depends(get_db),
+) -> ShowSourceChangePreview:
+    """Read-only. Turning a kind on lists the source, which takes a moment, and counts the
+    videos the next sync would fetch; turning it off counts the videos of that kind already in the
+    show. A value equal to the source's current one is no change. Nothing is saved."""
+    source = _get_source(_get(db, show_id), source_id)
+    plan = show_source_change.prepare(db, source, {"shorts": include_shorts, "live": include_live})
+    db.close()
+    found = show_source_change.finish(plan)
+    return ShowSourceChangePreview(
+        shorts=_section_out(found.get("shorts")), live=_section_out(found.get("live"))
+    )
+
+
+def _section_out(change: show_source_change.SectionChange | None) -> ShowSectionChange | None:
+    return ShowSectionChange(**vars(change)) if change else None
 
 
 @router.delete(
