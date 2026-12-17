@@ -29,7 +29,7 @@ export default [
     route: "/observatory/folders?path=images%2FPeople",
     alt: "The Weekend mix folder open on Observatory's Folders page: a wide cover photo, then a grid of photos, each with its file name underneath.",
     waitFor: [/Weekend mix/, /photo-/],
-    crop: { rect: { x: 0, y: 0, width: 1440, height: 560 } },
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 750 } },
     settleMs: 1100,
     budgetKB: 300,
   },
@@ -134,7 +134,7 @@ export default [
       await page.getByText("Trips 2023", { exact: true }).first().waitFor({ timeout: 15000 });
       await page.waitForTimeout(900);
     },
-    crop: { rect: { x: 0, y: 0, width: 1440, height: 650 } },
+    crop: { rect: { x: 0, y: 0, width: 1440, height: 760 } },
     settleMs: 800,
     budgetKB: 280,
   },
