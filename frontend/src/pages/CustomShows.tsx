@@ -117,7 +117,7 @@ export function CustomShows() {
       </div>
 
       {shows.isLoading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fill,11rem)] gap-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="aspect-2/3 w-full" />
           ))}
@@ -137,10 +137,7 @@ export function CustomShows() {
             placeholder="Search shows…"
             className="w-full sm:w-64"
           />
-          <div
-            ref={listRef}
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
-          >
+          <div ref={listRef} className="grid grid-cols-[repeat(auto-fill,11rem)] gap-3">
             {visible.map((show) => (
               <ShowCard key={show.id} show={show} />
             ))}
