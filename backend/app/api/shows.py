@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal, get_db
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
 from app.schemas import (
+    ShowApproveAllBody,
+    ShowApproveAllOut,
+    ShowApproveBody,
     ShowCreate,
     ShowEpisodeOut,
     ShowOut,
@@ -27,7 +30,7 @@ from app.schemas import (
     ShowVideoOut,
     ShowVideosBody,
 )
-from app.services import show_listing, show_sync
+from app.services import show_listing, show_review, show_sync
 from app.services.common import spawn
 from app.services.show_options import get_base_dir, resolve_folder, safe_show_name, set_base_dir
 
@@ -306,23 +309,68 @@ def show_episodes(
     if state:
         query = query.filter(ShowVideo.state.in_(state.split(",")))
     rows = query.order_by(ShowVideo.season, ShowVideo.episode, ShowVideo.id).all()
-    return [
-        ShowEpisodeOut(
-            id=v.id,
-            video_id=v.video_id,
-            title=v.title,
-            uploader=v.uploader,
-            upload_date=v.upload_date,
-            duration=v.duration,
-            thumbnail_url=v.thumbnail_url,
-            season=v.season,
-            season_title=titles.get(v.season) if v.season is not None else None,
-            episode=v.episode,
-            state=v.state,
-            source_id=v.source_id,
-        )
-        for v in rows
-    ]
+    return [_episode_out(v, titles) for v in rows]
+
+
+def _episode_out(v: ShowVideo, titles: dict[int, str | None]) -> ShowEpisodeOut:
+    return ShowEpisodeOut(
+        id=v.id,
+        video_id=v.video_id,
+        title=v.title,
+        uploader=v.uploader,
+        upload_date=v.upload_date,
+        duration=v.duration,
+        thumbnail_url=v.thumbnail_url,
+        season=v.season,
+        season_title=titles.get(v.season) if v.season is not None else None,
+        episode=v.episode,
+        state=v.state,
+        source_id=v.source_id,
+    )
+
+
+def _held_video(db: Session, show_id: int, video_id: int) -> tuple[Show, ShowVideo]:
+    show = _get(db, show_id)
+    video = db.get(ShowVideo, video_id)
+    if video is None or video.show_id != show_id:
+        raise HTTPException(404, "Video not found")
+    return show, video
+
+
+def _review(db: Session, show: Show, video: ShowVideo, act) -> ShowEpisodeOut:
+    try:
+        act()
+    except show_review.ReviewError as e:
+        raise HTTPException(e.status, str(e)) from None
+    titles = dict(db.query(ShowSeason.season, ShowSeason.title).filter_by(show_id=show.id))
+    return _episode_out(video, titles)
+
+
+@router.post("/{show_id}/videos/{video_id}/approve", summary="File a held video")
+def approve_video(
+    show_id: int, video_id: int, body: ShowApproveBody, db: Session = Depends(get_db)
+) -> ShowEpisodeOut:
+    show, video = _held_video(db, show_id, video_id)
+    return _review(
+        db,
+        show,
+        video,
+        lambda: show_review.approve(db, show, video, season=body.season, episode=body.episode),
+    )
+
+
+@router.post("/{show_id}/videos/{video_id}/reject", summary="Delete a held video for good")
+def reject_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> ShowEpisodeOut:
+    show, video = _held_video(db, show_id, video_id)
+    return _review(db, show, video, lambda: show_review.reject(db, show, video))
+
+
+@router.post("/{show_id}/review/approve-all", summary="File every held video, or the ones given")
+def approve_all(
+    show_id: int, body: ShowApproveAllBody, db: Session = Depends(get_db)
+) -> ShowApproveAllOut:
+    show = _get(db, show_id)
+    return ShowApproveAllOut(approved=show_review.approve_all(db, show, body.video_ids))
 
 
 @router.delete("/{show_id}", summary="Delete a show's records, never its files", status_code=204)

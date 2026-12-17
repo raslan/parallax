@@ -129,7 +129,12 @@ def _file_all(db: Session, show: Show, done: list[tuple[ShowVideo, str]]) -> Non
         v.upload_date = nfo.probe_date_and_plot(path)[0] or v.upload_date
     show_records.assign(db, show, [v for v, _ in done])
     db.commit()
+    holding = {s.id for s in show.sources if s.hold_for_review}
     for v, path in done:
+        if v.source_id in holding:
+            v.path, v.state = path, ShowVideoState.HELD
+            db.commit()
+            continue
         try:
             show_files.file_video(db, show, v, path)
             v.state = ShowVideoState.FILED

@@ -707,6 +707,21 @@ class ShowEpisodeOut(BaseModel):
     source_id: int | None
 
 
+class ShowApproveBody(BaseModel):
+    season: int | None = Field(None, ge=1, le=9999, description="Leave out to keep the proposal.")
+    episode: int | None = Field(None, ge=1, le=99999, description="Leave out to keep the proposal.")
+
+
+class ShowApproveAllBody(BaseModel):
+    video_ids: list[int] | None = Field(
+        None, description="Only these held videos; leave out for every held video."
+    )
+
+
+class ShowApproveAllOut(BaseModel):
+    approved: int
+
+
 class ShowSyncStarted(BaseModel):
     started: bool
 

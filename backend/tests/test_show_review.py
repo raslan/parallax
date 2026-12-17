@@ -1,0 +1,238 @@
+import asyncio
+import os
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy.orm import Session
+
+from app.models.download import Download, DownloadStatus
+from app.models.show import Show, ShowSource, ShowVideo, ShowVideoState
+from app.services import artwork, common, show_listing, show_review, show_sync
+from app.services.show_listing import Entry
+
+
+@pytest.fixture(autouse=True)
+def _no_frames(monkeypatch):
+    monkeypatch.setattr(artwork, "generate_show_artwork", lambda *a, **k: [])
+
+
+@pytest.fixture
+def env(fs_db, monkeypatch):
+    monkeypatch.setattr(show_sync, "SessionLocal", fs_db)
+    show_sync._active.clear()
+    show_sync._runs.clear()
+    return fs_db
+
+
+def entry(vid):
+    return Entry(vid, f"Title {vid}", f"https://x.example/{vid}", 1, 60.0, None, "Up", "videos")
+
+
+@pytest.fixture
+def held_show(env, tmp_path, monkeypatch):
+    """A show whose source holds for review, synced once with two videos."""
+    folder = tmp_path / "Alpha"
+    folder.mkdir()
+    with env() as db:
+        s = Show(name="Alpha", folder=str(folder))
+        s.sources.append(
+            ShowSource(
+                url="https://x.example/list",
+                kind="playlist",
+                title="P",
+                season_number=1,
+                hold_for_review=True,
+            )
+        )
+        db.add(s)
+        db.commit()
+        show_id = s.id
+    entries = [entry("a"), entry("b")]
+    monkeypatch.setattr(show_listing, "list_entries", lambda url, *, shorts, live: list(entries))
+
+    async def fake_download(download_id, max_concurrent=2):
+        with env() as db:
+            d = db.get(Download, download_id)
+            path = os.path.join(d.output_dir, f"{d.title}.mp4")
+            Path(path).write_bytes(b"clip")
+            Path(path[:-4] + ".en.srt").write_text("sub")
+            d.status, d.output_path = DownloadStatus.COMPLETED, path
+            db.commit()
+
+    monkeypatch.setattr(show_sync, "run_download", fake_download)
+    asyncio.run(show_sync.run_sync(show_id))
+    return show_id
+
+
+def held(env, show_id):
+    with env() as db:
+        return {v.video_id: v for v in db.query(ShowVideo).filter_by(show_id=show_id)}
+
+
+def test_held_source_leaves_file_in_pending(env, held_show, tmp_path):
+    got = held(env, held_show)
+    assert {v.state for v in got.values()} == {ShowVideoState.HELD}
+    assert [(v.season, v.episode) for v in got.values()] == [(1, 1), (1, 2)]
+    for v in got.values():
+        assert os.path.isfile(v.path)
+        assert os.path.commonpath([v.path, str(tmp_path / "Alpha" / ".pending")]).endswith(
+            ".pending"
+        )
+    assert not (tmp_path / "Alpha" / "Season 01").exists()
+
+
+def test_held_files_survive_the_next_sync(env, held_show, monkeypatch):
+    monkeypatch.setattr(show_listing, "list_entries", lambda url, *, shorts, live: [])
+    asyncio.run(show_sync.run_sync(held_show))
+    for v in held(env, held_show).values():
+        assert os.path.isfile(v.path)
+
+
+def _approve(env, show_id, video_id, **kw):
+    with env() as db:
+        show = db.get(Show, show_id)
+        v = db.query(ShowVideo).filter_by(show_id=show_id, video_id=video_id).one()
+        done = show_review.approve(db, show, v, season=kw.get("season"), episode=kw.get("episode"))
+        return SimpleNamespace(state=done.state, season=done.season, episode=done.episode)
+
+
+def test_approve_moves_renames_and_writes_nfo(env, held_show, tmp_path):
+    old = held(env, held_show)["a"].path
+    v = _approve(env, held_show, "a")
+    assert v.state == ShowVideoState.FILED
+    final = tmp_path / "Alpha" / "Season 01" / "Alpha - S01E01 - Title a.mp4"
+    assert final.is_file() and not os.path.exists(old)
+    assert final.with_suffix(".nfo").is_file()
+    assert (tmp_path / "Alpha" / "Season 01" / "Alpha - S01E01 - Title a.en.srt").is_file()
+
+
+def test_approve_with_changed_season_and_episode(env, held_show, tmp_path):
+    v = _approve(env, held_show, "a", season=4, episode=9)
+    assert (v.season, v.episode) == (4, 9)
+    assert (tmp_path / "Alpha" / "Season 04" / "Alpha - S04E09 - Title a.mp4").is_file()
+
+
+def test_approve_into_taken_slot_is_conflict(env, held_show):
+    with pytest.raises(show_review.SlotTaken):
+        _approve(env, held_show, "a", season=1, episode=2)
+    assert held(env, held_show)["a"].state == ShowVideoState.HELD
+
+
+def test_approve_a_deleted_slot_is_allowed(env, held_show):
+    with env() as db:
+        db.add(
+            ShowVideo(
+                show_id=held_show,
+                video_id="old",
+                title="o",
+                season=3,
+                episode=1,
+                state=ShowVideoState.DELETED,
+            )
+        )
+        db.commit()
+    assert _approve(env, held_show, "a", season=3, episode=1).state == ShowVideoState.FILED
+
+
+def test_reject_deletes_file_and_is_never_downloaded_again(env, held_show, monkeypatch, tmp_path):
+    path = held(env, held_show)["a"].path
+    folder = os.path.dirname(path)
+    with env() as db:
+        v = db.query(ShowVideo).filter_by(show_id=held_show, video_id="a").one()
+        out = show_review.reject(db, db.get(Show, held_show), v)
+        assert (out.state, out.path) == (ShowVideoState.REJECTED, None)
+    assert not os.path.exists(path) and not os.path.exists(path[:-4] + ".en.srt")
+    assert os.path.isfile(held(env, held_show)["b"].path)
+    assert os.path.isdir(folder)
+
+    seen = []
+
+    async def spy(download_id, max_concurrent=2):
+        seen.append(download_id)
+
+    monkeypatch.setattr(show_sync, "run_download", spy)
+    asyncio.run(show_sync.run_sync(held_show))
+    assert seen == [] and held(env, held_show)["a"].state == ShowVideoState.REJECTED
+
+
+def test_rejecting_the_last_file_removes_its_staging_folder(env, held_show):
+    got = held(env, held_show)
+    folder = os.path.dirname(got["a"].path)
+    with env() as db:
+        show = db.get(Show, held_show)
+        for v in db.query(ShowVideo).filter_by(show_id=held_show):
+            show_review.reject(db, show, v)
+    assert not os.path.exists(folder)
+
+
+def test_approve_all_files_every_held_video(env, held_show, tmp_path):
+    with env() as db:
+        assert show_review.approve_all(db, db.get(Show, held_show)) == 2
+    assert {v.state for v in held(env, held_show).values()} == {ShowVideoState.FILED}
+    assert len(os.listdir(tmp_path / "Alpha" / "Season 01")) >= 4
+
+
+def test_approve_all_with_ids_approves_only_those(env, held_show):
+    with env() as db:
+        only = db.query(ShowVideo).filter_by(video_id="b").one().id
+        assert show_review.approve_all(db, db.get(Show, held_show), [only]) == 1
+    got = held(env, held_show)
+    assert (got["a"].state, got["b"].state) == (ShowVideoState.HELD, ShowVideoState.FILED)
+
+
+def test_pending_is_ignored_by_scanner(tmp_path):
+    assert common.is_ignored_dir(os.path.basename(str(tmp_path / ".pending")))
+
+
+@pytest.fixture
+def api_show(client, engine, tmp_path):
+    folder = tmp_path / "Beta"
+    (folder / ".pending" / "sync-x").mkdir(parents=True)
+    with Session(engine) as s:
+        for model in (ShowVideo, ShowSource, Show):
+            s.query(model).delete()
+        show = Show(name="Beta", folder=str(folder))
+        show.sources.append(ShowSource(url="u", kind="playlist"))
+        s.add(show)
+        s.flush()
+        for n in (1, 2):
+            f = folder / ".pending" / "sync-x" / f"{n}.mp4"
+            f.write_bytes(b"clip")
+            s.add(
+                ShowVideo(
+                    show_id=show.id,
+                    video_id=f"v{n}",
+                    title=f"T{n}",
+                    season=1,
+                    episode=n,
+                    path=str(f),
+                    state=ShowVideoState.HELD,
+                )
+            )
+        s.commit()
+        ids = [v.id for v in s.query(ShowVideo).order_by(ShowVideo.id)]
+        return show.id, ids
+
+
+def test_approve_route_files_the_video_and_conflicts_return_409(client, api_show):
+    show_id, (first, second) = api_show
+    base = f"/api/shows/{show_id}/videos"
+    taken = client.post(f"{base}/{first}/approve", json={"season": 1, "episode": 2})
+    assert taken.status_code == 409
+    ok = client.post(f"{base}/{first}/approve", json={"season": 2, "episode": 5})
+    assert ok.status_code == 200 and ok.json()["state"] == "filed"
+    assert (ok.json()["season"], ok.json()["episode"]) == (2, 5)
+    again = client.post(f"{base}/{first}/approve", json={})
+    assert again.status_code == 409
+    assert client.post(f"{base}/99999/approve", json={}).status_code == 404
+    gone = client.post(f"{base}/{second}/reject")
+    assert gone.status_code == 200 and gone.json()["state"] == "rejected"
+
+
+def test_approve_all_route_takes_optional_ids(client, api_show):
+    show_id, (first, second) = api_show
+    url = f"/api/shows/{show_id}/review/approve-all"
+    assert client.post(url, json={"video_ids": [first]}).json() == {"approved": 1}
+    assert client.post(url, json={}).json() == {"approved": 1}
+    assert client.post(url, json={}).json() == {"approved": 0}
