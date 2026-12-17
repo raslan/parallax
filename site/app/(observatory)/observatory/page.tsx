@@ -42,45 +42,56 @@ export default function ObservatoryPage() {
       </section>
 
       <section className="ob-screen ob-look" aria-labelledby="ob-look-title">
-        <ObShot id="observatory-page/library" className="ob-library" priority />
-        <div className="ob-label">
-          <h2 id="ob-look-title">The library</h2>
-          <p>
-            Parallax already knows your files, so Observatory can serve them like no other app can.
-          </p>
+        <h2 id="ob-look-title" className="ob-title">
+          The library
+        </h2>
+        <div className="ob-media">
+          <ObShot
+            id="observatory-page/library"
+            phoneId="observatory-page/library-phone"
+            className="ob-library"
+            priority
+          />
         </div>
+        <p className="ob-text">
+          Parallax already knows your files, so Observatory can serve them like no other app can.
+        </p>
       </section>
 
       <section className="ob-screen ob-feed" aria-labelledby="ob-feed-title">
-        <div className="ob-phones">
-          <ObShot id="observatory-page/feed-next" className="ob-phone ob-phone-next" />
-          <ObShot id="observatory-page/feed-now" className="ob-phone ob-phone-now" />
+        <h2 id="ob-feed-title" className="ob-title">
+          Feed
+        </h2>
+        <div className="ob-media">
+          <div className="ob-phones">
+            <ObShot id="observatory-page/feed-next" className="ob-phone ob-phone-next" />
+            <ObShot id="observatory-page/feed-now" className="ob-phone ob-phone-now" />
+          </div>
         </div>
-        <div className="ob-label">
-          <h2 id="ob-feed-title">Feed</h2>
-          <p>
-            Open one video and just keep going. No title bar, no counter, nothing between you and
-            the next clip.
-          </p>
-        </div>
+        <p className="ob-text">
+          Open one video and just keep going. No title bar, no counter, nothing between you and the
+          next clip.
+        </p>
       </section>
 
       <section className="ob-screen ob-listen" aria-labelledby="ob-listen-title">
-        <div className="ob-audio">
-          <ObShot id="observatory-page/audio" />
+        <h2 id="ob-listen-title" className="ob-title">
+          Every control a recording needs
+        </h2>
+        <div className="ob-media">
+          <div className="ob-audio">
+            <ObShot id="observatory-page/audio" />
+          </div>
         </div>
+        <p className="ob-text">
+          A full-screen player with the whole waveform, so you can see where you are and jump
+          anywhere in it.
+        </p>
         <ul className="ob-chips">
           {CONTROLS.map((c) => (
             <li key={c}>{c}</li>
           ))}
         </ul>
-        <div className="ob-label">
-          <h2 id="ob-listen-title">Every control a recording needs</h2>
-          <p>
-            A full-screen player with the whole waveform, so you can see where you are and jump
-            anywhere in it.
-          </p>
-        </div>
       </section>
 
       <section className="ob-screen ob-close" aria-labelledby="ob-close-title">

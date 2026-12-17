@@ -158,32 +158,50 @@
   background: linear-gradient(#fff, transparent);
 }
 
-/* Wall labels */
-.ob-label {
-  width: 100%;
-  max-width: 420px;
-  margin-top: 22px;
+/* Showcase screens: title above, the image in the middle, the text below. --ob-mh is the height
+   left for the image once the title, text, nav and padding are taken out of one viewport. */
+.ob-look,
+.ob-feed,
+.ob-listen {
+  --ob-mh: clamp(280px, calc(100svh - 17rem), 640px);
+  padding-top: calc(var(--ob-nav) + 12px);
+  padding-bottom: 24px;
 }
 
-.ob-label h2 {
-  margin: 0 0 4px;
-  font-size: 13px;
+.ob-listen {
+  --ob-mh: clamp(240px, calc(100svh - 21rem), 600px);
+}
+
+.ob-title {
+  margin: 0 0 18px;
+  font-size: clamp(28px, 3.3vw, 46px);
   font-weight: 600;
-  letter-spacing: 0.02em;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-align: center;
 }
 
-.ob-label p {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--ob-dim);
+.ob-text {
+  max-width: 40rem;
+  margin: 20px 0 0;
+  font-size: clamp(17px, 1.55vw, 22px);
+  line-height: 1.5;
+  text-align: center;
+  color: #a9a9b4;
+}
+
+.ob-media {
+  display: flex;
+  justify-content: center;
+  width: 100%;
 }
 
 /* Look */
 .ob-library {
   display: block;
-  width: 100%;
-  max-width: 1200px;
+  width: auto;
+  max-width: min(100%, 1000px);
+  max-height: var(--ob-mh);
   height: auto;
   -webkit-mask-image:
     linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
@@ -195,29 +213,23 @@
   mask-composite: intersect;
 }
 
-.ob-look .ob-label,
-.ob-listen .ob-label {
-  align-self: center;
-  max-width: 1200px;
-}
-
-.ob-look .ob-label > *,
-.ob-listen .ob-label > * {
-  max-width: 420px;
-}
-
 /* Feed */
+.ob-feed {
+  --ob-mh: clamp(280px, calc(100svh - 19.5rem), 580px);
+  --ob-pw: calc(var(--ob-mh) * 0.462);
+}
+
 .ob-phones {
   position: relative;
-  width: 230px;
-  margin-right: 90px;
+  width: var(--ob-pw);
+  height: var(--ob-mh);
+  margin-right: calc(var(--ob-pw) * 0.4);
 }
 
 .ob-phone {
   display: block;
-  width: 230px;
-  height: auto;
-  aspect-ratio: 390 / 844;
+  width: var(--ob-pw);
+  height: var(--ob-mh);
   border-radius: 26px;
   border: 1px solid #2a2a33;
   background: #0b0b10;
@@ -226,7 +238,7 @@
 .ob-phone-next {
   position: absolute;
   top: 30px;
-  left: 90px;
+  left: calc(var(--ob-pw) * 0.4);
   opacity: 0.45;
   transform: scale(0.94);
   transform-origin: top left;
@@ -236,15 +248,9 @@
   position: relative;
 }
 
-.ob-feed .ob-label {
-  max-width: 320px;
-  text-align: center;
-}
-
 /* Listen: the capture is mostly black, so only the player's own area is shown. */
 .ob-audio {
-  width: 100%;
-  max-width: 900px;
+  width: min(100%, 900px, calc(var(--ob-mh) / 0.55));
   overflow: hidden;
   aspect-ratio: 1 / 0.55;
   -webkit-mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
@@ -265,7 +271,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  margin: 20px 0 0;
+  margin: 18px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -273,8 +279,8 @@
 .ob-chips li {
   border: 1px solid #2c2c35;
   border-radius: 999px;
-  padding: 3px 10px;
-  font-size: 11px;
+  padding: 4px 12px;
+  font-size: 14px;
   color: #d8d8e0;
 }
 
@@ -338,40 +344,40 @@
   display: none;
 }
 
-/* Phones: five screens, one small viewport tall each, snapping one at a time. */
+/* Every screen is one viewport tall and snaps into place. A screen that is taller (a short phone)
+   grows with its content, so it can still be scrolled to its end. */
+html.ob-page {
+  scroll-snap-type: y mandatory;
+}
+
+.ob-screen {
+  min-height: 100svh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* Phones: the dots show where you are. */
 @media (max-width: 767px) {
-  html.ob-page {
-    scroll-snap-type: y mandatory;
+  .ob-screen {
+    padding: var(--ob-nav) 16px 24px;
   }
 
-  .ob-screen {
-    min-height: 100svh;
-    padding: var(--ob-nav) 16px 24px;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
+  .ob-look,
+  .ob-feed,
+  .ob-listen {
+    --ob-mh: clamp(260px, calc(100svh - 20rem), 560px);
+  }
+
+  .ob-listen {
+    --ob-mh: clamp(200px, calc(100svh - 24rem), 400px);
+  }
+
+  .ob-title {
+    font-size: 28px;
   }
 
   .ob-library {
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    object-position: left top;
-  }
-
-  .ob-phones,
-  .ob-phone {
-    width: 200px;
-  }
-
-  .ob-phones {
-    margin-right: 70px;
-  }
-
-  .ob-phone-next {
-    left: 70px;
-  }
-
-  .ob-close {
-    min-height: 100svh;
+    aspect-ratio: 390 / 844;
   }
 
   .ob-dots {
