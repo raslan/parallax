@@ -123,7 +123,9 @@ def _apply(
     show: Show,
     plan: list[tuple[ShowVideo, int, int]],
     journal: show_files.Journal,
-) -> None:
+) -> str:
+    """Returns the stage folder; the caller removes it once the commit has succeeded, because a
+    rollback needs it to move the files back."""
     stage = tempfile.mkdtemp(dir=show.folder, prefix=".reorder-")
     journal.made_dirs.append(stage)
     for v, _, _ in plan:
@@ -131,7 +133,7 @@ def _apply(
     for v, season, episode in plan:
         v.path = show_files.relocate(db, show, v, season, episode, journal)
         v.season, v.episode = season, episode
-    shutil.rmtree(stage, ignore_errors=True)
+    return stage
 
 
 def reorder(
@@ -156,7 +158,7 @@ def reorder(
             if dry_run:
                 db.rollback()
                 return res
-            _apply(db, show, plan, journal)
+            stage = _apply(db, show, plan, journal)
             db.flush()
             if drop:
                 db.query(ShowSeason).filter(
@@ -167,6 +169,7 @@ def reorder(
             journal.undo()
             db.rollback()
             raise
+        shutil.rmtree(stage, ignore_errors=True)
         res.removed = sorted(drop)
         show_move.tidy(show, res.removed)
         return res

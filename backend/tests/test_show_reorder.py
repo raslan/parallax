@@ -201,3 +201,67 @@ def test_route_previews_applies_and_answers_409_during_a_sync(client, api):
         show_sync._active.discard(show_id)
     bad = {"seasons": [{"season": 1, "video_ids": [ids["s1e1"]]}]}
     assert client.post(url, json=bad).status_code == 409
+
+
+def test_a_running_move_blocks_a_reorder_and_the_lock_is_released(env, client, api):
+    db, show, _ = seeded(env, 2)
+    ids = [vid(db, show, f"s1e{e}") for e in (1, 2)]
+    show_move._running.add(show.id)
+    try:
+        with pytest.raises(MoveError, match="already running"):
+            show_reorder.reorder(db, show, [L(1, ids[::-1])], [])
+    finally:
+        show_move._running.discard(show.id)
+    show_reorder.reorder(db, show, [L(1, ids[::-1])], [])
+    assert show.id not in show_move._running
+    show_id, route_ids = api
+    show_move._running.add(show_id)
+    try:
+        body = {"seasons": [{"season": 1, "video_ids": list(route_ids.values())}]}
+        r = client.post(f"/api/shows/{show_id}/reorder", json=body)
+        assert r.status_code == 409 and "already running" in r.json()["detail"]
+    finally:
+        show_move._running.discard(show_id)
+
+
+def _fail(monkeypatch, db, name):
+    """Makes db.<name> fail, but only once all four files of the test layout have been moved."""
+    real, moved = getattr(db, name), []
+    relocate = show_files.relocate
+
+    def spy(*a, **k):
+        moved.append(1)
+        return relocate(*a, **k)
+
+    def boom(*a, **k):
+        if len(moved) < 4:
+            return real(*a, **k)
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(show_files, "relocate", spy)
+    monkeypatch.setattr(db, name, boom)
+
+
+@pytest.mark.parametrize("step", ["flush", "commit"])
+def test_a_database_failure_after_the_files_moved_puts_everything_back(env, monkeypatch, step):
+    fs_db, show_id, tmp = env
+    db = fs_db()
+    show = db.get(Show, show_id)
+    for s, n in ((1, 3), (2, 1)):
+        for e in range(1, n + 1):
+            seed(db, show, tmp, s, e)
+    before_tree, before_rows = tree(show), rows(db, show)
+    before_seasons = {r.season for r in db.query(ShowSeason).filter_by(show_id=show.id)}
+    a, b, c, d = (vid(db, show, k) for k in ("s1e1", "s1e2", "s1e3", "s2e1"))
+    layout = [L(1, [c, a]), L(2, []), L(None, [d, b])]
+    _fail(monkeypatch, db, step)
+    with pytest.raises(RuntimeError):
+        show_reorder.reorder(db, show, layout, [2])
+    monkeypatch.undo()
+    db.rollback()
+    assert tree(show) == before_tree
+    assert rows(db, show) == before_rows
+    assert {r.season for r in db.query(ShowSeason).filter_by(show_id=show.id)} == before_seasons
+    dirs = {d for d, _, _ in os.walk(show.folder)}
+    assert dirs == {show.folder, *(os.path.join(show.folder, f"Season 0{n}") for n in (1, 2))}
+    assert not os.path.exists(os.path.join(show.folder, "Season 03"))
