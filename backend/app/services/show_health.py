@@ -36,6 +36,10 @@ _running: set[int] = set()
 _gate = threading.Lock()
 
 
+def forget_throttle(show_id: int) -> None:
+    _last_run.pop(show_id, None)
+
+
 def locked(show_id: int) -> bool:
     return show_id in _running
 

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal, get_db
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
 from app.services import (
+    show_delete,
     show_health,
     show_listing,
     show_move,
@@ -39,6 +40,7 @@ from app.show_schemas import (
     ShowPlaylistOut,
     ShowProbeBody,
     ShowProbeOut,
+    ShowRemovalPreview,
     ShowReorderBody,
     ShowReorderOut,
     ShowSourceCreate,
@@ -670,13 +672,37 @@ def approve_all(
     return ShowApproveAllOut(approved=approved, skipped=skipped)
 
 
-@router.delete("/{show_id}", summary="Delete a show's records, never its files", status_code=204)
-def delete_show(show_id: int, db: Session = Depends(get_db)) -> None:
+@router.get(
+    "/{show_id}/removal-preview",
+    summary="Count what deleting a show with its files would remove",
+)
+def show_removal_preview(show_id: int, db: Session = Depends(get_db)) -> ShowRemovalPreview:
+    show = _get(db, show_id)
+    try:
+        videos, files, stays = show_delete.preview(db, show)
+    except show_health.HealthError as e:
+        raise HTTPException(e.status, str(e)) from None
+    return ShowRemovalPreview(videos=videos, files=files, folder_stays=stays)
+
+
+@router.delete(
+    "/{show_id}",
+    summary="Delete a show, and its files when asked",
+    status_code=204,
+)
+def delete_show(show_id: int, delete_files: bool = False, db: Session = Depends(get_db)) -> None:
     show = _get(db, show_id)
     _refuse_while_syncing(show_id)
-    with _exclusive(show_id):
-        db.delete(show)
-        db.commit()
+    try:
+        show_delete.delete_show(db, show, delete_files)
+    except show_health.HealthError as e:
+        raise HTTPException(e.status, str(e)) from None
+    except OSError:
+        raise HTTPException(
+            500,
+            "A file could not be removed. Videos already removed are gone; the show and the "
+            "rest were kept. Check the show's folder, then delete the show again.",
+        ) from None
 
 
 @router.post("/{show_id}/reorder", summary="Set the order of episodes within and across seasons")

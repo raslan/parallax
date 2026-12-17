@@ -8249,7 +8249,7 @@
       },
       "delete": {
         "tags": ["shows"],
-        "summary": "Delete a show's records, never its files",
+        "summary": "Delete a show, and its files when asked",
         "operationId": "delete_show_api_shows__show_id__delete",
         "parameters": [
           {
@@ -8259,6 +8259,16 @@
             "schema": {
               "type": "integer",
               "title": "Show Id"
+            }
+          },
+          {
+            "name": "delete_files",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Delete Files"
             }
           }
         ],
@@ -9332,6 +9342,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ShowApproveAllOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/removal-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Count what deleting a show with its files would remove",
+        "operationId": "show_removal_preview_api_shows__show_id__removal_preview_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowRemovalPreview"
                 }
               }
             }
@@ -15239,6 +15289,28 @@
         "type": "object",
         "required": ["kind", "id", "title", "playlists", "supports_sections"],
         "title": "ShowProbeOut"
+      },
+      "ShowRemovalPreview": {
+        "properties": {
+          "videos": {
+            "type": "integer",
+            "title": "Videos",
+            "description": "Videos the show lists, which a delete with files removes."
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "Of those, the ones whose file is on disk."
+          },
+          "folder_stays": {
+            "type": "boolean",
+            "title": "Folder Stays",
+            "description": "True when the show folder holds files the show does not track, so it stays."
+          }
+        },
+        "type": "object",
+        "required": ["videos", "files", "folder_stays"],
+        "title": "ShowRemovalPreview"
       },
       "ShowReorderBody": {
         "properties": {

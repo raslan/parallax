@@ -170,6 +170,14 @@ class ShowSourceRemovalPreview(BaseModel):
     files: int = Field(description="Of those, the ones whose file is on disk.")
 
 
+class ShowRemovalPreview(BaseModel):
+    videos: int = Field(description="Videos the show lists, which a delete with files removes.")
+    files: int = Field(description="Of those, the ones whose file is on disk.")
+    folder_stays: bool = Field(
+        description="True when the show folder holds files the show does not track, so it stays."
+    )
+
+
 class ShowBulkOut(BaseModel):
     done: list[int] = Field(description="Videos the action was applied to.")
     skipped: list[int] = Field(
