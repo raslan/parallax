@@ -1,4 +1,4 @@
-type EpisodeOrder = "playlist" | "upload_date" | "manual";
+export type EpisodeOrder = "playlist" | "upload_date" | "manual";
 
 type SeasonRule = "fixed" | "uploader" | "year" | "cuts";
 export type FirstSyncMode = "all" | "latest" | "from_video";
@@ -18,6 +18,24 @@ export interface ShowSource {
   first_sync_mode: FirstSyncMode;
   first_sync_value: string | null;
   first_synced_at: string | null;
+  cut_points: string[];
+}
+
+interface ShowDownloadOptions {
+  quality: string;
+  codec: string;
+  download_subs: boolean;
+  sub_langs: string;
+  impersonate: string | null;
+  embed_metadata: boolean;
+  embed_chapters: boolean;
+}
+
+export interface ShowSettingsPatch {
+  folder: string;
+  episode_order: EpisodeOrder;
+  write_metadata: boolean;
+  options: ShowDownloadOptions;
 }
 
 export interface Show {
@@ -26,6 +44,7 @@ export interface Show {
   folder: string;
   episode_order: EpisodeOrder;
   write_metadata: boolean;
+  options: ShowDownloadOptions;
   created_at: string | null;
   last_synced_at: string | null;
   sources: ShowSource[];

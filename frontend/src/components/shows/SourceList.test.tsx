@@ -24,6 +24,7 @@ const source = (id: number, title: string): ShowSource => ({
   first_sync_mode: "all",
   first_sync_value: null,
   first_synced_at: null,
+  cut_points: [],
 });
 
 const renderList = (sources: ShowSource[]) =>

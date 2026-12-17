@@ -103,6 +103,53 @@ describe("EpisodeTable", () => {
     expect(screen.getByText("Forget")).toBeTruthy();
   });
 
+  it("offers Start new season here only for a source with the cuts rule", async () => {
+    const onCut = vi.fn();
+    const open = (title: string) =>
+      fireEvent.pointerDown(screen.getByLabelText(`Actions for ${title}`), {
+        button: 0,
+        ctrlKey: false,
+      });
+    render(
+      <EpisodeTable
+        query=""
+        onDelete={vi.fn()}
+        onRedownload={vi.fn()}
+        onForget={vi.fn()}
+        cutSources={new Map([[1, []]])}
+        onCut={onCut}
+        episodes={[ep(1, 1, "filed", "Cut here"), { ...ep(2, 1, "filed", "Plain"), source_id: 2 }]}
+      />,
+    );
+    open("Plain");
+    expect(screen.queryByText("Start new season here")).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    open("Cut here");
+    fireEvent.click(await screen.findByText("Start new season here"));
+    expect(onCut).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), true);
+  });
+
+  it("offers to undo a season start on a video that already is one", async () => {
+    const onCut = vi.fn();
+    render(
+      <EpisodeTable
+        query=""
+        onDelete={vi.fn()}
+        onRedownload={vi.fn()}
+        onForget={vi.fn()}
+        cutSources={new Map([[1, ["v1"]]])}
+        onCut={onCut}
+        episodes={[ep(1, 1, "filed", "Cut here")]}
+      />,
+    );
+    fireEvent.pointerDown(screen.getByLabelText("Actions for Cut here"), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByText("Remove season start"));
+    expect(onCut).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), false);
+  });
+
   it("says nothing matches when the search empties every season", () => {
     render(<EpisodeTable query="zzz" episodes={[ep(1, 1, "filed", "Kept")]} />);
     expect(screen.getByText("No episode matches that search.")).toBeTruthy();

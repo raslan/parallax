@@ -1,6 +1,6 @@
 import type { FirstSyncMode, NewSourcePayload, ShowProbe } from "@/types/shows";
 
-export type SeasonsChoice = "playlist" | "uploader" | "year";
+export type SeasonsChoice = "playlist" | "uploader" | "year" | "cuts";
 
 export interface SourceChoices {
   url: string;

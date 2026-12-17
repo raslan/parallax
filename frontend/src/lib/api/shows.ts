@@ -5,6 +5,7 @@ import type {
   Show,
   ShowEpisode,
   ShowProbe,
+  ShowSettingsPatch,
   ShowSource,
   ShowsSettings,
   ShowVideo,
@@ -16,8 +17,13 @@ export const showsApi = {
   getShow: (id: number) => req<Show>(`/shows/${id}`),
   createShow: (body: NewShowPayload) =>
     req<Show>("/shows", { method: "POST", body: JSON.stringify(body) }),
-  updateShow: (id: number, body: Partial<Pick<Show, "name" | "folder" | "episode_order">>) =>
+  updateShow: (id: number, body: Partial<Pick<Show, "name"> & ShowSettingsPatch>) =>
     req<Show>(`/shows/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  setShowCutPoint: (showId: number, sourceId: number, videoId: string, add: boolean) =>
+    req<ShowSource>(`/shows/${showId}/sources/${sourceId}/cut-points`, {
+      method: "POST",
+      body: JSON.stringify({ video_id: videoId, add }),
+    }),
   deleteShow: (id: number) => req<void>(`/shows/${id}`, { method: "DELETE" }),
   probeShowUrl: (url: string) =>
     req<ShowProbe>("/shows/probe", { method: "POST", body: JSON.stringify({ url }) }),

@@ -58,6 +58,15 @@ const withSource = {
   folder: "/shows/Alpha",
   episode_order: "playlist" as const,
   write_metadata: true,
+  options: {
+    quality: "best",
+    codec: "auto",
+    download_subs: false,
+    sub_langs: "en",
+    impersonate: null,
+    embed_metadata: true,
+    embed_chapters: true,
+  },
   created_at: null,
   last_synced_at: null,
   episode_count: 0,
@@ -81,6 +90,7 @@ const withSource = {
       first_sync_mode: "all" as const,
       first_sync_value: null,
       first_synced_at: null,
+      cut_points: [] as string[],
     },
   ],
 };

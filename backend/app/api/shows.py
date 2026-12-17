@@ -10,11 +10,15 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, get_db
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
-from app.schemas import (
+from app.services import show_health, show_listing, show_review, show_sync
+from app.services.common import spawn
+from app.services.show_options import get_base_dir, resolve_folder, safe_show_name, set_base_dir
+from app.show_schemas import (
     ShowApproveAllBody,
     ShowApproveAllOut,
     ShowApproveBody,
     ShowCreate,
+    ShowCutPointBody,
     ShowEpisodeOut,
     ShowOut,
     ShowPlaylistOut,
@@ -30,9 +34,6 @@ from app.schemas import (
     ShowVideoOut,
     ShowVideosBody,
 )
-from app.services import show_health, show_listing, show_review, show_sync
-from app.services.common import spawn
-from app.services.show_options import get_base_dir, resolve_folder, safe_show_name, set_base_dir
 
 router = APIRouter(prefix="/shows", tags=["shows"])
 
@@ -150,6 +151,8 @@ def update_show(show_id: int, body: ShowUpdate, db: Session = Depends(get_db)) -
         show.episode_order = body.episode_order
     if body.write_metadata is not None:
         show.write_metadata = body.write_metadata
+    if body.options is not None:
+        show.options = body.options.model_dump_json()
     _commit(db)
     return ShowOut.model_validate(show)
 
@@ -244,6 +247,38 @@ def update_source(
         _check_season_free(show, number, skip=source.id)
     for key, value in changes.items():
         setattr(source, key, value)
+    db.commit()
+    return ShowSourceOut.model_validate(source)
+
+
+@router.post(
+    "/{show_id}/sources/{source_id}/cut-points",
+    summary="Start or stop a new season at a video",
+)
+def set_cut_point(
+    show_id: int, source_id: int, body: ShowCutPointBody, db: Session = Depends(get_db)
+) -> ShowSourceOut:
+    show = _get(db, show_id)
+    source = _get_source(show, source_id)
+    if source.season_rule != "cuts":
+        raise HTTPException(400, "This source does not split its seasons at chosen videos")
+    known = (
+        db.query(ShowVideo.id)
+        .filter(
+            ShowVideo.show_id == show.id,
+            ShowVideo.source_id == source.id,
+            ShowVideo.video_id == body.video_id,
+        )
+        .first()
+    )
+    if known is None:
+        raise HTTPException(404, "Video not found in this source")
+    cuts = json.loads(source.cut_points or "[]")
+    if body.add and body.video_id not in cuts:
+        cuts.append(body.video_id)
+    elif not body.add and body.video_id in cuts:
+        cuts.remove(body.video_id)
+    source.cut_points = json.dumps(cuts)
     db.commit()
     return ShowSourceOut.model_validate(source)
 

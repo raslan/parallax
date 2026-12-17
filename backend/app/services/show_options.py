@@ -1,7 +1,9 @@
+import json
 import os
 
 from app.models.settings import get_setting, set_setting
 from app.services.renamer import safe_name
+from app.show_schemas import ShowDownloadOptions
 
 BASE_DIR_KEY = "shows_base_dir"
 DEFAULT_BASE_DIR = "/shows"
@@ -17,15 +19,7 @@ def set_base_dir(db, path: str) -> None:
 
 def download_options(show) -> dict:
     """The options each of a show's downloads carries."""
-    return {
-        "quality": "best",
-        "codec": "auto",
-        "download_subs": False,
-        "sub_langs": "en",
-        "impersonate": None,
-        "embed_metadata": True,
-        "embed_chapters": True,
-    }
+    return ShowDownloadOptions.model_validate(json.loads(show.options or "{}")).model_dump()
 
 
 def safe_show_name(name: str) -> str:

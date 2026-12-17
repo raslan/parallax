@@ -1,0 +1,198 @@
+"""Request and response models of the Custom Shows routes."""
+
+import json
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class ShowCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=256, description="The show's name.")
+    folder: str | None = Field(
+        None, description="A folder of its own; leave out to use the base folder plus the name."
+    )
+
+
+class ShowDownloadOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quality: str = "best"
+    codec: str = "auto"
+    download_subs: bool = False
+    sub_langs: str = "en"
+    impersonate: str | None = None
+    embed_metadata: bool = True
+    embed_chapters: bool = True
+
+
+class ShowUpdate(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=256)
+    folder: str | None = Field(None, description="Changing it never moves files.")
+    episode_order: Literal["playlist", "upload_date", "manual"] | None = None
+    write_metadata: bool | None = None
+    options: ShowDownloadOptions | None = None
+
+
+class ShowCutPointBody(BaseModel):
+    video_id: str = Field(min_length=1, description="The video that starts a new season.")
+    add: bool = Field(True, description="True to add the cut, false to remove it.")
+
+
+class ShowSourceOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: int
+    show_id: int
+    position: int
+    url: str
+    kind: str
+    title: str
+    season_rule: str
+    season_number: int
+    hold_for_review: bool
+    include_shorts: bool
+    include_live: bool
+    first_sync_mode: str
+    first_sync_value: str | None
+    first_synced_at: datetime | None
+    cut_points: list[str] = Field(
+        default_factory=list, description="The videos that start a new season."
+    )
+
+    @field_validator("cut_points", mode="before")
+    @classmethod
+    def _parse_cut_points(cls, value):
+        return json.loads(value or "[]") if isinstance(value, str) else value
+
+
+class ShowOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: int
+    name: str
+    folder: str
+    episode_order: str
+    write_metadata: bool
+    options: ShowDownloadOptions = Field(default_factory=ShowDownloadOptions)
+    created_at: datetime | None
+    last_synced_at: datetime | None = None
+    sources: list[ShowSourceOut] = []
+    episode_count: int = 0
+    season_count: int = 0
+    held_count: int = 0
+    missing_count: int = 0
+    syncing: bool = False
+
+    @field_validator("options", mode="before")
+    @classmethod
+    def _parse_options(cls, value):
+        return json.loads(value or "{}") if isinstance(value, str) else value
+
+
+class ShowEpisodeOut(BaseModel):
+    id: int
+    video_id: str
+    title: str
+    uploader: str | None
+    upload_date: str | None
+    duration: float | None
+    thumbnail_url: str | None
+    season: int | None
+    season_title: str | None
+    episode: int | None
+    state: str
+    source_id: int | None
+
+
+class ShowApproveBody(BaseModel):
+    season: int | None = Field(None, ge=1, le=9999, description="Leave out to keep the proposal.")
+    episode: int | None = Field(None, ge=1, le=99999, description="Leave out to keep the proposal.")
+
+
+class ShowApproveAllBody(BaseModel):
+    video_ids: list[int] | None = Field(
+        None, description="Only these held videos; leave out for every held video."
+    )
+
+
+class ShowApproveAllOut(BaseModel):
+    approved: int
+    skipped: list[int] = Field(description="Held videos that could not be filed; they stay held.")
+
+
+class ShowSyncStarted(BaseModel):
+    started: bool
+
+
+class ShowSyncAllOut(BaseModel):
+    started: list[int]
+    skipped: list[int]
+
+
+class ShowSourceCreate(BaseModel):
+    url: str = Field(min_length=1, description="A channel or playlist link.")
+    season_rule: Literal["fixed", "uploader", "year", "cuts"] = "fixed"
+    season_number: int = Field(1, ge=1, le=999, description="Used by the fixed rule.")
+    hold_for_review: bool = False
+    include_shorts: bool = False
+    include_live: bool = False
+    first_sync_mode: Literal["all", "latest", "from_video"] = "all"
+    first_sync_value: str | None = Field(
+        None, description="How many for latest, the video's id for from_video."
+    )
+
+    @model_validator(mode="after")
+    def _first_sync_value_fits_mode(self):
+        value = (self.first_sync_value or "").strip()
+        if self.first_sync_mode == "latest" and not (value.isdigit() and int(value) > 0):
+            raise ValueError("Latest needs a number of videos")
+        if self.first_sync_mode == "from_video" and not value:
+            raise ValueError("Pick the video to start at")
+        self.first_sync_value = value or None if self.first_sync_mode != "all" else None
+        return self
+
+
+class ShowSourceUpdate(BaseModel):
+    season_rule: Literal["fixed", "uploader", "year", "cuts"] | None = None
+    season_number: int | None = Field(None, ge=1, le=999)
+    hold_for_review: bool | None = None
+    include_shorts: bool | None = None
+    include_live: bool | None = None
+
+
+class ShowProbeBody(BaseModel):
+    url: str = Field(min_length=1, description="A channel or playlist link.")
+
+
+class ShowPlaylistOut(BaseModel):
+    id: str
+    title: str
+    url: str
+
+
+class ShowProbeOut(BaseModel):
+    kind: Literal["channel", "playlist"]
+    id: str
+    title: str
+    playlists: list[ShowPlaylistOut]
+    supports_sections: bool = Field(description="Whether the site has Shorts and live tabs.")
+
+
+class ShowVideosBody(BaseModel):
+    url: str = Field(min_length=1)
+    shorts: bool = False
+    live: bool = False
+
+
+class ShowVideoOut(BaseModel):
+    video_id: str
+    title: str | None
+    duration: float | None
+    thumbnail: str | None
+    uploader: str | None
+    section: Literal["videos", "shorts", "live"]
+
+
+class ShowsSettings(BaseModel):
+    base_dir: str = Field(min_length=1, description="The folder new shows are created in.")

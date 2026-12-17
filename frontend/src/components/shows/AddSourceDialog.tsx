@@ -407,6 +407,7 @@ function AddSourceForm({
                 },
                 { value: "uploader", label: "By uploader" },
                 { value: "year", label: "By upload year" },
+                { value: "cuts", label: "Split at videos I pick" },
               ]}
             />
           </div>

@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, RefreshCw } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { api, qk } from "@/lib/api";
 import { getErrorMessage, httpStatus } from "@/lib/api/client";
-import { PageTitle } from "@/components/PageTitle";
 import { ToolbarSearch } from "@/components/DataToolbar";
 import { AddSourceDialog } from "@/components/shows/AddSourceDialog";
 import { EpisodeTable } from "@/components/shows/EpisodeTable";
 import { ReviewAlert } from "@/components/shows/ReviewAlert";
+import { ShowHeader } from "@/components/shows/ShowHeader";
 import { SourceList } from "@/components/shows/SourceList";
+import { ShowSettingsSheet } from "@/components/shows/ShowSettingsSheet";
 import { StatStrip } from "@/components/shows/StatStrip";
 import { SyncProgress } from "@/components/shows/SyncProgress";
-import { Button } from "@/components/ui/button";
 import { useEventSource } from "@/hooks/useEventSource";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useShowEpisodeActions } from "@/hooks/useShowEpisodeActions";
+import { useShowSettings } from "@/hooks/useShowSettings";
+import { useShowCutPoints } from "@/hooks/useShowCutPoints";
 import type { NewSourcePayload, ShowSource, SyncSnapshot } from "@/types/shows";
 
 export function CustomShow() {
@@ -99,6 +101,10 @@ export function CustomShow() {
 
   const rows = useShowEpisodeActions(id);
 
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settings = useShowSettings(id, show.data);
+  const cuts = useShowCutPoints(id, show.data);
+
   const removeSource = async (source: ShowSource) => {
     const ok = await confirm({
       title: "Remove this source?",
@@ -138,27 +144,13 @@ export function CustomShow() {
       <div className="min-w-0 space-y-2">
         {back}
         {data ? (
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 max-sm:basis-full">
-              <PageTitle>
-                <span className="break-words">{data.name}</span>
-              </PageTitle>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Episodes are filed into season folders as new videos appear.
-              </p>
-              <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
-                {data.folder}
-              </p>
-            </div>
-            <Button
-              onClick={() => sync.mutate()}
-              disabled={syncing || sync.isPending}
-              className="max-sm:w-full pointer-coarse:h-11"
-            >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              {syncing ? "Syncing…" : "Sync"}
-            </Button>
-          </div>
+          <ShowHeader
+            show={data}
+            syncing={syncing}
+            syncDisabled={syncing || sync.isPending}
+            onSync={() => sync.mutate()}
+            onSettings={() => setSettingsOpen(true)}
+          />
         ) : (
           <Skeleton className="h-16 w-full max-w-md" />
         )}
@@ -207,9 +199,21 @@ export function CustomShow() {
             onDelete={(e) => void rows.remove(e)}
             onRedownload={rows.redownload}
             onForget={(e) => void rows.forget(e)}
+            cutSources={cuts.cutSources}
+            onCut={cuts.onCut}
           />
         )}
       </section>
+
+      {data && (
+        <ShowSettingsSheet
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          showName={data.name}
+          form={settings.form}
+          impersonateTargets={settings.impersonateTargets}
+        />
+      )}
 
       <AddSourceDialog
         open={adding}

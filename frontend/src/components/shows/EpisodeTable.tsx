@@ -37,11 +37,26 @@ export interface EpisodeActions {
   onForget: (e: ShowEpisode) => void;
 }
 
-function RowMenu({ episode: e, actions }: { episode: ShowEpisode; actions: EpisodeActions }) {
+/** The sources that split their seasons at chosen videos, with the video ids they split at. */
+type CutSources = ReadonlyMap<number, readonly string[]>;
+
+interface CutProps {
+  cutSources?: CutSources;
+  onCut?: (e: ShowEpisode, add: boolean) => void;
+}
+
+function RowMenu({
+  episode: e,
+  actions,
+  cutSources,
+  onCut,
+}: { episode: ShowEpisode; actions: EpisodeActions } & CutProps) {
   const gone = e.state === "missing" || e.state === "deleted";
   if (!gone && e.state !== "filed") return null;
   const label = e.title || "Untitled";
   const item = "pointer-coarse:min-h-11";
+  const cuts = e.source_id == null ? undefined : cutSources?.get(e.source_id);
+  const isCut = cuts?.includes(e.video_id) ?? false;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -55,6 +70,11 @@ function RowMenu({ episode: e, actions }: { episode: ShowEpisode; actions: Episo
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {cuts && onCut && (
+          <DropdownMenuItem className={item} onSelect={() => onCut(e, !isCut)}>
+            {isCut ? "Remove season start" : "Start new season here"}
+          </DropdownMenuItem>
+        )}
         {gone ? (
           <>
             {e.source_id != null && (
@@ -82,10 +102,12 @@ function RowMenu({ episode: e, actions }: { episode: ShowEpisode; actions: Episo
 function EpisodeRow({
   episode: e,
   actions,
+  cutSources,
+  onCut,
 }: {
   episode: ShowEpisode;
   actions: EpisodeActions | undefined;
-}) {
+} & CutProps) {
   const badge = BADGES[e.state];
   const meta = e.duration == null ? EMPTY_VALUE : formatDuration(e.duration);
   return (
@@ -129,7 +151,7 @@ function EpisodeRow({
       <span className="w-14 shrink-0 text-right font-mono text-xs text-muted-foreground tabular-nums stacked:hidden">
         {meta}
       </span>
-      {actions && <RowMenu episode={e} actions={actions} />}
+      {actions && <RowMenu episode={e} actions={actions} cutSources={cutSources} onCut={onCut} />}
     </li>
   );
 }
@@ -141,7 +163,9 @@ export function EpisodeTable({
   onDelete,
   onRedownload,
   onForget,
-}: { episodes: ShowEpisode[]; query: string } & Partial<EpisodeActions>) {
+  cutSources,
+  onCut,
+}: { episodes: ShowEpisode[]; query: string } & Partial<EpisodeActions> & CutProps) {
   const actions =
     onDelete && onRedownload && onForget ? { onDelete, onRedownload, onForget } : undefined;
   const [closed, setClosed] = useState<ReadonlySet<number>>(new Set());
@@ -187,7 +211,13 @@ export function EpisodeTable({
           <CollapsibleContent>
             <ul className="divide-y divide-border/50">
               {rows.map((e) => (
-                <EpisodeRow key={e.id} episode={e} actions={actions} />
+                <EpisodeRow
+                  key={e.id}
+                  episode={e}
+                  actions={actions}
+                  cutSources={cutSources}
+                  onCut={onCut}
+                />
               ))}
             </ul>
           </CollapsibleContent>
