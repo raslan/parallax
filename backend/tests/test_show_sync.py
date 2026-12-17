@@ -191,6 +191,35 @@ def test_snapshot_reports_progress_of_a_running_sync(env, show):
     assert snap["videos"][0]["progress"] == 42.0
 
 
+def _twelve(env, show, statuses):
+    ids = []
+    with env() as db:
+        for n, status in enumerate(statuses):
+            d = Download(url=f"u{n}", output_dir="/x", status=status, progress=50.0, show_id=show)
+            db.add(d)
+            db.flush()
+            v = ShowVideo(
+                show_id=show, video_id=f"p{n}", title=f"P{n}", state="downloading", download_id=d.id
+            )
+            db.add(v)
+            db.flush()
+            ids.append(v.id)
+        db.commit()
+    show_sync._active.add(show)
+    show_sync._runs[show] = show_sync.Run(video_ids=ids)
+
+
+@pytest.mark.parametrize("finished", [["completed", "failed", "cancelled"], ["completed"] * 4])
+def test_snapshot_counts_finished_downloads_while_the_batch_is_still_downloading(
+    env, show, finished
+):
+    _twelve(env, show, finished + ["running", "running"] + ["pending"] * (10 - len(finished)))
+    snap = show_sync.snapshot(show)
+    assert snap["total"] == 12 and snap["done"] == len(finished)
+    assert len(snap["videos"]) == 2
+    assert snap["queued"] == 10 - len(finished)
+
+
 def test_filing_runs_off_the_event_loop(env, show, listing, downloads, monkeypatch):
     import threading
 

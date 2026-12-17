@@ -88,6 +88,7 @@ export interface SyncSnapshot {
   error: string | null;
   total: number;
   done: number;
+  queued: number;
   videos: {
     id: number;
     title: string;

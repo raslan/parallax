@@ -22,12 +22,14 @@ export function SyncProgress({
     ) : null;
   }
   const current = snapshot.videos[0];
-  const pct = snapshot.videos.length
-    ? snapshot.videos.reduce((sum, v) => sum + v.progress, 0) / snapshot.videos.length
+  const running = snapshot.videos;
+  const pct = snapshot.total
+    ? ((snapshot.done + running.reduce((sum, v) => sum + v.progress, 0) / 100) / snapshot.total) *
+      100
     : null;
   const title =
     snapshot.phase === "downloading"
-      ? `Downloading ${Math.min(snapshot.done + 1, snapshot.total)} of ${snapshot.total}`
+      ? `Downloading ${Math.min(snapshot.done + running.length, snapshot.total)} of ${snapshot.total}`
       : (PHASES[snapshot.phase as keyof typeof PHASES] ?? "Syncing");
   return (
     <Card className="animate-fade-in space-y-2 bg-px-surface p-3" aria-live="polite">
@@ -48,6 +50,9 @@ export function SyncProgress({
           </li>
         ))}
       </ul>
+      {snapshot.queued > 0 && (
+        <p className="text-xs text-muted-foreground tabular-nums">{snapshot.queued} queued</p>
+      )}
       <div className="flex justify-end">
         <Button
           variant="ghost"

@@ -12,6 +12,7 @@ const base: SyncSnapshot = {
   error: null,
   total: 7,
   done: 2,
+  queued: 3,
   videos: [
     { id: 1, title: "First clip", progress: 30, speed: "1 MiB/s", eta: null },
     { id: 2, title: "Second clip", progress: 80, speed: null, eta: null },
@@ -22,11 +23,24 @@ describe("SyncProgress", () => {
   it("shows the count and each video's progress, and cancels", () => {
     const onCancel = vi.fn();
     render(<SyncProgress snapshot={base} onCancel={onCancel} />);
-    expect(screen.getByText("Downloading 3 of 7")).toBeTruthy();
+    expect(screen.getByText("Downloading 4 of 7")).toBeTruthy();
     expect(screen.getByText("30%")).toBeTruthy();
     expect(screen.getByText("80%")).toBeTruthy();
+    expect(screen.getByText("3 queued")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalled();
+  });
+
+  it("fills the bar from finished and running progress, and hides an empty queue", () => {
+    render(<SyncProgress snapshot={{ ...base, queued: 0 }} onCancel={vi.fn()} />);
+    // (2 + 0.3 + 0.8) / 7 = 44.28%
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("44");
+    expect(screen.queryByText(/queued/)).toBeNull();
+  });
+
+  it("never counts past the total", () => {
+    render(<SyncProgress snapshot={{ ...base, total: 3, queued: 0 }} onCancel={vi.fn()} />);
+    expect(screen.getByText("Downloading 3 of 3")).toBeTruthy();
   });
 
   it("says why a stopped sync stopped and shows nothing when idle", () => {

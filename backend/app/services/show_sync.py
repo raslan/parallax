@@ -359,12 +359,15 @@ def snapshot(show_id: int) -> dict:
     run = _runs.get(show_id) or Run()
     videos = []
     done = 0
+    finished = (DownloadStatus.COMPLETED, DownloadStatus.FAILED, DownloadStatus.CANCELLED)
     with SessionLocal() as db:
         for v in db.query(ShowVideo).filter(ShowVideo.id.in_(run.video_ids)).all():
             d = db.get(Download, v.download_id) if v.download_id else None
-            if v.state != ShowVideoState.DOWNLOADING:
+            if d is not None and d.status in finished:
                 done += 1
-            elif d is not None:
+            elif d is None and v.state != ShowVideoState.DOWNLOADING:
+                done += 1
+            elif d is not None and d.status == DownloadStatus.RUNNING:
                 videos.append(
                     {
                         "id": v.id,
@@ -380,5 +383,6 @@ def snapshot(show_id: int) -> dict:
         "error": run.error,
         "total": len(run.video_ids),
         "done": done,
+        "queued": max(len(run.video_ids) - done - len(videos), 0),
         "videos": videos,
     }
