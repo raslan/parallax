@@ -12,6 +12,8 @@ import { getErrorMessage } from "@/lib/api/client";
 import {
   buildSourcePayloads,
   choicesReady,
+  lowestFreeSeason,
+  seasonsClash,
   type SeasonsChoice,
   type SourceChoices,
 } from "@/lib/showSources";
@@ -32,6 +34,8 @@ interface Props {
   onProbe: (url: string) => Promise<ShowProbe>;
   onListVideos: (url: string, shorts: boolean, live: boolean) => Promise<ShowVideo[]>;
   onSubmit: (sources: NewSourcePayload[]) => void;
+  /** Fixed season numbers the show already uses. */
+  usedSeasons: number[];
 }
 
 /** Add a channel or playlist to a show. The page owns every request; the form owns its choices. */
@@ -289,6 +293,7 @@ function AddSourceForm({
   onProbe,
   onListVideos,
   onSubmit,
+  usedSeasons,
 }: Omit<Props, "open" | "onOpenChange"> & { onCancel: () => void }) {
   const [probe, setProbe] = useState<ShowProbe | null>(null);
   const [probeUrl, setProbeUrl] = useState("");
@@ -317,7 +322,8 @@ function AddSourceForm({
       setPicked(picked.filter((p) => p !== id));
       return;
     }
-    setSeasons((s) => ({ ...s, [id]: s[id] ?? String(picked.length + 1) }));
+    const taken = [...usedSeasons, ...picked.map((p) => Number(seasons[p]))];
+    setSeasons((s) => ({ ...s, [id]: String(lowestFreeSeason(taken)) }));
     setPicked([...picked, id]);
   };
 
@@ -335,7 +341,9 @@ function AddSourceForm({
     hold,
     shorts,
     live,
+    usedSeasons,
   };
+  const clash = !!choices && seasonsClash(choices);
   const canSubmit = !!choices && choicesReady(choices) && !busy;
 
   const kindLabel = probe?.kind === "playlist" ? "Playlist" : "Channel";
@@ -377,6 +385,12 @@ function AddSourceForm({
                 Also take videos outside these playlists
               </label>
             </>
+          )}
+
+          {clash && (
+            <p role="alert" className="text-xs text-destructive">
+              Two playlists share a season, or a season is already used in this show.
+            </p>
           )}
 
           <div className="space-y-1.5">

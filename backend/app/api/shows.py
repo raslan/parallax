@@ -158,10 +158,10 @@ def list_videos(body: ShowVideosBody) -> list[ShowVideoOut]:
 def add_source(
     show_id: int, body: ShowSourceCreate, db: Session = Depends(get_db)
 ) -> ShowSourceOut:
-    found = _probed(body.url, playlists=False)
     show = _get(db, show_id)
     if body.season_rule == "fixed":
         _check_season_free(show, body.season_number)
+    found = _probed(body.url, playlists=False)
     source = ShowSource(
         url=body.url.strip(),
         kind=found.kind,

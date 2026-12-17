@@ -16,6 +16,11 @@ export function CustomShow() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [adding, setAdding] = useState(false);
+  const [saved, setSaved] = useState<string[]>([]);
+  const closeAdd = (open: boolean) => {
+    setAdding(open);
+    if (!open) setSaved([]);
+  };
 
   const show = useQuery({
     queryKey: qk.show(id),
@@ -38,9 +43,12 @@ export function CustomShow() {
   });
   const addSources = useMutation({
     mutationFn: async (sources: NewSourcePayload[]) => {
-      for (const s of sources) await api.addShowSource(id, s);
+      for (const s of sources.filter((p) => !saved.includes(p.url))) {
+        await api.addShowSource(id, s);
+        setSaved((urls) => [...urls, s.url]);
+      }
     },
-    onSuccess: () => setAdding(false),
+    onSuccess: () => closeAdd(false),
     onSettled: refresh,
   });
   const remove = useMutation({
@@ -122,8 +130,11 @@ export function CustomShow() {
 
       <AddSourceDialog
         open={adding}
-        onOpenChange={setAdding}
+        onOpenChange={closeAdd}
         busy={addSources.isPending}
+        usedSeasons={(data?.sources ?? [])
+          .filter((s) => s.season_rule === "fixed" && !saved.includes(s.url))
+          .map((s) => s.season_number)}
         onProbe={(url) => probe.mutateAsync(url)}
         onListVideos={(url, shorts, live) => listVideos.mutateAsync({ url, shorts, live })}
         onSubmit={(sources) => addSources.mutate(sources)}

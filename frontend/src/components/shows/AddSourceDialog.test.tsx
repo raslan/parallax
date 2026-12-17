@@ -47,7 +47,7 @@ const videos: ShowVideo[] = [
   },
 ];
 
-async function setup(found: ShowProbe = probe()) {
+async function setup(found: ShowProbe = probe(), usedSeasons: number[] = []) {
   const onProbe = vi.fn().mockResolvedValue(found);
   const onListVideos = vi.fn().mockResolvedValue(videos);
   const onSubmit = vi.fn();
@@ -59,6 +59,7 @@ async function setup(found: ShowProbe = probe()) {
       onProbe={onProbe}
       onListVideos={onListVideos}
       onSubmit={onSubmit}
+      usedSeasons={usedSeasons}
     />,
   );
   fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://y/@alpha" } });
@@ -133,14 +134,35 @@ describe("AddSourceDialog", () => {
       "https://y/playlist?list=p1",
       "https://y/@alpha",
     ]);
-    expect(sent.map((s: { season_number: number }) => s.season_number)).toEqual([1, 7, 8]);
+    expect(sent.map((s: { season_number: number }) => s.season_number)).toEqual([1, 7, 2]);
   });
 
-  it("will not submit two playlists with the same season number", async () => {
+  it("will not submit two playlists with the same season number, and says why", async () => {
     await setup();
     tick("Part One");
     tick("Part Two");
+    expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.change(screen.getByLabelText("Season for Part Two"), { target: { value: "1" } });
+    expect(screen.getByRole("button", { name: "Add source" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("alert").textContent).toMatch(/share a season/);
+  });
+
+  it("proposes the lowest unused season after ticks come and go", async () => {
+    await setup();
+    tick("Part One");
+    tick("Part Two");
+    tick("Part One");
+    tick("Extras");
+    expect(screen.getByLabelText("Season for Extras")).toHaveProperty("value", "1");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("proposes seasons the show does not already use and flags a typed clash", async () => {
+    await setup(probe(), [1, 2]);
+    tick("Part One");
+    expect(screen.getByLabelText("Season for Part One")).toHaveProperty("value", "3");
+    fireEvent.change(screen.getByLabelText("Season for Part One"), { target: { value: "2" } });
+    expect(screen.getByRole("alert").textContent).toMatch(/already used/);
     expect(screen.getByRole("button", { name: "Add source" }).hasAttribute("disabled")).toBe(true);
   });
 
@@ -171,6 +193,7 @@ describe("AddSourceDialog", () => {
         onProbe={onProbe}
         onListVideos={vi.fn()}
         onSubmit={vi.fn()}
+        usedSeasons={[]}
       />,
     );
     fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://y/watch?v=1" } });

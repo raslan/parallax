@@ -102,19 +102,64 @@ def test_shorts_and_live_dropped_when_the_site_has_no_sections(client, show, mon
     assert (r["include_shorts"], r["include_live"]) == (False, False)
 
 
-def test_patch_source_checks_season_conflict_and_deleting_show_removes_sources(
-    client, show, probe, engine
-):
+def test_patch_source_checks_season_conflict(client, show, probe):
     a = _add(client, show, "https://y/playlist?list=a", season_number=1).json()
     _add(client, show, "https://y/playlist?list=b", season_number=2)
     url = f"/api/shows/{show['id']}/sources/{a['id']}"
     assert client.patch(url, json={"season_number": 2}).status_code == 409
     assert client.patch(url, json={"hold_for_review": True}).json()["hold_for_review"] is True
+
+
+def test_deleting_a_show_removes_its_sources(client, show, probe, engine):
+    _add(client, show, "https://y/playlist?list=a", season_number=1)
     client.delete(f"/api/shows/{show['id']}")
     from app.models.show import ShowSource
 
     with Session(engine) as s:
         assert s.query(ShowSource).count() == 0
+
+
+def test_season_conflict_and_missing_show_are_answered_before_any_lookup(client, show, monkeypatch):
+    calls = []
+
+    def fake(url, **_):
+        calls.append(url)
+        return show_listing.Probe("playlist", url, "T", [], "YoutubeTab", True)
+
+    monkeypatch.setattr(show_listing, "probe_url", fake)
+    assert _add(client, show, "https://y/playlist?list=a", season_number=1).status_code == 201
+    assert _add(client, show, "https://y/playlist?list=b", season_number=1).status_code == 409
+    assert client.post("/api/shows/99999/sources", json={"url": "https://y/x"}).status_code == 404
+    assert calls == ["https://y/playlist?list=a"]
+
+
+def test_videos_endpoint_returns_entries_and_maps_errors(client, monkeypatch):
+    entry = show_listing.Entry(
+        "v1", "A clip", "https://y/watch?v=v1", 1, 30.0, None, "Up", "shorts"
+    )
+
+    def fake(url, *, shorts, live):
+        if "bad" in url:
+            raise show_listing.ListingError("That link could not be read.")
+        assert (shorts, live) == (True, False)
+        return [entry]
+
+    monkeypatch.setattr(show_listing, "list_entries", fake)
+    ok = client.post("/api/shows/videos", json={"url": "https://y/@c", "shorts": True})
+    assert ok.status_code == 200
+    assert ok.json() == [
+        {
+            "video_id": "v1",
+            "title": "A clip",
+            "duration": 30.0,
+            "thumbnail": None,
+            "uploader": "Up",
+            "section": "shorts",
+        }
+    ]
+    bad = client.post("/api/shows/videos", json={"url": "https://y/bad", "shorts": True})
+    assert bad.status_code == 400
+    assert bad.json()["detail"] == "That link could not be read."
 
 
 def test_probe_endpoint_maps_errors(client, probe):

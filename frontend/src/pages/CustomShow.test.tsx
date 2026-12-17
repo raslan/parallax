@@ -12,6 +12,8 @@ vi.mock("@/lib/api", async (importOriginal) => {
       ...actual.api,
       getShow: vi.fn(),
       deleteShowSource: vi.fn(),
+      probeShowUrl: vi.fn(),
+      addShowSource: vi.fn(),
     },
   };
 });
@@ -94,5 +96,45 @@ describe("CustomShow", () => {
     });
     fireEvent.click(await screen.findByText("Remove source"));
     await waitFor(() => expect(api.deleteShowSource).toHaveBeenCalledWith(4, 9));
+  });
+
+  it("does not add a source twice when a retry follows a partial failure", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.probeShowUrl).mockResolvedValue({
+      kind: "channel",
+      id: "c",
+      title: "Chan",
+      supports_sections: false,
+      playlists: [
+        { id: "p1", title: "First list", url: "https://y/p1" },
+        { id: "p2", title: "Second list", url: "https://y/p2" },
+      ],
+    });
+    vi.mocked(api.addShowSource)
+      .mockResolvedValueOnce(withSource.sources[0]!)
+      .mockRejectedValueOnce(new Error("409: Season 3 is already used"))
+      .mockResolvedValue(withSource.sources[0]!);
+    renderPage();
+    await screen.findByText("Part One");
+    fireEvent.click(screen.getByRole("button", { name: "Add source" }));
+    fireEvent.change(await screen.findByLabelText("Link"), { target: { value: "https://y/@c" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "First list" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Second list" }));
+    expect(screen.getByLabelText("Season for First list")).toHaveProperty("value", "2");
+    expect(screen.getByLabelText("Season for Second list")).toHaveProperty("value", "3");
+
+    const submit = () => fireEvent.click(screen.getByRole("button", { name: "Add source" }));
+    submit();
+    await waitFor(() => expect(api.addShowSource).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Add source" }).hasAttribute("disabled")).toBe(
+        false,
+      ),
+    );
+    submit();
+    await waitFor(() => expect(api.addShowSource).toHaveBeenCalledTimes(3));
+    const urls = vi.mocked(api.addShowSource).mock.calls.map((c) => c[1].url);
+    expect(urls).toEqual(["https://y/p1", "https://y/p2", "https://y/p2"]);
   });
 });

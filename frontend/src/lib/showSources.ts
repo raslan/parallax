@@ -16,6 +16,8 @@ export interface SourceChoices {
   hold: boolean;
   shorts: boolean;
   live: boolean;
+  /** Fixed season numbers the show already uses. */
+  usedSeasons: number[];
 }
 
 const seasonOf = (raw: string | undefined, fallback: number) => {
@@ -51,7 +53,7 @@ export function buildSourcePayloads(c: SourceChoices): NewSourcePayload[] {
     out.push({
       ...base,
       url: c.url,
-      season_number: Math.max(0, ...out.map((s) => s.season_number)) + 1,
+      season_number: lowestFreeSeason([...out.map((s) => s.season_number), ...c.usedSeasons]),
       include_shorts: c.shorts && c.probe.supports_sections,
       include_live: c.live && c.probe.supports_sections,
     });
@@ -59,12 +61,25 @@ export function buildSourcePayloads(c: SourceChoices): NewSourcePayload[] {
   return out;
 }
 
+/** The smallest season number not in `taken`. */
+export function lowestFreeSeason(taken: Iterable<number>): number {
+  const used = new Set(taken);
+  let n = 1;
+  while (used.has(n)) n++;
+  return n;
+}
+
+/** Whether two of the new sources share a season, or one is already used in the show. */
+export function seasonsClash(c: SourceChoices): boolean {
+  if (c.seasonsChoice !== "playlist") return false;
+  const seasons = buildSourcePayloads(c).map((s) => s.season_number);
+  return new Set(seasons).size !== seasons.length || seasons.some((n) => c.usedSeasons.includes(n));
+}
+
 /** Whether the form can be submitted: something to add, a usable first-sync choice, no clashing seasons. */
 export function choicesReady(c: SourceChoices): boolean {
   const needsPick = c.probe.playlists.length > 0 && c.picked.length === 0 && !c.outside;
   const missingStart = c.firstSync === "from_video" && !c.startVideo;
   const badCount = c.firstSync === "latest" && !(Number(c.latestCount) > 0);
-  const seasons = buildSourcePayloads(c).map((s) => s.season_number);
-  const clash = c.seasonsChoice === "playlist" && new Set(seasons).size !== seasons.length;
-  return !needsPick && !missingStart && !badCount && !clash;
+  return !needsPick && !missingStart && !badCount && !seasonsClash(c);
 }
