@@ -1,4 +1,4 @@
-import type { ShowMoveResult } from "@/types/shows";
+import type { ShowMoveResult, SourceRenumberPreview } from "@/types/shows";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -19,6 +19,34 @@ export function moveSummary(r: ShowMoveResult, target: number | null) {
     " ",
   );
 }
+
+/** What renumbering a source's season does, from the server's preview, one fact per line. */
+export function renumberLines(r: SourceRenumberPreview): string[] {
+  const from = `Season ${r.season}`;
+  const to = `Season ${r.to}`;
+  const lines = [
+    r.renamed > 0
+      ? `${plural(r.renamed, "video", "videos")} in ${from} will be renamed to ${to}; the files on disk are renamed too.`
+      : `${from} becomes ${to}. No videos are filed in it, so no files are renamed.`,
+  ];
+  if (r.held > 0) {
+    lines.push(
+      r.held === 1
+        ? `1 held video keeps its file and takes ${to} when approved.`
+        : `${r.held} held videos keep their files and take ${to} when approved.`,
+    );
+  }
+  if (r.records > 0) {
+    lines.push(
+      r.records === 1
+        ? "1 other record is renumbered too; it has no files."
+        : `${r.records} other records are renumbered too; they have no files.`,
+    );
+  }
+  return lines;
+}
+
+export const renumberSummary = (r: SourceRenumberPreview) => renumberLines(r).join(" ");
 
 export function cutSummary(r: ShowMoveResult, title: string | null) {
   return [

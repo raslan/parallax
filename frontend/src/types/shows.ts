@@ -39,7 +39,21 @@ export type SourceChanges = Partial<
     ShowSource,
     "season_rule" | "season_number" | "hold_for_review" | "include_shorts" | "include_live"
   >
->;
+> & {
+  /** With a new number for an existing season: also renumber that season's videos. */
+  move_existing?: boolean;
+};
+
+/** What renumbering a source's season would do, or why it would be refused. */
+export interface SourceRenumberPreview {
+  season: number | null;
+  to: number;
+  renamed: number;
+  files: number;
+  held: number;
+  records: number;
+  refusal: string | null;
+}
 
 export interface SectionChange {
   direction: "on" | "off";

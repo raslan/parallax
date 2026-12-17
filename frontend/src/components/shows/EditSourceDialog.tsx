@@ -1,12 +1,17 @@
 import { Loader2 } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
+import { SeasonNumberField } from "@/components/shows/SeasonNumberField";
 import { HoldField, SectionsField, SeasonsRuleField } from "@/components/shows/SourceFields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { ruleOfChoice } from "@/lib/showSources";
-import type { SourceDraft } from "@/lib/editSource";
-import type { SectionChange, ShowSource, SourceChangePreview } from "@/types/shows";
+import { canMoveExisting, type SourceDraft } from "@/lib/editSource";
+import type {
+  SectionChange,
+  ShowSource,
+  SourceChangePreview,
+  SourceRenumberPreview,
+} from "@/types/shows";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -81,6 +86,9 @@ export interface EditSourceDialogProps {
   preview: SourceChangePreview | undefined;
   previewLoading: boolean;
   previewFailed: boolean;
+  renumber: SourceRenumberPreview | undefined;
+  renumberLoading: boolean;
+  renumberFailed: boolean;
   clash: boolean;
   numberInvalid: boolean;
   canSave: boolean;
@@ -96,6 +104,8 @@ export function EditSourceDialog(p: EditSourceDialogProps) {
   const rule = draft ? ruleOfChoice(draft.seasonsChoice) : "fixed";
   const showNumber = rule === "fixed" || rule === "cuts";
   const showSections = source && hasSections(source);
+  const canMove = source && draft ? canMoveExisting(source, draft) : false;
+  const ruleChanged = source !== null && rule !== source.season_rule;
   return (
     <Dialog open={source !== null} onOpenChange={(open) => !open && p.onCancel()}>
       <FitDialogContent onClose={p.onCancel} className="sm:max-w-xl wrap-anywhere">
@@ -106,52 +116,38 @@ export function EditSourceDialog(p: EditSourceDialogProps) {
               <p className="text-sm text-muted-foreground">{source.title}</p>
               <p className="text-sm text-muted-foreground">
                 Changes apply to future syncs only. Nothing already in the show, held for review or
-                recorded is moved, renamed, deleted or fetched again.
+                recorded is moved, renamed, deleted or fetched again
+                {canMove ? ", unless you choose to move the season's videos below." : "."}
               </p>
             </DialogHeader>
 
             {source.kind !== "video" && (
-              <SeasonsRuleField
-                value={draft.seasonsChoice}
-                onChange={(seasonsChoice) => p.onDraft({ ...draft, seasonsChoice })}
-                oneSeasonLabel="One season"
-              />
-            )}
-
-            {showNumber && (
               <div className="space-y-1.5">
-                <label className="flex items-center gap-2 text-sm">
-                  Season number
-                  <Input
-                    type="number"
-                    min={1}
-                    max={999}
-                    inputMode="numeric"
-                    aria-label="Season number"
-                    aria-invalid={p.clash || p.numberInvalid || undefined}
-                    disabled={source.season_locked}
-                    value={draft.seasonNumber}
-                    onChange={(e) => p.onDraft({ ...draft, seasonNumber: e.target.value })}
-                    className="h-8 w-20 text-base tabular-nums md:text-sm pointer-coarse:h-11"
-                  />
-                </label>
-                {source.season_locked && (
+                <SeasonsRuleField
+                  value={draft.seasonsChoice}
+                  onChange={(seasonsChoice) => p.onDraft({ ...draft, seasonsChoice })}
+                  oneSeasonLabel="One season"
+                />
+                {ruleChanged && (
                   <p className="text-xs text-muted-foreground">
-                    This source&apos;s season already exists in the show, so its number cannot
-                    change.
-                  </p>
-                )}
-                {p.clash && (
-                  <p role="alert" className="text-xs text-destructive">
-                    This season number is already used in the show.
-                  </p>
-                )}
-                {p.numberInvalid && (
-                  <p role="alert" className="text-xs text-destructive">
-                    Use a season number from 1 to 999.
+                    The new rule applies to new videos only. Videos already in the show keep their
+                    seasons.
                   </p>
                 )}
               </div>
+            )}
+
+            {showNumber && (
+              <SeasonNumberField
+                source={source}
+                draft={draft}
+                onDraft={p.onDraft}
+                clash={p.clash}
+                numberInvalid={p.numberInvalid}
+                renumber={p.renumber}
+                renumberLoading={p.renumberLoading}
+                renumberFailed={p.renumberFailed}
+              />
             )}
 
             <HoldField value={draft.hold} onChange={(hold) => p.onDraft({ ...draft, hold })} />

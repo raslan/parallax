@@ -14,6 +14,7 @@ import type {
   ShowsSettings,
   ShowVideo,
   SourceChangePreview,
+  SourceRenumberPreview,
   SourceChanges,
   SourceRemovalPreview,
   SyncAllResult,
@@ -89,6 +90,10 @@ export const showsApi = {
       `/shows/${showId}/sources/${sourceId}/change-preview?${params}`,
     );
   },
+  showSourceRenumberPreview: (showId: number, sourceId: number, seasonNumber: number) =>
+    req<SourceRenumberPreview>(
+      `/shows/${showId}/sources/${sourceId}/renumber-preview?season_number=${seasonNumber}`,
+    ),
   syncShow: (id: number) => req<{ started: boolean }>(`/shows/${id}/sync`, { method: "POST" }),
   cancelShowSync: (id: number) =>
     req<{ started: boolean }>(`/shows/${id}/sync/cancel`, { method: "POST" }),

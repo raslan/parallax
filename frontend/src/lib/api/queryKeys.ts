@@ -104,6 +104,8 @@ export const qk = {
     ["shows", id, "sources", sourceId, "removal"] as const,
   showSourceChange: (id: number, sourceId: number, shorts: boolean | null, live: boolean | null) =>
     ["shows", id, "sources", sourceId, "change", shorts, live] as const,
+  showSourceRenumber: (id: number, sourceId: number, to: number) =>
+    ["shows", id, "sources", sourceId, "renumber", to] as const,
   showRemoval: (id: number) => ["shows", id, "removal"] as const,
   showsSettings: () => ["shows", "settings"] as const,
 

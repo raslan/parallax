@@ -17,6 +17,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       showSourceRemovalPreview: vi.fn(),
       updateShowSource: vi.fn(),
       showSourceChangePreview: vi.fn(),
+      showSourceRenumberPreview: vi.fn(),
       probeShowUrl: vi.fn(),
       addShowSourcesBulk: vi.fn(),
       listShowEpisodes: vi.fn(),
@@ -512,6 +513,108 @@ describe("CustomShow, edit source", () => {
     );
     await waitFor(() => expect(toastSpy.success).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  describe("moving the videos already in the season", () => {
+    const locked = {
+      ...channelShow,
+      sources: [{ ...channelShow.sources[0]!, season_locked: true, season_number: 3 }],
+    };
+    const found = (over = {}) => ({
+      season: 3,
+      to: 5,
+      renamed: 4,
+      files: 4,
+      held: 1,
+      records: 0,
+      refusal: null,
+      ...over,
+    });
+    const tick = (dialog: HTMLElement) =>
+      fireEvent.click(
+        within(dialog).getByRole("checkbox", { name: /Also move the videos already/ }),
+      );
+    const type = (dialog: HTMLElement, value: string) =>
+      fireEvent.change(within(dialog).getByLabelText("Season number"), { target: { value } });
+    const save = (dialog: HTMLElement) =>
+      within(dialog).getByRole("button", { name: "Save changes" }) as HTMLButtonElement;
+
+    it("keeps the number locked and asks the server nothing until the option is on", async () => {
+      const dialog = await openEdit(locked);
+      expect((within(dialog).getByLabelText("Season number") as HTMLInputElement).disabled).toBe(
+        true,
+      );
+      expect(api.showSourceRenumberPreview).not.toHaveBeenCalled();
+      expect(save(dialog).disabled).toBe(true);
+    });
+
+    it("blocks Save until the preview is in, then confirms and sends the flag", async () => {
+      let resolve: (v: ReturnType<typeof found>) => void = () => {};
+      vi.mocked(api.showSourceRenumberPreview).mockReturnValue(new Promise((r) => (resolve = r)));
+      vi.mocked(api.updateShowSource).mockResolvedValue(locked.sources[0]!);
+      const dialog = await openEdit(locked);
+      tick(dialog);
+      type(dialog, "5");
+      await within(dialog).findByText(/Counting the videos in Season 3/);
+      expect(save(dialog).disabled).toBe(true);
+      resolve(found());
+      await within(dialog).findByText(
+        /4 videos in Season 3 will be renamed to Season 5; the files on disk are renamed too/,
+      );
+      expect(api.showSourceRenumberPreview).toHaveBeenLastCalledWith(4, 9, 5);
+      await waitFor(() => expect(save(dialog).disabled).toBe(false));
+      fireEvent.click(save(dialog));
+      await waitFor(() => expect(confirmMock).toHaveBeenCalled());
+      expect(JSON.stringify(confirmMock.mock.calls.at(-1))).toMatch(
+        /4 videos in Season 3 will be renamed to Season 5/,
+      );
+      await waitFor(() =>
+        expect(api.updateShowSource).toHaveBeenCalledWith(4, 9, {
+          season_number: 5,
+          move_existing: true,
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("sends nothing when the confirm is declined", async () => {
+      vi.mocked(api.showSourceRenumberPreview).mockResolvedValue(found());
+      confirmMock.mockResolvedValueOnce(false);
+      const dialog = await openEdit(locked);
+      tick(dialog);
+      type(dialog, "5");
+      await within(dialog).findByText(/will be renamed to Season 5/);
+      await waitFor(() => expect(save(dialog).disabled).toBe(false));
+      fireEvent.click(save(dialog));
+      await waitFor(() => expect(confirmMock).toHaveBeenCalled());
+      expect(api.updateShowSource).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("shows the server's refusal and keeps Save blocked", async () => {
+      vi.mocked(api.showSourceRenumberPreview).mockResolvedValue(
+        found({
+          season: null,
+          refusal: "Season 5 is already in use. Use Move on the episode table.",
+        }),
+      );
+      const dialog = await openEdit(locked);
+      tick(dialog);
+      type(dialog, "5");
+      expect((await within(dialog).findByRole("alert")).textContent).toMatch(/already in use/);
+      expect(save(dialog).disabled).toBe(true);
+    });
+
+    it("blocks Save and says so when the preview fails", async () => {
+      vi.mocked(api.showSourceRenumberPreview).mockRejectedValue(new Error("boom"));
+      const dialog = await openEdit(locked);
+      tick(dialog);
+      type(dialog, "5");
+      expect((await within(dialog).findByRole("alert")).textContent).toMatch(
+        /could not be checked/,
+      );
+      expect(save(dialog).disabled).toBe(true);
+    });
   });
 
   it("selects the episodes of a kind that is turned off and closes", async () => {

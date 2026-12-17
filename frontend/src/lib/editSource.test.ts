@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { changesOf, draftOf, numberValid, previewAsk, seasonClash } from "./editSource";
+import {
+  canMoveExisting,
+  changesOf,
+  draftOf,
+  numberValid,
+  previewAsk,
+  renumberTo,
+  seasonClash,
+} from "./editSource";
 import type { ShowSource } from "@/types/shows";
 
 const source = (over: Partial<ShowSource> = {}): ShowSource => ({
@@ -74,6 +82,56 @@ describe("seasonClash", () => {
     );
     const locked = source({ season_locked: true });
     expect(seasonClash(locked, { ...draftOf(locked), seasonNumber: "1" }, [1])).toBe(false);
+  });
+});
+
+describe("moving the videos already in a season", () => {
+  const locked = source({ season_locked: true });
+  const moving = (over = {}) => ({ ...draftOf(locked), moveExisting: true, ...over });
+
+  it("starts off", () => {
+    expect(draftOf(locked).moveExisting).toBe(false);
+  });
+
+  it("is offered for a locked fixed or cuts source whose rule is not being changed", () => {
+    expect(canMoveExisting(locked, draftOf(locked))).toBe(true);
+    const cuts = source({ season_locked: true, season_rule: "cuts" });
+    expect(canMoveExisting(cuts, draftOf(cuts))).toBe(true);
+    expect(canMoveExisting(source(), draftOf(source()))).toBe(false);
+    expect(canMoveExisting(locked, { ...draftOf(locked), seasonsChoice: "uploader" })).toBe(false);
+    const year = source({ season_locked: true, season_rule: "year" });
+    expect(canMoveExisting(year, draftOf(year))).toBe(false);
+  });
+
+  it("asks for the number only when ticked and different", () => {
+    expect(renumberTo(locked, moving({ seasonNumber: "5" }))).toBe(5);
+    expect(renumberTo(locked, moving())).toBeNull();
+    expect(renumberTo(locked, { ...draftOf(locked), seasonNumber: "5" })).toBeNull();
+    expect(renumberTo(locked, moving({ seasonNumber: "5", seasonsChoice: "year" }))).toBeNull();
+    expect(renumberTo(locked, moving({ seasonNumber: "" }))).toBeNull();
+    expect(
+      renumberTo(source(), { ...draftOf(source()), moveExisting: true, seasonNumber: "5" }),
+    ).toBeNull();
+  });
+
+  it("sends the number with the flag, and nothing without the tick", () => {
+    expect(changesOf(locked, moving({ seasonNumber: "5" }))).toEqual({
+      season_number: 5,
+      move_existing: true,
+    });
+    expect(changesOf(locked, moving({ seasonNumber: "5", hold: true }))).toEqual({
+      season_number: 5,
+      move_existing: true,
+      hold_for_review: true,
+    });
+    expect(changesOf(locked, { ...draftOf(locked), seasonNumber: "5" })).toEqual({});
+    expect(changesOf(locked, moving())).toEqual({});
+  });
+
+  it("keeps the flag out of a rule change", () => {
+    expect(changesOf(locked, moving({ seasonNumber: "5", seasonsChoice: "uploader" }))).toEqual({
+      season_rule: "uploader",
+    });
   });
 });
 

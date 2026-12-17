@@ -43,6 +43,9 @@ function open(over: Partial<EditSourceDialogProps> = {}, s: ShowSource = source(
     preview: undefined,
     previewLoading: false,
     previewFailed: false,
+    renumber: undefined,
+    renumberLoading: false,
+    renumberFailed: false,
     clash: false,
     numberInvalid: false,
     canSave: true,
@@ -80,6 +83,110 @@ describe("EditSourceDialog", () => {
     open({}, source({ season_locked: true }));
     expect((screen.getByLabelText("Season number") as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText(/season already exists/)).toBeTruthy();
+  });
+
+  it("offers to move the videos already in the season only when the season exists", () => {
+    open();
+    expect(screen.queryByRole("checkbox", { name: /move the videos already/ })).toBeNull();
+    cleanup();
+    open({}, source({ season_locked: true }));
+    const box = screen.getByRole("checkbox", {
+      name: /Also move the videos already in this season/,
+    });
+    expect(box.getAttribute("aria-checked")).toBe("false");
+    cleanup();
+    open({}, source({ season_locked: true, season_rule: "cuts" }));
+    expect(screen.getByRole("checkbox", { name: /Also move the videos already/ })).toBeTruthy();
+    cleanup();
+    open({}, source({ season_locked: true, season_rule: "year" }));
+    expect(screen.queryByRole("checkbox", { name: /Also move the videos already/ })).toBeNull();
+  });
+
+  it("hides the option when the rule is being changed", () => {
+    const s = source({ season_locked: true });
+    open({ draft: { ...draftOf(s), seasonsChoice: "cuts" } }, s);
+    expect(screen.queryByRole("checkbox", { name: /Also move the videos already/ })).toBeNull();
+  });
+
+  it("unlocks the number when the option is on, and reports the tick", () => {
+    const s = source({ season_locked: true });
+    const p = open({}, s);
+    expect((screen.getByLabelText("Season number") as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Also move the videos already/ }));
+    expect(p.onDraft).toHaveBeenCalledWith(expect.objectContaining({ moveExisting: true }));
+    cleanup();
+    open({ draft: { ...draftOf(s), moveExisting: true } }, s);
+    expect((screen.getByLabelText("Season number") as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("puts the number back when the option is turned off", () => {
+    const s = source({ season_locked: true });
+    const p = open({ draft: { ...draftOf(s), moveExisting: true, seasonNumber: "8" } }, s);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Also move the videos already/ }));
+    expect(p.onDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ moveExisting: false, seasonNumber: "3" }),
+    );
+  });
+
+  it("builds the line from the server's numbers", () => {
+    const s = source({ season_locked: true });
+    open(
+      {
+        draft: { ...draftOf(s), moveExisting: true, seasonNumber: "5" },
+        renumber: {
+          season: 3,
+          to: 5,
+          renamed: 12,
+          files: 11,
+          held: 2,
+          records: 0,
+          refusal: null,
+        },
+      },
+      s,
+    );
+    expect(
+      screen.getByText(
+        /12 videos in Season 3 will be renamed to Season 5; the files on disk are renamed too/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/2 held videos keep their files/)).toBeTruthy();
+  });
+
+  it("shows loading, a failure and a refusal in plain words", () => {
+    const s = source({ season_locked: true });
+    const draft = { ...draftOf(s), moveExisting: true, seasonNumber: "5" };
+    open({ draft, renumberLoading: true }, s);
+    expect(screen.getByText(/Counting the videos in Season 3/)).toBeTruthy();
+    cleanup();
+    open({ draft, renumberFailed: true }, s);
+    expect(screen.getByRole("alert").textContent).toMatch(/could not be checked/);
+    cleanup();
+    open(
+      {
+        draft,
+        renumber: {
+          season: null,
+          to: 5,
+          renamed: 0,
+          files: 0,
+          held: 0,
+          records: 0,
+          refusal: "Season 5 is already in use. To merge into it, use Move on the episode table.",
+        },
+      },
+      s,
+    );
+    expect(screen.getByRole("alert").textContent).toMatch(/use Move on the episode table/);
+  });
+
+  it("says a rule change reaches new videos only", () => {
+    const s = source();
+    open({ draft: { ...draftOf(s), seasonsChoice: "uploader" } }, s);
+    expect(screen.getByText(/new rule applies to new videos only/)).toBeTruthy();
+    cleanup();
+    open();
+    expect(screen.queryByText(/new rule applies to new videos only/)).toBeNull();
   });
 
   it("hides the number for a rule that has none", () => {
