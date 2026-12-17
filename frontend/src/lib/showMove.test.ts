@@ -11,7 +11,7 @@ const at = (i: number) => season2[i] as ShowEpisode;
 describe("moveSummary", () => {
   it("states the move and the renumbering that closes the gap", () => {
     expect(moveSummary([at(3)], season2, null)).toBe(
-      "Move 1 episode to a new season. Season 2 renumbers E5..E6 to close the gap.",
+      "Move 1 episode to a new season. Only this episode moves. Season 2 renumbers E5..E6 to close the gap.",
     );
   });
 
@@ -25,6 +25,11 @@ describe("moveSummary", () => {
     expect(moveSummary([ep(1, 1)], [ep(1, 1)], null)).toContain("Season 1 is left empty");
   });
 
+  it("counts a held episode among the ones that renumber", () => {
+    const all = [ep(2, 1), ep(2, 2, "held")];
+    expect(moveSummary([all[0] as ShowEpisode], all, null)).toContain("E2..E2");
+  });
+
   it("counts a missing episode among the ones that renumber", () => {
     const all = [ep(2, 1), ep(2, 2), ep(2, 3, "missing")];
     expect(moveSummary([all[0] as ShowEpisode], all, null)).toContain("E2..E3");
@@ -32,9 +37,13 @@ describe("moveSummary", () => {
 });
 
 describe("cutSummary", () => {
+  it("says the season is removed when the cut is at its first episode", () => {
+    expect(cutSummary(at(0), season2)).toContain("Season 2 is left empty and is removed.");
+  });
+
   it("counts the later episodes that go along", () => {
     expect(cutSummary(at(3), season2)).toBe(
-      "Move T4 and the 2 episodes after it to a new season. Season 2 keeps the ones before it.",
+      "Move T4 and the 2 episodes after it to a new season, in the same order. Season 2 keeps its numbers.",
     );
   });
 });

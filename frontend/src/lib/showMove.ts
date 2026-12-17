@@ -30,8 +30,10 @@ function gapNotes(rows: ShowEpisode[], all: ShowEpisode[]): string[] {
 /** The confirm text for moving these filed videos to a season, or to a new one when null. */
 export function moveSummary(rows: ShowEpisode[], all: ShowEpisode[], target: number | null) {
   const where = target == null ? "to a new season" : `to Season ${target}, after its last episode`;
+  const only = rows.length === 1 ? ["Only this episode moves."] : [];
   return [
     `Move ${plural(rows.length, "episode", "episodes")} ${where}.`,
+    ...only,
     ...gapNotes(rows, all),
   ].join(" ");
 }
@@ -49,7 +51,7 @@ function cutRows(e: ShowEpisode, all: ShowEpisode[]) {
 export function cutSummary(e: ShowEpisode, all: ShowEpisode[]) {
   const rows = cutRows(e, all);
   return [
-    `Move ${e.title || "this video"} and the ${plural(rows.length - 1, "episode", "episodes")} after it to a new season.`,
-    `Season ${e.season} keeps the ones before it.`,
+    `Move ${e.title || "this video"} and the ${plural(rows.length - 1, "episode", "episodes")} after it to a new season, in the same order.`,
+    ...gapNotes(rows, all),
   ].join(" ");
 }

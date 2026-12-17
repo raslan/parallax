@@ -99,7 +99,7 @@ export function CustomShow() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settings = useShowSettings(id, show.data);
-  const move = useShowMove(id, listed);
+  const move = useShowMove(id, episodes.data, rows.busy);
 
   const removeSource = async (source: ShowSource) => {
     const ok = await confirm({
@@ -213,7 +213,7 @@ export function CustomShow() {
         onForget={rows.forgetMany}
         onDelete={rows.removeMany}
         onRedownload={rows.redownloadMany}
-        busy={rows.busy}
+        busy={move.busy}
       />
 
       {data && (

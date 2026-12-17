@@ -9,7 +9,12 @@ import type { ShowEpisode } from "@/types/shows";
 type Request = { cutAt: number } | { ids: number[]; target: number | null };
 
 /** Move to a new or existing season, and start a new season at an episode; each confirms first. */
-export function useShowMove(showId: number, all: ShowEpisode[]) {
+export function useShowMove(
+  showId: number,
+  episodes: ShowEpisode[] | undefined,
+  otherBusy = false,
+) {
+  const all = episodes ?? [];
   const qc = useQueryClient();
   const confirm = useConfirm();
   const run = useMutation({
@@ -52,5 +57,5 @@ export function useShowMove(showId: number, all: ShowEpisode[]) {
     onMove: (rows, target) => void moveRows(rows, target),
     onCut: (e) => void cut(e),
   };
-  return { seasons, busy: run.isPending, moveRows, moves };
+  return { seasons, busy: run.isPending || otherBusy, moveRows, moves };
 }

@@ -44,7 +44,8 @@ describe("useShowMove", () => {
     const { result } = renderHook(() => useShowMove(7, all), { wrapper });
     await act(() => result.current.moveRows([ep(2)], null));
     expect(env.confirm.mock.calls[0]?.[0]).toMatchObject({
-      description: "Move 1 episode to a new season. Season 2 renumbers E3..E4 to close the gap.",
+      description:
+        "Move 1 episode to a new season. Only this episode moves. Season 2 renumbers E3..E4 to close the gap.",
     });
     expect(api.moveShowVideos).toHaveBeenCalledWith(7, [2], null);
   });
