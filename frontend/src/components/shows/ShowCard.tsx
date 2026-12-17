@@ -1,5 +1,6 @@
 import { Tv } from "lucide-react";
 import { Link } from "react-router";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { Show } from "@/types/shows";
 
@@ -16,6 +17,17 @@ export function ShowCard({ show }: { show: Show }) {
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold">{show.name}</h2>
           <p className="truncate font-mono text-xs text-muted-foreground">{show.folder}</p>
+          <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+            <span>
+              {show.season_count} {show.season_count === 1 ? "season" : "seasons"} ·{" "}
+              {show.episode_count} {show.episode_count === 1 ? "episode" : "episodes"}
+            </span>
+            {show.syncing && (
+              <Badge variant="outline" className="text-2xs">
+                Syncing
+              </Badge>
+            )}
+          </p>
         </div>
       </Card>
     </Link>

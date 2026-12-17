@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { Plus, Tv } from "lucide-react";
+import { Plus, RefreshCw, Tv } from "lucide-react";
 import { api, qk } from "@/lib/api";
 import { DirPicker } from "@/components/DirPicker";
 import { EmptyState } from "@/components/EmptyState";
@@ -40,6 +40,11 @@ export function CustomShows() {
     },
   });
 
+  const syncAll = useMutation({
+    mutationFn: () => api.syncAllShows(),
+    onSettled: () => void qc.invalidateQueries({ queryKey: qk.shows() }),
+  });
+
   const all = shows.data ?? [];
   const needle = search.trim().toLowerCase();
   const visible = needle ? all.filter((s) => s.name.toLowerCase().includes(needle)) : all;
@@ -60,7 +65,20 @@ export function CustomShows() {
             Build shows from channels and playlists.
           </p>
         </div>
-        {all.length > 0 && newButton}
+        {all.length > 0 && (
+          <div className="flex gap-2 max-sm:w-full [&>button]:max-sm:flex-1">
+            <Button
+              variant="outline"
+              onClick={() => syncAll.mutate()}
+              disabled={syncAll.isPending}
+              className="pointer-coarse:h-11"
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Sync all
+            </Button>
+            {newButton}
+          </div>
+        )}
       </div>
 
       <div className="space-y-3 rounded-md border border-border bg-px-surface p-3">

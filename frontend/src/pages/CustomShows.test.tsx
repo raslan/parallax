@@ -14,6 +14,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       createShow: vi.fn(),
       getShowsSettings: vi.fn(),
       putShowsSettings: vi.fn(),
+      syncAllShows: vi.fn(),
     },
   };
 });
@@ -45,7 +46,13 @@ const show = (id: number, name: string) => ({
   episode_order: "playlist" as const,
   write_metadata: true,
   created_at: null,
+  last_synced_at: null,
   sources: [],
+  episode_count: 0,
+  season_count: 0,
+  held_count: 0,
+  missing_count: 0,
+  syncing: false,
 });
 
 function renderPage() {
@@ -118,6 +125,14 @@ describe("Custom Shows page", () => {
     expect(screen.getByText("Beta")).toBeDefined();
     fireEvent.change(box, { target: { value: "" } });
     expect(screen.getByText("Alpha")).toBeDefined();
+  });
+
+  it("starts every show's sync from Sync all", async () => {
+    vi.mocked(api.listShows).mockResolvedValue([show(1, "Alpha")]);
+    vi.mocked(api.syncAllShows).mockResolvedValue({ started: [1], skipped: [] });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Sync all/ }));
+    await waitFor(() => expect(api.syncAllShows).toHaveBeenCalledTimes(1));
   });
 
   it("saves a new base folder as soon as it is picked", async () => {

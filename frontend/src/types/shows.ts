@@ -27,7 +27,58 @@ export interface Show {
   episode_order: EpisodeOrder;
   write_metadata: boolean;
   created_at: string | null;
+  last_synced_at: string | null;
   sources: ShowSource[];
+  episode_count: number;
+  season_count: number;
+  held_count: number;
+  missing_count: number;
+  syncing: boolean;
+}
+
+export type EpisodeState =
+  | "downloading"
+  | "held"
+  | "filed"
+  | "missing"
+  | "deleted"
+  | "rejected"
+  | "skipped"
+  | "failed";
+
+export interface ShowEpisode {
+  id: number;
+  video_id: string;
+  title: string;
+  uploader: string | null;
+  upload_date: string | null;
+  duration: number | null;
+  thumbnail_url: string | null;
+  season: number | null;
+  season_title: string | null;
+  episode: number | null;
+  state: EpisodeState;
+  source_id: number | null;
+}
+
+export interface SyncSnapshot {
+  active: boolean;
+  phase: "listing" | "downloading" | "filing" | null;
+  error: string | null;
+  total: number;
+  done: number;
+  videos: {
+    id: number;
+    title: string;
+    progress: number;
+    speed: string | null;
+    eta: string | null;
+  }[];
+}
+
+export interface SyncAllResult {
+  started: number[];
+  skipped: number[];
 }
 
 export interface PlaylistRef {

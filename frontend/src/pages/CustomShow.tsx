@@ -1,15 +1,21 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { api, qk } from "@/lib/api";
 import { getErrorMessage, httpStatus } from "@/lib/api/client";
 import { PageTitle } from "@/components/PageTitle";
+import { ToolbarSearch } from "@/components/DataToolbar";
 import { AddSourceDialog } from "@/components/shows/AddSourceDialog";
+import { EpisodeTable } from "@/components/shows/EpisodeTable";
 import { SourceList } from "@/components/shows/SourceList";
+import { StatStrip } from "@/components/shows/StatStrip";
+import { SyncProgress } from "@/components/shows/SyncProgress";
+import { Button } from "@/components/ui/button";
+import { useEventSource } from "@/hooks/useEventSource";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/hooks/useConfirm";
-import type { NewSourcePayload, ShowSource } from "@/types/shows";
+import type { NewSourcePayload, ShowSource, SyncSnapshot } from "@/types/shows";
 
 export function CustomShow() {
   const id = Number(useParams().id);
@@ -31,6 +37,26 @@ export function CustomShow() {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: qk.shows() });
   };
+
+  const [snapshot, setSnapshot] = useState<SyncSnapshot | null>(null);
+  const [query, setQuery] = useState("");
+  const wasActive = useRef(false);
+  useEventSource<SyncSnapshot>(Number.isInteger(id) ? api.showSyncStreamUrl(id) : null, (snap) => {
+    setSnapshot(snap);
+    if (wasActive.current && !snap.active) refresh();
+    wasActive.current = snap.active;
+  });
+  const episodes = useQuery({
+    queryKey: qk.showEpisodes(id),
+    queryFn: () => api.listShowEpisodes(id),
+    enabled: Number.isInteger(id),
+  });
+  const sync = useMutation({ mutationFn: () => api.syncShow(id) });
+  const cancel = useMutation({ mutationFn: () => api.cancelShowSync(id) });
+  const syncing = snapshot?.active ?? show.data?.syncing ?? false;
+  const listed = (episodes.data ?? []).filter(
+    (e) => e.state !== "held" && e.state !== "rejected" && e.state !== "skipped",
+  );
 
   const probe = useMutation({
     mutationFn: (url: string) => api.probeShowUrl(url),
@@ -95,19 +121,35 @@ export function CustomShow() {
       <div className="min-w-0 space-y-2">
         {back}
         {data ? (
-          <div className="min-w-0">
-            <PageTitle>
-              <span className="break-words">{data.name}</span>
-            </PageTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Episodes are filed into season folders as new videos appear.
-            </p>
-            <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{data.folder}</p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 max-sm:basis-full">
+              <PageTitle>
+                <span className="break-words">{data.name}</span>
+              </PageTitle>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Episodes are filed into season folders as new videos appear.
+              </p>
+              <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
+                {data.folder}
+              </p>
+            </div>
+            <Button
+              onClick={() => sync.mutate()}
+              disabled={syncing || sync.isPending}
+              className="max-sm:w-full pointer-coarse:h-11"
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              {syncing ? "Syncing…" : "Sync"}
+            </Button>
           </div>
         ) : (
           <Skeleton className="h-16 w-full max-w-md" />
         )}
       </div>
+
+      <SyncProgress snapshot={snapshot} onCancel={() => cancel.mutate()} />
+
+      {data && <StatStrip show={data} />}
 
       {data ? (
         <SourceList
@@ -120,12 +162,28 @@ export function CustomShow() {
       )}
 
       <section aria-label="Episodes" className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-          Episodes
-        </p>
-        <p className="rounded-md border border-dashed border-border bg-px-surface p-4 text-sm text-muted-foreground">
-          No episodes yet.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+            Episodes
+          </p>
+          {listed.length > 0 && (
+            <ToolbarSearch
+              value={query}
+              onChange={setQuery}
+              placeholder="Search episodes…"
+              className="w-full sm:w-64"
+            />
+          )}
+        </div>
+        {episodes.isLoading ? (
+          <Skeleton className="h-24 w-full" />
+        ) : listed.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border bg-px-surface p-4 text-sm text-muted-foreground">
+            No episodes yet.
+          </p>
+        ) : (
+          <EpisodeTable episodes={listed} query={query} />
+        )}
       </section>
 
       <AddSourceDialog

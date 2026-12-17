@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -14,6 +14,20 @@ vi.mock("@/lib/api", async (importOriginal) => {
       deleteShowSource: vi.fn(),
       probeShowUrl: vi.fn(),
       addShowSource: vi.fn(),
+      listShowEpisodes: vi.fn(),
+      syncShow: vi.fn(),
+      cancelShowSync: vi.fn(),
+    },
+  };
+});
+const stream = vi.hoisted(() => ({ snapshot: null as unknown }));
+vi.mock("@/hooks/useEventSource", async () => {
+  const { useEffect } = await import("react");
+  return {
+    useEventSource: (_url: string, cb: (d: unknown) => void) => {
+      useEffect(() => {
+        if (stream.snapshot) cb(stream.snapshot);
+      }, [cb]);
     },
   };
 });
@@ -41,6 +55,12 @@ const withSource = {
   episode_order: "playlist" as const,
   write_metadata: true,
   created_at: null,
+  last_synced_at: null,
+  episode_count: 0,
+  season_count: 0,
+  held_count: 0,
+  missing_count: 0,
+  syncing: false,
   sources: [
     {
       id: 9,
@@ -73,6 +93,81 @@ function renderPage() {
     </QueryClientProvider>,
   );
 }
+
+const episode = (id: number, season: number, n: number, title: string) => ({
+  id,
+  video_id: `v${id}`,
+  title,
+  uploader: "Up",
+  upload_date: null,
+  duration: 90,
+  thumbnail_url: null,
+  season,
+  season_title: `Cast ${season}`,
+  episode: n,
+  state: "filed" as const,
+  source_id: 9,
+});
+
+beforeEach(() => {
+  vi.mocked(api.listShowEpisodes).mockResolvedValue([]);
+});
+afterEach(() => {
+  stream.snapshot = null;
+  vi.clearAllMocks();
+});
+
+describe("CustomShow sync and episodes", () => {
+  it("starts a sync from the Sync button", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.listShowEpisodes).mockResolvedValue([]);
+    vi.mocked(api.syncShow).mockResolvedValue({ started: true });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /^Sync$/ }));
+    await waitFor(() => expect(api.syncShow).toHaveBeenCalledWith(4));
+  });
+
+  it("disables Sync and shows per-video progress while the stream says active", async () => {
+    stream.snapshot = {
+      active: true,
+      phase: "downloading",
+      error: null,
+      total: 3,
+      done: 1,
+      videos: [{ id: 1, title: "Being fetched", progress: 40, speed: "2 MiB/s", eta: null }],
+    };
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.listShowEpisodes).mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText("Downloading 2 of 3")).toBeTruthy();
+    expect(screen.getByText("Being fetched")).toBeTruthy();
+    const button = await screen.findByRole("button", { name: /Syncing/ });
+    expect(button.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("groups episodes by season and a search hides rows without folding seasons", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.listShowEpisodes).mockResolvedValue([
+      episode(1, 1, 1, "Apple talk"),
+      episode(2, 1, 2, "Banana talk"),
+      episode(3, 2, 1, "Cherry talk"),
+    ]);
+    renderPage();
+    expect(await screen.findByText("Apple talk")).toBeTruthy();
+    expect(screen.getByText(/Season 2 · Cast 2/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText(/Season 2 · Cast 2/));
+    expect(screen.queryByText("Cherry talk")).toBeNull();
+    const box = screen.getByLabelText("Search episodes…");
+    fireEvent.change(box, { target: { value: "banana" } });
+    expect(screen.queryByText("Apple talk")).toBeNull();
+    expect(screen.queryByText(/Season 2/)).toBeNull();
+    fireEvent.change(box, { target: { value: "" } });
+    expect(screen.getByText("Apple talk")).toBeTruthy();
+    expect(screen.getByText(/Season 2 · Cast 2/)).toBeTruthy();
+    expect(screen.queryByText("Cherry talk")).toBeNull();
+  });
+});
 
 describe("CustomShow", () => {
   it("shows the header, the sources and an empty episodes area", async () => {

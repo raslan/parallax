@@ -99,6 +99,7 @@ export const qk = {
 
   shows: () => ["shows"] as const,
   show: (id: number) => ["shows", id] as const,
+  showEpisodes: (id: number) => ["shows", id, "episodes"] as const,
   showsSettings: () => ["shows", "settings"] as const,
 
   settings: () => ["settings"] as const,

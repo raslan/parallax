@@ -1,12 +1,14 @@
-import { req } from "./client";
+import { BASE, req } from "./client";
 import type {
   NewShowPayload,
   NewSourcePayload,
   Show,
+  ShowEpisode,
   ShowProbe,
   ShowSource,
   ShowsSettings,
   ShowVideo,
+  SyncAllResult,
 } from "@/types/shows";
 
 export const showsApi = {
@@ -28,6 +30,12 @@ export const showsApi = {
     req<ShowSource>(`/shows/${showId}/sources`, { method: "POST", body: JSON.stringify(body) }),
   deleteShowSource: (showId: number, sourceId: number) =>
     req<void>(`/shows/${showId}/sources/${sourceId}`, { method: "DELETE" }),
+  syncShow: (id: number) => req<{ started: boolean }>(`/shows/${id}/sync`, { method: "POST" }),
+  cancelShowSync: (id: number) =>
+    req<{ started: boolean }>(`/shows/${id}/sync/cancel`, { method: "POST" }),
+  syncAllShows: () => req<SyncAllResult>("/shows/sync-all", { method: "POST" }),
+  listShowEpisodes: (id: number) => req<ShowEpisode[]>(`/shows/${id}/videos`),
+  showSyncStreamUrl: (id: number) => `${BASE}/shows/${id}/stream`,
   getShowsSettings: () => req<ShowsSettings>("/shows/settings"),
   putShowsSettings: (body: ShowsSettings) =>
     req<ShowsSettings>("/shows/settings", { method: "PUT", body: JSON.stringify(body) }),
