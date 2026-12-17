@@ -16,6 +16,7 @@
 - **Fix problem files**: trim the ends, even out the volume, fix one-sided sound, turn a sideways clip upright, or splice several videos into one.
 - **Handle subtitles**: find them for videos that have none and check them against the video before saving, translate them or generate them from the audio, all offline, and re-time the ones that are out of sync.
 - **Work with pictures** too: shrink them, turn HEIC and AVIF into JPEG, upscale them, and review a collection for images you may not want in it.
+- **Build your own shows** out of YouTube channels, playlists and single videos. Parallax files them into seasons, numbers the episodes, writes the info files and artwork Plex, Jellyfin and Kodi read, and picks up what is new on later checks. You decide the order, and it never reshuffles a show on its own.
 - **Keep the originals.** Every change keeps a backup first, so you can put anything back with one click.
 - **Look at it all in Observatory**, a second part of Parallax, with its own look, for browsing photos and videos and listening to recordings. See below.
 
@@ -30,13 +31,15 @@ Parallax is where you look after your files. Observatory is where you enjoy them
 ![Observatory's Library page: every photo and video in one grid, newest first](site/public/media/observatory/library/all.webp)
 
 - **Library** shows every photo and video at once, newest first, so you can see what is new without opening folder after folder.
-- **Folders** browses by folder. Give a folder a friendly name or a cover, and open any photo or video in a full-screen viewer.
-- **Audio** plays your recordings with a waveform you can click to jump around, and a player that keeps going while you browse.
+- **Folders** browses by folder. Give a folder a friendly name or a cover, and open any photo or video in a full-screen viewer. Zoom in with a pinch, the wheel or a double tap, and Live Photos play.
+- **Feed** turns a folder of videos into one endless scroll. Open a video and keep going, with nothing between you and the next clip.
+- **Audio** plays your recordings with a waveform you can click to jump around, speed and volume controls with a boost for quiet recordings, repeat, a full-screen player, and lock-screen and media-key controls. It keeps going while you browse.
 - **Search, filters and favorites** help you find one file, narrow a folder, or star the things you like.
+- **Install it** to your phone's home screen and it opens like an app of its own.
 
 ![Observatory's Audio player, with a waveform, playback speed and volume](site/public/media/observatory/audio/player.webp)
 
-Observatory has its own libraries, picked separately from Parallax's. Start with the [Observatory guide](https://parallax.raslan.dev/docs/observatory).
+Observatory shows the libraries you add in Parallax's Settings, so a folder is added and scanned once and both sides use it. Start with the [Observatory guide](https://parallax.raslan.dev/docs/observatory).
 
 ## Install
 
@@ -63,7 +66,7 @@ Then open [http://localhost:7899](http://localhost:7899). The first visit asks y
 - **Another port:** change the left number of the `ports` line, for example `"8080:7899"`.
 - **Windows:** install [Docker Desktop](https://www.docker.com/products/docker-desktop/) first and leave it running.
 - **Graphics card:** add your GPU to the service for faster compression. Parallax works without one, just more slowly. The steps for NVIDIA and AMD are in [Hardware acceleration](https://parallax.raslan.dev/docs/advanced/hardware-acceleration).
-- **Versions:** `latest` is the newest release. A version such as `4.0` stays on that line and picks up small fixes. `nightly` is unfinished work from `develop` and can be broken, so keep it away from a library you care about.
+- **Versions:** `latest` is the newest release. A version such as `5.0` stays on that line and picks up small fixes. `nightly` is unfinished work from `develop` and can be broken, so keep it away from a library you care about.
 
 More detail, including your first scan, is in the [install guide](https://parallax.raslan.dev/docs/getting-started/install).
 
