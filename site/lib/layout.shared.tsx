@@ -2,7 +2,7 @@ import type { BaseLayoutProps, LinkItemType } from "fumadocs-ui/layouts/shared";
 import { ParallaxLogo } from "@/components/parallax-logo";
 import { ThemePicker } from "@/components/theme-picker";
 
-const GITHUB_URL = "https://github.com/raslan/parallax";
+export const GITHUB_URL = "https://github.com/raslan/parallax";
 
 const GithubIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
