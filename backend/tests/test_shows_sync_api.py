@@ -106,6 +106,34 @@ def test_removing_a_source_while_it_syncs_is_409(client, engine):
     assert client.delete(url).status_code == 204
 
 
+def test_videos_route_hides_videos_gone_for_good(client, engine):
+    show_id = _show(client, "Alpha")
+    with Session(engine) as s:
+        s.add(ShowVideo(show_id=show_id, video_id="a", title="a", state="skipped"))
+        s.add(
+            ShowVideo(
+                show_id=show_id, video_id="b", title="b", state="skipped", last_error="Private."
+            )
+        )
+        s.commit()
+    got = client.get(f"/api/shows/{show_id}/videos").json()
+    assert [r["video_id"] for r in got] == ["a"]
+    assert client.get(f"/api/shows/{show_id}").json()["episode_count"] == 0
+
+
+def test_poster_is_served_once_it_exists(client, tmp_path):
+    show_id = client.post(
+        "/api/shows", json={"name": "Alpha", "folder": str(tmp_path / "Alpha")}
+    ).json()["id"]
+    assert client.get(f"/api/shows/{show_id}/poster").status_code == 404
+    assert client.get(f"/api/shows/{show_id}").json()["has_poster"] is False
+    (tmp_path / "Alpha").mkdir()
+    (tmp_path / "Alpha" / "poster.jpg").write_bytes(b"jpg")
+    got = client.get(f"/api/shows/{show_id}/poster")
+    assert got.status_code == 200 and got.content == b"jpg"
+    assert client.get(f"/api/shows/{show_id}").json()["has_poster"] is True
+
+
 def test_videos_route_carries_the_failure_reason(client, engine):
     show_id = _show(client, "Alpha")
     with Session(engine) as s:

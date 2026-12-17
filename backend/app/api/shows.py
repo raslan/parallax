@@ -4,7 +4,7 @@ import os
 from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -117,8 +117,18 @@ def _out(db: Session, show: Show) -> ShowOut:
             "held_count": by_state.get(ShowVideoState.HELD, 0),
             "missing_count": by_state.get(ShowVideoState.MISSING, 0),
             "syncing": show_sync.sync_active(show.id),
+            "has_poster": os.path.isfile(os.path.join(show.folder, "poster.jpg")),
         }
     )
+
+
+@router.get("/{show_id}/poster", summary="A show's poster", response_class=FileResponse)
+def show_poster(show_id: int, db: Session = Depends(get_db)) -> FileResponse:
+    show = _get(db, show_id)
+    path = os.path.join(show.folder, "poster.jpg")
+    if not os.path.isfile(path):
+        raise HTTPException(404, "This show has no poster yet.")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("", summary="List shows")
@@ -390,7 +400,10 @@ def show_episodes(
     show = _get(db, show_id)
     show_health.refresh_missing(db, show, throttle=True)
     titles = _season_titles(db, show)
-    query = db.query(ShowVideo).filter(ShowVideo.show_id == show_id)
+    query = db.query(ShowVideo).filter(
+        ShowVideo.show_id == show_id,
+        ~((ShowVideo.state == ShowVideoState.SKIPPED) & ShowVideo.last_error.is_not(None)),
+    )
     if state:
         query = query.filter(ShowVideo.state.in_(state.split(",")))
     rows = query.order_by(ShowVideo.season, ShowVideo.episode, ShowVideo.id).all()

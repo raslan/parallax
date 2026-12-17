@@ -83,6 +83,7 @@ class ShowOut(BaseModel):
     held_count: int = 0
     missing_count: int = 0
     syncing: bool = False
+    has_poster: bool = Field(False, description="Whether the show's poster file exists yet.")
 
     @field_validator("options", mode="before")
     @classmethod

@@ -39,6 +39,7 @@ def _write_clip(path):
 def downloads(monkeypatch):
     seen = []
     fail = set()
+    errors = {}
 
     async def fake(download_id, max_concurrent=2):
         from app.services.show_sync import SessionLocal
@@ -48,6 +49,7 @@ def downloads(monkeypatch):
             seen.append(d.url)
             if d.url.rsplit("/", 1)[-1] in fail:
                 d.status = DownloadStatus.FAILED
+                d.error = errors.get(d.url.rsplit("/", 1)[-1])
             else:
                 path = os.path.join(d.output_dir, f"{d.title}.mp4")
                 _write_clip(path)
@@ -56,7 +58,7 @@ def downloads(monkeypatch):
             db.commit()
 
     monkeypatch.setattr(show_sync, "run_download", fake)
-    return type("D", (), {"seen": seen, "fail": fail})
+    return type("D", (), {"seen": seen, "fail": fail, "errors": errors})
 
 
 def entry(vid, uploader="Up"):
@@ -322,6 +324,49 @@ def test_a_failed_video_says_why_and_a_retry_clears_it(env, show, listing, downl
     downloads.fail.clear()
     asyncio.run(show_sync.run_sync(show))
     assert rows(env, show)["a"].last_error is None
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        ("ERROR: [youtube] a: Private video. Sign in", "private"),
+        ("ERROR: [youtube] a: Video unavailable", "unavailable"),
+        ("ERROR: [youtube] a: This video has been removed by the uploader", "removed"),
+        ("ERROR: [youtube] a: The uploader's account has been terminated", "terminated"),
+        ("ERROR: [youtube] a: Join this channel to get access", "members"),
+    ],
+)
+def test_a_video_gone_for_good_is_skipped_and_never_retried(
+    env, show, listing, downloads, error, reason
+):
+    listing["entries"] = [entry("a")]
+    downloads.fail.add("a")
+    downloads.errors["a"] = f"[yt-dlp 1] exited with code 1\n\n{error}"
+    asyncio.run(show_sync.run_sync(show))
+    row = rows(env, show)["a"]
+    assert row.state == ShowVideoState.SKIPPED
+    assert reason in row.last_error
+    downloads.fail.clear()
+    asyncio.run(show_sync.run_sync(show))
+    assert rows(env, show)["a"].state == ShowVideoState.SKIPPED
+    assert downloads.seen == ["https://x.example/a"]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        "ERROR: unable to download video data: HTTP Error 503",
+        "ERROR: [youtube] a: Unable to connect",
+        "WARNING: Private video list ignored",
+        None,
+    ],
+)
+def test_a_passing_failure_stays_failed(env, show, listing, downloads, error):
+    listing["entries"] = [entry("a")]
+    downloads.fail.add("a")
+    downloads.errors["a"] = error
+    asyncio.run(show_sync.run_sync(show))
+    assert rows(env, show)["a"].state == ShowVideoState.FAILED
 
 
 def test_a_filing_error_is_the_reason(env, show, listing, downloads, monkeypatch):

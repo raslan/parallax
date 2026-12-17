@@ -116,8 +116,32 @@ def _create_rows(db: Session, show: Show, planned, skipped, staging: str) -> lis
     return created
 
 
+_GONE_FOR_GOOD = (
+    (("private video", "this video is private"), "The video is private."),
+    (("members-only", "members only", "join this channel"), "The video is for members only."),
+    (
+        ("account associated with this video has been terminated", "account has been terminated"),
+        "The channel's account was terminated.",
+    ),
+    (("has been removed", "removed by the uploader"), "The video was removed."),
+    (("video unavailable", "no longer available"), "The video is unavailable."),
+)
+
+
+def permanent_reason(error: str | None) -> str | None:
+    """Why a download error means the video can never be had, or None for a passing failure.
+    Only yt-dlp's ERROR lines count, as its warnings say nothing about the video."""
+    lines = (ln.lower() for ln in (error or "").splitlines() if ln.lstrip().startswith("ERROR"))
+    text = " ".join(lines)
+    for patterns, reason in _GONE_FOR_GOOD:
+        if any(p in text for p in patterns):
+            return reason
+    return None
+
+
 def _collect(db: Session, videos: list[ShowVideo]) -> list[tuple[ShowVideo, str]]:
-    """The videos whose download finished with a file; the rest become failed."""
+    """The videos whose download finished with a file; the rest become failed, or skipped
+    for good when the video can no longer be had."""
     done = []
     for v in videos:
         d = db.get(Download, v.download_id) if v.download_id else None
@@ -128,6 +152,8 @@ def _collect(db: Session, videos: list[ShowVideo]) -> list[tuple[ShowVideo, str]
             and os.path.isfile(d.output_path)
         ):
             done.append((v, d.output_path))
+        elif reason := permanent_reason(d.error if d else None):
+            v.state, v.last_error = ShowVideoState.SKIPPED, reason
         else:
             v.state, v.last_error = ShowVideoState.FAILED, "The download did not finish."
     return done
