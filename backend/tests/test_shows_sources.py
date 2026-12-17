@@ -7,10 +7,12 @@ from app.services import show_listing
 
 @pytest.fixture(autouse=True)
 def _clean_shows(engine):
-    from app.models.show import Show, ShowSource
+    from app.models.show import Show, ShowSeason, ShowSource, ShowVideo
 
     def wipe():
         with Session(engine) as s:
+            s.query(ShowVideo).delete()
+            s.query(ShowSeason).delete()
             s.query(ShowSource).delete()
             s.query(Show).delete()
             s.query(Setting).filter(Setting.key == "shows_base_dir").delete()
@@ -172,3 +174,38 @@ def test_probe_endpoint_maps_errors(client, probe):
 def test_first_sync_latest_needs_a_number(client, show, probe):
     r = _add(client, show, "https://y/@chan", first_sync_mode="latest", first_sync_value="x")
     assert r.status_code == 422
+
+
+def test_duplicate_source_url_on_the_same_show_is_409(client, show, probe):
+    assert _add(client, show, "https://Y.example/playlist?list=a").status_code == 201
+    for same in ("https://y.example/playlist?list=a", " https://y.example/playlist/?list=a "):
+        r = _add(client, show, same, season_number=2)
+        assert r.status_code == 409 and "already" in r.json()["detail"]
+    other = client.post("/api/shows", json={"name": "Beta"}).json()
+    assert _add(client, other, "https://y.example/playlist?list=a").status_code == 201
+
+
+def test_season_number_used_by_a_cuts_source_or_a_video_is_409(client, show, probe, engine):
+    from app.models.show import ShowVideo
+
+    r = _add(client, show, "https://y/playlist?list=a", season_rule="cuts", season_number=3)
+    assert r.status_code == 201
+    assert _add(client, show, "https://y/playlist?list=b", season_number=3).status_code == 409
+    with Session(engine) as s:
+        s.add(ShowVideo(show_id=show["id"], video_id="v", title="v", season=4, episode=1))
+        s.commit()
+    assert _add(client, show, "https://y/playlist?list=c", season_number=4).status_code == 409
+    assert _add(client, show, "https://y/playlist?list=d", season_number=5).status_code == 201
+
+
+def test_season_number_cannot_change_once_the_season_exists(client, show, probe, engine):
+    from app.models.show import ShowSeason
+
+    a = _add(client, show, "https://y/playlist?list=a", season_number=1).json()
+    url = f"/api/shows/{show['id']}/sources/{a['id']}"
+    assert client.patch(url, json={"season_number": 6}).json()["season_number"] == 6
+    with Session(engine) as s:
+        s.add(ShowSeason(show_id=show["id"], season=6, key=f"source:{a['id']}", title="x"))
+        s.commit()
+    assert client.patch(url, json={"season_number": 7}).status_code == 409
+    assert client.patch(url, json={"season_number": 6}).status_code == 200

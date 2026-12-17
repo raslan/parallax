@@ -40,13 +40,45 @@ def _free_path(folder: str, name: str) -> str:
     return path
 
 
+def sidecars(folder: str, video_name: str, extensions: tuple[str, ...] = SUBTITLE_EXTENSIONS):
+    """Names of the files beside a video that are its own: stem.ext or stem.lang.ext, never one
+    that starts with a longer-named sibling video's stem."""
+    stem = os.path.splitext(video_name)[0]
+    names = os.listdir(folder)
+    others = [os.path.splitext(n)[0] for n in names if not n.lower().endswith(extensions)]
+    others = [o for o in others if o != stem and o.startswith(stem + ".")]
+    return [
+        n
+        for n in names
+        if n != video_name
+        and n.startswith(stem + ".")
+        and n.lower().endswith(extensions)
+        and n[len(stem) + 1 :].count(".") <= 1
+        and not any(n.startswith(o + ".") for o in others)
+    ]
+
+
 def _move_sidecars(src_path: str, dest_path: str) -> None:
-    src_stem, dest_stem = os.path.splitext(src_path)[0], os.path.splitext(dest_path)[0]
+    src_stem = os.path.splitext(os.path.basename(src_path))[0]
+    dest_stem = os.path.splitext(dest_path)[0]
     folder = os.path.dirname(src_path)
-    for name in os.listdir(folder):
-        full = os.path.join(folder, name)
-        if full.startswith(src_stem + ".") and name.lower().endswith(SUBTITLE_EXTENSIONS):
-            shutil.move(full, dest_stem + full[len(src_stem) :])
+    for name in sidecars(folder, os.path.basename(src_path)):
+        shutil.move(os.path.join(folder, name), dest_stem + name[len(src_stem) :])
+
+
+def _fit(text: str, room: int) -> str:
+    return text.encode()[: max(room, 0)].decode(errors="ignore").rstrip()
+
+
+def _episode_file_name(show_name: str, season: int, episode: int, title: str, ext: str) -> str:
+    """The SxxExx file name, trimmed to leave room for a ' (N)' suffix and a subtitle's
+    '.lang.ext' inside the 255 bytes a file name may take."""
+    show_part, title_part = renamer.safe_name(show_name), renamer.safe_name(title)
+    joint = f" - S{season:02d}E{episode:02d} - "
+    room = 255 - len(ext.encode()) - 24 - len(joint)
+    title_part = _fit(title_part, room - len(show_part.encode()))
+    show_part = _fit(show_part, room - len(title_part.encode()))
+    return f"{show_part}{joint}{title_part}{ext}"
 
 
 def _write_season_nfo(db: Session, show: Show, season: int, folder: str, was_new: bool) -> None:
@@ -64,6 +96,8 @@ def _write_show_metadata(show: Show, video: ShowVideo, final: str, season: int) 
             tvshow,
             nfo.build_tvshow_nfo(title=show.name, premiered=video.upload_date, with_artwork=True),
         )
+    if all(os.path.exists(p) for p, _ in artwork.artwork_paths(show.folder, season)):
+        return
     for path, data in artwork.generate_show_artwork(final, show.folder, show.name, season):
         if not os.path.exists(path):
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -80,9 +114,7 @@ def file_video(db: Session, show: Show, video: ShowVideo, src_path: str) -> str:
     _write_season_nfo(db, show, season, folder, was_new)
 
     title = (video.title or "").strip() or f"Episode {episode}"
-    name = renamer.tv_file_name(
-        show.name, None, season, episode, title, os.path.splitext(src_path)[1]
-    )
+    name = _episode_file_name(show.name, season, episode, title, os.path.splitext(src_path)[1])
     final = _free_path(folder, name)
     shutil.move(src_path, final)
     _move_sidecars(src_path, final)

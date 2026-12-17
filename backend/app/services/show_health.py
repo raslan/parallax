@@ -65,14 +65,10 @@ def delete_video(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
     if not _inside(show, video.path):
         raise HealthError("This file is outside the show folder, so it was left alone.")
     folder, name = os.path.split(video.path)
-    stem = os.path.splitext(name)[0]
     if os.path.isdir(folder):
-        for other in os.listdir(folder):
-            lower = other.lower()
-            sidecar = other.startswith(stem + ".") and lower.endswith(
-                (".nfo", *show_files.SUBTITLE_EXTENSIONS)
-            )
-            if other == name or sidecar:
+        own = show_files.sidecars(folder, name, (".nfo", *show_files.SUBTITLE_EXTENSIONS))
+        for other in [name, *own]:
+            if os.path.exists(os.path.join(folder, other)):
                 os.remove(os.path.join(folder, other))
     video.state, video.path = ShowVideoState.DELETED, None
     db.commit()

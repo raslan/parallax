@@ -48,9 +48,13 @@ class Entry:
 
 
 def _dump(url: str, timeout: int = PROBE_TIMEOUT) -> dict:
+    if url.lstrip().startswith("-"):
+        raise ListingError("That is not a link to a channel or playlist.")
     node_runtime.try_install()
     try:
-        result = ytdlp.run(["--dump-single-json", "--flat-playlist", "--no-warnings", url], timeout)
+        result = ytdlp.run(
+            ["--dump-single-json", "--flat-playlist", "--no-warnings", "--", url], timeout
+        )
     except subprocess.TimeoutExpired:
         raise ListingError("The site took too long to answer. Try again in a moment.") from None
     except OSError:

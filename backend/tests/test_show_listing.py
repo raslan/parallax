@@ -124,3 +124,25 @@ def test_non_youtube_probe_reports_no_sections_and_ignores_ticks(monkeypatch):
     assert seen[-1] == url
     assert len(seen) == 2
     assert [e.section for e in entries] == ["videos"]
+
+
+def test_url_is_passed_after_a_double_dash(monkeypatch):
+    got = []
+
+    def run(args, timeout):
+        got.append(args)
+        return _done(CHANNEL_DUMP)
+
+    monkeypatch.setattr(ytdlp, "run", run)
+    show_listing.probe_url(CHANNEL, playlists=False)
+    assert got[0][-2:] == ["--", CHANNEL]
+
+
+@pytest.mark.parametrize("url", ["--exec=touch x", "-o/tmp/x"])
+def test_a_link_starting_with_a_dash_is_refused_before_running_anything(monkeypatch, url):
+    seen = _fake(monkeypatch, {})
+    with pytest.raises(show_listing.ListingError):
+        show_listing.probe_url(url)
+    with pytest.raises(show_listing.ListingError):
+        show_listing.list_entries(url, shorts=False, live=False)
+    assert seen == []

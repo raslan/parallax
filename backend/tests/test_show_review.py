@@ -308,3 +308,41 @@ def test_approve_route_refuses_a_number_below_one(client, api_show):
     url = f"/api/shows/{show_id}/videos/{first}/approve"
     assert client.post(url, json={"season": 0}).status_code == 422
     assert client.post(url, json={"episode": -3}).status_code == 422
+
+
+def test_reject_keeps_the_other_held_file_when_the_show_folder_is_a_symlink(
+    env, held_show, tmp_path
+):
+    link = tmp_path / "Link"
+    link.symlink_to(tmp_path / "Alpha")
+    real = str(tmp_path / "Alpha")
+    with env() as db:
+        db.get(Show, held_show).folder = str(link)
+        for v in db.query(ShowVideo).filter_by(show_id=held_show):
+            v.path = v.path.replace(real, str(link))
+        db.commit()
+        a = db.query(ShowVideo).filter_by(show_id=held_show, video_id="a").one()
+        show_review.reject(db, db.get(Show, held_show), a)
+    assert os.path.isfile(held(env, held_show)["b"].path)
+
+
+def test_reject_spares_a_held_neighbours_subtitle_when_the_folder_is_a_symlink(
+    env, held_show, tmp_path
+):
+    link = tmp_path / "Link"
+    link.symlink_to(tmp_path / "Alpha")
+    real = str(tmp_path / "Alpha")
+    with env() as db:
+        db.get(Show, held_show).folder = str(link)
+        b = db.query(ShowVideo).filter_by(show_id=held_show, video_id="b").one()
+        for v in db.query(ShowVideo).filter_by(show_id=held_show):
+            v.path = v.path.replace(real, str(link))
+        folder = os.path.dirname(b.path)
+        neighbour = os.path.join(folder, "Title a.x.mp4")
+        for suffix in (".mp4", ".srt"):
+            open(neighbour[:-4] + suffix, "w").close()
+        b.path = neighbour
+        db.commit()
+        a = db.query(ShowVideo).filter_by(show_id=held_show, video_id="a").one()
+        show_review.reject(db, db.get(Show, held_show), a)
+    assert os.path.isfile(os.path.join(folder, "Title a.x.srt"))

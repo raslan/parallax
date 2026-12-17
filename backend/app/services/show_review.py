@@ -131,7 +131,7 @@ def reject(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
     path = _held_file(show, video)
     if os.path.isfile(path):
         others = [
-            p
+            os.path.realpath(p)
             for (p,) in db.query(ShowVideo.path).filter(
                 ShowVideo.show_id == show.id,
                 ShowVideo.id != video.id,

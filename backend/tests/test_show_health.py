@@ -301,3 +301,17 @@ def test_route_redownload_without_a_source_is_409(client, engine, tmp_path):
         show_id, video_id = show.id, v.id
     r = client.post(f"/api/shows/{show_id}/videos/{video_id}/redownload")
     assert r.status_code == 409 and "source" in r.json()["detail"]
+
+
+def test_delete_leaves_a_longer_titled_siblings_subtitles(env, show, listing, downloads):
+    listing["entries"] = [entry("a"), entry("b")]
+    asyncio.run(show_sync.run_sync(show))
+    with env() as db:
+        v = db.query(ShowVideo).filter_by(show_id=show, video_id="a").one()
+        stem = os.path.splitext(v.path)[0]
+        Path(stem + ".en.srt").write_text("mine")
+        Path(stem + ".Bar.srt").write_text("not mine")
+        Path(stem + ".Bar.mp4").write_bytes(b"sibling")
+        show_health.delete_video(db, db.get(Show, show), v)
+        assert not os.path.exists(stem + ".en.srt")
+        assert os.path.exists(stem + ".Bar.srt") and os.path.exists(stem + ".Bar.mp4")

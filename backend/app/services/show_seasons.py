@@ -10,16 +10,25 @@ _YEAR_LIMIT = 1000
 _SECTIONS = {"shorts": ("section:shorts", "Shorts"), "live": ("section:live", "Live streams")}
 
 
+def used_numbers(db: Session, show: Show, *, skip_source: int | None = None) -> set[int]:
+    """Every non-year season number in use: registered, claimed by a source, or on a video."""
+    seasons = db.query(ShowSeason.season).filter(
+        ShowSeason.show_id == show.id, ShowSeason.season < _YEAR_LIMIT
+    )
+    videos = db.query(ShowVideo.season).filter(
+        ShowVideo.show_id == show.id, ShowVideo.season < _YEAR_LIMIT
+    )
+    used = {n for (n,) in seasons} | {n for (n,) in videos}
+    return used | {
+        s.season_number
+        for s in show.sources
+        if s.id != skip_source and s.season_rule in ("fixed", "cuts")
+    }
+
+
 def next_free(db: Session, show: Show) -> int:
     """The number a new non-year season takes: above every one used below 1000."""
-    used = [
-        n
-        for (n,) in db.query(ShowSeason.season).filter(
-            ShowSeason.show_id == show.id, ShowSeason.season < _YEAR_LIMIT
-        )
-    ]
-    used += [s.season_number for s in show.sources if s.season_rule in ("fixed", "cuts")]
-    return max(used, default=0) + 1
+    return max(used_numbers(db, show), default=0) + 1
 
 
 def _identify(

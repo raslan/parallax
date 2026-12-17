@@ -110,3 +110,65 @@ def test_existing_file_is_never_overwritten(db, show, tmp_path):
     b, src_b = make(db, show, tmp_path, vid="other")
     second = show_files.file_video(db, show, b, src_b)
     assert first != second and os.path.isfile(first) and os.path.isfile(second)
+
+
+def _staged(db, show, tmp_path, title, episode, extra=()):
+    folder = tmp_path / "stage"
+    folder.mkdir(exist_ok=True)
+    (folder / f"{title}.mp4").write_bytes(b"clip")
+    for suffix in extra:
+        (folder / f"{title}{suffix}").write_text("sub")
+    v = ShowVideo(show_id=show.id, video_id=f"id{episode}", title=title, season=1, episode=episode)
+    db.add(v)
+    db.flush()
+    return v, str(folder / f"{title}.mp4")
+
+
+def test_artwork_is_not_generated_when_every_file_exists(db, show, tmp_path, monkeypatch):
+    calls = []
+
+    def generate(video, folder, title, season):
+        calls.append(video)
+        return [(p, b"jpg") for p, _ in artwork.artwork_paths(folder, season)]
+
+    monkeypatch.setattr(artwork, "generate_show_artwork", generate)
+    for episode in (1, 2):
+        v, src = make(db, show, tmp_path, episode=episode)
+        show_files.file_video(db, show, v, src)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("show_name", "title"),
+    [("A" * 250, "B" * 250), ("S" * 250, "題" * 200), ("題" * 80, "ü" * 200)],
+    ids=["ascii", "cjk-title", "cjk-show"],
+)
+def test_long_names_are_trimmed_to_fit_the_filesystem(db, tmp_path, show_name, title):
+    s = Show(name=show_name, folder=str(tmp_path / "Long"))
+    db.add(s)
+    db.flush()
+    os.makedirs(s.folder)
+    for episode in (1, 2):
+        v = ShowVideo(show_id=s.id, video_id=f"i{episode}", title=title, season=1, episode=episode)
+        db.add(v)
+        stage = tmp_path / f"stage{episode}"
+        stage.mkdir()
+        (stage / "clip.mp4").write_bytes(b"clip")
+        (stage / "clip.zh-Hans.srt").write_text("sub")
+        final = show_files.file_video(db, s, v, str(stage / "clip.mp4"))
+    names = os.listdir(os.path.dirname(final))
+    assert len(names) >= 6 and all(len(n.encode()) <= 255 for n in names)
+    assert os.path.isfile(final)
+
+
+@pytest.mark.parametrize(("mine", "other"), [("Ep. 1", "Ep. 1.5"), ("Foo", "Foo.Bar")])
+def test_a_subtitle_of_a_longer_titled_video_is_not_taken(db, show, tmp_path, mine, other):
+    a, src_a = _staged(db, show, tmp_path, mine, 1, [".en.srt"])
+    b, src_b = _staged(db, show, tmp_path, other, 2, [".en.srt", ".srt"])
+    final = show_files.file_video(db, show, a, src_a)
+    stem = os.path.splitext(final)[0]
+    assert os.path.isfile(stem + ".en.srt") and not os.path.exists(stem + ".srt")
+    stage = os.listdir(tmp_path / "stage")
+    assert sorted(stage) == sorted(f"{other}{x}" for x in (".mp4", ".en.srt", ".srt"))
+    final_b = show_files.file_video(db, show, b, src_b)
+    assert os.path.isfile(os.path.splitext(final_b)[0] + ".srt")

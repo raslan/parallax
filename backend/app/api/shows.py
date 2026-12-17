@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, get_db
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
-from app.services import show_health, show_listing, show_review, show_sync
+from app.services import show_health, show_listing, show_review, show_seasons, show_sync
 from app.services.common import spawn
 from app.services.show_options import get_base_dir, resolve_folder, safe_show_name, set_base_dir
 from app.show_schemas import (
@@ -195,10 +196,19 @@ def _probed(url: str, *, playlists: bool = True) -> show_listing.Probe:
         raise HTTPException(400, str(e)) from None
 
 
-def _check_season_free(show: Show, number: int, *, skip: int | None = None) -> None:
-    for s in show.sources:
-        if s.id != skip and s.season_rule == "fixed" and s.season_number == number:
-            raise HTTPException(409, f"Season {number} is already used by another source")
+def _check_season_free(db: Session, show: Show, number: int, *, skip: int | None = None) -> None:
+    if number in show_seasons.used_numbers(db, show, skip_source=skip):
+        raise HTTPException(409, f"Season {number} is already in use in this show")
+
+
+def _norm_url(url: str) -> str:
+    p = urlsplit(url.strip())
+    return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, ""))
+
+
+def _check_url_new(show: Show, url: str) -> None:
+    if any(_norm_url(s.url) == _norm_url(url) for s in show.sources):
+        raise HTTPException(409, "This show already has that channel or playlist")
 
 
 def _get_source(show: Show, source_id: int) -> ShowSource:
@@ -244,8 +254,9 @@ def add_source(
     show_id: int, body: ShowSourceCreate, db: Session = Depends(get_db)
 ) -> ShowSourceOut:
     show = _get(db, show_id)
-    if body.season_rule == "fixed":
-        _check_season_free(show, body.season_number)
+    _check_url_new(show, body.url)
+    if body.season_rule in ("fixed", "cuts"):
+        _check_season_free(db, show, body.season_number)
     found = _probed(body.url, playlists=False)
     source = ShowSource(
         url=body.url.strip(),
@@ -274,8 +285,14 @@ def update_source(
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     rule = changes.get("season_rule", source.season_rule)
     number = changes.get("season_number", source.season_number)
-    if rule == "fixed":
-        _check_season_free(show, number, skip=source.id)
+    if (
+        number != source.season_number
+        and db.query(ShowSeason.id).filter_by(show_id=show.id, key=f"source:{source.id}").first()
+    ):
+        raise HTTPException(409, "This source's season already exists, so its number is fixed")
+    claims = rule in ("fixed", "cuts")
+    if claims and (number != source.season_number or source.season_rule not in ("fixed", "cuts")):
+        _check_season_free(db, show, number, skip=source.id)
     for key, value in changes.items():
         setattr(source, key, value)
     db.commit()
