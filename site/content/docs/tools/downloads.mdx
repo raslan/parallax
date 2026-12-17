@@ -9,9 +9,11 @@ Please only download things you have the right to keep.
 
 ## Getting set up
 
-Downloads uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), a well-known open source download tool, which is not installed to begin with. Open **Settings → Downloads** and click **Install** next to it. You will also see a banner on the Downloads page that does the same thing. You can pick which release channel to follow, **stable** or **nightly**. Stable is the sensible choice.
+Downloads uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), a well-known open source download tool. It needs no setup: Parallax fetches the newest release in the background when it starts, and Galleries uses the same copy. In **Settings → Downloads** you can pick which **Release channel** to follow, **stable** or **nightly**. Stable is the sensible choice.
 
-Sites change often, so downloads sometimes stop working until the tool is updated. The **Update** button on the Downloads page, or in **Settings → Downloads**, brings it up to date.
+Sites change often, so downloads sometimes stop working until the tool is updated. Under the page title, **Using yt-dlp** shows the version you have, and **Update** brings it up to date. **New version available** appears beside it when there is a newer one. Parallax looks every ten minutes and never installs anything between starts unless you press **Update**. Without an internet connection it keeps the copy it has.
+
+YouTube also needs [Node.js](https://nodejs.org). Parallax fetches and updates it the same way.
 
 Also in **Settings → Downloads**:
 
@@ -34,7 +36,7 @@ The options on the right:
 - **Quality** is the best available, or a cap such as 1080p or 720p.
 - **Codec** chooses the video format. **Auto** is fine for most things.
 - **Parallel fragments** is how many connections are used for each download. Higher can be faster for some sites.
-- **Trim** takes only part of the video. Enter a start and an end time as hours, minutes and seconds.
+- **Trim** takes only part of the video. Enter a start and an end time as hours, minutes and seconds. Only that part is fetched. A trimmed video is encoded again so it starts and ends exactly where you asked, as an MP4 that plays almost anywhere (10-bit and HDR video stays that way). This can lose a little quality. For a short video, you can also download the whole thing and trim it in [Toolbox](/docs/features/toolbox).
 - **Output directory** is where this download goes. Click **Change** to pick a folder.
 - **Download subtitles** also fetches subtitle files, and you choose which languages.
 - **Group by uploader** puts each download in a folder named after whoever uploaded it.

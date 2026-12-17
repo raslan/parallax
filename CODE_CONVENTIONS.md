@@ -293,12 +293,10 @@ two sitting in one repository.
   otherwise fall back to a default.
 - **Also enable unused-locals and unused-parameters checks.** Dead bindings
   should fail the typecheck, not linger.
-- **One canonical formatting style, enforced by the formatter** (Prettier)
+- **One canonical formatting style, enforced by the formatter** (Oxfmt)
   — not re-litigated in review.
-- **Typecheck (`tsc -b`) runs in the production build and in CI.** It is
-  deliberately *not* in the pre-commit hook (kept fast — lint/format + knip +
-  vitest only). Run it locally before pushing; don't let a branch grow
-  un-typechecked.
+- **Lint type-checks too** (Oxlint, in the commit hook and CI), and the
+  production build runs `tsc -b`.
 
 ## 10. Tooling gate — every commit is green
 
@@ -306,11 +304,11 @@ What actually runs (husky + lint-staged, `lint-staged.config.mjs`):
 
 | Gate | When | Fails on |
 |---|---|---|
-| ESLint + Prettier `--fix` | staged `frontend/**/*.{ts,tsx}` | style / lint violations |
+| Oxlint `--fix` + Oxfmt | staged `frontend/**/*.{ts,tsx}` | style / lint / type violations |
 | Ruff check + format | staged `backend/**/*.py` | style / lint violations |
 | knip (dead code) | any `frontend/src/**/*.tsx?` staged | unused files, exports, deps |
 | vitest | any `frontend/src/**/*.tsx?` staged | a red test |
-| `tsc -b` + `vite build` | production build / CI | any type or build error |
+| `tsc -b` + `vite build` | production build | any type or build error |
 | pytest | run manually / CI | a red backend test |
 | commit-msg hook | every commit | non-Conventional subject; also strips the body |
 
@@ -318,9 +316,8 @@ What actually runs (husky + lint-staged, `lint-staged.config.mjs`):
   optional.** It catches the export nobody imports and the dependency nobody
   uses. There is no backend equivalent at commit time — keep modules tidy by
   hand; `ruff` flags unused imports.
-- **Typecheck and backend tests are not in the pre-commit hook** (kept
-  fast). Run `tsc -b` / `pytest` locally before pushing; CI is the backstop,
-  not the discovery point.
+- **Backend tests are not in the pre-commit hook** (kept fast). Run `pytest`
+  locally before pushing; CI is the backstop, not the discovery point.
 - **Tests live next to the source they cover.** Frontend: `*.test.ts(x)` via
   vitest, non-DOM environment by default, opt into DOM per-file. Backend:
   `backend/tests/test_<area>.py` via pytest. Cover pure logic (formatters,

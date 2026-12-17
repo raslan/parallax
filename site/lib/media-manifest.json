@@ -305,7 +305,7 @@
     "src": "tools/downloads/options.webp",
     "width": 292,
     "height": 698,
-    "bytes": 38826,
+    "bytes": 45020,
     "quality": 90
   },
   "tools/galleries/options": {
@@ -316,7 +316,7 @@
     "src": "tools/galleries/options.webp",
     "width": 292,
     "height": 656,
-    "bytes": 29196,
+    "bytes": 34536,
     "quality": 90
   },
   "app/home/dashboard": {
@@ -3255,7 +3255,7 @@
     "src": "app/settings/maintenance.webp",
     "width": 1184,
     "height": 500,
-    "bytes": 57764,
+    "bytes": 76328,
     "quality": 90
   },
   "features/image-compress/live-photos": {
