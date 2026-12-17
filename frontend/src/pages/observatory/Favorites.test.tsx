@@ -109,12 +109,12 @@ describe("Library favorites", () => {
     ).toBeTruthy();
   });
 
-  it("the folder tile shows four thumbnails at most", async () => {
+  it("the folder tile shows one thumbnail per favorite", async () => {
     renderAt("/observatory/folders");
     await screen.findByRole("heading", { name: "Library" });
     await showFavorites("By folder");
     const family = await screen.findByRole("button", { name: /^Family/ });
-    expect(family.querySelectorAll("[data-ob-collage] > *").length).toBe(4);
+    expect(family.querySelectorAll("[data-ob-collage] > *").length).toBe(2);
   });
 
   it("All shows each favorite once, with the folder one focus away and reachable on touch", async () => {
