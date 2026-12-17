@@ -34,8 +34,8 @@ def prepare(db: Session, source: ShowSource, wanted: dict[Section, bool | None])
     """Reads everything from the database, so the listing can run with no session open."""
     flags: dict[Section, bool] = {"shorts": source.include_shorts, "live": source.include_live}
     changes: dict[Section, SectionChange] = {}
-    on = [s for s, w in wanted.items() if w is True and not flags[s]]
-    off = [s for s, w in wanted.items() if w is False and flags[s]]
+    on: list[Section] = [s for s, w in wanted.items() if w is True and not flags[s]]
+    off: list[Section] = [s for s, w in wanted.items() if w is False and flags[s]]
     for section in off:
         changes[section] = _off(db, source, section)
     for section in on:
