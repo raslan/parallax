@@ -44,7 +44,7 @@ def _order(v: ShowVideo) -> tuple[int, int, int]:
     return (v.season or 0, v.episode or 0, v.id)
 
 
-def _check_files(show: Show, movers: list[ShowVideo]) -> None:
+def check_files(show: Show, movers: list[ShowVideo]) -> None:
     for v in movers:
         if v.state != ShowVideoState.FILED:
             continue
@@ -52,14 +52,14 @@ def _check_files(show: Show, movers: list[ShowVideo]) -> None:
             raise MoveError(f"{v.title or 'A video'} is not where Parallax filed it.")
 
 
-def _season_exists(db: Session, show: Show, season: int) -> bool:
+def season_exists(db: Session, show: Show, season: int) -> bool:
     return (
         db.query(ShowSeason.id).filter_by(show_id=show.id, season=season).first() is not None
         or db.query(ShowVideo.id).filter_by(show_id=show.id, season=season).first() is not None
     )
 
 
-def _check_downloads(db: Session, show: Show, seasons: set[int]) -> None:
+def check_downloads(db: Session, show: Show, seasons: set[int]) -> None:
     busy = (
         db.query(ShowVideo.id)
         .filter(
@@ -97,7 +97,7 @@ def _shifts(db: Session, show: Show, movers: list[ShowVideo]) -> list[tuple[Show
     return out
 
 
-def _tidy(show: Show, seasons: list[int]) -> None:
+def tidy(show: Show, seasons: list[int]) -> None:
     for season in seasons:
         folder = show_files.season_dir(show.folder, season)
         try:
@@ -155,11 +155,11 @@ def _move(db: Session, show: Show, movers: list[ShowVideo], target: int | None) 
     if target is not None:
         if target in sources:
             raise MoveError(f"A video is already in season {target}.")
-        if not _season_exists(db, show, target):
+        if not season_exists(db, show, target):
             raise NotFound(f"Season {target} does not exist in this show.")
-    _check_downloads(db, show, sources | ({target} if target is not None else set()))
+    check_downloads(db, show, sources | ({target} if target is not None else set()))
     shifts = _shifts(db, show, movers)
-    _check_files(show, [*movers, *(v for v, _ in shifts)])
+    check_files(show, [*movers, *(v for v, _ in shifts)])
     journal = show_files.Journal()
     try:
         season, renumbered, emptied = _apply(db, show, movers, shifts, target, journal)
@@ -168,7 +168,7 @@ def _move(db: Session, show: Show, movers: list[ShowVideo], target: int | None) 
         journal.undo()
         db.rollback()
         raise
-    _tidy(show, emptied)
+    tidy(show, emptied)
     return Moved(season=season, moved=len(movers), renumbered=renumbered)
 
 
@@ -180,7 +180,7 @@ def _fetch(db: Session, show: Show, ids: list[int]) -> list[ShowVideo]:
 
 
 @contextmanager
-def _exclusive(show_id: int) -> Iterator[None]:
+def exclusive(show_id: int) -> Iterator[None]:
     with _gate:
         if show_id in _running:
             raise MoveError("A move is already running for this show.")
@@ -195,7 +195,7 @@ def _exclusive(show_id: int) -> Iterator[None]:
 def move_videos(db: Session, show: Show, video_ids: list[int], target: int | None) -> Moved:
     """Moves filed videos to an existing season, or a new one when `target` is None, after the
     target's own episodes. Seasons they leave close the gaps. Nothing changes if it fails."""
-    with _exclusive(show.id):
+    with exclusive(show.id):
         movers = _fetch(db, show, video_ids)
         for v in movers:
             if v.state != ShowVideoState.FILED:
@@ -205,7 +205,7 @@ def move_videos(db: Session, show: Show, video_ids: list[int], target: int | Non
 
 def cut_here(db: Session, show: Show, video_id: int) -> Moved:
     """Starts a new season at a filed video: it and every later episode of its season move."""
-    with _exclusive(show.id):
+    with exclusive(show.id):
         return _cut(db, show, video_id)
 
 

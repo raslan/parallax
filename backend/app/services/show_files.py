@@ -200,6 +200,19 @@ def relocate(
     return final
 
 
+def stash(video: ShowVideo, folder: str, journal: Journal) -> str:
+    """Moves a filed video and its own sidecars into an empty folder, keeping their names, so a
+    batch of renames never meets a name still in use. Returns the video's new path."""
+    src_dir, src_name = os.path.split(video.path or "")
+    names = [src_name, *sidecars(src_dir, src_name, (".nfo", *SUBTITLE_EXTENSIONS))]
+    os.makedirs(folder)
+    journal.made_dirs.append(folder)
+    for name in names:
+        shutil.move(os.path.join(src_dir, name), os.path.join(folder, name))
+        journal.moved.append((os.path.join(src_dir, name), os.path.join(folder, name)))
+    return os.path.join(folder, src_name)
+
+
 def file_video(db: Session, show: Show, video: ShowVideo, src_path: str) -> str:
     """Moves the downloaded file into its season folder, names it SxxExx and writes the NFOs."""
     season, episode = video.season or 1, video.episode or 1

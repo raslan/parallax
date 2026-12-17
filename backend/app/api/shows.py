@@ -15,6 +15,7 @@ from app.services import (
     show_health,
     show_listing,
     show_move,
+    show_reorder,
     show_review,
     show_seasons,
     show_sync,
@@ -36,6 +37,8 @@ from app.show_schemas import (
     ShowPlaylistOut,
     ShowProbeBody,
     ShowProbeOut,
+    ShowReorderBody,
+    ShowReorderOut,
     ShowSourceCreate,
     ShowSourceOut,
     ShowSourceUpdate,
@@ -553,3 +556,21 @@ def delete_show(show_id: int, db: Session = Depends(get_db)) -> None:
     _refuse_while_syncing(show_id)
     db.delete(show)
     db.commit()
+
+
+@router.post("/{show_id}/reorder", summary="Set the order of episodes within and across seasons")
+def reorder_show(
+    show_id: int, body: ShowReorderBody, db: Session = Depends(get_db)
+) -> ShowReorderOut:
+    show = _get(db, show_id)
+    _refuse_while_syncing(show_id)
+    layout = [show_reorder.SeasonLayout(s.season, s.video_ids) for s in body.seasons]
+    try:
+        r = show_reorder.reorder(db, show, layout, body.remove_seasons, body.dry_run)
+    except show_health.HealthError as e:
+        raise HTTPException(e.status, str(e)) from None
+    except OSError:
+        raise HTTPException(
+            500, "A file could not be moved, so nothing was changed. Check the show's folder."
+        ) from None
+    return ShowReorderOut(**vars(r))

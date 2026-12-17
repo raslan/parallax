@@ -45,6 +45,30 @@ class ShowCutBody(BaseModel):
     video_id: int = Field(description="The video that starts a new season, with every later one.")
 
 
+class ShowReorderSeason(BaseModel):
+    season: int | None = Field(
+        None, ge=0, description="An existing season, or leave out for a new one."
+    )
+    video_ids: list[int] = Field(description="The filed videos of the season, in the order wanted.")
+
+
+class ShowReorderBody(BaseModel):
+    seasons: list[ShowReorderSeason] = Field(
+        description="The whole layout: every filed video of the show exactly once."
+    )
+    remove_seasons: list[int] = Field(
+        [], description="Seasons the layout leaves with no records that should be removed."
+    )
+    dry_run: bool = Field(False, description="Only report what would change.")
+
+
+class ShowReorderOut(BaseModel):
+    changed: int = Field(description="Videos that get a new season or episode number.")
+    created: list[int] = Field(description="Numbers of the new seasons.")
+    emptied: list[int] = Field(description="Seasons left with no records at all.")
+    removed: list[int] = Field(description="Seasons removed.")
+
+
 class ShowMoveOut(BaseModel):
     season: int = Field(description="The season the videos are in now.")
     moved: int
