@@ -17,6 +17,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
       listShowEpisodes: vi.fn(),
       syncShow: vi.fn(),
       cancelShowSync: vi.fn(),
+      deleteShowVideo: vi.fn(),
+      redownloadShowVideo: vi.fn(),
+      forgetShowVideo: vi.fn(),
     },
   };
 });
@@ -32,7 +35,8 @@ vi.mock("@/hooks/useEventSource", async () => {
   };
 });
 vi.mock("@/hooks/useIsDesktop", () => ({ useIsDesktop: () => true }));
-vi.mock("@/hooks/useConfirm", () => ({ useConfirm: () => () => Promise.resolve(true) }));
+const confirmMock = vi.hoisted(() => vi.fn((_opts: unknown) => Promise.resolve(true)));
+vi.mock("@/hooks/useConfirm", () => ({ useConfirm: () => confirmMock }));
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -177,6 +181,66 @@ describe("CustomShow sync and episodes", () => {
     expect(screen.getByText("Apple talk")).toBeTruthy();
     expect(screen.getByText(/Season 2 · Cast 2/)).toBeTruthy();
     expect(screen.queryByText("Cherry talk")).toBeNull();
+  });
+});
+
+describe("CustomShow row actions", () => {
+  const openMenu = (title: string) =>
+    fireEvent.pointerDown(screen.getByLabelText(`Actions for ${title}`), {
+      button: 0,
+      ctrlKey: false,
+    });
+
+  it("confirms Delete, says the video will not return, then deletes and reloads", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.listShowEpisodes).mockResolvedValue([episode(1, 1, 1, "Apple talk")]);
+    vi.mocked(api.deleteShowVideo).mockResolvedValue({
+      ...episode(1, 1, 1, "Apple talk"),
+      state: "deleted",
+    });
+    renderPage();
+    await screen.findByText("Apple talk");
+    openMenu("Apple talk");
+    fireEvent.click(await screen.findByText("Delete"));
+    await waitFor(() => expect(api.deleteShowVideo).toHaveBeenCalledWith(4, 1));
+    const opts = confirmMock.mock.calls[0]![0] as { description: string; destructive: boolean };
+    expect(opts.description).toMatch(/will not come back/);
+    expect(opts.destructive).toBe(true);
+    await waitFor(() =>
+      expect(vi.mocked(api.listShowEpisodes).mock.calls.length).toBeGreaterThan(1),
+    );
+  });
+
+  it("does nothing when the confirmation is declined", async () => {
+    confirmMock.mockResolvedValueOnce(false);
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.listShowEpisodes).mockResolvedValue([
+      { ...episode(2, 1, 2, "Gone"), state: "missing" as const },
+    ]);
+    renderPage();
+    await screen.findByText("Gone");
+    openMenu("Gone");
+    fireEvent.click(await screen.findByText("Forget"));
+    await waitFor(() => expect(confirmMock).toHaveBeenCalled());
+    expect(api.forgetShowVideo).not.toHaveBeenCalled();
+  });
+
+  it("downloads a missing video again and forgets one after confirming", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.listShowEpisodes).mockResolvedValue([
+      { ...episode(2, 1, 2, "Gone"), state: "missing" as const },
+    ]);
+    vi.mocked(api.redownloadShowVideo).mockResolvedValue(episode(2, 1, 2, "Gone"));
+    vi.mocked(api.forgetShowVideo).mockResolvedValue(undefined);
+    renderPage();
+    await screen.findByText("Gone");
+    openMenu("Gone");
+    fireEvent.click(await screen.findByText("Download again"));
+    await waitFor(() => expect(api.redownloadShowVideo).toHaveBeenCalledWith(4, 2));
+    openMenu("Gone");
+    fireEvent.click(await screen.findByText("Forget"));
+    await waitFor(() => expect(api.forgetShowVideo).toHaveBeenCalledWith(4, 2));
+    expect(confirmMock).toHaveBeenCalledTimes(1);
   });
 });
 

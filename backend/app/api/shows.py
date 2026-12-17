@@ -30,7 +30,7 @@ from app.schemas import (
     ShowVideoOut,
     ShowVideosBody,
 )
-from app.services import show_listing, show_review, show_sync
+from app.services import show_health, show_listing, show_review, show_sync
 from app.services.common import spawn
 from app.services.show_options import get_base_dir, resolve_folder, safe_show_name, set_base_dir
 
@@ -134,7 +134,9 @@ def create_show(body: ShowCreate, db: Session = Depends(get_db)) -> ShowOut:
 
 @router.get("/{show_id}", summary="Get one show")
 def get_show(show_id: int, db: Session = Depends(get_db)) -> ShowOut:
-    return _out(db, _get(db, show_id))
+    show = _get(db, show_id)
+    show_health.refresh_missing(db, show)
+    return _out(db, show)
 
 
 @router.patch("/{show_id}", summary="Change a show")
@@ -301,7 +303,7 @@ async def sync_stream(show_id: int) -> StreamingResponse:
 def show_episodes(
     show_id: int, state: str | None = None, db: Session = Depends(get_db)
 ) -> list[ShowEpisodeOut]:
-    _get(db, show_id)
+    show_health.refresh_missing(db, _get(db, show_id))
     titles = {
         n: t for n, t in db.query(ShowSeason.season, ShowSeason.title).filter_by(show_id=show_id)
     }
@@ -366,6 +368,46 @@ def approve_video(
 def reject_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> ShowEpisodeOut:
     show, video = _held_video(db, show_id, video_id)
     return _review(db, show, video, lambda: show_review.reject(db, show, video))
+
+
+def _guarded(db: Session, act) -> None:
+    try:
+        act()
+    except show_health.HealthError as e:
+        raise HTTPException(e.status, str(e)) from None
+    except OSError:
+        db.rollback()
+        raise HTTPException(
+            500, "The file could not be removed. Check the show's folder."
+        ) from None
+
+
+def _health(db: Session, show: Show, video: ShowVideo, act) -> ShowEpisodeOut:
+    _guarded(db, act)
+    titles = dict(db.query(ShowSeason.season, ShowSeason.title).filter_by(show_id=show.id))
+    return _episode_out(video, titles)
+
+
+@router.post("/{show_id}/videos/{video_id}/delete", summary="Delete a filed video's file")
+def delete_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> ShowEpisodeOut:
+    show, video = _held_video(db, show_id, video_id)
+    return _health(db, show, video, lambda: show_health.delete_video(db, show, video))
+
+
+@router.post("/{show_id}/videos/{video_id}/redownload", summary="Fetch a missing video again")
+def redownload_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> ShowEpisodeOut:
+    show, video = _held_video(db, show_id, video_id)
+    return _health(db, show, video, lambda: show_health.redownload(db, show, video))
+
+
+@router.post(
+    "/{show_id}/videos/{video_id}/forget",
+    summary="Drop a missing or deleted video's record",
+    status_code=204,
+)
+def forget_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> None:
+    show, video = _held_video(db, show_id, video_id)
+    _guarded(db, lambda: show_health.forget(db, show, video))
 
 
 @router.post("/{show_id}/review/approve-all", summary="File every held video, or the ones given")

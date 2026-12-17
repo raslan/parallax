@@ -13,6 +13,7 @@ _TAKEN = (
     ShowVideoState.HELD,
     ShowVideoState.FILED,
     ShowVideoState.MISSING,
+    ShowVideoState.FAILED,
 )
 _PARTIAL = (".part", ".ytdl", ".temp")
 

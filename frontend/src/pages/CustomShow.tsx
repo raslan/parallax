@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useEventSource } from "@/hooks/useEventSource";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useShowEpisodeActions } from "@/hooks/useShowEpisodeActions";
 import type { NewSourcePayload, ShowSource, SyncSnapshot } from "@/types/shows";
 
 export function CustomShow() {
@@ -95,6 +96,8 @@ export function CustomShow() {
     mutationFn: (sourceId: number) => api.deleteShowSource(id, sourceId),
     onSettled: refresh,
   });
+
+  const rows = useShowEpisodeActions(id);
 
   const removeSource = async (source: ShowSource) => {
     const ok = await confirm({
@@ -198,7 +201,13 @@ export function CustomShow() {
             No episodes yet.
           </p>
         ) : (
-          <EpisodeTable episodes={listed} query={query} />
+          <EpisodeTable
+            episodes={listed}
+            query={query}
+            onDelete={(e) => void rows.remove(e)}
+            onRedownload={rows.redownload}
+            onForget={(e) => void rows.forget(e)}
+          />
         )}
       </section>
 

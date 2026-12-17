@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { ChevronRight, Film } from "lucide-react";
+import { ChevronRight, Film, MoreHorizontal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { EMPTY_VALUE, formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -24,7 +31,59 @@ function matchesEpisode(e: ShowEpisode, needle: string) {
   );
 }
 
-function EpisodeRow({ episode: e }: { episode: ShowEpisode }) {
+export interface EpisodeActions {
+  onDelete: (e: ShowEpisode) => void;
+  onRedownload: (e: ShowEpisode) => void;
+  onForget: (e: ShowEpisode) => void;
+}
+
+function RowMenu({ episode: e, actions }: { episode: ShowEpisode; actions: EpisodeActions }) {
+  const gone = e.state === "missing" || e.state === "deleted";
+  if (!gone && e.state !== "filed") return null;
+  const label = e.title || "Untitled";
+  const item = "pointer-coarse:min-h-11";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Actions for ${label}`}
+          className="shrink-0 pointer-coarse:size-11"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {gone ? (
+          <>
+            <DropdownMenuItem className={item} onSelect={() => actions.onRedownload(e)}>
+              Download again
+            </DropdownMenuItem>
+            <DropdownMenuItem className={item} onSelect={() => actions.onForget(e)}>
+              Forget
+            </DropdownMenuItem>
+          </>
+        ) : (
+          <DropdownMenuItem
+            className={cn("text-destructive focus:text-destructive", item)}
+            onSelect={() => actions.onDelete(e)}
+          >
+            Delete
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function EpisodeRow({
+  episode: e,
+  actions,
+}: {
+  episode: ShowEpisode;
+  actions: EpisodeActions | undefined;
+}) {
   const badge = BADGES[e.state];
   const meta = e.duration == null ? EMPTY_VALUE : formatDuration(e.duration);
   return (
@@ -68,12 +127,21 @@ function EpisodeRow({ episode: e }: { episode: ShowEpisode }) {
       <span className="w-14 shrink-0 text-right font-mono text-xs text-muted-foreground tabular-nums stacked:hidden">
         {meta}
       </span>
+      {actions && <RowMenu episode={e} actions={actions} />}
     </li>
   );
 }
 
 /** Episodes grouped by season. Filtering only hides rows; which seasons are folded stays put. */
-export function EpisodeTable({ episodes, query }: { episodes: ShowEpisode[]; query: string }) {
+export function EpisodeTable({
+  episodes,
+  query,
+  onDelete,
+  onRedownload,
+  onForget,
+}: { episodes: ShowEpisode[]; query: string } & Partial<EpisodeActions>) {
+  const actions =
+    onDelete && onRedownload && onForget ? { onDelete, onRedownload, onForget } : undefined;
   const [closed, setClosed] = useState<ReadonlySet<number>>(new Set());
   const [listRef] = useAutoAnimate<HTMLDivElement>();
   const needle = query.trim().toLowerCase();
@@ -117,7 +185,7 @@ export function EpisodeTable({ episodes, query }: { episodes: ShowEpisode[]; que
           <CollapsibleContent>
             <ul className="divide-y divide-border/50">
               {rows.map((e) => (
-                <EpisodeRow key={e.id} episode={e} />
+                <EpisodeRow key={e.id} episode={e} actions={actions} />
               ))}
             </ul>
           </CollapsibleContent>

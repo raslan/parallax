@@ -46,6 +46,12 @@ export const showsApi = {
     }),
   rejectShowVideo: (showId: number, videoId: number) =>
     req<ShowEpisode>(`/shows/${showId}/videos/${videoId}/reject`, { method: "POST" }),
+  deleteShowVideo: (showId: number, videoId: number) =>
+    req<ShowEpisode>(`/shows/${showId}/videos/${videoId}/delete`, { method: "POST" }),
+  redownloadShowVideo: (showId: number, videoId: number) =>
+    req<ShowEpisode>(`/shows/${showId}/videos/${videoId}/redownload`, { method: "POST" }),
+  forgetShowVideo: (showId: number, videoId: number) =>
+    req<void>(`/shows/${showId}/videos/${videoId}/forget`, { method: "POST" }),
   approveAllShowVideos: (showId: number, videoIds?: number[]) =>
     req<{ approved: number; skipped: number[] }>(`/shows/${showId}/review/approve-all`, {
       method: "POST",

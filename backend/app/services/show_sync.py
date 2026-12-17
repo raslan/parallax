@@ -14,7 +14,14 @@ from app.database import SessionLocal
 from app.models.download import Download, DownloadStatus
 from app.models.settings import get_setting
 from app.models.show import Show, ShowSource, ShowVideo, ShowVideoState
-from app.services import nfo, show_files, show_listing, show_options, show_records
+from app.services import (
+    nfo,
+    show_files,
+    show_health,
+    show_listing,
+    show_options,
+    show_records,
+)
 from app.services.common import now
 from app.services.downloader import cancel_download, run_download
 
@@ -175,6 +182,13 @@ def _sweep_staging(show_folder: str) -> None:
             shutil.rmtree(folder, ignore_errors=True)
 
 
+def _refresh_missing(show_id: int) -> None:
+    with SessionLocal() as db:
+        show = db.get(Show, show_id)
+        if show is not None:
+            show_health.refresh_missing(db, show)
+
+
 async def _sync(show_id: int, run: Run) -> None:
     with SessionLocal() as db:
         show = db.get(Show, show_id)
@@ -185,6 +199,12 @@ async def _sync(show_id: int, run: Run) -> None:
             run.error = problem
             return
         _sweep_staging(show.folder)
+        db.expunge_all()
+    await asyncio.to_thread(_refresh_missing, show_id)
+    with SessionLocal() as db:
+        show = db.get(Show, show_id)
+        if show is None:
+            return
         sources = list(show.sources)
         known = {
             vid

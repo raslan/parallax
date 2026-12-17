@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { EpisodeTable } from "./EpisodeTable";
 import type { EpisodeState, ShowEpisode } from "@/types/shows";
 
@@ -38,6 +38,51 @@ describe("EpisodeTable", () => {
     expect(screen.getByText("Missing")).toBeTruthy();
     expect(screen.getByText("Deleted")).toBeTruthy();
     expect(screen.queryByText("Failed")).toBeNull();
+  });
+
+  it("offers Download again and Forget on a missing row, Delete on a filed one", async () => {
+    const actions = { onDelete: vi.fn(), onRedownload: vi.fn(), onForget: vi.fn() };
+    render(
+      <EpisodeTable
+        query=""
+        {...actions}
+        episodes={[ep(1, 1, "filed", "Kept"), ep(2, 1, "missing", "Gone")]}
+      />,
+    );
+    const open = (title: string) =>
+      fireEvent.pointerDown(screen.getByLabelText(`Actions for ${title}`), {
+        button: 0,
+        ctrlKey: false,
+      });
+    expect(screen.getByText("Missing").className).toContain("text-warning");
+
+    open("Gone");
+    expect(screen.queryByText("Delete")).toBeNull();
+    fireEvent.click(await screen.findByText("Forget"));
+    expect(actions.onForget).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
+    open("Gone");
+    fireEvent.click(await screen.findByText("Download again"));
+    expect(actions.onRedownload).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
+
+    open("Kept");
+    expect(screen.queryByText("Forget")).toBeNull();
+    fireEvent.click(await screen.findByText("Delete"));
+    expect(actions.onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+  });
+
+  it("dims a deleted row and still offers Download again and Forget", async () => {
+    render(
+      <EpisodeTable
+        query=""
+        onDelete={vi.fn()}
+        onRedownload={vi.fn()}
+        onForget={vi.fn()}
+        episodes={[ep(3, 1, "deleted", "Bin")]}
+      />,
+    );
+    fireEvent.pointerDown(screen.getByLabelText("Actions for Bin"), { button: 0, ctrlKey: false });
+    expect(await screen.findByText("Download again")).toBeTruthy();
+    expect(screen.getByText("Forget")).toBeTruthy();
   });
 
   it("says nothing matches when the search empties every season", () => {
