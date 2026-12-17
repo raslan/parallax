@@ -117,9 +117,9 @@ export function CustomShows() {
       </div>
 
       {shows.isLoading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-20 w-full" />
+            <Skeleton key={i} className="aspect-2/3 w-full" />
           ))}
         </div>
       ) : all.length === 0 ? (
@@ -137,7 +137,10 @@ export function CustomShows() {
             placeholder="Search shows…"
             className="w-full sm:w-64"
           />
-          <div ref={listRef} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div
+            ref={listRef}
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
+          >
             {visible.map((show) => (
               <ShowCard key={show.id} show={show} />
             ))}

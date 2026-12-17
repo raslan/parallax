@@ -62,6 +62,7 @@ const show = (id: number, name: string) => ({
   held_count: 0,
   missing_count: 0,
   syncing: false,
+  has_poster: false,
 });
 
 function renderPage() {
@@ -96,8 +97,32 @@ describe("Custom Shows page", () => {
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Alpha" } });
     fireEvent.click(screen.getByRole("button", { name: "Create show" }));
 
-    expect(await screen.findByText("/shows/Alpha")).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Alpha" })).toBeDefined();
     expect(vi.mocked(api.createShow).mock.calls[0]![0]).toEqual({ name: "Alpha" });
+  });
+
+  it("shows a poster card with its counts and badges", async () => {
+    vi.mocked(api.listShows).mockResolvedValue([
+      {
+        ...show(1, "Alpha"),
+        has_poster: true,
+        season_count: 2,
+        episode_count: 5,
+        held_count: 3,
+        missing_count: 1,
+        syncing: true,
+      },
+      show(2, "Beta"),
+    ]);
+    const { container } = renderPage();
+
+    expect(await screen.findByText("2 seasons · 5 episodes")).toBeDefined();
+    expect(screen.getByText("3 held")).toBeDefined();
+    expect(screen.getByText("1 missing")).toBeDefined();
+    expect(screen.getByText("Syncing")).toBeDefined();
+    const imgs = container.querySelectorAll("img");
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.getAttribute("src")).toContain("/api/shows/1/poster");
   });
 
   it("sends a folder of its own, and Use global drops it again", async () => {

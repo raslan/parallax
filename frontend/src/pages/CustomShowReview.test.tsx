@@ -59,6 +59,7 @@ const show = {
   held_count: 3,
   missing_count: 0,
   syncing: false,
+  has_poster: false,
   sources: [
     {
       id: 9,

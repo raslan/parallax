@@ -53,6 +53,7 @@ export interface Show {
   held_count: number;
   missing_count: number;
   syncing: boolean;
+  has_poster: boolean;
 }
 
 export type EpisodeState =

@@ -10,24 +10,44 @@ export function ShowCard({ show }: { show: Show }) {
       to={`/custom-shows/${show.id}`}
       className="block min-w-0 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Card className="flex min-w-0 animate-fade-in items-center gap-3 bg-px-surface p-4 transition-colors hover:bg-accent/40">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <Tv className="h-5 w-5" aria-hidden />
+      <Card className="min-w-0 animate-fade-in overflow-hidden bg-px-surface transition-colors hover:bg-accent/40">
+        <div className="flex aspect-2/3 w-full items-center justify-center bg-primary/10 text-primary">
+          {show.has_poster ? (
+            <img
+              src={`/api/shows/${show.id}/poster?v=${encodeURIComponent(show.last_synced_at ?? "")}`}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <Tv className="h-10 w-10" aria-hidden />
+          )}
         </div>
-        <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold">{show.name}</h2>
-          <p className="truncate font-mono text-xs text-muted-foreground">{show.folder}</p>
-          <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-            <span>
-              {show.season_count} {show.season_count === 1 ? "season" : "seasons"} ·{" "}
-              {show.episode_count} {show.episode_count === 1 ? "episode" : "episodes"}
-            </span>
-            {show.syncing && (
-              <Badge variant="outline" className="text-2xs">
-                Syncing
-              </Badge>
-            )}
+        <div className="min-w-0 space-y-1.5 p-3">
+          <h2 className="break-words text-sm font-semibold">{show.name}</h2>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {show.season_count} {show.season_count === 1 ? "season" : "seasons"} ·{" "}
+            {show.episode_count} {show.episode_count === 1 ? "episode" : "episodes"}
           </p>
+          {(show.syncing || show.held_count > 0 || show.missing_count > 0) && (
+            <div className="flex flex-wrap gap-1.5">
+              {show.syncing && (
+                <Badge variant="outline" className="text-2xs">
+                  Syncing
+                </Badge>
+              )}
+              {show.held_count > 0 && (
+                <Badge variant="outline" className="text-2xs">
+                  {show.held_count} held
+                </Badge>
+              )}
+              {show.missing_count > 0 && (
+                <Badge variant="outline" className="text-2xs">
+                  {show.missing_count} missing
+                </Badge>
+              )}
+            </div>
+          )}
         </div>
       </Card>
     </Link>

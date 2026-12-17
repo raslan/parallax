@@ -45,6 +45,7 @@ const show: Show = {
   held_count: 0,
   missing_count: 0,
   syncing: false,
+  has_poster: false,
 };
 
 function Harness({ save }: { save: (p: ShowSettingsPatch) => void }) {
