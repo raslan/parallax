@@ -103,12 +103,29 @@ def next_episode(db: Session, show_id: int, season: int) -> int:
     return (top or 0) + 1
 
 
+def _channels_oldest_first(
+    videos: list[ShowVideo], sources: dict[int, ShowSource]
+) -> list[ShowVideo]:
+    """A channel lists newest first; its videos take the batch's slots in reverse so the oldest
+    gets the first number. Playlist videos keep the listing order."""
+    out = list(videos)
+    for source_id, source in sources.items():
+        if not _newest_first(source):
+            continue
+        slots = [i for i, v in enumerate(videos) if v.source_id == source_id]
+        for slot, v in zip(slots, [videos[i] for i in reversed(slots)], strict=True):
+            out[slot] = v
+    return out
+
+
 def assign(db: Session, show: Show, batch: list[ShowVideo]) -> None:
     """Gives each video without a number its season and episode; numbers already given stay."""
     todo = [v for v in batch if v.episode is None]
+    sources = {s.id: s for s in show.sources}
     if show.episode_order == "upload_date":
         todo.sort(key=lambda v: (v.upload_date is None, v.upload_date or ""))
-    sources = {s.id: s for s in show.sources}
+    else:
+        todo = _channels_oldest_first(todo, sources)
     for v in todo:
         source = sources.get(v.source_id) if v.source_id is not None else None
         if source is None:

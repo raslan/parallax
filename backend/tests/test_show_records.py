@@ -130,6 +130,30 @@ def test_playlist_order_follows_the_batch(db, show):
     assert (a.episode, b.episode) == (1, 2)
 
 
+def test_channel_first_sync_numbers_oldest_first_then_continues(db, show):
+    show.sources[0].kind = "channel"
+    newest, middle, oldest = (video(db, show, n) for n in ("n", "m", "o"))
+    show_records.assign(db, show, [newest, middle, oldest])
+    assert [v.episode for v in (oldest, middle, newest)] == [1, 2, 3]
+    later = video(db, show, "later")
+    show_records.assign(db, show, [later])
+    assert later.episode == 4
+
+
+def test_playlist_batches_keep_listing_order_beside_a_channel(db, show):
+    show.sources[0].kind = "channel"
+    playlist = ShowSource(url="p", kind="playlist", title="P", position=1, season_number=2)
+    show.sources.append(playlist)
+    db.flush()
+    c1, c2 = video(db, show, "c1"), video(db, show, "c2")
+    p1 = video(db, show, "p1")
+    p2 = video(db, show, "p2")
+    p1.source_id = p2.source_id = playlist.id
+    show_records.assign(db, show, [c1, c2, p1, p2])
+    assert (c2.episode, c1.episode) == (1, 2)
+    assert (p1.episode, p2.episode) == (1, 2)
+
+
 def test_assign_keeps_numbers_already_given(db, show):
     done = video(db, show, "d", season=1, episode=5)
     new = video(db, show, "n")

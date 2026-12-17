@@ -127,6 +127,17 @@ describe("CustomShow sync and episodes", () => {
     await waitFor(() => expect(api.syncShow).toHaveBeenCalledWith(4));
   });
 
+  it("keeps Sync disabled after a press until the stream catches up", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.syncShow).mockResolvedValue({ started: true });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /^Sync$/ }));
+    const busy = await screen.findByRole("button", { name: /Syncing/ });
+    expect(busy.hasAttribute("disabled")).toBe(true);
+    fireEvent.click(busy);
+    expect(api.syncShow).toHaveBeenCalledTimes(1);
+  });
+
   it("disables Sync and shows per-video progress while the stream says active", async () => {
     stream.snapshot = {
       active: true,

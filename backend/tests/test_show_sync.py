@@ -187,3 +187,46 @@ def test_snapshot_reports_progress_of_a_running_sync(env, show):
     snap = show_sync.snapshot(show)
     assert snap["active"] is True and snap["total"] == 1 and snap["done"] == 0
     assert snap["videos"][0]["progress"] == 42.0
+
+
+def test_filing_runs_off_the_event_loop(env, show, listing, downloads, monkeypatch):
+    import threading
+
+    seen = []
+    real = show_sync._finish
+    monkeypatch.setattr(
+        show_sync, "_finish", lambda *a: (seen.append(threading.current_thread()), real(*a))
+    )
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    assert seen and seen[0] is not threading.main_thread()
+
+
+def test_each_filed_video_is_committed_before_the_next(env, show, listing, downloads, monkeypatch):
+    real = show_sync.show_files.file_video
+    calls = []
+
+    def flaky(db, s, v, path):
+        calls.append(v.video_id)
+        if len(calls) == 2:
+            raise RuntimeError("stop")
+        return real(db, s, v, path)
+
+    monkeypatch.setattr(show_sync.show_files, "file_video", flaky)
+    listing["entries"] = [entry("a"), entry("b")]
+    with pytest.raises(RuntimeError):
+        asyncio.run(show_sync.run_sync(show))
+    got = rows(env, show)
+    assert (got["a"].state, got["b"].state) == (ShowVideoState.FILED, ShowVideoState.FAILED)
+    assert got["a"].path and os.path.isfile(got["a"].path)
+
+
+def test_stale_staging_is_swept_and_staging_removed(env, show, listing, downloads, tmp_path):
+    pending = tmp_path / "Alpha" / ".pending"
+    (pending / "sync-old").mkdir(parents=True)
+    (pending / "sync-old" / "x.mp4.part").write_bytes(b"p")
+    (pending / "sync-held").mkdir()
+    (pending / "sync-held" / "clip.mp4").write_bytes(b"c")
+    listing["entries"] = []
+    asyncio.run(show_sync.run_sync(show))
+    assert sorted(p.name for p in pending.iterdir() if p.name.startswith("sync-")) == ["sync-held"]

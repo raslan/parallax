@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Link, useParams } from "react-router";
@@ -40,20 +40,33 @@ export function CustomShow() {
 
   const [snapshot, setSnapshot] = useState<SyncSnapshot | null>(null);
   const [query, setQuery] = useState("");
+  const [started, setStarted] = useState(false);
   const wasActive = useRef(false);
   useEventSource<SyncSnapshot>(Number.isInteger(id) ? api.showSyncStreamUrl(id) : null, (snap) => {
     setSnapshot(snap);
+    if (snap.active || snap.error) setStarted(false);
     if (wasActive.current && !snap.active) refresh();
     wasActive.current = snap.active;
   });
+  useEffect(() => {
+    if (!started) return;
+    const timer = setTimeout(() => setStarted(false), 5000);
+    return () => clearTimeout(timer);
+  }, [started]);
   const episodes = useQuery({
     queryKey: qk.showEpisodes(id),
     queryFn: () => api.listShowEpisodes(id),
     enabled: Number.isInteger(id),
   });
-  const sync = useMutation({ mutationFn: () => api.syncShow(id) });
+  const sync = useMutation({
+    mutationFn: () => api.syncShow(id),
+    onSuccess: () => {
+      setStarted(true);
+      void qc.invalidateQueries({ queryKey: qk.show(id) });
+    },
+  });
   const cancel = useMutation({ mutationFn: () => api.cancelShowSync(id) });
-  const syncing = snapshot?.active ?? show.data?.syncing ?? false;
+  const syncing = started || (snapshot?.active ?? show.data?.syncing ?? false);
   const listed = (episodes.data ?? []).filter(
     (e) => e.state !== "held" && e.state !== "rejected" && e.state !== "skipped",
   );

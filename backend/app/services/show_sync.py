@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import tempfile
 from dataclasses import dataclass, field
 
@@ -127,6 +128,7 @@ def _file_all(db: Session, show: Show, done: list[tuple[ShowVideo, str]]) -> Non
     for v, path in done:
         v.upload_date = nfo.probe_date_and_plot(path)[0] or v.upload_date
     show_records.assign(db, show, [v for v, _ in done])
+    db.commit()
     for v, path in done:
         try:
             show_files.file_video(db, show, v, path)
@@ -134,6 +136,38 @@ def _file_all(db: Session, show: Show, done: list[tuple[ShowVideo, str]]) -> Non
         except OSError:
             logger.exception("show %s: could not file %s", show.id, v.video_id)
             v.state = ShowVideoState.FAILED
+        db.commit()
+
+
+def _finish(show_id: int, video_ids: list[int]) -> None:
+    """Files the finished downloads. Blocking, so it runs in a thread with its own session."""
+    with SessionLocal() as db:
+        show = db.get(Show, show_id)
+        if show is None:
+            return
+        videos = [db.get(ShowVideo, i) for i in video_ids]
+        done = _collect(db, [v for v in videos if v is not None])
+        db.commit()
+        _file_all(db, show, done)
+        show.last_synced_at = now()
+        db.commit()
+
+
+_PARTIAL_SUFFIXES = (".part", ".ytdl", ".temp")
+
+
+def _sweep_staging(show_folder: str) -> None:
+    """Removes staging folders an earlier sync left behind that hold nothing but partial files."""
+    pending = os.path.join(show_folder, ".pending")
+    if not os.path.isdir(pending):
+        return
+    for name in os.listdir(pending):
+        folder = os.path.join(pending, name)
+        if not (name.startswith("sync-") and os.path.isdir(folder)):
+            continue
+        files = os.listdir(folder)
+        if all(f.endswith(_PARTIAL_SUFFIXES) for f in files):
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 async def _sync(show_id: int, run: Run) -> None:
@@ -145,6 +179,7 @@ async def _sync(show_id: int, run: Run) -> None:
         if problem:
             run.error = problem
             return
+        _sweep_staging(show.folder)
         sources = list(show.sources)
         known = {
             vid
@@ -171,22 +206,16 @@ async def _sync(show_id: int, run: Run) -> None:
         db.commit()
         run.video_ids = [v.id for v in videos]
         download_ids = [v.download_id for v in videos if v.download_id]
-    run.phase = "downloading"
-    await asyncio.gather(*(run_download(i, max_concurrent) for i in download_ids))
-    run.phase = "filing"
-    with SessionLocal() as db:
-        show = db.get(Show, show_id)
-        if show is None:
-            return
-        videos = [db.get(ShowVideo, i) for i in run.video_ids]
-        done = _collect(db, [v for v in videos if v is not None])
-        _file_all(db, show, done)
-        show.last_synced_at = now()
-        db.commit()
     try:
-        os.rmdir(staging)
-    except OSError:
-        pass
+        run.phase = "downloading"
+        await asyncio.gather(*(run_download(i, max_concurrent) for i in download_ids))
+        run.phase = "filing"
+        await asyncio.to_thread(_finish, show_id, run.video_ids)
+    finally:
+        try:
+            os.rmdir(staging)
+        except OSError:
+            pass
 
 
 async def run_sync(show_id: int) -> None:
