@@ -355,7 +355,9 @@ def delete_source(
             raise HTTPException(e.status, str(e)) from None
         except OSError:
             raise HTTPException(
-                500, "A file could not be removed. Check the show's folder."
+                500,
+                "A file could not be removed. Videos already removed are gone; the rest and "
+                "the source were kept. Check the show's folder, then remove the source again.",
             ) from None
     show.sources.remove(source)
     for i, s in enumerate(show.sources):

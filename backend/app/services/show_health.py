@@ -105,10 +105,15 @@ _REMOVABLE = (
 
 
 def source_videos(db: Session, source: ShowSource) -> list[ShowVideo]:
-    """The source's records a removal can delete: everything but the ones already deleted."""
+    """The source's records a removal can delete: the ones the show lists, so not those already
+    deleted nor the skipped ones with an error, which are hidden."""
     return (
         db.query(ShowVideo)
-        .filter(ShowVideo.source_id == source.id, ShowVideo.state.in_(_REMOVABLE))
+        .filter(
+            ShowVideo.source_id == source.id,
+            ShowVideo.state.in_(_REMOVABLE),
+            ~((ShowVideo.state == ShowVideoState.SKIPPED) & ShowVideo.last_error.is_not(None)),
+        )
         .all()
     )
 

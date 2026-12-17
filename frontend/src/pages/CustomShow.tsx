@@ -155,6 +155,7 @@ export function CustomShow() {
         key={removal.removing?.id}
         source={removal.removing}
         preview={removal.preview}
+        previewFailed={removal.previewFailed}
         onCancel={removal.cancel}
         onConfirm={removal.confirm}
       />

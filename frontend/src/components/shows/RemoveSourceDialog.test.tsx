@@ -37,6 +37,26 @@ describe("RemoveSourceDialog", () => {
     expect(onConfirm).toHaveBeenCalledWith(true);
   });
 
+  it("says so when the count failed, blocks delete and still keeps", () => {
+    const onConfirm = vi.fn();
+    render(
+      <RemoveSourceDialog
+        source={source}
+        preview={undefined}
+        previewFailed
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+    fireEvent.click(screen.getByText("Delete this source's videos"));
+    expect(screen.getByText(/could not be counted/)).toBeTruthy();
+    const go = screen.getByRole("button", { name: "Remove and delete videos" });
+    expect((go as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText("Keep the videos"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(onConfirm).toHaveBeenCalledWith(false);
+  });
+
   it("waits for the count before it can delete", () => {
     const onConfirm = vi.fn();
     render(

@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
-from app.services import show_sync
+from app.services import show_health, show_sync
 
 
 @pytest.fixture(autouse=True)
@@ -135,3 +135,57 @@ def test_a_file_outside_the_show_folder_is_left_and_nothing_goes(client, engine,
     assert stray.exists()
     assert "a1" in _names(engine)
     assert len(client.get(f"/api/shows/{world['show']}").json()["sources"]) == 2
+
+
+@pytest.mark.parametrize("how", ["symlink", "dotdot"])
+def test_a_path_that_escapes_the_show_folder_deletes_nothing(client, engine, world, tmp_path, how):
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    target = outside / "x.mp4"
+    target.write_bytes(b"x")
+    f = world["folder"]
+    if how == "symlink":
+        (f / "Season 01" / "link").symlink_to(outside)
+        path = f / "Season 01" / "link" / "x.mp4"
+    else:
+        path = f / "Season 01" / ".." / ".." / "elsewhere" / "x.mp4"
+    with Session(engine) as s:
+        s.query(ShowVideo).filter_by(video_id="a2").update({"path": str(path)})
+        s.commit()
+    assert client.delete(_url(world) + "?delete_videos=true").status_code == 409
+    assert target.exists()
+    assert (f / "Season 01" / "a1.mp4").exists()
+    assert {"a1", "a2", "held"} <= _names(engine)
+    assert len(client.get(f"/api/shows/{world['show']}").json()["sources"]) == 2
+
+
+def test_a_file_that_cannot_be_removed_keeps_the_rest_and_the_source(
+    client, engine, world, monkeypatch
+):
+    real = show_health.remove_files
+    calls = []
+
+    def flaky(path):
+        calls.append(path)
+        if len(calls) == 2:
+            raise OSError("denied")
+        real(path)
+
+    monkeypatch.setattr(show_health, "remove_files", flaky)
+    before = _names(engine)
+    r = client.delete(_url(world) + "?delete_videos=true")
+    assert r.status_code == 500
+    assert "already removed are gone" in r.json()["detail"]
+    assert len(client.get(f"/api/shows/{world['show']}").json()["sources"]) == 2
+    assert len(before) - len(_names(engine)) == 1
+    assert "b1" in _names(engine)
+
+
+def test_hidden_skipped_rows_are_not_counted_or_deleted(client, engine, world):
+    with Session(engine) as s:
+        s.query(ShowVideo).filter_by(video_id="skip").update({"last_error": "Private."})
+        s.commit()
+    got = client.get(_url(world) + "/removal-preview").json()
+    assert got["videos"] == 5
+    assert client.delete(_url(world) + "?delete_videos=true").status_code == 204
+    assert "skip" in _names(engine)

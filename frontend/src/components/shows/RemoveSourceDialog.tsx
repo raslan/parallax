@@ -22,11 +22,13 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export function RemoveSourceDialog({
   source,
   preview,
+  previewFailed = false,
   onCancel,
   onConfirm,
 }: {
   source: ShowSource | null;
   preview: SourceRemovalPreview | undefined;
+  previewFailed?: boolean;
   onCancel: () => void;
   onConfirm: (deleteVideos: boolean) => void;
 }) {
@@ -53,7 +55,9 @@ export function RemoveSourceDialog({
           {deleting
             ? preview
               ? `This deletes ${plural(preview.videos, "video")} of this source (${plural(preview.files, "file")} on disk, with subtitles and info files) and any season left empty. Other episodes keep their numbers; nothing is renumbered. This cannot be undone.`
-              : "Counting the videos…"
+              : previewFailed
+                ? "The videos could not be counted, so they cannot be deleted now. You can still keep them."
+                : "Counting the videos…"
             : "Videos already in the show stay, and so do their files."}
         </p>
         <AlertDialogFooter>

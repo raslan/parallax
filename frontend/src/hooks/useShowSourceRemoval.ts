@@ -11,6 +11,7 @@ export function useShowSourceRemoval(showId: number, onSettled: () => void) {
     queryFn: () => api.showSourceRemovalPreview(showId, removing?.id ?? 0),
     enabled: removing !== null,
     gcTime: 0,
+    retry: false,
   });
   const remove = useMutation({
     mutationFn: (v: { sourceId: number; deleteVideos: boolean }) =>
@@ -26,6 +27,7 @@ export function useShowSourceRemoval(showId: number, onSettled: () => void) {
     start: setRemoving,
     cancel: () => setRemoving(null),
     preview: preview.data,
+    previewFailed: preview.isError,
     confirm,
   };
 }
