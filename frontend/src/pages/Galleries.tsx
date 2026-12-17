@@ -343,7 +343,7 @@ export function Galleries() {
               onUpdate={gdl.update}
               updateTitle="Update gallery-dl to latest nightly"
             >
-              <span className="text-3xs text-muted-foreground pointer-coarse:content-center">
+              <span className="text-xs text-foreground/80 pointer-coarse:content-center">
                 yt-dlp channel:{" "}
                 <RouterLink
                   to="/settings?tab=downloads"

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { NewVersionBadge } from "./NewVersionBadge";
 
 /** A download page's tool version and its updater, under the page description. */
@@ -22,14 +23,16 @@ export function ToolVersionLine({
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 *:whitespace-nowrap pointer-coarse:*:min-h-11">
       {label && (
-        <span className="text-3xs text-muted-foreground font-mono pointer-coarse:content-center">
-          {label}
+        <span className="text-xs text-foreground/80 pointer-coarse:content-center">
+          Using <span className="font-mono">{label}</span>
         </span>
       )}
-      <button
+      <Button
+        variant="outline"
+        size="sm"
         onClick={onUpdate}
         disabled={updating}
-        className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
+        className="h-7 gap-1.5 px-2.5 text-xs pointer-coarse:h-11"
         title={updateTitle}
       >
         {updating ? (
@@ -38,7 +41,7 @@ export function ToolVersionLine({
           <RefreshCw className="h-3 w-3" />
         )}
         Update
-      </button>
+      </Button>
       {newVersion && <NewVersionBadge />}
       {children}
     </div>
