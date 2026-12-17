@@ -1,6 +1,9 @@
 """Moving videos to another season of a show: files, NFOs and records in one pass."""
 
 import os
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from sqlalchemy import func
@@ -16,6 +19,10 @@ _CARRY = (
     ShowVideoState.HELD,
     ShowVideoState.FAILED,
 )
+
+
+_running: set[int] = set()
+_gate = threading.Lock()
 
 
 class MoveError(show_health.HealthError):
@@ -107,10 +114,10 @@ def _apply(
     db: Session,
     show: Show,
     movers: list[ShowVideo],
+    shifts: list[tuple[ShowVideo, int]],
     target: int | None,
     journal: show_files.Journal,
 ) -> tuple[int, int, list[int]]:
-    shifts = _shifts(db, show, movers)
     if target is None:
         target = show_seasons.next_free(db, show)
         db.add(ShowSeason(show_id=show.id, season=target, key=f"moved:{target}", title=None))
@@ -151,10 +158,11 @@ def _move(db: Session, show: Show, movers: list[ShowVideo], target: int | None) 
         if not _season_exists(db, show, target):
             raise NotFound(f"Season {target} does not exist in this show.")
     _check_downloads(db, show, sources | ({target} if target is not None else set()))
-    _check_files(show, movers)
+    shifts = _shifts(db, show, movers)
+    _check_files(show, [*movers, *(v for v, _ in shifts)])
     journal = show_files.Journal()
     try:
-        season, renumbered, emptied = _apply(db, show, movers, target, journal)
+        season, renumbered, emptied = _apply(db, show, movers, shifts, target, journal)
         db.commit()
     except BaseException:
         journal.undo()
@@ -171,18 +179,37 @@ def _fetch(db: Session, show: Show, ids: list[int]) -> list[ShowVideo]:
     return rows
 
 
+@contextmanager
+def _exclusive(show_id: int) -> Iterator[None]:
+    with _gate:
+        if show_id in _running:
+            raise MoveError("A move is already running for this show.")
+        _running.add(show_id)
+    try:
+        yield
+    finally:
+        with _gate:
+            _running.discard(show_id)
+
+
 def move_videos(db: Session, show: Show, video_ids: list[int], target: int | None) -> Moved:
     """Moves filed videos to an existing season, or a new one when `target` is None, after the
     target's own episodes. Seasons they leave close the gaps. Nothing changes if it fails."""
-    movers = _fetch(db, show, video_ids)
-    for v in movers:
-        if v.state != ShowVideoState.FILED:
-            raise MoveError("Only videos filed in the show can be moved.")
-    return _move(db, show, movers, target)
+    with _exclusive(show.id):
+        movers = _fetch(db, show, video_ids)
+        for v in movers:
+            if v.state != ShowVideoState.FILED:
+                raise MoveError("Only videos filed in the show can be moved.")
+        return _move(db, show, movers, target)
 
 
 def cut_here(db: Session, show: Show, video_id: int) -> Moved:
     """Starts a new season at a filed video: it and every later episode of its season move."""
+    with _exclusive(show.id):
+        return _cut(db, show, video_id)
+
+
+def _cut(db: Session, show: Show, video_id: int) -> Moved:
     (video,) = _fetch(db, show, [video_id])
     if video.state != ShowVideoState.FILED or video.season is None or video.episode is None:
         raise MoveError("Only a video filed in the show can start a season.")

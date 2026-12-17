@@ -152,6 +152,7 @@ def test_rename_failure_rolls_everything_back(env, monkeypatch):
         monkeypatch.setattr(show_files.shutil, "move", real)
         assert len(calls) >= 5
         assert tree(show) == before_tree
+        assert not os.path.exists(os.path.join(show.folder, "Season 02"))
         assert (
             open(os.path.join(show.folder, "Season 01/Alpha - S01E03 - T1x3.nfo")).read()
             == before_nfo
@@ -221,6 +222,79 @@ def test_new_season_skips_numbers_a_source_claims(env):
         assert show_move.move_videos(db, show, [v.id], None).season == 3
 
 
+@pytest.mark.parametrize(
+    "state", [ShowVideoState.HELD, ShowVideoState.FAILED, ShowVideoState.DELETED]
+)
+def test_cut_carries_later_records_without_files(env, state):
+    fs_db, show_id, tmp = env
+    with fs_db() as db:
+        show = db.get(Show, show_id)
+        for e in (1, 2):
+            seed(db, show, tmp, 1, e)
+        seed(db, show, tmp, 1, 3, state=state)
+        pick = db.query(ShowVideo).filter_by(video_id="s1e2").one()
+        got = show_move.cut_here(db, show, pick.id)
+        assert got.moved == 2
+        assert rows(db, show)["s1e3"] == (2, 2)
+        assert db.query(ShowVideo).filter_by(video_id="s1e3").one().state == state
+
+
+def test_a_downloading_video_in_the_season_blocks_the_move(env):
+    fs_db, show_id, tmp = env
+    with fs_db() as db:
+        show = db.get(Show, show_id)
+        v = seed(db, show, tmp, 1, 1)
+        seed(db, show, tmp, 1, 2, state=ShowVideoState.DOWNLOADING)
+        with pytest.raises(show_move.MoveError, match="downloading"):
+            show_move.move_videos(db, show, [v.id], None)
+
+
+def test_a_missing_file_among_the_renumbered_ones_is_a_409_not_a_crash(env):
+    fs_db, show_id, tmp = env
+    with fs_db() as db:
+        show = db.get(Show, show_id)
+        for e in (1, 2, 3):
+            seed(db, show, tmp, 1, e)
+        os.remove(db.query(ShowVideo).filter_by(video_id="s1e3").one().path)
+        first = db.query(ShowVideo).filter_by(video_id="s1e1").one()
+        before = tree(show)
+        with pytest.raises(show_move.MoveError, match="not where"):
+            show_move.move_videos(db, show, [first.id], None)
+        assert tree(show) == before
+
+
+def test_a_year_season_show_moves_into_a_numbered_season(env):
+    fs_db, show_id, tmp = env
+    with fs_db() as db:
+        show = db.get(Show, show_id)
+        show.sources[0].season_rule = "year"
+        a, _ = seed(db, show, tmp, 2024, 1), seed(db, show, tmp, 2024, 2)
+        got = show_move.move_videos(db, show, [a.id], None)
+        assert got.season == 1
+        assert rows(db, show) == {"s2024e1": (1, 1), "s2024e2": (2024, 1)}
+        assert os.path.isfile(db.get(ShowVideo, a.id).path)
+
+
+def test_a_second_move_on_the_same_show_is_refused_and_the_lock_is_released(env):
+    fs_db, show_id, tmp = env
+    with fs_db() as db:
+        show = db.get(Show, show_id)
+        v = seed(db, show, tmp, 1, 1)
+        w = seed(db, show, tmp, 1, 2)
+        show_move._running.add(show.id)
+        try:
+            with pytest.raises(show_move.MoveError, match="already running"):
+                show_move.move_videos(db, show, [v.id], None)
+            with pytest.raises(show_move.MoveError, match="already running"):
+                show_move.cut_here(db, show, v.id)
+        finally:
+            show_move._running.discard(show.id)
+        with pytest.raises(show_move.NotFound):
+            show_move.move_videos(db, show, [v.id], 9)
+        assert show.id not in show_move._running
+        show_move.move_videos(db, show, [w.id], None)
+
+
 @pytest.fixture
 def api(client, engine, tmp_path):
     def wipe():
@@ -277,3 +351,14 @@ def test_routes_answer_409_while_a_sync_runs_and_404_for_strangers(client, api):
     assert (
         client.post(f"/api/shows/{show_id}/videos/move", json={"video_ids": []}).status_code == 422
     )
+
+
+def test_route_answers_409_while_another_move_runs(client, api):
+    show_id, ids = api
+    show_move._running.add(show_id)
+    try:
+        r = client.post(f"/api/shows/{show_id}/videos/move", json={"video_ids": [ids["s1e1"]]})
+        assert r.status_code == 409
+        assert "already running" in r.json()["detail"]
+    finally:
+        show_move._running.discard(show_id)
