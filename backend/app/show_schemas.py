@@ -123,6 +123,17 @@ class ShowApproveAllOut(BaseModel):
     skipped: list[int] = Field(description="Held videos that could not be filed; they stay held.")
 
 
+class ShowBulkBody(BaseModel):
+    video_ids: list[int] = Field(max_length=5000, description="The videos to act on.")
+
+
+class ShowBulkOut(BaseModel):
+    done: list[int] = Field(description="Videos the action was applied to.")
+    skipped: list[int] = Field(
+        description="Videos left alone: in another state, not in this show, or refused."
+    )
+
+
 class ShowSyncStarted(BaseModel):
     started: bool
 

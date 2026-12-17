@@ -118,6 +118,30 @@ def redownload(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
     return video
 
 
+def bulk(db: Session, show: Show, video_ids: list[int], act) -> tuple[list[int], list[int]]:
+    """Applies `act(db, show, video)` to each of the show's videos named, in the order given.
+    A video that is not the show's, or that `act` refuses, is skipped; the rest still go."""
+    found = {
+        v.id: v
+        for v in db.query(ShowVideo).filter(
+            ShowVideo.show_id == show.id, ShowVideo.id.in_(video_ids)
+        )
+    }
+    done: list[int] = []
+    skipped: list[int] = []
+    for video_id in dict.fromkeys(video_ids):
+        video = found.get(video_id)
+        try:
+            if video is None:
+                raise HealthError("Not in this show.")
+            act(db, show, video)
+            done.append(video_id)
+        except (HealthError, OSError):
+            db.rollback()
+            skipped.append(video_id)
+    return done, skipped
+
+
 def forget(db: Session, show: Show, video: ShowVideo) -> None:
     """Drops the record: the video counts as new again and its episode number is free."""
     if video.state not in (ShowVideoState.MISSING, ShowVideoState.DELETED, ShowVideoState.FAILED):

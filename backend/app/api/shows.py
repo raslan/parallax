@@ -18,6 +18,8 @@ from app.show_schemas import (
     ShowApproveAllBody,
     ShowApproveAllOut,
     ShowApproveBody,
+    ShowBulkBody,
+    ShowBulkOut,
     ShowCreate,
     ShowCutPointBody,
     ShowEpisodeOut,
@@ -508,6 +510,29 @@ def redownload_video(show_id: int, video_id: int, db: Session = Depends(get_db))
 def forget_video(show_id: int, video_id: int, db: Session = Depends(get_db)) -> None:
     show, video = _held_video(db, show_id, video_id)
     _guarded(db, lambda: show_health.forget(db, show, video))
+
+
+def _bulk(db: Session, show_id: int, body: ShowBulkBody, act) -> ShowBulkOut:
+    show = _get(db, show_id)
+    done, skipped = show_health.bulk(db, show, body.video_ids, act)
+    return ShowBulkOut(done=done, skipped=skipped)
+
+
+@router.post("/{show_id}/bulk/forget", summary="Forget several videos at once")
+def forget_videos(show_id: int, body: ShowBulkBody, db: Session = Depends(get_db)) -> ShowBulkOut:
+    return _bulk(db, show_id, body, show_health.forget)
+
+
+@router.post("/{show_id}/bulk/delete", summary="Delete several filed videos' files")
+def delete_videos(show_id: int, body: ShowBulkBody, db: Session = Depends(get_db)) -> ShowBulkOut:
+    return _bulk(db, show_id, body, show_health.delete_video)
+
+
+@router.post("/{show_id}/bulk/redownload", summary="Fetch several missing videos again")
+def redownload_videos(
+    show_id: int, body: ShowBulkBody, db: Session = Depends(get_db)
+) -> ShowBulkOut:
+    return _bulk(db, show_id, body, show_health.redownload)
 
 
 @router.post("/{show_id}/review/approve-all", summary="File every held video, or the ones given")

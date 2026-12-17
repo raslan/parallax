@@ -348,3 +348,70 @@ def test_a_failed_video_can_be_forgotten(env, synced):
         db.commit()
         show_health.forget(db, db.get(Show, synced), v)
     assert "a" not in rows(env, synced)
+
+
+def _bulk_show(engine, tmp_path, name):
+    folder = tmp_path / name
+    folder.mkdir()
+    with Session(engine) as s:
+        show = Show(name=name, folder=str(folder))
+        show.sources.append(ShowSource(url="u", kind="playlist"))
+        s.add(show)
+        s.flush()
+        ids = {}
+        for n, state in enumerate(("filed", "missing", "deleted", "failed"), 1):
+            path = None
+            if state == "filed":
+                path = folder / f"{n}.mp4"
+                path.write_bytes(b"clip")
+            v = ShowVideo(
+                show_id=show.id,
+                source_id=show.sources[0].id,
+                video_id=f"{name}{n}",
+                title=f"T{n}",
+                season=1,
+                episode=n,
+                path=str(path) if path else None,
+                state=getattr(ShowVideoState, state.upper()),
+            )
+            s.add(v)
+            s.flush()
+            ids[state] = v.id
+        s.commit()
+        return show.id, ids
+
+
+def test_bulk_routes_report_done_and_skipped(client, engine, tmp_path):
+    show_id, ids = _bulk_show(engine, tmp_path, "BulkA")
+    other_id, other = _bulk_show(engine, tmp_path, "BulkB")
+    base = f"/api/shows/{show_id}/bulk"
+    everything = [*ids.values(), other["missing"], 999999]
+
+    r = client.post(f"{base}/forget", json={"video_ids": everything}).json()
+    assert r["done"] == [ids["missing"], ids["deleted"], ids["failed"]]
+    assert r["skipped"] == [ids["filed"], other["missing"], 999999]
+
+    r = client.post(f"{base}/delete", json={"video_ids": everything}).json()
+    assert r["done"] == [ids["filed"]]
+    assert ids["missing"] in r["skipped"] and other["missing"] in r["skipped"]
+    assert not (tmp_path / "BulkA" / "1.mp4").exists()
+
+    states = {v["id"]: v["state"] for v in client.get(f"/api/shows/{other_id}/videos").json()}
+    assert states[other["missing"]] == "missing"
+
+
+def test_bulk_redownload_skips_wrong_states_and_other_shows(client, engine, tmp_path):
+    show_id, ids = _bulk_show(engine, tmp_path, "BulkC")
+    _, other = _bulk_show(engine, tmp_path, "BulkD")
+    r = client.post(
+        f"/api/shows/{show_id}/bulk/redownload",
+        json={"video_ids": [ids["filed"], ids["missing"], ids["deleted"], other["missing"]]},
+    ).json()
+    assert r["done"] == [ids["missing"], ids["deleted"]]
+    assert r["skipped"] == [ids["filed"], other["missing"]]
+    states = {v["id"]: v["state"] for v in client.get(f"/api/shows/{show_id}/videos").json()}
+    assert states[ids["missing"]] == states[ids["deleted"]] == "failed"
+
+
+def test_bulk_route_for_an_unknown_show_is_404(client):
+    assert client.post("/api/shows/99999/bulk/forget", json={"video_ids": [1]}).status_code == 404
