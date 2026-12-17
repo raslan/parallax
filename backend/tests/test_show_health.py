@@ -182,6 +182,34 @@ def test_redownload_without_a_source_is_refused(env, synced):
     assert rows(env, synced)["a"].state == ShowVideoState.MISSING
 
 
+def test_redownload_is_refused_when_another_video_holds_its_slot(env, synced):
+    with env() as db:
+        a = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
+        show_health.delete_video(db, db.get(Show, synced), a)
+        db.add(
+            ShowVideo(
+                show_id=synced,
+                video_id="new",
+                title="n",
+                season=a.season,
+                episode=a.episode,
+                state=ShowVideoState.FILED,
+            )
+        )
+        db.commit()
+        with pytest.raises(show_health.HealthError, match="taken"):
+            show_health.redownload(db, db.get(Show, synced), a)
+    assert rows(env, synced)["a"].state == ShowVideoState.DELETED
+
+
+def test_delete_outside_the_show_folder_says_so(env, synced, tmp_path):
+    with env() as db:
+        db.get(Show, synced).folder = str(tmp_path / "Elsewhere")
+        v = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
+        with pytest.raises(show_health.HealthError, match="outside the show folder"):
+            show_health.delete_video(db, db.get(Show, synced), v)
+
+
 def test_redownload_of_a_filed_video_is_refused(env, synced):
     with env() as db:
         v = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
@@ -251,3 +279,25 @@ def test_routes_delete_redownload_forget(client, engine, tmp_path):
     assert client.post(f"{base}/videos/{ids[1]}/forget").status_code == 204
     assert [v["id"] for v in client.get(f"{base}/videos").json()] == [ids[0]]
     assert client.post(f"{base}/videos/99999/delete").status_code == 404
+
+
+def test_route_redownload_without_a_source_is_409(client, engine, tmp_path):
+    with Session(engine) as s:
+        for model in (ShowVideo, ShowSource, Show):
+            s.query(model).delete()
+        show = Show(name="Gamma", folder=str(tmp_path))
+        s.add(show)
+        s.flush()
+        v = ShowVideo(
+            show_id=show.id,
+            video_id="v",
+            title="T",
+            season=1,
+            episode=1,
+            state=ShowVideoState.DELETED,
+        )
+        s.add(v)
+        s.commit()
+        show_id, video_id = show.id, v.id
+    r = client.post(f"/api/shows/{show_id}/videos/{video_id}/redownload")
+    assert r.status_code == 409 and "source" in r.json()["detail"]

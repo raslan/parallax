@@ -55,9 +55,11 @@ def claim(show_id: int) -> bool:
 
 def _prepare_folder(db: Session, show: Show) -> str | None:
     """None when the folder is usable, else why the sync cannot go on."""
-    if os.path.isdir(show.folder):
-        return None
     has_records = db.query(ShowVideo.id).filter(ShowVideo.show_id == show.id).first() is not None
+    if os.path.isdir(show.folder):
+        if has_records and not show_health.folder_usable(show.folder):
+            return "The show's folder is empty. Check that its drive is connected, then sync again."
+        return None
     parent = os.path.dirname(show.folder.rstrip("/"))
     if not has_records and os.path.isdir(parent):
         os.mkdir(show.folder)
@@ -165,20 +167,18 @@ def _finish(show_id: int, video_ids: list[int]) -> None:
         db.commit()
 
 
-_PARTIAL_SUFFIXES = (".part", ".ytdl", ".temp")
-
-
-def _sweep_staging(show_folder: str) -> None:
-    """Removes staging folders an earlier sync left behind that hold nothing but partial files."""
+def _sweep_staging(show_folder: str, held_paths: list[str]) -> None:
+    """Removes staging folders an earlier sync left behind, except ones holding a held video."""
     pending = os.path.join(show_folder, ".pending")
     if not os.path.isdir(pending):
         return
+    held = [os.path.realpath(p) for p in held_paths]
     for name in os.listdir(pending):
         folder = os.path.join(pending, name)
         if not (name.startswith("sync-") and os.path.isdir(folder)):
             continue
-        files = os.listdir(folder)
-        if all(f.endswith(_PARTIAL_SUFFIXES) for f in files):
+        root = os.path.realpath(folder) + os.sep
+        if not any(p.startswith(root) for p in held):
             shutil.rmtree(folder, ignore_errors=True)
 
 
@@ -198,7 +198,12 @@ async def _sync(show_id: int, run: Run) -> None:
         if problem:
             run.error = problem
             return
-        _sweep_staging(show.folder)
+        held = db.query(ShowVideo.path).filter(
+            ShowVideo.show_id == show_id,
+            ShowVideo.state == ShowVideoState.HELD,
+            ShowVideo.path.is_not(None),
+        )
+        _sweep_staging(show.folder, [p for (p,) in held])
         db.expunge_all()
     await asyncio.to_thread(_refresh_missing, show_id)
     with SessionLocal() as db:
@@ -216,6 +221,8 @@ async def _sync(show_id: int, run: Run) -> None:
         db.expunge_all()
     run.phase = "listing"
     listings, listed = await _list_sources(sources, run)
+    if run.cancelled:
+        return
     with SessionLocal() as db:
         show = db.get(Show, show_id)
         if show is None:

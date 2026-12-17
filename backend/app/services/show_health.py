@@ -7,12 +7,20 @@ from sqlalchemy.orm import Session
 from app.models.show import Show, ShowVideo, ShowVideoState
 from app.services import show_files
 
+_LIVE = (
+    ShowVideoState.DOWNLOADING,
+    ShowVideoState.HELD,
+    ShowVideoState.FILED,
+    ShowVideoState.MISSING,
+    ShowVideoState.FAILED,
+)
+
 
 class HealthError(Exception):
     status = 409
 
 
-def _folder_usable(folder: str) -> bool:
+def folder_usable(folder: str) -> bool:
     """False for a folder that is gone or empty, as an unmounted drive's mount point is."""
     try:
         return bool(os.listdir(folder))
@@ -23,7 +31,7 @@ def _folder_usable(folder: str) -> bool:
 def refresh_missing(db: Session, show: Show) -> list[ShowVideo]:
     """Marks filed videos whose file is gone as missing and restores ones that came back.
     Returns the videos that changed. Stats only; touches nothing when the folder is unusable."""
-    if not _folder_usable(show.folder):
+    if not folder_usable(show.folder):
         return []
     changed: list[ShowVideo] = []
     rows = db.query(ShowVideo).filter(
@@ -55,7 +63,7 @@ def delete_video(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
     if video.state not in (ShowVideoState.FILED, ShowVideoState.MISSING) or not video.path:
         raise HealthError("Only a video in the show can be deleted.")
     if not _inside(show, video.path):
-        raise HealthError("This file is not inside the show's folder.")
+        raise HealthError("This file is outside the show folder, so it was left alone.")
     folder, name = os.path.split(video.path)
     stem = os.path.splitext(name)[0]
     if os.path.isdir(folder):
@@ -80,6 +88,19 @@ def redownload(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
             "This video's source was removed, so it cannot be fetched again. "
             "Add the source back, then forget the video to bring it in as new."
         )
+    clash = (
+        db.query(ShowVideo.id)
+        .filter(
+            ShowVideo.show_id == show.id,
+            ShowVideo.id != video.id,
+            ShowVideo.season == video.season,
+            ShowVideo.episode == video.episode,
+            ShowVideo.state.in_(_LIVE),
+        )
+        .first()
+    )
+    if clash:
+        raise HealthError("This season and episode number is now taken by another video.")
     video.state, video.path = ShowVideoState.FAILED, None
     db.commit()
     return video

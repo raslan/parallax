@@ -225,8 +225,50 @@ def test_stale_staging_is_swept_and_staging_removed(env, show, listing, download
     pending = tmp_path / "Alpha" / ".pending"
     (pending / "sync-old").mkdir(parents=True)
     (pending / "sync-old" / "x.mp4.part").write_bytes(b"p")
+    (pending / "sync-stale").mkdir()
+    (pending / "sync-stale" / "clip.mp4").write_bytes(b"c")
     (pending / "sync-held").mkdir()
-    (pending / "sync-held" / "clip.mp4").write_bytes(b"c")
+    held_file = pending / "sync-held" / "clip.mp4"
+    held_file.write_bytes(b"c")
+    with env() as db:
+        db.add(ShowVideo(show_id=show, video_id="h", title="h", state="held", path=str(held_file)))
+        db.commit()
     listing["entries"] = []
     asyncio.run(show_sync.run_sync(show))
     assert sorted(p.name for p in pending.iterdir() if p.name.startswith("sync-")) == ["sync-held"]
+
+
+def test_cancel_while_listing_creates_nothing(env, show, downloads, tmp_path, monkeypatch):
+    def cancelling(url, *, shorts, live):
+        show_sync.cancel_sync(show)
+        return [entry("a")]
+
+    monkeypatch.setattr(show_listing, "list_entries", cancelling)
+    asyncio.run(show_sync.run_sync(show))
+    assert rows(env, show) == {} and downloads.seen == []
+    pending = tmp_path / "Alpha" / ".pending"
+    assert not pending.exists() or not [p for p in pending.iterdir() if p.name.startswith("sync-")]
+    assert not show_sync.sync_active(show)
+
+
+def test_an_error_inside_a_sync_releases_the_show(env, show, monkeypatch):
+    def boom(url, *, shorts, live):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(show_listing, "list_entries", boom)
+    with pytest.raises(RuntimeError):
+        asyncio.run(show_sync.run_sync(show))
+    assert not show_sync.sync_active(show) and not show_sync._locks[show].locked()
+    assert "unexpected" in show_sync.snapshot(show)["error"]
+
+
+def test_empty_folder_of_a_show_with_records_is_not_synced_into(
+    env, show, listing, downloads, tmp_path
+):
+    with env() as db:
+        db.add(ShowVideo(show_id=show, video_id="x", title="x", season=1, episode=1, state="filed"))
+        db.commit()
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    assert downloads.seen == [] and os.listdir(tmp_path / "Alpha") == []
+    assert "folder" in show_sync.snapshot(show)["error"].lower()

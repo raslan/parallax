@@ -56,7 +56,20 @@ def _checked_folder(path: str) -> str:
     path = path.strip()
     if not os.path.isabs(path):
         raise HTTPException(400, "The folder must be a full path")
-    return path
+    return os.path.normpath(path)
+
+
+def _check_folder_free(db: Session, folder: str, *, skip: int | None = None) -> None:
+    mine = folder.lower().rstrip("/") + "/"
+    for other_id, other in db.query(Show.id, Show.folder):
+        theirs = other.lower().rstrip("/") + "/"
+        if other_id != skip and (mine.startswith(theirs) or theirs.startswith(mine)):
+            raise HTTPException(409, "Another show already uses this folder or one beside it")
+
+
+def _refuse_while_syncing(show_id: int) -> None:
+    if show_sync.sync_active(show_id):
+        raise HTTPException(409, "This show is syncing. Stop the sync first.")
 
 
 def _commit(db: Session) -> None:
@@ -127,7 +140,9 @@ async def sync_all(db: Session = Depends(get_db)) -> ShowSyncAllOut:
 def create_show(body: ShowCreate, db: Session = Depends(get_db)) -> ShowOut:
     name = _checked_name(body.name)
     override = _checked_folder(body.folder) if body.folder and body.folder.strip() else None
-    show = Show(name=name, folder=resolve_folder(db, name, override))
+    folder = os.path.normpath(resolve_folder(db, name, override))
+    _check_folder_free(db, folder)
+    show = Show(name=name, folder=folder)
     db.add(show)
     _commit(db)
     return ShowOut.model_validate(show)
@@ -145,8 +160,24 @@ def update_show(show_id: int, body: ShowUpdate, db: Session = Depends(get_db)) -
     show = _get(db, show_id)
     if body.name is not None:
         show.name = _checked_name(body.name)
-    if body.folder is not None:
-        show.folder = _checked_folder(body.folder)
+    folder = _checked_folder(body.folder) if body.folder is not None else show.folder
+    if folder != show.folder:
+        busy = (
+            db.query(ShowVideo.id)
+            .filter(
+                ShowVideo.show_id == show.id,
+                ShowVideo.state.in_([ShowVideoState.HELD, ShowVideoState.DOWNLOADING]),
+            )
+            .first()
+        )
+        if busy:
+            raise HTTPException(
+                409,
+                "Approve or reject the held videos, and wait for downloads, before "
+                "changing the folder",
+            )
+        _check_folder_free(db, folder, skip=show.id)
+        show.folder = folder
     if body.episode_order is not None:
         show.episode_order = body.episode_order
     if body.write_metadata is not None:
@@ -286,6 +317,7 @@ def set_cut_point(
 @router.delete("/{show_id}/sources/{source_id}", summary="Remove a source", status_code=204)
 def delete_source(show_id: int, source_id: int, db: Session = Depends(get_db)) -> None:
     show = _get(db, show_id)
+    _refuse_while_syncing(show_id)
     show.sources.remove(_get_source(show, source_id))
     for i, s in enumerate(show.sources):
         s.position = i
@@ -459,5 +491,7 @@ def approve_all(
 
 @router.delete("/{show_id}", summary="Delete a show's records, never its files", status_code=204)
 def delete_show(show_id: int, db: Session = Depends(get_db)) -> None:
-    db.delete(_get(db, show_id))
+    show = _get(db, show_id)
+    _refuse_while_syncing(show_id)
+    db.delete(show)
     db.commit()

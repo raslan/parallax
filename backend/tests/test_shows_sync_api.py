@@ -81,3 +81,25 @@ def test_show_reports_counts(client, engine):
         s.commit()
     got = client.get(f"/api/shows/{show_id}").json()
     assert (got["episode_count"], got["season_count"], got["held_count"]) == (1, 1, 1)
+
+
+def test_deleting_a_show_while_it_syncs_is_409(client):
+    show_id = _show(client, "Alpha")
+    show_sync._active.add(show_id)
+    assert client.delete(f"/api/shows/{show_id}").status_code == 409
+    show_sync._active.discard(show_id)
+    assert client.delete(f"/api/shows/{show_id}").status_code == 204
+
+
+def test_removing_a_source_while_it_syncs_is_409(client, engine):
+    show_id = _show(client, "Alpha")
+    with Session(engine) as s:
+        source = ShowSource(show_id=show_id, url="u", kind="playlist")
+        s.add(source)
+        s.commit()
+        source_id = source.id
+    url = f"/api/shows/{show_id}/sources/{source_id}"
+    show_sync._active.add(show_id)
+    assert client.delete(url).status_code == 409
+    show_sync._active.discard(show_id)
+    assert client.delete(url).status_code == 204
