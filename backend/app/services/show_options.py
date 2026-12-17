@@ -15,6 +15,19 @@ def set_base_dir(db, path: str) -> None:
     set_setting(db, BASE_DIR_KEY, path)
 
 
+def download_options(show) -> dict:
+    """The options each of a show's downloads carries."""
+    return {
+        "quality": "best",
+        "codec": "auto",
+        "download_subs": False,
+        "sub_langs": "en",
+        "impersonate": None,
+        "embed_metadata": True,
+        "embed_chapters": True,
+    }
+
+
 def safe_show_name(name: str) -> str:
     cleaned = safe_name(name).lstrip(". ")
     if not cleaned:

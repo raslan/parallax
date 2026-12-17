@@ -1,4 +1,15 @@
-from app.services.nfo import build_episode_nfo, build_tvshow_nfo, normalize_date
+from app.services.nfo import (
+    build_episode_nfo,
+    build_season_nfo,
+    build_tvshow_nfo,
+    normalize_date,
+)
+
+
+def test_season_nfo_carries_title_and_number_escaped():
+    xml = build_season_nfo("Q&A <live>", 3)
+    assert "<season>" in xml and "<seasonnumber>3</seasonnumber>" in xml
+    assert "<title>Q&amp;A &lt;live&gt;</title>" in xml
 
 
 def test_normalize_date_accepts_ytdlp_and_iso_and_rejects_junk():

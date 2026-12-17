@@ -1,0 +1,189 @@
+import asyncio
+import json
+import os
+
+import pytest
+
+from app.models.download import Download, DownloadStatus
+from app.models.show import Show, ShowSource, ShowVideo, ShowVideoState
+from app.services import artwork, show_listing, show_sync
+from app.services.show_listing import Entry
+
+
+@pytest.fixture(autouse=True)
+def env(fs_db, monkeypatch):
+    monkeypatch.setattr(show_sync, "SessionLocal", fs_db)
+    monkeypatch.setattr(artwork, "generate_show_artwork", lambda *a, **k: [])
+    show_sync._active.clear()
+    show_sync._runs.clear()
+    return fs_db
+
+
+@pytest.fixture
+def listing(monkeypatch):
+    state = {"entries": []}
+
+    def fake(url, *, shorts, live):
+        return list(state["entries"])
+
+    monkeypatch.setattr(show_listing, "list_entries", fake)
+    return state
+
+
+def _write_clip(path):
+    with open(path, "wb") as f:
+        f.write(b"clip")
+
+
+@pytest.fixture
+def downloads(monkeypatch):
+    seen = []
+    fail = set()
+
+    async def fake(download_id, max_concurrent=2):
+        from app.services.show_sync import SessionLocal
+
+        with SessionLocal() as db:
+            d = db.get(Download, download_id)
+            seen.append(d.url)
+            if d.url.rsplit("/", 1)[-1] in fail:
+                d.status = DownloadStatus.FAILED
+            else:
+                path = os.path.join(d.output_dir, f"{d.title}.mp4")
+                _write_clip(path)
+                d.status = DownloadStatus.COMPLETED
+                d.output_path = path
+            db.commit()
+
+    monkeypatch.setattr(show_sync, "run_download", fake)
+    return type("D", (), {"seen": seen, "fail": fail})
+
+
+def entry(vid, uploader="Up"):
+    return Entry(vid, f"Title {vid}", f"https://x.example/{vid}", 1, 60.0, None, uploader, "videos")
+
+
+@pytest.fixture
+def show(env, tmp_path):
+    folder = tmp_path / "Alpha"
+    folder.mkdir()
+    with env() as db:
+        s = Show(name="Alpha", folder=str(folder))
+        s.sources.append(
+            ShowSource(url="https://x.example/list", kind="playlist", title="P", season_number=1)
+        )
+        db.add(s)
+        db.commit()
+        return s.id
+
+
+def rows(env, show_id):
+    with env() as db:
+        return {v.video_id: v for v in db.query(ShowVideo).filter_by(show_id=show_id)}
+
+
+def test_sync_files_new_videos_in_season_folders(env, show, listing, downloads, tmp_path):
+    listing["entries"] = [entry("a"), entry("b")]
+    asyncio.run(show_sync.run_sync(show))
+    got = rows(env, show)
+    assert {v.state for v in got.values()} == {ShowVideoState.FILED}
+    assert sorted(v.episode for v in got.values()) == [1, 2]
+    names = sorted(os.listdir(tmp_path / "Alpha" / "Season 01"))
+    assert "Alpha - S01E01 - Title a.mp4" in names
+    with env() as db:
+        assert db.query(Download).filter(Download.show_id == show).count() == 2
+        assert json.loads(db.query(Download).first().options)["quality"] == "best"
+        assert db.query(ShowSource).first().first_synced_at is not None
+    assert not [p for p in os.listdir(tmp_path / "Alpha" / ".pending") if p.startswith("sync-")]
+
+
+def test_second_sync_downloads_nothing_new(env, show, listing, downloads):
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    asyncio.run(show_sync.run_sync(show))
+    assert downloads.seen == ["https://x.example/a"]
+
+
+def test_failed_video_is_retried_next_sync(env, show, listing, downloads):
+    listing["entries"] = [entry("a")]
+    downloads.fail.add("a")
+    asyncio.run(show_sync.run_sync(show))
+    assert rows(env, show)["a"].state == ShowVideoState.FAILED
+    downloads.fail.clear()
+    asyncio.run(show_sync.run_sync(show))
+    got = rows(env, show)
+    assert len(got) == 1 and got["a"].state == ShowVideoState.FILED
+
+
+def test_reaper_marks_downloading_as_failed(env, show):
+    with env() as db:
+        db.add(ShowVideo(show_id=show, video_id="x", title="x", state="downloading"))
+        db.add(ShowVideo(show_id=show, video_id="y", title="y", state="filed"))
+        db.commit()
+    show_sync.reap_orphans()
+    got = rows(env, show)
+    assert (got["x"].state, got["y"].state) == ("failed", "filed")
+
+
+def test_missing_show_folder_stops_sync_with_error(env, show, listing, downloads, tmp_path):
+    with env() as db:
+        s = db.get(Show, show)
+        s.folder = str(tmp_path / "gone" / "Alpha")
+        db.commit()
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    assert downloads.seen == [] and rows(env, show) == {}
+    assert "folder" in show_sync.snapshot(show)["error"].lower()
+    assert not show_sync.sync_active(show)
+
+
+def test_a_new_shows_folder_is_created_when_its_parent_exists(
+    env, show, listing, downloads, tmp_path
+):
+    with env() as db:
+        db.get(Show, show).folder = str(tmp_path / "Fresh")
+        db.commit()
+    listing["entries"] = [entry("a")]
+    asyncio.run(show_sync.run_sync(show))
+    assert rows(env, show)["a"].state == ShowVideoState.FILED
+
+
+def test_first_sync_latest_marks_older_skipped(env, show, listing, downloads):
+    with env() as db:
+        src = db.query(ShowSource).first()
+        src.kind, src.first_sync_mode, src.first_sync_value = "channel", "latest", "1"
+        db.commit()
+    listing["entries"] = [entry("new"), entry("old")]
+    asyncio.run(show_sync.run_sync(show))
+    got = rows(env, show)
+    assert (got["new"].state, got["old"].state) == ("filed", "skipped")
+    assert got["old"].episode is None
+
+
+def test_listing_error_marks_nothing_and_reports(env, show, monkeypatch, downloads):
+    def boom(url, *, shorts, live):
+        raise show_listing.ListingError("That link could not be read.")
+
+    monkeypatch.setattr(show_listing, "list_entries", boom)
+    asyncio.run(show_sync.run_sync(show))
+    assert rows(env, show) == {}
+    assert "could not be read" in show_sync.snapshot(show)["error"]
+    with env() as db:
+        assert db.query(ShowSource).first().first_synced_at is None
+
+
+def test_snapshot_reports_progress_of_a_running_sync(env, show):
+    with env() as db:
+        d = Download(url="u", output_dir="/x", status="running", progress=42.0, show_id=show)
+        db.add(d)
+        db.flush()
+        db.add(
+            ShowVideo(show_id=show, video_id="p", title="P", state="downloading", download_id=d.id)
+        )
+        db.commit()
+        vid = db.query(ShowVideo).first().id
+    show_sync._active.add(show)
+    show_sync._runs[show] = show_sync.Run(video_ids=[vid])
+    snap = show_sync.snapshot(show)
+    assert snap["active"] is True and snap["total"] == 1 and snap["done"] == 0
+    assert snap["videos"][0]["progress"] == 42.0

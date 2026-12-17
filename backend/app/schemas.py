@@ -683,7 +683,37 @@ class ShowOut(BaseModel):
     episode_order: str
     write_metadata: bool
     created_at: datetime | None
+    last_synced_at: datetime | None = None
     sources: list[ShowSourceOut] = []
+    episode_count: int = 0
+    season_count: int = 0
+    held_count: int = 0
+    missing_count: int = 0
+    syncing: bool = False
+
+
+class ShowEpisodeOut(BaseModel):
+    id: int
+    video_id: str
+    title: str
+    uploader: str | None
+    upload_date: str | None
+    duration: float | None
+    thumbnail_url: str | None
+    season: int | None
+    season_title: str | None
+    episode: int | None
+    state: str
+    source_id: int | None
+
+
+class ShowSyncStarted(BaseModel):
+    started: bool
+
+
+class ShowSyncAllOut(BaseModel):
+    started: list[int]
+    skipped: list[int]
 
 
 class ShowSourceCreate(BaseModel):

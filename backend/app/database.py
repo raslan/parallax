@@ -134,6 +134,8 @@ def init_db():
             "ALTER TABLE downloads ADD COLUMN playlist_id TEXT",
             "ALTER TABLE downloads ADD COLUMN playlist_title TEXT",
             "ALTER TABLE downloads ADD COLUMN source_url TEXT",
+            "ALTER TABLE downloads ADD COLUMN show_id INTEGER",
+            "ALTER TABLE shows ADD COLUMN last_synced_at DATETIME",
             "ALTER TABLE files ADD COLUMN file_mtime REAL",
             "ALTER TABLE images ADD COLUMN file_mtime REAL",
             "ALTER TABLE files ADD COLUMN byte_hash TEXT",

@@ -309,6 +309,9 @@ async def lifespan(app: FastAPI):
         originals.recover(db)  # back-ups a stop interrupted
     _reap_orphaned_downloads()
     _reap_orphaned_galleries()
+    from app.services import show_sync
+
+    show_sync.reap_orphans()
     from app.services.subtitle_preview import sweep_previews
 
     sweep_previews()  # temporary candidate previews never outlive an hour

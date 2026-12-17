@@ -1,13 +1,18 @@
+import asyncio
+import json
 import os
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.models.show import Show, ShowSource
+from app.database import SessionLocal, get_db
+from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
 from app.schemas import (
     ShowCreate,
+    ShowEpisodeOut,
     ShowOut,
     ShowPlaylistOut,
     ShowProbeBody,
@@ -16,11 +21,14 @@ from app.schemas import (
     ShowSourceOut,
     ShowSourceUpdate,
     ShowsSettings,
+    ShowSyncAllOut,
+    ShowSyncStarted,
     ShowUpdate,
     ShowVideoOut,
     ShowVideosBody,
 )
-from app.services import show_listing
+from app.services import show_listing, show_sync
+from app.services.common import spawn
 from app.services.show_options import get_base_dir, resolve_folder, safe_show_name, set_base_dir
 
 router = APIRouter(prefix="/shows", tags=["shows"])
@@ -67,10 +75,48 @@ def put_settings(body: ShowsSettings, db: Session = Depends(get_db)) -> ShowsSet
     return ShowsSettings(base_dir=path)
 
 
+def _out(db: Session, show: Show) -> ShowOut:
+    counted = (
+        db.query(ShowVideo.state, func.count())
+        .filter(ShowVideo.show_id == show.id)
+        .group_by(ShowVideo.state)
+        .all()
+    )
+    by_state = dict(counted)
+    seasons = (
+        db.query(func.count(func.distinct(ShowVideo.season)))
+        .filter(
+            ShowVideo.show_id == show.id,
+            ShowVideo.state.in_([ShowVideoState.FILED, ShowVideoState.MISSING]),
+        )
+        .scalar()
+    )
+    return ShowOut.model_validate(show).model_copy(
+        update={
+            "episode_count": by_state.get(ShowVideoState.FILED, 0)
+            + by_state.get(ShowVideoState.MISSING, 0),
+            "season_count": seasons or 0,
+            "held_count": by_state.get(ShowVideoState.HELD, 0),
+            "missing_count": by_state.get(ShowVideoState.MISSING, 0),
+            "syncing": show_sync.sync_active(show.id),
+        }
+    )
+
+
 @router.get("", summary="List shows")
 def list_shows(db: Session = Depends(get_db)) -> list[ShowOut]:
-    rows = db.query(Show).order_by(Show.name).all()
-    return [ShowOut.model_validate(r) for r in rows]
+    return [_out(db, r) for r in db.query(Show).order_by(Show.name).all()]
+
+
+@router.post("/sync-all", summary="Sync every show that is not already syncing")
+async def sync_all(db: Session = Depends(get_db)) -> ShowSyncAllOut:
+    started: list[int] = []
+    skipped: list[int] = []
+    for (show_id,) in db.query(Show.id).order_by(Show.name):
+        (started if show_sync.claim(show_id) else skipped).append(show_id)
+    for show_id in started:
+        spawn(show_sync.run_sync(show_id))
+    return ShowSyncAllOut(started=started, skipped=skipped)
 
 
 @router.post("", summary="Create a show", status_code=201)
@@ -85,7 +131,7 @@ def create_show(body: ShowCreate, db: Session = Depends(get_db)) -> ShowOut:
 
 @router.get("/{show_id}", summary="Get one show")
 def get_show(show_id: int, db: Session = Depends(get_db)) -> ShowOut:
-    return ShowOut.model_validate(_get(db, show_id))
+    return _out(db, _get(db, show_id))
 
 
 @router.patch("/{show_id}", summary="Change a show")
@@ -204,6 +250,79 @@ def delete_source(show_id: int, source_id: int, db: Session = Depends(get_db)) -
     for i, s in enumerate(show.sources):
         s.position = i
     db.commit()
+
+
+@router.post("/{show_id}/sync", summary="Look for new videos and file them", status_code=202)
+async def start_sync(show_id: int, db: Session = Depends(get_db)) -> ShowSyncStarted:
+    _get(db, show_id)
+    if not show_sync.claim(show_id):
+        raise HTTPException(409, "This show is already syncing")
+    spawn(show_sync.run_sync(show_id))
+    return ShowSyncStarted(started=True)
+
+
+@router.post("/{show_id}/sync/cancel", summary="Stop the running sync of a show")
+def cancel_sync(show_id: int, db: Session = Depends(get_db)) -> ShowSyncStarted:
+    _get(db, show_id)
+    show_sync.cancel_sync(show_id)
+    return ShowSyncStarted(started=False)
+
+
+@router.get("/{show_id}/stream", summary="Live progress of a show's sync")
+async def sync_stream(show_id: int) -> StreamingResponse:
+    with SessionLocal() as db:
+        _get(db, show_id)
+
+    async def gen():
+        last = None
+        idle = 0
+        while True:
+            snap = await asyncio.to_thread(show_sync.snapshot, show_id)
+            payload = json.dumps(snap)
+            if payload != last:
+                yield f"data: {payload}\n\n"
+                last = payload
+                idle = 0
+            else:
+                idle += 1
+            await asyncio.sleep(0.5 if snap["active"] else min(2.0 + idle * 0.5, 5.0))
+
+    return StreamingResponse(
+        gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/{show_id}/videos", summary="List a show's episodes and their states")
+def show_episodes(
+    show_id: int, state: str | None = None, db: Session = Depends(get_db)
+) -> list[ShowEpisodeOut]:
+    _get(db, show_id)
+    titles = {
+        n: t for n, t in db.query(ShowSeason.season, ShowSeason.title).filter_by(show_id=show_id)
+    }
+    query = db.query(ShowVideo).filter(ShowVideo.show_id == show_id)
+    if state:
+        query = query.filter(ShowVideo.state.in_(state.split(",")))
+    rows = query.order_by(ShowVideo.season, ShowVideo.episode, ShowVideo.id).all()
+    return [
+        ShowEpisodeOut(
+            id=v.id,
+            video_id=v.video_id,
+            title=v.title,
+            uploader=v.uploader,
+            upload_date=v.upload_date,
+            duration=v.duration,
+            thumbnail_url=v.thumbnail_url,
+            season=v.season,
+            season_title=titles.get(v.season) if v.season is not None else None,
+            episode=v.episode,
+            state=v.state,
+            source_id=v.source_id,
+        )
+        for v in rows
+    ]
 
 
 @router.delete("/{show_id}", summary="Delete a show's records, never its files", status_code=204)

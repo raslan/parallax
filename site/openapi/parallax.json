@@ -8108,6 +8108,25 @@
         }
       }
     },
+    "/api/shows/sync-all": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Sync every show that is not already syncing",
+        "operationId": "sync_all_api_shows_sync_all_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSyncAllOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shows/{show_id}": {
       "get": {
         "tags": ["shows"],
@@ -8444,6 +8463,184 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sync": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Look for new videos and file them",
+        "operationId": "start_sync_api_shows__show_id__sync_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSyncStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/sync/cancel": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Stop the running sync of a show",
+        "operationId": "cancel_sync_api_shows__show_id__sync_cancel_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSyncStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/stream": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Live progress of a show's sync",
+        "operationId": "sync_stream_api_shows__show_id__stream_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/videos": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "List a show's episodes and their states",
+        "operationId": "show_episodes_api_shows__show_id__videos_get",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShowEpisodeOut"
+                  },
+                  "title": "Response Show Episodes Api Shows  Show Id  Videos Get"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -13735,6 +13932,130 @@
         "required": ["name"],
         "title": "ShowCreate"
       },
+      "ShowEpisodeOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "video_id": {
+            "type": "string",
+            "title": "Video Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "uploader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploader"
+          },
+          "upload_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Date"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "season_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Title"
+          },
+          "episode": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "video_id",
+          "title",
+          "uploader",
+          "upload_date",
+          "duration",
+          "thumbnail_url",
+          "season",
+          "season_title",
+          "episode",
+          "state",
+          "source_id"
+        ],
+        "title": "ShowEpisodeOut"
+      },
       "ShowOut": {
         "properties": {
           "id": {
@@ -13769,6 +14090,18 @@
             ],
             "title": "Created At"
           },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/ShowSourceOut"
@@ -13776,6 +14109,31 @@
             "type": "array",
             "title": "Sources",
             "default": []
+          },
+          "episode_count": {
+            "type": "integer",
+            "title": "Episode Count",
+            "default": 0
+          },
+          "season_count": {
+            "type": "integer",
+            "title": "Season Count",
+            "default": 0
+          },
+          "held_count": {
+            "type": "integer",
+            "title": "Held Count",
+            "default": 0
+          },
+          "missing_count": {
+            "type": "integer",
+            "title": "Missing Count",
+            "default": 0
+          },
+          "syncing": {
+            "type": "boolean",
+            "title": "Syncing",
+            "default": false
           }
         },
         "type": "object",
@@ -14062,6 +14420,38 @@
         },
         "type": "object",
         "title": "ShowSourceUpdate"
+      },
+      "ShowSyncAllOut": {
+        "properties": {
+          "started": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Started"
+          },
+          "skipped": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": ["started", "skipped"],
+        "title": "ShowSyncAllOut"
+      },
+      "ShowSyncStarted": {
+        "properties": {
+          "started": {
+            "type": "boolean",
+            "title": "Started"
+          }
+        },
+        "type": "object",
+        "required": ["started"],
+        "title": "ShowSyncStarted"
       },
       "ShowUpdate": {
         "properties": {
