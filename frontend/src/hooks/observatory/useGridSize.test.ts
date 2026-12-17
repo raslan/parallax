@@ -10,8 +10,8 @@ afterEach(() => {
 });
 
 describe("useGridSize", () => {
-  it("starts at the smallest size", () => {
-    expect(renderHook(() => useGridSize()).result.current[0]).toBe("s");
+  it("starts at L", () => {
+    expect(renderHook(() => useGridSize()).result.current[0]).toBe("l");
   });
 
   it("remembers the choice for next time", () => {
@@ -24,11 +24,11 @@ describe("useGridSize", () => {
 
   it("ignores a saved value it does not know", () => {
     localStorage.setItem(GRID_STORAGE_KEY, "gigantic");
-    expect(renderHook(() => useGridSize()).result.current[0]).toBe("s");
+    expect(renderHook(() => useGridSize()).result.current[0]).toBe("l");
   });
 
   it("does not take an inherited property name for a size", () => {
     localStorage.setItem(GRID_STORAGE_KEY, "constructor");
-    expect(renderHook(() => useGridSize()).result.current[0]).toBe("s");
+    expect(renderHook(() => useGridSize()).result.current[0]).toBe("l");
   });
 });

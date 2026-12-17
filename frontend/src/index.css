@@ -344,8 +344,14 @@
      page's bottom padding derive from it. --ob-dock-h (the dock's measured px height) is written
      on the shell root by ObservatoryLayout, never fixed here. */
   --ob-bar-h: var(--tab-bar-h);
-  /* Darkens the bottom of a thumbnail so text over it stays readable. */
-  --ob-scrim: linear-gradient(0deg, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0) 60%);
+  /* For a text block over a picture, with 2rem of top padding: dark behind all the text, fading
+     above it. */
+  --ob-scrim: linear-gradient(
+    0deg,
+    rgb(0 0 0 / 0.75),
+    rgb(0 0 0 / 0.65) calc(100% - 2rem),
+    rgb(0 0 0 / 0)
+  );
   /* Elevation: a short, soft coloured halo, not a page-wide glow. */
   --ob-glow: 0 8px 28px color-mix(in srgb, var(--ob-cover, var(--px-accent)) 20%, transparent);
 }

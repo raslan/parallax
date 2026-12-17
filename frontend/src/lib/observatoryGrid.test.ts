@@ -1,21 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { folderColumnCount } from "./observatoryGrid";
+import { FOLDER_GAP, folderColumnCount, GRID_SIZES, type GridSize } from "./observatoryGrid";
+
+const SIZES = Object.keys(GRID_SIZES) as GridSize[];
 
 describe("folderColumnCount", () => {
-  it("keeps two small cards in a row however narrow the screen is", () => {
-    for (const width of [280, 343, 375, 399.5]) expect(folderColumnCount("s", width)).toBe(2);
-    expect(folderColumnCount("s", 812)).toBe(3);
+  it("never makes a folder card taller than the photo rows of the same size", () => {
+    for (const size of SIZES) {
+      for (let width = 280; width <= 1504; width += 8) {
+        const columns = folderColumnCount(size, width);
+        const card = (width - FOLDER_GAP * (columns - 1)) / columns;
+        expect(card * 0.75).toBeLessThanOrEqual(GRID_SIZES[size].rowHeight);
+      }
+    }
   });
 
-  it("lets the bigger sizes take the whole of a narrow screen", () => {
-    expect(folderColumnCount("m", 343)).toBe(1);
+  it("takes the count a full row of 4:3 photos would", () => {
+    expect(SIZES.map((size) => folderColumnCount(size, 1504))).toEqual([6, 5, 4, 3]);
+  });
+
+  it("keeps two small cards in a row on a phone and one of the biggest", () => {
+    for (const width of [280, 343, 375]) expect(folderColumnCount("s", width)).toBe(2);
     expect(folderColumnCount("xl", 343)).toBe(1);
-  });
-
-  it("fits as many cards as their width and the gap allow", () => {
-    expect(folderColumnCount("m", 695)).toBe(1);
-    expect(folderColumnCount("m", 696)).toBe(2);
-    expect(folderColumnCount("xl", 1504)).toBe(2);
   });
 
   it("has a column before the grid has been measured", () => {

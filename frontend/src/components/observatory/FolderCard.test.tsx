@@ -59,7 +59,8 @@ describe("FolderCard", () => {
     const name = screen.getByTitle("Iceland");
     expect(card.contains(name)).toBe(true);
     expect(image.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(card.innerHTML).toContain("--ob-scrim");
+    // On the label itself, so the darkening reaches the top of the name at every card size.
+    expect(name.parentElement!.style.backgroundImage).toContain("--ob-scrim");
   });
 
   it("keeps the tint behind a missing thumbnail", () => {

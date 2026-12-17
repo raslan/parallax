@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
+import { MAX_ZOOM, wheelZoom } from "@/lib/wheelZoom";
 
-const MAX_SCALE = 6;
 const OWN_CONTROLS = "button, input, [role='slider'], [role^='menu'], [data-interactive]";
 /** A mouse drag longer than this is a pan, so the click that ends it is swallowed. */
 const DRAG_PX = 4;
@@ -58,7 +58,7 @@ export function useVideoZoom(
     const show = (next: View) => {
       const el = video();
       if (!el) return;
-      const s = clamp(next.s, 1, MAX_SCALE);
+      const s = clamp(next.s, 1, MAX_ZOOM);
       const was = view.s > 1;
       view =
         s === 1
@@ -117,7 +117,7 @@ export function useVideoZoom(
           pinch.from,
           pinch.at,
           mid(a, b),
-          clamp(pinch.from.s * (dist / pinch.dist), 1, MAX_SCALE),
+          clamp(pinch.from.s * (dist / pinch.dist), 1, MAX_ZOOM),
         );
         if (next) show(next);
       } else if (drag && a && !b && view.s > 1) {
@@ -135,7 +135,7 @@ export function useVideoZoom(
       if (!wheel || own(e.target)) return;
       e.preventDefault();
       const p = { x: e.clientX, y: e.clientY };
-      const next = anchored(view, p, p, clamp(view.s * Math.exp(-e.deltaY * 0.002), 1, MAX_SCALE));
+      const next = anchored(view, p, p, wheelZoom(view.s, e));
       if (next) show(next);
     };
 

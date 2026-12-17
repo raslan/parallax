@@ -2778,8 +2778,8 @@
     "src": "observatory/library/folders.webp",
     "width": 1440,
     "height": 760,
-    "bytes": 208676,
-    "quality": 85
+    "bytes": 211832,
+    "quality": 80
   },
   "observatory/library/folder": {
     "id": "observatory/library/folder",
@@ -2788,8 +2788,8 @@
     "route": "/observatory/folders?path=images%2FPeople",
     "src": "observatory/library/folder.webp",
     "width": 1440,
-    "height": 560,
-    "bytes": 147584,
+    "height": 750,
+    "bytes": 261060,
     "quality": 90
   },
   "observatory/library/folder.elegance": {
@@ -2801,8 +2801,8 @@
     "baseId": "observatory/library/folder",
     "src": "observatory/library/folder.elegance.webp",
     "width": 1440,
-    "height": 560,
-    "bytes": 147030,
+    "height": 750,
+    "bytes": 259942,
     "quality": 90
   },
   "observatory/library/folder.graphite": {
@@ -2814,8 +2814,8 @@
     "baseId": "observatory/library/folder",
     "src": "observatory/library/folder.graphite.webp",
     "width": 1440,
-    "height": 560,
-    "bytes": 145500,
+    "height": 750,
+    "bytes": 260800,
     "quality": 90
   },
   "observatory/library/folder.rose": {
@@ -2827,8 +2827,8 @@
     "baseId": "observatory/library/folder",
     "src": "observatory/library/folder.rose.webp",
     "width": 1440,
-    "height": 560,
-    "bytes": 146794,
+    "height": 750,
+    "bytes": 260544,
     "quality": 90
   },
   "observatory/library/folder.oled": {
@@ -2840,8 +2840,8 @@
     "baseId": "observatory/library/folder",
     "src": "observatory/library/folder.oled.webp",
     "width": 1440,
-    "height": 560,
-    "bytes": 146562,
+    "height": 750,
+    "bytes": 262808,
     "quality": 90
   },
   "observatory/library/viewer-photo": {
@@ -3010,9 +3010,9 @@
     "route": "/observatory/folders",
     "src": "observatory/favorites/folders.webp",
     "width": 1440,
-    "height": 650,
-    "bytes": 274190,
-    "quality": 90
+    "height": 760,
+    "bytes": 230486,
+    "quality": 85
   },
   "observatory/favorites/folders.elegance": {
     "id": "observatory/favorites/folders.elegance",
@@ -3023,9 +3023,9 @@
     "baseId": "observatory/favorites/folders",
     "src": "observatory/favorites/folders.elegance.webp",
     "width": 1440,
-    "height": 650,
-    "bytes": 271602,
-    "quality": 90
+    "height": 760,
+    "bytes": 231088,
+    "quality": 85
   },
   "observatory/favorites/folders.graphite": {
     "id": "observatory/favorites/folders.graphite",
@@ -3036,9 +3036,9 @@
     "baseId": "observatory/favorites/folders",
     "src": "observatory/favorites/folders.graphite.webp",
     "width": 1440,
-    "height": 650,
-    "bytes": 272574,
-    "quality": 90
+    "height": 760,
+    "bytes": 229282,
+    "quality": 85
   },
   "observatory/favorites/folders.rose": {
     "id": "observatory/favorites/folders.rose",
@@ -3049,9 +3049,9 @@
     "baseId": "observatory/favorites/folders",
     "src": "observatory/favorites/folders.rose.webp",
     "width": 1440,
-    "height": 650,
-    "bytes": 274576,
-    "quality": 90
+    "height": 760,
+    "bytes": 230896,
+    "quality": 85
   },
   "observatory/favorites/folders.oled": {
     "id": "observatory/favorites/folders.oled",
@@ -3062,9 +3062,9 @@
     "baseId": "observatory/favorites/folders",
     "src": "observatory/favorites/folders.oled.webp",
     "width": 1440,
-    "height": 650,
-    "bytes": 276448,
-    "quality": 90
+    "height": 760,
+    "bytes": 236038,
+    "quality": 85
   },
   "observatory/favorites/all": {
     "id": "observatory/favorites/all",
@@ -3074,7 +3074,7 @@
     "src": "observatory/favorites/all.webp",
     "width": 1440,
     "height": 800,
-    "bytes": 259026,
+    "bytes": 254932,
     "quality": 85
   },
   "observatory/header/observatory-pill": {
@@ -3134,7 +3134,7 @@
     "poster": "observatory/library/open-viewer.poster.webp",
     "width": 960,
     "height": 600,
-    "bytes": 353462,
+    "bytes": 460726,
     "crf": 26
   },
   "observatory/audio/rows": {
@@ -3200,7 +3200,7 @@
     "src": "observatory/library/tile-size.webp",
     "width": 384,
     "height": 520,
-    "bytes": 13694,
+    "bytes": 14964,
     "quality": 90
   },
   "observatory/library/all": {
@@ -3211,8 +3211,8 @@
     "src": "observatory/library/all.webp",
     "width": 1440,
     "height": 560,
-    "bytes": 289294,
-    "quality": 75
+    "bytes": 282216,
+    "quality": 80
   },
   "app/phone/pages": {
     "id": "app/phone/pages",

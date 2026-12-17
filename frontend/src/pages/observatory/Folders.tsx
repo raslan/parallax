@@ -333,6 +333,8 @@ export function Folders() {
           gap={FOLDER_GAP}
           itemHeight={200}
           itemAspectRatio={4 / 3}
+          // The name and count under the collage, less the height its side padding takes off it.
+          itemChromeHeight={46}
           renderItem={(g, i) => {
             const known = favoriteFolders.get(g.relPath);
             return (
@@ -340,7 +342,6 @@ export function Folders() {
                 label={folderLabel(g.relPath, favoriteFolders)}
                 rootId={rootId}
                 entries={g.entries}
-                image={known?.cover ?? null}
                 color={known?.color ?? null}
                 index={i}
                 onOpen={() => v.setFavoritesIn(g.relPath)}
