@@ -3383,22 +3383,22 @@
     "id": "observatory-page/feed-now",
     "kind": "still",
     "alt": "Observatory's Feed on a phone: one video fills the screen, with its name and folder at the top and the star, Live and Feed buttons down the right edge.",
-    "route": "/observatory/folders?path=videos%2FClips",
+    "route": "/observatory/folders?path=videos%2FVertical",
     "src": "observatory-page/feed-now.webp",
     "width": 390,
     "height": 844,
-    "bytes": 54874,
+    "bytes": 72738,
     "quality": 90
   },
   "observatory-page/feed-next": {
     "id": "observatory-page/feed-next",
     "kind": "still",
     "alt": "Observatory's Feed on a phone after one step down: the next video fills the screen in the same layout.",
-    "route": "/observatory/folders?path=videos%2FClips",
+    "route": "/observatory/folders?path=videos%2FVertical",
     "src": "observatory-page/feed-next.webp",
     "width": 390,
     "height": 844,
-    "bytes": 21580,
+    "bytes": 80280,
     "quality": 90
   },
   "observatory-page/audio": {
@@ -3410,6 +3410,17 @@
     "width": 1440,
     "height": 900,
     "bytes": 31226,
+    "quality": 90
+  },
+  "observatory-page/library-phone": {
+    "id": "observatory-page/library-phone",
+    "kind": "still",
+    "alt": "Observatory's library on a phone: a grid of video thumbnails on a black page, each tile with its file name underneath.",
+    "route": "/observatory/folders?path=videos%2FMovies",
+    "src": "observatory-page/library-phone.webp",
+    "width": 390,
+    "height": 844,
+    "bytes": 105102,
     "quality": 90
   }
 }
