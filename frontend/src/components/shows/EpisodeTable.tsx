@@ -57,9 +57,11 @@ function RowMenu({ episode: e, actions }: { episode: ShowEpisode; actions: Episo
       <DropdownMenuContent align="end">
         {gone ? (
           <>
-            <DropdownMenuItem className={item} onSelect={() => actions.onRedownload(e)}>
-              Download again
-            </DropdownMenuItem>
+            {e.source_id != null && (
+              <DropdownMenuItem className={item} onSelect={() => actions.onRedownload(e)}>
+                Download again
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem className={item} onSelect={() => actions.onForget(e)}>
               Forget
             </DropdownMenuItem>

@@ -75,6 +75,11 @@ def redownload(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
     """Queues a missing or deleted video for the next sync, into the same season and episode."""
     if video.state not in (ShowVideoState.MISSING, ShowVideoState.DELETED):
         raise HealthError("Only a missing or deleted video can be downloaded again.")
+    if video.source_id is None:
+        raise HealthError(
+            "This video's source was removed, so it cannot be fetched again. "
+            "Add the source back, then forget the video to bring it in as new."
+        )
     video.state, video.path = ShowVideoState.FAILED, None
     db.commit()
     return video

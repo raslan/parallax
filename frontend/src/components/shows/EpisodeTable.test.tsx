@@ -70,6 +70,24 @@ describe("EpisodeTable", () => {
     expect(actions.onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
   });
 
+  it("does not offer Download again for a video whose source is gone", async () => {
+    render(
+      <EpisodeTable
+        query=""
+        onDelete={vi.fn()}
+        onRedownload={vi.fn()}
+        onForget={vi.fn()}
+        episodes={[{ ...ep(4, 1, "missing", "Orphan"), source_id: null }]}
+      />,
+    );
+    fireEvent.pointerDown(screen.getByLabelText("Actions for Orphan"), {
+      button: 0,
+      ctrlKey: false,
+    });
+    expect(await screen.findByText("Forget")).toBeTruthy();
+    expect(screen.queryByText("Download again")).toBeNull();
+  });
+
   it("dims a deleted row and still offers Download again and Forget", async () => {
     render(
       <EpisodeTable

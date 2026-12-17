@@ -170,6 +170,18 @@ def test_redownload_keeps_season_and_episode(env, synced, listing, downloads):
     assert os.path.isfile(got.path) and "S01E01" in got.path
 
 
+def test_redownload_without_a_source_is_refused(env, synced):
+    os.remove(rows(env, synced)["a"].path)
+    refresh(env, synced)
+    with env() as db:
+        v = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
+        v.source_id = None
+        db.commit()
+        with pytest.raises(show_health.HealthError, match="source"):
+            show_health.redownload(db, db.get(Show, synced), v)
+    assert rows(env, synced)["a"].state == ShowVideoState.MISSING
+
+
 def test_redownload_of_a_filed_video_is_refused(env, synced):
     with env() as db:
         v = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
