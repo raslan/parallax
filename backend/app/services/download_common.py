@@ -243,6 +243,12 @@ CODEC_CONTAINER: dict[str, str] = {
 AUDIO_CONTAINERS = {"mp3", "m4a", "opus", "flac", "wav"}
 
 
+def embed_metadata_args() -> list[str]:
+    """`--embed-metadata` plus a VIEW_COUNT tag. `|0` turns a missing or null count into "0";
+    the upper-case key is what Matroska/WebM keeps (MP4 drops custom tags)."""
+    return ["--embed-metadata", "--parse-metadata", "%(view_count|0)s:%(meta_VIEW_COUNT)s"]
+
+
 def format_sort(quality: str) -> str | None:
     """`-S` value that caps the video's *short* side at `quality` px, or None for "best".
 

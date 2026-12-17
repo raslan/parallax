@@ -213,3 +213,82 @@ Safari    -           curl_cffi
     legacy = "Available impersonate targets:\n----\n  chrome-131   curl_cffi\n"
     assert parse_impersonate_targets(legacy) == ["chrome-131"]
     assert parse_impersonate_targets("") == []
+
+
+def test_embed_metadata_args_name_the_tag_with_a_zero_default():
+    from app.services.download_common import embed_metadata_args
+
+    assert embed_metadata_args() == [
+        "--embed-metadata",
+        "--parse-metadata",
+        "%(view_count|0)s:%(meta_VIEW_COUNT)s",
+    ]
+
+
+def test_build_ytdlp_cmd_view_count_follows_embed_metadata():
+    from app.services.download_common import embed_metadata_args
+    from app.services.downloader import build_ytdlp_cmd
+
+    on = build_ytdlp_cmd("http://x/v", "/out", {})
+    assert embed_metadata_args()[2] in on
+    off = build_ytdlp_cmd("http://x/v", "/out", {"embed_metadata": False})
+    assert "--parse-metadata" not in off
+
+
+@pytest.mark.parametrize(
+    ("info", "want"),
+    [
+        ({"view_count": 83790}, {"VIEW_COUNT": "83790"}),
+        ({"view_count": None}, {"VIEW_COUNT": "0"}),
+    ],
+)
+def test_view_count_round_trip_through_ytdlp_postprocessing(tmp_path, info, want):
+    import json
+
+    pytest.importorskip("yt_dlp")
+    from app.services.download_common import embed_metadata_args
+
+    src = tmp_path / "src.mkv"
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=10", str(src)],
+        check=True,
+    )
+    info_json = tmp_path / "info.json"
+    info_json.write_text(
+        json.dumps(
+            {
+                "id": "x",
+                "title": "t",
+                "url": src.as_uri(),
+                "ext": "mkv",
+                "extractor": "generic",
+                "extractor_key": "Generic",
+                "webpage_url": "http://x/v",
+                "_type": "video",
+                **info,
+            }
+        )
+    )
+    out = tmp_path / "out"
+    subprocess.run(
+        [sys.executable, "-m", "yt_dlp", "--enable-file-urls", "--load-info-json", str(info_json)]
+        + [*embed_metadata_args(), "-q", "-o", f"{out}/o.%(ext)s"],
+        check=True,
+    )
+    probe = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format_tags",
+            "-of",
+            "json",
+            str(out / "o.mkv"),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    tags = json.loads(probe.stdout)["format"]["tags"]
+    assert {k: tags[k] for k in want} == want
