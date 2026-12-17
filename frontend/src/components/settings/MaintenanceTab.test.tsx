@@ -9,6 +9,8 @@ const maintenance = vi.hoisted(() => ({
   deleteDownloadLeftovers: vi.fn(),
   orphanBackups: vi.fn(),
   deleteOrphanBackups: vi.fn(),
+  deprecations: vi.fn(),
+  deleteDeprecations: vi.fn(),
 }));
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -151,5 +153,24 @@ describe("MaintenanceTab kept backups", () => {
       within(card("Kept backups of removed libraries")).getByRole("button", { name: "Find" }),
     );
     expect(await screen.findByText(/still a library/)).toBeDefined();
+  });
+});
+
+describe("Deprecations", () => {
+  it("lists nothing until Find, then deletes only the ticked item", async () => {
+    maintenance.deprecations.mockResolvedValue({
+      items: [{ id: "deno", name: "Deno", reason: "Replaced.", path: "/data/deno", size: 10 }],
+      total_bytes: 10,
+    });
+    maintenance.deleteDeprecations.mockResolvedValue({ deleted: ["deno"], failed: [] });
+    renderTab();
+    expect(maintenance.deprecations).not.toHaveBeenCalled();
+
+    const card = screen.getByText("Deprecations").closest("div.rounded-lg, div.rounded-xl")!;
+    const scope = within(card as HTMLElement);
+    fireEvent.click(scope.getByRole("button", { name: "Find" }));
+    fireEvent.click(await scope.findByRole("checkbox", { name: "Select Deno" }));
+    fireEvent.click(scope.getByRole("button", { name: /^Delete 1/ }));
+    await waitFor(() => expect(maintenance.deleteDeprecations).toHaveBeenCalledWith(["deno"]));
   });
 });

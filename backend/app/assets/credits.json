@@ -401,14 +401,14 @@
       "show": { "app": true, "site": false }
     },
     {
-      "id": "deno",
+      "id": "node",
       "group": "libraries",
-      "name": "Deno",
-      "description": "A JavaScript runtime some downloads need. Fetched on first use.",
-      "author": "The Deno authors",
+      "name": "Node.js",
+      "description": "A JavaScript runtime some downloads need. Fetched and updated at start-up.",
+      "author": "OpenJS Foundation and Node.js contributors",
       "licence": "MIT",
-      "licence_url": "https://github.com/denoland/deno/blob/main/LICENSE.md",
-      "url": "https://deno.com",
+      "licence_url": "https://github.com/nodejs/node/blob/main/LICENSE",
+      "url": "https://nodejs.org",
       "how": "downloaded",
       "show": { "app": true, "site": false }
     },

@@ -1,5 +1,6 @@
 import { req } from "./client";
 import type {
+  DeprecatedList,
   LeftoverList,
   LeftoverResult,
   OrphanBackupList,
@@ -16,6 +17,12 @@ export const maintenanceApi = {
   orphanBackups: () => req<OrphanBackupList>("/maintenance/orphan-backups"),
   deleteOrphanBackups: (ids: number[]) =>
     req<OrphanDeleteResult>("/maintenance/orphan-backups/delete", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    }),
+  deprecations: () => req<DeprecatedList>("/maintenance/deprecations"),
+  deleteDeprecations: (ids: string[]) =>
+    req<LeftoverResult>("/maintenance/deprecations/delete", {
       method: "POST",
       body: JSON.stringify({ ids }),
     }),

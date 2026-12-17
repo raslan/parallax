@@ -52,6 +52,7 @@ from app.services.encoder import (
 )
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
 from app.services.originals import keep_aside
+from app.services.reencode import codec_like
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed, software_encoder
 
 _HEVC_ENCODERS = {"libx265", "hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_vaapi"}
@@ -579,8 +580,7 @@ def _toolbox_fix_one(
     reencode_encoder = None
     hw = False
     if needs_video_reencode:
-        # No GPU writes 10-bit H.264, so a deeper picture is encoded as a HEVC source would be.
-        like = "hevc" if ten_bit else source_codec
+        like = codec_like(source_codec, ten_bit)
         if note_cb and ten_bit and codec_for_source(source_codec) == "h264":
             note_cb("10-bit picture: re-encoded as HEVC, which keeps 10-bit")
         reencode_encoder = (

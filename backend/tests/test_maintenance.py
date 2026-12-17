@@ -145,3 +145,30 @@ def test_nothing_is_listed_or_deleted_while_a_download_runs(lib):
         db.delete(row)
         db.commit()
         db.close()
+
+
+def test_deprecations_list_and_delete_only_known_items(client, monkeypatch, tmp_path):
+    binary, cache, other = tmp_path / "deno", tmp_path / "cache", tmp_path / "keep"
+    binary.write_bytes(b"x" * 10)
+    (cache / "gen").mkdir(parents=True)
+    (cache / "gen" / "a.js").write_bytes(b"x" * 5)
+    other.write_bytes(b"mine")
+    monkeypatch.setattr(
+        maintenance,
+        "DEPRECATED",
+        (
+            maintenance.Deprecated("deno", "Deno", "r", str(binary)),
+            maintenance.Deprecated("deno-cache", "Deno cache", "r", str(cache)),
+            maintenance.Deprecated("gone", "Gone", "r", str(tmp_path / "gone")),
+        ),
+    )
+
+    listed = client.get("/api/maintenance/deprecations").json()
+    assert [(i["id"], i["size"]) for i in listed["items"]] == [("deno", 10), ("deno-cache", 5)]
+
+    result = client.post(
+        "/api/maintenance/deprecations/delete", json={"ids": ["deno", "deno-cache", str(other)]}
+    ).json()
+    assert result["deleted"] == ["deno", "deno-cache"]
+    assert [f["path"] for f in result["failed"]] == [str(other)]
+    assert not binary.exists() and not cache.exists() and other.exists()

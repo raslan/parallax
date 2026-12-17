@@ -106,6 +106,7 @@ export const qk = {
   models: () => ["models"] as const,
   modelActiveDownload: () => ["models", "active-download"] as const,
 
+  toolUpdates: () => ["tool-updates"] as const,
   ytdlpInfo: () => ["ytdlp", "info"] as const,
   ytdlpImpersonateTargets: () => ["ytdlp", "impersonate-targets"] as const,
 

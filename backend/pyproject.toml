@@ -107,6 +107,5 @@ allow_indirect_imports = true
 name = "Downloads and Galleries stay independent (they share download_common)"
 type = "independence"
 modules = ["app.services.downloader", "app.services.gallery_dl"]
-
 [tool.ruff.format]
 quote-style = "double"

@@ -227,12 +227,12 @@ def test_deleting_every_list_does_not_resurrect_the_legacy_file(tmp_path, monkey
 
 
 def test_gdl_update_failure_returns_502(client, monkeypatch):
-    import app.api.galleries as mod
+    from app.services import tool_updates
 
-    def _boom():
+    def _boom(*_ids):
         raise RuntimeError("pip install failed (exit 1): No matching distribution")
 
-    monkeypatch.setattr(mod, "install_gallerydl", _boom)
+    monkeypatch.setattr(tool_updates, "update_each", _boom)
     r = client.post("/api/galleries/gdl/update")
     assert r.status_code == 502
     assert "update failed" in r.json()["detail"]

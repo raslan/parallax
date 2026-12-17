@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Controller } from "react-hook-form";
 import { Download, FolderOpen, Loader2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { api, qk } from "@/lib/api";
+import { useNewVersion } from "@/hooks/useNewVersion";
+import { NewVersionBadge } from "@/components/downloads-common/NewVersionBadge";
 import { DirPicker } from "@/components/DirPicker";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,9 +28,16 @@ export function DownloadsTab() {
     queryKey: qk.ytdlpInfo(),
     queryFn: () => api.ytdlpInfo(),
   });
+  const newVersion = useNewVersion("ytdlp", "node");
   const update = useMutation({
     mutationFn: () => api.ytdlpUpdate(),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.ytdlpInfo() }),
+    onSuccess: ({ message }) => {
+      toast.success(message);
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: qk.ytdlpInfo() }),
+        qc.invalidateQueries({ queryKey: qk.toolUpdates() }),
+      ]);
+    },
   });
 
   return (
@@ -129,7 +139,9 @@ export function DownloadsTab() {
             name="ytdlpChannel"
             render={({ field }) => (
               <div>
-                <p className="text-xs text-muted-foreground mb-2">Release channel</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Release channel, for Downloads and Galleries
+                </p>
                 <ChoiceGroup
                   label="Release channel"
                   value={field.value}
@@ -159,6 +171,7 @@ export function DownloadsTab() {
             )}
             {ytdlpInfo?.installed ? "Update yt-dlp" : "Install yt-dlp"}
           </Button>
+          {newVersion && <NewVersionBadge />}
         </CardContent>
       </Card>
       <SaveButton {...save} />

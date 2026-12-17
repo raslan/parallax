@@ -6,6 +6,7 @@ import {
   Folder,
   FolderTree,
   Globe,
+  Info,
   Music,
   Subtitles,
   Tag,
@@ -29,6 +30,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { OptionSection } from "@/components/OptionSection";
 
 export type { DownloadOptions };
+
+const TRIM_HINT =
+  "A trimmed video is re-encoded to the most compatible format, which may lose a little quality.";
 
 const VIDEO_QUALITIES = [
   { id: "best", label: "Best" },
@@ -153,7 +157,20 @@ export function OptionsPanel({
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">Trim</p>
+        <div className="flex items-center gap-1">
+          <p className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
+            Trim
+          </p>
+          <TapHint content={TRIM_HINT} tooltip={{ side: "top", className: "max-w-[220px]" }}>
+            <button
+              type="button"
+              aria-label="About trimming"
+              className="touch-target text-muted-foreground hover:text-foreground"
+            >
+              <Info className="h-3.5 w-3.5" />
+            </button>
+          </TapHint>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-0.5">
             <Label htmlFor="download-trim-start" className="text-3xs text-muted-foreground">

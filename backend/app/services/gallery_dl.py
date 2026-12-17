@@ -11,11 +11,9 @@ import asyncio
 import json
 import logging
 import os
-import platform
 import re
 import select
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -26,10 +24,11 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.orm.exc import StaleDataError
 
-from app.config import DATA_DIR, GALLERY_DL_DIR
+from app.config import GALLERY_DL_DIR
 from app.database import SessionLocal
 from app.models.gallery_download import GalleryDownload, GalleryDownloadStatus
 from app.schemas import GalleryOptions
+from app.services import node_runtime, ytdlp
 from app.services.common import now
 from app.services.download_common import (
     AUDIO_CONTAINERS,
@@ -38,10 +37,9 @@ from app.services.download_common import (
     cookies_to_tempfile,
     format_selector,
     format_sort,
-    install_zip_binary,
-    parse_impersonate_targets,
 )
 from app.services.gallery_archive import seed_ytdlp_archive, ytdlp_archive_path
+from app.services.gallery_dl_install import GALLERY_DL_PKG_DIR
 from app.services.gallery_leftovers import leftover_sweep, report_args, report_options
 from app.services.gallery_options import load_options
 
@@ -71,21 +69,6 @@ PATH_RESTRICT = {
     "~": "～",
     "$": "＄",
 }
-GALLERY_DL_PKG_DIR = os.path.join(GALLERY_DL_DIR, "site")
-GALLERY_DL_NIGHTLY_SPEC = "gallery-dl @ https://codeberg.org/mikf/gallery-dl/archive/master.tar.gz"
-# gallery-dl's `ytdl:` backend imports yt-dlp as a Python module (the standalone binary the
-# Downloads page uses can't be imported), so it rides along in the same --target dir. The
-# `.dev0` bound makes pip prefer yt-dlp's nightly builds without a global --pre, which would
-# also admit pre-release *dependencies*. `curl-cffi` is its own extra (not part of `default`):
-# without it `--impersonate` has no targets and the module can't fetch from sites that
-# fingerprint TLS.
-YTDLP_NIGHTLY_SPEC = "yt-dlp[default,curl-cffi]>=2026.1.1.dev0"
-
-# yt-dlp needs a JS runtime to solve YouTube's challenges. deno is one binary in a release
-# zip; stored beside the other binaries (DATA_DIR/yt-dlp, DATA_DIR/alass).
-DENO_BIN = os.path.join(DATA_DIR, "deno")
-_DENO_ARCH = {"x86_64": "x86_64", "amd64": "x86_64", "aarch64": "aarch64", "arm64": "aarch64"}
-
 EXT_SETS: dict[str, tuple[str, ...]] = {
     "video": ("mp4", "mkv", "m4v", "webm", "mov", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "ts"),
     "audio": ("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma"),
@@ -99,9 +82,9 @@ def _gallery_dl_argv_prefix() -> list[str]:
 
 
 def _gallery_dl_env() -> dict[str, str]:
-    """os.environ with GALLERY_DL_PKG_DIR prepended to PYTHONPATH, so a page-installed
-    nightly (pip --target) shadows the requirements.txt stable in site-packages."""
-    env = os.environ.copy()
+    """The shared yt-dlp's environment with Galleries' own gallery-dl ahead of it on
+    PYTHONPATH, so both installed copies shadow the image's."""
+    env = ytdlp.env()
     existing = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = GALLERY_DL_PKG_DIR + (os.pathsep + existing if existing else "")
     # The container user has no home dir, so both tools' `~/.cache` default resolves to an
@@ -109,24 +92,6 @@ def _gallery_dl_env() -> dict[str, str]:
     # solved YouTube signature functions aren't recomputed for every video).
     env["XDG_CACHE_HOME"] = os.path.join(GALLERY_DL_DIR, "cache")
     return env
-
-
-def deno_url(machine: str | None = None) -> str | None:
-    """Release-zip URL for this CPU architecture, or None when deno has no Linux build for it."""
-    arch = _DENO_ARCH.get((machine or platform.machine()).lower())
-    if arch is None:
-        return None
-    return f"https://github.com/denoland/deno/releases/latest/download/deno-{arch}-unknown-linux-gnu.zip"
-
-
-def ensure_deno() -> None:
-    """Download deno into DATA_DIR if missing. Blocking — wrap in asyncio.to_thread."""
-    if os.access(DENO_BIN, os.X_OK):
-        return
-    url = deno_url()
-    if url is None:
-        raise RuntimeError(f"no deno build for {platform.machine()}")
-    install_zip_binary(url, "deno", DENO_BIN)
 
 
 _FOLDER_MAX = 120
@@ -178,7 +143,7 @@ def probe_ytdl_folder(url: str, cookies_file: str | None) -> str | None:
     falls back to a per-video `{channel|uploader}` template.
     """
     cmd = [sys.executable, "-m", "yt_dlp", "-J", "--flat-playlist", "--playlist-items", "1"]
-    cmd += ["--js-runtimes", f"deno:{DENO_BIN}", "--no-warnings"]
+    cmd += [*node_runtime.js_runtime_args(), "--no-warnings"]
     if cookies_file:
         cmd += ["--cookies", cookies_file]
     cmd.append(url)
@@ -210,7 +175,7 @@ def ytdl_stop_position(
     except OSError:
         return None
     cmd = [sys.executable, "-m", "yt_dlp", "--flat-playlist", "--lazy-playlist"]
-    cmd += ["--print", "%(ie_key)s %(id)s", "--js-runtimes", f"deno:{DENO_BIN}", "--no-warnings"]
+    cmd += ["--print", "%(ie_key)s %(id)s", *node_runtime.js_runtime_args(), "--no-warnings"]
     if cookies_file:
         cmd += ["--cookies", cookies_file]
     cmd.append(url)
@@ -240,23 +205,6 @@ def ytdl_stop_position(
         timer.cancel()
         proc.kill()
         proc.wait()
-
-
-def list_ytdl_impersonate_targets() -> list[str]:
-    """Impersonate targets the *pip* yt-dlp (gallery-dl's ytdl backend) can actually use.
-
-    Asked of the module in `_gallery_dl_env()` rather than the Downloads page's standalone
-    binary — they are separate installs, and only the module needs curl_cffi to be present.
-    Blocking — wrap in asyncio.to_thread. [] when yt-dlp can't be run.
-    """
-    cmd = [sys.executable, "-m", "yt_dlp", "--list-impersonate-targets"]
-    try:
-        result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=30, env=_gallery_dl_env(), check=False
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return []
-    return parse_impersonate_targets(result.stdout)
 
 
 def archive_path(opts: GalleryOptions) -> str:
@@ -393,7 +341,7 @@ def build_gallerydl_cmd(
         # generic=false: a page only yt-dlp's own generic extractor claims is "unsupported"
         # (exit 64) so the ladder moves on to gallery-dl's generic instead of yt-dlp guessing.
         # ignoreerrors: one private/removed video must not abort a whole channel or playlist.
-        raw = {"ignoreerrors": True, "js_runtimes": {"deno": {"path": DENO_BIN}}}
+        raw = {"ignoreerrors": True, "js_runtimes": {"node": {"path": node_runtime.NODE_BIN}}}
         if report_to:
             raw |= report_options(report_to)
         directory = ["{extractor}", folder or "{channel|uploader}"]
@@ -677,14 +625,12 @@ def _run_attempt(row_id: int, cmd: list[str], state: _RunState) -> tuple[int | N
 def _prepare_ytdl(
     url: str, cookies_file: str | None, state: _RunState, opts: GalleryOptions
 ) -> str | None:
-    """Make sure deno is present, mirror gallery-dl's archive into yt-dlp's, and learn the
-    folder name. All best-effort: without deno yt-dlp only warns, without the seed it just
+    """Make sure Node is present, mirror gallery-dl's archive into yt-dlp's, and learn the
+    folder name. All best-effort: without Node yt-dlp only warns, without the seed it just
     re-resolves archived videos, and without a name the template falls back to per-video
     uploaders."""
-    try:
-        ensure_deno()
-    except Exception as exc:
-        state.stderr_tail.append(f"[parallax] could not fetch deno: {exc}")
+    if error := node_runtime.try_install():
+        state.stderr_tail.append(f"[parallax] could not fetch Node: {error}")
     if opts.useArchive:
         gdl = archive_path(opts)
         try:
@@ -860,45 +806,3 @@ def get_gallerydl_info() -> dict:
     version = result.stdout.strip() or None
     path = GALLERY_DL_PKG_DIR if os.path.isdir(GALLERY_DL_PKG_DIR) else "site-packages"
     return {"installed": True, "version": version, "path": path}
-
-
-def install_gallerydl() -> None:
-    """pip-install the gallery-dl and yt-dlp nightlies into GALLERY_DL_PKG_DIR, atomically.
-    Blocking — callers wrap in asyncio.to_thread."""
-    os.makedirs(GALLERY_DL_DIR, exist_ok=True)
-    staging = GALLERY_DL_PKG_DIR + ".new"
-    if os.path.isdir(staging):
-        shutil.rmtree(staging, ignore_errors=True)
-    try:
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pip",
-                "install",
-                "--target",
-                staging,
-                "--upgrade",
-                GALLERY_DL_NIGHTLY_SPEC,
-                YTDLP_NIGHTLY_SPEC,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=600,
-        )
-        backup = GALLERY_DL_PKG_DIR + ".old"
-        if os.path.isdir(backup):
-            shutil.rmtree(backup, ignore_errors=True)
-        if os.path.isdir(GALLERY_DL_PKG_DIR):
-            os.replace(GALLERY_DL_PKG_DIR, backup)
-        os.replace(staging, GALLERY_DL_PKG_DIR)
-        if os.path.isdir(backup):
-            shutil.rmtree(backup, ignore_errors=True)
-    except subprocess.CalledProcessError as e:
-        shutil.rmtree(staging, ignore_errors=True)
-        tail = (e.stderr or e.stdout or "").strip()[-800:]
-        raise RuntimeError(f"pip install failed (exit {e.returncode}): {tail}") from e
-    except Exception:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise

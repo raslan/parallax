@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import mimetypes
 import os
@@ -51,6 +50,7 @@ from app.api.subtitle_packs import router as subtitle_packs_router
 from app.api.subtitle_packs import speech_router as speech_models_router
 from app.api.subtitle_run import router as subtitle_run_router
 from app.api.subtitles import router as subtitles_router
+from app.api.tool_updates import router as tool_updates_router
 from app.api.toolbox import router as toolbox_router
 from app.auth import AuthMiddleware, auth_enabled, install_openapi_security
 from app.config import GALLERY_DL_DIR
@@ -353,35 +353,13 @@ async def lifespan(app: FastAPI):
 
     threading.Thread(target=organize_files.clear_thumbnail_cache, daemon=True).start()
 
-    # Best-effort fetch of the alass binary for subtitle sync — never block
-    # startup on it (offline environments should still boot fine).
-    from app.services.subtitle_sync import ensure_alass
+    # The downloaded tools update in the background, so no network ever delays boot.
+    from app.services import tool_updates
 
-    try:
-        await asyncio.to_thread(ensure_alass)
-    except Exception as exc:
-        print(f"[startup] Could not fetch alass binary: {exc}", flush=True)
-
-    # Auto-update gallery-dl (and the yt-dlp module its `ytdl:` backend imports) to the
-    # nightlies in the background — fire-and-forget so a slow/offline network never delays
-    # boot. Same install path as the page's manual Update button. Also fetch deno, the JS
-    # runtime yt-dlp needs for YouTube, if it isn't in the data volume yet.
-    from app.services.gallery_dl import ensure_deno, install_gallerydl
-
-    async def _auto_update_gallerydl():
-        try:
-            await asyncio.to_thread(install_gallerydl)
-            print("[startup] gallery-dl + yt-dlp nightly updated", flush=True)
-        except Exception as exc:
-            print(f"[startup] Could not update gallery-dl: {exc}", flush=True)
-        try:
-            await asyncio.to_thread(ensure_deno)
-        except Exception as exc:
-            print(f"[startup] Could not fetch deno: {exc}", flush=True)
-
-    spawn(_auto_update_gallerydl())
+    updates = spawn(tool_updates.run())
 
     yield
+    updates.cancel()
     fs_watcher.shutdown()
     stream_cache.stop_sweeper()
 
@@ -539,6 +517,7 @@ app.include_router(image_upscale_router, prefix="/api")
 app.include_router(image_compress_router, prefix="/api")
 app.include_router(audio_toolbox_router, prefix="/api")
 app.include_router(downloads_router, prefix="/api")
+app.include_router(tool_updates_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
 app.include_router(credits_router, prefix="/api")
 app.include_router(galleries_router, prefix="/api")

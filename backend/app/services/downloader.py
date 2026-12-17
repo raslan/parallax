@@ -20,9 +20,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from app.config import DATA_DIR
 from app.database import SessionLocal
 from app.models.download import Download, DownloadStatus
+from app.services import node_runtime, ytdlp
 from app.services.common import now
 from app.services.download_common import (
     AUDIO_CONTAINERS as _AUDIO_CONTAINERS,
@@ -31,10 +31,6 @@ from app.services.download_common import (
     ProcessGroup,
     ResizableSemaphore,
     cookies_to_tempfile,
-    install_binary,
-    parse_impersonate_targets,
-    probe_version,
-    resolve_binary,
 )
 from app.services.download_common import (
     format_selector as _format_selector,
@@ -43,6 +39,8 @@ from app.services.download_common import (
     format_sort as _format_sort,
 )
 from app.services.hls_unmask import UnmaskServer
+from app.services.reencode import download_trim_args, is_deep
+from app.services.ytdlp import get_ytdlp_info
 
 logger = logging.getLogger(__name__)
 
@@ -53,35 +51,6 @@ _ResizableSemaphore = ResizableSemaphore
 
 _download_semaphore: _ResizableSemaphore | None = None
 _semaphore_limit: int = 0
-
-
-def _ytdlp_bin() -> str | None:
-    """Return path to yt-dlp binary: data-volume location first, then PATH fallback."""
-    return resolve_binary(_YTDLP_BIN, "yt-dlp")
-
-
-def get_ytdlp_info() -> dict:
-    path = _ytdlp_bin()
-    if path is None:
-        return {"installed": False, "version": None, "path": None}
-    return {"installed": True, "version": probe_version(path), "path": path}
-
-
-_YTDLP_BIN = os.path.join(DATA_DIR, "yt-dlp")  # stored in data volume, writable by container user
-_YTDLP_URLS = {
-    "stable": "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux",
-    "nightly": "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp_linux",
-}
-
-
-def install_ytdlp(channel: str = "stable") -> None:
-    """Download latest yt-dlp standalone binary from GitHub releases.
-
-    The binary bundles all dependencies including curl-cffi.
-    Blocking — callers must wrap in asyncio.to_thread if called from async context.
-    """
-    url = _YTDLP_URLS.get(channel, _YTDLP_URLS["stable"])
-    install_binary(url, _YTDLP_BIN)
 
 
 def referer_value(referer: str | None, url: str) -> str | None:
@@ -101,12 +70,22 @@ def referer_value(referer: str | None, url: str) -> str | None:
     return referer
 
 
-def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
-    audio_only: bool = bool(options.get("audio_only", False))
+def _format_args(options: dict) -> list[str]:
     quality: str = options.get("quality", "best") or "best"
     codec: str = options.get("codec", "auto") or "auto"
-    trim_start: str | None = options.get("trim_start") or None
-    trim_end: str | None = options.get("trim_end") or None
+    if options.get("audio_only"):
+        # codec field reused as audio container when audio_only=True
+        audio_fmt = codec if codec in _AUDIO_CONTAINERS else "mp3"
+        return ["-x", "--audio-format", audio_fmt]
+    fmt, container = _format_selector(quality, codec)
+    args = ["-f", fmt, "--merge-output-format", container]
+    # Caps the *short* side (so a 1080p portrait video is 1080x1920), not the height.
+    if sort := _format_sort(quality):
+        args += ["-S", sort]
+    return args
+
+
+def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     download_subs: bool = bool(options.get("download_subs", False))
     sub_langs: str = options.get("sub_langs") or "en"
     extra_args_str: str = options.get("extra_args") or ""
@@ -120,7 +99,7 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
         frags = 4
     frags = max(1, min(frags, 64))
 
-    cmd: list[str] = [_ytdlp_bin() or "yt-dlp"]
+    cmd: list[str] = ytdlp.argv()
 
     cmd += ["--progress", "--newline", "--concurrent-fragments", str(frags)]
     # Embed upload date / title / description as container tags so downstream tools
@@ -143,21 +122,8 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     uploader_dir = "%(uploader,channel,Unknown)s/" if options.get("group_by_uploader") else ""
     cmd += ["-o", f"{output_dir}/{uploader_dir}%(title)s{title_suffix}.%(ext)s"]
 
-    if audio_only:
-        # codec field reused as audio container when audio_only=True
-        audio_fmt = codec if codec in _AUDIO_CONTAINERS else "mp3"
-        cmd += ["-x", "--audio-format", audio_fmt]
-    else:
-        fmt, container = _format_selector(quality, codec)
-        cmd += ["-f", fmt, "--merge-output-format", container]
-        # Caps the *short* side (so a 1080p portrait video is 1080x1920), not the height.
-        if sort := _format_sort(quality):
-            cmd += ["-S", sort]
-
-    if trim_start or trim_end:
-        start = trim_start or "0"
-        end = trim_end or "inf"
-        cmd += ["--download-sections", f"*{start}-{end}"]
+    cmd += _format_args(options)
+    cmd += download_trim_args(options)  # after the format: it overrides the container
 
     if download_subs:
         cmd += ["--write-subs", "--write-auto-subs", "--sub-langs", sub_langs]
@@ -182,27 +148,6 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
 
     cmd.append(url)
     return cmd
-
-
-def list_impersonate_targets() -> list[str]:
-    """Return available impersonate target names from the installed yt-dlp binary.
-
-    Blocking — callers must wrap in asyncio.to_thread if called from async context.
-    """
-    bin_path = _ytdlp_bin()
-    if not bin_path:
-        return []
-    try:
-        result = subprocess.run(
-            [bin_path, "--list-impersonate-targets"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-        return parse_impersonate_targets(result.stdout)
-    except Exception:
-        return []
 
 
 def _safe_dirname(name: str) -> str:
@@ -246,17 +191,8 @@ def fetch_playlist_info(url: str) -> dict | None:
     Returns None if the URL is not a playlist, or on any error.
     Blocking — wrap in asyncio.to_thread.
     """
-    bin_path = _ytdlp_bin()
-    if not bin_path:
-        return None
     try:
-        result = subprocess.run(
-            [bin_path, "--dump-single-json", "--flat-playlist", "--no-warnings", url],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
+        result = ytdlp.run(["--dump-single-json", "--flat-playlist", "--no-warnings", url], 60)
     except subprocess.TimeoutExpired:
         return None
     except Exception:
@@ -612,21 +548,21 @@ def _run_download_sync(download_id: int) -> None:
         unmask_server = prepared.server
         stream_url = prepared.url
 
+        node_runtime.try_install()
+
         # Prefetch metadata (best-effort — don't fail if this errors)
         try:
-            meta_cmd = [_ytdlp_bin() or "yt-dlp", "--dump-json", "--no-playlist"]
+            meta_args = ["--dump-json", "--no-playlist", *_format_args(options)]
             if cookies_tmp and os.path.isfile(cookies_tmp):
-                meta_cmd += ["--cookies", cookies_tmp]
-            meta_cmd.append(stream_url)
-            meta_result = subprocess.run(
-                meta_cmd, capture_output=True, text=True, timeout=30, check=False
-            )
+                meta_args += ["--cookies", cookies_tmp]
+            meta_result = ytdlp.run([*meta_args, stream_url], 30)
             if meta_result.returncode == 0 and meta_result.stdout.strip():
                 meta = json.loads(meta_result.stdout.strip().splitlines()[0])
                 download.title = meta.get("title") or meta.get("fulltitle")
                 download.uploader = meta.get("uploader") or meta.get("channel")
                 download.thumbnail_url = meta.get("thumbnail")
                 download.duration = meta.get("duration")
+                options["_ten_bit"] = is_deep(meta.get("vcodec"), meta.get("dynamic_range"))
                 db.commit()
         except Exception:
             pass  # metadata prefetch failure is non-fatal
@@ -711,6 +647,7 @@ def _run_download_sync(download_id: int) -> None:
                     stderr=subprocess.STDOUT,
                     text=True,
                     start_new_session=True,
+                    env=ytdlp.env(),
                 )
             except FileNotFoundError:
                 download.status = DownloadStatus.FAILED

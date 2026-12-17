@@ -1986,6 +1986,66 @@
         }
       }
     },
+    "/api/maintenance/deprecations": {
+      "get": {
+        "tags": ["maintenance"],
+        "summary": "List Deprecations",
+        "description": "List what replaced features left in the data folder. Nothing is deleted.",
+        "operationId": "list_deprecations_api_maintenance_deprecations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeprecatedList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/maintenance/deprecations/delete": {
+      "post": {
+        "tags": ["maintenance"],
+        "summary": "Delete Deprecations",
+        "description": "Delete the chosen deprecated items. An id that names none is listed in `failed`.",
+        "operationId": "delete_deprecations_api_maintenance_deprecations_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeprecatedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeftoverResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/maintenance/orphan-backups": {
       "get": {
         "tags": ["maintenance"],
@@ -6980,6 +7040,26 @@
         }
       }
     },
+    "/api/tool-updates": {
+      "get": {
+        "tags": ["downloads"],
+        "summary": "Get Tool Updates",
+        "description": "What the last background check found. Answers at once and never goes to the network.",
+        "operationId": "get_tool_updates_api_tool_updates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolStatusList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/stats/summary": {
       "get": {
         "tags": ["stats"],
@@ -8987,6 +9067,66 @@
         "type": "object",
         "required": ["video_path", "subtitle_paths"],
         "title": "DeleteRequest"
+      },
+      "DeprecatedItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "reason", "path", "size"],
+        "title": "DeprecatedItem"
+      },
+      "DeprecatedList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeprecatedItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          }
+        },
+        "type": "object",
+        "required": ["items", "total_bytes"],
+        "title": "DeprecatedList"
+      },
+      "DeprecatedRequest": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": ["ids"],
+        "title": "DeprecatedRequest"
       },
       "DetectedGpu": {
         "properties": {
@@ -13415,6 +13555,70 @@
         "type": "object",
         "required": ["t", "jobs", "files", "bytes_saved"],
         "title": "TimeseriesPoint"
+      },
+      "ToolStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "installed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest",
+            "description": "Null until a check has reached the source"
+          },
+          "update_available": {
+            "type": "boolean",
+            "title": "Update Available"
+          }
+        },
+        "type": "object",
+        "required": ["id", "installed", "latest", "update_available"],
+        "title": "ToolStatus"
+      },
+      "ToolStatusList": {
+        "properties": {
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolStatus"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": ["tools", "checked_at"],
+        "title": "ToolStatusList"
       },
       "ToolboxStartRequest": {
         "properties": {

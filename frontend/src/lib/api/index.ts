@@ -12,8 +12,10 @@ import { galleriesApi } from "./galleries";
 import { organizeApi } from "./organize";
 import { catalogueApi } from "./catalogue";
 import { libraryFoldersApi } from "./libraryFolders";
+import { toolUpdatesApi } from "./toolUpdates";
 
 export const api = {
+  ...toolUpdatesApi,
   ...librariesApi,
   ...filesApi,
   ...jobsApi,

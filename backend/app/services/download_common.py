@@ -9,11 +9,13 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import urllib.request
-import zipfile
 from collections.abc import Sequence
+
+import requests
 
 
 class ResizableSemaphore:
@@ -69,22 +71,41 @@ def install_binary(url: str, dest: str) -> None:
         raise
 
 
-def install_zip_binary(url: str, member: str, dest: str) -> None:
-    """Download a zip and extract its single executable *member* to *dest*, atomically.
-
-    For releases that ship the binary inside an archive (deno). Blocking.
-    """
-    zip_tmp, tmp = dest + ".zip.tmp", dest + ".tmp"
+def pip_install_dir(dest: str, specs: Sequence[str], marker: tuple[str, str] | None = None) -> None:
+    """pip-install *specs* into *dest*, replacing it only once complete. *marker* is a
+    (file name, text) written inside it. Blocking."""
+    staging, backup = dest + ".new", dest + ".old"
+    shutil.rmtree(staging, ignore_errors=True)
     try:
-        urllib.request.urlretrieve(url, zip_tmp)  # noqa: S310 - trusted GitHub release URL
-        with zipfile.ZipFile(zip_tmp) as zf, zf.open(member) as src, open(tmp, "wb") as out:
-            shutil.copyfileobj(src, out)
-        os.chmod(tmp, 0o755)  # noqa: S103 - a downloaded program has to be runnable
-        os.replace(tmp, dest)
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--target", staging, "--upgrade", *specs],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+        if marker:
+            with open(os.path.join(staging, marker[0]), "w", encoding="utf-8") as f:
+                f.write(marker[1])
+        shutil.rmtree(backup, ignore_errors=True)
+        if os.path.isdir(dest):
+            os.replace(dest, backup)
+        os.replace(staging, dest)
+        shutil.rmtree(backup, ignore_errors=True)
+    except subprocess.CalledProcessError as e:
+        tail = (e.stderr or e.stdout or "").strip()[-800:]
+        raise RuntimeError(f"pip install failed (exit {e.returncode}): {tail}") from e
     finally:
-        for leftover in (zip_tmp, tmp):
-            if os.path.exists(leftover):
-                os.remove(leftover)
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def latest_release_tag(releases_latest_url: str) -> str:
+    """The tag GitHub's `releases/latest` page redirects to. No API, so no rate limit. Blocking."""
+    response = requests.head(releases_latest_url, allow_redirects=False, timeout=20)
+    _, found, tag = response.headers.get("Location", "").partition("/releases/tag/")
+    if not found:
+        raise RuntimeError(f"no release behind {releases_latest_url}")
+    return tag
 
 
 def probe_version(path: str, args: Sequence[str] = ("--version",)) -> str | None:

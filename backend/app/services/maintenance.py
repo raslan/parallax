@@ -3,16 +3,19 @@ what the user confirms. Nothing here runs by itself.
 
 - Leftover download pieces: files an interrupted download left in a library folder.
 - Kept backups no library covers: Originals records whose folder is no longer a library.
+- Deprecated files: what a feature since replaced left in the data folder.
 """
 
 import os
 import re
+import shutil
 import subprocess
 from dataclasses import dataclass
 from typing import Literal
 
 from sqlalchemy.orm import Session
 
+from app.config import DATA_DIR, GALLERY_DL_DIR
 from app.models.audio_library import AudioLibrary
 from app.models.download import Download
 from app.models.gallery_download import GalleryDownload
@@ -160,6 +163,70 @@ def delete_leftovers(roots: list[str], paths: list[str]) -> tuple[list[str], lis
                 deleted.append(path)
             except OSError as exc:
                 failed.append({"path": path, "error": exc.strerror or str(exc)})
+    return deleted, failed
+
+
+@dataclass(frozen=True)
+class Deprecated:
+    """Something Parallax no longer uses. Add an entry here when a release replaces a thing
+    that left files behind; only these paths can ever be removed."""
+
+    id: str
+    name: str
+    reason: str
+    path: str
+
+
+DEPRECATED = (
+    Deprecated(
+        "yt-dlp-program",
+        "yt-dlp program",
+        "Replaced by the copy both download pages share.",
+        os.path.join(DATA_DIR, "yt-dlp"),
+    ),
+    Deprecated("deno", "Deno", "Replaced by Node.js.", os.path.join(DATA_DIR, "deno")),
+    Deprecated(
+        "deno-cache",
+        "Deno cache",
+        "Scripts Deno cached. Replaced along with it.",
+        os.path.join(GALLERY_DL_DIR, "cache", "deno"),
+    ),
+)
+
+
+def _disk_size(path: str) -> int:
+    if os.path.islink(path) or not os.path.isdir(path):
+        return os.lstat(path).st_size
+    return sum(
+        os.lstat(os.path.join(directory, name)).st_size
+        for directory, _, files in os.walk(path)
+        for name in files
+    )
+
+
+def find_deprecated() -> list[tuple[Deprecated, int]]:
+    """The deprecated items still on disk, each with its size in bytes."""
+    return [(d, _disk_size(d.path)) for d in DEPRECATED if os.path.lexists(d.path)]
+
+
+def delete_deprecated(ids: list[str]) -> tuple[list[str], list[dict]]:
+    """Delete the chosen deprecated items. A client names an id, never a path."""
+    known = {d.id: d for d in DEPRECATED}
+    deleted: list[str] = []
+    failed: list[dict] = []
+    for item_id in dict.fromkeys(ids):
+        item = known.get(item_id)
+        if item is None:
+            failed.append({"path": item_id, "error": "Not a deprecated item"})
+            continue
+        try:
+            if os.path.isdir(item.path) and not os.path.islink(item.path):
+                shutil.rmtree(item.path)
+            elif os.path.lexists(item.path):
+                os.remove(item.path)
+            deleted.append(item_id)
+        except OSError as exc:
+            failed.append({"path": item.path, "error": exc.strerror or str(exc)})
     return deleted, failed
 
 
