@@ -3,7 +3,7 @@
   "info": {
     "title": "Parallax API",
     "description": "The HTTP API behind the Parallax web app. Everything the app does in the browser goes through these routes, all under `/api`.",
-    "version": "4.3.1"
+    "version": "5.0.0"
   },
   "paths": {
     "/api/health": {
@@ -39,6 +39,18 @@
               "default": "/media",
               "title": "Path"
             }
+          },
+          {
+            "name": "scanned_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out folders a library scan skips",
+              "default": false,
+              "title": "Scanned Only"
+            },
+            "description": "Leave out folders a library scan skips"
           }
         ],
         "responses": {
@@ -16201,6 +16213,17 @@
             "type": "string",
             "title": "Output Name"
           },
+          "output_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Dir"
+          },
           "chapters": {
             "type": "boolean",
             "title": "Chapters",
@@ -16251,6 +16274,17 @@
               }
             ],
             "title": "Output Name"
+          },
+          "output_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Dir"
           },
           "codec": {
             "type": "string",
