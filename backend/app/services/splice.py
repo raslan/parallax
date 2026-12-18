@@ -437,11 +437,14 @@ def perform_merge(
     reencode = settings.get("reencode")
     codec = reencode["codec"] if reencode else None
     ext = pick_output_ext(settings["verdict"], os.path.splitext(paths[0])[1], codec)
-    final = os.path.join(os.path.dirname(paths[0]), settings["output_name"] + ext)
+    out_dir = settings.get("output_dir") or os.path.dirname(paths[0])
+    if not os.path.isdir(out_dir):
+        raise RuntimeError(f"Output folder no longer exists: {out_dir}")
+    final = os.path.join(out_dir, settings["output_name"] + ext)
     if os.path.exists(final) and final not in paths:
         raise RuntimeError(f"{os.path.basename(final)} already exists")
 
-    tmp = temp_sibling_path(paths[0], ext, "compressing")
+    tmp = temp_sibling_path(final, ext, "compressing")
     used_hw_encoder = False
     aux: list[str] = []
     cover_dir: str | None = None

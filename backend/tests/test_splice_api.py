@@ -1,3 +1,4 @@
+import os
 import subprocess
 
 import pytest
@@ -330,3 +331,63 @@ def test_retry_cpu_twice_while_a_retry_is_active_is_a_409(client, seeded, monkey
     assert client.post(f"/api/jobs/{job_id}/retry-cpu").status_code == 200
     again = client.post(f"/api/jobs/{job_id}/retry-cpu")
     assert again.status_code == 409 and "already" in again.json()["detail"]
+
+
+def _merge_body(ids, **extra):
+    return {"file_ids": [ids["a.mp4"], ids["b.mp4"]], "output_name": "joined", **extra}
+
+
+def test_default_output_dir_is_common_parent(client, seeded, engine):
+    ids, tmp = seeded
+    db = sessionmaker(bind=engine)()
+    for name, sub in (("a.mp4", "x"), ("b.mp4", "y")):
+        (tmp / sub).mkdir()
+        row = db.get(File, ids[name])
+        (tmp / name).rename(tmp / sub / name)
+        row.path = str(tmp / sub / name)
+    db.commit()
+    db.close()
+    r = client.post("/api/splice/preflight", json={"file_ids": [ids["a.mp4"], ids["b.mp4"]]})
+    assert r.json()["output_dir"] == str(tmp)
+    assert r.json()["library_root"] == os.path.realpath(tmp)
+
+
+def test_chosen_output_dir_is_used_for_conflict(client, seeded):
+    ids, tmp = seeded
+    (tmp / "out").mkdir()
+    (tmp / "out" / "joined.mp4").write_bytes(b"x")
+    body = _merge_body(ids, output_dir=str(tmp / "out"))
+    r = client.post("/api/splice/preflight", json=body)
+    assert r.json()["output_dir"] == str(tmp / "out")
+    assert r.json()["name_conflict"] is True
+    assert client.post("/api/splice/merge", json=body).status_code == 409
+
+
+@pytest.mark.parametrize(
+    "folder", ["..", "missing", ".hidden", "_originals", "_quarantine", "escape"]
+)
+@pytest.mark.parametrize("route", ["preflight", "merge"])
+def test_bad_output_dir_is_422(client, seeded, folder, route):
+    ids, tmp = seeded
+    for name in (".hidden", "_originals", "_quarantine"):
+        (tmp / name).mkdir()
+    (tmp / "escape").symlink_to(tmp.parent)
+    body = _merge_body(ids, output_dir=str(tmp / folder))
+    r = client.post(f"/api/splice/{route}", json=body)
+    assert r.status_code == 422
+    assert "folder" in r.json()["detail"].lower()
+
+
+def test_symlinked_library_accepts_resolved_folder(client, seeded, engine):
+    ids, tmp = seeded
+    (tmp / "out").mkdir()
+    link = tmp.parent / f"{tmp.name}-link"
+    link.symlink_to(tmp)
+    db = sessionmaker(bind=engine)()
+    db.get(Library, db.get(File, ids["a.mp4"]).library_id).path = str(link)
+    db.commit()
+    db.close()
+    body = _merge_body(ids, output_dir=os.path.realpath(tmp / "out"))
+    r = client.post("/api/splice/preflight", json=body)
+    assert r.status_code == 200
+    assert r.json()["output_dir"] == str(link / "out")

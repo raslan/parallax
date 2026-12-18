@@ -365,3 +365,22 @@ def test_failed_final_move_leaves_no_partial_output_and_restores_sources(tmp_pat
     with pytest.raises(RuntimeError):
         _run(tmp_path, ["a.mp4", "b.mp4"], _settings())
     assert sorted(os.listdir(tmp_path)) == ["a.mp4", "b.mp4"]
+
+
+def test_merge_writes_into_output_dir(tmp_path):
+    _clip(tmp_path / "a.mp4")
+    _clip(tmp_path / "b.mp4")
+    (tmp_path / "out").mkdir()
+    out = _run(tmp_path, ["a.mp4", "b.mp4"], {**_settings(), "output_dir": str(tmp_path / "out")})
+    assert out == str(tmp_path / "out" / "joined.mp4")
+    assert probe_facts(out).duration > 1.8
+    assert (tmp_path / "_originals/video/a.mp4").exists()
+
+
+def test_missing_output_dir_fails_and_keeps_sources(tmp_path):
+    _clip(tmp_path / "a.mp4")
+    _clip(tmp_path / "b.mp4")
+    settings = {**_settings(), "output_dir": str(tmp_path / "gone")}
+    with pytest.raises(RuntimeError, match="folder"):
+        _run(tmp_path, ["a.mp4", "b.mp4"], settings)
+    assert (tmp_path / "a.mp4").exists() and (tmp_path / "b.mp4").exists()

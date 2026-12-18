@@ -11,8 +11,10 @@ from starlette.concurrency import run_in_threadpool
 from app.database import SessionLocal
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
+from app.models.library import Library
 from app.queue import enqueue
 from app.services import splice as sp
+from app.services.common import is_ignored_dir
 
 router = APIRouter()
 
@@ -33,12 +35,14 @@ class SplicePreflightRequest(BaseModel):
     file_ids: list[int]
     reference_file_id: int | None = None
     output_name: str | None = None
+    output_dir: str | None = None
     codec: Codec = "h264"
 
 
 class SpliceMergeRequest(BaseModel):
     file_ids: list[int]
     output_name: str
+    output_dir: str | None = None
     chapters: bool = True
     reencode: SpliceReencode | None = None
 
@@ -54,6 +58,7 @@ class _Source:
     filename: str
     size: int
     library_id: int
+    library_path: str
 
 
 def _load_ordered(file_ids: list[int]) -> list[_Source]:
@@ -64,8 +69,11 @@ def _load_ordered(file_ids: list[int]) -> list[_Source]:
     db = SessionLocal()
     try:
         rows = {
-            f.id: _Source(f.id, f.path, f.filename, f.size or 0, f.library_id)
-            for f in db.query(File).filter(File.id.in_(file_ids)).all()
+            f.id: _Source(f.id, f.path, f.filename, f.size or 0, f.library_id, root)
+            for f, root in db.query(File, Library.path)
+            .join(Library, Library.id == File.library_id)
+            .filter(File.id.in_(file_ids))
+            .all()
         }
     finally:
         db.close()
@@ -84,8 +92,29 @@ def _clean_name(name: str) -> str:
         raise HTTPException(422, str(e)) from e
 
 
-def _target(files: list[_Source], stem: str, ext: str) -> tuple[str, bool]:
-    out_dir = os.path.dirname(files[0].path)
+def _output_dir(files: list[_Source], requested: str | None) -> tuple[str, str]:
+    """`(folder the merge writes into, the library's real root)`. The folder is spelled under
+    the library's own path, because `File.path` rows are."""
+    library_path = files[0].library_path
+    root = os.path.realpath(library_path)
+    if requested is None:
+        return os.path.commonpath([os.path.dirname(f.path) for f in files]), root
+    try:
+        real = os.path.realpath(requested)
+        exists = os.path.isdir(real)
+    except ValueError as e:
+        raise HTTPException(422, "Output folder is not a valid path") from e
+    if not exists:
+        raise HTTPException(422, "Output folder does not exist")
+    if os.path.commonpath([root, real]) != root:
+        raise HTTPException(422, "Output folder must be inside the library")
+    parts = [] if real == root else os.path.relpath(real, root).split(os.sep)
+    if any(is_ignored_dir(part) for part in parts):
+        raise HTTPException(422, "Output folder is one the library does not scan")
+    return (os.path.join(library_path, *parts) if parts else library_path), root
+
+
+def _target(files: list[_Source], out_dir: str, stem: str, ext: str) -> tuple[str, bool]:
     target = os.path.join(out_dir, stem + ext)
     sources = {f.path for f in files}
     return target, (os.path.exists(target) and target not in sources)
@@ -110,21 +139,22 @@ def _reference_index(files: list[_Source], reference_file_id: int | None) -> int
 def preflight(req: SplicePreflightRequest):
     files = _load_ordered(req.file_ids)
     ref_idx = _reference_index(files, req.reference_file_id)
+    out_dir, library_root = _output_dir(files, req.output_dir)
     facts = _facts_for(files)
     ref = facts[ref_idx]
     verdict = sp.verdict_for(ref, facts)
     ext = sp.pick_output_ext(
         verdict, os.path.splitext(files[0].path)[1], req.codec if verdict == "reencode" else None
     )
-    out_dir = os.path.dirname(files[0].path)
     conflict = False
     if req.output_name is not None:
-        _, conflict = _target(files, _clean_name(req.output_name), ext)
+        _, conflict = _target(files, out_dir, _clean_name(req.output_name), ext)
     return {
         "verdict": verdict,
         "reference_file_id": files[ref_idx].id,
         "output_ext": ext,
         "output_dir": out_dir,
+        "library_root": library_root,
         "name_conflict": conflict,
         "free_bytes": shutil.disk_usage(out_dir).free,
         "total_duration": sum(f.duration for f in facts),
@@ -170,6 +200,7 @@ async def start_merge(req: SpliceMergeRequest):
     stem = _clean_name(req.output_name)
     files = _load_ordered(req.file_ids)
     ref_idx = _reference_index(files, req.reencode.reference_file_id if req.reencode else None)
+    out_dir, _ = _output_dir(files, req.output_dir)
     # ffprobe is blocking subprocess work — keep it off the event loop
     facts = await run_in_threadpool(_facts_for, files)
     verdict = sp.verdict_for(facts[ref_idx], facts)
@@ -179,13 +210,14 @@ async def start_merge(req: SpliceMergeRequest):
         )
     codec = req.reencode.codec if (req.reencode and verdict == "reencode") else None
     ext = sp.pick_output_ext(verdict, os.path.splitext(files[0].path)[1], codec)
-    _, conflict = _target(files, stem, ext)
+    _, conflict = _target(files, out_dir, stem, ext)
     if conflict:
         raise HTTPException(409, f"{stem}{ext} already exists in the output folder")
 
     settings = {
         "file_ids": req.file_ids,
         "output_name": stem,
+        "output_dir": out_dir,
         "chapters": req.chapters,
         "verdict": verdict,
         "reencode": (
