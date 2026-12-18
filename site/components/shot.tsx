@@ -48,7 +48,6 @@ export function Shot({ id, className }: { id: string; className?: string }) {
       </video>
     );
   }
-  // eslint-disable-next-line @next/next/no-img-element -- static export, images are pre-optimised WebP
   return (
     <img
       className={cls}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMarquee } from "@/hooks/useMarquee";
 import { useScrollMargin } from "@/hooks/useScrollMargin";
@@ -176,8 +176,7 @@ export function VirtualizedGrid<T>({
   // whenever the derived height changes.
   useLayoutEffect(() => {
     rowVirtualizer.measure();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowHeight]);
+  }, [rowHeight, rowVirtualizer]);
 
   // A filter/sort/library change swaps `items` for an unrelated set, but the browser
   // keeps whatever scrollTop the old, longer list had (just clamped to the new
@@ -191,18 +190,18 @@ export function VirtualizedGrid<T>({
   // Bring the row holding `scrollToKey` into the middle of the view, once per value (a later
   // change of `items` does not scroll again, so the user's own scrolling is left alone).
   const scrolledFor = useRef<string | number | null>(null);
-  useEffect(() => {
-    if (scrollToKey == null) {
+  const bringIntoView = useEffectEvent((key: typeof scrollToKey, list: typeof items) => {
+    if (key == null) {
       scrolledFor.current = null;
       return;
     }
-    if (scrolledFor.current === scrollToKey) return;
-    const at = items.findIndex((it) => getKey(it) === scrollToKey);
+    if (scrolledFor.current === key) return;
+    const at = list.findIndex((it) => getKey(it) === key);
     if (at === -1) return;
-    scrolledFor.current = scrollToKey;
+    scrolledFor.current = key;
     rowVirtualizer.scrollToIndex(Math.floor(at / columnCount), { align: "center" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollToKey, items]);
+  });
+  useEffect(() => bringIntoView(scrollToKey, items), [scrollToKey, items]);
 
   const marquee = useMarquee({
     scrollRef,

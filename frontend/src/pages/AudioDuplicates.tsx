@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Copy, Loader2, ScanSearch } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -210,10 +210,11 @@ export function AudioDuplicates() {
   });
   const extracting = status === "pending" || status === "running";
 
+  const resumeRun = useEffectEvent((jobs: NonNullable<typeof allJobs>, library: number) =>
+    resume(jobs, (j) => j.type === "audio_duplicates" && j.library_id === library),
+  );
   useEffect(() => {
-    if (!selectedId || !allJobs) return;
-    resume(allJobs, (j) => j.type === "audio_duplicates" && j.library_id === selectedId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (selectedId && allJobs) resumeRun(allJobs, selectedId);
   }, [selectedId, allJobs]);
 
   // The open folder and scope, past the filters and the name box.

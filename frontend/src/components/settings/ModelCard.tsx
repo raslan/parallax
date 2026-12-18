@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { AlertCircle, Download, Loader2, Trash2 } from "lucide-react";
 import { modelsApi } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
@@ -18,7 +18,16 @@ export function ModelCard({
   onAction: () => void;
   activeDownload?: ActiveModelDownload | null;
 }) {
-  const [busy, setBusy] = useState(false);
+  // A download of this model that was already running when the card mounted.
+  const [inFlight] = useState(() =>
+    activeDownload &&
+    activeDownload.model_type === model.type &&
+    activeDownload.model_id === model.id &&
+    !model.downloaded
+      ? activeDownload.job_id
+      : null,
+  );
+  const [busy, setBusy] = useState(inFlight !== null);
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -37,19 +46,10 @@ export function ModelCard({
   const jobStatus = currentFile ?? pollStatus ?? "";
 
   // Reconnect to an in-progress download after navigation
-  useEffect(() => {
-    if (
-      activeDownload &&
-      activeDownload.model_type === model.type &&
-      activeDownload.model_id === model.id &&
-      !model.downloaded
-    ) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setBusy(true);
-      startPoll(activeDownload.job_id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const reconnect = useEffectEvent(() => {
+    if (inFlight !== null) startPoll(inFlight);
+  });
+  useEffect(() => reconnect(), []);
 
   const download = async () => {
     setBusy(true);

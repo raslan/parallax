@@ -1,6 +1,6 @@
 // Lets the page around a player follow, and set, whether the player's controls are on screen.
 // Render it inside the player skin, like PlayerSeek.
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { usePlayer } from "@videojs/react";
 
 export interface TapControls {
@@ -45,13 +45,13 @@ export function PlayerControls({ startHidden, request, onVisibleChange }: TapCon
     return store.subscribe(sync);
   }, [store, onVisibleChange]);
 
-  useEffect(() => {
-    if (!request || request.nonce === answered.current) return;
-    answered.current = request.nonce;
+  // Only a new request (nonce) acts, not a new object or store identity.
+  const answer = useEffectEvent((next: number | undefined) => {
+    if (!request || next === answered.current) return;
+    answered.current = next;
     onVisibleChange(store.toggleControls(request.show));
-    // Only a new request (nonce) acts, not a new object or store identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nonce]);
+  });
+  useEffect(() => answer(nonce), [nonce]);
 
   return null;
 }

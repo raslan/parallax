@@ -1,27 +1,15 @@
 {
-  "src/components/DirPicker.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 2
-  },
-  "src/components/PlayerControls.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1
-  },
-  "src/components/PlayerSeek.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1
-  },
   "src/components/VideoPlayerModal.tsx": {
     "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/components/VirtualizedGrid.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 3
+    "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/components/audio-compress/AudioEstimatePanel.tsx": {
     "eslint(complexity)": 1
   },
   "src/components/compress/CompressEstimatePanel.tsx": {
     "eslint(max-lines-per-function)": 1
-  },
-  "src/components/downloads-common/CookiesModal.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/components/downloads/DownloadCard.tsx": {
     "eslint(complexity)": 1
@@ -40,9 +28,6 @@
   "src/components/galleries/YtdlOptionsSheet.tsx": {
     "eslint(max-lines-per-function)": 1
   },
-  "src/components/identify/CustomEpisodeList.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 2
-  },
   "src/components/identify/MediaSearchDialog.tsx": {
     "@eslint-community/eslint-comments(require-description)": 2
   },
@@ -60,7 +45,7 @@
     "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/components/observatory/JustifiedRows.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 3
+    "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/components/observatory/SearchModal.tsx": {
     "eslint(complexity)": 1,
@@ -87,22 +72,14 @@
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
   },
-  "src/components/settings/LanguagePackCard.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1
-  },
   "src/components/settings/ModelCard.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 2,
     "eslint(complexity)": 1
-  },
-  "src/components/settings/useSettingsForm.ts": {
-    "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/components/splice/MergeSheet.tsx": {
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
   },
   "src/components/splice/MergeTab.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1,
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
   },
@@ -128,26 +105,14 @@
   "src/components/subtitles/TitleFiles.tsx": {
     "eslint(max-lines-per-function)": 1
   },
-  "src/hooks/observatory/useCurrentRoot.ts": {
-    "eslint(no-restricted-imports)": 1
-  },
   "src/hooks/useCountUp.ts": {
     "@eslint-community/eslint-comments(require-description)": 2
-  },
-  "src/hooks/useDocumentTitle.ts": {
-    "eslint(no-restricted-imports)": 1
   },
   "src/hooks/useJobPoll.ts": {
     "@eslint-community/eslint-comments(require-description)": 1
   },
-  "src/hooks/useOrganizeDelete.tsx": {
-    "eslint(no-restricted-imports)": 1
-  },
   "src/hooks/useOrganizeTagEdits.ts": {
     "eslint(max-lines-per-function)": 1
-  },
-  "src/hooks/useSubtitleActivity.ts": {
-    "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/hooks/useSubtitleCompare.ts": {
     "eslint(complexity)": 1
@@ -165,9 +130,6 @@
   },
   "src/hooks/useVideoSource.ts": {
     "@eslint-community/eslint-comments(require-description)": 2
-  },
-  "src/hooks/useWorkerRequest.ts": {
-    "@eslint-community/eslint-comments(require-description)": 1
   },
   "src/lib/clusterDuplicates.ts": {
     "eslint(complexity)": 1
@@ -189,7 +151,6 @@
     "eslint(max-lines-per-function)": 1
   },
   "src/pages/AudioDuplicates.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1,
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
   },
@@ -198,17 +159,14 @@
     "eslint(max-lines-per-function)": 1
   },
   "src/pages/Downloads.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1,
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
   },
   "src/pages/Duplicates.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 1,
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
   },
   "src/pages/Galleries.tsx": {
-    "@eslint-community/eslint-comments(require-description)": 3,
     "eslint(complexity)": 1,
     "eslint(max-lines-per-function)": 1
   },

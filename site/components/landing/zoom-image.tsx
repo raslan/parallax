@@ -51,7 +51,6 @@ function Pic({
           height={mobile.height}
         />
       )}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={`/media/${base}.webp`}
         srcSet={srcSet}
@@ -112,7 +111,6 @@ export function ZoomImage(props: Props) {
               height={mobile.height}
             />
           )}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           {/* No width and height here: the dialog's picture swaps between desktop and phone shapes. */}
           <img src={`/media/${themedId(id, theme)}.webp`} alt={alt} loading="lazy" />
         </picture>

@@ -54,7 +54,6 @@ export function ThemedShot({ id, className }: { id: string; className?: string }
         }
         return (
           <picture key={t.id} data-theme-for={t.id}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are pre-optimised WebP */}
             <img
               className="h-auto w-full rounded-lg border border-fd-border"
               src={`/media/${shot.src}`}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Copy, Loader2, ShieldCheck, Play } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
@@ -269,10 +269,11 @@ export function Duplicates() {
   });
   const extracting = status === "pending" || status === "running";
 
+  const resumeRun = useEffectEvent((jobs: NonNullable<typeof allJobs>, library: number) =>
+    resume(jobs, (j) => j.type === "duplicates" && j.library_id === library),
+  );
   useEffect(() => {
-    if (!selectedId || !allJobs) return;
-    resume(allJobs, (j) => j.type === "duplicates" && j.library_id === selectedId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (selectedId && allJobs) resumeRun(allJobs, selectedId);
   }, [selectedId, allJobs]);
 
   // Files that scanned (or were never scanned), in the open folder and scope, past the filters and

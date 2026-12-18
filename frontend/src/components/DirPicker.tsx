@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Loader2, ArrowLeft, Folder, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TapHint } from "@/components/TapHint";
@@ -58,16 +58,15 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media", root }: D
     }
   };
 
+  // Browses once on mount; a later `initialPath` change must not reset the user's place.
+  const openStart = useEffectEvent(() => void browse(initialPath, true));
   useEffect(() => {
     alive.current = true;
-    // Browse is async and calls setState in callback
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void browse(initialPath, true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the first folder loads on mount
+    openStart();
     return () => {
       alive.current = false;
     };
-    // Browses once on mount; a later `initialPath` change must not reset the user's place.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleManualGo = () => {

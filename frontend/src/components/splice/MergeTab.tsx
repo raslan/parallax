@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Film, Merge, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
@@ -233,9 +233,11 @@ export function MergeTab() {
     queryFn: () => api.getJobs(100),
     refetchOnMount: "always",
   });
+  const resumeMerge = useEffectEvent((jobs: NonNullable<typeof allJobs>) =>
+    resumeJobPoll(jobs, (j) => j.type === "splice_merge"),
+  );
   useEffect(() => {
-    if (allJobs) resumeJobPoll(allJobs, (j) => j.type === "splice_merge");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (allJobs) resumeMerge(allJobs);
   }, [allJobs]);
 
   const handleMerge = async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AlertCircle, Download, Loader2, Trash2 } from "lucide-react";
 import type { SubtitlePack } from "@/types/subtitlePack";
 import { Button } from "@/components/ui/button";
@@ -39,14 +39,14 @@ export function LanguagePackCard({
 
   // Pick an install that is already running back up after a reload or navigation.
   const resumedFor = useRef<number | null>(null);
-  useEffect(() => {
-    if (pack.installing_job_id != null && resumedFor.current !== pack.installing_job_id) {
-      resumedFor.current = pack.installing_job_id;
+  const resume = useEffectEvent((jobId: number | null | undefined) => {
+    if (jobId != null && resumedFor.current !== jobId) {
+      resumedFor.current = jobId;
       setBusy(true);
-      poll.start(pack.installing_job_id);
+      poll.start(jobId);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pack.installing_job_id]);
+  });
+  useEffect(() => resume(pack.installing_job_id), [pack.installing_job_id]);
 
   const install = async () => {
     setBusy(true);

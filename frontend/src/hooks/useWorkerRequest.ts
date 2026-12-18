@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 /**
  * Request/response plumbing for a module Web Worker, shared by every hook that
@@ -23,8 +23,10 @@ export function useWorkerRequest<
   const workerRef = useRef<Worker | null>(null);
   const requestIdRef = useRef(0);
 
+  // The worker is created once per mount; a new `createWorker` identity is ignored.
+  const spawn = useEffectEvent(() => createWorker());
   useEffect(() => {
-    const worker = createWorker();
+    const worker = spawn();
     workerRef.current = worker;
     worker.onmessage = (event: MessageEvent<Res>) => {
       if (event.data.requestId !== requestIdRef.current) return; // stale, a newer request is in flight
@@ -35,8 +37,6 @@ export function useWorkerRequest<
       worker.terminate();
       workerRef.current = null;
     };
-    // The worker is created once per mount; a new `createWorker` identity is ignored.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

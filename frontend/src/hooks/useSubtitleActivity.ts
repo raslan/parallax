@@ -60,12 +60,10 @@ export function useSubtitleActivity() {
   const idsKey = workIds.join(",");
   const knownIds = useRef(new Set<number>());
   useEffect(() => {
-    const now = new Set(workIds);
+    const now = new Set(idsKey ? idsKey.split(",").map(Number) : []);
     const ended = [...knownIds.current].some((id) => !now.has(id));
     knownIds.current = now;
     if (ended) void queryClient.invalidateQueries({ queryKey: qk.jobs() });
-    // `workIds` is derived from `idsKey`, which is what changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey, queryClient]);
 
   const live = useMemo(() => new Map((jobs ?? []).map((j) => [j.id, j])), [jobs]);

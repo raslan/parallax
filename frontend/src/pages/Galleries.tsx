@@ -91,8 +91,7 @@ export function Galleries() {
     archiveKey.current = archiveKeyOf(parsed);
     seeded.current = true;
     setIsSeeded(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchedOptions]);
+  }, [fetchedOptions, form]);
 
   const putOptions = useMutation({
     mutationFn: (opts: GalleryOptions) => api.putGalleryOptions(opts),
@@ -105,6 +104,8 @@ export function Galleries() {
       void qc.invalidateQueries({ queryKey: qk.galleryArchive() });
     },
   });
+
+  const { mutate: saveOptions } = putOptions;
 
   const { data: archive } = useQuery({
     queryKey: qk.galleryArchive(),
@@ -135,7 +136,7 @@ export function Galleries() {
         clearTimeout(t);
         t = setTimeout(() => {
           const parsed = galleryOptionsSchema.safeParse(v);
-          if (parsed.success) putOptions.mutate(parsed.data);
+          if (parsed.success) saveOptions(parsed.data);
         }, 600);
       },
     });
@@ -143,8 +144,7 @@ export function Galleries() {
       clearTimeout(t);
       unsubscribe();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, isSeeded]);
+  }, [form, isSeeded, saveOptions]);
 
   const inputMode = useWatch({ control: form.control, name: "inputMode" });
   const urlList = useWatch({ control: form.control, name: "urlList" });
@@ -163,8 +163,7 @@ export function Galleries() {
     const first = lists?.[0];
     if (!isSeeded || !first || selectedExists || savingListName.current) return;
     form.setValue("urlList", first.name, { shouldDirty: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lists, selectedExists, isSeeded]);
+  }, [lists, selectedExists, isSeeded, form]);
   const { data: listText } = useQuery({
     queryKey: qk.galleryUrlList(urlList),
     queryFn: () => api.getGalleryUrlList(urlList),

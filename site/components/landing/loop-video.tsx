@@ -145,17 +145,14 @@ export function LoopVideo({ alt, width, height, takes }: Props) {
     };
     to.addEventListener("loadeddata", ready, { once: true });
     return () => to.removeEventListener("loadeddata", ready);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme]);
 
   // A take whose source changed needs telling to look at it (the sources are only set once the clip is near).
   useEffect(() => {
     if (near) videos[front]!.current?.load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [near, held[front]]);
   useEffect(() => {
     if (near && held[back] !== held[front]) videos[back]!.current?.load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [held[back]]);
 
   // Play the front video while the clip is on screen; hold still (rewound, when motion is off) otherwise.
@@ -171,7 +168,6 @@ export function LoopVideo({ alt, width, height, takes }: Props) {
       if (off) v.currentTime = 0;
       videos[back]!.current?.pause();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [near, visible, off, front]);
 
   // The camera: follow each video's own clock while the clip plays.
@@ -191,7 +187,6 @@ export function LoopVideo({ alt, width, height, takes }: Props) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, held, takes]);
 
   return (

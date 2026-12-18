@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -65,10 +65,11 @@ function EpisodeNumberInput({
   onCommit: (n: number) => void;
 }) {
   const [draft, setDraft] = useState(String(episode));
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  const [seen, setSeen] = useState(episode);
+  if (seen !== episode) {
+    setSeen(episode);
     setDraft(String(episode));
-  }, [episode]);
+  }
 
   function commit() {
     const n = Math.min(max, Math.max(1, parseInt(draft, 10) || episode));
@@ -222,10 +223,11 @@ function SeasonNumberInput({
   duplicate: boolean;
 }) {
   const [draft, setDraft] = useState(String(season));
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  const [seen, setSeen] = useState(season);
+  if (seen !== season) {
+    setSeen(season);
     setDraft(String(season));
-  }, [season]);
+  }
 
   function commit() {
     const parsed = parseInt(draft, 10);

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { useForm, type DefaultValues, type FieldValues } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ZodType } from "zod";
@@ -29,9 +29,9 @@ export function useSettingsForm<T extends FieldValues>(
     defaultValues: {} as DefaultValues<T>,
   });
 
+  const reseed = useEffectEvent((s: Settings) => form.reset(seed(s)));
   useEffect(() => {
-    if (settings) form.reset(seed(settings));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (settings) reseed(settings);
   }, [settings]);
 
   const mutation = useMutation({

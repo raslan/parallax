@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { FitDialogContent } from "@/components/FitDialogContent";
@@ -20,10 +20,11 @@ export function CookiesModal({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  const [seen, setSeen] = useState({ open, value });
+  if (seen.open !== open || seen.value !== value) {
+    setSeen({ open, value });
     if (open) setDraft(value);
-  }, [open, value]);
+  }
 
   // Read a dropped/chosen cookies file into the draft (the user still reviews and applies it).
   const {

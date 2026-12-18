@@ -138,8 +138,7 @@ export function Downloads() {
     if (settings && !optsForm.getValues("outputDir")) {
       optsForm.setValue("outputDir", settings.download_dir || "/media/downloads");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings]);
+  }, [settings, optsForm]);
 
   useEventSource<DownloadItem[]>(api.downloadsSseUrl(), setDownloads);
 

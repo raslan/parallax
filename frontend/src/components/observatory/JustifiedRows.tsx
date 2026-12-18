@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useScrollMargin } from "@/hooks/useScrollMargin";
 import { useScrollParent } from "@/hooks/useScrollParent";
@@ -74,22 +82,21 @@ export function JustifiedRows<T extends JustifiedInput>({
   // Row heights change on reflow; the virtualizer caches sizes, so drop them.
   useLayoutEffect(() => {
     virtualizer.measure();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows]);
+  }, [rows, virtualizer]);
 
   const scrolledFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!scrollToId) {
+  const bringIntoView = useEffectEvent((id: typeof scrollToId, list: typeof rows) => {
+    if (!id) {
       scrolledFor.current = null;
       return;
     }
-    if (scrolledFor.current === scrollToId) return;
-    const at = rows.findIndex((r) => r.items.some((c) => c.id === scrollToId));
+    if (scrolledFor.current === id) return;
+    const at = list.findIndex((r) => r.items.some((c) => c.id === id));
     if (at === -1) return;
-    scrolledFor.current = scrollToId;
+    scrolledFor.current = id;
     virtualizer.scrollToIndex(at, { align: "center" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollToId, rows]);
+  });
+  useEffect(() => bringIntoView(scrollToId, rows), [scrollToId, rows]);
 
   const virtualRows = virtualizer.getVirtualItems();
 
