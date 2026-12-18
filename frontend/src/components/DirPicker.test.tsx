@@ -42,6 +42,18 @@ describe("DirPicker", () => {
     expect(up.disabled).toBe(true);
   });
 
+  it.each([
+    ["/lib", true],
+    [undefined, false],
+  ])("with root %s asks for scanned folders only: %s", async (root, scannedOnly) => {
+    vi.mocked(api.fsBrowse).mockClear();
+    vi.mocked(api.fsBrowse).mockResolvedValue({ path: "/lib", parent: "/", dirs: [] });
+    render(<DirPicker initialPath="/lib" root={root} onSelect={() => {}} onClose={() => {}} />);
+
+    await screen.findByText("No subdirectories");
+    expect(api.fsBrowse).toHaveBeenCalledWith("/lib", scannedOnly);
+  });
+
   it.each(["/elsewhere", "/library2"])("refuses %s when root is /lib", async (outside) => {
     vi.mocked(api.fsBrowse).mockImplementation(async (path: string) => ({
       path,

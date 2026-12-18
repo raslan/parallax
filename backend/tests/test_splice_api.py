@@ -1,3 +1,4 @@
+import asyncio
 import os
 import subprocess
 
@@ -199,6 +200,37 @@ def test_merge_enqueues_job(client, seeded, monkeypatch):
         json={"file_ids": [ids["a.mp4"], ids["b.mp4"]], "output_name": "joined", "chapters": True},
     )
     assert r.status_code == 200 and r.json()["job_id"] == queued["job_id"]
+
+
+def test_merge_checks_folders_off_the_event_loop(client, seeded, monkeypatch):
+    """A stalled mount must not freeze every other request."""
+    ids, _ = seeded
+    import app.api.splice as api
+
+    on_loop = {}
+
+    def spy(name):
+        real = getattr(api, name)
+
+        def wrapper(*args):
+            try:
+                asyncio.get_running_loop()
+                on_loop[name] = True
+            except RuntimeError:
+                on_loop[name] = False
+            return real(*args)
+
+        monkeypatch.setattr(api, name, wrapper)
+
+    async def fake_enqueue(job_id, fn, *args):
+        pass
+
+    spy("_output_dir")
+    spy("_target")
+    monkeypatch.setattr(api, "enqueue", fake_enqueue)
+    r = client.post("/api/splice/merge", json=_merge_body(ids))
+    assert r.status_code == 200
+    assert on_loop == {"_output_dir": False, "_target": False}
 
 
 def test_routes_probe_without_holding_a_db_session(client, seeded, monkeypatch):

@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.services.common import is_ignored_dir
 
 router = APIRouter(tags=["health"])
 
@@ -16,7 +17,10 @@ def health(db: Session = Depends(get_db)):
 
 
 @router.get("/fs/browse")
-def fs_browse(path: str = Query("/media")):
+def fs_browse(
+    path: str = Query("/media"),
+    scanned_only: bool = Query(False, description="Leave out folders a library scan skips"),
+):
     # Resolve and validate — prevent path traversal
     try:
         resolved = os.path.realpath(path)
@@ -27,7 +31,11 @@ def fs_browse(path: str = Query("/media")):
     try:
         entries = os.scandir(resolved)
         dirs = sorted(
-            e.name for e in entries if e.is_dir(follow_symlinks=True) and not e.name.startswith(".")
+            e.name
+            for e in entries
+            if e.is_dir(follow_symlinks=True)
+            and not e.name.startswith(".")
+            and not (scanned_only and is_ignored_dir(e.name))
         )
     except PermissionError as exc:
         raise HTTPException(403, "Permission denied") from exc

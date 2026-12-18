@@ -200,7 +200,7 @@ async def start_merge(req: SpliceMergeRequest):
     stem = _clean_name(req.output_name)
     files = _load_ordered(req.file_ids)
     ref_idx = _reference_index(files, req.reencode.reference_file_id if req.reencode else None)
-    out_dir, _ = _output_dir(files, req.output_dir)
+    out_dir, _ = await run_in_threadpool(_output_dir, files, req.output_dir)
     # ffprobe is blocking subprocess work — keep it off the event loop
     facts = await run_in_threadpool(_facts_for, files)
     verdict = sp.verdict_for(facts[ref_idx], facts)
@@ -210,7 +210,7 @@ async def start_merge(req: SpliceMergeRequest):
         )
     codec = req.reencode.codec if (req.reencode and verdict == "reencode") else None
     ext = sp.pick_output_ext(verdict, os.path.splitext(files[0].path)[1], codec)
-    _, conflict = _target(files, out_dir, stem, ext)
+    _, conflict = await run_in_threadpool(_target, files, out_dir, stem, ext)
     if conflict:
         raise HTTPException(409, f"{stem}{ext} already exists in the output folder")
 

@@ -12,7 +12,7 @@ interface DirPickerProps {
   onSelect: (path: string) => void;
   onClose: () => void;
   initialPath?: string;
-  /** The picker can't leave this folder. */
+  /** A library root: the picker can't leave it, and lists only folders a scan reads. */
   root?: string;
 }
 
@@ -34,7 +34,7 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media", root }: D
     try {
       for (;;) {
         try {
-          const res = await api.fsBrowse(path);
+          const res = await api.fsBrowse(path, root !== undefined);
           if (!alive.current) return;
           if (root && res.path !== root && !res.path.startsWith(`${root.replace(/\/$/, "")}/`)) {
             setError(`Pick a folder inside ${root}`);
