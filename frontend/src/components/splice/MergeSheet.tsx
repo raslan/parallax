@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { ArrowUpDown, Loader2, Merge } from "lucide-react";
+import { DirPicker } from "@/components/DirPicker";
+import { TapHint } from "@/components/TapHint";
 import type { VideoFile } from "@/types/file";
 import type { CompressCodec } from "@/types/compress";
 import type { SplicePreflight } from "@/types/splice";
@@ -63,6 +66,9 @@ interface MergeSheetProps {
   preflightError: string | null;
   forceCpu: boolean;
   onForceCpuChange: (v: boolean) => void;
+  /** The folder the user chose; null is the default. */
+  outputDir: string | null;
+  onOutputDirChange: (path: string | null) => void;
 }
 
 export function MergeSheet({
@@ -96,7 +102,10 @@ export function MergeSheet({
   preflightError,
   forceCpu,
   onForceCpuChange,
+  outputDir,
+  onOutputDirChange,
 }: MergeSheetProps) {
+  const [picking, setPicking] = useState(false);
   const info = new Map((preflight?.files ?? []).map((f) => [f.file_id, f]));
   const reencode = preflight?.verdict === "reencode";
   const codecInfo = codecs.find((c) => c.id === codec);
@@ -162,7 +171,19 @@ export function MergeSheet({
         {preflightError && (
           <Alert variant="destructive">
             <AlertTitle>Can&apos;t merge these files</AlertTitle>
-            <AlertDescription>{preflightError}</AlertDescription>
+            <AlertDescription>
+              {preflightError}
+              {outputDir !== null && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onOutputDirChange(null)}
+                  className="mt-2 pointer-coarse:h-11"
+                >
+                  Use default folder
+                </Button>
+              )}
+            </AlertDescription>
           </Alert>
         )}
 
@@ -174,6 +195,42 @@ export function MergeSheet({
               {reencode ? " · size depends on quality" : ` · ≈ ${formatSize(preflight.total_size)}`}
             </AlertDescription>
           </Alert>
+        )}
+
+        {preflight && !preflightError && (
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium leading-none">Output folder</p>
+            {picking ? (
+              <DirPicker
+                initialPath={preflight.output_dir}
+                root={preflight.library_root}
+                onSelect={(path) => {
+                  onOutputDirChange(path);
+                  setPicking(false);
+                }}
+                onClose={() => setPicking(false)}
+              />
+            ) : (
+              <div className="flex items-center gap-2">
+                <TapHint content={preflight.output_dir}>
+                  <span
+                    className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground"
+                    title={preflight.output_dir}
+                  >
+                    {preflight.output_dir}
+                  </span>
+                </TapHint>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPicking(true)}
+                  className="pointer-coarse:h-11"
+                >
+                  Change
+                </Button>
+              </div>
+            )}
+          </div>
         )}
 
         <div className="space-y-1.5">

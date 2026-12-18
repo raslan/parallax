@@ -12,9 +12,11 @@ interface DirPickerProps {
   onSelect: (path: string) => void;
   onClose: () => void;
   initialPath?: string;
+  /** The picker can't leave this folder. */
+  root?: string;
 }
 
-export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPickerProps) {
+export function DirPicker({ onSelect, onClose, initialPath = "/media", root }: DirPickerProps) {
   const [currentPath, setCurrentPath] = useState(initialPath);
   const [dirs, setDirs] = useState<string[]>([]);
   const [parent, setParent] = useState<string | null>(null);
@@ -34,6 +36,10 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
         try {
           const res = await api.fsBrowse(path);
           if (!alive.current) return;
+          if (root && res.path !== root && !res.path.startsWith(`${root.replace(/\/$/, "")}/`)) {
+            setError(`Pick a folder inside ${root}`);
+            return;
+          }
           setCurrentPath(res.path);
           setDirs(res.dirs);
           setParent(res.parent);
@@ -76,7 +82,8 @@ export function DirPicker({ onSelect, onClose, initialPath = "/media" }: DirPick
           variant="ghost"
           size="icon"
           className="touch-target h-7 w-7 shrink-0"
-          disabled={!parent || loading}
+          disabled={!parent || currentPath === root || loading}
+          aria-label="Parent folder"
           onClick={() => parent && browse(parent)}
         >
           <ArrowLeft className="h-4 w-4" />

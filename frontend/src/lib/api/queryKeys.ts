@@ -126,8 +126,13 @@ export const qk = {
   compressResolutions: () => ["compress", "resolutions"] as const,
   compressAudioOptions: () => ["compress", "audio-options"] as const,
   compressEncoderFamilies: () => ["compress", "encoder-families"] as const,
-  splicePreflight: (ids: number[], referenceId: number | null, name: string, codec: string) =>
-    ["splice", "preflight", ids.join(","), referenceId, name, codec] as const,
+  splicePreflight: (
+    ids: number[],
+    referenceId: number | null,
+    name: string,
+    codec: string,
+    outputDir: string | null,
+  ) => ["splice", "preflight", ids.join(","), referenceId, name, codec, outputDir] as const,
 
   subtitleScan: (path: string) => ["subtitles", "scan", path] as const,
   subtitleTracks: (path: string) => ["subtitles", "tracks", path] as const,

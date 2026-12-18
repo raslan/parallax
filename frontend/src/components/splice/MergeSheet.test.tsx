@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
 import { MergeSheet } from "./MergeSheet";
 import type { VideoFile } from "@/types/file";
 import type { SplicePreflight } from "@/types/splice";
 
 vi.mock("@/components/VideoThumbnail", () => ({ VideoThumbnail: () => <div /> }));
+vi.mock("@/lib/api", () => ({ api: { fsBrowse: vi.fn() } }));
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -23,6 +25,7 @@ const pre = (over: Partial<SplicePreflight>): SplicePreflight => ({
   reference_file_id: 1,
   output_ext: ".mp4",
   output_dir: "/lib",
+  library_root: "/lib",
   name_conflict: false,
   free_bytes: 10 ** 12,
   total_duration: 120,
@@ -86,9 +89,37 @@ const base = {
   preflightError: null,
   forceCpu: false,
   onForceCpuChange: vi.fn(),
+  outputDir: null,
+  onOutputDirChange: vi.fn(),
 };
 
 describe("MergeSheet", () => {
+  it("shows the output folder and changes it", async () => {
+    vi.mocked(api.fsBrowse).mockResolvedValue({ path: "/lib", parent: "/", dirs: [] });
+    const onOutputDirChange = vi.fn();
+    render(<MergeSheet {...base} onOutputDirChange={onOutputDirChange} preflight={pre({})} />);
+    expect(screen.getByText("/lib")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    await screen.findByText("No subdirectories");
+    fireEvent.click(screen.getByRole("button", { name: 'Select "lib"' }));
+    expect(onOutputDirChange).toHaveBeenCalledWith("/lib");
+  });
+
+  it("offers the default folder again when the chosen one fails the preflight", () => {
+    const onOutputDirChange = vi.fn();
+    render(
+      <MergeSheet
+        {...base}
+        outputDir="/lib/_originals"
+        onOutputDirChange={onOutputDirChange}
+        preflight={undefined}
+        preflightError="Output folder is one the library does not scan"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Use default folder" }));
+    expect(onOutputDirChange).toHaveBeenCalledWith(null);
+  });
+
   it("shows the stream-copy banner and hides re-encode controls when compatible", () => {
     render(<MergeSheet {...base} preflight={pre({})} />);
     expect(screen.getByText(/stream copy/i)).toBeTruthy();

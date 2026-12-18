@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 
 vi.mock("@/lib/api", () => ({ api: { fsBrowse: vi.fn() } }));
 vi.stubGlobal(
@@ -31,5 +31,34 @@ describe("DirPicker", () => {
       "/media/shows",
       "/media",
     ]);
+  });
+
+  it("stops at root", async () => {
+    vi.mocked(api.fsBrowse).mockResolvedValue({ path: "/lib", parent: "/", dirs: [] });
+    render(<DirPicker initialPath="/lib" root="/lib" onSelect={() => {}} onClose={() => {}} />);
+
+    await screen.findByText("No subdirectories");
+    const up = screen.getByRole("button", { name: "Parent folder" }) as HTMLButtonElement;
+    expect(up.disabled).toBe(true);
+  });
+
+  it.each(["/elsewhere", "/library2"])("refuses %s when root is /lib", async (outside) => {
+    vi.mocked(api.fsBrowse).mockImplementation(async (path: string) => ({
+      path,
+      parent: "/",
+      dirs: [],
+    }));
+    const onSelect = vi.fn();
+    render(<DirPicker initialPath="/lib" root="/lib" onSelect={onSelect} onClose={() => {}} />);
+    await screen.findByText("No subdirectories");
+
+    fireEvent.change(screen.getByPlaceholderText("Or type a path…"), {
+      target: { value: outside },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+
+    await screen.findByText("Pick a folder inside /lib");
+    fireEvent.click(screen.getByRole("button", { name: /^Select/ }));
+    expect(onSelect).toHaveBeenCalledWith("/lib");
   });
 });

@@ -16,6 +16,7 @@ export interface SplicePreflight {
   reference_file_id: number;
   output_ext: string;
   output_dir: string;
+  library_root: string;
   name_conflict: boolean;
   free_bytes: number;
   total_duration: number;
@@ -26,6 +27,7 @@ export interface SplicePreflightRequest {
   file_ids: number[];
   reference_file_id?: number | null;
   output_name?: string | null;
+  output_dir?: string | null;
   codec?: string;
 }
 interface SpliceReencode {
@@ -38,6 +40,7 @@ interface SpliceReencode {
 export interface SpliceMergeRequest {
   file_ids: number[];
   output_name: string;
+  output_dir: string | null;
   chapters: boolean;
   reencode: SpliceReencode | null;
 }

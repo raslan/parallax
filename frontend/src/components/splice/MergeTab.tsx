@@ -92,6 +92,7 @@ export function MergeTab() {
   const [reverse, setReverse] = useState(false);
 
   const [nameOverride, setNameOverride] = useState<string | null>(null);
+  const [outputDir, setOutputDir] = useState<string | null>(null);
   const [chapters, setChapters] = useState(true);
   const [codec, setCodec] = useState("h264");
   const [crfOverride, setCrfOverride] = useState<number | null>(null);
@@ -131,6 +132,7 @@ export function MergeTab() {
     setOrder([]);
     setSheetOpen(false);
     setReferenceId(null);
+    setOutputDir(null);
   }
 
   const byId = useMemo(() => new Map((files ?? []).map((f) => [f.id, f])), [files]);
@@ -195,12 +197,13 @@ export function MergeTab() {
     isFetching: preflightLoading,
     error: preflightErr,
   } = useQuery({
-    queryKey: qk.splicePreflight(ids, activeReferenceId, settledName, codec),
+    queryKey: qk.splicePreflight(ids, activeReferenceId, settledName, codec, outputDir),
     queryFn: () =>
       spliceApi.preflight({
         file_ids: ids,
         reference_file_id: activeReferenceId,
         output_name: settledName || null,
+        output_dir: outputDir,
         codec,
       }),
     enabled: sheetOpen && ids.length >= 2,
@@ -243,6 +246,7 @@ export function MergeTab() {
       const { job_id } = await spliceApi.merge({
         file_ids: ids,
         output_name: effectiveName.trim(),
+        output_dir: outputDir,
         chapters,
         reencode:
           preflight.verdict === "reencode"
@@ -259,6 +263,7 @@ export function MergeTab() {
       setSheetOpen(false);
       applySelection(new Set());
       setNameOverride(null);
+      setOutputDir(null);
     } catch (e: unknown) {
       setStartError(getErrorMessage(e));
     } finally {
@@ -459,6 +464,8 @@ export function MergeTab() {
         preflightError={preflightErr ? getErrorMessage(preflightErr) : null}
         forceCpu={forceCpu}
         onForceCpuChange={setForceCpu}
+        outputDir={outputDir}
+        onOutputDirChange={setOutputDir}
       />
     </div>
   );
