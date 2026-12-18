@@ -384,3 +384,12 @@ def test_missing_output_dir_fails_and_keeps_sources(tmp_path):
     with pytest.raises(RuntimeError, match="folder"):
         _run(tmp_path, ["a.mp4", "b.mp4"], settings)
     assert (tmp_path / "a.mp4").exists() and (tmp_path / "b.mp4").exists()
+
+
+def test_settings_without_output_dir_write_beside_first_file(tmp_path):
+    (tmp_path / "x").mkdir()
+    (tmp_path / "y").mkdir()
+    _clip(tmp_path / "x" / "a.mp4")
+    _clip(tmp_path / "y" / "b.mp4")
+    out = _run(tmp_path, ["x/a.mp4", "y/b.mp4"], _settings())
+    assert out == str(tmp_path / "x" / "joined.mp4")
