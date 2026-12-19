@@ -1,8 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { slideIn } from "@/lib/slide";
-
-/** Targets that keep their arrow keys: a text box, a slider (seek, volume) or a menu. */
-const OWN_ARROWS = "input, [role='slider'], [role^='menu']";
+import { OWN_ARROWS } from "@/lib/arrowSeek";
 
 /**
  * What makes the viewer's Feed variant step: ArrowDown and ArrowUp go to the next and previous

@@ -13,6 +13,7 @@ vi.mock("@videojs/react/video", () => ({
 vi.mock("@videojs/react/media/hls-video", () => ({ HlsVideo: () => null }));
 vi.mock("./VolumePersistence", () => ({ VolumePersistence: () => null }));
 vi.mock("./PlayOnLoad", () => ({ PlayOnLoad: () => null }));
+vi.mock("./TapToPlay", () => ({ TapToPlay: () => null }));
 vi.mock("./PlayerSeek", () => ({ PlayerSeek: () => null }));
 vi.mock("./PlayerTime", () => ({ PlayerTime: () => null }));
 vi.mock("./PlayerControls", () => ({ PlayerControls: () => <span data-testid="controls" /> }));

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { useModalFocus } from "@/hooks/useModalFocus";
 import { useVideoZoom } from "@/hooks/useVideoZoom";
+import { usePlayerKeys } from "@/hooks/usePlayerKeys";
 import { seekWithArrows } from "@/lib/arrowSeek";
 import { Loader2, X } from "lucide-react";
 import { streamApi } from "@/lib/api";
@@ -81,6 +82,7 @@ export function VideoPlayerModal({
   const dialog = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useModalFocus(dialog, { onEscape: onClose });
+  usePlayerKeys(dialog);
   // The arrows seek 5 s, as in Observatory's viewer; captured so Video.js never also seeks.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => void seekWithArrows(e, "[data-media-player]");

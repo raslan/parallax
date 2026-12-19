@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { PlayerSeek, type SeekRequest } from "./PlayerSeek";
 import { PlayerTime } from "./PlayerTime";
 import { PlayerControls, type TapControls } from "./PlayerControls";
+import { TapToPlay } from "./TapToPlay";
 
 /** Index of the track to show on load: the browser's language if a track matches, else the first. */
 function defaultTrackIndex(tracks: SubtitleTrack[]): number {
@@ -79,6 +80,7 @@ export default function VideoJsPlayer({
         >
           <VolumePersistence />
           <PlayOnLoad />
+          <TapToPlay />
           <PlayerSeek request={seekRequest} />
           {onTime && <PlayerTime onTime={onTime} />}
           {tapControls && <PlayerControls {...tapControls} />}

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { usePlayerKeys } from "@/hooks/usePlayerKeys";
 import { seekWithArrows } from "@/lib/arrowSeek";
 import { FeedChrome } from "@/components/observatory/FeedChrome";
 import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/LivePhoto";
@@ -237,6 +238,7 @@ function ViewerBody({
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   }, [close, go, index]);
+  usePlayerKeys(dialog);
 
   /** An arrow's click; on touch the arrows stay up, ready for the next step. */
   const step = (to: number) => {
