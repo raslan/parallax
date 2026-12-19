@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 Commits follow the [Conventional Commits](https://www.conventionalcommits.org/) spec.
 
+## [5.1.0](https://github.com/raslan/parallax/compare/v5.0.0...v5.1.0) (2026-12-19)
+
+
+### Features
+
+* fix mouse and touch events overlaps for player ([c3fb321](https://github.com/raslan/parallax/commit/c3fb32125d63b570dd6d81b76864c158f5abab9e))
+* **splice:** accept an output folder for a merge ([aacdc3d](https://github.com/raslan/parallax/commit/aacdc3d1735e37817198403641e6ae122cdce625))
+* **splice:** choose where the merged file is saved ([b0727e2](https://github.com/raslan/parallax/commit/b0727e251089300c67bae8850540e1dd95897410))
+
+
+### Bug Fixes
+
+* **splice:** check folders off the event loop, hide skipped ones ([fc9ece1](https://github.com/raslan/parallax/commit/fc9ece1bce6eb29bdded6feb5e7c2bc4d4aca35b))
+
+
+### Refactor
+
+* fix most lint suppressions and drop dead ones in site ([b275401](https://github.com/raslan/parallax/commit/b27540128ca6b9c5c7c1ea2865b071f218d9d019))
+
 ## [5.0.0](https://github.com/raslan/parallax/compare/v4.3.1...v5.0.0) (2026-12-17)
 
 
