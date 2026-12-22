@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { GitMerge, Loader2, Pencil } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
@@ -58,17 +58,30 @@ export function RenameDialog({
   /** Offers "Merge instead" when the server says the typed name is a folder that exists. */
   onConflict?: (name: string) => void;
 }) {
+  const busy = useRef(false);
+  const change = (next: boolean) => {
+    if (next || !busy.current) onOpenChange(next);
+  };
+  const submit = async (renames: RenameItem[]) => {
+    busy.current = true;
+    try {
+      await onSubmit(renames);
+    } finally {
+      busy.current = false;
+    }
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <FitDialogContent className="max-w-lg" onClose={() => onOpenChange(false)}>
+    <Dialog open={open} onOpenChange={change}>
+      <FitDialogContent className="max-w-lg" onClose={() => change(false)}>
         {/* The form lives inside the content, so it starts fresh on every open. */}
         <RenameForm
           noun={noun}
           items={items}
           taken={taken}
-          onSubmit={onSubmit}
+          onSubmit={submit}
           onConflict={onConflict}
-          onClose={() => onOpenChange(false)}
+          onClose={() => change(false)}
         />
       </FitDialogContent>
     </Dialog>

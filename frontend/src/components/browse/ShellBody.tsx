@@ -10,7 +10,7 @@ import { LibraryBrowse } from "@/components/browse/LibraryBrowse";
 import { LibraryCards } from "@/components/browse/LibraryCards";
 import { MergeFolderDialog } from "@/components/browse/MergeFolderDialog";
 import { RenameDialog } from "@/components/organize/RenameDialog";
-import { useFolderOps } from "@/hooks/useFolderOps";
+import type { useFolderOps } from "@/hooks/useFolderOps";
 import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
 import type { SortDir } from "@/components/FileSelectGrid";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
@@ -39,7 +39,7 @@ export function ShellBody<T, S extends string>({
   builder,
   sheetChildren,
   error,
-  folderActions = false,
+  folderActions,
   children,
 }: {
   shell: Pick<
@@ -73,14 +73,13 @@ export function ShellBody<T, S extends string>({
   /** A page's own settings in the sheet, between View and Filter. */
   sheetChildren?: ReactNode;
   error?: { error: unknown; retry: () => void } | null;
-  /** Rename and merge buttons on the folder cards (the Files pages). */
-  folderActions?: boolean;
+  /** Rename and merge buttons on the folder cards, with their dialogs (the Files pages). */
+  folderActions?: ReturnType<typeof useFolderOps>;
   children: ReactNode;
 }) {
   const desktop = useIsDesktop();
   const { foldersQ, folders, cards, current, browse, view, folderSort } = shell;
   const catalogue = browse.catalogue;
-  const folderOps = useFolderOps(browse.library);
 
   if (foldersQ.isLoading) return <GridSkeleton />;
   if (foldersQ.error) {
@@ -152,14 +151,14 @@ export function ShellBody<T, S extends string>({
           </ViewFilterSheet>
         </div>
       }
-      onRename={folderActions ? folderOps.onRename : undefined}
-      onMerge={folderActions ? folderOps.onMerge : undefined}
+      onRename={folderActions?.onRename}
+      onMerge={folderActions?.onMerge}
     >
       {children}
       {folderActions && (
         <>
-          <RenameDialog {...folderOps.renameProps} />
-          <MergeFolderDialog {...folderOps.mergeProps} />
+          <RenameDialog {...folderActions.renameProps} />
+          <MergeFolderDialog {...folderActions.mergeProps} />
         </>
       )}
     </LibraryBrowse>

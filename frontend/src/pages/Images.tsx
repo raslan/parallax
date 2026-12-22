@@ -10,6 +10,7 @@ import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ShellBody } from "@/components/browse/ShellBody";
 import { ImageFileBrowser } from "@/components/images/ImageFileBrowser";
 import { useGridSize } from "@/hooks/useGridSize";
+import { useFolderOps } from "@/hooks/useFolderOps";
 import { useImageBrowse } from "@/hooks/useImageBrowse";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useDeleteImageFiles } from "@/hooks/useDeleteImageFiles";
@@ -34,6 +35,7 @@ export function Images() {
     search,
   );
   useLiveCatalogue("image", libraryId);
+  const folderOps = useFolderOps(shell.current);
   const items = useMemo(
     () => sortImageFiles(matching ?? [], sortKey, sortDir),
     [matching, sortKey, sortDir],
@@ -62,7 +64,7 @@ export function Images() {
       registry={imageFields}
       builder={builder}
       error={error}
-      folderActions
+      folderActions={folderOps}
     >
       {scanBar && <ScanMissingBar {...scanBar} />}
       {!view || !matching ? (

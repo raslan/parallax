@@ -13,6 +13,7 @@ import type { FolderNodeInfo } from "@/types/organize";
 interface Target {
   /** The library folder that was open when the dialog was. */
   folderId: number;
+  libraryName: string;
   folder: FolderNodeInfo;
 }
 
@@ -21,8 +22,11 @@ const NONE_TAKEN: ReadonlySet<string> = new Set();
 /** Card paths are NFC, the folder list is spelled as on disk. */
 const nfc = (path: string) => path.normalize("NFC");
 
-/** Rename and merge for the folder cards of one library folder, with their dialogs' props. */
-export function useFolderOps(folderId: number | null) {
+/**
+ * Rename and merge for the folder cards of the open library folder, with their dialogs' props.
+ * A destination of "" is the library's top folder; null is nothing chosen.
+ */
+export function useFolderOps(library: { id: number; name: string } | null) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [renaming, setRenaming] = useState<Target | null>(null);
@@ -36,15 +40,22 @@ export function useFolderOps(folderId: number | null) {
     staleTime: 0,
   });
   const source = merging?.folder.path ?? "";
-  const destinations = (listQ.data?.folders ?? []).filter(
-    (p) => nfc(p) !== nfc(source) && !nfc(p).startsWith(`${nfc(source)}/`),
-  );
-  const chosen = destinations.find((p) => dest !== null && nfc(p) === nfc(dest));
+  const destinations = listQ.data && [
+    "",
+    ...listQ.data.folders.filter(
+      (p) => nfc(p) !== nfc(source) && !nfc(p).startsWith(`${nfc(source)}/`),
+    ),
+  ];
+  // "Merge instead" sends what was typed, which can differ from the folder in letter case.
+  const match = (same: (p: string) => string) =>
+    dest === null ? undefined : destinations?.find((p) => same(p) === same(dest));
+  const chosen = match(nfc) ?? match((p) => nfc(p).toLowerCase()) ?? null;
   const previewQ = useQuery({
-    queryKey: qk.libraryFolderMergePreview(merging?.folderId ?? 0, source, chosen ?? ""),
+    queryKey: qk.libraryFolderMergePreview(merging?.folderId ?? 0, source, chosen),
     queryFn: () => folderOpsApi.mergePreview(merging?.folderId ?? 0, source, chosen ?? ""),
-    enabled: merging !== null && chosen !== undefined,
-    staleTime: 0,
+    enabled: merging !== null && chosen !== null,
+    // Merge is offered on a preview, so never on one from before.
+    gcTime: 0,
     retry: false,
   });
 
@@ -53,31 +64,38 @@ export function useFolderOps(folderId: number | null) {
     Promise.all([
       invalidateObservatory(qc),
       qc.invalidateQueries({ queryKey: qk.libraryFolders() }),
+      qc.invalidateQueries({ queryKey: qk.libraries() }),
+      qc.invalidateQueries({ queryKey: qk.imageLibraries() }),
+      qc.invalidateQueries({ queryKey: qk.audioLibraries() }),
     ]);
 
-  const openMerge = (folder: FolderNodeInfo, into: string | null = null) => {
-    if (folderId === null) return;
+  const target = (folder: FolderNodeInfo): Target | null =>
+    library && { folderId: library.id, libraryName: library.name, folder };
+
+  const openMerge = (next: Target | null, into: string | null = null) => {
     setDest(into);
-    setMerging({ folderId, folder });
+    setMerging(next);
   };
 
   const rename = async ([item]: RenameItem[]) => {
     if (!renaming || !item) return;
-    await folderOpsApi.rename(renaming.folderId, item.path, item.name);
-    toast.success(`Renamed folder to ${item.name}`);
-    void refresh();
+    try {
+      await folderOpsApi.rename(renaming.folderId, item.path, item.name);
+      toast.success(`Renamed folder to ${item.name}`);
+    } finally {
+      void refresh();
+    }
   };
 
   const mergeInstead = (name: string) => {
     if (!renaming) return;
-    const { folder } = renaming;
-    const parent = folder.path.slice(0, folder.path.lastIndexOf("/") + 1);
+    const { path } = renaming.folder;
     setRenaming(null);
-    openMerge(folder, `${parent}${name}`);
+    openMerge(renaming, `${path.slice(0, path.lastIndexOf("/") + 1)}${name}`);
   };
 
   const merge = async () => {
-    if (!merging || chosen === undefined) return;
+    if (!merging || chosen === null) return;
     try {
       const { job_id: jobId } = await folderOpsApi.merge(merging.folderId, source, chosen);
       if (jobId === null) {
@@ -109,10 +127,11 @@ export function useFolderOps(folderId: number | null) {
   const failed = listQ.error ?? previewQ.error;
   const mergeProps: ComponentProps<typeof MergeFolderDialog> = {
     name: merging?.folder.name ?? null,
-    destinations: listQ.data ? destinations : undefined,
-    dest: chosen ?? null,
+    topName: merging?.libraryName ?? "",
+    destinations,
+    dest: chosen,
     onDest: setDest,
-    preview: previewQ.data,
+    preview: previewQ.isFetching || previewQ.isError ? undefined : previewQ.data,
     loading: previewQ.isFetching,
     loadError: failed ? getErrorMessage(failed, "Could not read the folders") : undefined,
     onSubmit: merge,
@@ -120,10 +139,8 @@ export function useFolderOps(folderId: number | null) {
   };
 
   return {
-    onRename: (folder: FolderNodeInfo) => {
-      if (folderId !== null) setRenaming({ folderId, folder });
-    },
-    onMerge: (folder: FolderNodeInfo) => openMerge(folder),
+    onRename: (folder: FolderNodeInfo) => setRenaming(target(folder)),
+    onMerge: (folder: FolderNodeInfo) => openMerge(target(folder)),
     renameProps,
     mergeProps,
   };

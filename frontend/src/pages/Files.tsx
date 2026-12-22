@@ -9,6 +9,7 @@ import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
 import { ShellBody } from "@/components/browse/ShellBody";
 import { useDeleteVideoFiles } from "@/hooks/useDeleteVideoFiles";
+import { useFolderOps } from "@/hooks/useFolderOps";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
@@ -38,6 +39,8 @@ export function Files() {
     builder.evaluate,
   );
 
+  const folderOps = useFolderOps(shell.current);
+
   // A file added, removed or changed in the open library: read its rows again.
   useLiveCatalogue("video", videoLibraryId);
 
@@ -62,7 +65,7 @@ export function Files() {
       onSearch={setSearch}
       registry={videoFields}
       builder={builder}
-      folderActions
+      folderActions={folderOps}
     >
       {!view ? (
         <GridSkeleton />

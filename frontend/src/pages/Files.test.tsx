@@ -14,6 +14,7 @@ const calls = vi.hoisted(() => ({
   mergePreview: vi.fn(),
   merge: vi.fn(),
   toast: vi.fn(),
+  libraries: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({
@@ -37,11 +38,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
           { id: 1, name: "Movies", path: "/media/movies", libraries: [{ kind: "video", id: 10 }] },
           { id: 2, name: "Shows", path: "/media/shows", libraries: [{ kind: "video", id: 20 }] },
         ]),
-      getLibraries: () =>
-        Promise.resolve([
-          { id: 10, name: "Movies", path: "/media/movies", file_count: 3 },
-          { id: 20, name: "Shows", path: "/media/shows", file_count: 5 },
-        ]),
+      getLibraries: () => calls.libraries() as unknown,
       getCatalogue: (...a: unknown[]) => calls.catalogue(...a) as unknown,
       deleteCleanupFiles: (...a: unknown[]) => calls.del(...a) as unknown,
     },
@@ -109,6 +106,11 @@ beforeEach(() => {
   for (const f of [calls.rename, calls.listFolders, calls.mergePreview, calls.merge, calls.toast]) {
     f.mockReset();
   }
+  calls.libraries.mockReset();
+  calls.libraries.mockResolvedValue([
+    { id: 10, name: "Movies", path: "/media/movies", file_count: 3 },
+    { id: 20, name: "Shows", path: "/media/shows", file_count: 5 },
+  ]);
   calls.rename.mockResolvedValue({ path: "renamed" });
   calls.listFolders.mockResolvedValue({ folders: ["other", "sub", "sub/inner"] });
   calls.mergePreview.mockResolvedValue({ files: 212, renamed: 3, copies: false });
@@ -220,7 +222,11 @@ describe("Files folder actions", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Merge sub into…" }));
     await openDestinations();
     // Neither the folder itself nor anything inside it.
-    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["other"]);
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
+      "Movies (top folder)",
+      "other",
+    ]);
+    expect(calls.mergePreview).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("option", { name: "other" }));
     expect(await screen.findByText("212 files will move")).toBeTruthy();
     expect(screen.getByText("3 will be renamed because the name is taken")).toBeTruthy();
@@ -229,6 +235,95 @@ describe("Files folder actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Merge" }));
     await waitFor(() => expect(calls.merge).toHaveBeenCalledWith(1, "sub", "other"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  async function openMergeDialog() {
+    fireEvent.click(await screen.findByRole("button", { name: "Merge sub into…" }));
+    return screen.findByRole("dialog");
+  }
+
+  const mergeButton = () => screen.getByRole("button", { name: "Merge" });
+
+  function tryToClose(dialog: HTMLElement) {
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  }
+
+  it("merges into the library's top folder", async () => {
+    renderPage("/files?lib=1");
+    await openMergeDialog();
+    await pickDestination("Movies (top folder)");
+    await waitFor(() => expect(calls.mergePreview).toHaveBeenCalledWith(1, "sub", ""));
+    await screen.findByText("212 files will move");
+    fireEvent.click(mergeButton());
+    await waitFor(() => expect(calls.merge).toHaveBeenCalledWith(1, "sub", ""));
+  });
+
+  it("stays open while a rename is on its way", async () => {
+    calls.rename.mockReturnValue(new Promise(() => {}));
+    const dialog = await openRename("fresh");
+    await waitFor(() => expect(calls.rename).toHaveBeenCalled());
+    tryToClose(dialog);
+    expect(screen.queryByRole("dialog")).toBeTruthy();
+  });
+
+  it("stays open while a merge is on its way", async () => {
+    calls.merge.mockReturnValue(new Promise(() => {}));
+    renderPage("/files?lib=1");
+    const dialog = await openMergeDialog();
+    await pickDestination("other");
+    await screen.findByText("212 files will move");
+    fireEvent.click(mergeButton());
+    await waitFor(() => expect(calls.merge).toHaveBeenCalled());
+    tryToClose(dialog);
+    expect(screen.queryByRole("dialog")).toBeTruthy();
+  });
+
+  it("does not merge on a preview kept from an earlier opening", async () => {
+    renderPage("/files?lib=1");
+    await openMergeDialog();
+    await pickDestination("other");
+    await screen.findByText("212 files will move");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    calls.mergePreview.mockReturnValue(new Promise(() => {}));
+    await openMergeDialog();
+    await pickDestination("other");
+    expect(mergeButton()).toHaveProperty("disabled", true);
+    expect(screen.queryByText("212 files will move")).toBeNull();
+  });
+
+  it("does not merge when the preview fails", async () => {
+    calls.mergePreview.mockRejectedValue(new Error('400: {"detail":"Not possible"}'));
+    renderPage("/files?lib=1");
+    await openMergeDialog();
+    await pickDestination("other");
+    expect(await screen.findByText("Not possible")).toBeTruthy();
+    expect(mergeButton()).toHaveProperty("disabled", true);
+  });
+
+  it("stops saying it is loading when the folders cannot be read", async () => {
+    calls.listFolders.mockRejectedValue(new Error('404: {"detail":"Gone"}'));
+    renderPage("/files?lib=1");
+    await openMergeDialog();
+    expect(await screen.findByText("Gone")).toBeTruthy();
+    expect(screen.queryByText("Loading folders…")).toBeNull();
+  });
+
+  it("reads the files and libraries again after a failed rename", async () => {
+    calls.rename.mockRejectedValue(new Error('400: {"detail":"Nope"}'));
+    await openRename("fresh");
+    await waitFor(() => expect(calls.catalogue).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(calls.libraries).toHaveBeenCalledTimes(2));
+  });
+
+  it("finds the folder to merge into whatever its letter case", async () => {
+    calls.listFolders.mockResolvedValue({ folders: ["Other", "sub"] });
+    calls.rename.mockRejectedValue(
+      new Error('409: {"detail":"That name is already taken","code":"folder_exists"}'),
+    );
+    const dialog = await openRename("other");
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Merge instead" }));
+    await waitFor(() => expect(calls.mergePreview).toHaveBeenCalledWith(1, "sub", "Other"));
   });
 
   it("links to Jobs when the merge has to copy", async () => {

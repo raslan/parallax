@@ -9,6 +9,7 @@ import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { AudioFileBrowser } from "@/components/files/AudioFileBrowser";
 import { ShellBody } from "@/components/browse/ShellBody";
 import { useDeleteAudioFiles } from "@/hooks/useDeleteAudioFiles";
+import { useFolderOps } from "@/hooks/useFolderOps";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
@@ -48,6 +49,8 @@ export function AudioFiles() {
     [files, evaluate, search, sortKey, sortDir],
   );
 
+  const folderOps = useFolderOps(shell.current);
+
   // A file added, removed or changed in the open library: read its rows again.
   useLiveCatalogue("audio", libraryId);
 
@@ -81,7 +84,7 @@ export function AudioFiles() {
         onSearch={setSearch}
         registry={audioFields}
         builder={builder}
-        folderActions
+        folderActions={folderOps}
       >
         {!files ? (
           <ListSkeleton />

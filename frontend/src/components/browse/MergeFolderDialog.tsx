@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { GitMerge, Loader2 } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,13 @@ import {
 import { getErrorMessage } from "@/lib/api/client";
 import type { MergePreview } from "@/types/libraryFolder";
 
+/** Radix Select refuses "" as a value, which is how the top folder is written. */
+const TOP = "/";
+
 interface MergeFormProps {
-  /** Folders it can be merged into; undefined while they load. */
+  /** What the top folder is called. */
+  topName: string;
+  /** Folders it can be merged into ("" is the top folder); undefined while they load. */
   destinations: string[] | undefined;
   dest: string | null;
   onDest: (dest: string) => void;
@@ -31,9 +36,22 @@ const files = (n: number) => `${n.toLocaleString()} ${n === 1 ? "file" : "files"
 
 /** "Merge into…" for one folder card: pick where it goes and read what will happen. */
 export function MergeFolderDialog({ name, ...form }: MergeFormProps & { name: string | null }) {
+  const busy = useRef(false);
+  const close = () => {
+    if (!busy.current) form.onClose();
+  };
+  const submit = async () => {
+    busy.current = true;
+    try {
+      await form.onSubmit();
+    } finally {
+      busy.current = false;
+    }
+  };
+
   return (
-    <Dialog open={name !== null} onOpenChange={(open) => !open && form.onClose()}>
-      <FitDialogContent className="max-w-md" onClose={form.onClose}>
+    <Dialog open={name !== null} onOpenChange={(open) => !open && close()}>
+      <FitDialogContent className="max-w-md" onClose={close}>
         <DialogHeader>
           <DialogTitle>Merge folder</DialogTitle>
           <p className="text-sm text-muted-foreground wrap-anywhere">
@@ -41,13 +59,14 @@ export function MergeFolderDialog({ name, ...form }: MergeFormProps & { name: st
           </p>
         </DialogHeader>
         {/* Inside the content, so it starts fresh on every open. */}
-        <MergeForm {...form} />
+        <MergeForm {...form} onSubmit={submit} />
       </FitDialogContent>
     </Dialog>
   );
 }
 
 function MergeForm({
+  topName,
   destinations,
   dest,
   onDest,
@@ -81,28 +100,27 @@ function MergeForm({
         <div className="space-y-1.5">
           <Label htmlFor="merge-dest">Merge into</Label>
           <Select
-            value={dest ?? ""}
+            value={dest === null ? "" : dest || TOP}
             onValueChange={(v) => {
               setSubmitError("");
-              onDest(v);
+              onDest(v === TOP ? "" : v);
             }}
-            disabled={!destinations?.length || submitting}
+            disabled={!destinations || submitting}
           >
             <SelectTrigger id="merge-dest">
-              <SelectValue placeholder={destinations ? "Choose a folder" : "Loading folders…"} />
+              <SelectValue
+                placeholder={destinations || loadError ? "Choose a folder" : "Loading folders…"}
+              />
             </SelectTrigger>
             <SelectContent className="max-w-(--radix-select-content-available-width)">
               {destinations?.map((path) => (
-                <SelectItem key={path} value={path} className="wrap-anywhere">
-                  {path}
+                <SelectItem key={path} value={path || TOP} className="wrap-anywhere">
+                  {path || `${topName} (top folder)`}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        {destinations?.length === 0 && (
-          <p className="text-sm text-muted-foreground">There is no other folder to merge into.</p>
-        )}
         {loading && !preview && (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Checking" />
         )}
