@@ -846,3 +846,27 @@ def test_a_stub_does_not_pass_to_the_file_renamed_onto_it(db, obs, tmp_path):
     _stub(obs, folder.id, "new/gone.mp4")
     folder_ops.rename_folder(db, folder, "old", "new")
     assert _stars(obs) == ["new/gone.mp4"]
+
+
+def test_an_underscore_folder_of_images_can_be_renamed_to_another(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root, sub="_x")
+    db.add(ImageLibrary(name="i", path=str(root), folder_id=folder.id))
+    db.commit()
+    assert folder_ops.rename_folder(db, folder, "_x", "_y") == "_y"
+
+
+def test_a_download_of_an_earlier_file_cannot_delete_the_one_moved_there(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    row = Download(
+        url="u",
+        status=DownloadStatus.COMPLETED,
+        output_dir=str(root),
+        output_path=f"{root}/new/a.mp4",
+    )
+    db.add(row)
+    db.commit()
+    folder_ops.rename_folder(db, folder, "old", "new")
+    db.expire_all()
+    assert row.output_path is None

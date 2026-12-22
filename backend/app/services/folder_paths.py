@@ -173,11 +173,26 @@ def _repath_settings(db: Session, moves: PathMap) -> None:
     _repath_json(db, OPTIONS_KEY, moves, only="baseDir")
 
 
-def repath_main(db: Session, moves: PathMap) -> None:
+def _forget_overwritten(db: Session, moves: PathMap) -> None:
+    """A download already at a target wrote an earlier file: "Delete file" must not hit the one
+    that moved there."""
+    back = moves.inverted()
+    stale = [
+        row_id
+        for row_id, path in _stored(db, Download, ("output_path",))
+        if path and not moves.apply(path) and back.apply(path)
+    ]
+    for row in _rows(db, Download, stale).values():
+        row.output_path = None
+
+
+def repath_main(db: Session, moves: PathMap, first: bool = False) -> None:
     """Point stored paths at moved files; flushes, no commit, safe to rerun. Call AFTER the disk
     move: every key was really moved and no target existed before, so a row at a target is stale.
     Merges pass walked `files` and the removed `folders` (`dirs` only for directory symlinks);
-    renames pass `dirs`."""
+    renames pass `dirs`. `first` is off on a rerun, when moved downloads sit at the targets."""
+    if first:
+        _forget_overwritten(db, moves)
     for model, column, forget in _REPLACEABLE:
         _repath_replaceable(db, model, column, forget, moves)
     for model, columns in _FILE_VALUES:

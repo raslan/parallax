@@ -149,24 +149,24 @@ def _mark_committed(db: Session, moves: PathMap, folders: list[tuple[int, str]])
 
 
 def _repath_obs(
-    obs: Session, folders: Sequence[tuple[int, str]], moves: PathMap, stubs: bool
+    obs: Session, folders: Sequence[tuple[int, str]], moves: PathMap, first: bool = False
 ) -> bool:
     if observatory_db.newer_schema:
         return False
-    if stubs:  # not on a rerun: the star at a target may be the one that moved there
+    if first:
         drop_stubs(obs, folders, moves)
     repath_observatory(obs, folders, moves)
     return True
 
 
-def commit_moves(db: Session, moves: PathMap, stubs: bool = True) -> bool:
-    """Re-path and commit the main database, then Observatory. Safe to run twice, with `stubs`
-    off the second time. False when
+def commit_moves(db: Session, moves: PathMap, first: bool = True) -> bool:
+    """Re-path and commit the main database, then Observatory. Safe to run twice, with `first`
+    off the second time: what sits at a target may then be what moved there. False when
     Observatory is from a newer version and was left alone: keep the journal then."""
     folders = _folders(db)
     with ObsSession() as obs:
-        repath_main(db, moves)
-        saved = _repath_obs(obs, folders, moves, stubs)
+        repath_main(db, moves, first)
+        saved = _repath_obs(obs, folders, moves, first)
         _mark_committed(db, moves, folders)
         db.commit()
         try:
@@ -263,7 +263,6 @@ def drop_journal_touching(db: Session, paths: list[str]) -> None:
 def _finish(db: Session, value: str) -> None:
     moves = read_journal(value)
     folders = json.loads(value).get("committed")
-    first = folders is None
     if folders is None:
         moved = _moved_part(moves)
         if not (moved.dirs or moved.files or moved.folders):
@@ -274,7 +273,7 @@ def _finish(db: Session, value: str) -> None:
         _mark_committed(db, moves, folders)
         db.commit()
     with ObsSession() as obs:
-        saved = _repath_obs(obs, folders, moves, first)
+        saved = _repath_obs(obs, folders, moves)  # a journal cannot tell a first run
         obs.commit()
     if saved:
         clear_journal(db)
@@ -341,13 +340,18 @@ def _check_shows(db: Session, moves: PathMap) -> None:
             )
 
 
-def _check_image_names(db: Session, path: str) -> None:
-    real = os.path.realpath(path)
+def _scan_skips(path: str, top: str) -> bool:
+    """Whether the image scan of the library at `top` passes over the folder `path`."""
+    if path == top or not _within(path, top):
+        return False
+    return any(part.startswith("_") for part in os.path.relpath(path, top).split(os.sep))
+
+
+def _check_image_names(db: Session, src: str, dst: str) -> None:
+    src, dst = os.path.realpath(src), os.path.realpath(dst)
     for (stored,) in db.query(ImageLibrary.path):
         top = os.path.realpath(stored)
-        if real == top or not _within(real, top):
-            continue
-        if any(part.startswith("_") for part in os.path.relpath(real, top).split(os.sep)):
+        if _scan_skips(dst, top) and not _scan_skips(src, top):
             raise _invalid(
                 'Image libraries skip folders that start with "_", so the photos would disappear.'
             )
@@ -486,7 +490,7 @@ def _rename(db: Session, root: str, rel: str, name: str) -> str:
             code = "folder_exists" if folder else "name_taken"  # only a folder can be merged into
             raise FolderOpError(409, code, "That name is already taken")
         if name.startswith("_"):
-            _check_image_names(db, dst)
+            _check_image_names(db, src, dst)
         _check_shows(db, _moves(db, src, dst))
         ensure_idle(db, [src])
         _move(db, src, dst)
@@ -600,7 +604,7 @@ def _ends(root: str, source: str, dest: str) -> tuple[str, str]:
 
 def planned_merge(db: Session, root: str, source: str, dest: str) -> Merge:
     src, dst = _ends(root, source, dest)
-    _check_image_names(db, dst)
+    _check_image_names(db, src, dst)
     try:
         plan = plan_merge(src, dst)
     except OverlappingMerge as e:

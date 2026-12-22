@@ -54,7 +54,7 @@ def _record(
         folder_merge.sync_dirs((new for _, new in moves), merge.dst)
         records = merge.records(pending, {})
         folder_ops.write_journal(db, records)
-        return folder_ops.commit_moves(db, records), pending
+        return folder_ops.commit_moves(db, records, first=not unsaved), pending
     except folder_ops.ObservatoryNotSaved:
         drop(groups)
         raise
@@ -126,8 +126,7 @@ def _settle(db: Session, job: Job, merge: folder_ops.Merge, complete: bool) -> N
         removed = folder_merge.remove_emptied(merge.plan.folders, complete, [])
         records = merge.records(moved, removed)
         folder_ops.write_journal(db, records)
-        # The batches already dropped the stubs; here the moved stars sit at the targets.
-        if folder_ops.commit_moves(db, records, stubs=False):
+        if folder_ops.commit_moves(db, records, first=False):  # the batches were the first
             folder_ops.clear_journal(db)
 
 

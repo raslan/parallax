@@ -8,6 +8,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app.models.audio_library import AudioLibrary
+from app.models.download import Download
 from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobLog, JobStatus, JobType
@@ -897,3 +898,47 @@ def test_a_merge_into_an_underscore_folder_of_images_is_refused(db, obs, tmp_pat
     root = tmp_path / "m"
     folder, _ = _library(db, obs, root, names=("old/a.jpg", "_p/in/b.jpg"), starred=())
     _refused(db, folder, "old", "_p/in", 400, "invalid")
+
+
+def _fail_the_second_commit(monkeypatch):
+    real, calls = folder_ops.commit_moves, []
+
+    def commit(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise OperationalError("x", {}, Exception("disk I/O error"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(folder_ops, "commit_moves", commit)
+
+
+def test_recovery_keeps_a_star_the_batches_already_moved(db, obs, tmp_path, monkeypatch):
+    folder, _ = _library(db, obs, tmp_path / "m")
+    monkeypatch.setattr(folder_merge, "_mount_points", lambda: [str(tmp_path / "m" / "new")])
+    _fail_the_second_commit(monkeypatch)
+    assert _run(db, _job(db, folder)).status == JobStatus.FAILED
+    folder_ops.recover(db)
+    assert _journal(db) is None
+    assert _stars(obs) == ["new/x (1).jpg"]
+
+
+def test_a_copy_merge_keeps_the_download_it_moved(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    moved, stale = (
+        Download(url="u", status="completed", output_dir=str(root), output_path=f"{root}/{rel}")
+        for rel in ("old/x.jpg", "new/a.jpg")
+    )
+    db.add_all([moved, stale])
+    db.commit()
+    assert _run(db, _job(db, folder)).status == JobStatus.COMPLETED
+    db.expire_all()
+    assert (moved.output_path, stale.output_path) == (f"{root}/new/x (1).jpg", None)
+
+
+@pytest.mark.parametrize(("source", "dest"), [("_p/a", "_p/b"), ("_p", "_q")])
+def test_merging_what_image_scans_already_skip_is_fine(db, obs, tmp_path, source, dest):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root, names=(f"{source}/a.jpg", f"{dest}/b.jpg"), starred=())
+    folder_ops.merge_folders(db, folder, source, dest)
+    assert (root / dest / "a.jpg").is_file()
