@@ -33,7 +33,7 @@ def _replaces(full: str, moves: PathMap) -> bool:
     """Whether a moving folder key beats the row already at its target. Only a merge into a
     directory that already existed lets that row win."""
     target = moves.for_folders.apply(full)
-    if target == moves.apply(full):
+    if target is None or target == moves.apply(full):
         return True
     wanted = f"{unicodedata.normalize('NFC', target)}/"
     return any(wanted.startswith(f"{unicodedata.normalize('NFC', d)}/") for d in moves.fresh)

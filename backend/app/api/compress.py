@@ -1,4 +1,5 @@
 import json
+import os
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -96,6 +97,7 @@ async def start_compress(req: CompressStartRequest):
                 "audio_mode": req.audio_mode,
                 "audio_quality": req.audio_quality,
                 "audio_stereo": req.audio_stereo,
+                "folders": sorted({os.path.dirname(p) for p in video_paths}),
             }
         )
         job = Job(

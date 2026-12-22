@@ -13,6 +13,7 @@ from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus
 from app.services import (
+    folder_journal,
     image_formats,  # noqa: F401  (registers HEIC/HEIF with Pillow)
     live_photo,
     thumb_warm,
@@ -171,8 +172,8 @@ def scan_image_library(
 
         # An unmounted drive looks like "every image was deleted" (and a reset would wipe the
         # rows before finding that out). Fail loudly instead (see scanner.scan_library).
-        if not os.path.isdir(library.path):
-            fail_job(db, job, FileNotFoundError(f"Library folder not found: {library.path}"))
+        if refusal := folder_journal.scan_refusal(db, library.path):
+            fail_job(db, job, refusal)
             return
 
         # From here the filesystem watcher leaves this library alone until we

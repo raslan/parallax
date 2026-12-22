@@ -6,6 +6,10 @@ import pytest
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
+from app import observatory_db
+from app.api import audio_compress, compress
+from app.models.audio_file import AudioFile
+from app.models.audio_library import AudioLibrary
 from app.models.download import Download, DownloadStatus
 from app.models.file import File
 from app.models.image import ImageFile
@@ -14,9 +18,16 @@ from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
 from app.models.observatory import ObsLibFavorite
-from app.models.settings import Setting
+from app.models.settings import Setting, set_setting
 from app.models.show import Show
-from app.services import folder_ops, show_sync
+from app.services import (
+    audio_scanner,
+    folder_ops,
+    fs_watcher,
+    image_scanner,
+    scanner,
+    show_sync,
+)
 from app.services.folder_paths import PathMap
 
 
@@ -280,10 +291,11 @@ def test_an_unfinished_change_is_never_overwritten(db, obs, tmp_path, monkeypatc
     root = tmp_path / "m"
     folder, _, _ = _library(db, obs, root)
     (root / "other").mkdir()
-    pending = PathMap(dirs={f"{root}/gone": f"{root}/old"})
+    pending = PathMap(dirs={f"{root}/x/a": f"{root}/x/b"})
     folder_ops.write_journal(db, pending)
-    monkeypatch.setattr(folder_ops, "repath_observatory", _fails)
-    _refused(db, folder, "other", "new", 409, "folder_busy")
+    with pytest.raises(folder_ops.FolderOpError, match="reconnect") as caught:
+        folder_ops.rename_folder(db, folder, "other", "new")
+    assert (caught.value.status, caught.value.code) == (409, "folder_busy")
     assert json.loads(_journal(db).value)["dirs"] == dict(pending.dirs)
 
 
@@ -338,23 +350,293 @@ def test_recover_discards_one_that_never_moved(db, obs, tmp_path):
     assert _journal(db) is None
 
 
-@pytest.mark.parametrize(
-    "error", [OperationalError("x", {}, Exception("locked")), PermissionError(13, "denied")]
-)
-def test_recover_logs_and_carries_on(db, obs, tmp_path, monkeypatch, caplog, error):
-    root = tmp_path / "m"
-    _library(db, obs, root)
+def _interrupted(db, obs, root):
+    """A library whose folder was renamed on disk with the records still to follow."""
+    made = _library(db, obs, root)
     folder_ops.write_journal(db, PathMap(dirs={f"{root}/old": f"{root}/new"}))
     os.rename(root / "old", root / "new")
+    return made
 
-    def fail(*_args):
+
+def _unplugged(db, obs, root):
+    """The same, on a drive that is no longer mounted: an empty mount point."""
+    made = _interrupted(db, obs, root)
+    root.rename(root.with_name("unplugged"))
+    root.mkdir()
+    return made
+
+
+def _raiser(error):
+    def fail(*_args, **_kwargs):
         raise error
 
-    monkeypatch.setattr(folder_ops, "repath_observatory", fail)
-    folder_ops.recover(db)
+    return fail
+
+
+@pytest.mark.parametrize(
+    "error",
+    [OperationalError("x", {}, Exception("locked")), PermissionError(13, "no"), KeyError("k")],
+)
+def test_recover_commits_main_and_keeps_the_journal_for_observatory(
+    db, obs, tmp_path, monkeypatch, caplog, error
+):
+    root = tmp_path / "m"
+    _interrupted(db, obs, root)
+    with monkeypatch.context() as patch:
+        patch.setattr(folder_ops, "repath_observatory", _raiser(error))
+        folder_ops.recover(db)
     assert "folder change" in caplog.text
+    assert _paths(db) == [f"{root}/new/a.mp4"]
+    assert _stars(obs) == ["old/a.mp4"]
+    assert "committed" in json.loads(_journal(db).value)
+    folder_ops.recover(db)
+    assert _stars(obs) == ["new/a.mp4"]
+    assert _journal(db) is None
+
+
+def test_recover_keeps_the_journal_when_neither_path_is_there(db, obs, tmp_path):
+    root = tmp_path / "m"
+    _unplugged(db, obs, root)
+    folder_ops.recover(db)
     assert _paths(db) == [f"{root}/old/a.mp4"]
     assert _journal(db) is not None
+    root.rmdir()
+    root.with_name("unplugged").rename(root)
+    folder_ops.recover(db)
+    assert _paths(db) == [f"{root}/new/a.mp4"]
+    assert _journal(db) is None
+
+
+def test_recover_commits_only_what_moved(db, obs, tmp_path):
+    root = tmp_path / "m"
+    _, lib, _ = _library(db, obs, root)
+    (root / "other").mkdir()
+    db.add(File(library_id=lib.id, path=f"{root}/other/b.mp4", filename="b.mp4"))
+    db.commit()
+    folder_ops.write_journal(
+        db, PathMap(dirs={f"{root}/old": f"{root}/new", f"{root}/other": f"{root}/elsewhere"})
+    )
+    os.rename(root / "old", root / "new")
+    folder_ops.recover(db)
+    assert _paths(db) == [f"{root}/new/a.mp4", f"{root}/other/b.mp4"]
+    assert _journal(db) is None
+
+
+def test_recover_counts_a_link_into_the_moved_folder_as_moved(db, obs, tmp_path):
+    root = tmp_path / "m"
+    _library(db, obs, root)
+    (root / "old" / "in").mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(root / "old" / "in")
+    nested = ImageLibrary(name="i", path=str(alias))
+    db.add(nested)
+    db.commit()
+    folder_ops.write_journal(
+        db, PathMap(dirs={f"{root}/old": f"{root}/new", str(alias): f"{root}/new/in"})
+    )
+    os.rename(root / "old", root / "new")
+    folder_ops.recover(db)
+    db.expire_all()
+    assert nested.path == f"{root}/new/in"
+
+
+def test_a_committed_change_rolls_forward_over_a_recreated_folder(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(obs.class_, "commit", _fails)
+        _refused(db, folder, "old", "new", 500, "observatory_failed")
+    (root / "old").mkdir()
+    folder_ops.recover(db)
+    assert _stars(obs) == ["new/a.mp4"]
+    assert _journal(db) is None
+
+
+@pytest.mark.parametrize("value", ["{", "[]", '{"dirs": 3}'])
+def test_recover_drops_an_unreadable_journal(db, obs, caplog, value):
+    set_setting(db, folder_ops.JOURNAL_KEY, value)
+    folder_ops.recover(db)
+    assert "folder change" in caplog.text
+    assert _journal(db) is None
+
+
+def test_a_newer_observatory_keeps_the_journal(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    _interrupted(db, obs, root)
+    with monkeypatch.context() as patch:
+        patch.setattr(observatory_db, "newer_schema", True)
+        folder_ops.recover(db)
+        assert _paths(db) == [f"{root}/new/a.mp4"]
+        assert _journal(db) is not None
+    folder_ops.recover(db)
+    assert _stars(obs) == ["new/a.mp4"]
+    assert _journal(db) is None
+
+
+def test_rename_under_a_newer_observatory_keeps_the_journal(db, obs, tmp_path, monkeypatch):
+    folder, _, _ = _library(db, obs, tmp_path / "m")
+    monkeypatch.setattr(observatory_db, "newer_schema", True)
+    assert folder_ops.rename_folder(db, folder, "old", "new") == "new"
+    assert "committed" in json.loads(_journal(db).value)
+
+
+def test_a_failed_undo_rolls_forward(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    rename = os.rename
+
+    def one_way(src, dst):
+        if str(dst).endswith("/old"):
+            raise OSError(16, "Device or resource busy")
+        rename(src, dst)
+
+    monkeypatch.setattr(os, "rename", one_way)
+    monkeypatch.setattr(folder_ops, "repath_observatory", _fails)
+    _refused(db, folder, "old", "new", 500, "observatory_failed")
+    assert _paths(db) == [f"{root}/new/a.mp4"]
+    assert _journal(db) is not None
+
+
+def test_a_folder_that_cannot_be_read_is_400_os_error(db, obs, tmp_path, monkeypatch):
+    folder, _, _ = _library(db, obs, tmp_path / "m")
+    monkeypatch.setattr(os, "listdir", _raiser(PermissionError(13, "Permission denied")))
+    _refused(db, folder, "old", "new", 400, "os_error")
+
+
+def test_nested_libraries_are_rewatched_when_observatory_fails(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    nested = ImageLibrary(name="i", path=f"{root}/old")
+    db.add(nested)
+    db.commit()
+    watched = []
+    monkeypatch.setattr(fs_watcher, "watch_library", lambda i, p, kind: watched.append(p))
+    monkeypatch.setattr(obs.class_, "commit", _fails)
+    _refused(db, folder, "old", "new", 500, "observatory_failed")
+    assert watched == [f"{root}/new"]
+
+
+def test_the_watcher_leaves_an_unfinished_change_alone(db, obs, tmp_path):
+    root = tmp_path / "m"
+    _, lib, row_id = _unplugged(db, obs, root)
+    fs_watcher._apply_video_changes(lib.id, frozenset())
+    fs_watcher.reconcile_all()
+    assert _paths(db) == [f"{root}/old/a.mp4"]
+    assert db.get(File, row_id) is not None
+
+
+def test_reconcile_retries_the_change_first(db, obs, tmp_path, probes):
+    root = tmp_path / "m"
+    _, _, row_id = _interrupted(db, obs, root)
+    fs_watcher.reconcile_all()
+    assert _paths(db) == [f"{root}/new/a.mp4"]
+    assert db.get(File, row_id) is not None
+    assert _journal(db) is None
+
+
+@pytest.mark.parametrize("kind", ["video", "image", "audio"])
+def test_a_scan_refuses_an_unfinished_change(db, obs, tmp_path, kind):
+    root = tmp_path / "m"
+    _, video, _ = _unplugged(db, obs, root)
+    model, job_type = {
+        "video": (Library, JobType.SCAN),
+        "image": (ImageLibrary, JobType.IMAGE_SCAN),
+        "audio": (AudioLibrary, JobType.AUDIO_SCAN),
+    }[kind]
+    lib = video
+    if kind != "video":
+        lib = model(name=kind, path=str(root))
+        db.add(lib)
+        db.commit()
+    job = Job(type=job_type, status=JobStatus.PENDING, library_id=lib.id)
+    db.add(job)
+    db.commit()
+    if kind == "video":
+        scanner.scan_library(lib.id)
+    elif kind == "image":
+        image_scanner.scan_image_library(lib.id, job.id)
+    else:
+        audio_scanner.scan_audio_library(lib.id, job.id)
+    db.expire_all()
+    failed = db.query(Job).filter(Job.status == JobStatus.FAILED).one()
+    assert "unfinished" in failed.error
+    assert _paths(db) == [f"{root}/old/a.mp4"]
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"path": "{root}/old"},
+        {"items": [{"video_path": "{root}/old/a.mp4"}]},
+        {"video_paths": ["{root}/old/a.mp4"]},
+        {"results": {"k": {"video_path": "{root}/old/a.mp4"}}},
+        {"results": [{"video_path": "{root}/old/a.mp4"}]},
+        {"folders": ["{root}/old/deeper"]},
+    ],
+)
+def test_a_job_working_on_paths_in_the_folder_is_409(db, obs, tmp_path, settings):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    text = json.dumps(settings).replace("{root}", str(root))
+    db.add(Job(type=JobType.SUBTITLE_SYNC, status=JobStatus.PENDING, settings=text))
+    db.commit()
+    _refused(db, folder, "old", "new", 409, "folder_busy")
+
+
+@pytest.mark.parametrize(
+    "settings",
+    ["320n", "nudenet:320n", None, '{"video_paths": ["/elsewhere/a.mp4"]}', '{"path": null}'],
+)
+def test_a_job_elsewhere_does_not_block(db, obs, tmp_path, settings):
+    folder, _, _ = _library(db, obs, tmp_path / "m")
+    db.add(Job(type=JobType.SUBTITLE_SYNC, status=JobStatus.PENDING, settings=settings))
+    db.commit()
+    assert folder_ops.rename_folder(db, folder, "old", "new") == "new"
+
+
+def test_a_compress_job_of_a_parent_folder_does_not_block(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    text = json.dumps({"folders": [str(root)]})
+    db.add(Job(type=JobType.COMPRESS, status=JobStatus.RUNNING, library_id=99, settings=text))
+    db.commit()
+    assert folder_ops.rename_folder(db, folder, "old", "new") == "new"
+
+
+@pytest.mark.parametrize("kind", ["video", "audio"])
+def test_compress_jobs_record_the_folders_they_work_in(lib_env, monkeypatch, kind):
+    module, library, model, url, body = {
+        "video": (compress, Library, File, "/api/compress/start", {"codec": "h264", "crf": 23}),
+        "audio": (
+            audio_compress,
+            AudioLibrary,
+            AudioFile,
+            "/api/audio-compress/start",
+            {"codec": "opus", "bitrate": 96},
+        ),
+    }[kind]
+
+    async def enqueue(*_args):
+        pass
+
+    monkeypatch.setattr(module, "enqueue", enqueue)
+    monkeypatch.setattr(module, "SessionLocal", lib_env.Session)
+    with lib_env.Session() as db:
+        ids = []
+        for name in ("one", "two"):
+            lib = library(name=name, path=f"/m/{name}")
+            db.add(lib)
+            db.flush()
+            row = model(library_id=lib.id, path=f"/m/{name}/a.x", filename="a.x")
+            db.add(row)
+            db.flush()
+            ids.append(row.id)
+        db.commit()
+    response = lib_env.client.post(url, json={"file_ids": ids, **body})
+    assert response.status_code == 200, response.text
+    with lib_env.Session() as db:
+        job = db.get(Job, response.json()["job_id"])
+        assert json.loads(job.settings)["folders"] == ["/m/one", "/m/two"]
 
 
 def test_route_renames_a_folder(lib_env, obs):

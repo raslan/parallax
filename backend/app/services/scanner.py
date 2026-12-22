@@ -10,7 +10,7 @@ from app.models.file import File, FileStatus
 from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
 from app.models.settings import get_setting
-from app.services import thumb_warm, thumbs
+from app.services import folder_journal, thumb_warm, thumbs
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -340,8 +340,8 @@ def scan_library(library_id: int, full: bool = False):
         # An unmounted drive or a removed bind mount would look like "every file was deleted" and
         # the prune at the end would wipe the library's rows (and every hash / pHash / shared
         # audio value extracted for them). Fail loudly instead.
-        if not os.path.isdir(library.path):
-            fail_job(db, job, FileNotFoundError(f"Library folder not found: {library.path}"))
+        if refusal := folder_journal.scan_refusal(db, library.path):
+            fail_job(db, job, refusal)
             return
 
         # The filesystem watcher leaves this library alone until we finish — see

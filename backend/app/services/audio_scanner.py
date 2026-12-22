@@ -9,7 +9,7 @@ from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
 from app.models.file import FileStatus
 from app.models.job import Job, JobStatus
-from app.services import media_length
+from app.services import folder_journal, media_length
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -301,8 +301,8 @@ def scan_audio_library(library_id: int, job_id: int, full: bool = False) -> None
 
         # An unmounted drive looks like "every file was deleted" and the prune at the end would
         # wipe the library's rows. Fail loudly instead (see scanner.scan_library).
-        if not os.path.isdir(library.path):
-            fail_job(db, job, FileNotFoundError(f"Library folder not found: {library.path}"))
+        if refusal := folder_journal.scan_refusal(db, library.path):
+            fail_job(db, job, refusal)
             return
 
         # The filesystem watcher leaves this library alone until we finish — see

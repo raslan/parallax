@@ -1,4 +1,5 @@
 import json
+import os
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -72,6 +73,7 @@ async def start_audio_compress(req: AudioCompressStartRequest):
                 "bitrate": req.bitrate,
                 "keep_original": req.keep_original,
                 "m4a": req.m4a,
+                "folders": sorted({os.path.dirname(p) for p in audio_paths}),
             }
         )
         job = Job(

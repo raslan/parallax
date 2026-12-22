@@ -19,6 +19,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Literal
 
+from app.services import folder_journal
 from app.services.audio_scanner import AUDIO_EXTENSIONS
 from app.services.common import (
     EXCLUDED_DIRS,
@@ -156,11 +157,17 @@ def _fire(key: _Key) -> None:
             _arm_timer(key, q)
 
 
-def _folder_missing(kind: str, library) -> bool:
+def _leave_alone(db, kind: str, library) -> bool:
     """True (with a warning) when the library's folder is gone: an unmounted drive, a removed
     bind mount, a renamed parent. Every row then looks deleted, and the sweep would prune the
     whole library — its rows and everything extracted for them (hashes, pHash, shared audio).
-    `reconcile_all` already skips such libraries; a live fire must agree."""
+    `reconcile_all` already skips such libraries; a live fire must agree. Also true while an
+    unfinished folder change means the rows do not match the disk yet."""
+    if folder_journal.blocks(db, library.path):
+        logger.warning(
+            "Watcher: %s library %d waits for an unfinished folder change", kind, library.id
+        )
+        return True
     if os.path.isdir(library.path):
         return False
     logger.warning(
@@ -216,7 +223,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
     db = SessionLocal()
     try:
         library = db.get(Library, library_id)
-        if not library or _folder_missing("video", library):
+        if not library or _leave_alone(db, "video", library):
             return
 
         # Deletions — stat every row in the library, not just the paths that
@@ -328,7 +335,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
     db = SessionLocal()
     try:
         library = db.get(ImageLibrary, library_id)
-        if not library or _folder_missing("image", library):
+        if not library or _leave_alone(db, "image", library):
             return
 
         # Deletions — full existence sweep, not just the delete-event paths.
@@ -488,7 +495,7 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
     db = SessionLocal()
     try:
         library = db.get(AudioLibrary, library_id)
-        if not library or _folder_missing("audio", library):
+        if not library or _leave_alone(db, "audio", library):
             return
 
         # Deletions — stat every row in the library, not just the paths that
@@ -707,9 +714,11 @@ def reconcile_all() -> None:
     from app.models.audio_library import AudioLibrary
     from app.models.image_library import ImageLibrary
     from app.models.library import Library
+    from app.services import folder_ops
 
     db = SessionLocal()
     try:
+        folder_ops.retry_pending(db)
         videos = [lib.id for lib in db.query(Library).all() if os.path.isdir(lib.path)]
         images = [lib.id for lib in db.query(ImageLibrary).all() if os.path.isdir(lib.path)]
         audios = [lib.id for lib in db.query(AudioLibrary).all() if os.path.isdir(lib.path)]
