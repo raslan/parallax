@@ -24,7 +24,13 @@ export function useEditTracks(
   const [error, setError] = useState<string | null>(null);
   const groups = useMemo(
     () =>
-      groupFiles(files.map((f) => ({ path: f.path, tracks: details[f.path]?.audio_tracks ?? [] }))),
+      groupFiles(
+        files.map((f) => ({
+          path: f.path,
+          version: details[f.path]?.version ?? "",
+          tracks: details[f.path]?.audio_tracks ?? [],
+        })),
+      ),
     [files, details],
   );
 

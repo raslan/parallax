@@ -37,7 +37,11 @@ function tracks(...specs: string[]): AudioTrackInfo[] {
   });
 }
 
-const file = (path: string, ...specs: string[]) => ({ path, tracks: tracks(...specs) });
+const file = (path: string, ...specs: string[]) => ({
+  path,
+  version: `v-${path}`,
+  tracks: tracks(...specs),
+});
 const only = (groups: TrackGroup[]) => {
   expect(groups).toHaveLength(1);
   return groups[0]!;
@@ -62,6 +66,7 @@ describe("groupFiles", () => {
     ]);
     expect(changes[0]).toEqual({
       path: "a",
+      version: "v-a",
       expect: [
         { language: "jpn", title: null },
         { language: "eng", title: null },
@@ -204,6 +209,52 @@ describe("the After line and the summaries", () => {
     const mixed = only(groupFiles([file("a", "jpn*", "eng"), file("b", "jpn", "eng*")]));
     expect(resultLabels(mixed, initialEdit(mixed))).toEqual(["Japanese", "English"]);
   });
+});
+
+describe("removing the current default", () => {
+  const keepOnlyEnglish = (group: TrackGroup) =>
+    applyRule([group], {}, { defaultLanguage: null, keepOnly: "eng", combineAll: false }).edits[
+      group.id
+    ]!;
+
+  it("says which track takes over, per successor", () => {
+    const group = only(
+      groupFiles([file("a", "jpn*", "eng", "kor"), file("b", "jpn*", "kor", "eng")]),
+    );
+    const chosen = edit(group, { actions: ["remove", "keep", "keep"] });
+    expect(changesFor(group, chosen).map((c) => c.default)).toEqual([1, 1]);
+    expect(confirmLine(group, chosen)).toBe(
+      "2 files: remove Japanese. English becomes the default in 1 file, Korean in 1",
+    );
+    expect(editSummary(group, chosen)).toBe(
+      "remove Japanese · English becomes the default in 1 file, Korean in 1",
+    );
+  });
+
+  it("says nothing of a successor when the default stays or was picked", () => {
+    const group = only(groupFiles([file("a", "jpn*", "eng", "kor")]));
+    const stays = edit(group, { actions: ["keep", "keep", "remove"] });
+    expect(confirmLine(group, stays)).toBe("1 file: remove Korean");
+    const picked = edit(group, { actions: ["remove", "keep", "keep"], defaultKey: 2 });
+    expect(confirmLine(group, picked)).toBe("1 file: make Korean the default, remove Japanese");
+  });
+
+  it("hands the default to the main track of a language, not a titled one before it", () => {
+    const group = only(groupFiles([file("a", "jpn*", "eng:Commentary", "eng")]));
+    const chosen = keepOnlyEnglish(group);
+    expect(changesFor(group, chosen)[0]).toMatchObject({ remove: [0], default: 2 });
+    expect(resultLabels(group, chosen)).toEqual(["English ★", "English “Commentary”"]);
+    expect(confirmLine(group, chosen)).toBe(
+      "1 file: remove Japanese. English becomes the default in 1 file",
+    );
+  });
+});
+
+it("fills the default language with the main track when a titled one comes first", () => {
+  const group = only(groupFiles([file("a", "eng:Commentary", "eng")]));
+  const rule = { defaultLanguage: "eng", keepOnly: null, combineAll: false };
+  const { edits } = applyRule([group], {}, rule);
+  expect(group.labels[edits[group.id]!.defaultKey as number]).toBe("English");
 });
 
 it("keeps an edit on the same tracks when the group's order changes", () => {

@@ -10911,6 +10911,11 @@
             "type": "string",
             "title": "Path"
           },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The file's version from the details route"
+          },
           "expect": {
             "items": {
               "$ref": "#/components/schemas/AudioTrackExpect"
@@ -10961,7 +10966,7 @@
           }
         },
         "type": "object",
-        "required": ["path", "expect"],
+        "required": ["path", "version", "expect"],
         "title": "AudioTrackChange",
         "description": "One video's audio track change. Tracks are numbered from 0 in file order."
       },
@@ -13969,6 +13974,17 @@
               }
             ],
             "title": "Audio Tracks"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "type": "object",

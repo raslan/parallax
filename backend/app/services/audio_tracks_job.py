@@ -21,6 +21,7 @@ from app.services.common import (
     arm_cancel,
     clear_cancel,
     fail_job,
+    file_version,
     log,
     now,
     should_cancel,
@@ -76,6 +77,13 @@ def _change_file(
 ) -> str | None:
     """Make one file's change. Why it was not made, or None."""
     path = entry["path"]
+    # Same languages and titles can still be other tracks in other places.
+    try:
+        unchanged = file_version(os.stat(path)) == entry["version"]
+    except OSError:
+        unchanged = False
+    if not unchanged:
+        return "file changed since you opened it"
     change = TrackChange(
         expect=tuple((t["language"], t["title"]) for t in entry["expect"]),
         remove=frozenset(entry["remove"]),

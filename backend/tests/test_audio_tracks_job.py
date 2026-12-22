@@ -17,7 +17,7 @@ from app.services.audio_tracks import (
     apply_change,
     probe_tracks,
 )
-from app.services.common import request_cancel
+from app.services.common import file_version, request_cancel
 from tests.test_audio_tracks import _defaults, _ffmpeg, _languages
 
 AC = "/api/audio-controls"
@@ -30,6 +30,7 @@ def _seen(*languages):
 def _change(path, **over):
     base = {
         "path": str(path),
+        "version": file_version(os.stat(path)) if os.path.exists(path) else "",
         "expect": _seen("jpn", "eng"),
         "remove": [],
         "combine": [],
@@ -315,9 +316,9 @@ def test_same_language_tracks_that_swapped_places_are_not_touched(db_factory, tm
         path,
     )
     # What the page holds: the details route's own reading.
-    details = organize_files.get_details([str(path)])[str(path)]["audio_tracks"]
-    stale = [{"language": t["language"], "title": t["title"]} for t in details]
-    first = _job(db_factory, [_change(path, expect=stale)])
+    details = organize_files.get_details([str(path)])[str(path)]
+    stale = [{"language": t["language"], "title": t["title"]} for t in details["audio_tracks"]]
+    first = _job(db_factory, [_change(path, version=details["version"], expect=stale)])
     runner.run_audio_tracks_job(first)
     assert _read(db_factory, first)[0].status == JobStatus.COMPLETED
     assert [t.title for t in probe_tracks(str(path))] == ["Commentary", None]
@@ -328,6 +329,51 @@ def test_same_language_tracks_that_swapped_places_are_not_touched(db_factory, tm
 
     assert _read(db_factory, again)[1]["results"][0]["error"] == "skipped, tracks changed"
     assert path.read_bytes() == swapped
+
+
+@pytest.mark.parametrize("ext", ["mkv", "mp4"])
+def test_untitled_tracks_that_swapped_places_are_not_touched(db_factory, tmp_path, ext):
+    path = tmp_path / f"a.{ext}"
+    _ffmpeg(
+        *["-f", "lavfi", "-i", "testsrc=d=1:s=128x72:r=10"],
+        *["-f", "lavfi", "-i", "sine=d=1", "-f", "lavfi", "-i", "sine=f=800:d=1"],
+        *["-map", "0", "-map", "1", "-map", "2", "-c:v", "libx264", "-c:a", "aac"],
+        *["-metadata:s:a:0", "language=jpn", "-metadata:s:a:1", "language=jpn"],
+        *["-disposition:a:0", "default", "-disposition:a:1", "0"],
+        path,
+    )
+    details = organize_files.get_details([str(path)])[str(path)]
+    held = _change(path, version=details["version"], expect=_seen("jpn", "jpn"))
+    first = _job(db_factory, [held])
+    runner.run_audio_tracks_job(first)
+    assert _read(db_factory, first)[0].status == JobStatus.COMPLETED
+    swapped = path.read_bytes()
+
+    again = _job(db_factory, [{**held, "default": None, "remove": [1]}])
+    runner.run_audio_tracks_job(again)
+
+    error = _read(db_factory, again)[1]["results"][0]["error"]
+    assert error == "file changed since you opened it"
+    assert path.read_bytes() == swapped
+
+
+def test_a_file_changed_or_gone_after_queueing_is_not_handed_on(db_factory, tmp_path, monkeypatch):
+    a, b, c = _files(tmp_path, "a.mkv", "b.mkv", "c.mkv")
+    calls = _fake(monkeypatch)
+    job_id = _job(db_factory, [_change(a), _change(b), _change(c)])
+    with open(a, "wb") as fh:
+        fh.write(b"longer")
+    os.remove(c)
+
+    runner.run_audio_tracks_job(job_id)
+
+    assert [path for path, _ in calls] == [b]
+    _, data, _ = _read(db_factory, job_id)
+    assert {r["path"]: r["error"] for r in data["results"]} == {
+        a: "file changed since you opened it",
+        b: None,
+        c: "file changed since you opened it",
+    }
 
 
 # The route

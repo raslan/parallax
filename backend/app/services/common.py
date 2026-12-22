@@ -97,6 +97,11 @@ def output_name_taken(src: str, dst: str) -> str | None:
     return f"{os.path.basename(dst)} already exists, so nothing was changed"
 
 
+def file_version(st: os.stat_result) -> str:
+    """Changes when a file is rewritten, even at the same size with the old date copied back."""
+    return f"{st.st_size}:{st.st_ctime_ns}"
+
+
 def temp_sibling_path(src: str, ext: str, infix: str) -> str:
     """A short, collision-free temp path for in-progress media output — in
     `SCRATCH_DIR` if that's actually mounted (a fast disk staging area, opt-in

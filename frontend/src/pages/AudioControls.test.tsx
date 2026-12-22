@@ -82,6 +82,7 @@ const details = (audio_tracks: AudioTrackInfo[]): FileDetails => ({
   codec: "h264",
   bitrate: 2_000_000,
   audio_tracks,
+  version: "10:99",
 });
 
 const COUNTS = { files: 2, images: 0, videos: 2, audio: 0, other: 0, bytes: 20 };
@@ -329,6 +330,7 @@ describe("AudioControls, Edit tracks", () => {
     expect(api.applyAudioControls).toHaveBeenCalledWith([
       {
         path: "/r/a.mkv",
+        version: "10:99",
         expect: [
           { language: "jpn", title: null },
           { language: "eng", title: null },

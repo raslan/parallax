@@ -58,6 +58,8 @@ export interface FileDetails {
   bitrate: number | null;
   /** Videos only; null for audio and images. */
   audio_tracks?: AudioTrackInfo[] | null;
+  /** Videos only: changes when the file is rewritten. */
+  version?: string | null;
 }
 
 /** A file's embedded tags (`POST /organize/tags`). */

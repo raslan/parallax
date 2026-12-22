@@ -29,6 +29,7 @@ from app.services import (  # noqa: F401  (image_formats registers HEIC/HEIF wit
     scanner,
     stats,
 )
+from app.services.common import file_version
 from app.services.observatory_data import letting_go
 from app.services.organize_scan import Counts
 from app.services.sandbox_common import (
@@ -167,6 +168,9 @@ def _details_one(path: str) -> dict | None:
         result = _image_details(path)
     else:
         result = _media_details(path, kind)
+    if result is not None and kind == "video":
+        # From the stat taken before the probe, so a change in between reads as a change.
+        result["version"] = file_version(st)
     if result is not None:  # failures are not cached (may be transient)
         _details_cache.put(key, result)
     return result

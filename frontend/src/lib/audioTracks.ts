@@ -54,8 +54,11 @@ function keyLabel(key: string, chosen?: string | null): string {
   return position === null ? name : `${name} ${position}`;
 }
 
+const untitled = (t: AudioTrackInfo) => !t.title?.trim();
+
 interface GroupFile {
   path: string;
+  version: string;
   tracks: AudioTrackInfo[];
   /** Per key of the group. */
   ordinals: number[];
@@ -73,8 +76,8 @@ export interface TrackGroup {
 
 const inGroupOrder = (f: GroupFile) => f.ordinals.every((o, i) => o === i);
 
-export function groupFiles(files: { path: string; tracks: AudioTrackInfo[] }[]): TrackGroup[] {
-  const groups = new Map<string, { path: string; tracks: AudioTrackInfo[]; keys: string[] }[]>();
+export function groupFiles(files: Omit<GroupFile, "ordinals">[]): TrackGroup[] {
+  const groups = new Map<string, (Omit<GroupFile, "ordinals"> & { keys: string[] })[]>();
   for (const f of files) {
     const keys = trackKeys(f.tracks);
     const id = [...keys].sort().join("\u0002");
@@ -90,6 +93,7 @@ export function groupFiles(files: { path: string; tracks: AudioTrackInfo[] }[]):
       const keys = [...orders.values()].reduce((a, b) => (b.count > a.count ? b : a)).keys;
       const inGroup = members.map((m) => ({
         path: m.path,
+        version: m.version,
         tracks: m.tracks,
         ordinals: keys.map((k) => m.keys.indexOf(k)),
       }));
@@ -154,6 +158,16 @@ export function editError(group: TrackGroup, edit: GroupEdit): string | null {
   return null;
 }
 
+/** Takes over a removed default: the next language left, its untitled track before a titled one. */
+function successor(file: GroupFile, edit: GroupEdit, remove: number[]): number {
+  const kept = file.tracks.flatMap((_, i) => (remove.includes(i) ? [] : [i]));
+  const language = (i: number) =>
+    edit.languages[file.ordinals.indexOf(i)] ?? languageOf(file.tracks[i]!);
+  const first = kept[0]!;
+  const main = kept.find((i) => language(i) === language(first) && untitled(file.tracks[i]!));
+  return main ?? first;
+}
+
 function fileChange(file: GroupFile, edit: GroupEdit): TrackChangeBody | null {
   const picked = (action: "remove" | "combine") =>
     file.ordinals.filter((_, k) => edit.actions[k] === action).sort((a, b) => a - b);
@@ -180,7 +194,7 @@ function fileChange(file: GroupFile, edit: GroupEdit): TrackChangeBody | null {
     file.tracks.some((t) => t.default) &&
     !file.tracks.some((t, i) => t.default && !gone(i))
   ) {
-    chosen = file.tracks.findIndex((_, i) => !gone(i));
+    chosen = successor(file, edit, remove);
   }
   const isDefaultAlready = chosen === 0 && file.tracks.every((t, i) => t.default === (i === 0));
   const unchanged =
@@ -191,6 +205,7 @@ function fileChange(file: GroupFile, edit: GroupEdit): TrackChangeBody | null {
   if (unchanged) return null;
   return {
     path: file.path,
+    version: file.version,
     expect: file.tracks.map(({ language, title }) => ({ language, title })),
     remove,
     combine,
@@ -224,8 +239,12 @@ function resultDefault(group: TrackGroup, edit: GroupEdit): number | null {
 export function resultLabels(group: TrackGroup, edit: GroupEdit): string[] {
   const star = resultDefault(group, edit);
   const kept = group.keys.map((_, k) => k).filter((k) => edit.actions[k] !== "remove");
-  if (typeof edit.defaultKey === "number") {
-    kept.sort((a, b) => Number(a !== edit.defaultKey) - Number(b !== edit.defaultKey));
+  // A default the engine is handed moves first; shown as for a file in the group's order.
+  const shown = group.files.find(inGroupOrder) ?? group.files[0]!;
+  const chosen = fileChange(shown, edit)?.default;
+  if (typeof chosen === "number") {
+    const first = shown.ordinals.indexOf(chosen);
+    kept.sort((a, b) => Number(a !== first) - Number(b !== first));
   }
   return kept.map((k) => keyLabel(group.keys[k]!, edit.languages[k]) + (k === star ? " ★" : ""));
 }
@@ -259,15 +278,41 @@ const LONG: Verbs = {
   tag: (from, to) => `tag ${from} as ${to}`,
 };
 
+const fileCount = (n: number) => (n === 1 ? "1 file" : `${n.toLocaleString()} files`);
+
+/** "English becomes the default in 1 file, Korean in 1": the defaults nobody picked. */
+function successorNote(group: TrackGroup, edit: GroupEdit): string {
+  if (edit.defaultKey !== null) return "";
+  const counts = new Map<number, number>();
+  for (const file of group.files) {
+    const chosen = fileChange(file, edit)?.default;
+    if (typeof chosen !== "number") continue;
+    const k = file.ordinals.indexOf(chosen);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return [...counts]
+    .sort(([a, m], [b, n]) => n - m || a - b)
+    .map(([k, n], i) => {
+      const label = keyLabel(group.keys[k]!, edit.languages[k]);
+      return i === 0
+        ? `${label} becomes the default in ${fileCount(n)}`
+        : `${label} in ${n.toLocaleString()}`;
+    })
+    .join(", ");
+}
+
 export function editSummary(group: TrackGroup, edit: GroupEdit): string {
-  return changesFor(group, edit).length > 0 ? changeParts(group, edit, SHORT).join(" · ") : "";
+  if (changesFor(group, edit).length === 0) return "";
+  const parts = [...changeParts(group, edit, SHORT), successorNote(group, edit)];
+  return parts.filter(Boolean).join(" · ");
 }
 
 export function confirmLine(group: TrackGroup, edit: GroupEdit): string {
   const n = changesFor(group, edit).length;
   if (n === 0) return "";
-  const files = n === 1 ? "1 file" : `${n.toLocaleString()} files`;
-  return `${files}: ${changeParts(group, edit, LONG).join(", ")}`;
+  const note = successorNote(group, edit);
+  const parts = changeParts(group, edit, LONG).join(", ");
+  return `${fileCount(n)}: ${parts}${note && `. ${note}`}`;
 }
 
 export interface AllRule {
@@ -301,10 +346,13 @@ export function applyRule(
       edit.actions = found.map((l) => (l === rule.keepOnly ? "keep" : "remove"));
     }
     if (rule.defaultLanguage !== null) {
-      const first = found.findIndex(
-        (l, k) => l === rule.defaultLanguage && edit.actions[k] === "keep",
+      const candidates = found.flatMap((l, k) =>
+        l === rule.defaultLanguage && edit.actions[k] === "keep" ? [k] : [],
       );
-      edit.defaultKey = first < 0 ? null : first;
+      const main = candidates.find((k) =>
+        group.files.every((f) => untitled(f.tracks[f.ordinals[k]!]!)),
+      );
+      edit.defaultKey = main ?? candidates[0] ?? null;
     }
   }
   return { edits: filled, without };

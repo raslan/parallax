@@ -125,8 +125,9 @@ export function TrackGroupCard({
   const count = group.files.length;
   const error = editError(group, edit);
   const summary = editSummary(group, edit);
-  const note =
-    open && group.byPosition ? "matched by position" : summary || (open ? "" : "no changes");
+  // An open by-position group shows only that it is one, as the wireframe draws it.
+  const note = summary || (open ? "" : "no changes");
+  const showNote = error !== null || !(open && group.byPosition);
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="shrink-0 rounded-lg border bg-card">
@@ -138,14 +139,19 @@ export function TrackGroupCard({
           <span className="font-medium wrap-anywhere">
             {count === 1 ? "1 file" : `${count.toLocaleString()} files`} · {groupTitle(group)}
           </span>
-          <span
-            className={cn(
-              "text-xs wrap-anywhere",
-              error ? "text-red-400" : summary ? "text-primary" : "text-muted-foreground",
-            )}
-          >
-            {error ?? note}
-          </span>
+          {group.byPosition && (
+            <span className="text-xs text-muted-foreground">matched by position</span>
+          )}
+          {showNote && (
+            <span
+              className={cn(
+                "text-xs wrap-anywhere",
+                error ? "text-red-400" : summary ? "text-primary" : "text-muted-foreground",
+              )}
+            >
+              {error ?? note}
+            </span>
+          )}
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent className="px-3 pb-3 text-sm">

@@ -251,6 +251,7 @@ class AudioTrackChange(BaseModel):
     """One video's audio track change. Tracks are numbered from 0 in file order."""
 
     path: str
+    version: str = Field(description="The file's version from the details route")
     expect: list[AudioTrackExpect] = Field(
         description="The audio tracks the file had when picked; a file that differs is skipped"
     )
@@ -408,6 +409,8 @@ class OrganizeDetails(BaseModel):
     bitrate: int | None
     # Videos only, in file order; null for audio and images.
     audio_tracks: list[AudioTrackInfo] | None = None
+    # Videos only: changes when the file is rewritten.
+    version: str | None = None
 
 
 class OrganizeStreamBody(BaseModel):

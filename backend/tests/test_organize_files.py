@@ -349,6 +349,7 @@ def test_details_follow_the_scanner_mapping_rules(tmp_path, monkeypatch):
         "codec": "hevc",
         "bitrate": 800000,
         "audio_tracks": [],
+        "version": f"1:{(tmp_path / 'v.mkv').stat().st_ctime_ns}",
     }
     assert out[str(tmp_path / "a.flac")] == {
         "duration": 3.5,
@@ -418,6 +419,7 @@ def test_details_cached_by_path_size_mtime(tmp_path, probes):
         "codec": "h264",
         "bitrate": 2000000,
         "audio_tracks": [],
+        "version": f"1:{f.stat().st_ctime_ns}",
     }
     assert organize_files.get_details([p])[p] == first
     assert len(probes) == 1
