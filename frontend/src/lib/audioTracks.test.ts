@@ -289,6 +289,8 @@ describe("languageChoices", () => {
     expect(current).toEqual({ code: null, label: "German" });
     expect(others.map((c) => c.label)).not.toContain("German");
     expect(others).toContainEqual({ code: "jpn", label: "Japanese" });
+    // The ISO 639-2 /B codes, as the server reads every file's tags.
+    expect(others).toContainEqual({ code: "fre", label: "French" });
     expect(languageChoices("")[0]).toEqual({ code: null, label: "Untagged" });
   });
 

@@ -31,6 +31,7 @@ from app.schemas import (
     OrganizeStreamBody,
 )
 from app.services import audio_sample, audio_tracks_job, organize_files, stream_cache
+from app.services.audio_mix import with_normalized_languages
 from app.services.organize_scan import TreeScan
 from app.services.sandbox_common import resolve_inside, validate_root
 
@@ -92,7 +93,9 @@ def read_details(body: OrganizeDetailsBody, db: Session = Depends(get_db)):
     """Duration, size, codec and audio tracks of the given files."""
     check_batch(body.paths)
     paths = batch_paths(_root(db), body.paths)
-    return OrganizeDetailsResult.model_validate({"details": organize_files.get_details(paths)})
+    found = organize_files.get_details(paths)
+    details = {path: with_normalized_languages(d) for path, d in found.items()}
+    return OrganizeDetailsResult.model_validate({"details": details})
 
 
 @router.get("/thumbnail")

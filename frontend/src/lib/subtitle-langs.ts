@@ -1,4 +1,4 @@
-// `iso3` is the ISO 639-2 form that MOV can also store, so not always the /B or the /T one.
+// `iso3` is the ISO 639-2 /B code, the form the server reads every track's tag as.
 export const COMMON_LANGS = [
   { code: "en", iso3: "eng", label: "English" },
   { code: "ar", iso3: "ara", label: "Arabic" },
@@ -6,7 +6,7 @@ export const COMMON_LANGS = [
   { code: "da", iso3: "dan", label: "Danish" },
   { code: "nl", iso3: "dut", label: "Dutch" },
   { code: "fi", iso3: "fin", label: "Finnish" },
-  { code: "fr", iso3: "fra", label: "French" },
+  { code: "fr", iso3: "fre", label: "French" },
   { code: "de", iso3: "ger", label: "German" },
   { code: "it", iso3: "ita", label: "Italian" },
   { code: "ja", iso3: "jpn", label: "Japanese" },

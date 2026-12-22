@@ -24,6 +24,7 @@ from app.services.audio_mix import (
     normalize_language,
     normalize_title,
     track_title,
+    written_language,
 )
 from app.services.common import (
     kill_on_cancel,
@@ -330,9 +331,8 @@ def _command(
         args += [f"-disposition:a:{k}", "+default" if track.default else "-default"]
         if track.ordinal == _MASTER:
             args += master_codec_args(_codec_pairs(mixed), ext, str(k))
-            args += [f"-metadata:s:a:{k}", f"language={track.language}"]
-        elif track.ordinal in change.languages:
-            args += [f"-metadata:s:a:{k}", f"language={change.languages[track.ordinal]}"]
+        if track.ordinal == _MASTER or track.ordinal in change.languages:
+            args += [f"-metadata:s:a:{k}", f"language={written_language(track.language, ext)}"]
     if ext in _MP4_FAMILY:
         # MP4 and MOV read a track title as `name` but only write it from `title`.
         tags = {f"0:{s['index']}": s["tags"] for s in streams}

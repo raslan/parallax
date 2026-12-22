@@ -149,7 +149,7 @@ describe("Language", () => {
     renderCard(twoFiles());
     pick("Language of English", "French");
     expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ languages: [null, "fra"] }),
+      expect.objectContaining({ languages: [null, "fre"] }),
     );
     pick("Language of English", "English");
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ languages: [null, null] }));

@@ -434,8 +434,8 @@ describe("AudioControls, Edit tracks", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Apply changes" }));
     await waitFor(() => expect(api.applyAudioControls).toHaveBeenCalled());
     expect(vi.mocked(api.applyAudioControls).mock.calls[0]![0]).toMatchObject([
-      { path: "/r/a.mkv", languages: { 0: "fra" } },
-      { path: "/r/b.mkv", languages: { 1: "fra" } },
+      { path: "/r/a.mkv", languages: { 0: "fre" } },
+      { path: "/r/b.mkv", languages: { 1: "fre" } },
     ]);
   });
 
@@ -462,6 +462,23 @@ describe("AudioControls, Edit tracks", () => {
     pickOption("Language of Untagged", "English");
     expect(screen.getByText("default → English · Untagged → English")).toBeTruthy();
     expect(screen.queryByText(/left alone/)).toBeNull();
+  });
+
+  it("groups a newly tagged track with a file that already has that language", async () => {
+    vi.mocked(api.getAudioControlsDetails).mockResolvedValue({
+      details: {
+        "/r/a.mkv": details([track("jpn", true), track("ger")]),
+        "/r/b.mkv": details([track("jpn", true), track(null)]),
+      },
+    });
+    await openSheet();
+    fireEvent.click(screen.getByRole("button", { name: /1 file · Japanese \+ German/ }));
+    fireEvent.click(screen.getByRole("button", { name: /1 file · Japanese \+ Untagged/ }));
+    pickOption("Language of Untagged", "German");
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Default language" }), { key: "Enter" });
+    expect(screen.getAllByRole("option", { name: "German" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("option", { name: "German" }));
+    expect(screen.getByText("2 of 2 have it")).toBeTruthy();
   });
 
   it("picks up a change job that was already running", async () => {

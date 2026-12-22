@@ -45,6 +45,15 @@ SPEAKERS = {
     "cube": "FL+FR+BL+BR+TFL+TFR+TBL+TBR",
 }
 _SIDE_NAMES = {"BL": "SL", "BR": "SR"}
+# ISO 639-2 has a second, /T code for these; `sve` is how QuickTime writes Swedish.
+_B_CODES = {
+    "sqi": "alb", "hye": "arm", "eus": "baq", "mya": "bur", "zho": "chi", "ces": "cze",
+    "nld": "dut", "fra": "fre", "kat": "geo", "deu": "ger", "ell": "gre", "isl": "ice",
+    "mkd": "mac", "mri": "mao", "msa": "may", "fas": "per", "ron": "rum", "slk": "slo",
+    "bod": "tib", "cym": "wel", "sve": "swe",
+}  # fmt: skip
+# The MOV muxer silently drops a code outside QuickTime's list, which has these forms instead.
+_MOV_CODES = {"cze": "ces", "fre": "fra", "rum": "ron", "slo": "slk", "swe": "sve"}
 
 
 class MixInput(NamedTuple):
@@ -161,9 +170,26 @@ def master_codec_args(
 
 
 def normalize_language(tag: str | None) -> str:
-    """A track's language tag in lower case; "" when it has none (`und` means none)."""
+    """A track's language as one code, the ISO 639-2 /B one in lower case; "" when it has none
+    (`und` means none)."""
     code = (tag or "").strip().lower()
-    return "" if code == "und" else code
+    return "" if code == "und" else _B_CODES.get(code, code)
+
+
+def written_language(code: str, ext: str) -> str:
+    """The tag to give ffmpeg for a `normalize_language` code in an `ext` file."""
+    return _MOV_CODES.get(code, code) if ext == ".mov" else code
+
+
+def with_normalized_languages(details: dict | None) -> dict | None:
+    """A file's details with each audio track's language as `normalize_language` reads it."""
+    if not details or details.get("audio_tracks") is None:
+        return details
+    tracks = [
+        {**t, "language": normalize_language(t["language"]) or None}
+        for t in details["audio_tracks"]
+    ]
+    return {**details, "audio_tracks": tracks}
 
 
 def track_title(tags: dict | None) -> str | None:

@@ -297,6 +297,73 @@ def test_untagged_and_und_normalize_to_empty():
     assert normalize_language("ENG") == "eng"
 
 
+_T_TO_B = (
+    "sqi:alb hye:arm eus:baq mya:bur zho:chi ces:cze nld:dut fra:fre kat:geo deu:ger ell:gre "
+    "isl:ice mkd:mac mri:mao msa:may fas:per ron:rum slk:slo bod:tib cym:wel sve:swe"
+)
+
+
+@pytest.mark.parametrize("pair", _T_TO_B.split())
+def test_a_language_reads_as_one_code_whichever_the_file_uses(pair):
+    other, code = pair.split(":")
+    assert normalize_language(other.upper()) == normalize_language(code) == code
+
+
+def _raw_languages(path):
+    return [_tags(s).get("language") for s in _audio(path)]
+
+
+@pytest.mark.parametrize(
+    ("ext", "code", "written"),
+    [
+        ("mkv", "deu", "ger"),
+        ("mkv", "fre", "fre"),
+        ("mp4", "swe", "swe"),
+        # QuickTime has its own list: these are the forms it can store.
+        ("mov", "fre", "fra"),
+        ("mov", "cze", "ces"),
+        ("mov", "rum", "ron"),
+        ("mov", "slo", "slk"),
+        ("mov", "swe", "sve"),
+        ("mov", "deu", "ger"),
+        ("mov", "zho", "chi"),
+        ("mov", "nld", "dut"),
+    ],
+)
+def test_a_chosen_language_is_written_as_the_container_stores_it(tmp_path, ext, code, written):
+    path = _simple(tmp_path, ext)
+
+    _apply(path, TrackChange(expect=_UNTAGGED_ENG, languages={0: code}))
+
+    assert _raw_languages(path)[0] == written
+    assert probe_tracks(str(path))[0].language == normalize_language(code)
+
+
+@pytest.mark.parametrize(("ext", "tag"), [("mkv", "deu"), ("mov", "fra")])
+def test_a_file_tagged_with_the_other_code_can_be_changed(tmp_path, ext, tag):
+    path = _simple(tmp_path, ext, "-metadata:s:a:1", f"language={tag}")
+    code = normalize_language(tag)
+    assert code != tag
+    expect = (("", None), (code, None))
+
+    _apply(path, TrackChange(expect=expect, default=1))
+
+    # A tag nobody chose stays as the file had it.
+    assert _raw_languages(path)[0] == tag
+    assert [t.language for t in probe_tracks(str(path))] == [code, ""]
+
+
+def test_combining_french_mov_tracks_keeps_the_language(tmp_path):
+    path = _simple(tmp_path, "mov", "-metadata:s:a:0", "language=fra")
+    _apply(path, TrackChange(expect=(("fre", None), ("eng", None)), languages={1: "fre"}))
+    assert _raw_languages(path) == ["fra", "fra"]
+
+    _apply(path, TrackChange(expect=(("fre", None), ("fre", None)), combine=(0, 1)))
+
+    assert _raw_languages(path) == ["fra"]
+    assert [t.language for t in probe_tracks(str(path))] == ["fre"]
+
+
 def _track(ordinal, language, default=False):
     return Track(ordinal, ordinal + 1, "aac", 2, 48000, language, None, default)
 

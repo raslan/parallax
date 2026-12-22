@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.settings import Setting
 from app.services import organize_files, organize_scan
+from app.services.audio_tracks import TrackChange, apply_change
 from tests.media_fakes import audio_stream, video_probe
 
 AC = "/api/audio-controls"
@@ -122,6 +123,37 @@ def test_details_read_a_real_files_track_title(client, tmp_path, ext):
     _put_root(client, tmp_path)
     r = client.post(f"{AC}/details", json={"paths": [str(path)]})
     assert [t["title"] for t in r.json()["details"][str(path)]["audio_tracks"]] == ["Commentary"]
+
+
+def test_details_name_each_language_one_way(client, tmp_path):
+    def video(name, *tags):
+        args = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:d=1"]
+        args += [a for _ in tags for a in ("-f", "lavfi", "-i", "sine=d=1")]
+        args += [a for n in range(len(tags) + 1) for a in ("-map", str(n))]
+        for n, tag in enumerate(tags):
+            args += [f"-metadata:s:a:{n}", f"language={tag}"] if tag else []
+        subprocess.run([*args, "-c:v", "mpeg4", "-c:a", "aac", str(tmp_path / name)], check=True)
+        return str(tmp_path / name)
+
+    german, untagged = video("a.mkv", "deu", "eng"), video("b.mkv", None, "eng")
+    swedish = video("c.mov", "sve")
+    _put_root(client, tmp_path)
+
+    def languages(base, *paths):
+        details = client.post(f"{base}/details", json={"paths": list(paths)}).json()["details"]
+        return [[t["language"] for t in details[p]["audio_tracks"]] for p in paths]
+
+    assert languages(AC, german, untagged, swedish) == [["ger", "eng"], [None, "eng"], ["swe"]]
+    _put_root(client, tmp_path, "/api/organize")
+    assert languages("/api/organize", german) == [["deu", "eng"]]
+
+    # What the page sends back for both files: the details it read, and the tag it chose.
+    apply = {"job_id": 0, "progress": lambda f: None, "note": lambda level, message: None}
+    expect = (("ger", None), ("eng", None))
+    apply_change(german, TrackChange(expect=expect, default=1), **apply)
+    expect = ((None, None), ("eng", None))
+    apply_change(untagged, TrackChange(expect=expect, languages={0: "ger"}), **apply)
+    assert languages(AC, german, untagged) == [["eng", "ger"], ["ger", "eng"]]
 
 
 def test_details_reprobe_a_file_replaced_with_the_same_size_and_mtime(client, tmp_path, probes):
