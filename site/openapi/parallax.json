@@ -3814,6 +3814,53 @@
         }
       }
     },
+    "/api/audio-controls/sample": {
+      "get": {
+        "tags": ["audio-controls"],
+        "summary": "Read Sample",
+        "description": "A short MP3 of one audio track of a video in the folder, made on the fly and not stored.\n\nA file of up to a minute is sampled whole, a longer one for 20 seconds from 30% in. Tracks are\nnumbered from 0 in file order. ``X-Sample-Silent`` is ``1`` when the sample is silent.",
+        "operationId": "read_sample_api_audio_controls_sample_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          },
+          {
+            "name": "track",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Track"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "audio/mpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audio-controls/apply": {
       "post": {
         "tags": ["audio-controls"],

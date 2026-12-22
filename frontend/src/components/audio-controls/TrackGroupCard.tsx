@@ -1,16 +1,28 @@
 import { useState } from "react";
 import { ChevronRight, Circle, CircleDot } from "lucide-react";
+import { TrackSample } from "@/components/audio-controls/TrackSample";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useTrackSample } from "@/hooks/useTrackSample";
+import { getErrorMessage } from "@/lib/api/client";
 import {
   editError,
   editSummary,
   groupTitle,
+  languageChoices,
   pickedDefault,
   resultLabels,
   type GroupEdit,
   type TrackGroup,
 } from "@/lib/audioTracks";
+import { baseName } from "@/lib/path";
 import { cn } from "@/lib/utils";
 
 const ACTIONS = [
@@ -48,7 +60,7 @@ function variesNote(group: TrackGroup) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function TrackRow({
+function LanguageRow({
   group,
   edit,
   k,
@@ -59,6 +71,56 @@ function TrackRow({
   k: number;
   onChange: (edit: GroupEdit) => void;
 }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-xs text-muted-foreground">Language</span>
+      <Select
+        // A select value cannot be empty, so "own" is the tag the track already has.
+        value={edit.languages[k] ?? "own"}
+        onValueChange={(code) => {
+          const languages = group.keys.map((_, i) => edit.languages[i] ?? null);
+          languages[k] = code === "own" ? null : code;
+          onChange({ ...edit, languages });
+        }}
+        disabled={edit.actions[k] === "remove"}
+      >
+        <SelectTrigger
+          aria-label={`Language of ${group.labels[k]!}`}
+          className="h-8 w-40 pointer-coarse:h-11"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {languageChoices(group.keys[k]!).map((c) => (
+            <SelectItem key={c.code ?? "own"} value={c.code ?? "own"}>
+              {c.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function TrackRow({
+  group,
+  edit,
+  k,
+  file,
+  onChange,
+}: {
+  group: TrackGroup;
+  edit: GroupEdit;
+  k: number;
+  /** The file Listen samples. */
+  file: TrackGroup["files"][number];
+  onChange: (edit: GroupEdit) => void;
+}) {
+  const { sample, loading, error, listen } = useTrackSample(
+    file.path,
+    file.version,
+    file.ordinals[k]!,
+  );
   const label = group.labels[k]!;
   const { codecs, channels } = described(group, k);
   const removed = edit.actions[k] === "remove";
@@ -83,38 +145,54 @@ function TrackRow({
             · {codecs} · {channels}
           </span>
         </span>
-        {showDefault && (
-          <button
-            type="button"
-            aria-pressed={picked}
-            aria-label={`Default: ${combined ? "combined track" : label}`}
-            disabled={removed}
-            // A second click takes the pick back, leaving each file's default as it is.
-            onClick={() =>
-              onChange({ ...edit, defaultKey: picked ? null : combined ? "master" : k })
-            }
-            className={cn(
-              "flex items-center gap-1.5 rounded-sm text-xs pointer-coarse:min-h-11 disabled:opacity-40",
-              picked ? "text-primary" : "text-muted-foreground",
-            )}
-          >
-            <Mark className="h-4 w-4" aria-hidden />
-            Default
-          </button>
-        )}
+        <span className="ml-auto flex items-center gap-3">
+          {sample?.silent && (
+            <span role="status" className="text-xs text-muted-foreground">
+              Silent in this file
+            </span>
+          )}
+          {showDefault && (
+            <button
+              type="button"
+              aria-pressed={picked}
+              aria-label={`Default: ${combined ? "combined track" : label}`}
+              disabled={removed}
+              // A second click takes the pick back, leaving each file's default as it is.
+              onClick={() =>
+                onChange({ ...edit, defaultKey: picked ? null : combined ? "master" : k })
+              }
+              className={cn(
+                "flex items-center gap-1.5 rounded-sm text-xs pointer-coarse:min-h-11 disabled:opacity-40",
+                picked ? "text-primary" : "text-muted-foreground",
+              )}
+            >
+              <Mark className="h-4 w-4" aria-hidden />
+              Default
+            </button>
+          )}
+        </span>
       </div>
-      <ChoiceGroup
-        label={`Keep, remove or combine ${label}`}
-        value={edit.actions[k]}
-        options={ACTIONS}
-        onChange={(action) => {
-          const actions = group.keys.map((_, i) => (i === k ? action : edit.actions[i]!));
-          const gone =
-            (action === "remove" && edit.defaultKey === k) ||
-            (edit.defaultKey === "master" && !actions.includes("combine"));
-          onChange({ ...edit, actions, defaultKey: gone ? null : edit.defaultKey });
-        }}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ChoiceGroup
+          label={`Keep, remove or combine ${label}`}
+          value={edit.actions[k]}
+          options={ACTIONS}
+          onChange={(action) => {
+            const actions = group.keys.map((_, i) => (i === k ? action : edit.actions[i]!));
+            const gone =
+              (action === "remove" && edit.defaultKey === k) ||
+              (edit.defaultKey === "master" && !actions.includes("combine"));
+            onChange({ ...edit, actions, defaultKey: gone ? null : edit.defaultKey });
+          }}
+        />
+        <TrackSample label={label} sample={sample} loading={loading} onListen={listen} />
+      </div>
+      {error && (
+        <p role="alert" className="text-xs text-red-400 wrap-anywhere">
+          {getErrorMessage(error, "This track could not be played")}
+        </p>
+      )}
+      <LanguageRow group={group} edit={edit} k={k} onChange={onChange} />
     </div>
   );
 }
@@ -131,6 +209,9 @@ export function TrackGroupCard({
   onChange: (edit: GroupEdit) => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [from, setFrom] = useState("");
+  // The picked file can leave the selection.
+  const file = group.files.find((f) => f.path === from) ?? group.files[0]!;
   const count = group.files.length;
   const error = editError(group, edit);
   const summary = editSummary(group, edit);
@@ -167,8 +248,26 @@ export function TrackGroupCard({
         {group.varies.length > 0 && (
           <p className="pb-2 text-xs text-muted-foreground">{variesNote(group)}</p>
         )}
+        <div className="flex items-center justify-between gap-2 pb-2">
+          <span className="shrink-0 text-xs text-muted-foreground">Sample from</span>
+          <Select value={file.path} onValueChange={setFrom}>
+            <SelectTrigger
+              aria-label="Sample from"
+              className="h-8 w-64 min-w-0 pointer-coarse:h-11 [&>span]:break-all"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-w-[90vw]">
+              {group.files.map((f) => (
+                <SelectItem key={f.path} value={f.path} className="wrap-anywhere">
+                  {baseName(f.path)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         {group.keys.map((key, k) => (
-          <TrackRow key={key} group={group} edit={edit} k={k} onChange={onChange} />
+          <TrackRow key={key} group={group} edit={edit} k={k} file={file} onChange={onChange} />
         ))}
         {!error && (
           <p className="flex flex-wrap justify-between gap-x-3 border-t pt-2 text-xs">

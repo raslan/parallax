@@ -1,7 +1,7 @@
 """The Audio Controls page's routes: Organize's shapes and sandbox rules over its own saved
 folder and scan. Every route is a plain ``def``, so a hung mount never blocks the loop."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.utils import (
@@ -30,7 +30,7 @@ from app.schemas import (
     OrganizeScanState,
     OrganizeStreamBody,
 )
-from app.services import audio_tracks_job, organize_files, stream_cache
+from app.services import audio_sample, audio_tracks_job, organize_files, stream_cache
 from app.services.organize_scan import TreeScan
 from app.services.sandbox_common import resolve_inside, validate_root
 
@@ -116,6 +116,25 @@ def stream_prepare(body: OrganizeStreamBody, db: Session = Depends(get_db)):
 def stream_status(path: str, db: Session = Depends(get_db), plays_hev1: bool = True):
     """``GET /stream/prepare-status`` for a video in the folder (same response)."""
     return stream_cache.needs_prepare(video_only(_servable(db, path)), plays_hev1)
+
+
+@router.get("/sample", response_class=Response, responses={200: {"content": {"audio/mpeg": {}}}})
+def read_sample(path: str, track: int = Query(ge=0), db: Session = Depends(get_db)):
+    """A short MP3 of one audio track of a video in the folder, made on the fly and not stored.
+
+    A file of up to a minute is sampled whole, a longer one for 20 seconds from 30% in. Tracks are
+    numbered from 0 in file order. ``X-Sample-Silent`` is ``1`` when the sample is silent."""
+    real = video_only(_servable(db, path))
+    try:
+        content, silent = audio_sample.sample_track(real, track)
+    except audio_sample.SampleError as e:
+        raise HTTPException(422, str(e)) from e
+    headers = {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Sample-Silent": "1" if silent else "0",
+    }
+    return Response(content, media_type="audio/mpeg", headers=headers)
 
 
 @router.post("/apply", response_model=AudioTracksApplyResult)

@@ -1,3 +1,4 @@
+import { COMMON_LANGS } from "@/lib/subtitle-langs";
 import type { TrackChangeBody } from "@/types/audioControls";
 import type { AudioTrackInfo } from "@/types/organize";
 
@@ -52,6 +53,18 @@ function keyLabel(key: string, chosen?: string | null): string {
   const name = languageLabel(chosen ?? language);
   if (title !== null) return `${name} “${title}”`;
   return position === null ? name : `${name} ${position}`;
+}
+
+/** What the track under `key` can be tagged: its own language first, as no change. */
+export function languageChoices(key: string): { code: string | null; label: string }[] {
+  const current = languageLabel(parseKey(key).language);
+  return [
+    { code: null, label: current },
+    ...COMMON_LANGS.filter((l) => l.label !== current).map(({ iso3, label }) => ({
+      code: iso3,
+      label,
+    })),
+  ];
 }
 
 const untitled = (t: AudioTrackInfo) => !t.title?.trim();
@@ -481,4 +494,23 @@ export function applyRule(
     }
   }
   return { edits: filled, without };
+}
+
+/** `after`, with the card's rules filled in or taken back when a chosen tag is what gives the
+ * group their language, or takes it away. */
+export function refill(
+  group: TrackGroup,
+  before: GroupEdit,
+  after: GroupEdit,
+  rule: AllRule,
+): GroupEdit {
+  const fill = (edit: GroupEdit) => applyRule([group], { [group.id]: edit }, rule);
+  const now = fill(after);
+  if (fill(before).without.length > 0 === now.without.length > 0) return after;
+  const { actions, defaultKey } = now.edits[group.id]!;
+  return {
+    ...after,
+    actions: rule.keepOnly === null ? after.actions : actions,
+    defaultKey: rule.defaultLanguage === null ? after.defaultKey : defaultKey,
+  };
 }

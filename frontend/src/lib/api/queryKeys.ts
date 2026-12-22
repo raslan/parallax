@@ -103,6 +103,8 @@ export const qk = {
       ? (["audio-controls", "files"] as const)
       : (["audio-controls", "files", path] as const),
   audioControlsDetails: (path: string) => ["audio-controls", "details", path] as const,
+  audioControlsSample: (path: string, version: string, track: number) =>
+    ["audio-controls", "sample", path, version, track] as const,
 
   galleryOptions: () => ["galleries", "options"] as const,
   galleryDlInfo: () => ["gallery-dl", "info"] as const,

@@ -9,8 +9,10 @@ import {
   groupFiles,
   groupTitle,
   initialEdit,
+  languageChoices,
   languageLabel,
   mixWarning,
+  refill,
   resultLabels,
   trackKeys,
   type AllRule,
@@ -279,6 +281,52 @@ it("names languages from their codes", () => {
     "Untagged",
     "QQQ",
   ]);
+});
+
+describe("languageChoices", () => {
+  it("offers a track's own tag first, as no change, and never that language twice", () => {
+    const [current, ...others] = languageChoices("deu");
+    expect(current).toEqual({ code: null, label: "German" });
+    expect(others.map((c) => c.label)).not.toContain("German");
+    expect(others).toContainEqual({ code: "jpn", label: "Japanese" });
+    expect(languageChoices("")[0]).toEqual({ code: null, label: "Untagged" });
+  });
+
+  it("offers ISO 639-2 codes that name the language beside them", () => {
+    const codes = languageChoices("").slice(1);
+    expect(codes).toHaveLength(18);
+    for (const { code, label } of codes) {
+      expect(code).toMatch(/^[a-z]{3}$/);
+      expect(languageLabel(code!)).toBe(label);
+    }
+  });
+});
+
+describe("refill", () => {
+  const untagged = only(groupFiles([file("u", "jpn*", "-")]));
+  const plain = initialEdit(untagged);
+  const tagged = edit(untagged, { languages: [null, "eng"] });
+  const rules: AllRule = { defaultLanguage: "eng", keepOnly: "eng", combineAll: false };
+
+  it("fills the card's rules in once a chosen tag gives the group their language", () => {
+    expect(refill(untagged, plain, tagged, rules)).toEqual({
+      ...tagged,
+      actions: ["remove", "keep"],
+      defaultKey: 1,
+    });
+  });
+
+  it("takes them back when the tag goes", () => {
+    const filled = refill(untagged, plain, tagged, rules);
+    expect(refill(untagged, filled, { ...filled, languages: [null, null] }, rules)).toEqual(plain);
+  });
+
+  it("leaves hand edits alone otherwise", () => {
+    const hand = edit(untagged, { actions: ["remove", "keep"], languages: [null, "eng"] });
+    expect(refill(untagged, tagged, hand, rules)).toBe(hand);
+    const none: AllRule = { defaultLanguage: null, keepOnly: null, combineAll: false };
+    expect(refill(untagged, plain, tagged, none)).toBe(tagged);
+  });
 });
 
 describe("applyRule", () => {

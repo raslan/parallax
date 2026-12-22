@@ -1,4 +1,4 @@
-import { BASE, req } from "./client";
+import { BASE, rawReq, req } from "./client";
 import type { TrackChangeBody } from "@/types/audioControls";
 import type { FileDetails, OrganizeFile, OrganizeFolder, ScanState } from "@/types/organize";
 import type { StreamPrepareStatus } from "@/types/stream";
@@ -33,6 +33,11 @@ export const audioControlsApi = {
     req<StreamPrepareStatus>(
       `/audio-controls/stream/prepare-status?${q(path)}&plays_hev1=${playsHev1()}`,
     ),
+  /** A short MP3 of audio track `track` (numbered from 0 in file order). */
+  getAudioControlsSample: async (path: string, track: number, signal?: AbortSignal) => {
+    const res = await rawReq(`/audio-controls/sample?${q(path)}&track=${track}`, { signal });
+    return { audio: await res.blob(), silent: res.headers.get("X-Sample-Silent") === "1" };
+  },
   applyAudioControls: (files: TrackChangeBody[]) =>
     req<{ job_id: number }>("/audio-controls/apply", {
       method: "POST",

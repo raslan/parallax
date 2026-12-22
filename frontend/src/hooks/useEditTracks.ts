@@ -4,6 +4,7 @@ import {
   applyRule,
   changesFor,
   groupFiles,
+  refill,
   type AllRule,
   type GroupEdit,
   type TrackGroup,
@@ -55,8 +56,10 @@ export function useEditTracks(
   // Nothing left to edit (the selection was cleared, or the folder changed).
   if (open && files.length === 0) close();
 
-  const setEdit = (group: TrackGroup, edit: GroupEdit) =>
-    setMade((m) => ({ ...m, [group.id]: { keys: group.keys, edit } }));
+  const setEdit = (group: TrackGroup, edit: GroupEdit) => {
+    const next = refill(group, edits[group.id]!, edit, rule);
+    setMade((m) => ({ ...m, [group.id]: { keys: group.keys, edit: next } }));
+  };
 
   const changeRule = (next: AllRule) => {
     const filled = applyRule(groups, edits, next).edits;

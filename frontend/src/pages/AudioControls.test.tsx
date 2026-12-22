@@ -426,6 +426,44 @@ describe("AudioControls, Edit tracks", () => {
     ).toBe(false);
   });
 
+  it("tags the track of every file of a group, at each file's own number", async () => {
+    await openSheet();
+    pickOption("Language of Japanese", "French");
+    expect(screen.getByText("Japanese → French")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Apply to 2 files" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply changes" }));
+    await waitFor(() => expect(api.applyAudioControls).toHaveBeenCalled());
+    expect(vi.mocked(api.applyAudioControls).mock.calls[0]![0]).toMatchObject([
+      { path: "/r/a.mkv", languages: { 0: "fra" } },
+      { path: "/r/b.mkv", languages: { 1: "fra" } },
+    ]);
+  });
+
+  function pickOption(select: string, option: string) {
+    fireEvent.keyDown(screen.getByRole("combobox", { name: select }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: option }));
+  }
+
+  it("lets the card act on a chosen tag, whichever was picked first", async () => {
+    vi.mocked(api.getAudioControlsDetails).mockResolvedValue({
+      details: {
+        "/r/a.mkv": details([track("jpn", true), track(null)]),
+        "/r/b.mkv": details([track("jpn", true), track(null)]),
+      },
+    });
+    await openSheet();
+    pickOption("Language of Untagged", "English");
+    pickOption("Default language", "English");
+    expect(screen.getByText("2 of 2 have it")).toBeTruthy();
+    expect(screen.getByText("default → English · Untagged → English")).toBeTruthy();
+
+    pickOption("Language of Untagged", "Untagged");
+    expect(screen.getByText("2 files have no English and are left alone")).toBeTruthy();
+    pickOption("Language of Untagged", "English");
+    expect(screen.getByText("default → English · Untagged → English")).toBeTruthy();
+    expect(screen.queryByText(/left alone/)).toBeNull();
+  });
+
   it("picks up a change job that was already running", async () => {
     vi.mocked(api.getJobs).mockResolvedValue([job({ status: "running" })]);
     vi.mocked(api.getJob).mockResolvedValue(

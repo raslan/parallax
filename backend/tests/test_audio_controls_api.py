@@ -163,6 +163,7 @@ def _outside_calls():
         "prepare-status": get("stream/prepare-status"),
         "details": lambda c, p: c.post(f"{AC}/details", json={"paths": [p]}),
         "prepare": lambda c, p: c.post(f"{AC}/stream/prepare", json={"path": p}),
+        "sample": lambda c, p: c.get(f"{AC}/sample", params={"path": p, "track": 0}),
     }
 
 
@@ -195,6 +196,7 @@ def test_file_and_stream_refuse_what_they_cannot_serve(client, tmp_path):
     body = {"path": str(tmp_path / "s.mp3")}
     assert client.post(f"{AC}/stream/prepare", json=body).status_code == 415
     assert client.get(f"{AC}/thumbnail", params=body).status_code == 404
+    assert client.get(f"{AC}/sample", params={**body, "track": 0}).status_code == 415
 
 
 def test_stream_routes_answer_like_the_shared_cache(client, tmp_path, monkeypatch):
