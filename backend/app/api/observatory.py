@@ -262,9 +262,13 @@ def write_favorite(
 ):
     folder = find_library(main, body.library)
     rel = normalize_rel(body.path)
-    if body.on and find_file(main, folder.path, rel) is None:
-        raise HTTPException(404, "That file is not in Observatory")
-    data.set_favorite(db, folder.id, rel, body.on)
+    folder_id, path = folder.id, None
+    if body.on:
+        if (found := find_file(main, folder.path, rel)) is None:
+            raise HTTPException(404, "That file is not in Observatory")
+        path = found[1]
+    main.close()  # no main-database session held while the file is read
+    data.set_favorite(db, folder_id, rel, body.on, path)
     return ObsFavoriteOut(path=rel, favorite=body.on)
 
 

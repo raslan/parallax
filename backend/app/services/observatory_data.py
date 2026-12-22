@@ -4,13 +4,18 @@ Keyed by the LibraryFolder id and the path relative to that folder (`normalize_r
 foreign key to anything, so removing a folder keeps them and only `forget` deletes them.
 """
 
+import contextlib
 import logging
+import os
+import threading
+import unicodedata
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app import observatory_db
 from app.database import SessionLocal
 from app.models.library_folder import LibraryFolder
 from app.models.observatory import (
@@ -21,22 +26,104 @@ from app.models.observatory import (
     ObsLibPeaks,
 )
 from app.observatory_db import ObsSession
+from app.services.byte_hash import compute_byte_hash
 from app.services.observatory_keys import InvalidRelPath, normalize_rel
+from app.services.observatory_library import find_file
 from app.services.observatory_repath import follow_moves
 from app.services.path_map import PathMap
 
 logger = logging.getLogger(__name__)
 
 
-def set_favorite(db: Session, folder_id: int, rel_path: str, on: bool) -> None:
-    """Star or unstar a path of one folder. Idempotent both ways."""
+def _fingerprint(path: str) -> tuple[int, str] | None:
+    """(size, partial hash) of the file, or None when it cannot be read."""
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        return None
+    digest = compute_byte_hash(path)
+    return None if digest is None else (size, digest)
+
+
+def set_favorite(
+    db: Session, folder_id: int, rel_path: str, on: bool, path: str | None = None
+) -> None:
+    """Star or unstar a path of one folder. Idempotent both ways. `path` is the file on disk."""
     rel_path = normalize_rel(rel_path)
+    found = _fingerprint(path) if on and path else None
     row = db.get(ObsLibFavorite, (folder_id, rel_path))
-    if on and row is None:
-        db.add(ObsLibFavorite(folder_id=folder_id, rel_path=rel_path))
-    elif not on and row is not None:
+    if on:
+        if row is None:
+            row = ObsLibFavorite(folder_id=folder_id, rel_path=rel_path)
+            db.add(row)
+        if found:
+            row.size, row.byte_hash = found
+    elif row is not None:
         db.delete(row)
     db.commit()
+
+
+def _disk_path(root: str, rel: str) -> str | None:
+    """Where a star's file is on disk (the disk may spell it NFD), or None when it is gone."""
+    for spelling in (rel, unicodedata.normalize("NFD", rel)):
+        path = os.path.join(root, spelling)
+        if os.path.isfile(path):
+            return path
+    with SessionLocal() as main:
+        found = find_file(main, root, rel)
+    return found[1] if found and os.path.isfile(found[1]) else None
+
+
+def _fingerprint_folder(folder_id: int, root: str) -> int:
+    stmt = select(ObsLibFavorite.rel_path, ObsLibFavorite.size, ObsLibFavorite.byte_hash).where(
+        ObsLibFavorite.folder_id == folder_id
+    )
+    with ObsSession() as db:
+        stars = db.execute(stmt).all()
+    done = 0
+    for rel, size, byte_hash in stars:
+        path = _disk_path(root, rel)
+        if path is None:
+            continue
+        with contextlib.suppress(OSError):
+            if byte_hash and os.path.getsize(path) == size:
+                continue
+        if (found := _fingerprint(path)) is None:
+            continue
+        with ObsSession() as db:
+            db.execute(
+                update(ObsLibFavorite)
+                .where(ObsLibFavorite.folder_id == folder_id, ObsLibFavorite.rel_path == rel)
+                .values(size=found[0], byte_hash=found[1])
+            )
+            db.commit()
+        done += 1
+    return done
+
+
+def fingerprint_favorites(folder_id: int | None = None) -> int:
+    """Hash the stars that have no fingerprint or whose file changed size; returns how many.
+    A star whose file is gone keeps what it has. Never raises."""
+    if observatory_db.newer_schema:
+        return 0
+    done = 0
+    try:
+        stmt = select(LibraryFolder.id, LibraryFolder.path)
+        if folder_id is not None:
+            stmt = stmt.where(LibraryFolder.id == folder_id)
+        with SessionLocal() as main:
+            folders = main.execute(stmt).all()
+        for found_id, root in folders:
+            done += _fingerprint_folder(found_id, root)
+    except Exception:
+        logger.exception("could not fingerprint favorites")
+    return done
+
+
+def start_fingerprinting() -> None:
+    threading.Thread(
+        target=fingerprint_favorites, daemon=True, name="favorite-fingerprints"
+    ).start()
 
 
 def favorites(db: Session, folder_id: int) -> list[tuple[str, datetime]]:

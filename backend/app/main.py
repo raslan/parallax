@@ -357,6 +357,11 @@ async def lifespan(app: FastAPI):
 
     length_backfill.start()
 
+    # Favorites starred before they carried a fingerprint get one, in the background.
+    from app.services import observatory_data
+
+    observatory_data.start_fingerprinting()
+
     # Organize's thumbnail cache is per-session: wipe it on boot (background thread). While
     # the app runs it is still trimmed by age + size, lazily, from thumbnail requests.
     from app.services import organize_files

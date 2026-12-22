@@ -97,6 +97,7 @@ def anon_client(engine, monkeypatch):
 
     monkeypatch.setattr("app.services.tool_updates.run", _no_updates)
     monkeypatch.setattr("app.services.length_backfill.start", lambda: None)
+    monkeypatch.setattr("app.services.observatory_data.start_fingerprinting", lambda: None)
     monkeypatch.setattr("app.compat.at_start", lambda: None)
     monkeypatch.setattr("app.compat.for_new_folder", lambda *a: None)
     monkeypatch.setattr("app.auth.SessionLocal", Session)

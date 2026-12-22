@@ -99,5 +99,9 @@ def init_observatory_db(engine=None) -> bool:
         logger.warning("observatory.db has an older layout; moved it to %s", moved)
     ObsBase.metadata.create_all(bind=engine)
     with engine.begin() as conn:
+        have = {c["name"] for c in inspect(conn).get_columns("obs_lib_favorite")}
+        for name, kind in (("size", "BIGINT"), ("byte_hash", "VARCHAR(32)")):
+            if name not in have:
+                conn.exec_driver_sql(f"ALTER TABLE obs_lib_favorite ADD COLUMN {name} {kind}")
         conn.exec_driver_sql(f"PRAGMA user_version = {SCHEMA_VERSION}")
     return True

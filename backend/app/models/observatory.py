@@ -38,6 +38,8 @@ class ObsLibFavorite(ObsBase):
     folder_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     rel_path: Mapped[str] = mapped_column(Text, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=now)
+    size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    byte_hash: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class ObsLibAlias(ObsBase):
