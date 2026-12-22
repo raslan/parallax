@@ -28,6 +28,7 @@ from app.services import (  # noqa: F401  (image_formats registers HEIC/HEIF wit
     scanner,
     stats,
 )
+from app.services.observatory_data import letting_go
 from app.services.organize_scan import Counts
 from app.services.sandbox_common import (
     DeleteFailed,
@@ -230,7 +231,8 @@ def _delete_one(root: str, path: str) -> tuple[str, Counts]:
         raise ValueError("Not a regular file")
     if real == os.path.realpath(root):
         raise ValueError("Not a regular file")
-    os.remove(real)
+    with letting_go(real):
+        os.remove(real)
     return os.path.dirname(real), organize_scan.file_counts(os.path.basename(real), st.st_size)
 
 
@@ -506,7 +508,8 @@ def delete_folder(root: str, path: str, only_if_empty: bool = False) -> None:
         organize_scan.remove_folder(real)
         return
     try:
-        shutil.rmtree(real)
+        with letting_go(real):
+            shutil.rmtree(real)
     except OSError as e:
         organize_scan.invalidate()  # partial delete: the cache can no longer be trusted
         raise DeleteFailed(f"Could not delete folder: {e.strerror or e}") from e

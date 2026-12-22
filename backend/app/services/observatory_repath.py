@@ -48,7 +48,7 @@ def _replaces(full: str, moves: PathMap) -> bool:
     return any(wanted.startswith(f"{unicodedata.normalize('NFC', d)}/") for d in moves.fresh)
 
 
-def _rel_inside(path: str, root: str) -> str | None:
+def rel_inside(path: str, root: str) -> str | None:
     """`path` as a key of the library folder at `root`, or None when it is not inside."""
     path = unicodedata.normalize("NFC", path)
     top = unicodedata.normalize("NFC", root).rstrip("/")
@@ -63,7 +63,7 @@ def _rel_inside(path: str, root: str) -> str | None:
 def _moved_key(rel: str, root: str, new_root: str, moves: PathMap) -> str:
     """`rel` after the move; unchanged when unaffected or when it left the library folder."""
     new = moves.apply(_full(root, rel))
-    moved = None if new is None else _rel_inside(new, new_root)
+    moved = None if new is None else rel_inside(new, new_root)
     return rel if moved is None else moved
 
 
@@ -129,7 +129,7 @@ def _transfer(
         obs.flush()
     if isinstance(row, ObsLibCover) and row.cover_rel_path:
         new = moves.apply(_full(old_root, row.cover_rel_path))
-        row.cover_rel_path = None if new is None else _rel_inside(new, root)
+        row.cover_rel_path = None if new is None else rel_inside(new, root)
     row.folder_id = folder_id
     setattr(row, column, key)
 
@@ -146,10 +146,10 @@ def _hand_over(obs: Session, folders: Sequence[tuple[int, str]], moves: PathMap)
             stmt = select(getattr(model, column)).where(model.folder_id == folder_id)
             for key in obs.scalars(stmt).all():
                 new = key_moves.apply(_full(root, key))
-                if new is None or _rel_inside(new, own) is not None:
+                if new is None or rel_inside(new, own) is not None:
                     continue
                 for dest_id, dest in still:
-                    if (rel := _rel_inside(new, dest)) is not None:
+                    if (rel := rel_inside(new, dest)) is not None:
                         row = obs.get(model, (folder_id, key))
                         _transfer(obs, row, column, (dest_id, dest, rel), root, moves)
                         break

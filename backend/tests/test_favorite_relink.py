@@ -1,18 +1,31 @@
 import os
 import unicodedata
 from datetime import datetime
+from functools import partial
 
 import pytest
 from sqlalchemy.orm import sessionmaker
 
+from app.api import downloads
+from app.models.download import Download
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
 from app.models.observatory import ObsLibFavorite
 from app.models.settings import set_setting
-from app.services import favorite_relink, fs_watcher, scanner
+from app.services import (
+    favorite_relink,
+    fs_watcher,
+    observatory_repath,
+    organize_files,
+    originals,
+    scanner,
+    show_health,
+    show_review,
+)
 from app.services import observatory_data as data
 from app.services.byte_hash import compute_byte_hash
+from app.services.common import replace_source
 from app.services.folder_journal import JOURNAL_KEY
 from tests.obs_helpers import add_files, add_folder
 
@@ -57,9 +70,9 @@ class Lib:
 @pytest.fixture
 def lib(fs_db, obs_db, tmp_path, monkeypatch):
     sessions = sessionmaker(bind=obs_db.get_bind())
-    for module in (data, favorite_relink):
+    for module in (data, favorite_relink, observatory_repath):
         monkeypatch.setattr(module, "ObsSession", sessions)
-    monkeypatch.setattr(data, "SessionLocal", fs_db)
+    monkeypatch.setattr(observatory_repath, "SessionLocal", fs_db)
     root = tmp_path / "lib"
     root.mkdir()
     return Lib(fs_db, obs_db, root)
@@ -299,6 +312,115 @@ def test_imported_choices_are_fingerprinted(lib, monkeypatch):
 class _Inline:
     def __init__(self, target, **_):
         self.start = target
+
+
+def _by_originals(lib, path):
+    with lib.Session() as db:
+        originals.back_up(db, "image", str(path))
+
+
+def _by_organize_file(lib, path):
+    assert organize_files.delete_files(str(lib.root), [str(path)])["failed"] == []
+
+
+def _by_organize_folder(lib, path):
+    organize_files.delete_folder(str(lib.root), str(path.parent))
+
+
+def _by_show(lib, path):
+    show_health.remove_files(str(path))
+
+
+def _by_show_review(lib, path):
+    show_review._remove_leftovers(str(path), [])
+
+
+def _by_download(lib, path):
+    with lib.Session() as db:
+        row = Download(url="u", output_dir=str(path.parent), output_path=str(path))
+        db.add(row)
+        db.commit()
+        downloads.cancel_download_route(row.id, delete_file=True, db=db)
+
+
+@pytest.mark.parametrize(
+    "delete",
+    [
+        _by_originals,
+        _by_organize_file,
+        _by_organize_folder,
+        _by_show,
+        _by_show_review,
+        _by_download,
+    ],
+)
+def test_a_star_of_a_file_parallax_deleted_is_not_passed_to_a_copy(lib, delete):
+    path = lib.write("d/a.jpg")
+    lib.write("copy.jpg")
+    lib.star("d/a.jpg")
+
+    delete(lib, path)
+
+    assert not path.exists()
+    assert favorite_relink.relink_favorites(lib.id) == 0
+    assert lib.stars() == ["d/a.jpg"]
+
+
+def test_a_folder_delete_leaves_its_lookalike_neighbour_alone(lib):
+    for rel in ("d/a.jpg", "D/a.jpg", "dd.jpg"):
+        lib.write(rel, index=False)
+        lib.star(rel)
+
+    data.forget_fingerprints(str(lib.root / "d"))
+
+    lib.obs.expire_all()
+    cleared = {r.rel_path for r in lib.obs.query(ObsLibFavorite) if r.byte_hash is None}
+    assert cleared == {"d/a.jpg"}
+
+
+def test_a_restored_file_is_fingerprinted_again(lib):
+    path = lib.write("a.jpg")
+    lib.star("a.jpg")
+    with lib.Session() as db:
+        record = originals.back_up(db, "image", str(path))
+        originals.put_back(db, record)
+
+    assert data.fingerprint_favorites(lib.id) == 1
+
+
+def test_a_replaced_file_keeps_its_star(lib, tmp_path):
+    path = lib.write("a.jpg")
+    lib.star("a.jpg")
+    tmp = tmp_path / "made.tmp"
+    tmp.write_bytes(b"the compressed picture")
+
+    keep = partial(originals.keep_aside, lib.Session, "image")
+    assert replace_source(str(tmp), str(path), str(lib.root / "a.png"), keep) is None
+
+    assert lib.stars() == ["a.png"]
+    assert data.fingerprint_favorites(lib.id) == 1
+
+
+def test_a_delete_during_a_relink_is_honoured(lib, monkeypatch):
+    _moved(lib, "a.jpg", "b.jpg")
+    real = data.fingerprint
+
+    def deleted_meanwhile(path):
+        data.forget_fingerprints(str(lib.root / "a.jpg"))
+        return real(path)
+
+    monkeypatch.setattr(data, "fingerprint", deleted_meanwhile)
+
+    assert favorite_relink.relink_favorites(lib.id) == 0
+    assert lib.stars() == ["a.jpg"]
+
+
+def test_forgetting_never_raises(lib, monkeypatch):
+    def broken():
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(data, "SessionLocal", broken)
+    data.forget_fingerprints(str(lib.root / "a.jpg"))
 
 
 def test_a_library_of_no_folder_is_left_alone(lib):

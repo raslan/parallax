@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.show import Show, ShowVideo, ShowVideoState
 from app.services import show_files, show_records
+from app.services.observatory_data import letting_go
 
 _TAKEN = (
     ShowVideoState.DOWNLOADING,
@@ -121,7 +122,8 @@ def _remove_leftovers(path: str, others: list[str]) -> None:
         ):
             continue
         if other == name or _sidecar_of(other, stem):
-            os.remove(os.path.join(folder, other))
+            with letting_go(os.path.join(folder, other)):
+                os.remove(os.path.join(folder, other))
     staging = os.path.basename(folder).startswith("sync-")
     if staging and all(f.endswith(_PARTIAL) for f in os.listdir(folder)):
         shutil.rmtree(folder, ignore_errors=True)

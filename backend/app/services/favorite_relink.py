@@ -40,13 +40,14 @@ def _candidates(main: Session, root: str, sizes: set[int]) -> dict[str, tuple[in
     return found
 
 
-def _move_star(folder_id: int, root: str, old: str, new: str) -> bool:
+def _move_star(folder_id: int, root: str, old: str, new: str, byte_hash: str) -> bool:
     # Under the lock a folder change takes, so none can start between the check and the write.
     with apply_lock, database.SessionLocal() as main, ObsSession() as db:
         if folder_journal.changing(main, root) or data.disk_path(root, old) is not None:
             return False
         row = db.get(ObsLibFavorite, (folder_id, old))
-        if row is None or db.get(ObsLibFavorite, (folder_id, new)) is not None:
+        # A delete by Parallax since the star was read has cleared its fingerprint.
+        if row is None or row.byte_hash != byte_hash or db.get(ObsLibFavorite, (folder_id, new)):
             return False
         row.rel_path = new
         db.commit()
@@ -88,7 +89,7 @@ def _relink(folder_id: int) -> int:
             if path not in prints:
                 prints[path] = data.fingerprint(path)
             if prints[path] == (size, byte_hash):
-                if _move_star(folder_id, root, rel, new):
+                if _move_star(folder_id, root, rel, new, byte_hash):
                     taken.add(new)
                     moved += 1
                 break

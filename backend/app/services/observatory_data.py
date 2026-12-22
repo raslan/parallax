@@ -9,6 +9,7 @@ import logging
 import os
 import threading
 import unicodedata
+from collections.abc import Iterator
 from datetime import datetime
 from typing import cast
 
@@ -30,7 +31,7 @@ from app.observatory_db import ObsSession
 from app.services.byte_hash import compute_byte_hash
 from app.services.observatory_keys import InvalidRelPath, normalize_rel
 from app.services.observatory_library import find_file
-from app.services.observatory_repath import follow_moves
+from app.services.observatory_repath import follow_moves, rel_inside
 from app.services.path_map import PathMap
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,43 @@ def fingerprint(path: str) -> tuple[int, str] | None:
         return None
     digest = compute_byte_hash(path)
     return None if digest is None else (size, digest)
+
+
+def _forget_in(obs: Session, folder_id: int, key: str) -> None:
+    stars = obs.query(ObsLibFavorite).filter(ObsLibFavorite.folder_id == folder_id)
+    for row in stars:
+        if not key or row.rel_path == key or row.rel_path.startswith(f"{key}/"):
+            row.size = row.byte_hash = None
+
+
+def forget_fingerprints(path: str) -> None:
+    """Parallax deleted the file or folder at `path`: its stars stay as stubs that are never
+    handed to a copy. Never raises."""
+    if observatory_db.newer_schema:
+        return
+    try:
+        parent, name = os.path.split(os.path.abspath(path))
+        real = os.path.join(os.path.realpath(parent), name)
+        with SessionLocal() as main:
+            folders = main.execute(select(LibraryFolder.id, LibraryFolder.path)).all()
+        with ObsSession() as obs:
+            for folder_id, root in folders:
+                if (key := rel_inside(real, os.path.realpath(root))) is not None:
+                    _forget_in(obs, folder_id, key)
+            obs.commit()
+    except Exception:
+        logger.exception("could not forget the fingerprint of a deleted favorite")
+
+
+@contextlib.contextmanager
+def letting_go(path: str) -> Iterator[None]:
+    """Around a delete or move to Originals made by Parallax."""
+    # Before, so no relink sees the file gone with a fingerprint; after, in case one was retaken.
+    forget_fingerprints(path)
+    try:
+        yield
+    finally:
+        forget_fingerprints(path)
 
 
 def set_favorite(

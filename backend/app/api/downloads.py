@@ -26,6 +26,7 @@ from app.services.downloader import (
     sanitize_collision_name,
     unique_playlist_dir,
 )
+from app.services.observatory_data import letting_go
 from app.services.ytdlp import get_ytdlp_info, list_impersonate_targets
 
 router = APIRouter(prefix="/downloads", tags=["downloads"])
@@ -438,7 +439,8 @@ def cancel_download_route(
 
     if delete_file and download.output_path and os.path.isfile(download.output_path):
         try:
-            os.remove(download.output_path)
+            with letting_go(download.output_path):
+                os.remove(download.output_path)
         except OSError:
             pass
 

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.download import Download
 from app.models.show import Show, ShowSeason, ShowVideo, ShowVideoState
 from app.services import artwork, show_files, show_health
+from app.services.observatory_data import letting_go
 
 _EXTRAS = (".nfo", *show_files.SUBTITLE_EXTENSIONS)
 _SHOW_FILES = ("tvshow.nfo", ".pending/.ignore", ".pending/.nomedia")
@@ -108,7 +109,8 @@ def _remove_files(db: Session, p: Plan) -> None:
                 gone.append(v)
         for path in p.files:
             if os.path.exists(path):
-                os.remove(path)
+                with letting_go(path):
+                    os.remove(path)
     except OSError:
         _tombstone(db, gone)
         raise

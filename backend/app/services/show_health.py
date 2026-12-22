@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models.show import Show, ShowSource, ShowVideo, ShowVideoState
 from app.services import show_files
+from app.services.observatory_data import letting_go
 
 _LIVE = (
     ShowVideoState.DOWNLOADING,
@@ -127,7 +128,8 @@ def remove_files(path: str) -> None:
         own = show_files.sidecars(folder, name, (".nfo", *show_files.SUBTITLE_EXTENSIONS))
         for other in [name, *own]:
             if os.path.exists(os.path.join(folder, other)):
-                os.remove(os.path.join(folder, other))
+                with letting_go(os.path.join(folder, other)):
+                    os.remove(os.path.join(folder, other))
 
 
 _REMOVABLE = (

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.database import DATA_DIR
 from app.models.original import Backup
+from app.services.observatory_data import letting_go
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +163,8 @@ def back_up(
     if clip_path and record.clip_backup_path:
         clip = (clip_path, record.clip_backup_path)
     try:
-        _move_pair((path, record.backup_path), clip)
+        with letting_go(path):
+            _move_pair((path, record.backup_path), clip)
     except Exception:
         db.delete(record)
         db.commit()
