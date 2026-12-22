@@ -137,7 +137,7 @@ async def translate_subtitles(body: TranslateRequest, db: Session = Depends(get_
         _require_video(path)  # the folder walks below must never start from a non-video path
     _refuse_while_nvidia_installs(db)
     pack = translate_packs.get_pack(body.language)
-    if pack is None or pack.get("kind") == "speech":
+    if pack is None or pack.get("kind") is not None:
         raise HTTPException(422, f"No language pack for '{body.language}'")
     if not translate_packs.is_installed(pack):
         raise HTTPException(

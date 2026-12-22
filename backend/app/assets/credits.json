@@ -220,7 +220,7 @@
       "id": "whisper",
       "group": "translation",
       "name": "Whisper",
-      "description": "The speech recognition models behind Generate subtitle. The small and medium models are OpenAI's Whisper, converted for CTranslate2 by SYSTRAN and downloaded straight from there when you install them. Parallax does not redistribute them.",
+      "description": "The speech recognition models behind Generate subtitle (small and medium) and Detect language in Audio Controls (tiny). They are OpenAI's Whisper, converted for CTranslate2 by SYSTRAN and downloaded straight from there when you install them. Parallax does not redistribute them.",
       "author": "OpenAI, converted by SYSTRAN",
       "licence": "MIT",
       "licence_url": "https://github.com/openai/whisper/blob/main/LICENSE",

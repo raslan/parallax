@@ -1,5 +1,5 @@
 import { BASE, rawReq, req } from "./client";
-import type { TrackChangeBody } from "@/types/audioControls";
+import type { Detection, TrackChangeBody } from "@/types/audioControls";
 import type { FileDetails, OrganizeFile, OrganizeFolder, ScanState } from "@/types/organize";
 import type { StreamPrepareStatus } from "@/types/stream";
 import { playsHev1 } from "@/lib/videoSupport";
@@ -38,6 +38,13 @@ export const audioControlsApi = {
     const res = await rawReq(`/audio-controls/sample?${q(path)}&track=${track}`, { signal });
     return { audio: await res.blob(), silent: res.headers.get("X-Sample-Silent") === "1" };
   },
+  /** At most ten tracks a request. */
+  detectAudioLanguages: (items: { path: string; track: number }[], signal?: AbortSignal) =>
+    req<{ results: Detection[] }>("/audio-controls/detect", {
+      method: "POST",
+      body: JSON.stringify({ items }),
+      signal,
+    }),
   applyAudioControls: (files: TrackChangeBody[]) =>
     req<{ job_id: number }>("/audio-controls/apply", {
       method: "POST",

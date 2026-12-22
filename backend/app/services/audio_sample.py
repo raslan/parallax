@@ -36,25 +36,30 @@ class SampleBusy(SampleError):
     """Every slot stayed taken for as long as a request waits."""
 
 
+class SampleCancelled(SampleError):
+    """Whoever asked has stopped waiting."""
+
+
 Gone = Callable[[], bool]
 """Says whether whoever asked for the sample has stopped waiting for it."""
 
 
 @contextlib.contextmanager
-def _slot(gone: Gone) -> Iterator[None]:
+def slot(slots: threading.Semaphore, gone: Gone) -> Iterator[None]:
+    """A turn among `slots`, waited for while someone still wants it."""
     give_up = time.monotonic() + _WAIT
-    while not _SLOTS.acquire(timeout=_POLL):
+    while not slots.acquire(timeout=_POLL):
         if gone():
-            raise SampleError("Sampling was cancelled")
+            raise SampleCancelled("Sampling was cancelled")
         if time.monotonic() >= give_up:
             raise SampleBusy("Other tracks are still being sampled. Try again in a moment")
     try:
         yield
     finally:
-        _SLOTS.release()
+        slots.release()
 
 
-def _run(cmd: list[str], gone: Gone, timeout: float) -> tuple[bytes, bytes]:
+def run(cmd: list[str], gone: Gone, timeout: float) -> tuple[bytes, bytes]:
     """stdout and stderr of `cmd`, which is killed past `timeout` or once `gone`."""
     deadline = time.monotonic() + timeout
     try:
@@ -66,7 +71,7 @@ def _run(cmd: list[str], gone: Gone, timeout: float) -> tuple[bytes, bytes]:
                         break
                     except subprocess.TimeoutExpired:
                         if gone():
-                            raise SampleError("Sampling was cancelled") from None
+                            raise SampleCancelled("Sampling was cancelled") from None
                         if time.monotonic() >= deadline:
                             raise SampleError("Sampling this track took too long") from None
             finally:
@@ -79,11 +84,11 @@ def _run(cmd: list[str], gone: Gone, timeout: float) -> tuple[bytes, bytes]:
     return out, errors
 
 
-def _probe(path: str, gone: Gone) -> tuple[float, int]:
+def probe(path: str, gone: Gone) -> tuple[float, int]:
     """The file's length in seconds (0 when unknown) and how many audio tracks it has."""
     cmd = ["ffprobe", "-v", "error", "-select_streams", "a"]
     cmd += ["-show_entries", "stream=index:format=duration", "-of", "json", path]
-    data = json.loads(_run(cmd, gone, _TIMEOUT)[0])
+    data = json.loads(run(cmd, gone, _TIMEOUT)[0])
     try:
         duration = float(data["format"]["duration"])
     except (KeyError, ValueError):
@@ -106,7 +111,7 @@ def _encode(
     cmd += ["-map", f"0:a:{ordinal}", "-af", f"{audio_filter},{_HEARD}", *writing]
     # A pipe cannot be rewound to fill in a Xing header, so none is written.
     cmd += ["-c:a", "libmp3lame", "-b:a", "128k", "-write_xing", "0", "-f", "mp3", "pipe:1"]
-    out, errors = _run(cmd, gone, timeout)
+    out, errors = run(cmd, gone, timeout)
     peaks = _PEAK.findall(errors.decode(errors="replace"))
     return out, not peaks or float(peaks[-1]) < _SILENT_BELOW_DB
 
@@ -116,8 +121,8 @@ def sample_track(path: str, ordinal: int, gone: Gone = lambda: False) -> tuple[b
 
     A track silent where it would be sampled is sampled from its first sound instead. Blocking,
     until done or `gone`; nothing is written to disk."""
-    with _slot(gone):
-        duration, tracks = _probe(path, gone)
+    with slot(_SLOTS, gone):
+        duration, tracks = probe(path, gone)
         if not 0 <= ordinal < tracks:
             raise SampleError(f"There is no track {ordinal + 1} in this file")
         start, length = (duration * _FROM, _PART) if duration > _WHOLE else (0.0, _WHOLE)

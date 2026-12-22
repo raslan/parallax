@@ -42,7 +42,7 @@ export { folderOpsApi } from "./folderOps";
 export { modelsApi } from "./models";
 export { subtitlesApi } from "./subtitles";
 export { hardwareApi } from "./hardware";
-export { subtitlePacksApi, speechModelsApi } from "./subtitlePacks";
+export { subtitlePacksApi, speechModelsApi, languageModelApi } from "./subtitlePacks";
 export { streamApi } from "./stream";
 export { compressApi } from "./compress";
 export { toolboxApi } from "./toolbox";

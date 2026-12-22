@@ -271,6 +271,28 @@ class AudioTracksApplyResult(BaseModel):
     job_id: int
 
 
+class AudioDetectItem(BaseModel):
+    path: str
+    track: int = Field(ge=0, description="Track number, from 0 in file order")
+
+
+class AudioDetectBody(BaseModel):
+    items: list[AudioDetectItem] = Field(min_length=1, max_length=10)
+
+
+class AudioDetection(BaseModel):
+    path: str
+    track: int
+    language: str | None = Field(
+        description="ISO 639-2 language code, or null when no speech could be heard"
+    )
+    confidence: float = Field(description="0 to 1")
+
+
+class AudioDetectResult(BaseModel):
+    results: list[AudioDetection]
+
+
 class OrganizeCounts(BaseModel):
     files: int = 0
     images: int = 0

@@ -3861,6 +3861,46 @@
         }
       }
     },
+    "/api/audio-controls/detect": {
+      "post": {
+        "tags": ["audio-controls"],
+        "summary": "Detect Languages",
+        "description": "Suggest the spoken language of up to ten audio tracks of videos in the folder.\n\nEach is heard for 30 seconds from 30% in, a shorter file whole. Nothing is written. A track\nwith no speech there, or one that cannot be read, answers ``null``. 409 when the language\ndetection model is not installed; 503 when it waited too long for a turn.",
+        "operationId": "detect_languages_api_audio_controls_detect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioDetectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioDetectResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audio-controls/apply": {
       "post": {
         "tags": ["audio-controls"],
@@ -6979,6 +7019,52 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/language-model": {
+      "get": {
+        "tags": ["subtitle-packs"],
+        "summary": "The language detection model",
+        "operationId": "read_language_model_api_language_model_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["subtitle-packs"],
+        "summary": "Remove the language detection model",
+        "operationId": "remove_language_model_api_language_model_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/language-model/install": {
+      "post": {
+        "tags": ["subtitle-packs"],
+        "summary": "Install the language detection model",
+        "operationId": "install_language_model_api_language_model_install_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
@@ -10778,6 +10864,85 @@
         "type": "object",
         "required": ["file_ids"],
         "title": "AudioCompressStartRequest"
+      },
+      "AudioDetectBody": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AudioDetectItem"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "AudioDetectBody"
+      },
+      "AudioDetectItem": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "track": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Track",
+            "description": "Track number, from 0 in file order"
+          }
+        },
+        "type": "object",
+        "required": ["path", "track"],
+        "title": "AudioDetectItem"
+      },
+      "AudioDetectResult": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AudioDetection"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": ["results"],
+        "title": "AudioDetectResult"
+      },
+      "AudioDetection": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "track": {
+            "type": "integer",
+            "title": "Track"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language",
+            "description": "ISO 639-2 language code, or null when no speech could be heard"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence",
+            "description": "0 to 1"
+          }
+        },
+        "type": "object",
+        "required": ["path", "track", "language", "confidence"],
+        "title": "AudioDetection"
       },
       "AudioDuplicateCriteriaRequest": {
         "properties": {
@@ -18450,7 +18615,7 @@
     },
     {
       "name": "subtitle-packs",
-      "description": "Offline translation packs and speech models: list, install, remove."
+      "description": "Offline translation packs, speech models and the language detection model: list, install, remove."
     },
     {
       "name": "organize",

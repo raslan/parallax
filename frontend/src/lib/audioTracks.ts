@@ -55,16 +55,56 @@ function keyLabel(key: string, chosen?: string | null): string {
   return position === null ? name : `${name} ${position}`;
 }
 
-/** What the track under `key` can be tagged: its own language first, as no change. */
-export function languageChoices(key: string): { code: string | null; label: string }[] {
+/** What the track under `key` can be tagged: its own language first, as no change. `chosen` is
+ * offered even when it is not one of the usual languages. */
+export function languageChoices(
+  key: string,
+  chosen: string | null = null,
+): { code: string | null; label: string }[] {
   const current = languageLabel(parseKey(key).language);
-  return [
+  const choices = [
     { code: null, label: current },
     ...COMMON_LANGS.filter((l) => l.label !== current).map(({ iso3, label }) => ({
-      code: iso3,
+      code: iso3 as string | null,
       label,
     })),
   ];
+  if (chosen !== null && !choices.some((c) => c.code === chosen)) {
+    choices.push({ code: chosen, label: languageLabel(chosen) });
+  }
+  return choices;
+}
+
+/** A suggestion is prefilled only when every file says the same with at least this confidence. */
+const CONFIDENT = 0.8;
+
+export interface DetectionVerdict {
+  /** The language to prefill, or null when unsure. */
+  language: string | null;
+  /** The language most files named, sure or not. */
+  top: string | null;
+  /** How many files named `top` with confidence. */
+  agree: number;
+  total: number;
+}
+
+export function detectionVerdict(
+  results: { language: string | null; confidence: number }[],
+): DetectionVerdict {
+  const named = new Map<string, number>();
+  for (const { language } of results) {
+    if (language) named.set(language, (named.get(language) ?? 0) + 1);
+  }
+  const top = [...named].sort(([, a], [, b]) => b - a)[0]?.[0] ?? null;
+  const agree = results.filter((r) => r.language === top && r.confidence >= CONFIDENT).length;
+  const total = results.length;
+  return { language: agree === total && total > 0 ? top : null, top, agree, total };
+}
+
+export function verdictLabel({ language, top, agree, total }: DetectionVerdict): string {
+  const count = `${agree}/${total}`;
+  if (language !== null) return `${languageLabel(language)} (${count})`;
+  return `Unsure (${count}${top === null ? "" : ` ${languageLabel(top)}`})`;
 }
 
 const untitled = (t: AudioTrackInfo) => !t.title?.trim();
@@ -151,6 +191,21 @@ export const initialEdit = (group: TrackGroup): GroupEdit => ({
   defaultKey: null,
   languages: group.keys.map(() => null),
 });
+
+/** `edit` with the suggested language (by key) chosen, as no change where the tag already says
+ * so. A track being removed is left alone. */
+export function withSuggestions(
+  group: TrackGroup,
+  edit: GroupEdit,
+  suggested: Map<string, string>,
+): GroupEdit {
+  const languages = group.keys.map((key, k) => {
+    const code = suggested.get(key);
+    if (code === undefined || edit.actions[k] === "remove") return edit.languages[k] ?? null;
+    return code === parseKey(key).language ? null : code;
+  });
+  return { ...edit, languages };
+}
 
 /** `edit`, made while the group's keys were in the order `from`, for the order `to`. */
 export function alignEdit(from: string[], edit: GroupEdit, to: string[]): GroupEdit {

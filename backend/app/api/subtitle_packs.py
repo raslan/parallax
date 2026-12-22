@@ -52,18 +52,27 @@ def _info(pack: dict, installing: dict[str, int], active: str | None = None) -> 
 
 
 speech_router = APIRouter(prefix="/speech-models", tags=["subtitle-packs"])
+language_router = APIRouter(prefix="/language-model", tags=["subtitle-packs"])
+
+_SPEECH, _LANGUAGE = "speech", "language-detect"
+# The jobs that hold a pack of each kind open.
+_HELD_BY = {
+    None: [JobType.SUBTITLE_TRANSLATE],
+    _SPEECH: [JobType.SUBTITLE_GENERATE],
+    _LANGUAGE: [],
+}
 
 
-def _find(lang: str, speech: bool) -> dict:
+def _find(lang: str, kind: str | None) -> dict:
     pack = translate_packs.get_pack(lang)
-    if pack is None or (pack.get("kind") == "speech") != speech:
-        raise HTTPException(404, "Unknown speech model" if speech else "Unknown language pack")
+    if pack is None or pack.get("kind") != kind:
+        raise HTTPException(404, f"Unknown {translate_packs.noun(kind)}")
     return pack
 
 
-async def _install(lang: str, speech: bool, db: Session) -> dict:
-    pack = _find(lang, speech)
-    what = "speech model" if speech else "language pack"
+async def _install(lang: str, kind: str | None, db: Session) -> dict:
+    pack = _find(lang, kind)
+    what = translate_packs.noun(kind)
     if translate_packs.is_installed(pack):
         raise HTTPException(409, f"This {what} is already installed")
     if lang in _active_installs(db):
@@ -76,13 +85,12 @@ async def _install(lang: str, speech: bool, db: Session) -> dict:
     return {"job_id": job.id}
 
 
-def _remove(lang: str, speech: bool, db: Session) -> None:
-    pack = _find(lang, speech)
-    what = "speech model" if speech else "language pack"
+def _remove(lang: str, kind: str | None, db: Session) -> None:
+    pack = _find(lang, kind)
+    what = translate_packs.noun(kind)
     if lang in _active_installs(db):
         raise HTTPException(409, f"This {what} is being installed; cancel that first")
-    job_types = [JobType.SUBTITLE_GENERATE] if speech else [JobType.SUBTITLE_TRANSLATE]
-    if db.query(Job).filter(Job.type.in_(job_types), Job.status.in_(_ACTIVE)).first():
+    if db.query(Job).filter(Job.type.in_(_HELD_BY[kind]), Job.status.in_(_ACTIVE)).first():
         raise HTTPException(409, f"A job is using it; remove the {what} when it has finished")
     if not translate_packs.remove_pack(pack):
         raise HTTPException(404, f"This {what} is not installed")
@@ -96,12 +104,12 @@ def list_packs(db: Session = Depends(get_db)):
 
 @router.post("/{lang}/install", status_code=202, summary="Install a language pack")
 async def install_pack(lang: str, db: Session = Depends(get_db)):
-    return await _install(lang, False, db)
+    return await _install(lang, None, db)
 
 
 @router.delete("/{lang}", status_code=204, summary="Remove a language pack")
 def remove_pack(lang: str, db: Session = Depends(get_db)):
-    _remove(lang, False, db)
+    _remove(lang, None, db)
 
 
 @speech_router.get("", response_model=list[PackInfo], summary="List speech-to-text models")
@@ -113,9 +121,24 @@ def list_speech_models(db: Session = Depends(get_db)):
 
 @speech_router.post("/{model_id}/install", status_code=202, summary="Install a speech model")
 async def install_speech_model(model_id: str, db: Session = Depends(get_db)):
-    return await _install(model_id, True, db)
+    return await _install(model_id, _SPEECH, db)
 
 
 @speech_router.delete("/{model_id}", status_code=204, summary="Remove a speech model")
 def remove_speech_model(model_id: str, db: Session = Depends(get_db)):
-    _remove(model_id, True, db)
+    _remove(model_id, _SPEECH, db)
+
+
+@language_router.get("", response_model=PackInfo, summary="The language detection model")
+def read_language_model(db: Session = Depends(get_db)):
+    return _info(translate_packs.language_model(), _active_installs(db))
+
+
+@language_router.post("/install", status_code=202, summary="Install the language detection model")
+async def install_language_model(db: Session = Depends(get_db)):
+    return await _install(translate_packs.language_model()["lang"], _LANGUAGE, db)
+
+
+@language_router.delete("", status_code=204, summary="Remove the language detection model")
+def remove_language_model(db: Session = Depends(get_db)):
+    _remove(translate_packs.language_model()["lang"], _LANGUAGE, db)

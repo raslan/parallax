@@ -20,6 +20,8 @@ from app.database import get_db
 from app.models.settings import get_setting, set_setting
 from app.queue import enqueue_threadsafe
 from app.schemas import (
+    AudioDetectBody,
+    AudioDetectResult,
     AudioTracksApplyBody,
     AudioTracksApplyResult,
     OrganizeDetailsBody,
@@ -31,7 +33,14 @@ from app.schemas import (
     OrganizeScanState,
     OrganizeStreamBody,
 )
-from app.services import audio_sample, audio_tracks_job, organize_files, stream_cache
+from app.services import (
+    audio_sample,
+    audio_tracks_job,
+    language_detect,
+    organize_files,
+    stream_cache,
+    translate_packs,
+)
 from app.services.audio_mix import with_normalized_languages
 from app.services.organize_scan import TreeScan
 from app.services.sandbox_common import resolve_inside, validate_root
@@ -147,6 +156,43 @@ def read_sample(
         "X-Sample-Silent": "1" if silent else "0",
     }
     return Response(content, media_type="audio/mpeg", headers=headers)
+
+
+@router.post("/detect", response_model=AudioDetectResult)
+def detect_languages(request: Request, body: AudioDetectBody, db: Session = Depends(get_db)):
+    """Suggest the spoken language of up to ten audio tracks of videos in the folder.
+
+    Each is heard for 30 seconds from 30% in, a shorter file whole. Nothing is written. A track
+    with no speech there, or one that cannot be read, answers ``null``. 409 when the language
+    detection model is not installed; 503 when it waited too long for a turn."""
+    root = _root(db)
+    items = [(item, video_only(sandboxed_file(root, item.path))) for item in body.items]
+    if not translate_packs.is_installed(translate_packs.language_model()):
+        raise HTTPException(
+            409,
+            "The language detection model is not installed. Install it in Settings → AI Models",
+        )
+
+    def gone() -> bool:
+        return from_thread.run(request.is_disconnected)
+
+    results = []
+    for item, real in items:
+        language, confidence = None, 0.0
+        try:
+            language, confidence = language_detect.detect(real, item.track, gone)
+        except audio_sample.SampleBusy as e:
+            raise HTTPException(503, "Other tracks are still being checked. Try again") from e
+        except audio_sample.SampleCancelled as e:
+            raise HTTPException(422, str(e)) from e
+        except audio_sample.SampleError:
+            pass  # a track that cannot be read names no language
+        except language_detect.DetectError as e:
+            raise HTTPException(422, str(e)) from e
+        results.append(
+            {"path": item.path, "track": item.track, "language": language, "confidence": confidence}
+        )
+    return {"results": results}
 
 
 @router.post("/apply", response_model=AudioTracksApplyResult)

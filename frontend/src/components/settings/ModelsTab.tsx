@@ -9,6 +9,7 @@ import { aiModelsSchema, seedAiModels } from "@/lib/schemas/settings";
 import { SaveButton } from "./SaveButton";
 import { useSettingsForm } from "./useSettingsForm";
 import { ModelCard } from "./ModelCard";
+import { LanguageModelCard } from "./LanguageModelCard";
 
 function SliderRow({
   label,
@@ -180,6 +181,8 @@ export function ModelsTab() {
           </Card>
         </>
       )}
+
+      <LanguageModelCard />
     </div>
   );
 }

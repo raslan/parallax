@@ -37,6 +37,11 @@ _SPEECH_REGISTRY = (
 )
 
 
+_LANGUAGE_REGISTRY = _REGISTRY.with_name("language_model.json")
+
+_NOUNS = {"speech": "speech model", "language-detect": "language detection model"}
+
+
 @lru_cache(maxsize=1)
 def _load() -> list[dict]:
     return json.loads(_REGISTRY.read_text(encoding="utf-8"))["packs"]
@@ -59,9 +64,22 @@ def list_speech_models() -> list[dict]:
     return list(_load_speech())
 
 
+@lru_cache(maxsize=1)
+def language_model() -> dict:
+    """The model Detect language uses. It is not one of the speech models."""
+    return json.loads(_LANGUAGE_REGISTRY.read_text(encoding="utf-8"))["models"][0]
+
+
+def noun(kind: str | None) -> str:
+    """What the page calls a pack of this `kind`."""
+    return _NOUNS.get(kind or "", "language pack")
+
+
 def get_pack(lang: str) -> dict | None:
-    """A translation pack by language code, or a speech model by id (`whisper-small`)."""
-    return next((p for p in (*_load(), *_load_speech()) if p["lang"] == lang), None)
+    """A translation pack by language code, or a speech or language detection model by id
+    (`whisper-small`). Only a translation pack has no `kind`."""
+    packs = (*_load(), *_load_speech(), language_model())
+    return next((p for p in packs if p["lang"] == lang), None)
 
 
 def pack_dir(pack: dict) -> str:
@@ -172,11 +190,11 @@ def run_pack_install_job(job_id: int, lang: str) -> None:
             return
         job.status = JobStatus.RUNNING
         job.started_at = now()
-        noun = "speech model" if pack.get("kind") == "speech" else "language pack"
-        job.current_file = f"{pack['name']} {noun}"
+        what = f"{pack['name']} {noun(pack.get('kind'))}"
+        job.current_file = what
         db.commit()
         arm_cancel(job_id)
-        log(db, job_id, f"Downloading the {pack['name']} {noun} ({total_bytes(pack) >> 20} MB)")
+        log(db, job_id, f"Downloading the {what} ({total_bytes(pack) >> 20} MB)")
 
         last = {"pct": 0.0}
 

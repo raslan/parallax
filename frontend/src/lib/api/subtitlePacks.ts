@@ -12,6 +12,13 @@ export const subtitlePacksApi = {
     req<void>(`/subtitle-packs/${encodeURIComponent(lang)}`, { method: "DELETE" }),
 };
 
+/** The one model Audio Controls' Detect language uses. */
+export const languageModelApi = {
+  get: () => req<SubtitlePack>("/language-model"),
+  install: () => req<{ job_id: number }>("/language-model/install", { method: "POST" }),
+  remove: () => req<void>("/language-model", { method: "DELETE" }),
+};
+
 export const speechModelsApi = {
   list: () => req<SubtitlePack[]>("/speech-models"),
   install: (id: string) =>

@@ -51,6 +51,7 @@ from app.api.stats import router as stats_router
 from app.api.stream import router as stream_router
 from app.api.subtitle_files import router as subtitle_files_router
 from app.api.subtitle_files import subtitle_file_error_handler
+from app.api.subtitle_packs import language_router as language_model_router
 from app.api.subtitle_packs import router as subtitle_packs_router
 from app.api.subtitle_packs import speech_router as speech_models_router
 from app.api.subtitle_run import router as subtitle_run_router
@@ -460,7 +461,8 @@ _OPENAPI_TAGS = [
     },
     {
         "name": "subtitle-packs",
-        "description": "Offline translation packs and speech models: list, install, remove.",
+        "description": "Offline translation packs, speech models and the language detection "
+        "model: list, install, remove.",
     },
     {
         "name": "organize",
@@ -534,6 +536,7 @@ app.include_router(subtitle_files_router, prefix="/api")
 app.include_router(subtitle_run_router, prefix="/api")
 app.include_router(subtitle_packs_router, prefix="/api")
 app.include_router(speech_models_router, prefix="/api")
+app.include_router(language_model_router, prefix="/api")
 app.include_router(hardware_router, prefix="/api")
 app.include_router(compress_router, prefix="/api", tags=["compress"])
 app.include_router(audio_compress_router, prefix="/api", tags=["audio-compress"])

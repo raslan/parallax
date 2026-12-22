@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronRight, Circle, CircleDot } from "lucide-react";
+import { DetectLanguage } from "@/components/audio-controls/DetectLanguage";
 import { TrackSample } from "@/components/audio-controls/TrackSample";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -10,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useDetectLanguage } from "@/hooks/useDetectLanguage";
 import { useTrackSample } from "@/hooks/useTrackSample";
 import { getErrorMessage } from "@/lib/api/client";
 import {
@@ -19,6 +21,8 @@ import {
   languageChoices,
   pickedDefault,
   resultLabels,
+  verdictLabel,
+  type DetectionVerdict,
   type GroupEdit,
   type TrackGroup,
 } from "@/lib/audioTracks";
@@ -64,40 +68,50 @@ function LanguageRow({
   group,
   edit,
   k,
+  verdict,
   onChange,
 }: {
   group: TrackGroup;
   edit: GroupEdit;
   k: number;
+  /** What Detect language heard on this track. */
+  verdict: DetectionVerdict | undefined;
   onChange: (edit: GroupEdit) => void;
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
       <span className="text-xs text-muted-foreground">Language</span>
-      <Select
-        // A select value cannot be empty, so "own" is the tag the track already has.
-        value={edit.languages[k] ?? "own"}
-        onValueChange={(code) => {
-          const languages = group.keys.map((_, i) => edit.languages[i] ?? null);
-          languages[k] = code === "own" ? null : code;
-          onChange({ ...edit, languages });
-        }}
-        disabled={edit.actions[k] === "remove"}
-      >
-        <SelectTrigger
-          aria-label={`Language of ${group.labels[k]!}`}
-          className="h-8 w-40 pointer-coarse:h-11"
+      <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+        <Select
+          // A select value cannot be empty, so "own" is the tag the track already has.
+          value={edit.languages[k] ?? "own"}
+          onValueChange={(code) => {
+            const languages = group.keys.map((_, i) => edit.languages[i] ?? null);
+            languages[k] = code === "own" ? null : code;
+            onChange({ ...edit, languages });
+          }}
+          disabled={edit.actions[k] === "remove"}
         >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {languageChoices(group.keys[k]!).map((c) => (
-            <SelectItem key={c.code ?? "own"} value={c.code ?? "own"}>
-              {c.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+          <SelectTrigger
+            aria-label={`Language of ${group.labels[k]!}`}
+            className="h-8 w-40 pointer-coarse:h-11"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {languageChoices(group.keys[k]!, edit.languages[k]).map((c) => (
+              <SelectItem key={c.code ?? "own"} value={c.code ?? "own"}>
+                {c.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {verdict && (
+          <span role="status" className="text-xs text-muted-foreground">
+            {verdictLabel(verdict)}
+          </span>
+        )}
+      </span>
     </div>
   );
 }
@@ -107,6 +121,7 @@ function TrackRow({
   edit,
   k,
   file,
+  verdict,
   onChange,
 }: {
   group: TrackGroup;
@@ -114,6 +129,7 @@ function TrackRow({
   k: number;
   /** The file Listen samples. */
   file: TrackGroup["files"][number];
+  verdict: DetectionVerdict | undefined;
   onChange: (edit: GroupEdit) => void;
 }) {
   const { sample, loading, error, listen } = useTrackSample(
@@ -199,7 +215,7 @@ function TrackRow({
           {getErrorMessage(error, "This track could not be played")}
         </p>
       )}
-      <LanguageRow group={group} edit={edit} k={k} onChange={onChange} />
+      <LanguageRow group={group} edit={edit} k={k} verdict={verdict} onChange={onChange} />
     </div>
   );
 }
@@ -217,6 +233,8 @@ export function TrackGroupCard({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [from, setFrom] = useState("");
+  // Held here, so closing the group does not end it.
+  const detection = useDetectLanguage(group, edit, onChange);
   // The picked file can leave the selection.
   const file = group.files.find((f) => f.path === from) ?? group.files[0]!;
   const count = group.files.length;
@@ -274,8 +292,20 @@ export function TrackGroupCard({
           </Select>
         </div>
         {group.keys.map((key, k) => (
-          <TrackRow key={key} group={group} edit={edit} k={k} file={file} onChange={onChange} />
+          <TrackRow
+            key={key}
+            group={group}
+            edit={edit}
+            k={k}
+            file={file}
+            verdict={detection.verdicts?.get(key)}
+            onChange={onChange}
+          />
         ))}
+        <DetectLanguage
+          detection={detection}
+          nothingKept={edit.actions.every((a) => a === "remove")}
+        />
         {!error && (
           <p className="flex flex-wrap justify-between gap-x-3 border-t pt-2 text-xs">
             <span className="text-muted-foreground">After:</span>

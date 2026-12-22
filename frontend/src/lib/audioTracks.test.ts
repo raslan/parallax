@@ -4,6 +4,7 @@ import {
   applyRule,
   changesFor,
   confirmLine,
+  detectionVerdict,
   editError,
   editSummary,
   groupFiles,
@@ -15,6 +16,7 @@ import {
   refill,
   resultLabels,
   trackKeys,
+  withSuggestions,
   type AllRule,
   type GroupEdit,
   type TrackGroup,
@@ -301,6 +303,70 @@ describe("languageChoices", () => {
       expect(code).toMatch(/^[a-z]{3}$/);
       expect(languageLabel(code!)).toBe(label);
     }
+  });
+
+  it("includes a chosen language that is not in the usual list", () => {
+    expect(languageChoices("", "hin")).toContainEqual({ code: "hin", label: "Hindi" });
+    expect(languageChoices("", "jpn")).toHaveLength(19);
+  });
+});
+
+describe("detectionVerdict", () => {
+  const heard = (language: string | null, confidence = 0.95) => ({ language, confidence });
+
+  it("names a language only when every file agrees with confidence", () => {
+    expect(detectionVerdict([heard("jpn"), heard("jpn", 0.8), heard("jpn")])).toEqual({
+      language: "jpn",
+      top: "jpn",
+      agree: 3,
+      total: 3,
+    });
+  });
+
+  it.each([
+    ["one dissenter", heard("kor")],
+    ["one low confidence", heard("jpn", 0.79)],
+    ["one silent file", heard(null, 0)],
+  ])("is unsure with %s", (_, odd) => {
+    expect(detectionVerdict([heard("jpn"), odd, heard("jpn")])).toEqual({
+      language: null,
+      top: "jpn",
+      agree: 2,
+      total: 3,
+    });
+  });
+
+  it("names nothing when nothing was heard", () => {
+    expect(detectionVerdict([heard(null, 0), heard(null, 0)])).toEqual({
+      language: null,
+      top: null,
+      agree: 0,
+      total: 2,
+    });
+    expect(detectionVerdict([]).language).toBeNull();
+  });
+});
+
+describe("withSuggestions", () => {
+  const group = () => only(groupFiles([file("a", "-", "eng")]));
+
+  it("chooses a suggested language by key, and no change when it is the tag already there", () => {
+    const g = group();
+    const suggested = withSuggestions(
+      g,
+      edit(g, { languages: [null, "fre"] }),
+      new Map([
+        [g.keys[0]!, "jpn"],
+        [g.keys[1]!, "eng"],
+      ]),
+    );
+    expect(suggested.languages).toEqual(["jpn", null]);
+  });
+
+  it("leaves a track without a suggestion as it was", () => {
+    const g = group();
+    const made = edit(g, { languages: [null, "fre"], defaultKey: 1 });
+    expect(withSuggestions(g, made, new Map())).toEqual(made);
   });
 });
 

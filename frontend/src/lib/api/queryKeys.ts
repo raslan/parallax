@@ -132,6 +132,7 @@ export const qk = {
 
   subtitlePacks: () => ["subtitle-packs"] as const,
   speechModels: () => ["speech-models"] as const,
+  languageModel: () => ["language-model"] as const,
   hardware: () => ["hardware"] as const,
 
   models: () => ["models"] as const,

@@ -1,5 +1,14 @@
 import type { AudioTrackInfo } from "@/types/organize";
 
+/** One track heard by `POST /audio-controls/detect`. */
+export interface Detection {
+  path: string;
+  track: number;
+  /** ISO 639-2 code, or null when no speech could be heard. */
+  language: string | null;
+  confidence: number;
+}
+
 /** One file's change for `POST /audio-controls/apply`. Tracks are numbered from 0 in file order. */
 export interface TrackChangeBody {
   path: string;
