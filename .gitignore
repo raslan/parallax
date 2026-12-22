@@ -30,6 +30,7 @@ scratchpad/
 
 # Test / build artifacts
 test_images*.db
+.testmondata*
 *.tsbuildinfo
 
 docker-compose.override.yml

@@ -29,6 +29,7 @@ site
 **/.pytest_cache
 **/.ruff_cache
 **/test_images.db
+**/.testmondata*
 
 # Node / frontend build artifacts
 frontend/node_modules
