@@ -1,7 +1,5 @@
 """Whether a job, download or show is working at, above or below a folder."""
 
-import json
-import os
 from collections.abc import Sequence
 
 from sqlalchemy.orm import Session
@@ -19,9 +17,9 @@ from app.models.job import (
     video_library_job_filter,
 )
 from app.models.library import Library
-from app.models.library_folder import LibraryFolder
 from app.models.show import Show
 from app.services import show_health, show_sync
+from app.services.folder_journal import folder_job_paths, job_settings, merge_paths
 from app.services.library_folders import Kind, folder_key
 
 LIBRARIES: tuple[
@@ -38,27 +36,13 @@ def overlaps(path: str, keys: Sequence[str]) -> bool:
     return any(key.startswith(k) or k.startswith(key) for k in keys)
 
 
-def job_settings(text: str | None) -> dict:
-    try:
-        data = json.loads(text or "")
-    except ValueError:
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _folder_job_paths(db: Session, folder_id: int | None, rels: Sequence[str | None]) -> list[str]:
-    folder = db.query(LibraryFolder).filter(LibraryFolder.id == folder_id).first()
-    return [os.path.join(folder.path, rel or "") for rel in rels] if folder else []
-
-
 def _job_paths(db: Session, job_type: str, data: dict) -> list[str]:
     """The paths a job's settings name, for the jobs that belong to no library."""
     if job_type == JobType.OBSERVATORY_PEAKS:
         # Its `library_id` is a library folder's, and its `folder` is relative to that.
-        return _folder_job_paths(db, data.get("library_id"), [data.get("folder")])
+        return folder_job_paths(db, data.get("library_id"), [data.get("folder")])
     if job_type == JobType.FOLDER_MERGE:
-        ends = [data.get("source"), data.get("dest")]
-        return _folder_job_paths(db, data.get("folder_id"), ends)
+        return merge_paths(db, data)
     results = data.get("results") or []
     rows = [
         *(data.get("items") or []),

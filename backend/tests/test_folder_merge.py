@@ -7,15 +7,27 @@ import pytest
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
+from app.models.audio_library import AudioLibrary
 from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
+from app.models.library import Library
 from app.models.library_folder import LibraryFolder
 from app.models.observatory import ObsLibAlias, ObsLibFavorite
 from app.models.original import Backup
 from app.models.settings import Setting
-from app.services import folder_merge, folder_ops, fs_watcher
+from app.services import (
+    audio_scanner,
+    folder_journal,
+    folder_merge,
+    folder_merge_job,
+    folder_ops,
+    fs_watcher,
+    image_scanner,
+    scanner,
+)
 from app.services.common import clear_cancel, request_cancel, scan_active
+from app.services.folder_paths import PathMap
 
 
 @pytest.fixture
@@ -327,7 +339,7 @@ def _job(db, folder, source="old", dest="new"):
 
 
 def _run(db, job):
-    folder_ops.run_merge_job(job.id)
+    folder_merge_job.run_merge_job(job.id)
     db.expire_all()
     return db.get(Job, job.id)
 
@@ -462,6 +474,268 @@ def test_recover_leaves_a_running_job_alone(db, obs, tmp_path, monkeypatch):
     monkeypatch.setattr(shutil, "copyfile", sweep_then_copy)
     assert _run(db, _job(db, folder)).status == JobStatus.COMPLETED
     assert between == [None] * 3
+
+
+def _scan(db, kind, root):
+    """Run a scan of a new or existing `kind` library over `root`; returns its job."""
+    model, job_type, run = {
+        "video": (Library, JobType.SCAN, None),
+        "image": (ImageLibrary, JobType.IMAGE_SCAN, image_scanner.scan_image_library),
+        "audio": (AudioLibrary, JobType.AUDIO_SCAN, audio_scanner.scan_audio_library),
+    }[kind]
+    lib = db.query(model).filter(model.path == str(root)).first()
+    if lib is None:
+        lib = model(name=kind, path=str(root))
+        db.add(lib)
+        db.commit()
+    if run is None:
+        scanner.scan_library(lib.id)
+    else:
+        job = Job(type=job_type, status=JobStatus.PENDING, library_id=lib.id)
+        db.add(job)
+        db.commit()
+        run(lib.id, job.id)
+    db.expire_all()
+    return db.query(Job).filter(Job.type == job_type).order_by(Job.id.desc()).first()
+
+
+@pytest.mark.parametrize("status", [JobStatus.PENDING, JobStatus.RUNNING])
+@pytest.mark.parametrize("kind", ["video", "image", "audio"])
+def test_a_scan_refuses_while_a_merge_is_queued_or_running(db, obs, tmp_path, kind, status):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    before = _rows(db, root)
+    _job(db, folder).status = status
+    db.commit()
+    scan = _scan(db, kind, root)
+    assert scan.status == JobStatus.FAILED
+    assert "merge" in scan.error
+    assert _rows(db, root) == before
+
+
+def test_a_merge_elsewhere_does_not_hold_scans(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    _job(db, folder)
+    other = tmp_path / "other"
+    other.mkdir()
+    assert folder_journal.scan_refusal(db, str(other)) is None
+
+
+def test_a_scan_started_mid_merge_keeps_the_rows(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    ids = set(_rows(db, root))
+    real, scans = shutil.copyfile, []
+
+    def scan_then_copy(src, dst):
+        if scans == [] and (root / "new" / "a.jpg").exists():
+            scans.append(_scan(db, "image", root).status)
+        return real(src, dst)
+
+    monkeypatch.setattr(shutil, "copyfile", scan_then_copy)
+    assert _run(db, _job(db, folder)).status == JobStatus.COMPLETED
+    assert scans == [JobStatus.FAILED]
+    assert set(_rows(db, root)) == ids
+
+
+def test_a_merge_does_not_start_beside_a_running_scan(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, lib = _library(db, obs, root)
+    tree = _tree(root)
+    db.add(Job(type=JobType.IMAGE_SCAN, status=JobStatus.RUNNING, library_id=lib.id))
+    db.commit()
+    job = _run(db, _job(db, folder))
+    assert job.status == JobStatus.FAILED
+    assert _tree(root) == tree
+
+
+def test_copies_reach_the_disk_before_any_source_goes(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    events = []
+    real = {name: getattr(os, name) for name in ("fsync", "rename", "remove")}
+
+    def fsync(fd):
+        events.append(("fsync", os.readlink(f"/proc/self/fd/{fd}")))
+        real["fsync"](fd)
+
+    def rename(src, dst):
+        events.append(("rename", str(src)))
+        real["rename"](src, dst)
+
+    def remove(path):
+        events.append(("remove", str(path)))
+        real["remove"](path)
+
+    for name, fake in (("fsync", fsync), ("rename", rename), ("remove", remove)):
+        monkeypatch.setattr(os, name, fake)
+    assert _run(db, _job(db, folder)).status == JobStatus.COMPLETED
+    temps = [path for kind, path in events if kind == "rename"]
+    assert len(temps) == 3
+    for temp in temps:
+        assert events.index(("fsync", temp)) < events.index(("rename", temp))
+    first = next(
+        i for i, (kind, p) in enumerate(events) if kind == "remove" and f"{root}/old/" in p
+    )
+    synced = {path for kind, path in events[:first] if kind == "fsync"}
+    assert {f"{root}/new", f"{root}/new/sub"} <= synced
+
+
+VIDEO = ("old/a.jpg", "old/v.en.srt", "old/v.mp4", "old/v.nfo")
+MERGED = ["new/v (1).en.srt", "new/v (1).mp4", "new/v (1).nfo"]
+
+
+def _videos(db, obs, root, *more):
+    folder, _ = _library(db, obs, root, names=(*VIDEO, *more, "new/v.mp4"), starred=())
+    return folder
+
+
+def _files(root, side):
+    return sorted(p.relative_to(root).as_posix() for p in (root / side).iterdir())
+
+
+def test_cancel_waits_for_the_end_of_a_group(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    job = _job(db, _videos(db, obs, root, "old/z.jpg"))
+    real = shutil.copyfile
+
+    def cancel_in_the_group(src, dst):
+        if os.path.basename(src).startswith("v."):
+            request_cancel(job.id)
+        return real(src, dst)
+
+    monkeypatch.setattr(shutil, "copyfile", cancel_in_the_group)
+    try:
+        ended = _run(db, job)
+    finally:
+        clear_cancel(job.id)
+    assert ended.status == JobStatus.CANCELLED
+    assert _files(root, "old") == ["old/z.jpg"]
+    assert set(MERGED) <= set(_files(root, "new"))
+    # A second run finds nothing of the group to tear apart.
+    assert _run(db, _job(db, db.query(LibraryFolder).one())).status == JobStatus.COMPLETED
+    assert set(_files(root, "new")) == {*MERGED, "new/v.mp4", "new/a.jpg", "new/z.jpg"}
+
+
+def test_a_group_that_fails_part_way_stays_in_the_source(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder = _videos(db, obs, root)
+    real, calls = shutil.copyfile, []
+
+    def third_fails(src, dst):
+        calls.append(src)
+        if len(calls) == 3:
+            raise OSError(28, "No space left on device")
+        return real(src, dst)
+
+    monkeypatch.setattr(shutil, "copyfile", third_fails)
+    assert _run(db, _job(db, folder)).status == JobStatus.FAILED
+    assert _files(root, "old") == ["old/v.en.srt", "old/v.mp4", "old/v.nfo"]
+    assert _files(root, "new") == ["new/a.jpg", "new/v.mp4"]
+    assert "new/a.jpg" in _rows(db, root).values()
+    assert "old/v.mp4" in _rows(db, root).values()
+
+
+def test_sources_that_hold_a_group_together_go_last(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder = _videos(db, obs, root)
+    real, removed = os.remove, []
+
+    def remove(path):
+        if f"{root}/old/v." in str(path):
+            removed.append(os.path.basename(path))
+        real(path)
+
+    monkeypatch.setattr(os, "remove", remove)
+    _run(db, _job(db, folder))
+    assert removed[-1] == "v.mp4"
+    assert len(removed) == 3
+
+
+@pytest.mark.parametrize(("size", "commits"), [(200, 1), (2, 2)])
+def test_records_are_written_once_per_batch(db, obs, tmp_path, monkeypatch, size, commits):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    monkeypatch.setattr(folder_merge_job, "BATCH_FILES", size)
+    real, seen = folder_ops.commit_moves, []
+
+    def commit(session, moves):
+        # Every original a batch covers is still there when its records are written.
+        seen.append([os.path.exists(old) for old in moves.files])
+        return real(session, moves)
+
+    monkeypatch.setattr(folder_ops, "commit_moves", commit)
+    assert _run(db, _job(db, folder)).status == JobStatus.COMPLETED
+    # The last call moves what names the emptied folders.
+    assert len(seen) == commits + 1
+    assert all(all(present) for present in seen[:-1])
+
+
+def test_a_batch_that_cannot_be_recorded_takes_its_copies_back(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    tree, rows = _tree(root), _rows(db, root)
+
+    def fail(*_args, **_kwargs):
+        raise OperationalError("x", {}, Exception("disk I/O error"))
+
+    monkeypatch.setattr(folder_ops, "repath_observatory", fail)
+    assert _run(db, _job(db, folder)).status == JobStatus.FAILED
+    # The copies are gone; an empty destination folder made for them may stay.
+    assert [p for p in _tree(root) if p != "new/sub"] == tree
+    assert _rows(db, root) == rows
+    assert _journal(db) is None
+
+
+def test_an_empty_destination_with_records_is_refused(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    (root / "new" / "x.jpg").unlink()  # as a nested drive that is not connected looks
+    message = _refused(db, folder, "old", "new", 400, "invalid")
+    assert "empty" in message
+    assert (root / "old" / "a.jpg").is_file()
+
+
+def test_recovery_removes_the_temp_copies_of_a_dead_job(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    dead, alive = _job(db, folder), _job(db, folder)
+    for job, status in ((dead, JobStatus.CANCELLED), (alive, JobStatus.RUNNING)):
+        job.status = status
+        job.settings = json.dumps(json.loads(job.settings) | {"copying": True})
+    db.commit()
+    (root / "new" / "sub").mkdir()
+    left = root / "new" / "sub" / f".transcoding-merge-{dead.id}"
+    kept = root / "new" / f".transcoding-merge-{alive.id}"
+    left.write_text("half")
+    kept.write_text("half")
+    folder_ops.recover(db)
+    assert not left.exists()
+    assert kept.exists()
+    db.expire_all()
+    assert "copying" not in json.loads(dead.settings)
+
+
+def test_recovery_lists_each_directory_once(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    names = [f"old/{n}.jpg" for n in range(30)]
+    _library(db, obs, root, names=(*names, "new/x.jpg"), starred=())
+    moves = {f"{root}/{n}": f"{root}/new/{os.path.basename(n)}" for n in names}
+    folder_ops.write_journal(db, PathMap(files=moves))
+    for old, new in moves.items():
+        os.rename(old, new)
+    real, listed = os.listdir, []
+
+    def listdir(path="."):
+        listed.append(str(path))
+        return real(path)
+
+    monkeypatch.setattr(os, "listdir", listdir)
+    folder_ops.recover(db)
+    assert _journal(db) is None
+    assert listed.count(f"{root}/old") <= 1
+    assert listed.count(f"{root}/new") <= 1
 
 
 def test_preview_changes_nothing(lib_env, obs):

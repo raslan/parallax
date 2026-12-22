@@ -7,31 +7,24 @@ import os
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, fields
-from functools import partial
+from functools import cache, partial
 
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import database, observatory_db
+from app import observatory_db
+from app.models.audio_file import AudioFile
+from app.models.file import File
+from app.models.image import ImageFile
 from app.models.job import Job, JobStatus, JobType
 from app.models.library_folder import LibraryFolder
 from app.models.settings import Setting, set_setting
 from app.observatory_db import ObsSession
 from app.services import folder_journal, folder_merge, fs_watcher, show_health
-from app.services.common import (
-    apply_lock,
-    arm_cancel,
-    clear_cancel,
-    enter_scan_guard,
-    fail_job,
-    is_ignored_dir,
-    log,
-    now,
-    request_cancel,
-    should_cancel,
-)
-from app.services.folder_busy import LIBRARIES, is_busy, job_settings, overlaps
-from app.services.folder_journal import JOURNAL_KEY
+from app.services.common import apply_lock, is_ignored_dir, now, request_cancel
+from app.services.folder_busy import LIBRARIES, is_busy
+from app.services.folder_journal import JOURNAL_KEY, folder_job_paths, job_settings
 from app.services.folder_merge import MergePlan, OverlappingMerge, plan_merge
 from app.services.folder_paths import PathMap, repath_main
 from app.services.library_folders import Kind, folder_key
@@ -67,7 +60,7 @@ def _invalid(message: str) -> FolderOpError:
     return FolderOpError(400, "invalid", message)
 
 
-def _missing() -> FolderOpError:
+def missing() -> FolderOpError:
     return FolderOpError(404, "not_found", "That folder does not exist")
 
 
@@ -76,14 +69,14 @@ def _entry(parent: str, name: str) -> str:
     try:
         names = os.listdir(parent)
     except (FileNotFoundError, NotADirectoryError) as e:
-        raise _missing() from e
+        raise missing() from e
     if name in names:
         return name
     wanted = unicodedata.normalize("NFC", name)
     for found in names:
         if unicodedata.normalize("NFC", found) == wanted:
             return found
-    raise _missing()
+    raise missing()
 
 
 def disk_dir(root: str, rel: str) -> str:
@@ -96,7 +89,7 @@ def disk_dir(root: str, rel: str) -> str:
         if os.path.islink(path):
             raise _invalid("Links cannot be changed")
         if not os.path.isdir(path):
-            raise _missing()
+            raise missing()
     try:
         resolve_inside(root, path)
     except SandboxError as e:
@@ -175,24 +168,35 @@ def commit_moves(db: Session, moves: PathMap) -> bool:
     return saved
 
 
-def _listed(path: str) -> bool:
-    """Whether the parent lists exactly this name, which a case-blind filesystem cannot fake."""
-    parent, name = os.path.split(path)
-    try:
-        return name in os.listdir(parent)
-    except (FileNotFoundError, NotADirectoryError):
-        return False
+def _lister() -> Callable[[str], bool]:
+    """Whether the parent lists exactly a name, which a case-blind filesystem cannot fake. Reads
+    each directory once: use one only while nothing moves."""
+
+    @cache
+    def names(parent: str) -> frozenset[str]:
+        try:
+            return frozenset(os.listdir(parent))
+        except (FileNotFoundError, NotADirectoryError):
+            return frozenset()
+
+    def listed(path: str) -> bool:
+        parent, name = os.path.split(path)
+        return name in names(parent)
+
+    return listed
 
 
-def _still_there(old: str, new: str) -> bool:
+def _still_there(old: str, new: str, listed: Callable[[str], bool]) -> bool:
     # A link into the moved folder stays listed and now dangles: it did not stay where it was.
     dangling = os.path.islink(old) and not os.path.exists(old) and not os.path.islink(new)
-    return _listed(old) and not dangling
+    return listed(old) and not dangling
 
 
 def _moved_part(moves: PathMap) -> PathMap:
+    listed = _lister()
+
     def moved(entries):
-        return {o: n for o, n in entries.items() if _listed(n) and not _still_there(o, n)}
+        return {o: n for o, n in entries.items() if listed(n) and not _still_there(o, n, listed)}
 
     return PathMap(moved(moves.dirs), moved(moves.files), moved(moves.folders), moves.fresh)
 
@@ -213,19 +217,20 @@ def _root_reachable(path: str, roots: Sequence[str]) -> bool:
 def _discard_unmoved(db: Session, moves: PathMap) -> None:
     """Drop what never moved, or what has since left the disk; wait for an unmounted drive."""
     roots = _library_roots(db)
+    listed = _lister()
 
     def left(entries):
         return {
             old: new
             for old, new in entries.items()
-            if _still_there(old, new)
-            or _listed(new)
+            if _still_there(old, new, listed)
+            or listed(new)
             or not (_root_reachable(old, roots) or _root_reachable(new, roots))
         }
 
     rest = PathMap(left(moves.dirs), left(moves.files), left(moves.folders), moves.fresh)
     planned = {**rest.dirs, **rest.files, **rest.folders}
-    if all(_still_there(old, new) for old, new in planned.items()):
+    if all(_still_there(old, new, listed) for old, new in planned.items()):
         clear_journal(db)
     elif rest != moves:
         write_journal(db, rest)
@@ -270,6 +275,7 @@ def recover(db: Session) -> None:
     """Finish a folder change a stop or failure interrupted, or forget one that never started.
     Never raises: it runs before the app is up."""
     try:
+        _sweep_temps(db)
         setting = _journal(db)
         if setting is None:
             return
@@ -391,11 +397,11 @@ def _roll_forward(db: Session, cause: BaseException) -> None:
     raise cause
 
 
-def _library_paths(db: Session) -> dict[tuple[Kind, int], str]:
+def library_paths(db: Session) -> dict[tuple[Kind, int], str]:
     return {(kind, i): p for kind, model, _ in LIBRARIES for i, p in db.query(model.id, model.path)}
 
 
-def _rewatch(before: dict[tuple[Kind, int], str], after: dict[tuple[Kind, int], str]) -> None:
+def rewatch(before: dict[tuple[Kind, int], str], after: dict[tuple[Kind, int], str]) -> None:
     for (kind, library_id), path in after.items():
         if before.get((kind, library_id)) != path:
             fs_watcher.unwatch_library(library_id, kind=kind)
@@ -407,12 +413,12 @@ def retry_pending(db: Session) -> None:
     with apply_lock:
         if _journal(db) is None:
             return
-        before = _library_paths(db)
+        before = library_paths(db)
         recover(db)
-    _rewatch(before, _library_paths(db))
+    rewatch(before, library_paths(db))
 
 
-def _require_settled(db: Session) -> None:
+def require_settled(db: Session) -> None:
     """Finish an earlier change, or refuse: a new journal must not replace an unfinished one."""
     recover(db)
     if pending := _journal(db):
@@ -428,7 +434,7 @@ def _require_settled(db: Session) -> None:
 
 
 def _rename(db: Session, root: str, rel: str, name: str) -> str:
-    _require_settled(db)
+    require_settled(db)
     if not rel.strip("/"):
         raise _invalid("The top folder cannot be renamed")
     src = disk_dir(root, rel)
@@ -450,19 +456,19 @@ def _rename(db: Session, root: str, rel: str, name: str) -> str:
 def rename_folder(db: Session, folder: LibraryFolder, rel: str, name: str) -> str:
     """Rename the folder at `rel` inside `folder`, keeping its records; returns the new `rel`."""
     root = folder.path
-    before = _library_paths(db)
+    before = library_paths(db)
     try:
         with apply_lock:
             dst = _rename(db, root, rel, name)
     except PermissionError as e:
         raise FolderOpError(400, "os_error", e.strerror or str(e)) from e
     finally:
-        _rewatch(before, _library_paths(db))
+        rewatch(before, library_paths(db))
     return os.path.relpath(dst, root)
 
 
 @dataclass(frozen=True)
-class _Merge:
+class Merge:
     """A planned merge, and every spelling the records under it may use."""
 
     plan: MergePlan
@@ -513,7 +519,7 @@ def _spellings(db: Session, src: str, dst: str) -> tuple[tuple[str, str, str], .
     return tuple(dict.fromkeys(found))
 
 
-def _check_roots(db: Session, merge: _Merge) -> None:
+def _check_roots(db: Session, merge: Merge) -> None:
     """Library paths are unique, so two landing on one would leave the records unsaveable."""
     gone = PathMap(dirs=merge.records([], merge.plan.folders).folders)
     for model in (LibraryFolder, *(model for _, model, _ in LIBRARIES)):
@@ -526,19 +532,33 @@ def _check_roots(db: Session, merge: _Merge) -> None:
             )
 
 
+def _check_mounted(db: Session, merge: Merge) -> None:
+    """An empty folder with records under it looks like a drive that is not connected."""
+    if os.listdir(merge.dst):
+        return
+    for prefix in {f"{dest}/" for _, _, dest in merge.spellings}:
+        for model in (File, ImageFile, AudioFile):
+            under = func.substr(model.path, 1, len(prefix)) == prefix
+            if db.query(model.id).filter(under).first():
+                raise _invalid(
+                    "The destination is empty on disk but has records, as a drive that is not "
+                    "connected would. Reconnect it, or refresh the library first."
+                )
+
+
 def _ends(root: str, source: str, dest: str) -> tuple[str, str]:
     if not source.strip("/"):
         raise _invalid("The top folder cannot be merged into another")
     src = disk_dir(root, source)
     dst = os.path.normpath(disk_dir(root, dest))
     if not os.path.isdir(dst):
-        raise _missing()
+        raise missing()
     if _within(dst, src):
         raise _invalid("A folder cannot be merged into itself")
     return src, dst
 
 
-def _plan(db: Session, root: str, source: str, dest: str) -> _Merge:
+def planned_merge(db: Session, root: str, source: str, dest: str) -> Merge:
     src, dst = _ends(root, source, dest)
     try:
         plan = plan_merge(src, dst)
@@ -547,12 +567,13 @@ def _plan(db: Session, root: str, source: str, dest: str) -> _Merge:
             "A subfolder has the same name as a folder being merged. Rename the subfolder first."
         ) from e
     links = frozenset(old for old, _ in plan.moves if os.path.islink(old) and os.path.isdir(old))
-    merge = _Merge(plan, src, dst, links, _spellings(db, src, dst))
+    merge = Merge(plan, src, dst, links, _spellings(db, src, dst))
     _check_roots(db, merge)
+    _check_mounted(db, merge)
     return merge
 
 
-def _merge_now(db: Session, merge: _Merge) -> None:
+def _merge_now(db: Session, merge: Merge) -> None:
     plan = merge.plan
 
     def disk(undo: folder_merge.Undo) -> PathMap:
@@ -571,22 +592,22 @@ def _merge_now(db: Session, merge: _Merge) -> None:
 
 def preview_merge(db: Session, folder: LibraryFolder, source: str, dest: str) -> MergePlan:
     with _os_errors():
-        return _plan(db, folder.path, source, dest).plan
+        return planned_merge(db, folder.path, source, dest).plan
 
 
 def merge_folders(db: Session, folder: LibraryFolder, source: str, dest: str) -> MergePlan:
     """Merge `source` into `dest` now. A plan that has to copy is returned with nothing done."""
     root = folder.path
-    before = _library_paths(db)
+    before = library_paths(db)
     try:
         with _os_errors(), apply_lock:
-            _require_settled(db)
-            merge = _plan(db, root, source, dest)
+            require_settled(db)
+            merge = planned_merge(db, root, source, dest)
             ensure_idle(db, [merge.src, merge.dst])
             if not merge.plan.copies:
                 _merge_now(db, merge)
     finally:
-        _rewatch(before, _library_paths(db))
+        rewatch(before, library_paths(db))
     return merge.plan
 
 
@@ -622,132 +643,17 @@ def cancel_merges(db: Session, folder_id: int) -> None:
     db.commit()
 
 
-def _record_copy(
-    db: Session, merge: _Merge, unsaved: list[tuple[str, str]], move: tuple[str, str]
-) -> list[tuple[str, str]]:
-    """Point the records at a finished copy, then delete the original. Returns the moves a kept
-    journal still has to carry, which the next journal must not drop."""
-    old, new = move
-    pending = [*unsaved, move]
-    records = merge.records(pending, {})
-    try:
-        write_journal(db, records)
-        saved = commit_moves(db, records)
-    except ObservatoryNotSaved:
-        os.remove(old)
-        raise
-    except BaseException:
-        db.rollback()
-        os.remove(new)
-        if unsaved:
-            write_journal(db, merge.records(unsaved, {}))
-        else:
-            clear_journal(db)
-        raise
-    if saved:
-        clear_journal(db)
-    os.remove(old)
-    return [] if saved else pending
-
-
-def _settle(db: Session, merge: _Merge, complete: bool) -> None:
-    """Remove the folders a copy merge emptied and move the data that names them."""
-    db.rollback()
-    moved = [
-        (old, new)
-        for old, new in merge.plan.moves
-        if not os.path.lexists(old) and os.path.lexists(new)
-    ]
-    if not (moved or complete):
-        return
-    with apply_lock:
-        write_journal(db, merge.records(moved, merge.plan.folders))
-        removed = folder_merge.remove_emptied(merge.plan.folders, complete, [])
-        records = merge.records(moved, removed)
-        write_journal(db, records)
-        if commit_moves(db, records):
-            clear_journal(db)
-
-
-def _copy_files(db: Session, job: Job, merge: _Merge) -> bool:
-    """Move file by file across mounts. False when cancelled part way."""
-    moves = merge.plan.moves
-    job.total_files = len(moves)
-    unsaved: list[tuple[str, str]] = []
-    complete = False
-    try:
-        for done, (old, new) in enumerate(moves, 1):
-            if should_cancel(job.id):
-                break
-            job.current_file = os.path.basename(old)
-            db.commit()
-            folder_merge.copy_file(old, new, f".transcoding-merge-{job.id}")
-            with apply_lock:
-                unsaved = _record_copy(db, merge, unsaved, (old, new))
-            job.processed_files, job.progress = done, 100 * done / len(moves)
-            db.commit()
-        else:
-            complete = True
-    finally:
-        _settle(db, merge, complete)
-    return complete
-
-
-def _libraries_at(db: Session, paths: Sequence[str]) -> list[tuple[Kind, int]]:
-    keys = [folder_key(p) for p in paths]
-    return [
-        (kind, i)
-        for kind, model, _ in LIBRARIES
-        for i, p in db.query(model.id, model.path)
-        if overlaps(p, keys)
-    ]
-
-
-def _merge_job(db: Session, job: Job) -> None:
-    data = job_settings(job.settings)
-    folder = db.get(LibraryFolder, data.get("folder_id"))
-    if folder is None or folder.removed_at is not None:
-        raise _missing()
-    with apply_lock:
-        _require_settled(db)
-        merge = _plan(db, folder.path, data["source"], data["dest"])
-        ensure_idle(db, [merge.src, merge.dst], own=job.id, statuses=[JobStatus.RUNNING])
-    with contextlib.ExitStack() as scans:
-        for kind, library_id in _libraries_at(db, [merge.src, merge.dst]):
-            enter_scan_guard(scans, db, job, kind, library_id)
-        complete = _copy_files(db, job, merge)
-    if complete:
-        job.status, job.progress = JobStatus.COMPLETED, 100.0
-    else:
-        job.status, job.error = JobStatus.CANCELLED, "Cancelled by user"
-    job.current_file, job.finished_at = "", now()
+def _sweep_temps(db: Session) -> None:
+    """Remove the half-written copies of merge jobs that died; their drive may still be away."""
+    over = Job.status.notin_([JobStatus.PENDING, JobStatus.RUNNING])
+    marked = Job.settings.contains('"copying"')
+    for job in db.query(Job).filter(Job.type == JobType.FOLDER_MERGE, over, marked):
+        data = job_settings(job.settings)
+        paths = folder_job_paths(db, data.get("folder_id"), [data.get("dest")])
+        if paths:
+            if not show_health.folder_usable(paths[0]):
+                continue
+            folder_merge.remove_temps(paths[0], folder_merge.temp_name(job.id))
+        data.pop("copying", None)
+        job.settings = json.dumps(data)
     db.commit()
-    log(db, job.id, f"Moved {job.processed_files} of {job.total_files} files")
-
-
-def run_merge_job(job_id: int) -> None:
-    """The queued merge of two folders on different mounts: settings {folder_id, source, dest}."""
-    db = database.SessionLocal()
-    try:
-        started = (
-            db.query(Job)
-            .filter(Job.id == job_id, Job.status == JobStatus.PENDING)
-            .update({"status": JobStatus.RUNNING, "started_at": now()})
-        )
-        db.commit()
-        if not started:
-            return
-        arm_cancel(job_id)
-        job = db.get_one(Job, job_id)
-        before = _library_paths(db)
-        try:
-            _merge_job(db, job)
-        except Exception as e:
-            logger.exception("Folder merge job %s failed", job_id)
-            fail_job(db, job, e)
-            log(db, job_id, str(e), "error")
-        finally:
-            _rewatch(before, _library_paths(db))
-    finally:
-        clear_cancel(job_id)
-        db.close()

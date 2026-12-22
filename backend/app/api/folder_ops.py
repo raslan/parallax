@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import queue
 from app.database import get_db
 from app.models.library_folder import LibraryFolder
-from app.services import folder_merge, folder_ops
+from app.services import folder_merge, folder_merge_job, folder_ops
 
 router = APIRouter(prefix="/library-folders", tags=["library-folders"])
 
@@ -86,7 +86,7 @@ async def merge_folder(folder_id: int, body: FolderMerge, db: Session = Depends(
 
     job_id = await run_in_threadpool(merge)
     if job_id is not None:
-        await queue.enqueue(job_id, folder_ops.run_merge_job, job_id)
+        await queue.enqueue(job_id, folder_merge_job.run_merge_job, job_id)
     return MergeStarted(job_id=job_id)
 
 

@@ -3,7 +3,7 @@
 import json
 import os
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 
@@ -157,37 +157,61 @@ def _moved(moves: PathMap, path: str | None) -> str | None:
     return new if new != path else None
 
 
+def _stored(db: Session, model: type, columns: tuple[str, ...]) -> list:
+    """(id, *columns) of every row: far cheaper than loading the rows, and few of them move."""
+    db.flush()  # autoflush is off, and an earlier pass may have changed these columns
+    return db.query(model.id, *(getattr(model, column) for column in columns)).all()
+
+
+def _rows(db: Session, model: type, ids: Iterable[int]) -> dict:
+    wanted = list(ids)
+    found = {}
+    for start in range(0, len(wanted), 900):  # SQLite limits the variables of one query
+        chunk = wanted[start : start + 900]
+        found |= {row.id: row for row in db.query(model).filter(model.id.in_(chunk))}
+    return found
+
+
 def _repath_replaceable(
     db: Session, model: type, column: str, forget: Callable, moves: PathMap
 ) -> None:
-    rows = db.query(model).all()
-    moving = {row: new for row in rows if (new := _moved(moves, getattr(row, column)))}
+    stored = _stored(db, model, (column,))
+    moving = {row_id: new for row_id, path in stored if (new := _moved(moves, path))}
     targets = set(moving.values())
-    for row in rows:
-        if row not in moving and getattr(row, column) in targets:
-            forget(db, row)
+    stale = [row_id for row_id, path in stored if row_id not in moving and path in targets]
+    rows = _rows(db, model, [*stale, *moving])
+    for row_id in stale:
+        forget(db, rows[row_id])
     # The unit of work would run the updates before these deletes and hit UNIQUE.
     db.flush()
-    for row, new in moving.items():
+    for row_id, new in moving.items():
+        row = rows[row_id]
         setattr(row, column, new)
         if hasattr(row, "filename"):
             row.filename = os.path.basename(new)
 
 
 def _repath_plain(db: Session, model: type, columns: tuple[str, ...], moves: PathMap) -> None:
-    for row in db.query(model).all():
-        for column in columns:
-            if new := _moved(moves, getattr(row, column)):
-                setattr(row, column, new)
+    changed = {}
+    for row_id, *values in _stored(db, model, columns):
+        pairs = zip(columns, values, strict=True)
+        if new := {column: path for column, value in pairs if (path := _moved(moves, value))}:
+            changed[row_id] = new
+    for row_id, row in _rows(db, model, changed).items():
+        for column, path in changed[row_id].items():
+            setattr(row, column, path)
 
 
 def _repath_origins(db: Session, moves: PathMap) -> None:
     """An original whose file is gone names no moved file, only a folder that may be removed."""
     removed = PathMap(dirs=moves.folders)
-    for row in db.query(Backup).all():
-        parent, name = os.path.split(row.original_path)
+    changed = {}
+    for row_id, path in _stored(db, Backup, ("original_path",)):
+        parent, name = os.path.split(path)
         if new := removed.apply(parent):
-            row.original_path = os.path.join(new, name)
+            changed[row_id] = os.path.join(new, name)
+    for row_id, row in _rows(db, Backup, changed).items():
+        row.original_path = changed[row_id]
 
 
 def _repath_json(db: Session, key: str, moves: PathMap, only: str | None = None) -> None:

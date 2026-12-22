@@ -44,6 +44,8 @@ class MergePlan:
     copies: bool  # any move crosses a mount boundary
     folders: dict[str, str]  # every source directory -> its destination, the top one included
     fresh: frozenset[str]  # destination directories that do not exist yet
+    # `moves` again, as units that stay together: a media file with its sidecars or Live pair.
+    groups: list[list[tuple[str, str]]]
 
 
 def _nfc(text: str) -> str:
@@ -168,8 +170,8 @@ def _matching_dirs(dirs: Iterable[str], there: dict[str, bool]) -> dict[str, str
 
 def _plan_directory(
     target: str, dirs: list[str], links: list[str], files: list[str]
-) -> tuple[dict[str, str], list[tuple[str, str]]]:
-    """({source directory: new name}, [(file or link, new name)]) for one directory."""
+) -> tuple[dict[str, str], list[list[tuple[str, str]]]]:
+    """({source directory: new name}, [[(file or link, new name)] per group]) for one directory."""
     there = _listing(target)
     files = [f for f in files if not (f in _IGNORE_FILES and f in there)]
     merged = _matching_dirs(dirs, there)
@@ -179,10 +181,8 @@ def _plan_directory(
     new_dirs = dict(merged)
     for group in whole:
         new_dirs.update(_place(group, taken, reserved))
-    moved: list[tuple[str, str]] = []
-    for group in [[(name, len(name))] for name in links] + _groups(files):
-        moved += _place(group, taken, reserved)
-    return new_dirs, moved
+    alone = [[(name, len(name))] for name in links]
+    return new_dirs, [_place(group, taken, reserved) for group in alone + _groups(files)]
 
 
 def _raise(error: OSError) -> None:
@@ -225,7 +225,7 @@ def _check_overlap(moves: list[tuple[str, str]], folders: dict[str, str]) -> Non
 def plan_merge(src: str, dest: str, mounts: Sequence[str] | None = None) -> MergePlan:
     src, dest = os.path.normpath(src), os.path.normpath(dest)
     folders = {src: dest}
-    moves: list[tuple[str, str]] = []
+    groups: list[list[tuple[str, str]]] = []
     for path, dirs, files in os.walk(src, onerror=_raise, followlinks=False):
         dirs.sort()
         links = [d for d in dirs if os.path.islink(os.path.join(path, d))]
@@ -235,7 +235,11 @@ def plan_merge(src: str, dest: str, mounts: Sequence[str] | None = None) -> Merg
         )
         for name, new in new_dirs.items():
             folders[os.path.join(path, name)] = os.path.join(target, new)
-        moves += [(os.path.join(path, old), os.path.join(target, new)) for old, new in moved]
+        groups += [
+            [(os.path.join(path, old), os.path.join(target, new)) for old, new in group]
+            for group in moved
+        ]
+    moves = [move for group in groups for move in group]
     _check_overlap(moves, folders)
     return MergePlan(
         moves=moves,
@@ -243,6 +247,7 @@ def plan_merge(src: str, dest: str, mounts: Sequence[str] | None = None) -> Merg
         copies=_crosses(moves, _mount_points() if mounts is None else mounts),
         folders=folders,
         fresh=frozenset(d for d in folders.values() if not os.path.isdir(d)),
+        groups=groups,
     )
 
 
@@ -295,11 +300,83 @@ def copy_file(old: str, new: str, temp_name: str) -> None:
             shutil.copyfile(old, temp)
             if os.path.getsize(temp) != os.path.getsize(old):
                 raise OSError(errno.EIO, f"The copy of {os.path.basename(old)} does not match")
-            copy_props(old, temp)
+            # Opened first: the copied permissions may forbid it.
+            with open(temp, "rb") as fh:
+                copy_props(old, temp)
+                os.fsync(fh.fileno())
         _rename_to_free(temp, new)
     finally:
         with contextlib.suppress(OSError):
             os.remove(temp)
+
+
+def remove_copies(paths: Iterable[str]) -> None:
+    for path in paths:
+        try:
+            os.remove(path)
+        except OSError:
+            logger.warning("Could not remove the copy %s", path, exc_info=True)
+
+
+def copy_group(group: list[tuple[str, str]], temp_name: str) -> int:
+    """Copy a whole group or none of it; returns the bytes copied."""
+    placed: list[str] = []
+    try:
+        for old, new in group:
+            copy_file(old, new, temp_name)
+            placed.append(new)
+    except BaseException:
+        remove_copies(placed)
+        raise
+    return sum(os.lstat(new).st_size for new in placed)
+
+
+def _sync_dir(path: str) -> None:
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    except OSError as e:
+        if e.errno not in (errno.EINVAL, errno.ENOTSUP):  # some network mounts cannot
+            raise
+    finally:
+        os.close(fd)
+
+
+def sync_dirs(paths: Iterable[str], top: str) -> None:
+    """Flush the entries of every directory from each of `paths` up to `top`."""
+    found: set[str] = set()
+    for path in paths:
+        folder = os.path.dirname(path)
+        while folder not in found:
+            found.add(folder)
+            if folder in (top, os.path.dirname(folder)):
+                break
+            folder = os.path.dirname(folder)
+    for folder in sorted(found):
+        _sync_dir(folder)
+
+
+def _holds_others(path: str) -> bool:
+    stem = os.path.splitext(path)[0].lower()
+    return _is_media(path) and not stem.endswith(_ARTWORK)
+
+
+def remove_originals(groups: Iterable[list[tuple[str, str]]]) -> None:
+    for group in groups:
+        # Sidecars first: one left without its media would later join another of the same name.
+        for old in sorted((old for old, _ in group), key=_holds_others):
+            os.remove(old)
+
+
+def temp_name(job_id: int) -> str:
+    """What a copy is written as; scans and the watcher ignore the marker."""
+    return f".transcoding-merge-{job_id}"
+
+
+def remove_temps(root: str, name: str) -> None:
+    for path, dirs, files in os.walk(root, followlinks=False):
+        if name in files or name in dirs:  # a copied link to a folder is listed as one
+            remove_copies([os.path.join(path, name)])
 
 
 def _write(path: str, content: bytes) -> None:
