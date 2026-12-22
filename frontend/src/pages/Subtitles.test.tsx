@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import type { ScanFile, SubtitleFileInfo, TitleGroup } from "@/types/subtitle";
@@ -57,7 +57,7 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 Element.prototype.scrollTo = vi.fn() as unknown as Element["scrollTo"];
 
 import { ConfirmProvider } from "@/components/ConfirmProvider";
-import { api, subtitlesApi } from "@/lib/api";
+import { api, observatoryApi, qk, subtitlesApi } from "@/lib/api";
 import { Subtitles } from "./Subtitles";
 
 afterEach(() => {
@@ -185,9 +185,27 @@ function renderAt(search: string) {
       </ConfirmProvider>
     </QueryClientProvider>,
   );
+  return qc;
 }
 
 describe("Subtitles Home", () => {
+  it("keeps the files drawn while the stars of a changed list are read", async () => {
+    vi.mocked(subtitlesApi.scan).mockResolvedValue([video("/m/Film/film.mkv")]);
+    vi.mocked(subtitlesApi.groups).mockResolvedValue([
+      group("movie:film:", "Film", ["/m/Film/film.mkv"], { type: "movie" }),
+    ]);
+    const qc = renderAt("?path=/m&title=movie%3Afilm%3A");
+    await screen.findByText("film.mkv");
+    vi.mocked(observatoryApi.matchFavorites).mockReturnValueOnce(new Promise(() => {}));
+    vi.mocked(subtitlesApi.scan).mockResolvedValue([
+      video("/m/Film/film.mkv"),
+      video("/m/Film/extra.mkv"),
+    ]);
+    await act(() => qc.invalidateQueries({ queryKey: qk.subtitleScan("/m") }));
+    await waitFor(() => expect(observatoryApi.matchFavorites).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("film.mkv")).toBeTruthy();
+  });
+
   it("asks for a folder when the URL names none", () => {
     renderAt("");
     expect(screen.getByText("Pick a folder of videos")).toBeTruthy();

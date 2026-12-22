@@ -32,7 +32,7 @@ export function WorkflowView({
   comparingItem,
   stars,
 }: {
-  /** Which videos are Observatory favorites; the video rows wait until it is known. */
+  /** Favorite marks, for drawing only; the video rows wait for the first answer. */
   stars: {
     favorites: ReadonlySet<string> | undefined;
     error: { error: unknown; retry: () => void } | null;

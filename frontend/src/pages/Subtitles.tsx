@@ -355,7 +355,7 @@ export function Subtitles() {
           <GridSkeleton count={4} minColumnWidth={260} />
         ) : open && stars.error ? (
           <QueryError error={stars.error.error} onRetry={stars.error.retry} />
-        ) : open && !stars.favorites ? (
+        ) : open && !stars.marks ? (
           <GridSkeleton count={4} minColumnWidth={260} />
         ) : open ? (
           <>
@@ -373,7 +373,7 @@ export function Subtitles() {
               }}
             />
             <TitleFiles
-              favorites={stars.favorites!}
+              favorites={stars.marks!}
               titles={titles}
               openKey={open.group.key}
               onOpenTitle={f.openTitle}
@@ -488,7 +488,11 @@ export function Subtitles() {
       {w.wf ? (
         <WorkflowView
           // Before the scan answers there are no paths, which is not "no favorites".
-          stars={f.scanQ.isSuccess ? stars : { favorites: undefined, error: scanError }}
+          stars={
+            f.scanQ.isSuccess
+              ? { favorites: stars.marks, error: stars.error }
+              : { favorites: undefined, error: scanError }
+          }
           w={w}
           hasTmdbKey={!!settingsQ.data?.tmdb_api_key}
           settingsEngine={settingsQ.data?.subtitle_sync_engine ?? "alass"}
