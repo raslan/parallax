@@ -79,6 +79,19 @@ export function durationField<T>(get: (row: T) => Num): FieldDef<T> {
   };
 }
 
+export function favoriteField<T>(get: (row: T) => boolean): FieldDef<T> {
+  return {
+    key: "favorite",
+    label: "Observatory favorite",
+    category: "numeric",
+    valueType: "boolean",
+    operators: ["eq", "neq"],
+    defaultOperator: "eq",
+    defaultValue: true,
+    test: (row, operator) => get(row) === (operator !== "neq"),
+  };
+}
+
 /** When a scan first saw a row ("Added to library"): its `created_at` as unix seconds. */
 export function createdAtSeconds(row: { created_at: string }): number {
   return parseServerDate(row.created_at).getTime() / 1000;

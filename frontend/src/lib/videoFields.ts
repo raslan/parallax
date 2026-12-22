@@ -4,6 +4,7 @@ import {
   createdAtSeconds,
   dateField,
   durationField,
+  favoriteField,
   filenameField,
   orientationField,
   resolutionField,
@@ -48,4 +49,5 @@ export const videoFields: FieldDef<VideoFile>[] = [
     (r) => r.file_height,
   ),
   filenameField((r) => r.filename, { nfc: true }),
+  favoriteField((r) => r.favorite),
 ];

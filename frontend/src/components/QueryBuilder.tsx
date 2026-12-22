@@ -316,7 +316,16 @@ function ValueEditor<T>({
     );
   }
   if (field.valueType === "boolean") {
-    return null;
+    if (field.operators.length <= 1) return null;
+    return (
+      <ChoiceGroup
+        label={field.label}
+        value={operator}
+        onChange={onOperatorChange}
+        itemClassName="text-sm"
+        options={field.operators.map((op) => ({ value: op, label: OPERATOR_PHRASE[op] }))}
+      />
+    );
   }
   const v = (value as { text: string; threshold?: number }) ?? { text: "" };
   return (
@@ -519,6 +528,11 @@ export function QueryBuilder<T>({
                   >
                     {field.label}
                   </span>
+                  {field.valueType === "boolean" && field.operators.length > 1 && (
+                    <span className="border-l px-3 py-2 text-muted-foreground">
+                      {OPERATOR_PHRASE[clause.operator]}
+                    </span>
+                  )}
                   {field.valueType !== "boolean" && (
                     <>
                       <span className="border-l px-3 py-2 text-muted-foreground">

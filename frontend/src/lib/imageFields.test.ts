@@ -8,6 +8,16 @@ const row = (name: string) => ({ filename: name, detections: [] }) as unknown as
 const test = (name: string, operator: string, text: string) =>
   filename!.test!(row(name), operator as never, { text });
 
+describe("image favorite filter", () => {
+  it("matches starred rows with is, and the rest with is not", () => {
+    const f = imageFields.find((x) => x.key === "favorite")!;
+    const starred = { favorite: true } as ImageFile;
+    const plain = { favorite: false } as ImageFile;
+    expect([f.test!(starred, "eq", true), f.test!(plain, "eq", true)]).toEqual([true, false]);
+    expect([f.test!(starred, "neq", true), f.test!(plain, "neq", true)]).toEqual([false, true]);
+  });
+});
+
 describe("image filename filter", () => {
   it("is offered, with the same operators as Cleanup", () => {
     expect(filename).toBeDefined();

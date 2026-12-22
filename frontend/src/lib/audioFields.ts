@@ -4,6 +4,7 @@ import {
   createdAtSeconds,
   dateField,
   durationField,
+  favoriteField,
   filenameField,
   sizeField,
 } from "@/lib/fileFieldFactories";
@@ -23,4 +24,5 @@ export const audioFields: FieldDef<AudioFile>[] = [
     ],
   }),
   filenameField((r) => r.filename, { nfc: true }),
+  favoriteField((r) => r.favorite),
 ];

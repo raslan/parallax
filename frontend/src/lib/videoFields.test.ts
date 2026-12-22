@@ -4,6 +4,16 @@ import { evaluateClauses, type Clause } from "@/hooks/useQueryBuilder";
 import { catalogueToVideoFile } from "@/lib/videoFile";
 import type { VideoFile } from "@/types/file";
 
+describe("videoFields favorite", () => {
+  it("matches starred rows with is, and the rest with is not", () => {
+    const f = videoFields.find((x) => x.key === "favorite")!;
+    const starred = { favorite: true } as VideoFile;
+    const plain = { favorite: false } as VideoFile;
+    expect([f.test!(starred, "eq", true), f.test!(plain, "eq", true)]).toEqual([true, false]);
+    expect([f.test!(starred, "neq", true), f.test!(plain, "neq", true)]).toEqual([false, true]);
+  });
+});
+
 const F = Object.fromEntries(videoFields.map((f) => [f.key, f]));
 
 const NOW = Math.floor(Date.now() / 1000);

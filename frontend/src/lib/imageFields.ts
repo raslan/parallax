@@ -3,6 +3,7 @@ import type { ImageFile } from "@/types/image";
 import {
   createdAtSeconds,
   dateField,
+  favoriteField,
   filenameField,
   resolutionField,
 } from "@/lib/fileFieldFactories";
@@ -112,6 +113,7 @@ const generalFields: FieldDef<ImageFile>[] = [
   dateField("added", "Added to library", createdAtSeconds),
   dateField("file_modified", "Date modified", (r) => r.file_mtime),
   filenameField((r) => r.filename, { nfc: true }),
+  favoriteField((r) => r.favorite),
   {
     key: "no_detections",
     label: "No detections at all",

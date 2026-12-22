@@ -29,10 +29,12 @@ function over<F>(fields: FieldDef<F>[], toFile: (e: ObsEntry) => F | null): Fiel
   }));
 }
 
-const videoOf = (e: ObsEntry) => (e.row ? catalogueToVideoFile(e.row, "") : null);
-const audioOf = (e: ObsEntry) => (e.row ? catalogueToAudioFile(e.row, "") : null);
+const videoOf = (e: ObsEntry) =>
+  e.row ? catalogueToVideoFile(e.row, "", undefined, e.favorite) : null;
+const audioOf = (e: ObsEntry) =>
+  e.row ? catalogueToAudioFile(e.row, "", undefined, e.favorite) : null;
 const imageOf = (heavy: Heavy) => (e: ObsEntry) =>
-  e.row ? catalogueToImageFile(e.row, "", heavy.get(e.row.id)) : null;
+  e.row ? catalogueToImageFile(e.row, "", heavy.get(e.row.id), e.favorite) : null;
 
 /** The fields every kind of the mixed Library has: those the video and image lists share. */
 function shared(video: FieldDef<ObsEntry>[], image: FieldDef<ObsEntry>[]): FieldDef<ObsEntry>[] {

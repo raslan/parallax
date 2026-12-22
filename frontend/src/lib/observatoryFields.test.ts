@@ -44,8 +44,30 @@ const field = (kind: "all" | "image" | "video", key: string, heavy: Heavy = NONE
 describe("fieldsFor", () => {
   it("offers all kinds only what photos and videos share", () => {
     expect(keys(fieldsFor("all", NONE)).sort()).toEqual(
-      ["added", "date", "file_modified", "filename", "orientation", "resolution", "size"].sort(),
+      [
+        "added",
+        "date",
+        "favorite",
+        "file_modified",
+        "filename",
+        "orientation",
+        "resolution",
+        "size",
+      ].sort(),
     );
+  });
+
+  it("reads the entry's star", () => {
+    for (const kind of ["all", "image", "video"] as const) {
+      const f = field(kind, "favorite");
+      const media = kind === "video" ? "video" : "image";
+      const starred = { ...entry({ kind: media }), favorite: true };
+      expect(f.test!(starred, "eq", true)).toBe(true);
+      expect(f.test!(starred, "neq", true)).toBe(false);
+      expect(f.test!(entry({ kind: media }), "neq", true)).toBe(true);
+    }
+    const audio = audioEntryFields.find((f) => f.key === "favorite")!;
+    expect(audio.test!({ ...entry({ kind: "audio" }), favorite: true }, "eq", true)).toBe(true);
   });
 
   it("adds the video fields for videos", () => {
@@ -120,7 +142,7 @@ describe("audioEntryFields", () => {
 
   it("offers what a recording has: length, the dates, size and name", () => {
     expect(keys(audioEntryFields).sort()).toEqual(
-      ["added", "date", "duration", "file_modified", "filename", "size"].sort(),
+      ["added", "date", "duration", "favorite", "file_modified", "filename", "size"].sort(),
     );
   });
 

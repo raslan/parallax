@@ -36,11 +36,20 @@ function row(over: Partial<AudioFile>): AudioFile {
 }
 
 describe("audioFields", () => {
-  it("has exactly the six named fields", () => {
+  it("matches starred rows with is, and the rest with is not", () => {
+    const f = audioFields.find((x) => x.key === "favorite")!;
+    const starred = row({ favorite: true });
+    const plain = row({ favorite: false });
+    expect([f.test!(starred, "eq", true), f.test!(plain, "eq", true)]).toEqual([true, false]);
+    expect([f.test!(starred, "neq", true), f.test!(plain, "neq", true)]).toEqual([false, true]);
+  });
+
+  it("has exactly the seven named fields", () => {
     expect(audioFields.map((f) => f.key).sort()).toEqual([
       "added",
       "date",
       "duration",
+      "favorite",
       "file_modified",
       "filename",
       "size",

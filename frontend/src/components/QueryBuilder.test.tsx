@@ -24,7 +24,28 @@ const FIELDS: FieldDef<object>[] = [
     defaultValue: 10,
     test: () => true,
   },
+  {
+    key: "favorite",
+    label: "Observatory favorite",
+    category: "numeric",
+    valueType: "boolean",
+    operators: ["eq", "neq"],
+    defaultOperator: "eq",
+    defaultValue: true,
+    test: () => true,
+  },
 ];
+
+describe("QueryBuilder two-way condition", () => {
+  it("switches between is and is not, and says which on the pill", () => {
+    render(<Harness onOutside={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+    fireEvent.click(screen.getByRole("option", { name: "Observatory favorite" }));
+    fireEvent.click(screen.getByRole("radio", { name: "is not" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getByRole("button", { name: /Observatory favorite\s*is not$/ })).toBeTruthy();
+  });
+});
 
 function Harness({ onOutside }: { onOutside: () => void }) {
   const qb = useQueryBuilder(FIELDS);
