@@ -11,6 +11,7 @@ from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
 from app.models.settings import get_setting
 from app.services import favorite_relink, folder_journal, thumb_warm, thumbs
+from app.services.audio_mix import track_title
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -169,8 +170,8 @@ def _track(s: dict, kind: str) -> dict:
         "default": bool(disp.get("default")),
     }
     if kind == "audio":
-        # MP4 and MOV hand a track's title back as `name`.
-        track["title"] = track["title"] or tags.get("name")
+        # The same reading the track engine checks an edit against.
+        track["title"] = track_title(tags)
         track["channels"] = _int_or_none(s.get("channels"))
         track["layout"] = s.get("channel_layout")
         track["sample_rate"] = _int_or_none(s.get("sample_rate"))

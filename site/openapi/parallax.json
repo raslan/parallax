@@ -10913,11 +10913,11 @@
           },
           "expect": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/AudioTrackExpect"
             },
             "type": "array",
             "title": "Expect",
-            "description": "Language of each audio track the file had when picked"
+            "description": "The audio tracks the file had when picked; a file that differs is skipped"
           },
           "remove": {
             "items": {
@@ -10964,6 +10964,36 @@
         "required": ["path", "expect"],
         "title": "AudioTrackChange",
         "description": "One video's audio track change. Tracks are numbered from 0 in file order."
+      },
+      "AudioTrackExpect": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": ["language", "title"],
+        "title": "AudioTrackExpect",
+        "description": "One audio track as the details route gave it."
       },
       "AudioTrackInfo": {
         "properties": {

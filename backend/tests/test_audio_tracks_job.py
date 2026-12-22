@@ -10,18 +10,27 @@ from app.models.library import Library
 from app.models.settings import Setting, set_setting
 from app.models.stats import StatEvent
 from app.services import audio_tracks_job as runner
-from app.services import compressor, folder_busy, stats, stream_cache
-from app.services.audio_tracks import TrackChangeError, TracksChanged, apply_change
+from app.services import compressor, folder_busy, organize_files, stats, stream_cache
+from app.services.audio_tracks import (
+    TrackChangeError,
+    TracksChanged,
+    apply_change,
+    probe_tracks,
+)
 from app.services.common import request_cancel
 from tests.test_audio_tracks import _defaults, _ffmpeg, _languages
 
 AC = "/api/audio-controls"
 
 
+def _seen(*languages):
+    return [{"language": language, "title": None} for language in languages]
+
+
 def _change(path, **over):
     base = {
         "path": str(path),
-        "expect": ["jpn", "eng"],
+        "expect": _seen("jpn", "eng"),
         "remove": [],
         "combine": [],
         "default": 1,
@@ -78,14 +87,15 @@ def _fake(monkeypatch, outcome=lambda path, job_id: None):
 def test_a_change_reaches_the_engine_as_sent(db_factory, tmp_path, monkeypatch):
     (a,) = _files(tmp_path, "a.mkv")
     calls = _fake(monkeypatch)
-    change = _change(a, expect=["jpn", "eng", "kor"], remove=[2], languages={"0": "fre"})
+    change = _change(a, expect=_seen("jpn", "eng", "kor"), remove=[2], languages={"0": "fre"})
     job_id = _job(db_factory, [change])
 
     runner.run_audio_tracks_job(job_id)
 
     ((path, got),) = calls
     assert path == a
-    assert got.expect == ("jpn", "eng", "kor") and got.remove == frozenset({2})
+    assert got.expect == (("jpn", None), ("eng", None), ("kor", None))
+    assert got.remove == frozenset({2})
     assert got.combine == () and got.default == 1 and got.languages == {0: "fre"}
     job, data, logs = _read(db_factory, job_id)
     assert "a.mkv: a note" in logs
@@ -290,6 +300,34 @@ def test_the_job_changes_real_files(db_factory, tmp_path, monkeypatch):
     job, data, _ = _read(db_factory, job_id)
     assert job.status == JobStatus.COMPLETED, data
     assert _languages(a) == ["eng", "jpn"] and _defaults(a) == [1, 0]
+
+
+@pytest.mark.parametrize("ext", ["mkv", "mp4", "mov"])
+def test_same_language_tracks_that_swapped_places_are_not_touched(db_factory, tmp_path, ext):
+    path = tmp_path / f"a.{ext}"
+    _ffmpeg(
+        *["-f", "lavfi", "-i", "testsrc=d=1:s=128x72:r=10"],
+        *["-f", "lavfi", "-i", "sine=d=1", "-f", "lavfi", "-i", "sine=f=800:d=1"],
+        *["-map", "0", "-map", "1", "-map", "2", "-c:v", "libx264", "-c:a", "aac"],
+        *["-metadata:s:a:0", "language=jpn", "-metadata:s:a:1", "language=jpn"],
+        *["-metadata:s:a:1", "title=Commentary"],
+        *["-disposition:a:0", "default", "-disposition:a:1", "0"],
+        path,
+    )
+    # What the page holds: the details route's own reading.
+    details = organize_files.get_details([str(path)])[str(path)]["audio_tracks"]
+    stale = [{"language": t["language"], "title": t["title"]} for t in details]
+    first = _job(db_factory, [_change(path, expect=stale)])
+    runner.run_audio_tracks_job(first)
+    assert _read(db_factory, first)[0].status == JobStatus.COMPLETED
+    assert [t.title for t in probe_tracks(str(path))] == ["Commentary", None]
+    swapped = path.read_bytes()
+
+    again = _job(db_factory, [_change(path, expect=stale, default=None, remove=[1])])
+    runner.run_audio_tracks_job(again)
+
+    assert _read(db_factory, again)[1]["results"][0]["error"] == "skipped, tracks changed"
+    assert path.read_bytes() == swapped
 
 
 # The route

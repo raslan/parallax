@@ -191,7 +191,7 @@ function fileChange(file: GroupFile, edit: GroupEdit): TrackChangeBody | null {
   if (unchanged) return null;
   return {
     path: file.path,
-    expect: file.tracks.map((t) => t.language ?? ""),
+    expect: file.tracks.map(({ language, title }) => ({ language, title })),
     remove,
     combine,
     default: chosen,

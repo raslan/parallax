@@ -240,11 +240,20 @@ class OrganizeRootBody(BaseModel):
     path: str
 
 
+class AudioTrackExpect(BaseModel):
+    """One audio track as the details route gave it."""
+
+    language: str | None
+    title: str | None
+
+
 class AudioTrackChange(BaseModel):
     """One video's audio track change. Tracks are numbered from 0 in file order."""
 
     path: str
-    expect: list[str] = Field(description="Language of each audio track the file had when picked")
+    expect: list[AudioTrackExpect] = Field(
+        description="The audio tracks the file had when picked; a file that differs is skipped"
+    )
     remove: list[int] = []
     combine: list[int] = []
     default: int | Literal["master"] | None = None

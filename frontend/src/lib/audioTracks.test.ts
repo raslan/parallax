@@ -62,7 +62,10 @@ describe("groupFiles", () => {
     ]);
     expect(changes[0]).toEqual({
       path: "a",
-      expect: ["jpn", "eng"],
+      expect: [
+        { language: "jpn", title: null },
+        { language: "eng", title: null },
+      ],
       remove: [],
       combine: [],
       default: 1,

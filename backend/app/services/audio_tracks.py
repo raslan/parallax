@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from app.services import file_props, media_length, mp4_boxes
-from app.services.audio_mix import normalize_language
+from app.services.audio_mix import normalize_language, normalize_title, track_title
 from app.services.common import (
     kill_on_cancel,
     replace_source,
@@ -60,7 +60,7 @@ class Track:
 
 @dataclass(frozen=True)
 class TrackChange:
-    expect: tuple[str, ...]  # normalized language per audio track, file order
+    expect: tuple[tuple[str | None, str | None], ...]  # (language, title) per track, file order
     remove: frozenset[int] = frozenset()
     combine: tuple[int, ...] = ()
     default: int | Literal["master"] | None = None
@@ -103,8 +103,7 @@ def _audio_tracks(streams: list[dict]) -> list[Track]:
             channels=_int_or_none(s.get("channels")) or 0,
             sample_rate=_int_or_none(s.get("sample_rate")),
             language=normalize_language(s["tags"].get("language")),
-            # MP4 and MOV hand a track's title back as `name`.
-            title=s["tags"].get("title") or s["tags"].get("name"),
+            title=track_title(s["tags"]),
             default=bool((s.get("disposition") or {}).get("default")),
         )
         for ordinal, s in enumerate(audio)
@@ -132,7 +131,8 @@ def _result(tracks: list[Track], change: TrackChange) -> list[Track]:
 
 def validate_change(tracks: list[Track], change: TrackChange) -> None:
     """Raise TrackChangeError unless `change` can be made to a file holding `tracks`."""
-    if tuple(map(normalize_language, change.expect)) != tuple(t.language for t in tracks):
+    expected = [(normalize_language(lang), normalize_title(title)) for lang, title in change.expect]
+    if expected != [(t.language, normalize_title(t.title)) for t in tracks]:
         raise TracksChanged("The file's audio tracks changed, so nothing was changed")
     if change.combine or change.default == "master":
         raise TrackChangeError("Combining audio tracks is not supported yet")

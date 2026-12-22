@@ -3,16 +3,18 @@ import json
 import os
 import struct
 import subprocess
+from dataclasses import replace
 
 import pytest
 from mutagen.mp4 import MP4, MP4FreeForm
 
 from app.services import audio_tracks, mp4_boxes
-from app.services.audio_mix import normalize_language
+from app.services.audio_mix import normalize_language, track_title
 from app.services.audio_tracks import (
     Track,
     TrackChange,
     TrackChangeError,
+    TracksChanged,
     apply_change,
     probe_tracks,
     validate_change,
@@ -21,6 +23,9 @@ from app.services.common import clear_cancel, request_cancel
 from tests.test_video_data_tracks import _camera_file, _data_tags
 
 _JOB = 4815
+_JPN_ENG = (("jpn", None), ("eng", None))
+_UNTAGGED_ENG = (("", None), ("eng", None))
+_COMMENTARY = (("", None), ("eng", "Commentary"))
 
 
 def _ffmpeg(*args):
@@ -182,7 +187,7 @@ def test_probe_tracks_reads_each_audio_track(clip):
 def test_setting_default_moves_that_track_first_and_keeps_other_flags(clip):
     before, chapters = _others(clip), _chapters(clip)
 
-    _apply(clip, TrackChange(expect=("jpn", "eng"), default=1))
+    _apply(clip, TrackChange(expect=_JPN_ENG, default=1))
 
     a = _audio(clip)
     assert [s["tags"]["language"] for s in a] == ["eng", "jpn"]
@@ -197,7 +202,7 @@ def test_setting_default_moves_that_track_first_and_keeps_other_flags(clip):
 def test_remove_keeps_every_other_stream(clip):
     before, chapters = _others(clip), _chapters(clip)
 
-    _apply(clip, TrackChange(expect=("jpn", "eng"), remove=frozenset({1})))
+    _apply(clip, TrackChange(expect=_JPN_ENG, remove=frozenset({1})))
 
     assert _others(clip) == before and _chapters(clip) == chapters
     assert _codecs(clip) == ["aac"]
@@ -205,7 +210,7 @@ def test_remove_keeps_every_other_stream(clip):
 
 
 def test_removing_the_default_makes_the_first_remaining_default(clip):
-    _apply(clip, TrackChange(expect=("jpn", "eng"), remove=frozenset({1})))
+    _apply(clip, TrackChange(expect=_JPN_ENG, remove=frozenset({1})))
 
     assert _languages(clip) == ["jpn"]
     assert _defaults(clip) == [1]
@@ -214,7 +219,7 @@ def test_removing_the_default_makes_the_first_remaining_default(clip):
 def test_set_language_writes_the_tag_without_reencoding(clip):
     before = [(s["codec_name"], s["nb_read_packets"]) for s in _audio(clip)]
 
-    _apply(clip, TrackChange(expect=("jpn", "eng"), languages={0: "kor"}))
+    _apply(clip, TrackChange(expect=_JPN_ENG, languages={0: "kor"}))
 
     assert _languages(clip) == ["kor", "eng"]
     assert [(s["codec_name"], s["nb_read_packets"]) for s in _audio(clip)] == before
@@ -225,7 +230,7 @@ def test_a_language_change_does_not_hand_out_a_default(tmp_path):
     path = _simple(tmp_path, "mkv", "-disposition:a:0", "0")
     assert _defaults(path) == [0, 0]
 
-    _apply(path, TrackChange(expect=("", "eng"), languages={0: "jpn"}))
+    _apply(path, TrackChange(expect=_UNTAGGED_ENG, languages={0: "jpn"}))
 
     assert _defaults(path) == [0, 0]
     assert [s["disposition"]["default"] for s in _probe(path)["streams"]] == [0, 0, 0, 0]
@@ -236,7 +241,7 @@ def test_an_untagged_track_still_reads_as_untagged_after_a_change(tmp_path, ext)
     path = _simple(tmp_path, ext)
     before, chapters = _others(path), _chapters(path)
 
-    notes = _apply(path, TrackChange(expect=("", "eng"), default=1))
+    notes = _apply(path, TrackChange(expect=_UNTAGGED_ENG, default=1))
 
     assert [t.language for t in probe_tracks(str(path))] == ["eng", ""]
     assert [t.default for t in probe_tracks(str(path))] == [True, False]
@@ -253,7 +258,7 @@ def test_mp4_family_keeps_track_titles_and_the_file_type(tmp_path, ext):
     assert [t.title for t in probe_tracks(str(path))] == [None, "Commentary"]
     before = _others(path)
 
-    _apply(path, TrackChange(expect=("", "eng"), default=1))
+    _apply(path, TrackChange(expect=_COMMENTARY, default=1))
 
     assert [t.title for t in probe_tracks(str(path))] == ["Commentary", None]
     assert _others(path) == before
@@ -271,7 +276,7 @@ def test_mp4_keeps_its_attached_cover(tmp_path):
     )  # fmt: skip
     before = _others(path)
 
-    _apply(path, TrackChange(expect=("", "eng"), remove=frozenset({0})))
+    _apply(path, TrackChange(expect=_UNTAGGED_ENG, remove=frozenset({0})))
 
     assert _others(path) == before
     assert _languages(path) == ["eng"]
@@ -294,19 +299,20 @@ def tracks():
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (TrackChange(expect=("eng", "jpn")), "tracks changed"),
-        (TrackChange(expect=("jpn",)), "tracks changed"),
-        (TrackChange(expect=("jpn", "eng"), remove=frozenset({0, 1})), "at least one"),
-        (TrackChange(expect=("jpn", "eng"), remove=frozenset({5})), "no track"),
-        (TrackChange(expect=("jpn", "eng"), default=2), "no track"),
-        (TrackChange(expect=("jpn", "eng"), languages={-1: "kor"}), "no track"),
-        (TrackChange(expect=("jpn", "eng"), remove=frozenset({0}), default=0), "removed"),
-        (TrackChange(expect=("jpn", "eng"), languages={0: "english"}), "language code"),
-        (TrackChange(expect=("jpn", "eng"), combine=(0, 1)), "not supported"),
-        (TrackChange(expect=("jpn", "eng"), default="master"), "not supported"),
-        (TrackChange(expect=("jpn", "eng")), "nothing to change"),
-        (TrackChange(expect=("jpn", "eng"), default=0), "nothing to change"),
-        (TrackChange(expect=("jpn", "eng"), languages={1: "eng"}), "nothing to change"),
+        (TrackChange(expect=(("eng", None), ("jpn", None))), "tracks changed"),
+        (TrackChange(expect=(("jpn", None),)), "tracks changed"),
+        (TrackChange(expect=(("jpn", "Commentary"), ("eng", None)), default=1), "tracks changed"),
+        (TrackChange(expect=_JPN_ENG, remove=frozenset({0, 1})), "at least one"),
+        (TrackChange(expect=_JPN_ENG, remove=frozenset({5})), "no track"),
+        (TrackChange(expect=_JPN_ENG, default=2), "no track"),
+        (TrackChange(expect=_JPN_ENG, languages={-1: "kor"}), "no track"),
+        (TrackChange(expect=_JPN_ENG, remove=frozenset({0}), default=0), "removed"),
+        (TrackChange(expect=_JPN_ENG, languages={0: "english"}), "language code"),
+        (TrackChange(expect=_JPN_ENG, combine=(0, 1)), "not supported"),
+        (TrackChange(expect=_JPN_ENG, default="master"), "not supported"),
+        (TrackChange(expect=_JPN_ENG), "nothing to change"),
+        (TrackChange(expect=_JPN_ENG, default=0), "nothing to change"),
+        (TrackChange(expect=_JPN_ENG, languages={1: "eng"}), "nothing to change"),
     ],
 )
 def test_invalid_changes_are_refused(tracks, change, message):
@@ -317,19 +323,32 @@ def test_invalid_changes_are_refused(tracks, change, message):
 @pytest.mark.parametrize(
     "change",
     [
-        TrackChange(expect=("jpn", "eng"), default=1),
-        TrackChange(expect=("jpn", "eng"), remove=frozenset({1})),
-        TrackChange(expect=("jpn", "eng"), languages={1: "und"}),
+        TrackChange(expect=_JPN_ENG, default=1),
+        TrackChange(expect=_JPN_ENG, remove=frozenset({1})),
+        TrackChange(expect=_JPN_ENG, languages={1: "und"}),
     ],
 )
 def test_real_changes_are_accepted(tracks, change):
     validate_change(tracks, change)
 
 
+def test_a_title_is_compared_without_surrounding_space():
+    titled = [replace(_track(0, "jpn", default=True), title=" Main "), _track(1, "jpn")]
+
+    validate_change(titled, TrackChange(expect=(("jpn", "Main"), ("jpn", "")), default=1))
+    with pytest.raises(TracksChanged):
+        validate_change(titled, TrackChange(expect=(("jpn", ""), ("jpn", "Main")), default=1))
+
+
+def test_a_title_is_read_whatever_the_case_of_the_tag_name():
+    assert track_title({"TITLE": "Mix"}) == track_title({"name": "Mix"}) == "Mix"
+    assert track_title({"language": "eng"}) is None and track_title(None) is None
+
+
 def test_choosing_the_first_track_clears_a_second_default():
     both = [_track(0, "jpn", default=True), _track(1, "eng", default=True)]
 
-    validate_change(both, TrackChange(expect=("jpn", "eng"), default=0))
+    validate_change(both, TrackChange(expect=_JPN_ENG, default=0))
 
 
 def _assert_untouched(path, digest):
@@ -346,7 +365,7 @@ def test_unsupported_container_fails_and_leaves_the_file(tmp_path):
     digest = _digest(path)
 
     with pytest.raises(TrackChangeError, match=r"\.avi"):
-        _apply(path, TrackChange(expect=("", ""), default=1))
+        _apply(path, TrackChange(expect=(("", None), ("", None)), default=1))
 
     _assert_untouched(path, digest)
 
@@ -356,7 +375,7 @@ def test_an_unreadable_file_is_refused(tmp_path):
     path.write_bytes(b"not a video")
 
     with pytest.raises(TrackChangeError, match="could not be read"):
-        _apply(path, TrackChange(expect=("jpn", "eng"), default=1))
+        _apply(path, TrackChange(expect=_JPN_ENG, default=1))
 
 
 def test_failed_ffmpeg_leaves_the_file_and_no_temp(clip, monkeypatch):
@@ -368,7 +387,7 @@ def test_failed_ffmpeg_leaves_the_file_and_no_temp(clip, monkeypatch):
     )
 
     with pytest.raises(TrackChangeError, match="boom"):
-        _apply(clip, TrackChange(expect=("jpn", "eng"), default=1))
+        _apply(clip, TrackChange(expect=_JPN_ENG, default=1))
 
     _assert_untouched(clip, digest)
 
@@ -378,7 +397,7 @@ def test_a_shortened_result_never_replaces_the_file(clip, monkeypatch):
     monkeypatch.setattr(audio_tracks.media_length, "cut_short", lambda *a, **k: "came out short")
 
     with pytest.raises(TrackChangeError, match="came out short"):
-        _apply(clip, TrackChange(expect=("jpn", "eng"), default=1))
+        _apply(clip, TrackChange(expect=_JPN_ENG, default=1))
 
     _assert_untouched(clip, digest)
 
@@ -393,7 +412,7 @@ def test_a_tag_the_container_did_not_take_leaves_the_file(clip, monkeypatch):
     )
 
     with pytest.raises(TrackChangeError, match="expected audio tracks"):
-        _apply(clip, TrackChange(expect=("jpn", "eng"), languages={0: "kor"}))
+        _apply(clip, TrackChange(expect=_JPN_ENG, languages={0: "kor"}))
 
     _assert_untouched(clip, digest)
 
@@ -410,7 +429,7 @@ def test_cancel_leaves_the_file_and_no_temp(clip):
         with pytest.raises(TrackChangeError, match="Cancelled"):
             _apply(
                 clip,
-                TrackChange(expect=("jpn", "eng"), default=1),
+                TrackChange(expect=_JPN_ENG, default=1),
                 job_id=_JOB,
                 progress=progress,
             )
@@ -426,7 +445,7 @@ def test_a_read_only_folder_is_refused_before_any_work(clip, monkeypatch):
     monkeypatch.setattr(audio_tracks, "unwritable_folder", lambda path: "Cannot write to it")
 
     with pytest.raises(TrackChangeError, match="Cannot write"):
-        _apply(clip, TrackChange(expect=("jpn", "eng"), default=1))
+        _apply(clip, TrackChange(expect=_JPN_ENG, default=1))
 
     _assert_untouched(clip, digest)
 
@@ -434,7 +453,7 @@ def test_a_read_only_folder_is_refused_before_any_work(clip, monkeypatch):
 def test_mtime_is_kept(clip):
     os.utime(clip, (1_600_000_000, 1_600_000_000))
 
-    _apply(clip, TrackChange(expect=("jpn", "eng"), default=1))
+    _apply(clip, TrackChange(expect=_JPN_ENG, default=1))
 
     assert os.stat(clip).st_mtime == 1_600_000_000
     assert [p.name for p in clip.parent.iterdir()] == [clip.name]
@@ -489,13 +508,13 @@ def test_a_bitmap_subtitle_mp4_cannot_be_rewritten_with_is_not_dropped(tmp_path,
 
     _refused(
         path,
-        TrackChange(expect=("", "eng"), default=1),
+        TrackChange(expect=_UNTAGGED_ENG, default=1),
         r"subtitle stream \d+ \(dvd_subtitle\).*\.mp4",
         monkeypatch,
     )
 
 
-_RELABEL = TrackChange(expect=("",), languages={0: "kor"})
+_RELABEL = TrackChange(expect=(("", None),), languages={0: "kor"})
 
 
 @pytest.mark.parametrize(("ext", "track"), [(".mov", "mebx"), (".mp4", "mebx"), (".m4v", "gpmd")])
@@ -531,7 +550,7 @@ def test_a_cover_mov_cannot_hold_refuses_the_file(tmp_path, monkeypatch):
 
     _refused(
         path,
-        TrackChange(expect=("", "eng"), default=1),
+        TrackChange(expect=_UNTAGGED_ENG, default=1),
         r"cover picture stream \d+ \(mjpeg\).*\.mov",
         monkeypatch,
     )
@@ -542,7 +561,7 @@ def test_an_unreadable_matroska_cover_refuses_the_file(clip, monkeypatch):
 
     _refused(
         clip,
-        TrackChange(expect=("jpn", "eng"), default=1),
+        TrackChange(expect=_JPN_ENG, default=1),
         r"cover picture stream \d+ \(mjpeg\).*\.mkv",
         monkeypatch,
     )
@@ -571,7 +590,7 @@ def _tagged(folder, ext):
 def test_mp4_family_keeps_the_tags_ffmpeg_drops(tmp_path, ext):
     path = _tagged(tmp_path, ext)
 
-    _apply(path, TrackChange(expect=("", "eng"), default=1))
+    _apply(path, TrackChange(expect=_UNTAGGED_ENG, default=1))
 
     tags = MP4(path).tags
     assert {key: list(tags[key]) for key in _ATOMS} == _ATOMS
@@ -590,7 +609,7 @@ def test_metadata_that_cannot_be_carried_over_fails_the_file(tmp_path, monkeypat
     monkeypatch.setattr(audio_tracks.mp4_boxes, "restore_metadata", broken)
 
     with pytest.raises(TrackChangeError, match="metadata could not be copied"):
-        _apply(path, TrackChange(expect=("", "eng"), default=1))
+        _apply(path, TrackChange(expect=_UNTAGGED_ENG, default=1))
 
     assert _digest(path) == digest
     assert not [p for p in tmp_path.iterdir() if p.name.startswith(".")]
@@ -668,7 +687,7 @@ def test_xmp_and_vendor_boxes_survive(tmp_path, ext):
     before = _metadata(path)
     assert {("udta", b"XMP_"), ("top", b"uuid")} <= set(_names(path))
 
-    _apply(path, TrackChange(expect=("", "eng"), default=1))
+    _apply(path, TrackChange(expect=_UNTAGGED_ENG, default=1))
 
     assert _metadata(path) == before
     assert [t.language for t in probe_tracks(str(path))] == ["eng", ""]
@@ -684,7 +703,7 @@ def test_an_android_gps_atom_stays_beside_its_keys(tmp_path):
     before, tags = _metadata(path), _format_tags(path)
     assert ("udta", gps) in before and tags["location"] == place.decode()
 
-    _apply(path, TrackChange(expect=("", "eng"), default=1))
+    _apply(path, TrackChange(expect=_UNTAGGED_ENG, default=1))
 
     assert _metadata(path) == before
     assert _format_tags(path) == tags
@@ -700,7 +719,7 @@ def test_keys_metadata_stays_where_it_was(tmp_path, ext):
     )  # fmt: skip
     before, tags = _metadata(path), _format_tags(path)
 
-    _apply(path, TrackChange(expect=("", "eng"), default=1))
+    _apply(path, TrackChange(expect=_COMMENTARY, default=1))
 
     assert _metadata(path) == before
     assert _format_tags(path) == tags
@@ -725,7 +744,7 @@ def test_quicktime_keys_under_moov_stay_there(tmp_path):
     before = _metadata(path)
     assert _names(path) == [("moov", b"meta")]
 
-    _apply(path, TrackChange(expect=("", "eng"), default=1))
+    _apply(path, TrackChange(expect=_UNTAGGED_ENG, default=1))
 
     assert _metadata(path) == before
     assert _format_tags(path)["com.apple.quicktime.make"] == "Maker"
@@ -747,7 +766,7 @@ def test_the_file_layout_is_kept(tmp_path, ext, faststart):
     path = source.rename(tmp_path / f"layout.{ext}")
     video, chapters = _video_digest(path), _chapters(path)
 
-    _apply(path, TrackChange(expect=("", "eng"), default=1))
+    _apply(path, TrackChange(expect=_UNTAGGED_ENG, default=1))
 
     order = [kind for kind, _ in _boxes(path.read_bytes())]
     assert (order.index(b"moov") < order.index(b"mdat")) is faststart
@@ -785,7 +804,7 @@ def test_a_metadata_box_that_would_go_missing_refuses_the_file(tmp_path, monkeyp
     monkeypatch.setattr(audio_tracks.mp4_boxes, "restore_metadata", lambda src, out: None)
 
     with pytest.raises(TrackChangeError, match="XMP_"):
-        _apply(path, TrackChange(expect=("", "eng"), default=1))
+        _apply(path, TrackChange(expect=_UNTAGGED_ENG, default=1))
 
     assert _digest(path) == digest
 
@@ -801,6 +820,6 @@ def test_a_tag_that_would_go_missing_refuses_the_file(clip, monkeypatch):
     monkeypatch.setattr(audio_tracks, "_command", forgetful)
 
     with pytest.raises(TrackChangeError, match="'title' would be lost"):
-        _apply(clip, TrackChange(expect=("jpn", "eng"), default=1))
+        _apply(clip, TrackChange(expect=_JPN_ENG, default=1))
 
     assert _digest(clip) == digest

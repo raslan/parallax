@@ -329,7 +329,10 @@ describe("AudioControls, Edit tracks", () => {
     expect(api.applyAudioControls).toHaveBeenCalledWith([
       {
         path: "/r/a.mkv",
-        expect: ["jpn", "eng"],
+        expect: [
+          { language: "jpn", title: null },
+          { language: "eng", title: null },
+        ],
         remove: [],
         combine: [],
         default: 1,

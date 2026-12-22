@@ -77,7 +77,7 @@ def _change_file(
     """Make one file's change. Why it was not made, or None."""
     path = entry["path"]
     change = TrackChange(
-        expect=tuple(entry["expect"]),
+        expect=tuple((t["language"], t["title"]) for t in entry["expect"]),
         remove=frozenset(entry["remove"]),
         combine=tuple(entry["combine"]),
         default=entry["default"],
