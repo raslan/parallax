@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { api, observatoryApi } from "@/lib/api";
+import { api, observatoryApi, qk } from "@/lib/api";
 import { useShellVideoFiles } from "./useShellFiles";
 
 vi.mock("@/lib/api", async (importActual) => ({
@@ -54,8 +54,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function render() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const client = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+
+function render(qc = client()) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter>
       <QueryClientProvider client={qc}>{children}</QueryClientProvider>
@@ -75,6 +77,16 @@ describe("useShellFiles favorites", () => {
 
     arrive(starred());
     await waitFor(() => expect(result.current.files).toHaveLength(2));
+  });
+
+  it("does not trust cached favorites before they are read again", async () => {
+    const qc = client();
+    qc.setQueryData(qk.observatory.data(1), starred());
+    vi.mocked(observatoryApi.data).mockReturnValue(new Promise(() => {}));
+    const { result } = render(qc);
+
+    await waitFor(() => expect(result.current.view?.files).toHaveLength(2));
+    expect(result.current.files).toBeUndefined();
   });
 
   it("stars a row by its catalogue path, not its on-disk spelling", async () => {

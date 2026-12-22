@@ -20,6 +20,7 @@ export function ShowEpisodes({
   onQuery,
   reorder,
   actions,
+  frozen,
   moves,
   selection,
 }: {
@@ -30,6 +31,8 @@ export function ShowEpisodes({
   query: string;
   onQuery: (q: string) => void;
   reorder: ReturnType<typeof useShowReorder>;
+  /** The rows cannot be acted on just now, so they carry no menu. */
+  frozen?: boolean;
   actions: {
     onDelete: (e: ShowEpisode) => void;
     onRedownload: (e: ShowEpisode) => void;
@@ -77,7 +80,7 @@ export function ShowEpisodes({
         <EpisodeTable
           episodes={listed}
           query={query}
-          {...actions}
+          {...(frozen ? {} : actions)}
           moves={moves}
           selection={selection}
         />

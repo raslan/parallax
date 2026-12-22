@@ -44,8 +44,10 @@ describe("useLiveCatalogue", () => {
     expect(invalidate).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(LIVE_CATALOGUE_WINDOW_MS);
-    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["catalogue"] });
+    // A file renamed on disk keeps its star, so the stars are read again with the rows.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["observatory", "data"] });
   });
 
   it("starts a new window for a change after the last read", () => {
@@ -54,7 +56,7 @@ describe("useLiveCatalogue", () => {
     vi.advanceTimersByTime(LIVE_CATALOGUE_WINDOW_MS);
     stream.onChange();
     vi.advanceTimersByTime(LIVE_CATALOGUE_WINDOW_MS);
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledTimes(4);
   });
 
   it("does not read after the page is gone", () => {

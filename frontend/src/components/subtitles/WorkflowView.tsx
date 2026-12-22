@@ -1,4 +1,6 @@
 import { Loader2 } from "lucide-react";
+import { QueryError } from "@/components/QueryError";
+import { ListSkeleton } from "@/components/Skeletons";
 import { MachineSection } from "@/components/subtitles/MachineSection";
 import { MatchesView } from "@/components/subtitles/MatchesView";
 import { RunView } from "@/components/subtitles/RunView";
@@ -28,10 +30,13 @@ export function WorkflowView({
   onCompareRow,
   onCompareItem,
   comparingItem,
-  favorites,
+  stars,
 }: {
-  /** The video paths that are Observatory favorites. */
-  favorites?: ReadonlySet<string>;
+  /** Which videos are Observatory favorites; the video rows wait until it is known. */
+  stars: {
+    favorites: ReadonlySet<string> | undefined;
+    error: { error: unknown; retry: () => void } | null;
+  };
   w: SubtitleWorkflow;
   hasTmdbKey: boolean;
   settingsEngine: string;
@@ -68,6 +73,12 @@ export function WorkflowView({
   );
 
   const body = () => {
+    const { favorites, error } = stars;
+    // Matches and Run list videos, so neither is drawn before their stars are known.
+    if (wf.stage === "matches" || wf.stage === "run") {
+      if (error) return <QueryError error={error.error} onRetry={error.retry} />;
+      if (!favorites) return <ListSkeleton />;
+    }
     if (wf.stage === "titles")
       return (
         <TitlesStep
@@ -95,7 +106,7 @@ export function WorkflowView({
         </p>
       ) : (
         <MatchesView
-          favorites={favorites}
+          favorites={favorites!}
           titles={w.matches.titles}
           rows={w.matches.rows}
           wanted={w.matchesWanted}
@@ -131,7 +142,7 @@ export function WorkflowView({
     if (wf.stage === "run")
       return w.runJob.loaded ? (
         <RunView
-          favorites={favorites}
+          favorites={favorites!}
           entries={w.entries}
           titleOf={titleOf}
           status={w.runJob.status}

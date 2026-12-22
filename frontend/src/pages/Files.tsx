@@ -31,7 +31,7 @@ export function Files() {
   const [playing, setPlaying] = useState<VideoFile | null>(null);
   const [scroller, pageRef] = useScrollParent();
   const builder = useQueryBuilder(videoFields);
-  const { shell, view, items, videoLibraryId } = useVideoFiles(
+  const { shell, view, items, loading, videoLibraryId } = useVideoFiles(
     "video-files",
     search,
     sort.sortKey,
@@ -67,7 +67,7 @@ export function Files() {
       builder={builder}
       folderActions={folderOps}
     >
-      {!view ? (
+      {!view || loading ? (
         <GridSkeleton />
       ) : view.files.length > 0 && items.length === 0 ? (
         <EmptyState

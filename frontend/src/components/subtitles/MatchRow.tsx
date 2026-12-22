@@ -190,7 +190,7 @@ export function MatchRow({
   onCompare,
   favorites,
 }: {
-  favorites?: ReadonlySet<string>;
+  favorites: ReadonlySet<string>;
   cells: (MatchRowState | undefined)[];
   wanted: string[];
   keepExisting: boolean;
@@ -215,7 +215,7 @@ export function MatchRow({
             {episodeLabel(first)}
           </span>
         </TapHint>
-        {favorites?.has(first.video) && <FavoriteMark />}
+        {favorites.has(first.video) && <FavoriteMark />}
       </div>
       {wanted.map((language, i) => {
         const row = cells[i];

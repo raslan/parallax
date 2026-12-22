@@ -278,6 +278,9 @@ export function Subtitles() {
 
   const videoPaths = useMemo(() => files.map((x) => x.path), [files]);
   const stars = useFavoritePaths(videoPaths);
+  const scanError = f.scanQ.error
+    ? { error: f.scanQ.error, retry: () => void f.scanQ.refetch() }
+    : null;
 
   // What the dock acts on: the selected files of the open title, else the selected titles.
   const actionFiles = open
@@ -484,7 +487,8 @@ export function Subtitles() {
       )}
       {w.wf ? (
         <WorkflowView
-          favorites={stars.favorites}
+          // Before the scan answers there are no paths, which is not "no favorites".
+          stars={f.scanQ.isSuccess ? stars : { favorites: undefined, error: scanError }}
           w={w}
           hasTmdbKey={!!settingsQ.data?.tmdb_api_key}
           settingsEngine={settingsQ.data?.subtitle_sync_engine ?? "alass"}

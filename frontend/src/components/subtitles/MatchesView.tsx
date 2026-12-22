@@ -162,7 +162,7 @@ export function MatchesView({
   renderMachine,
   favorites,
 }: {
-  favorites?: ReadonlySet<string>;
+  favorites: ReadonlySet<string>;
   titles: { key: string; name: string }[];
   rows: MatchRowState[];
   wanted: string[];

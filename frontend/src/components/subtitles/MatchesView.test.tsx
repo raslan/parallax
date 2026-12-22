@@ -57,6 +57,7 @@ function renderMatches(
     settingsEngine: "alass",
     downloading: false,
     onDownload: vi.fn(),
+    favorites: new Set<string>(),
     ...overrides,
   };
   render(<MatchesView {...props} />);

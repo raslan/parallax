@@ -6,7 +6,8 @@ const NONE: ReadonlySet<string> = new Set();
 
 /**
  * Which of these absolute paths are Observatory favorites, for pages that have no catalogue rows.
- * `favorites` is undefined until known, so a page holds its list back instead of showing none.
+ * `favorites` is the answer for exactly these paths, read since mount, else undefined.
+ * `marks` may also be the previous list's answer: for drawing stars only, never to decide.
  */
 export function useFavoritePaths(paths: string[]) {
   const sorted = useMemo(() => [...paths].sort(), [paths]);
@@ -14,6 +15,8 @@ export function useFavoritePaths(paths: string[]) {
     queryKey: qk.observatory.favoriteMatch(sorted),
     queryFn: () => observatoryApi.matchFavorites(sorted),
     enabled: sorted.length > 0,
+    // Without both, an answer still fresh in the cache is never read again for a new key.
+    staleTime: 0,
     refetchOnMount: "always",
     // A list that grows while open (a sync, a rescan) must not blank on each change.
     placeholderData: keepPreviousData,
@@ -23,5 +26,8 @@ export function useFavoritePaths(paths: string[]) {
     [query.data],
   );
   const error = query.error ? { error: query.error, retry: () => void query.refetch() } : null;
-  return { favorites: sorted.length === 0 ? NONE : error ? undefined : found, error };
+  if (sorted.length === 0) return { favorites: NONE, marks: NONE, error };
+  const read = query.isFetchedAfterMount && !query.isPlaceholderData;
+  const marks = !error && (read || query.isPlaceholderData) ? found : undefined;
+  return { favorites: read ? marks : undefined, marks, error };
 }

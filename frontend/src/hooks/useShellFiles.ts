@@ -98,15 +98,16 @@ function useShellKindFiles<T>(
   const favoritesQ = useQuery({
     queryKey: qk.observatory.data(folderId),
     queryFn: folderId === null ? skipToken : () => observatoryApi.data(folderId),
+    // Without both, an answer still fresh in the cache is never read again for a new key.
+    staleTime: 0,
     refetchOnMount: "always",
   });
   // Unknown is not "none": a filter on favorites followed by a delete would take keepers.
+  const known = favoritesQ.isFetchedAfterMount && !favoritesQ.error;
   const starred = useMemo(
     () =>
-      favoritesQ.data && !favoritesQ.error
-        ? new Set(favoritesQ.data.favorites.map((f) => f.path))
-        : undefined,
-    [favoritesQ.data, favoritesQ.error],
+      known && favoritesQ.data ? new Set(favoritesQ.data.favorites.map((f) => f.path)) : undefined,
+    [known, favoritesQ.data],
   );
 
   const { view, root } = shell;

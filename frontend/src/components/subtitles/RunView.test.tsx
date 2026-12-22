@@ -41,6 +41,7 @@ function renderRun(
     onCancel: vi.fn(),
     onRetry: vi.fn(),
     onCompare: vi.fn(),
+    favorites: new Set<string>(),
   };
   render(
     <MemoryRouter>

@@ -15,6 +15,7 @@ const calls = vi.hoisted(() => ({
   merge: vi.fn(),
   toast: vi.fn(),
   libraries: vi.fn(),
+  stars: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({
@@ -25,14 +26,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    observatoryApi: {
-      data: () =>
-        Promise.resolve({
-          favorites: [{ path: "top.mp4", createdAt: "" }],
-          aliases: [],
-          covers: [],
-        }),
-    },
+    observatoryApi: { data: () => calls.stars() as unknown },
     folderOpsApi: {
       rename: calls.rename,
       listFolders: calls.listFolders,
@@ -114,6 +108,12 @@ beforeEach(() => {
   for (const f of [calls.rename, calls.listFolders, calls.mergePreview, calls.merge, calls.toast]) {
     f.mockReset();
   }
+  calls.stars.mockReset();
+  calls.stars.mockResolvedValue({
+    favorites: [{ path: "top.mp4", createdAt: "" }],
+    aliases: [],
+    covers: [],
+  });
   calls.libraries.mockReset();
   calls.libraries.mockResolvedValue([
     { id: 10, name: "Movies", path: "/media/movies", file_count: 3 },
@@ -127,6 +127,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Files", () => {
+  it("does not say the filters hide everything while favorites load", async () => {
+    calls.stars.mockReturnValue(new Promise(() => {}));
+    renderPage("/files?lib=1");
+    await screen.findByRole("link", { name: /sub/ });
+    expect(screen.queryByText("No files match your filters.")).toBeNull();
+  });
+
   it("marks an Observatory favorite on its card", async () => {
     renderPage("/files?lib=1");
     await screen.findByText("top.mp4");

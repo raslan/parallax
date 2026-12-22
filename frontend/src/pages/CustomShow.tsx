@@ -187,11 +187,12 @@ export function CustomShow() {
         <ShowEpisodes
           all={starred.all}
           listed={listed}
-          loading={episodes.isLoading || starred.pending}
+          loading={episodes.isLoading || starred.loading}
           syncing={syncing}
           query={query}
           onQuery={setQuery}
           reorder={reorder}
+          frozen={starred.pending}
           actions={{
             onDelete: (e) => void rows.remove(e),
             onRedownload: rows.redownload,
@@ -203,7 +204,7 @@ export function CustomShow() {
       )}
 
       <EpisodeSelectionBar
-        picked={reorder.active ? [] : pick.picked}
+        picked={starred.ifKnown(reorder.active ? [] : pick.picked)}
         forgettable={pick.forgettable}
         deletable={pick.deletable}
         fetchable={pick.fetchable}

@@ -24,5 +24,5 @@ export function useVideoFiles(
     return sortVideoFiles(searchByName(files.filter(matches), search), sortBy, sortDir);
   }, [files, search, sortBy, sortDir, matches]);
 
-  return { shell, browse, view, items, videoLibraryId: libraryId };
+  return { shell, browse, view, items, loading: !files, videoLibraryId: libraryId };
 }
