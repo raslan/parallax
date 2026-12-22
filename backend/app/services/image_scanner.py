@@ -13,6 +13,7 @@ from app.models.image import ImageDetection, ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus
 from app.services import (
+    favorite_relink,
     folder_journal,
     image_formats,  # noqa: F401  (registers HEIC/HEIF with Pillow)
     live_photo,
@@ -371,6 +372,7 @@ def scan_image_library(
         db.commit()
         log(db, job_id, f"Scan complete — {succeeded} scanned, {failed} failed")
         thumb_warm.enqueue("image", library_id)
+        favorite_relink.after_rows_changed(library.folder_id)
 
     except Exception as e:
         fail_job(db, job, e)

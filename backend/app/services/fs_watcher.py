@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.services import folder_journal
+from app.services import favorite_relink, folder_journal
 from app.services.audio_scanner import AUDIO_EXTENSIONS
 from app.services.common import (
     EXCLUDED_DIRS,
@@ -109,14 +109,16 @@ def _apply(kind: Kind, library_id: int, changed: frozenset[str]) -> bool:
     with _apply_lock, watcher_applying(kind, library_id) as free:
         if not free:
             return False
+        folder_id = None  # the library folder whose rows changed
         if kind == "image":
-            _apply_image_changes(library_id, changed)
+            folder_id = _apply_image_changes(library_id, changed)
         elif kind == "audio":
-            _apply_audio_changes(library_id, changed)
+            folder_id = _apply_audio_changes(library_id, changed)
         elif kind == "video":
-            _apply_video_changes(library_id, changed)
+            folder_id = _apply_video_changes(library_id, changed)
         else:
             logger.warning("fs_watcher: unknown watch kind %r for library %s", kind, library_id)
+    favorite_relink.after_rows_changed(folder_id)  # outside the lock: it takes it itself
     return True
 
 
@@ -213,7 +215,7 @@ def _refresh_video_file(db, f, path: str, *, is_new: bool) -> None:
         db.rollback()
 
 
-def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
+def _apply_video_changes(library_id: int, changed: frozenset[str]) -> int | None:
     from app.database import SessionLocal
     from app.models.file import File, FileStatus
     from app.models.library import Library
@@ -224,7 +226,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
     try:
         library = db.get(Library, library_id)
         if not library or _leave_alone(db, "video", library):
-            return
+            return None
 
         # Deletions — stat every row in the library, not just the paths that
         # arrived as delete events. watchdog emits no per-file delete event for
@@ -271,7 +273,7 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
         if new_paths:
             db.expire(library)
             if db.get(Library, library_id) is None:
-                return
+                return None
             new_objs = [
                 File(
                     library_id=library_id,
@@ -314,13 +316,15 @@ def _apply_video_changes(library_id: int, changed: frozenset[str]) -> None:
                 pruned,
             )
             thumb_warm.enqueue("video", library_id)
+            return library.folder_id
     except Exception:
         logger.exception("Watcher: error in video incremental scan for library %d", library_id)
     finally:
         db.close()
+    return None
 
 
-def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
+def _apply_image_changes(library_id: int, changed: frozenset[str]) -> int | None:
     from app.database import SessionLocal
     from app.models.image import ImageDetection, ImageFile
     from app.models.image_library import ImageLibrary
@@ -336,7 +340,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
     try:
         library = db.get(ImageLibrary, library_id)
         if not library or _leave_alone(db, "image", library):
-            return
+            return None
 
         # Deletions — full existence sweep, not just the delete-event paths.
         # watchdog emits no per-file delete event for `rm -rf subdir/`, a trash
@@ -393,7 +397,7 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                     # New file — re-check library still exists before inserting
                     db.expire(library)
                     if db.get(ImageLibrary, library_id) is None:
-                        return
+                        return None
                     index_new_image(db, library_id, path, get_image_metadata)
             except Exception:
                 # One bad image costs only itself, not the rest of the batch.
@@ -410,10 +414,12 @@ def _apply_image_changes(library_id: int, changed: frozenset[str]) -> None:
                 pruned,
             )
             thumb_warm.enqueue("image", library_id)
+            return library.folder_id
     except Exception:
         logger.exception("Watcher: error in image incremental scan for library %d", library_id)
     finally:
         db.close()
+    return None
 
 
 def _refresh_audio_file(db, f, path: str, *, is_new: bool) -> None:
@@ -482,7 +488,7 @@ def _refresh_audio_file(db, f, path: str, *, is_new: bool) -> None:
         db.rollback()
 
 
-def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
+def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> int | None:
     """Audio analogue of _apply_video_changes: same whole-library reconcile
     (delete sweep + disk walk for additions), minus thumbnails (audio has none)."""
     from app.database import SessionLocal
@@ -496,7 +502,7 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
     try:
         library = db.get(AudioLibrary, library_id)
         if not library or _leave_alone(db, "audio", library):
-            return
+            return None
 
         # Deletions — stat every row in the library, not just the paths that
         # arrived as delete events. watchdog emits no per-file delete event for
@@ -543,7 +549,7 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
         if new_paths:
             db.expire(library)
             if db.get(AudioLibrary, library_id) is None:
-                return
+                return None
             new_objs = [
                 AudioFile(
                     library_id=library_id,
@@ -583,10 +589,12 @@ def _apply_audio_changes(library_id: int, changed: frozenset[str]) -> None:
                 len(changed),
                 pruned,
             )
+            return library.folder_id
     except Exception:
         logger.exception("Watcher: error in audio incremental scan for library %d", library_id)
     finally:
         db.close()
+    return None
 
 
 class _Handler:

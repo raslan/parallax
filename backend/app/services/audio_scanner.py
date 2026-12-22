@@ -9,7 +9,7 @@ from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
 from app.models.file import FileStatus
 from app.models.job import Job, JobStatus
-from app.services import folder_journal, media_length
+from app.services import favorite_relink, folder_journal, media_length
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -410,6 +410,7 @@ def scan_audio_library(library_id: int, job_id: int, full: bool = False) -> None
         job.finished_at = now()
         db.commit()
         log(db, job_id, "Audio scan complete")
+        favorite_relink.after_rows_changed(library.folder_id)
 
     except Exception as e:
         fail_job(db, job, e)

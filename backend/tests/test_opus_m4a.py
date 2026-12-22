@@ -14,7 +14,7 @@ from app.models.original import Backup
 from app.services import audio_compressor as ac
 from app.services import audio_toolbox as at
 from app.services import observatory_data as user_data
-from app.services import originals_catalogue
+from app.services import observatory_repath, originals_catalogue
 from tests.audio_samples import needs_ffmpeg, stated_length, tone
 from tests.test_audio_cover_art import _attach, _covers
 
@@ -32,8 +32,10 @@ def db(fs_db, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def stars(obs_db, fs_db, monkeypatch):
-    monkeypatch.setattr(user_data, "ObsSession", sessionmaker(bind=obs_db.get_bind()))
-    monkeypatch.setattr(user_data, "SessionLocal", fs_db)
+    sessions = sessionmaker(bind=obs_db.get_bind())
+    for module in (user_data, observatory_repath):
+        monkeypatch.setattr(module, "ObsSession", sessions)
+        monkeypatch.setattr(module, "SessionLocal", fs_db)
     return obs_db
 
 

@@ -319,6 +319,7 @@ def _adopt_in_background() -> None:
 def for_new_folder(folder_id: int, path: str) -> None:
     """A folder was added or restored: bring in what an older version left in it."""
     from app.database import SessionLocal
+    from app.services import observatory_data
 
     def run() -> None:
         try:
@@ -326,6 +327,7 @@ def for_new_folder(folder_id: int, path: str) -> None:
                 adopt_flat_originals(db, path)
         except Exception:
             logger.exception("Compat: could not record the old backups in %s", path)
+        observatory_data.fingerprint_favorites(folder_id)  # the choices imported below
 
     with SessionLocal() as db:
         import_observatory_choices(db, folder_id=folder_id)

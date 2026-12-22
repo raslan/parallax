@@ -10,8 +10,9 @@ import os
 import threading
 import unicodedata
 from datetime import datetime
+from typing import cast
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import CursorResult, delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -35,7 +36,7 @@ from app.services.path_map import PathMap
 logger = logging.getLogger(__name__)
 
 
-def _fingerprint(path: str) -> tuple[int, str] | None:
+def fingerprint(path: str) -> tuple[int, str] | None:
     """(size, partial hash) of the file, or None when it cannot be read."""
     try:
         size = os.path.getsize(path)
@@ -50,7 +51,7 @@ def set_favorite(
 ) -> None:
     """Star or unstar a path of one folder. Idempotent both ways. `path` is the file on disk."""
     rel_path = normalize_rel(rel_path)
-    found = _fingerprint(path) if on and path else None
+    found = fingerprint(path) if on and path else None
     row = db.get(ObsLibFavorite, (folder_id, rel_path))
     if on:
         if row is None:
@@ -63,7 +64,7 @@ def set_favorite(
     db.commit()
 
 
-def _disk_path(root: str, rel: str) -> str | None:
+def disk_path(root: str, rel: str) -> str | None:
     """Where a star's file is on disk (the disk may spell it NFD), or None when it is gone."""
     for spelling in (rel, unicodedata.normalize("NFD", rel)):
         path = os.path.join(root, spelling)
@@ -82,22 +83,27 @@ def _fingerprint_folder(folder_id: int, root: str) -> int:
         stars = db.execute(stmt).all()
     done = 0
     for rel, size, byte_hash in stars:
-        path = _disk_path(root, rel)
+        path = disk_path(root, rel)
         if path is None:
             continue
         with contextlib.suppress(OSError):
             if byte_hash and os.path.getsize(path) == size:
                 continue
-        if (found := _fingerprint(path)) is None:
+        if (found := fingerprint(path)) is None:
             continue
-        with ObsSession() as db:
-            db.execute(
-                update(ObsLibFavorite)
-                .where(ObsLibFavorite.folder_id == folder_id, ObsLibFavorite.rel_path == rel)
-                .values(size=found[0], byte_hash=found[1])
+        stmt = (
+            update(ObsLibFavorite)
+            .where(
+                ObsLibFavorite.folder_id == folder_id,
+                ObsLibFavorite.rel_path == rel,
+                ObsLibFavorite.size.is_(size),
+                ObsLibFavorite.byte_hash.is_(byte_hash),
             )
+            .values(size=found[0], byte_hash=found[1])
+        )
+        with ObsSession() as db:
+            done += cast(CursorResult, db.execute(stmt)).rowcount
             db.commit()
-        done += 1
     return done
 
 
@@ -113,10 +119,14 @@ def fingerprint_favorites(folder_id: int | None = None) -> int:
             stmt = stmt.where(LibraryFolder.id == folder_id)
         with SessionLocal() as main:
             folders = main.execute(stmt).all()
-        for found_id, root in folders:
-            done += _fingerprint_folder(found_id, root)
     except Exception:
         logger.exception("could not fingerprint favorites")
+        return 0
+    for found_id, root in folders:
+        try:
+            done += _fingerprint_folder(found_id, root)
+        except Exception:
+            logger.exception("could not fingerprint the favorites of folder %s", found_id)
     return done
 
 

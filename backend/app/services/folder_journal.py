@@ -49,6 +49,11 @@ def _merging(db: Session, library_path: str) -> bool:
     return any(_meet(merge_paths(db, job_settings(text)), [library_path]) for (text,) in rows)
 
 
+def changing(db: Session, library_path: str) -> bool:
+    """Whether a folder rename or merge that touches `library_path` is pending or running."""
+    return touches(db, [library_path]) or _merging(db, library_path)
+
+
 def scan_refusal(db: Session, library_path: str) -> Exception | None:
     """Why a scan of `library_path` must not run, or None."""
     if blocks(db, library_path):

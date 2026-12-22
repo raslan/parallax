@@ -245,7 +245,7 @@ def fs_db(tmp_path, monkeypatch):
     from sqlalchemy import event
 
     import app.database
-    from app.services import audio_scanner, image_scanner, scanner, thumb_warm
+    from app.services import audio_scanner, image_scanner, observatory_data, scanner, thumb_warm
 
     engine = create_engine(
         f"sqlite:///{tmp_path / 'fs.db'}", connect_args={"check_same_thread": False}
@@ -259,7 +259,7 @@ def fs_db(tmp_path, monkeypatch):
 
     Base.metadata.create_all(bind=engine)
     factory = sessionmaker(bind=engine)
-    for mod in (app.database, scanner, audio_scanner, image_scanner, thumb_warm):
+    for mod in (app.database, scanner, audio_scanner, image_scanner, thumb_warm, observatory_data):
         monkeypatch.setattr(mod, "SessionLocal", factory)
     thumbs = tmp_path / "thumbs"
     thumbs.mkdir()
