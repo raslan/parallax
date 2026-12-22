@@ -17,9 +17,11 @@ from app import observatory_db
 from app.models.audio_file import AudioFile
 from app.models.file import File
 from app.models.image import ImageFile
+from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
 from app.models.library_folder import LibraryFolder
 from app.models.settings import Setting, set_setting
+from app.models.show import Show
 from app.observatory_db import ObsSession
 from app.services import folder_journal, folder_merge, fs_watcher, show_health
 from app.services.common import apply_lock, is_ignored_dir, now, request_cancel
@@ -28,9 +30,10 @@ from app.services.folder_journal import JOURNAL_KEY, folder_job_paths, job_setti
 from app.services.folder_merge import MergePlan, OverlappingMerge, plan_merge
 from app.services.folder_paths import PathMap, repath_main
 from app.services.library_folders import Kind, folder_key
-from app.services.observatory_repath import repath_observatory
+from app.services.observatory_repath import drop_stubs, repath_observatory
 from app.services.organize_files import _validate_name
 from app.services.sandbox_common import SandboxError, resolve_inside
+from app.services.show_options import folders_overlap
 
 logger = logging.getLogger(__name__)
 
@@ -145,20 +148,25 @@ def _mark_committed(db: Session, moves: PathMap, folders: list[tuple[int, str]])
         setting.value = json.dumps(_dump(moves) | {"committed": folders})
 
 
-def _repath_obs(obs: Session, folders: Sequence[tuple[int, str]], moves: PathMap) -> bool:
+def _repath_obs(
+    obs: Session, folders: Sequence[tuple[int, str]], moves: PathMap, stubs: bool
+) -> bool:
     if observatory_db.newer_schema:
         return False
+    if stubs:  # not on a rerun: the star at a target may be the one that moved there
+        drop_stubs(obs, folders, moves)
     repath_observatory(obs, folders, moves)
     return True
 
 
-def commit_moves(db: Session, moves: PathMap) -> bool:
-    """Re-path and commit the main database, then Observatory. Safe to run twice. False when
+def commit_moves(db: Session, moves: PathMap, stubs: bool = True) -> bool:
+    """Re-path and commit the main database, then Observatory. Safe to run twice, with `stubs`
+    off the second time. False when
     Observatory is from a newer version and was left alone: keep the journal then."""
     folders = _folders(db)
     with ObsSession() as obs:
         repath_main(db, moves)
-        saved = _repath_obs(obs, folders, moves)
+        saved = _repath_obs(obs, folders, moves, stubs)
         _mark_committed(db, moves, folders)
         db.commit()
         try:
@@ -255,6 +263,7 @@ def drop_journal_touching(db: Session, paths: list[str]) -> None:
 def _finish(db: Session, value: str) -> None:
     moves = read_journal(value)
     folders = json.loads(value).get("committed")
+    first = folders is None
     if folders is None:
         moved = _moved_part(moves)
         if not (moved.dirs or moved.files or moved.folders):
@@ -265,7 +274,7 @@ def _finish(db: Session, value: str) -> None:
         _mark_committed(db, moves, folders)
         db.commit()
     with ObsSession() as obs:
-        saved = _repath_obs(obs, folders, moves)
+        saved = _repath_obs(obs, folders, moves, first)
         obs.commit()
     if saved:
         clear_journal(db)
@@ -316,6 +325,32 @@ def _moves(db: Session, src: str, dst: str) -> PathMap:
             old = os.path.join(root, os.path.relpath(src_real, real))
             dirs[old] = os.path.join(root, os.path.relpath(dst_real, real))
     return PathMap(dirs=dirs)
+
+
+def _check_shows(db: Session, moves: PathMap) -> None:
+    """Two shows over one folder would delete each other's files."""
+    shows = [(p, moves.apply(p) or p) for (p,) in db.query(Show.folder)]
+    for i, (old, new) in enumerate(shows):
+        if old != new and any(
+            folders_overlap(new, other) for j, (_, other) in enumerate(shows) if i != j
+        ):
+            raise FolderOpError(
+                409,
+                "show_overlap",
+                "This would leave two custom shows in the same folder or one inside the other.",
+            )
+
+
+def _check_image_names(db: Session, path: str) -> None:
+    real = os.path.realpath(path)
+    for (stored,) in db.query(ImageLibrary.path):
+        top = os.path.realpath(stored)
+        if real == top or not _within(real, top):
+            continue
+        if any(part.startswith("_") for part in os.path.relpath(real, top).split(os.sep)):
+            raise _invalid(
+                'Image libraries skip folders that start with "_", so the photos would disappear.'
+            )
 
 
 def _os_error(e: OSError) -> FolderOpError:
@@ -447,7 +482,12 @@ def _rename(db: Session, root: str, rel: str, name: str) -> str:
     dst = os.path.join(os.path.dirname(src), name)
     if dst != src:
         if os.path.islink(dst) or (os.path.lexists(dst) and not os.path.samefile(src, dst)):
-            raise FolderOpError(409, "folder_exists", "That name is already taken")
+            folder = os.path.isdir(dst) and not os.path.islink(dst)
+            code = "folder_exists" if folder else "name_taken"  # only a folder can be merged into
+            raise FolderOpError(409, code, "That name is already taken")
+        if name.startswith("_"):
+            _check_image_names(db, dst)
+        _check_shows(db, _moves(db, src, dst))
         ensure_idle(db, [src])
         _move(db, src, dst)
     return dst
@@ -560,6 +600,7 @@ def _ends(root: str, source: str, dest: str) -> tuple[str, str]:
 
 def planned_merge(db: Session, root: str, source: str, dest: str) -> Merge:
     src, dst = _ends(root, source, dest)
+    _check_image_names(db, dst)
     try:
         plan = plan_merge(src, dst)
     except OverlappingMerge as e:
@@ -569,6 +610,7 @@ def planned_merge(db: Session, root: str, source: str, dest: str) -> Merge:
     links = frozenset(old for old, _ in plan.moves if os.path.islink(old) and os.path.isdir(old))
     merge = Merge(plan, src, dst, links, _spellings(db, src, dst))
     _check_roots(db, merge)
+    _check_shows(db, PathMap(dirs=merge.records([], plan.folders).folders))
     _check_mounted(db, merge)
     return merge
 

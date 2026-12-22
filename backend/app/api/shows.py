@@ -28,7 +28,13 @@ from app.services import (
     show_video_source,
 )
 from app.services.common import spawn
-from app.services.show_options import get_base_dir, resolve_folder, safe_show_name, set_base_dir
+from app.services.show_options import (
+    folders_overlap,
+    get_base_dir,
+    resolve_folder,
+    safe_show_name,
+    set_base_dir,
+)
 from app.show_schemas import (
     ShowApproveAllBody,
     ShowApproveAllOut,
@@ -77,10 +83,8 @@ def _checked_folder(path: str) -> str:
 
 
 def _check_folder_free(db: Session, folder: str, *, skip: int | None = None) -> None:
-    mine = folder.lower().rstrip("/") + "/"
     for other_id, other in db.query(Show.id, Show.folder):
-        theirs = other.lower().rstrip("/") + "/"
-        if other_id != skip and (mine.startswith(theirs) or theirs.startswith(mine)):
+        if other_id != skip and folders_overlap(folder, other):
             raise HTTPException(409, "Another show already uses this folder or one beside it")
 
 

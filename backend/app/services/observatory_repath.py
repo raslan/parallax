@@ -19,6 +19,7 @@ from app.models.observatory import (
     ObsLibPeaks,
 )
 from app.observatory_db import ObsSession
+from app.services.byte_hash import compute_byte_hash
 from app.services.observatory_keys import InvalidRelPath, normalize_rel
 from app.services.path_map import PathMap
 
@@ -105,6 +106,36 @@ def _repath_table(
         setattr(row, column, new)
 
 
+def _file_at(root: str, rel: str) -> str | None:
+    paths = (os.path.join(root, s) for s in (rel, unicodedata.normalize("NFD", rel)))
+    return next((p for p in paths if os.path.isfile(p)), None)
+
+
+def _is_its_file(star: ObsLibFavorite, path: str) -> bool:
+    if star.byte_hash is None:
+        return False
+    return (os.path.getsize(path), compute_byte_hash(path)) == (star.size, star.byte_hash)
+
+
+def drop_stubs(obs: Session, folders: Sequence[tuple[int, str]], moves: PathMap) -> None:
+    """Drop a star with no file of its own where an unstarred file has just arrived, so it does
+    not pass to that file. Call after the disk move and before the stars are re-keyed."""
+    back = moves.inverted()
+    stars = []
+    for folder_id, root in folders:
+        query = obs.query(ObsLibFavorite).filter(ObsLibFavorite.folder_id == folder_id)
+        stars += [(row, root) for row in query]
+    starred = {unicodedata.normalize("NFC", _full(root, row.rel_path)) for row, root in stars}
+    for row, root in stars:
+        source = back.apply(_full(root, row.rel_path))
+        if source is None or unicodedata.normalize("NFC", source) in starred:
+            continue
+        path = _file_at(root, row.rel_path)
+        if path and not _is_its_file(row, path):
+            obs.delete(row)
+    obs.flush()
+
+
 def repath_observatory(obs: Session, folders: Sequence[tuple[int, str]], moves: PathMap) -> None:
     """Move favorites, names, covers, colours and waveforms; flushes, no commit, safe to rerun.
     `folders` are the library folders' (id, path) as they were BEFORE the move."""
@@ -174,6 +205,7 @@ def follow_moves(moves: PathMap) -> None:
             found = main.execute(select(LibraryFolder.id, LibraryFolder.path)).all()
         folders = [(folder_id, os.path.realpath(path)) for folder_id, path in found]
         with ObsSession() as obs:
+            drop_stubs(obs, folders, moves)
             _hand_over(obs, folders, moves)
             repath_observatory(obs, folders, moves)
             obs.commit()

@@ -262,6 +262,15 @@ describe("Files folder actions", () => {
     expect(await screen.findByText("212 files will move")).toBeTruthy();
   });
 
+  it("offers no merge when a file has the name", async () => {
+    calls.rename.mockRejectedValue(
+      new Error('409: {"detail":"That name is already taken","code":"name_taken"}'),
+    );
+    const dialog = await openRename("other");
+    expect(await within(dialog).findByText("That name is already taken")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Merge instead" })).toBeNull();
+  });
+
   it("says what a merge will do and only merges on Merge", async () => {
     renderPage("/files?lib=1");
     fireEvent.click(await screen.findByRole("button", { name: "Merge sub into…" }));

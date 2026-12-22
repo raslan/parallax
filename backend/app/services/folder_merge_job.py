@@ -126,7 +126,8 @@ def _settle(db: Session, job: Job, merge: folder_ops.Merge, complete: bool) -> N
         removed = folder_merge.remove_emptied(merge.plan.folders, complete, [])
         records = merge.records(moved, removed)
         folder_ops.write_journal(db, records)
-        if folder_ops.commit_moves(db, records):
+        # The batches already dropped the stubs; here the moved stars sit at the targets.
+        if folder_ops.commit_moves(db, records, stubs=False):
             folder_ops.clear_journal(db)
 
 

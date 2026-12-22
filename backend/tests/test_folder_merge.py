@@ -16,6 +16,7 @@ from app.models.library_folder import LibraryFolder
 from app.models.observatory import ObsLibAlias, ObsLibFavorite
 from app.models.original import Backup
 from app.models.settings import Setting
+from app.models.show import Show
 from app.services import (
     audio_scanner,
     folder_journal,
@@ -718,10 +719,10 @@ def test_records_are_written_once_per_batch(db, obs, tmp_path, monkeypatch, size
     monkeypatch.setattr(folder_merge_job, "BATCH_FILES", size)
     real, seen = folder_ops.commit_moves, []
 
-    def commit(session, moves):
+    def commit(session, moves, **kwargs):
         # Every original a batch covers is still there when its records are written.
         seen.append([os.path.exists(old) for old in moves.files])
-        return real(session, moves)
+        return real(session, moves, **kwargs)
 
     monkeypatch.setattr(folder_ops, "commit_moves", commit)
     assert _run(db, _job(db, folder)).status == JobStatus.COMPLETED
@@ -873,3 +874,26 @@ def test_merge_route_needs_a_session(anon_client):
         "/api/library-folders/1/merge-folder", json={"source": "a", "dest": "b"}
     )
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("moving", "other"),
+    [("old", "new"), ("old/sub", "new"), ("old", "new/s")],
+    ids=["equal", "inside", "containing"],
+)
+def test_a_merge_that_would_overlap_two_shows_is_409(db, obs, tmp_path, moving, other):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root)
+    db.add_all(
+        [Show(name="a", folder=f"{root}/{moving}"), Show(name="b", folder=f"{root}/{other}")]
+    )
+    db.commit()
+    before = _tree(root)
+    _refused(db, folder, "old", "new", 409, "show_overlap")
+    assert _tree(root) == before
+
+
+def test_a_merge_into_an_underscore_folder_of_images_is_refused(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _ = _library(db, obs, root, names=("old/a.jpg", "_p/in/b.jpg"), starred=())
+    _refused(db, folder, "old", "_p/in", 400, "invalid")

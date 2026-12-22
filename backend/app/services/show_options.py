@@ -17,6 +17,12 @@ def set_base_dir(db, path: str) -> None:
     set_setting(db, BASE_DIR_KEY, path)
 
 
+def folders_overlap(one: str, other: str) -> bool:
+    """Whether two show folders are equal or one holds the other, whatever the case."""
+    a, b = (path.lower().rstrip("/") + "/" for path in (one, other))
+    return a.startswith(b) or b.startswith(a)
+
+
 def download_options(show) -> dict:
     """The options each of a show's downloads carries."""
     return ShowDownloadOptions.model_validate(json.loads(show.options or "{}")).model_dump()

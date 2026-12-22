@@ -772,3 +772,77 @@ def test_route_needs_a_session(anon_client):
         "/api/library-folders/1/rename-folder", json={"path": "a", "name": "b"}
     )
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("moving", "other"),
+    [("old", "new"), ("old/s", "new"), ("old", "new/s")],
+    ids=["equal", "inside", "containing"],
+)
+def test_a_rename_that_would_overlap_two_shows_is_409(db, obs, tmp_path, moving, other):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    db.add_all(
+        [Show(name="a", folder=f"{root}/{moving}"), Show(name="b", folder=f"{root}/{other}")]
+    )
+    db.commit()
+    _refused(db, folder, "old", "new", 409, "show_overlap")
+    assert (root / "old" / "a.mp4").is_file()
+
+
+@pytest.mark.parametrize("kind", ["file", "link"])
+def test_a_name_taken_by_no_folder_is_name_taken(db, obs, tmp_path, kind):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    if kind == "file":
+        (root / "new").write_bytes(b"x")
+    else:
+        (root / "new").symlink_to(tmp_path)
+    _refused(db, folder, "old", "new", 409, "name_taken")
+
+
+def test_an_underscore_name_is_refused_under_an_image_library(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    db.add(ImageLibrary(name="i", path=str(root), folder_id=folder.id))
+    db.commit()
+    _refused(db, folder, "old", "_new", 400, "invalid")
+
+
+def test_an_underscore_name_is_fine_without_an_image_library(db, obs, tmp_path):
+    folder, _, _ = _library(db, obs, tmp_path / "m")
+    assert folder_ops.rename_folder(db, folder, "old", "_new") == "_new"
+
+
+def test_a_finished_download_follows_the_rename(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    row = Download(
+        url="u",
+        status=DownloadStatus.COMPLETED,
+        output_dir=f"{root}/old",
+        output_path=f"{root}/old/a.mp4",
+    )
+    db.add(row)
+    db.commit()
+    folder_ops.rename_folder(db, folder, "old", "new")
+    db.expire_all()
+    assert (row.output_dir, row.output_path) == (f"{root}/new", f"{root}/new/a.mp4")
+
+
+def _stub(obs, folder_id, rel):
+    with obs() as session:
+        session.add(ObsLibFavorite(folder_id=folder_id, rel_path=rel))
+        session.commit()
+
+
+def test_a_stub_does_not_pass_to_the_file_renamed_onto_it(db, obs, tmp_path):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    with obs() as session:
+        session.query(ObsLibFavorite).delete()
+        session.commit()
+    _stub(obs, folder.id, "new/a.mp4")
+    _stub(obs, folder.id, "new/gone.mp4")
+    folder_ops.rename_folder(db, folder, "old", "new")
+    assert _stars(obs) == ["new/gone.mp4"]

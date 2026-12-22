@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.audio_file import AudioFile
 from app.models.audio_library import AudioLibrary
+from app.models.download import Download
 from app.models.file import File
 from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
@@ -49,6 +50,7 @@ _FILE_VALUES: tuple[tuple[type, tuple[str, ...]], ...] = (
     (ImageFile, ("live_clip",)),
     (Backup, ("original_path", "result_path", "clip_backup_path")),
     (ShowVideo, ("path",)),
+    (Download, ("output_path",)),  # "Delete file" must not hit a newer file at the old path
 )
 
 # Library rows are never deleted to make room: a unique clash there raises.
@@ -58,6 +60,7 @@ _FOLDER_VALUES: tuple[tuple[type, tuple[str, ...]], ...] = (
     (ImageLibrary, ("path",)),
     (AudioLibrary, ("path",)),
     (Show, ("folder",)),
+    (Download, ("output_dir",)),
 )
 
 _PATH_SETTINGS = (BASE_DIR_KEY, "download_dir", "organize_root")
@@ -73,8 +76,6 @@ HANDLED: frozenset[str] = frozenset(
 )
 
 EXEMPT: dict[str, str] = {
-    "downloads.output_dir": "history of where a download went",
-    "downloads.output_path": "history of what a download wrote",
     "gallery_downloads.output_dir": "history of where a gallery went",
 }
 
