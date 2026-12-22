@@ -323,6 +323,48 @@ describe("refill", () => {
     expect(refill(untagged, filled, { ...filled, languages: [null, null] }, rules)).toEqual(plain);
   });
 
+  const dual = only(groupFiles([file("d", "jpn*", "eng", "kor")]));
+  const english: AllRule = { defaultLanguage: "eng", keepOnly: null, combineAll: false };
+  const retag = (from: GroupEdit, languages: (string | null)[], by: AllRule) =>
+    refill(dual, from, { ...from, languages }, by);
+
+  it("moves the default with the language as tags move between tracks", () => {
+    const start = applyRule([dual], {}, english).edits[dual.id]!;
+    expect(start.defaultKey).toBe(1);
+    const both = retag(start, ["eng", null, null], english);
+    expect(both.defaultKey).toBe(0);
+    const swapped = retag(both, ["eng", "jpn", null], english);
+    expect(swapped.defaultKey).toBe(0);
+    expect(retag(swapped, [null, "eng", null], english).defaultKey).toBe(1);
+  });
+
+  it("works out Keep only again the same way", () => {
+    const only: AllRule = { defaultLanguage: null, keepOnly: "eng", combineAll: false };
+    const start = applyRule([dual], {}, only).edits[dual.id]!;
+    expect(start.actions).toEqual(["remove", "keep", "remove"]);
+    const both = retag(start, ["eng", null, null], only);
+    expect(both.actions).toEqual(["keep", "keep", "remove"]);
+    expect(retag(both, ["eng", "jpn", null], only).actions).toEqual(["keep", "remove", "remove"]);
+  });
+
+  it("keeps the hand edits the rule does not set", () => {
+    const removed = edit(dual, { actions: ["keep", "keep", "remove"], defaultKey: 1 });
+    expect(retag(removed, ["eng", null, null], english)).toMatchObject({
+      actions: ["keep", "keep", "remove"],
+      defaultKey: 0,
+    });
+    const keep: AllRule = { defaultLanguage: null, keepOnly: "eng", combineAll: false };
+    const picked = edit(dual, { actions: ["remove", "keep", "remove"], defaultKey: 1 });
+    expect(retag(picked, ["eng", null, null], keep).defaultKey).toBe(1);
+    // A pick on a track the rule now removes is dropped, as removing it by hand does.
+    expect(retag(picked, [null, "jpn", "eng"], keep).defaultKey).toBeNull();
+  });
+
+  it("does not hand the default to a track removed by hand", () => {
+    const hand = edit(dual, { actions: ["remove", "keep", "keep"], defaultKey: 1 });
+    expect(retag(hand, ["eng", null, "eng"], english).defaultKey).toBe(1);
+  });
+
   it("leaves hand edits alone otherwise", () => {
     const hand = edit(untagged, { actions: ["remove", "keep"], languages: [null, "eng"] });
     expect(refill(untagged, tagged, hand, rules)).toBe(hand);

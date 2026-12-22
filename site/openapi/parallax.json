@@ -3818,7 +3818,7 @@
       "get": {
         "tags": ["audio-controls"],
         "summary": "Read Sample",
-        "description": "A short MP3 of one audio track of a video in the folder, made on the fly and not stored.\n\nA file of up to a minute is sampled whole, a longer one for 20 seconds from 30% in, or from the\nfirst sound when that stretch is silent. Tracks are numbered from 0 in file order.\n``X-Sample-Silent`` is ``1`` only when the whole track is silent.",
+        "description": "A short MP3 of one audio track of a video in the folder, made on the fly and not stored.\n\nA file of up to a minute is sampled whole, a longer one for 20 seconds from 30% in, or from the\nfirst sound when that stretch is silent. Tracks are numbered from 0 in file order.\n``X-Sample-Silent`` is ``1`` only when the whole track is silent. Two are made at a time and a\nrequest that hangs up ends its own; 503 when it waited too long for a turn.",
         "operationId": "read_sample_api_audio_controls_sample_get",
         "parameters": [
           {

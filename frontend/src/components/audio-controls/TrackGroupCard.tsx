@@ -185,7 +185,14 @@ function TrackRow({
             onChange({ ...edit, actions, defaultKey: gone ? null : edit.defaultKey });
           }}
         />
-        <TrackSample label={label} sample={sample} loading={loading} onListen={listen} />
+        <TrackSample
+          // Another file's sample is another tap's to start.
+          key={`${file.path}|${file.version}`}
+          label={label}
+          sample={sample}
+          loading={loading}
+          onListen={listen}
+        />
       </div>
       {error && (
         <p role="alert" className="text-xs text-red-400 wrap-anywhere">

@@ -1,7 +1,8 @@
 """The Audio Controls page's routes: Organize's shapes and sandbox rules over its own saved
 folder and scan. Every route is a plain ``def``, so a hung mount never blocks the loop."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from anyio import from_thread
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.utils import (
@@ -122,15 +123,22 @@ def stream_status(path: str, db: Session = Depends(get_db), plays_hev1: bool = T
 
 
 @router.get("/sample", response_class=Response, responses={200: {"content": {"audio/mpeg": {}}}})
-def read_sample(path: str, track: int = Query(ge=0), db: Session = Depends(get_db)):
+def read_sample(
+    request: Request, path: str, track: int = Query(ge=0), db: Session = Depends(get_db)
+):
     """A short MP3 of one audio track of a video in the folder, made on the fly and not stored.
 
     A file of up to a minute is sampled whole, a longer one for 20 seconds from 30% in, or from the
     first sound when that stretch is silent. Tracks are numbered from 0 in file order.
-    ``X-Sample-Silent`` is ``1`` only when the whole track is silent."""
+    ``X-Sample-Silent`` is ``1`` only when the whole track is silent. Two are made at a time and a
+    request that hangs up ends its own; 503 when it waited too long for a turn."""
     real = video_only(_servable(db, path))
     try:
-        content, silent = audio_sample.sample_track(real, track)
+        content, silent = audio_sample.sample_track(
+            real, track, gone=lambda: from_thread.run(request.is_disconnected)
+        )
+    except audio_sample.SampleBusy as e:
+        raise HTTPException(503, str(e)) from e
     except audio_sample.SampleError as e:
         raise HTTPException(422, str(e)) from e
     headers = {

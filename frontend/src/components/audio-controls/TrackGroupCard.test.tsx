@@ -131,6 +131,40 @@ describe("Listen", () => {
     expect(play).not.toHaveBeenCalled();
   });
 
+  const reopen = () => {
+    const header = screen.getByRole("button", { name: /2 files/ });
+    fireEvent.click(header);
+    expect(screen.queryByRole("button", { name: "Listen to English" })).toBeNull();
+    fireEvent.click(header);
+  };
+
+  it("keeps a sample through closing the group, without playing it again", async () => {
+    renderCard(twoFiles());
+    fireEvent.click(listen("English"));
+    await screen.findByRole("button", { name: "Play English" });
+    play.mockClear();
+    reopen();
+    expect(screen.getByRole("button", { name: "Play English" })).toBeTruthy();
+    expect(api.getAudioControlsSample).toHaveBeenCalledTimes(1);
+    expect(play).not.toHaveBeenCalled();
+    pick("Sample from", "b.mkv");
+    pick("Sample from", "a.mkv");
+    expect(screen.getByRole("button", { name: "Play English" })).toBeTruthy();
+    expect(api.getAudioControlsSample).toHaveBeenCalledTimes(1);
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it("gives up a request nothing is waiting for", () => {
+    vi.mocked(api.getAudioControlsSample).mockImplementation(() => new Promise(() => {}));
+    renderCard(twoFiles());
+    fireEvent.click(listen("English"));
+    const signal = vi.mocked(api.getAudioControlsSample).mock.calls[0]![2]!;
+    expect(signal.aborted).toBe(false);
+    reopen();
+    expect(signal.aborted).toBe(true);
+    expect(listen("English").disabled).toBe(false);
+  });
+
   it("says why a track could not be sampled, and can try again", async () => {
     vi.mocked(api.getAudioControlsSample).mockRejectedValueOnce(
       new Error('422: {"detail": "This track could not be read"}'),

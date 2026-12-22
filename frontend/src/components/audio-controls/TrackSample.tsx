@@ -9,7 +9,7 @@ let heard: HTMLAudioElement | null = null;
 
 const clock = (seconds: number) => (seconds < 1 ? "0:00" : formatDuration(seconds));
 
-function Player({ blob, label }: { blob: Blob; label: string }) {
+function Player({ blob, label, autoPlay }: { blob: Blob; label: string; autoPlay: boolean }) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -22,14 +22,14 @@ function Player({ blob, label }: { blob: Blob; label: string }) {
       const url = URL.createObjectURL(blob);
       el.src = url;
       // iOS refuses to play this long after the tap: the play button is there for that.
-      void el.play().catch(() => {});
+      if (autoPlay) void el.play().catch(() => {});
       return () => {
         el.pause();
         el.removeAttribute("src");
         URL.revokeObjectURL(url);
       };
     },
-    [blob],
+    [blob, autoPlay],
   );
 
   const Icon = playing ? Pause : Play;
@@ -94,7 +94,11 @@ export function TrackSample({
   loading: boolean;
   onListen: () => void;
 }) {
-  if (sample && !sample.silent) return <Player blob={sample.audio} label={label} />;
+  // A sample kept from earlier is shown, not played: only a tap here starts one.
+  const [asked, setAsked] = useState(false);
+  if (sample && !sample.silent) {
+    return <Player blob={sample.audio} label={label} autoPlay={asked} />;
+  }
   const Icon = loading ? Loader2 : Play;
   return (
     <Button
@@ -102,7 +106,10 @@ export function TrackSample({
       variant="outline"
       aria-label={`Listen to ${label}`}
       disabled={loading || sample?.silent}
-      onClick={onListen}
+      onClick={() => {
+        setAsked(true);
+        onListen();
+      }}
       className="h-8 text-xs pointer-coarse:h-11"
     >
       <Icon className={loading ? "mr-1.5 h-3.5 w-3.5 animate-spin" : "mr-1.5 h-3.5 w-3.5"} />

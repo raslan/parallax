@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AudioLines } from "lucide-react";
 import { api, qk } from "@/lib/api";
@@ -63,6 +63,11 @@ export function AudioControls() {
   const { details, forget } = detailsProgress;
   const tracks = useEditTracks(actionFiles, details);
   const queryClient = useQueryClient();
+  // Samples are kept while the sheet is open, so reopening a group repeats no search.
+  useEffect(() => {
+    if (!tracks.open) return;
+    return () => queryClient.removeQueries({ queryKey: qk.audioControlsSamples() });
+  }, [tracks.open, queryClient]);
   const confirm = useConfirm();
   const bulk = useBulkJob("audio_tracks", (job) => {
     // An edit can leave path, size and mtime as they were, which is what details are cached by.

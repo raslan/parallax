@@ -19,6 +19,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       getAudioControlsDetails: vi.fn(),
       getOrganizeTags: vi.fn(),
       applyAudioControls: vi.fn(),
+      getAudioControlsSample: vi.fn(),
       getJobs: vi.fn(),
       getJob: vi.fn(),
     },
@@ -479,6 +480,39 @@ describe("AudioControls, Edit tracks", () => {
     expect(screen.getAllByRole("option", { name: "German" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("option", { name: "German" }));
     expect(screen.getByText("2 of 2 have it")).toBeTruthy();
+  });
+
+  it("keeps the default on the language while its tags are moved", async () => {
+    vi.mocked(api.getAudioControlsDetails).mockResolvedValue({
+      details: {
+        "/r/a.mkv": details([track("jpn", true), track("eng")]),
+        "/r/b.mkv": details([track("jpn", true), track("eng")]),
+      },
+    });
+    await openSheet();
+    pickOption("Default language", "English");
+    pickOption("Language of Japanese", "English");
+    pickOption("Language of English", "Japanese");
+    fireEvent.click(screen.getByRole("button", { name: "Apply to 2 files" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply changes" }));
+    await waitFor(() => expect(api.applyAudioControls).toHaveBeenCalled());
+    expect(vi.mocked(api.applyAudioControls).mock.calls[0]![0]).toMatchObject([
+      { default: 0, languages: { 0: "eng", 1: "jpn" } },
+      { default: 0, languages: { 0: "eng", 1: "jpn" } },
+    ]);
+  });
+
+  it("drops the samples when the sheet closes", async () => {
+    vi.mocked(api.getAudioControlsSample).mockResolvedValue({ audio: new Blob(), silent: true });
+    await openSheet();
+    const listen = () =>
+      screen.getByRole("button", { name: "Listen to Japanese" }) as HTMLButtonElement;
+    fireEvent.click(listen());
+    await screen.findByText("Silent in this file");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit tracks" }));
+    expect(screen.queryByText("Silent in this file")).toBeNull();
+    expect(listen().disabled).toBe(false);
   });
 
   it("picks up a change job that was already running", async () => {

@@ -459,6 +459,22 @@ export function editedLanguages(group: TrackGroup, edit?: GroupEdit): string[] {
   return group.keys.map((key, k) => edit?.languages[k] ?? parseKey(key).language);
 }
 
+/** The kept track of `language` that Default takes: one untitled in every file, else the first. */
+function mainTrack(
+  group: TrackGroup,
+  found: string[],
+  actions: GroupEdit["actions"],
+  language: string,
+): number | null {
+  const candidates = found.flatMap((l, k) =>
+    l === language && actions[k] !== "remove" ? [k] : [],
+  );
+  const main = candidates.find((k) =>
+    group.files.every((f) => untitled(f.tracks[f.ordinals[k]!]!)),
+  );
+  return main ?? candidates[0] ?? null;
+}
+
 export function applyRule(
   groups: TrackGroup[],
   edits: Record<string, GroupEdit>,
@@ -484,33 +500,33 @@ export function applyRule(
       edit.actions = found.map((l) => (l === rule.keepOnly ? "keep" : "remove"));
     }
     if (rule.defaultLanguage !== null) {
-      const candidates = found.flatMap((l, k) =>
-        l === rule.defaultLanguage && edit.actions[k] === "keep" ? [k] : [],
-      );
-      const main = candidates.find((k) =>
-        group.files.every((f) => untitled(f.tracks[f.ordinals[k]!]!)),
-      );
-      edit.defaultKey = main ?? candidates[0] ?? null;
+      edit.defaultKey = mainTrack(group, found, edit.actions, rule.defaultLanguage);
     }
   }
   return { edits: filled, without };
 }
 
-/** `after`, with the card's rules filled in or taken back when a chosen tag is what gives the
- * group their language, or takes it away. */
+/** `after`, with what the card's rules set worked out again when a chosen tag changes which
+ * tracks are in their language. */
 export function refill(
   group: TrackGroup,
   before: GroupEdit,
   after: GroupEdit,
   rule: AllRule,
 ): GroupEdit {
-  const fill = (edit: GroupEdit) => applyRule([group], { [group.id]: edit }, rule);
-  const now = fill(after);
-  if (fill(before).without.length > 0 === now.without.length > 0) return after;
-  const { actions, defaultKey } = now.edits[group.id]!;
-  return {
-    ...after,
-    actions: rule.keepOnly === null ? after.actions : actions,
-    defaultKey: rule.defaultLanguage === null ? after.defaultKey : defaultKey,
-  };
+  const old = editedLanguages(group, before);
+  const found = editedLanguages(group, after);
+  const moved = (language: string | null) =>
+    language !== null && found.some((l, k) => (l === language) !== (old[k] === language));
+  if (!moved(rule.defaultLanguage) && !moved(rule.keepOnly)) return after;
+  const { edits, without } = applyRule([group], { [group.id]: after }, rule);
+  const actions = rule.keepOnly === null ? after.actions : edits[group.id]!.actions;
+  let { defaultKey } = after;
+  if (rule.defaultLanguage !== null) {
+    // A group without the language is left alone, as the card leaves it.
+    defaultKey = without.length > 0 ? null : mainTrack(group, found, actions, rule.defaultLanguage);
+  } else if (typeof defaultKey === "number" && actions[defaultKey] === "remove") {
+    defaultKey = null;
+  }
+  return { ...after, actions, defaultKey };
 }

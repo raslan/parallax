@@ -1,13 +1,19 @@
+import asyncio
 import hashlib
 import json
 import os
 import subprocess
+import threading
+import time
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pytest
 
 from app.config import DATA_DIR
-from app.services.audio_sample import SampleError, sample_track
+from app.main import app
+from app.services import audio_sample
+from app.services.audio_sample import SampleBusy, SampleError, sample_track
 
 AC = "/api/audio-controls"
 _TONE = "sine=frequency=440:sample_rate=48000"
@@ -133,6 +139,140 @@ def test_a_surround_track_can_be_sampled(tmp_path, layout):
     path = _media(tmp_path / "v.mkv", 2, source, codec="flac")
     data, silent = sample_track(path, 0)
     assert data and not silent
+
+
+@pytest.mark.parametrize("layout", ["5.1", "2.1"])
+def test_a_track_with_sound_only_in_the_lfe_is_heard_in_the_sample(tmp_path, layout):
+    lfe = f"sine=frequency=60:sample_rate=48000,pan={layout}|LFE=4*c0"
+    data, silent = sample_track(_media(tmp_path / "v.mkv", 3, lfe, codec="flac"), 0)
+    assert not silent
+    assert _peak(data) > -20
+
+
+@pytest.fixture
+def slow_ffmpeg(monkeypatch):
+    """The sampling ffmpeg stands still; yields the processes started."""
+    real, started = subprocess.Popen, []
+
+    def popen(cmd, *args, **kwargs):
+        if cmd[-1] != "pipe:1":
+            return real(cmd, *args, **kwargs)
+        started.append(real(["sleep", "30"], *args, **kwargs))
+        return started[-1]
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    yield started
+    for proc in started:
+        proc.kill()
+        proc.wait()
+
+
+def _wait_for(condition):
+    for _ in range(200):
+        if condition():
+            return
+        time.sleep(0.05)
+    raise AssertionError("timed out")
+
+
+def _listeners(path, count):
+    """`count` requests for a sample in threads; setting the event ends them all."""
+    leave, errors = threading.Event(), []
+
+    def listen():
+        try:
+            sample_track(path, 0, gone=leave.is_set)
+        except SampleError as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=listen) for _ in range(count)]
+    for thread in threads:
+        thread.start()
+    return leave, threads, errors
+
+
+def test_only_two_samples_are_made_at_once_and_leaving_ends_them(tmp_path, slow_ffmpeg):
+    path = _media(tmp_path / "v.mkv", 1, _TONE)
+    leave, threads, errors = _listeners(path, 5)
+    _wait_for(lambda: len(slow_ffmpeg) == 2)
+    time.sleep(0.6)
+    assert len(slow_ffmpeg) == 2
+    leave.set()
+    for thread in threads:
+        thread.join(5)
+        assert not thread.is_alive()
+    assert len(errors) == 5
+    # Those still waiting never started one, and the two that had are dead.
+    assert len(slow_ffmpeg) == 2
+    assert all(proc.poll() is not None for proc in slow_ffmpeg)
+
+
+def test_a_request_does_not_wait_for_a_slot_for_ever(tmp_path, slow_ffmpeg, monkeypatch):
+    path = _media(tmp_path / "v.mkv", 1, _TONE)
+    leave, threads, _ = _listeners(path, 2)
+    try:
+        _wait_for(lambda: len(slow_ffmpeg) == 2)
+        monkeypatch.setattr(audio_sample, "_WAIT", 0.5)
+        with pytest.raises(SampleBusy):
+            sample_track(path, 0)
+    finally:
+        leave.set()
+        for thread in threads:
+            thread.join(5)
+
+
+def test_a_run_past_its_time_is_killed(tmp_path, slow_ffmpeg, monkeypatch):
+    monkeypatch.setattr(audio_sample, "_TIMEOUT", 0.5)
+    with pytest.raises(SampleError, match="too long"):
+        sample_track(_media(tmp_path / "v.mkv", 1, _TONE), 0)
+    assert slow_ffmpeg[0].poll() is not None
+
+
+def _get_and_leave(path, cookie):
+    """The sample route asked straight through the app by a client that hangs up at once."""
+    incoming = [{"type": "http.request", "body": b"", "more_body": False}]
+    sent = []
+
+    async def receive():
+        return incoming.pop() if incoming else {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": f"{AC}/sample",
+        "raw_path": f"{AC}/sample".encode(),
+        "query_string": urlencode({"path": path, "track": 0}).encode(),
+        "root_path": "",
+        "headers": [(b"host", b"testserver"), (b"cookie", cookie.encode())],
+        "client": ("testclient", 1),
+        "server": ("testserver", 80),
+    }
+    asyncio.run(app(scope, receive, send))
+
+
+def test_ffmpeg_is_killed_when_the_client_goes_away(client, root, slow_ffmpeg):
+    path = _media(root / "v.mkv", 1, _TONE)
+    cookie = f"parallax_session={client.cookies['parallax_session']}"
+    began = time.monotonic()
+    _get_and_leave(path, cookie)
+    assert time.monotonic() - began < 10
+    assert len(slow_ffmpeg) == 1 and slow_ffmpeg[0].poll() is not None
+
+
+def test_the_route_answers_503_while_every_slot_is_taken(client, root, monkeypatch):
+    path = _media(root / "v.mkv", 1, _TONE)
+    monkeypatch.setattr(audio_sample, "_SLOTS", threading.BoundedSemaphore(1))
+    monkeypatch.setattr(audio_sample, "_WAIT", 0.3)
+    with audio_sample._SLOTS:
+        r = client.get(f"{AC}/sample", params={"path": path, "track": 0})
+    assert r.status_code == 503
+    assert client.get(f"{AC}/sample", params={"path": path, "track": 0}).status_code == 200
 
 
 @pytest.mark.parametrize("ordinal", [-1, 1, 9])
