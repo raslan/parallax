@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from app.models.audio_library import AudioLibrary
 from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
-from app.models.job import Job, JobStatus, JobType
+from app.models.job import Job, JobLog, JobStatus, JobType
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
 from app.models.observatory import ObsLibAlias, ObsLibFavorite
@@ -651,6 +651,64 @@ def test_sources_that_hold_a_group_together_go_last(db, obs, tmp_path, monkeypat
     _run(db, _job(db, folder))
     assert removed[-1] == "v.mp4"
     assert len(removed) == 3
+
+
+def _during_copy_of(monkeypatch, name, act):
+    """Run `act` once the source called `name` has been copied; returns the copy order."""
+    real, order = shutil.copyfile, []
+
+    def copy(src, dst):
+        order.append(os.path.basename(src))
+        real(src, dst)
+        if order[-1] == name:
+            act()
+
+    monkeypatch.setattr(shutil, "copyfile", copy)
+    return order
+
+
+def _log(db, job):
+    return " ".join(m for (m,) in db.query(JobLog.message).filter(JobLog.job_id == job.id))
+
+
+@pytest.mark.parametrize("changed", ["v.mp4", "v.en.srt"])
+@pytest.mark.parametrize("how", ["size", "mtime"])
+def test_a_source_that_changed_while_copied_is_kept(db, obs, tmp_path, monkeypatch, changed, how):
+    root = tmp_path / "m"
+    folder = _videos(db, obs, root)
+    path = root / "old" / changed
+
+    def change():
+        if how == "size":
+            path.write_text("something longer than before")
+            os.utime(path, (1_000_000_000, 1_000_000_000))
+        else:
+            os.utime(path, (2_000_000_000, 2_000_000_000))
+
+    _during_copy_of(monkeypatch, "v.nfo", change)  # the group's last file
+    job = _run(db, _job(db, folder))
+    assert job.status == JobStatus.COMPLETED
+    # The whole group stays, so no sidecar is left without its media.
+    assert _files(root, "old") == ["old/v.en.srt", "old/v.mp4", "old/v.nfo"]
+    assert set(MERGED) <= set(_files(root, "new"))
+    assert f"Kept {changed}" in _log(db, job)
+
+
+def test_a_source_already_gone_does_not_stop_the_others(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder = _videos(db, obs, root)
+    _during_copy_of(monkeypatch, "v.nfo", (root / "old" / "v.en.srt").unlink)
+    job = _run(db, _job(db, folder))
+    assert (job.status, job.error) == (JobStatus.COMPLETED, None)
+    assert not (root / "old").exists()
+
+
+def test_the_media_of_a_group_is_copied_first(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder = _videos(db, obs, root)
+    order = _during_copy_of(monkeypatch, "", None)
+    _run(db, _job(db, folder))
+    assert [name for name in order if name.startswith("v.")][0] == "v.mp4"
 
 
 @pytest.mark.parametrize(("size", "commits"), [(200, 1), (2, 2)])

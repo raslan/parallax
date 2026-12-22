@@ -318,17 +318,32 @@ def remove_copies(paths: Iterable[str]) -> None:
             logger.warning("Could not remove the copy %s", path, exc_info=True)
 
 
-def copy_group(group: list[tuple[str, str]], temp_name: str) -> int:
-    """Copy a whole group or none of it; returns the bytes copied."""
-    placed: list[str] = []
+def _stamp(path: str) -> tuple[int, int]:
+    st = os.lstat(path)
+    return st.st_size, st.st_mtime_ns
+
+
+def _changed(path: str, stamp: tuple[int, int]) -> bool:
     try:
-        for old, new in group:
+        return _stamp(path) != stamp
+    except FileNotFoundError:
+        return False
+
+
+def copy_group(group: list[tuple[str, str]], temp_name: str) -> dict[str, tuple[int, int]]:
+    """Copy a whole group or none of it; returns each source's (size, mtime) from before."""
+    placed: list[str] = []
+    stamps = {}
+    try:
+        # Media first, the reverse of removal: a stop never leaves a sidecar on its own.
+        for old, new in sorted(group, key=lambda move: _holds_others(move[0]), reverse=True):
+            stamps[old] = _stamp(old)
             copy_file(old, new, temp_name)
             placed.append(new)
     except BaseException:
         remove_copies(placed)
         raise
-    return sum(os.lstat(new).st_size for new in placed)
+    return stamps
 
 
 def _sync_dir(path: str) -> None:
@@ -361,11 +376,22 @@ def _holds_others(path: str) -> bool:
     return _is_media(path) and not stem.endswith(_ARTWORK)
 
 
-def remove_originals(groups: Iterable[list[tuple[str, str]]]) -> None:
+def remove_originals(
+    groups: Iterable[list[tuple[str, str]]], stamps: dict[str, tuple[int, int]]
+) -> list[str]:
+    """Delete the copied sources. A group with a source changed since its copy stays whole;
+    returns the changed ones."""
+    kept: list[str] = []
     for group in groups:
         # Sidecars first: one left without its media would later join another of the same name.
-        for old in sorted((old for old, _ in group), key=_holds_others):
-            os.remove(old)
+        olds = sorted((old for old, _ in group), key=_holds_others)
+        if changed := [old for old in olds if _changed(old, stamps[old])]:
+            kept += changed
+            continue
+        for old in olds:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(old)
+    return kept
 
 
 def temp_name(job_id: int) -> str:

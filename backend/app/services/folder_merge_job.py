@@ -6,6 +6,7 @@ import contextlib
 import json
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
@@ -38,10 +39,15 @@ Moves = list[tuple[str, str]]
 
 
 def _record(
-    db: Session, merge: folder_ops.Merge, unsaved: Moves, groups: list[Moves]
+    db: Session,
+    merge: folder_ops.Merge,
+    unsaved: Moves,
+    groups: list[Moves],
+    drop: Callable[[list[Moves]], None],
 ) -> tuple[bool, Moves]:
     """Record the copies of `groups`, or take them away again. Returns whether both databases
-    saved, and the moves the journal carries. Call under `apply_lock`."""
+    saved, and the moves the journal carries. `drop` deletes originals. Call under
+    `apply_lock`."""
     moves = [move for group in groups for move in group]
     pending = [*unsaved, *moves]
     try:
@@ -50,7 +56,7 @@ def _record(
         folder_ops.write_journal(db, records)
         return folder_ops.commit_moves(db, records), pending
     except folder_ops.ObservatoryNotSaved:
-        folder_merge.remove_originals(groups)
+        drop(groups)
         raise
     except BaseException:
         db.rollback()
@@ -67,16 +73,20 @@ class _Batch:
     """Copied groups waiting for one write of their records."""
 
     db: Session
+    job_id: int
     merge: folder_ops.Merge
     groups: list[Moves] = field(default_factory=list)
     files: int = 0
     size: int = 0
     unsaved: Moves = field(default_factory=list)  # moves a kept journal still has to carry
+    # Each source's (size, mtime) from before its copy.
+    stamps: dict[str, tuple[int, int]] = field(default_factory=dict)
 
-    def add(self, group: Moves, size: int) -> None:
+    def add(self, group: Moves, stamps: dict[str, tuple[int, int]]) -> None:
+        self.stamps |= stamps
         self.groups.append(group)
         self.files += len(group)
-        self.size += size
+        self.size += sum(size for size, _ in stamps.values())
         if self.files >= BATCH_FILES or self.size >= BATCH_BYTES:
             self.flush()
 
@@ -85,11 +95,17 @@ class _Batch:
         if not groups:
             return
         with apply_lock:
-            saved, pending = _record(self.db, self.merge, self.unsaved, groups)
+            saved, pending = _record(self.db, self.merge, self.unsaved, groups, self._drop)
             if saved:
                 folder_ops.clear_journal(self.db)
         self.unsaved = [] if saved else pending
-        folder_merge.remove_originals(groups)
+        self._drop(groups)
+
+    def _drop(self, groups: list[Moves]) -> None:
+        for path in folder_merge.remove_originals(groups, self.stamps):
+            name = os.path.basename(path)
+            message = f"Kept {name} and what goes with it: it changed while it was copied"
+            log(self.db, self.job_id, message, "warning")
 
 
 def _settle(db: Session, job: Job, merge: folder_ops.Merge, complete: bool) -> None:
@@ -117,7 +133,7 @@ def _settle(db: Session, job: Job, merge: folder_ops.Merge, complete: bool) -> N
 def _copy_files(db: Session, job: Job, merge: folder_ops.Merge) -> bool:
     """Move group by group across mounts. False when cancelled part way."""
     job.total_files = len(merge.plan.moves)
-    batch = _Batch(db, merge)
+    batch = _Batch(db, job.id, merge)
     copied, cancelled, complete = 0, False, False
     try:
         try:
@@ -127,8 +143,8 @@ def _copy_files(db: Session, job: Job, merge: folder_ops.Merge) -> bool:
                     break
                 job.current_file = os.path.basename(group[0][0])
                 db.commit()
-                size = folder_merge.copy_group(group, folder_merge.temp_name(job.id))
-                batch.add(group, size)
+                stamps = folder_merge.copy_group(group, folder_merge.temp_name(job.id))
+                batch.add(group, stamps)
                 copied += len(group)
                 job.processed_files, job.progress = copied, 100 * copied / job.total_files
                 db.commit()
