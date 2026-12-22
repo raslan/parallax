@@ -1,9 +1,12 @@
 import hashlib
 import json
 import os
+import struct
 import subprocess
 
+import mutagen
 import pytest
+from mutagen.mp4 import MP4, MP4FreeForm
 
 from app.services import audio_tracks
 from app.services.audio_mix import normalize_language
@@ -16,6 +19,7 @@ from app.services.audio_tracks import (
     validate_change,
 )
 from app.services.common import clear_cancel, request_cancel
+from tests.test_video_data_tracks import _camera_file, _data_tags
 
 _JOB = 4815
 
@@ -37,6 +41,10 @@ def _probe(path):
 
 def _tags(stream):
     return {k.lower(): v for k, v in (stream.get("tags") or {}).items()}
+
+
+def _format_tags(path):
+    return {k.lower(): v for k, v in _probe(path)["format"].get("tags", {}).items()}
 
 
 def _audio(path):
@@ -382,9 +390,7 @@ def test_a_tag_the_container_did_not_take_leaves_the_file(clip, monkeypatch):
     monkeypatch.setattr(
         audio_tracks,
         "_command",
-        lambda path, tmp, streams, result, plan, change: real(
-            path, tmp, streams, result, plan, TrackChange(expect=change.expect)
-        ),
+        lambda *args: real(*args[:5], TrackChange(expect=args[5].expect), *args[6:]),
     )
 
     with pytest.raises(TrackChangeError, match="expected audio tracks"):
@@ -433,3 +439,186 @@ def test_mtime_is_kept(clip):
 
     assert os.stat(clip).st_mtime == 1_600_000_000
     assert [p.name for p in clip.parent.iterdir()] == [clip.name]
+
+
+def _bitmap_subtitle(folder):
+    """A dvd_subtitle track in Matroska, converted from a hand-built one-picture PGS stream."""
+
+    def segment(kind, data, at):
+        return b"PG" + struct.pack(">IIBH", at, 0, kind, len(data)) + data
+
+    def composition(objects):
+        head = struct.pack(">HHBHBBBB", 160, 120, 0x10, 0, 0x80, 0, 0, objects)
+        return head + struct.pack(">HBBHH", 0, 0, 0, 10, 10) * objects
+
+    window = struct.pack(">BBHHHH", 1, 0, 10, 10, 8, 8)
+    palette = bytes([0, 0, 1, 235, 128, 128, 255])
+    runs = b"\x00\x88\x01\x00\x00" * 8
+    picture = bytes([0, 0, 0, 0xC0]) + (len(runs) + 4).to_bytes(3, "big")
+    picture += struct.pack(">HH", 8, 8) + runs
+    shown = [(0x16, composition(1)), (0x17, window), (0x14, palette), (0x15, picture), (0x80, b"")]
+    cleared = [(0x16, composition(0)), (0x17, window), (0x80, b"")]
+    sup = folder / "s.sup"
+    sup.write_bytes(
+        b"".join(segment(k, d, 0) for k, d in shown)
+        + b"".join(segment(k, d, 90000) for k, d in cleared)
+    )
+    out = folder / "bitmap.mkv"
+    _ffmpeg("-fix_sub_duration", "-i", sup, "-c:s", "dvdsub", out)
+    return out
+
+
+def _refused(path, change, match, monkeypatch):
+    """The change is refused before ffmpeg is run, and the file stays as it was."""
+    digest = _digest(path)
+    monkeypatch.setattr(audio_tracks, "_run", lambda *a: pytest.fail("ffmpeg was run"))
+
+    with pytest.raises(TrackChangeError, match=match):
+        _apply(path, change)
+
+    assert _digest(path) == digest
+
+
+def test_a_bitmap_subtitle_mp4_cannot_be_rewritten_with_is_not_dropped(tmp_path, monkeypatch):
+    plain = _simple(tmp_path, "mp4")
+    path = tmp_path / "vobsub.mp4"
+    _ffmpeg(
+        "-i", plain, "-i", _bitmap_subtitle(tmp_path), "-map", "0:v", "-map", "0:a",
+        "-map", "1:s", "-c", "copy", path,
+    )  # fmt: skip
+    assert "dvd_subtitle" in [s["codec_name"] for s in _probe(path)["streams"]]
+
+    _refused(
+        path,
+        TrackChange(expect=("", "eng"), default=1),
+        r"subtitle stream \d+ \(dvd_subtitle\).*\.mp4",
+        monkeypatch,
+    )
+
+
+_RELABEL = TrackChange(expect=("",), languages={0: "kor"})
+
+
+@pytest.mark.parametrize(("ext", "track"), [(".mov", "mebx"), (".mp4", "mebx"), (".m4v", "gpmd")])
+def test_a_data_track_that_would_be_lost_refuses_the_file(tmp_path, monkeypatch, ext, track):
+    path = _camera_file(tmp_path / f"in{ext}", track)
+
+    _refused(path, _RELABEL, rf"data stream \d+ \({track}\).*\{ext}", monkeypatch)
+
+
+@pytest.mark.parametrize(
+    ("ext", "track"),
+    [(".mov", "tmcd"), (".mp4", "tmcd"), (".m4v", "tmcd"), (".mov", "gpmd"), (".mp4", "gpmd")],
+)
+def test_data_tracks_the_container_holds_survive(tmp_path, ext, track):
+    path = _camera_file(tmp_path / f"in{ext}", track)
+
+    _apply(path, _RELABEL)
+
+    assert _data_tags(path) == [track]
+    assert _languages(path) == ["kor"]
+
+
+def test_a_cover_mov_cannot_hold_refuses_the_file(tmp_path, monkeypatch):
+    plain = _simple(tmp_path, "mp4")
+    cover = tmp_path / "c.jpg"
+    _ffmpeg("-f", "lavfi", "-i", "color=red:s=64x48", "-frames:v", "1", cover)
+    built = tmp_path / "covered.mp4"
+    _ffmpeg(
+        "-i", plain, "-i", cover, "-map", "0:v", "-map", "0:a", "-map", "1",
+        "-c", "copy", "-disposition:v:1", "attached_pic", built,
+    )  # fmt: skip
+    path = built.rename(tmp_path / "covered.mov")
+
+    _refused(
+        path,
+        TrackChange(expect=("", "eng"), default=1),
+        r"cover picture stream \d+ \(mjpeg\).*\.mov",
+        monkeypatch,
+    )
+
+
+def test_an_unreadable_matroska_cover_refuses_the_file(clip, monkeypatch):
+    monkeypatch.setattr(audio_tracks, "extract_covers", lambda *a: ["could not be read"])
+
+    _refused(
+        clip,
+        TrackChange(expect=("jpn", "eng"), default=1),
+        r"cover picture stream \d+ \(mjpeg\).*\.mkv",
+        monkeypatch,
+    )
+
+
+_ATOMS = {
+    "----:com.apple.iTunes:MOOD": [MP4FreeForm(b"calm")],
+    "tmpo": [90],
+    "cnID": [7],
+    "sonm": ["Sort name"],
+    "\xa9ART": ["First", "Second"],
+}
+
+
+def _tagged(folder, ext):
+    path = _simple(folder, ext)
+    tagged = MP4(path)
+    if tagged.tags is None:
+        tagged.add_tags()
+    tagged.tags.update(_ATOMS)
+    tagged.save()
+    return path
+
+
+@pytest.mark.parametrize("ext", ["mp4", "mov", "m4v"])
+def test_mp4_family_keeps_the_tags_ffmpeg_drops(tmp_path, ext):
+    path = _tagged(tmp_path, ext)
+
+    _apply(path, TrackChange(expect=("", "eng"), default=1))
+
+    tags = MP4(path).tags
+    assert {key: list(tags[key]) for key in _ATOMS} == _ATOMS
+    assert [t.language for t in probe_tracks(str(path))] == ["eng", ""]
+    assert _format_tags(path)["title"] == "Source title"
+    assert len(_chapters(path)) == 2
+
+
+def test_tags_that_cannot_be_carried_over_fail_the_file(tmp_path, monkeypatch):
+    path = _tagged(tmp_path, "mp4")
+    digest = _digest(path)
+
+    def broken(src, out):
+        raise mutagen.MutagenError("no room")
+
+    monkeypatch.setattr(audio_tracks.audio_tags, "copy_mp4_atoms", broken)
+
+    with pytest.raises(TrackChangeError, match="tags could not be copied"):
+        _apply(path, TrackChange(expect=("", "eng"), default=1))
+
+    assert _digest(path) == digest
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(".")]
+
+
+@pytest.mark.parametrize("ext", ["mp4", "mov"])
+def test_quicktime_keys_metadata_survives(tmp_path, ext):
+    path = _simple(
+        tmp_path,
+        ext,
+        "-movflags", "use_metadata_tags", "-metadata", "com.apple.quicktime.make=Maker",
+        "-metadata:s:a:1", "title=Commentary",
+    )  # fmt: skip
+    before = _format_tags(path)
+
+    _apply(path, TrackChange(expect=("", "eng"), default=1))
+
+    assert _format_tags(path) == before
+    assert before["com.apple.quicktime.make"] == "Maker"
+    assert [t.title for t in probe_tracks(str(path))] == ["Commentary", None]
+
+
+def test_a_tag_that_would_go_missing_refuses_the_file(tmp_path):
+    path = _simple(tmp_path, "mp4", "-movflags", "use_metadata_tags", "-metadata", "mykey=v")
+    digest = _digest(path)
+
+    with pytest.raises(TrackChangeError, match="'mykey'"):
+        _apply(path, TrackChange(expect=("", "eng"), default=1))
+
+    assert _digest(path) == digest

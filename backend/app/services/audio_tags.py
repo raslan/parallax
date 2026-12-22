@@ -1,8 +1,8 @@
-"""Carry a file's tags through Audio Compress and Audio Toolbox.
+"""Carry a file's tags through a rewrite: Audio Compress, Audio Toolbox and the track engine.
 
-ffmpeg carries them (`metadata_args`), except into WAV, AIFF and raw AAC: its writers there keep
-only a few tags or none, so the source's ID3 block is copied with mutagen afterwards
-(`copy_id3`). Pictures are `audio_cover`'s job.
+ffmpeg carries most of them (`metadata_args`). Its WAV, AIFF and raw AAC writers keep only a few
+tags or none, so the source's ID3 block is copied with mutagen afterwards (`copy_id3`), and MP4
+atoms likewise (`copy_mp4_atoms`). Pictures are `audio_cover`'s job.
 """
 
 import logging
@@ -74,6 +74,19 @@ def copy_custom_tags(src: str, out: str) -> list[str]:
     written.tags.update(custom)
     written.save()
     return []
+
+
+def copy_mp4_atoms(src: str, out: str) -> None:
+    """Give `out` every iTunes-style atom of `src`, both MP4 family: ffmpeg drops the `----` ones
+    and many others. Raises when either file cannot be read or written."""
+    tags = MP4(src).tags or {}
+    # A numbered key points into a `keys` table, which ffmpeg writes itself.
+    atoms = {key: value for key, value in tags.items() if not key.startswith("\x00")}
+    if not atoms:
+        return
+    written = MP4(out)
+    written.update(atoms)  # adds the tag block when there is none
+    written.save()
 
 
 def _custom_tags(path: str) -> dict[str, list[MP4FreeForm]]:
