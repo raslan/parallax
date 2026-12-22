@@ -94,6 +94,7 @@ describe("sectionItemsById", () => {
       "Organize",
       "Identify",
       "Subtitles",
+      "Audio Controls",
       "Downloads",
       "Galleries",
       "Custom Shows",
@@ -107,6 +108,7 @@ describe("sectionItemsById", () => {
       Organize: "General",
       Identify: "General",
       Subtitles: "General",
+      "Audio Controls": "General",
       Downloads: "Download",
       Galleries: "Download",
       "Custom Shows": "Download",
@@ -117,7 +119,7 @@ describe("sectionItemsById", () => {
   it("splits items into runs of the same group, and leaves ungrouped sections whole", () => {
     const tools = SECTIONS.find((s) => s.id === "tools")!;
     expect(groupedItems(tools.items).map((g) => [g.group, g.items.length])).toEqual([
-      ["General", 3],
+      ["General", 4],
       ["Download", 3],
     ]);
     const videos = SECTIONS.find((s) => s.id === "videos")!;

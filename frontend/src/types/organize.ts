@@ -1,3 +1,5 @@
+import type { AudioTrack } from "@/types/file";
+
 type OrganizeKind = "image" | "video" | "audio" | "other";
 
 /** @public — consumed by the folder-card and file-list tasks. */
@@ -45,12 +47,17 @@ export interface OrganizeFile {
   mtime: number;
 }
 
+/** One audio track of a video, in file order; `index` is its stream index in the file. */
+export type AudioTrackInfo = AudioTrack;
+
 export interface FileDetails {
   duration: number | null;
   width: number | null;
   height: number | null;
   codec: string | null;
   bitrate: number | null;
+  /** Videos only; null for audio and images. */
+  audio_tracks?: AudioTrackInfo[] | null;
 }
 
 /** A file's embedded tags (`POST /organize/tags`). */

@@ -83,6 +83,7 @@ export const qk = {
       : (["organize", "folder", path] as const),
   organizeFiles: (path?: string) =>
     path === undefined ? (["organize", "files"] as const) : (["organize", "files", path] as const),
+  organizeDetails: (path: string) => ["organize", "details", path] as const,
   /** One file's full (uncapped) tags, read when the info panel shows it. */
   organizeTags: (path: string) => ["organize", "tags", path] as const,
   /** Whether and how each of these files' tags can be written (no argument = every plan). */
@@ -90,6 +91,18 @@ export const qk = {
     paths === undefined
       ? (["organize", "tag-plan"] as const)
       : (["organize", "tag-plan", paths] as const),
+
+  audioControlsRoot: () => ["audio-controls", "root"] as const,
+  audioControlsScan: () => ["audio-controls", "scan"] as const,
+  audioControlsFolder: (path?: string) =>
+    path === undefined
+      ? (["audio-controls", "folder"] as const)
+      : (["audio-controls", "folder", path] as const),
+  audioControlsFiles: (path?: string) =>
+    path === undefined
+      ? (["audio-controls", "files"] as const)
+      : (["audio-controls", "files", path] as const),
+  audioControlsDetails: (path: string) => ["audio-controls", "details", path] as const,
 
   galleryOptions: () => ["galleries", "options"] as const,
   galleryDlInfo: () => ["gallery-dl", "info"] as const,

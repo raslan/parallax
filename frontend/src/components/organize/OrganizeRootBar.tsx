@@ -9,18 +9,41 @@ import { REDACTED_FOLDER } from "@/lib/organizeRedact";
 import { cn } from "@/lib/utils";
 import type { ScanState } from "@/types/organize";
 
+function RedactToggle({
+  redact,
+  onRedact,
+}: {
+  redact: boolean;
+  onRedact: ((v: boolean) => void) | undefined;
+}) {
+  if (!onRedact) return null;
+  return (
+    <Tip label="Hide every folder and file name and thumbnail, handy for demos">
+      <label className="flex cursor-pointer items-center gap-2 pr-1 text-xs text-muted-foreground transition-colors hover:text-foreground max-sm:basis-full pointer-coarse:min-h-11">
+        <Checkbox checked={redact} onCheckedChange={(v) => onRedact(v === true)} />
+        Redact names
+      </label>
+    </Tip>
+  );
+}
+
 export function OrganizeRootBar({
   root,
   scan,
   busy,
   onChangeFolder,
   onRescan,
-  redact,
+  redact = false,
   onRedact,
+  label = "Organizing",
+  changeHint = "Pick a different folder to organize",
 }: {
   root: string;
-  redact: boolean;
-  onRedact: (v: boolean) => void;
+  redact?: boolean;
+  /** Omit for a page with no Redact names tickbox. */
+  onRedact?: (v: boolean) => void;
+  label?: string;
+  changeHint?: string;
   scan: ScanState | undefined;
   busy: boolean;
   onChangeFolder: () => void;
@@ -29,6 +52,7 @@ export function OrganizeRootBar({
   const running = busy || scan?.status === "running";
   const failed = !running && scan?.status === "error";
   const folders = scan?.folders_scanned ?? 0;
+  const shownRoot = redact ? REDACTED_FOLDER : root;
 
   return (
     <div className="relative overflow-hidden rounded-md border bg-px-surface">
@@ -44,9 +68,9 @@ export function OrganizeRootBar({
         </div>
 
         <div className="min-w-0 flex-1 basis-64">
-          <SectionHeader>Organizing</SectionHeader>
-          <TapHint content={redact ? REDACTED_FOLDER : root} tooltip>
-            <p className="truncate font-mono text-sm">{redact ? REDACTED_FOLDER : root}</p>
+          <SectionHeader>{label}</SectionHeader>
+          <TapHint content={shownRoot} tooltip>
+            <p className="truncate font-mono text-sm">{shownRoot}</p>
           </TapHint>
         </div>
 
@@ -80,12 +104,7 @@ export function OrganizeRootBar({
 
         {/* Below `sm`: the tickbox on a line of its own, the two buttons sharing the next. */}
         <div className="flex items-center gap-2 max-sm:basis-full max-sm:flex-wrap">
-          <Tip label="Hide every folder and file name and thumbnail, handy for demos">
-            <label className="flex cursor-pointer items-center gap-2 pr-1 text-xs text-muted-foreground transition-colors hover:text-foreground max-sm:basis-full pointer-coarse:min-h-11">
-              <Checkbox checked={redact} onCheckedChange={(v) => onRedact(v === true)} />
-              Redact names
-            </label>
-          </Tip>
+          <RedactToggle redact={redact} onRedact={onRedact} />
           <Tip label="Re-read the folder from disk">
             <Button
               size="sm"
@@ -98,7 +117,7 @@ export function OrganizeRootBar({
               Rescan
             </Button>
           </Tip>
-          <Tip label="Pick a different folder to organize">
+          <Tip label={changeHint}>
             <Button
               size="sm"
               variant="outline"

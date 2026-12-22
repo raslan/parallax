@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { isConflict, isMissing } from "@/lib/api/client";
+import { organizeSource } from "@/lib/browseSource";
 import { formatSize, sumSizeOf } from "@/lib/format";
 import { invertSelection } from "@/lib/organizeSelect";
 import { clauseSignature } from "@/lib/organizeScroll";
@@ -60,6 +61,7 @@ export function Organize() {
     setPicking,
     markGone,
   } = useOrganizeRoot({
+    source: organizeSource,
     // A rescan or a new root starts over: the selection and any staged tag edits go.
     onReset: () => {
       selectNone();
@@ -77,7 +79,7 @@ export function Organize() {
     detailsProgress,
     linkTo,
     replaceFolder,
-  } = useOrganizeBrowse(root, { scanDone, unavailable });
+  } = useOrganizeBrowse(root, { scanDone, unavailable }, organizeSource);
   // One view mode + card size for folders and files; both grids virtualise against
   // the page's own scroll (the layout's main area) so there is a single scroller.
   const [viewMode, setViewMode] = useState<ViewMode>("grid");

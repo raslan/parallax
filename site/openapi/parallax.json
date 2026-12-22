@@ -3410,6 +3410,410 @@
         }
       }
     },
+    "/api/audio-controls/root": {
+      "get": {
+        "tags": ["audio-controls"],
+        "summary": "Read Root",
+        "operationId": "read_root_api_audio_controls_root_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizeRoot"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["audio-controls"],
+        "summary": "Write Root",
+        "operationId": "write_root_api_audio_controls_root_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizeRootBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizeRoot"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audio-controls/scan": {
+      "post": {
+        "tags": ["audio-controls"],
+        "summary": "Start Scan",
+        "description": "Scan the folder; without ``force`` a finished scan of the same folder is reused.",
+        "operationId": "start_scan_api_audio_controls_scan_post",
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Force"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizeScanState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["audio-controls"],
+        "summary": "Read Scan",
+        "operationId": "read_scan_api_audio_controls_scan_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizeScanState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audio-controls/folder": {
+      "get": {
+        "tags": ["audio-controls"],
+        "summary": "Read Folder",
+        "operationId": "read_folder_api_audio_controls_folder_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizeFolder"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audio-controls/files": {
+      "get": {
+        "tags": ["audio-controls"],
+        "summary": "Read Files",
+        "description": "The videos directly in a folder.",
+        "operationId": "read_files_api_audio_controls_files_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizeFile"
+                  },
+                  "title": "Response Read Files Api Audio Controls Files Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audio-controls/details": {
+      "post": {
+        "tags": ["audio-controls"],
+        "summary": "Read Details",
+        "description": "Duration, size, codec and audio tracks of the given files.",
+        "operationId": "read_details_api_audio_controls_details_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizeDetailsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizeDetailsResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audio-controls/thumbnail": {
+      "get": {
+        "tags": ["audio-controls"],
+        "summary": "Read Thumbnail",
+        "operationId": "read_thumbnail_api_audio_controls_thumbnail_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audio-controls/file": {
+      "get": {
+        "tags": ["audio-controls"],
+        "summary": "Read File",
+        "description": "A media file in the folder, with Range support.",
+        "operationId": "read_file_api_audio_controls_file_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audio-controls/stream/prepare": {
+      "post": {
+        "tags": ["audio-controls"],
+        "summary": "Stream Prepare",
+        "description": "``POST /stream/prepare`` for a video in the folder (same response).",
+        "operationId": "stream_prepare_api_audio_controls_stream_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizeStreamBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audio-controls/stream/prepare-status": {
+      "get": {
+        "tags": ["audio-controls"],
+        "summary": "Stream Status",
+        "description": "``GET /stream/prepare-status`` for a video in the folder (same response).",
+        "operationId": "stream_status_api_audio_controls_stream_prepare_status_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          },
+          {
+            "name": "plays_hev1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Plays Hev1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/observatory/cache/clear": {
       "post": {
         "tags": ["observatory"],
@@ -10461,6 +10865,115 @@
         "required": ["file_ids"],
         "title": "AudioToolboxStartRequest"
       },
+      "AudioTrackInfo": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "codec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codec"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "default": {
+            "type": "boolean",
+            "title": "Default"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          },
+          "sample_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Rate"
+          },
+          "bitrate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bitrate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "codec",
+          "language",
+          "title",
+          "default",
+          "channels",
+          "layout",
+          "sample_rate",
+          "bitrate"
+        ],
+        "title": "AudioTrackInfo"
+      },
       "AuthStatus": {
         "properties": {
           "enabled": {
@@ -13285,6 +13798,20 @@
               }
             ],
             "title": "Bitrate"
+          },
+          "audio_tracks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AudioTrackInfo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Tracks"
           }
         },
         "type": "object",
@@ -17708,6 +18235,10 @@
     {
       "name": "organize",
       "description": "Browse any folder and move, rename or delete what is in it."
+    },
+    {
+      "name": "audio-controls",
+      "description": "Browse a chosen folder of videos and read their audio tracks."
     },
     {
       "name": "observatory",

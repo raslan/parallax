@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, qk } from "@/lib/api";
 import { isConflict } from "@/lib/api/client";
+import type { BrowseSource } from "@/lib/browseSource";
 import type { ScanState } from "@/types/organize";
 
 /**
- * Organize's saved root folder and the scan of it: the root query, the polled scan
+ * A browsing page's saved root folder and the scan of it: the root query, the polled scan
  * state, the start-scan and save-root mutations, and the "folder unavailable" flag
  * (any 409, or a call the page saw answered 409 via `markGone`).
  *
@@ -14,7 +14,13 @@ import type { ScanState } from "@/types/organize";
  * rescan, a new root): it clears the selection and any staged tag edits. It only runs inside callbacks, so the
  * page may pass a function declared further down.
  */
-export function useOrganizeRoot({ onReset }: { onReset: () => void }) {
+export function useOrganizeRoot({
+  source,
+  onReset,
+}: {
+  source: BrowseSource;
+  onReset: () => void;
+}) {
   const qc = useQueryClient();
   const routerNavigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -23,12 +29,12 @@ export function useOrganizeRoot({ onReset }: { onReset: () => void }) {
   // A call answered 409: the root is gone. Tagged with the root it was seen on.
   const [goneRoot, setGoneRoot] = useState<string | null>(null);
 
-  const rootQ = useQuery({ queryKey: qk.organizeRoot(), queryFn: () => api.getOrganizeRoot() });
+  const rootQ = useQuery({ queryKey: source.rootKey, queryFn: () => source.getRoot() });
   const root = rootQ.data?.root ?? null;
 
   const scanQ = useQuery({
-    queryKey: qk.organizeScan(),
-    queryFn: () => api.getOrganizeScan(),
+    queryKey: source.scanKey,
+    queryFn: () => source.getScan(),
     enabled: !!root,
     retry: false,
     refetchInterval: (q) => (q.state.data?.status === "running" ? 500 : false),
@@ -37,30 +43,30 @@ export function useOrganizeRoot({ onReset }: { onReset: () => void }) {
   // `force` = Rescan: always re-walk. Otherwise the backend reuses a finished scan
   // of the same root, so revisiting the page keeps listings and selection.
   const startScan = useMutation({
-    mutationFn: (force: boolean) => api.startOrganizeScan(force),
+    mutationFn: (force: boolean) => source.startScan(force),
     meta: { skipErrorToast: true },
     onMutate: (force) => {
       if (!force) return;
       // Cached listings describe the previous scan.
-      qc.removeQueries({ queryKey: qk.organizeFolder() });
-      qc.removeQueries({ queryKey: qk.organizeFiles() });
+      qc.removeQueries({ queryKey: source.folderKey() });
+      qc.removeQueries({ queryKey: source.filesKey() });
       onReset();
     },
     onSuccess: (state: ScanState) => {
-      qc.setQueryData(qk.organizeScan(), state);
-      void qc.invalidateQueries({ queryKey: qk.organizeScan() });
+      qc.setQueryData(source.scanKey, state);
+      void qc.invalidateQueries({ queryKey: source.scanKey });
     },
   });
 
   const saveRoot = useMutation({
-    mutationFn: (path: string) => api.putOrganizeRoot(path),
+    mutationFn: (path: string) => source.putRoot(path),
     onSuccess: (res) => {
       const changed = res.root !== root;
       // Back at the (new) root; replace so Back never reopens a folder of the old tree.
       if (pathParam !== null) void routerNavigate({ search: "" }, { replace: true });
       onReset();
       setGoneRoot(null);
-      qc.setQueryData(qk.organizeRoot(), res);
+      qc.setQueryData(source.rootKey, res);
       // Re-picking the same folder is a rescan (the PUT also dropped the server cache).
       if (!changed) startScan.mutate(true);
     },

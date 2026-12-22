@@ -24,7 +24,9 @@ export function OrganizeFilterCard({
   hasSelection,
   onInvert,
   onClear,
+  registry = organizeFields,
 }: {
+  registry?: typeof organizeFields;
   clauses: Filters["clauses"];
   fieldsByKey: Filters["fieldsByKey"];
   onAdd: Filters["addClause"];
@@ -43,7 +45,7 @@ export function OrganizeFilterCard({
   return (
     <div className="space-y-3 rounded-lg border bg-card p-4">
       <QueryBuilder
-        registry={organizeFields}
+        registry={registry}
         clauses={clauses}
         fieldsByKey={fieldsByKey}
         onAdd={onAdd}

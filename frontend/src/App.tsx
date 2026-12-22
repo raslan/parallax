@@ -24,6 +24,7 @@ const Identify = page(() => import("@/pages/Identify"), "Identify");
 const Subtitles = page(() => import("@/pages/Subtitles"), "Subtitles");
 const Downloads = page(() => import("@/pages/Downloads"), "Downloads");
 const Organize = page(() => import("@/pages/Organize"), "Organize");
+const AudioControls = page(() => import("@/pages/AudioControls"), "AudioControls");
 const Galleries = page(() => import("@/pages/Galleries"), "Galleries");
 const CustomShows = page(() => import("@/pages/CustomShows"), "CustomShows");
 const CustomShow = page(() => import("@/pages/CustomShow"), "CustomShow");
@@ -79,6 +80,7 @@ export default function App() {
                   <Route path="/subtitles" element={<Subtitles />} />
                   <Route path="/downloads" element={<Downloads />} />
                   <Route path="/organize" element={<Organize />} />
+                  <Route path="/audio-controls" element={<AudioControls />} />
                   <Route path="/galleries" element={<Galleries />} />
                   <Route path="/custom-shows" element={<CustomShows />} />
                   <Route path="/custom-shows/:id" element={<CustomShow />} />

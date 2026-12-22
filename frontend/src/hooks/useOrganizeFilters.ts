@@ -30,9 +30,10 @@ export function useOrganizeFilters(
   },
   sort: { sortKey: FileSortKey; sortDir: SortDir },
   tagSource: { folderPath: string; wanted: boolean },
+  fields: typeof organizeFields = organizeFields,
 ) {
   const { clauses, fieldsByKey, addClause, removeClause, updateClause, evaluate } =
-    useQueryBuilder(organizeFields);
+    useQueryBuilder(fields);
   const tagsWanted = clauses.some((c) => c.fieldKey.startsWith("tag_"));
   const tagsProgress = useOrganizeTags(
     tagSource.folderPath,

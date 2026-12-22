@@ -6,16 +6,18 @@ export function OrganizeFolderPicker({
   open,
   onOpenChange,
   onSelect,
+  title = "Choose a folder to organize",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (path: string) => void;
+  title?: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <FitDialogContent onClose={() => onOpenChange(false)}>
         <DialogHeader>
-          <DialogTitle>Choose a folder to organize</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DirPicker
           onSelect={(path) => {

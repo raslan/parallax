@@ -14,8 +14,10 @@ import { catalogueApi } from "./catalogue";
 import { libraryFoldersApi } from "./libraryFolders";
 import { toolUpdatesApi } from "./toolUpdates";
 import { showsApi } from "./shows";
+import { audioControlsApi } from "./audioControls";
 
 export const api = {
+  ...audioControlsApi,
   ...toolUpdatesApi,
   ...librariesApi,
   ...filesApi,

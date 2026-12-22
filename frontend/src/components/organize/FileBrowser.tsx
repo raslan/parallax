@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { FolderOpen } from "lucide-react";
-import { api } from "@/lib/api";
 import { EmptyState } from "@/components/EmptyState";
+import { TrackChips } from "@/components/TrackChips";
+import { organizeSource, type BrowseSource } from "@/lib/browseSource";
 import {
   ColHeader,
   FileGridCard,
@@ -114,6 +115,11 @@ const TAG_CELL =
   "hidden min-w-0 max-w-56 flex-1 md:block stacked:block stacked:text-3xs stacked:leading-3";
 const TAG_HEAD = "hidden min-w-0 max-w-56 flex-1 md:flex stacked:flex stacked:flex-none";
 const TAG_LINE = "contents stacked:order-last stacked:flex stacked:basis-full stacked:gap-x-2";
+// Stacked, the header is a row of sort buttons, and a column that cannot sort drops out.
+const PLAIN_HEAD = cn(
+  TAG_HEAD,
+  "items-center text-3xs uppercase tracking-wider text-muted-foreground stacked:hidden",
+);
 
 /**
  * One tag value in the list: a single truncated line (new lines collapse to spaces, so a
@@ -169,8 +175,10 @@ const NATIVE_AUDIO = new Set(["mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", 
 // FileListRow (~48px + border); Compress/Toolbox use the same numbers.
 const CARD_CHROME = 48;
 const ROW_HEIGHT = 50;
-// A stacked row with tag columns has one more line (`stacked:h-16` and its border).
+// A stacked row with tag or track cells has one more line (`stacked:h-16` and its border).
 const TAGGED_STACKED_ROW_HEIGHT = 66;
+// The `TrackChips` line (h-4) and its gap, added to a card's footer.
+const TRACKS_LINE_HEIGHT = 18;
 
 type DetailsMap = Record<string, FileDetails | null>;
 
@@ -194,10 +202,12 @@ function asPlayable(file: OrganizeFile, d: FileDetails | null | undefined, redac
 /** Thumbnail that fades in once loaded; the kind icon shows until then and when there is none. */
 function Thumb({
   file,
+  url,
   className,
   redact = false,
 }: {
   file: OrganizeFile;
+  url: (path: string) => string;
   className?: string;
   redact?: boolean;
 }) {
@@ -222,7 +232,7 @@ function Thumb({
       {hasThumb && state !== "error" && (
         <img
           loading="lazy"
-          src={api.organizeThumbnailUrl(file.path)}
+          src={url(file.path)}
           alt=""
           onLoad={() => setState("ok")}
           onError={() => setState("error")}
@@ -278,12 +288,13 @@ function motionClass(layout: "grid" | "list", leaving: boolean) {
 /**
  * The open folder's direct files as a thumbnail grid or list, with click-to-preview
  * (video/audio in the player modal, images in the lightbox). Renders the app's shared
- * `FileGridCard` / `FileListRow`, passing Organize's path thumbnail and details line in
+ * `FileGridCard` / `FileListRow`, passing a path thumbnail and details line in
  * through their slots. Props-in/callbacks-out: `files` arrives already filtered
  * (undefined = loading) and `details` streams in from `useOrganizeDetails`. Selection is
  * optional (`selected` + `onToggleSelect`); `leaving` paths play the delete exit
  * animation before the list refetches. `filtered` swaps the empty-state copy when a
- * filter hides everything.
+ * filter hides everything. `source` is the page's server side; `tracks` puts the audio
+ * track chips on each card and in a Tracks column.
  */
 export function FileBrowser({
   files,
@@ -304,7 +315,17 @@ export function FileBrowser({
   tagColumns = [],
   tags = {},
   tagsLoading = false,
+  source = organizeSource,
+  tracks = false,
+  note,
+  empty,
 }: {
+  source?: BrowseSource;
+  tracks?: boolean;
+  /** A line at the right of the Files heading. */
+  note?: string;
+  /** Replaces the wording of the empty state shown when no filter is active. */
+  empty?: { title: string; description: string };
   /** Already filtered and sorted by the page (undefined = loading). */
   files: OrganizeFile[] | undefined;
   tagColumns?: TagColumnId[];
@@ -348,6 +369,9 @@ export function FileBrowser({
   // A list on the page's scroller has no padding of its own around the rows.
   const [stacked, listRef] = useStackedList(scrollElement === undefined ? 8 : 0);
   const tagged = tagColumns.length > 0;
+  // Tag or track cells: they take a line of their own in a stacked row.
+  const extraLine = tagged || tracks;
+  const cardChrome = tracks ? CARD_CHROME + TRACKS_LINE_HEIGHT : CARD_CHROME;
 
   const detailsLoading = !progress.done;
   const none: ReadonlySet<string> = new Set();
@@ -366,12 +390,24 @@ export function FileBrowser({
     <FileGridCard
       {...shared(f)}
       className={motionClass("grid", leaving?.has(f.path) ?? false)}
-      thumbnail={<Thumb file={f} redact={redact} className="h-full w-full" />}
+      thumbnail={
+        <Thumb file={f} url={source.thumbnailUrl} redact={redact} className="h-full w-full" />
+      }
       footer={
-        <div className="flex min-w-0 items-center gap-2 text-3xs text-muted-foreground">
-          <span className="shrink-0">{formatSize(f.size)}</span>
-          <Meta d={details[f.path]} loading={detailsLoading} className="min-w-0" />
-        </div>
+        tracks ? (
+          <div className="space-y-0.5">
+            <TrackChips tracks={details[f.path]?.audio_tracks} />
+            <div className="flex items-center gap-2 text-3xs text-muted-foreground">
+              <span>{formatDuration(details[f.path]?.duration ?? null)}</span>
+              <span>{formatSize(f.size)}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex min-w-0 items-center gap-2 text-3xs text-muted-foreground">
+            <span className="shrink-0">{formatSize(f.size)}</span>
+            <Meta d={details[f.path]} loading={detailsLoading} className="min-w-0" />
+          </div>
+        )
       }
     />
   );
@@ -379,11 +415,21 @@ export function FileBrowser({
   const renderList = (f: OrganizeFile) => (
     <FileListRow
       {...shared(f)}
-      className={cn(motionClass("list", leaving?.has(f.path) ?? false), tagged && "stacked:h-16")}
-      thumbnail={<Thumb file={f} redact={redact} className="h-8 w-14 rounded" />}
+      className={cn(
+        motionClass("list", leaving?.has(f.path) ?? false),
+        extraLine && "stacked:h-16",
+      )}
+      thumbnail={
+        <Thumb file={f} url={source.thumbnailUrl} redact={redact} className="h-8 w-14 rounded" />
+      }
       columns={[
-        tagged && (
+        extraLine && (
           <div key="tags" className={TAG_LINE}>
+            {tracks && (
+              <div className={TAG_CELL}>
+                <TrackChips tracks={details[f.path]?.audio_tracks} />
+              </div>
+            )}
             {tagColumns.map((id) => (
               <TagCell
                 key={`tag-${id}`}
@@ -437,6 +483,7 @@ export function FileBrowser({
         onSort={onSort}
         className="min-w-0 flex-1"
       />
+      {tracks && <span className={PLAIN_HEAD}>Tracks</span>}
       {tagColumns.map((id) => {
         const key = TAG_SORT_KEY[id];
         return key ? (
@@ -450,14 +497,7 @@ export function FileBrowser({
             className={TAG_HEAD}
           />
         ) : (
-          <span
-            key={`tag-${id}`}
-            className={cn(
-              TAG_HEAD,
-              // Stacked, the header is a row of sort buttons, and this one cannot sort.
-              "items-center text-3xs uppercase tracking-wider text-muted-foreground stacked:hidden",
-            )}
-          >
+          <span key={`tag-${id}`} className={PLAIN_HEAD}>
             {TAG_LABELS[id]}
           </span>
         );
@@ -483,6 +523,7 @@ export function FileBrowser({
           <SectionHeader>Files{files ? ` · ${files.length.toLocaleString()}` : ""}</SectionHeader>
           <DetailsProgress {...progress} />
         </div>
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>
 
       {!files ? (
@@ -495,11 +536,12 @@ export function FileBrowser({
         <EmptyState
           size="sm"
           icon={FolderOpen}
-          title={filtered ? "No files match" : "No files here"}
+          title={filtered ? "No files match" : (empty?.title ?? "No files here")}
           description={
             filtered
               ? "Nothing in this folder matches the current filters. Adjust or remove a filter to see files again."
-              : "Files in this folder were moved or deleted since the last scan. Rescan to refresh."
+              : (empty?.description ??
+                "Files in this folder were moved or deleted since the last scan. Rescan to refresh.")
           }
         />
       ) : viewMode === "grid" ? (
@@ -507,9 +549,9 @@ export function FileBrowser({
           items={files}
           getKey={(f) => f.path}
           mode="grid"
-          itemHeight={CARD_CHROME + cardSize * 0.75}
+          itemHeight={cardChrome + cardSize * 0.75}
           itemAspectRatio={4 / 3}
-          itemChromeHeight={CARD_CHROME}
+          itemChromeHeight={cardChrome}
           minColumnWidth={cardSize}
           scrollElement={scrollElement}
           {...own}
@@ -523,7 +565,7 @@ export function FileBrowser({
             items={files}
             getKey={(f) => f.path}
             mode="list"
-            itemHeight={stacked && tagged ? TAGGED_STACKED_ROW_HEIGHT : ROW_HEIGHT}
+            itemHeight={stacked && extraLine ? TAGGED_STACKED_ROW_HEIGHT : ROW_HEIGHT}
             scrollElement={scrollElement}
             {...own}
             {...marquee}
@@ -542,21 +584,19 @@ export function FileBrowser({
             width: details[preview.path]?.width ?? null,
             height: details[preview.path]?.height ?? null,
           }}
-          src={api.organizeFileUrl(preview.path)}
+          src={source.fileUrl(preview.path)}
           onClose={() => setPreview(null)}
         />
       )}
       {(preview?.kind === "video" || preview?.kind === "audio") && (
         <VideoPlayerModal
           file={asPlayable(preview, details[preview.path], redact)}
-          streamUrl={
-            preview.kind === "audio" && !NATIVE_AUDIO.has(extensionOf(preview.name))
-              ? api.organizeAudioUrl(preview.path)
-              : api.organizeFileUrl(preview.path)
-          }
+          streamUrl={(preview.kind === "audio" && !NATIVE_AUDIO.has(extensionOf(preview.name))
+            ? (source.audioUrl ?? source.fileUrl)
+            : source.fileUrl)(preview.path)}
           isAudio={preview.kind === "audio"}
-          prepareFn={api.organizeStreamPrepare}
-          statusFn={api.organizeStreamPrepareStatus}
+          prepareFn={source.prepareStream}
+          statusFn={source.streamStatus}
           onClose={() => setPreview(null)}
         />
       )}

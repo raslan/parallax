@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, qk } from "@/lib/api";
 import { isScanningConflict } from "@/lib/api/client";
+import type { BrowseSource } from "@/lib/browseSource";
 import { folderSearch, resolveOpenFolder } from "@/lib/organizeNav";
 import { useOrganizeDetails } from "@/hooks/useOrganizeDetails";
 import type { OrganizeFile } from "@/types/organize";
@@ -22,6 +22,7 @@ const NO_FILES: OrganizeFile[] = [];
 export function useOrganizeBrowse(
   root: string | null,
   gate: { scanDone: boolean; unavailable: boolean },
+  source: BrowseSource,
 ) {
   const qc = useQueryClient();
   const routerNavigate = useNavigate();
@@ -44,14 +45,14 @@ export function useOrganizeBrowse(
   };
 
   const folderQ = useQuery({
-    queryKey: qk.organizeFolder(currentPath ?? ""),
+    queryKey: source.folderKey(currentPath ?? ""),
     queryFn: async () => {
       try {
-        return await api.getOrganizeFolder(currentPath ?? "");
+        return await source.getFolder(currentPath ?? "");
       } catch (e) {
         // The page can hold a stale "scan done" (a rescan just began): refresh the scan
         // state so it shows the scanning panel, and let the retry below wait it out.
-        if (isScanningConflict(e)) void qc.invalidateQueries({ queryKey: qk.organizeScan() });
+        if (isScanningConflict(e)) void qc.invalidateQueries({ queryKey: source.scanKey });
         throw e;
       }
     },
@@ -64,13 +65,13 @@ export function useOrganizeBrowse(
   // Direct files only exist to list when the open folder has some.
   const hasFiles = (folderQ.data?.direct.files ?? 0) > 0;
   const filesQ = useQuery({
-    queryKey: qk.organizeFiles(currentPath ?? ""),
-    queryFn: () => api.getOrganizeFiles(currentPath ?? ""),
+    queryKey: source.filesKey(currentPath ?? ""),
+    queryFn: () => source.getFiles(currentPath ?? ""),
     enabled: !!currentPath && hasFiles && !gate.unavailable,
     retry: false,
   });
   const fileList = filesQ.data ?? NO_FILES;
-  const detailsProgress = useOrganizeDetails(currentPath ?? "", fileList);
+  const detailsProgress = useOrganizeDetails(currentPath ?? "", fileList, source);
 
   return {
     currentPath,

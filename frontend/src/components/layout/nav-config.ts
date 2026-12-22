@@ -76,6 +76,7 @@ export const SECTIONS: Section[] = [
       { to: "/organize", icon: FolderTree, label: "Organize", group: "General" },
       { to: "/identify", icon: Wand2, label: "Identify", group: "General" },
       { to: "/subtitles", icon: Captions, label: "Subtitles", group: "General" },
+      { to: "/audio-controls", icon: AudioLines, label: "Audio Controls", group: "General" },
       { to: "/downloads", icon: Download, label: "Downloads", group: "Download" },
       { to: "/galleries", icon: GalleryThumbnails, label: "Galleries", group: "Download" },
       { to: "/custom-shows", icon: Tv, label: "Custom Shows", group: "Download" },

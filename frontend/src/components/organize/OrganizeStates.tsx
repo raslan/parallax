@@ -3,12 +3,20 @@ import { CornerLeftUp, FolderOpen, FolderTree, FolderX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 
-export function NoRootState({ onChoose }: { onChoose: () => void }) {
+export function NoRootState({
+  onChoose,
+  title = "Choose a folder to organize",
+  description = "Pick any folder and Organize will map it and count what is inside, so you can find files, look at their tags, move or rename them and delete what you do not need.",
+}: {
+  onChoose: () => void;
+  title?: string;
+  description?: string;
+}) {
   return (
     <EmptyState
       icon={FolderTree}
-      title="Choose a folder to organize"
-      description="Pick any folder and Organize will map it and count what is inside, so you can find files, look at their tags, move or rename them and delete what you do not need."
+      title={title}
+      description={description}
       action={
         <Button onClick={onChoose}>
           <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
