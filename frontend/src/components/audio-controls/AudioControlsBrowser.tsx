@@ -17,6 +17,8 @@ import {
   type FolderSortKey,
 } from "@/lib/organizeSort";
 
+type Hidden = ReturnType<typeof useMultiTrackFiles>["hidden"];
+
 // No tag sorts: see `useMultiTrackFiles`.
 const FILE_SORTS = FILE_SORT_OPTIONS.filter((o) => !o.value.startsWith("tag_"));
 
@@ -25,17 +27,25 @@ const EMPTY = {
   description: "Only videos with two or more audio tracks are listed.",
 };
 
-function hiddenNote(count: number) {
-  if (count === 0) return undefined;
-  return count === 1
-    ? "1 video with a single audio track is hidden"
-    : `${count.toLocaleString()} videos with a single audio track are hidden`;
+const EMPTY_UNREAD = {
+  title: "Some videos could not be read",
+  description: "None of the videos that could be read here has two or more audio tracks.",
+};
+
+const emptyFor = ({ unreadable }: Hidden) => (unreadable > 0 ? EMPTY_UNREAD : EMPTY);
+
+function hiddenNote({ single, trackless, unreadable }: Hidden) {
+  const videos = (n: number) => (n === 1 ? "1 video" : `${n.toLocaleString()} videos`);
+  const are = (n: number) => (n === 1 ? "is" : "are");
+  const few = single + trackless;
+  const why = trackless > 0 ? "fewer than two audio tracks" : "a single audio track";
+  const parts = [
+    few > 0 && `${videos(few)} with ${why} ${are(few)} hidden`,
+    unreadable > 0 && `${videos(unreadable)} could not be read and ${are(unreadable)} hidden`,
+  ];
+  return parts.filter(Boolean).join(" · ") || undefined;
 }
 
-/**
- * Audio Controls below its root bar, once the scan is done: the counts, Organize's controls
- * and folders, then the filters and the multi-track videos.
- */
 export function AudioControlsBrowser({
   browse,
   list,
@@ -58,7 +68,7 @@ export function AudioControlsBrowser({
   scroller: HTMLElement | null;
 }) {
   const { folderQ, filesQ, hasFiles, detailsProgress, linkTo } = browse;
-  const { multi, single, registry, filters, selection } = list;
+  const { multi, hidden, showFilters, filtered, registry, filters, selection } = list;
   const folder = folderQ.data;
   const videos = filesQ.data?.length ?? folder?.direct.videos;
   // Until a multi-track video turns up, an unfinished probe is not "none".
@@ -121,7 +131,7 @@ export function AudioControlsBrowser({
           <QueryError error={filesQ.error} onRetry={() => void filesQ.refetch()} />
         ) : (
           <>
-            {multi.length > 0 && (
+            {showFilters && (
               <OrganizeFilterCard
                 registry={registry}
                 clauses={filters.clauses}
@@ -145,8 +155,8 @@ export function AudioControlsBrowser({
             <FileBrowser
               source={audioControlsSource}
               tracks
-              note={hiddenNote(single)}
-              empty={EMPTY}
+              note={hiddenNote(hidden)}
+              empty={emptyFor(hidden)}
               files={!filesQ.data || probing ? undefined : filters.sortedFiles}
               sortKey={fileSort.sortKey}
               sortDir={fileSort.sortDir}
@@ -155,7 +165,7 @@ export function AudioControlsBrowser({
               progress={detailsProgress}
               selected={selection.selected}
               onToggleSelect={(f) => selection.toggle(f.path)}
-              filtered={filters.clauses.length > 0}
+              filtered={filtered}
               viewMode={viewMode}
               cardSize={cardSize}
               scrollElement={scroller}

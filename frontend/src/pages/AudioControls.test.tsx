@@ -159,6 +159,73 @@ describe("AudioControls", () => {
     expect(screen.getByText("2 videos with a single audio track are hidden")).toBeTruthy();
   });
 
+  it("counts unreadable videos and does not claim there are no multi-track ones", async () => {
+    vi.mocked(api.getAudioControlsDetails).mockResolvedValue({
+      details: { "/r/two.mkv": null, "/r/one.mkv": details([track("eng", true)]) },
+    });
+    renderPage();
+    expect(
+      await screen.findByText(
+        "1 video with a single audio track is hidden · 1 video could not be read and is hidden",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Some videos could not be read")).toBeTruthy();
+    expect(screen.queryByText("No multi-track videos here")).toBeNull();
+  });
+
+  it("counts videos with no audio track with the single-track ones", async () => {
+    vi.mocked(api.getAudioControlsDetails).mockResolvedValue({
+      details: { "/r/two.mkv": details([]), "/r/one.mkv": details([track("eng", true)]) },
+    });
+    renderPage();
+    expect(
+      await screen.findByText("2 videos with fewer than two audio tracks are hidden"),
+    ).toBeTruthy();
+  });
+
+  it("keeps a filter removable in a folder with no multi-track videos", async () => {
+    vi.mocked(api.getAudioControlsFolder).mockImplementation(async (path) => ({
+      path,
+      name: path.slice(path.lastIndexOf("/") + 1),
+      parent: null,
+      breadcrumbs: [{ name: "r", path: "/r" }],
+      direct: COUNTS,
+      total: COUNTS,
+      subfolders:
+        path === "/r" ? [{ name: "solo", path: "/r/solo", direct: COUNTS, total: COUNTS }] : [],
+    }));
+    vi.mocked(api.getAudioControlsFiles).mockImplementation(async (path) => [
+      { name: "a.mkv", path: `${path}/a.mkv`, kind: "video", size: 10, mtime: 0 },
+    ]);
+    vi.mocked(api.getAudioControlsDetails).mockImplementation(async (paths) => ({
+      details: Object.fromEntries(
+        paths.map((p) => [
+          p,
+          details(
+            p.startsWith("/r/solo/") ? [track("eng", true)] : [track("jpn"), track("eng", true)],
+          ),
+        ]),
+      ),
+    }));
+    renderPage();
+    await screen.findByText("a.mkv");
+    fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+    fireEvent.click(screen.getByRole("option", { name: "Name" }));
+    fireEvent.click(screen.getByRole("link", { name: /solo/ }));
+    expect(await screen.findByText("No multi-track videos here")).toBeTruthy();
+    expect(screen.queryByText("No files match")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Name filter" }));
+    expect(screen.queryByRole("button", { name: "Add filter" })).toBeNull();
+  });
+
+  it("offers no Type filter, since every file here is a video", async () => {
+    renderPage();
+    await screen.findByText("two.mkv");
+    fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+    expect(screen.getByRole("option", { name: "Name" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Type" })).toBeNull();
+  });
+
   it("shows the same chips in a Tracks column in list view", async () => {
     renderPage();
     await screen.findByText("two.mkv");
