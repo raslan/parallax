@@ -5,6 +5,7 @@ from datetime import datetime
 from functools import partial
 
 import pytest
+from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 
 from app.api import downloads
@@ -494,3 +495,74 @@ def test_a_library_of_no_folder_is_left_alone(lib):
         db.commit()
 
     assert favorite_relink.relink_favorites(lib.id) == 0
+
+
+@pytest.mark.parametrize("new", ["new/a.jpg", "a.jpg"])
+def test_an_emptied_folder_gives_the_star_to_the_same_name(lib, new):
+    _moved(lib, "old/a.jpg", new)
+
+    assert favorite_relink.relink_favorites(lib.id) == 1
+    assert lib.stars() == [new]
+
+
+def test_the_periodic_check_retries_with_nothing_changed(lib, monkeypatch):
+    lib.write("keeper.jpg", b"stays")
+    # The catalogue already matches the disk, as after a skipped or held relink.
+    lib.write("a.jpg", index=False)
+    lib.star("a.jpg")
+    (lib.root / "a.jpg").unlink()
+    lib.write("b.jpg")
+    monkeypatch.setattr(fs_watcher, "_apply", lambda *a: True)
+
+    fs_watcher.reconcile_all()
+
+    assert lib.stars() == ["b.jpg"]
+
+
+def test_a_relink_tells_open_pages(lib):
+    from app.models.image import ImageFile
+
+    _moved(lib, "a.jpg", "b.jpg")
+    old = datetime(2020, 1, 1)
+    with lib.Session() as db:
+        db.query(ImageFile).update({"updated_at": old})
+        db.commit()
+
+    favorite_relink.relink_favorites(lib.id)
+
+    with lib.Session() as db:
+        touched = [r.path for r in db.query(ImageFile).filter(ImageFile.updated_at > old)]
+    assert touched == [str(lib.root / "b.jpg")]
+
+
+def test_a_delete_loads_no_stars(lib):
+    for rel in ("d_/a.jpg", "dx/a.jpg", "d_.jpg", "d_0.jpg", "d_/deep/b.jpg"):
+        lib.write(rel, index=False)
+        lib.star(rel)
+    lib.obs.expunge_all()
+    loaded = []
+
+    def count(*_):
+        loaded.append(1)
+
+    event.listen(ObsLibFavorite, "load", count)
+    try:
+        data.forget_fingerprints(str(lib.root / "d_"))
+    finally:
+        event.remove(ObsLibFavorite, "load", count)
+
+    assert loaded == []
+    cleared = {r.rel_path for r in lib.obs.query(ObsLibFavorite) if r.byte_hash is None}
+    assert cleared == {"d_/a.jpg", "d_/deep/b.jpg"}
+
+
+def test_a_stub_is_dropped_when_a_file_is_renamed_onto_it(lib):
+    lib.write("b.jpg")
+    lib.star("b.jpg")
+    organize_files.delete_files(str(lib.root), [str(lib.root / "b.jpg")])
+    lib.write("a.jpg", b"unrelated")
+    os.rename(lib.root / "a.jpg", lib.root / "b.jpg")
+
+    data.follow_rename(str(lib.root / "a.jpg"), str(lib.root / "b.jpg"))
+
+    assert lib.stars() == []

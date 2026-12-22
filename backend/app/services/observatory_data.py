@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from datetime import datetime
 from typing import cast
 
-from sqlalchemy import CursorResult, delete, func, select, update
+from sqlalchemy import CursorResult, and_, delete, func, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -47,10 +47,14 @@ def fingerprint(path: str) -> tuple[int, str] | None:
 
 
 def _forget_in(obs: Session, folder_id: int, key: str) -> None:
-    stars = obs.query(ObsLibFavorite).filter(ObsLibFavorite.folder_id == folder_id)
-    for row in stars:
-        if not key or row.rel_path == key or row.rel_path.startswith(f"{key}/"):
-            row.size = row.byte_hash = None
+    stmt = update(ObsLibFavorite).where(
+        ObsLibFavorite.folder_id == folder_id, ObsLibFavorite.byte_hash.is_not(None)
+    )
+    if key:
+        path = ObsLibFavorite.rel_path
+        # "0" sorts right after "/", so the range is exactly what is below the folder.
+        stmt = stmt.where(or_(path == key, and_(path >= f"{key}/", path < f"{key}0")))
+    obs.execute(stmt.values(size=None, byte_hash=None))
 
 
 def forget_fingerprints(path: str) -> None:
@@ -101,7 +105,7 @@ def set_favorite(
     db.commit()
 
 
-def _walk(root: str, rel: str) -> tuple[str | None, bool]:
+def _walk(root: str, rel: str) -> tuple[str | None, str]:
     """`locate` for a name the disk spells its own way, one folder at a time."""
     here = [root]
     for part in rel.split("/"):
@@ -115,22 +119,23 @@ def _walk(root: str, rel: str) -> tuple[str | None, bool]:
             ]
         if not found:
             # An empty folder may be where a drive that is away is mounted.
-            return None, not empty
+            return None, "emptied" if empty else "gone"
         here = found
     # An entry that is no file may be a link to a drive that is away.
-    return next((p for p in here if os.path.isfile(p)), None), False
+    return next((p for p in here if os.path.isfile(p)), None), ""
 
 
-def locate(root: str, rel: str) -> tuple[str | None, bool]:
-    """Where a star's file is on disk (or None), and whether it is confirmed gone."""
+def locate(root: str, rel: str) -> tuple[str | None, str]:
+    """Where a star's file is on disk (or None), and how it is missing: "gone", "emptied" (a
+    folder on the way is empty), or "" when it is there or cannot be told."""
     for spelling in (rel, unicodedata.normalize("NFD", rel)):
         path = os.path.join(root, spelling)
         if os.path.isfile(path):
-            return path, False
+            return path, ""
     try:
         return _walk(root, rel)
     except OSError:
-        return None, False
+        return None, ""
 
 
 def disk_path(root: str, rel: str) -> str | None:

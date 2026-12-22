@@ -4,7 +4,7 @@ import logging
 import os
 import unicodedata
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import database, observatory_db
@@ -16,7 +16,7 @@ from app.models.observatory import ObsLibFavorite
 from app.observatory_db import ObsSession
 from app.services import folder_journal
 from app.services import observatory_data as data
-from app.services.common import apply_lock
+from app.services.common import apply_lock, now
 from app.services.observatory_keys import InvalidRelPath, normalize_rel
 
 logger = logging.getLogger(__name__)
@@ -75,20 +75,33 @@ def _same_file(
     return None
 
 
-def _match(folder_id: int, root: str, lost: list, taken: set[str]) -> int:
+def _announce(path: str) -> None:
+    """Open pages watch the newest `updated_at` of the files, so this makes them read the stars."""
     with database.SessionLocal() as main:
-        candidates = _candidates(main, root, {s.size for s in lost})
+        for model in (File, ImageFile, AudioFile):
+            main.execute(update(model).where(model.path == path).values(updated_at=now()))
+        main.commit()
+
+
+def _match(folder_id: int, root: str, lost: list, taken: set[str]) -> int:
+    """`lost` is (star, how it is missing) pairs."""
+    with database.SessionLocal() as main:
+        candidates = _candidates(main, root, {s.size for s, _ in lost})
     prints: dict[str, tuple[int, str] | None] = {}
     waiting = list(lost)
     moved = 0
     # Every star gets its own filename first, so another one cannot take it from under it.
     for same_name in (True, False):
-        for star in list(waiting):
+        for star, missing in list(waiting):
+            # An emptied folder may be a drive that is away: only the same filename counts.
+            if missing == "emptied" and not same_name:
+                continue
             new = _same_file(star, candidates, taken, prints, same_name)
             if new is None:
                 continue
-            waiting.remove(star)
+            waiting.remove((star, missing))
             if _move_star(folder_id, root, star.rel_path, new, star.byte_hash):
+                _announce(candidates[new][1])
                 taken.add(new)
                 moved += 1
     return moved
@@ -110,7 +123,11 @@ def _relink(folder_id: int) -> int:
     with ObsSession() as db:
         stars = db.execute(stmt).all()
     # Empty files are all alike, so they are never matched.
-    lost = [s for s in stars if s.size and s.byte_hash and data.locate(root, s.rel_path)[1]]
+    lost = [
+        (s, missing)
+        for s in stars
+        if s.size and s.byte_hash and (missing := data.locate(root, s.rel_path)[1])
+    ]
     return _match(folder_id, root, lost, {s.rel_path for s in stars}) if lost else 0
 
 

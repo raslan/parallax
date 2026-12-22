@@ -722,6 +722,7 @@ def reconcile_all() -> None:
     from app.models.audio_library import AudioLibrary
     from app.models.image_library import ImageLibrary
     from app.models.library import Library
+    from app.models.library_folder import LibraryFolder
     from app.services import folder_ops
 
     db = SessionLocal()
@@ -730,6 +731,8 @@ def reconcile_all() -> None:
         videos = [lib.id for lib in db.query(Library).all() if os.path.isdir(lib.path)]
         images = [lib.id for lib in db.query(ImageLibrary).all() if os.path.isdir(lib.path)]
         audios = [lib.id for lib in db.query(AudioLibrary).all() if os.path.isdir(lib.path)]
+        live = db.query(LibraryFolder.id).filter(LibraryFolder.removed_at.is_(None))
+        folder_ids = [i for (i,) in live]
     finally:
         db.close()
 
@@ -738,6 +741,9 @@ def reconcile_all() -> None:
     for kind, ids in (("video", videos), ("image", images), ("audio", audios)):
         for lid in ids:
             _apply(kind, lid, frozenset())
+    # Changed rows or not: a relink that was skipped or held is tried again here.
+    for folder_id in folder_ids:
+        favorite_relink.relink_favorites(folder_id)
 
 
 def library_check_minutes(db) -> int:
