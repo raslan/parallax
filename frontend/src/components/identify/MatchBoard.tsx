@@ -10,6 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { ChevronDown, ChevronRight, GripVertical, Film, Plus, X, Clapperboard } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { TapHint } from "@/components/TapHint";
 import { IconButton } from "@/components/IconButton";
 import { api } from "@/lib/api";
@@ -22,7 +23,15 @@ function filename(path: string): string {
   return path.split("/").pop() ?? path;
 }
 
-function FileCard({ filePath, onRemove }: { filePath: string; onRemove?: () => void }) {
+function FileCard({
+  filePath,
+  favorite,
+  onRemove,
+}: {
+  filePath: string;
+  favorite: boolean;
+  onRemove?: () => void;
+}) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: filePath });
   return (
     <div
@@ -51,6 +60,7 @@ function FileCard({ filePath, onRemove }: { filePath: string; onRemove?: () => v
         >
           {filename(filePath)}
         </span>
+        {favorite && <FavoriteMark />}
         <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </div>
       {onRemove && (
@@ -66,7 +76,15 @@ function FileCard({ filePath, onRemove }: { filePath: string; onRemove?: () => v
   );
 }
 
-function AssignMenu({ pool, onPick }: { pool: string[]; onPick: (filePath: string) => void }) {
+function AssignMenu({
+  pool,
+  favorites,
+  onPick,
+}: {
+  pool: string[];
+  favorites: ReadonlySet<string>;
+  onPick: (filePath: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -114,6 +132,7 @@ function AssignMenu({ pool, onPick }: { pool: string[]; onPick: (filePath: strin
                 >
                   {filename(f)}
                 </span>
+                {favorites.has(f) && <FavoriteMark />}
               </button>
             ))}
           </div>
@@ -149,6 +168,7 @@ function EpisodeRow({
   mediaType,
   filePath,
   pool,
+  favorites,
   onAssign,
   onRemove,
 }: {
@@ -156,6 +176,7 @@ function EpisodeRow({
   mediaType: "movie" | "tv";
   filePath?: string;
   pool: string[];
+  favorites: ReadonlySet<string>;
   onAssign: (filePath: string) => void;
   onRemove: () => void;
 }) {
@@ -190,16 +211,16 @@ function EpisodeRow({
       </div>
       <div className="min-w-0">
         {filePath ? (
-          <FileCard filePath={filePath} onRemove={onRemove} />
+          <FileCard filePath={filePath} favorite={favorites.has(filePath)} onRemove={onRemove} />
         ) : (
-          <AssignMenu pool={pool} onPick={onAssign} />
+          <AssignMenu pool={pool} favorites={favorites} onPick={onAssign} />
         )}
       </div>
     </div>
   );
 }
 
-function PoolColumn({ files }: { files: string[] }) {
+function PoolColumn({ files, favorites }: { files: string[]; favorites: ReadonlySet<string> }) {
   const { setNodeRef, isOver } = useDroppable({ id: POOL });
   return (
     <div
@@ -213,7 +234,7 @@ function PoolColumn({ files }: { files: string[] }) {
           Every file is matched. Drag one here to unassign it.
         </p>
       ) : (
-        files.map((f) => <FileCard key={f} filePath={f} />)
+        files.map((f) => <FileCard key={f} filePath={f} favorite={favorites.has(f)} />)
       )}
     </div>
   );
@@ -225,6 +246,8 @@ interface MatchBoardProps {
   mediaType: "movie" | "tv";
   assignments: Record<string, string>;
   onAssignmentsChange: (next: Record<string, string>) => void;
+  /** The paths that are Observatory favorites. */
+  favorites: ReadonlySet<string>;
 }
 
 export function MatchBoard({
@@ -233,6 +256,7 @@ export function MatchBoard({
   mediaType,
   assignments,
   onAssignmentsChange,
+  favorites,
 }: MatchBoardProps) {
   // Seasons that got no auto-match start collapsed; seeded once per mount
   // (the page remounts this with key={tmdb_id} when the show changes).
@@ -300,6 +324,7 @@ export function MatchBoard({
                     mediaType="movie"
                     filePath={assignments[key]}
                     pool={pool}
+                    favorites={favorites}
                     onAssign={(f) => assignTo(key, f)}
                     onRemove={() =>
                       onAssignmentsChange(placeFile(assignments, assignments[key]!, POOL))
@@ -341,6 +366,7 @@ export function MatchBoard({
                           mediaType="tv"
                           filePath={assignments[key]}
                           pool={pool}
+                          favorites={favorites}
                           onAssign={(f) => assignTo(key, f)}
                           onRemove={() =>
                             onAssignmentsChange(placeFile(assignments, assignments[key]!, POOL))
@@ -358,7 +384,7 @@ export function MatchBoard({
           <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
             Unassigned ({pool.length})
           </p>
-          <PoolColumn files={pool} />
+          <PoolColumn files={pool} favorites={favorites} />
         </aside>
       </div>
 

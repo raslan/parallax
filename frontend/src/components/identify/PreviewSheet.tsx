@@ -2,6 +2,7 @@ import { Loader2, Wand2, Check, AlertCircle } from "lucide-react";
 import { FitSheetContent } from "@/components/FitSheetContent";
 import { Sheet, SheetHeader, SheetTitle, SheetClose } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { TapHint } from "@/components/TapHint";
 import type { RenameOp, NfoOp } from "@/types/identify";
 
@@ -24,6 +25,8 @@ interface PreviewSheetProps {
   result: ApplyResult | null;
   onReset: () => void;
   error: string;
+  /** The paths that are Observatory favorites. */
+  favorites: ReadonlySet<string>;
 }
 
 function basename(p: string): string {
@@ -44,6 +47,7 @@ export function PreviewSheet({
   result,
   onReset,
   error,
+  favorites,
 }: PreviewSheetProps) {
   const nothingToDo =
     fileOps.length === 0 &&
@@ -150,6 +154,7 @@ export function PreviewSheet({
                         className="space-y-0.5 border-b border-border px-3 py-2 font-mono text-xs last:border-0"
                       >
                         <p className="text-muted-foreground line-through wrap-anywhere md:truncate">
+                          {favorites.has(op.old_path) && <FavoriteMark className="mr-1" />}
                           {basename(op.old_path)}
                         </p>
                         <p className="text-primary wrap-anywhere md:truncate">

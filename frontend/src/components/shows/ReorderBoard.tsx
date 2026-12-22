@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DragHandle } from "@/components/DragHandle";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSortSensors } from "@/hooks/useSortSensors";
@@ -96,6 +97,7 @@ function MovableRow({
       <DragHandle {...attributes} {...listeners} aria-label={`Drag ${e.title || "Untitled"}`} />
       <Thumb e={e} />
       <p className="min-w-0 flex-1 truncate text-sm">{e.title || "Untitled"}</p>
+      {e.favorite && <FavoriteMark />}
       {moved && (
         <Badge variant="outline" className="shrink-0 border-primary/50 text-2xs text-primary">
           Moved
@@ -112,6 +114,7 @@ function FixedRow({ episode: e }: { episode: ShowEpisode }) {
       <span className="w-8 shrink-0 pointer-coarse:w-11" aria-hidden />
       <Thumb e={e} />
       <p className="min-w-0 flex-1 truncate text-sm">{e.title || "Untitled"}</p>
+      {e.favorite && <FavoriteMark />}
       <Badge variant="outline" className="shrink-0 text-2xs capitalize">
         {e.state}
       </Badge>

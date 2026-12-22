@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { QueryError } from "@/components/QueryError";
+import { useStarredEpisodes } from "@/hooks/useStarredEpisodes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router";
@@ -86,7 +88,8 @@ export function CustomShow() {
   });
   const cancel = useMutation({ mutationFn: () => api.cancelShowSync(id) });
   const syncing = started || (snapshot?.active ?? show.data?.syncing ?? false);
-  const listed = (episodes.data ?? []).filter(
+  const starred = useStarredEpisodes(episodes.data);
+  const listed = starred.all.filter(
     (e) => e.state !== "held" && e.state !== "rejected" && e.state !== "skipped",
   );
 
@@ -178,22 +181,26 @@ export function CustomShow() {
         onConfirm={removal.confirm}
       />
 
-      <ShowEpisodes
-        all={episodes.data ?? []}
-        listed={listed}
-        loading={episodes.isLoading}
-        syncing={syncing}
-        query={query}
-        onQuery={setQuery}
-        reorder={reorder}
-        actions={{
-          onDelete: (e) => void rows.remove(e),
-          onRedownload: rows.redownload,
-          onForget: (e) => void rows.forget(e),
-        }}
-        moves={move.moves}
-        selection={{ selected: pick.selected, onToggle: pick.toggle, onSetMany: pick.setMany }}
-      />
+      {starred.error ? (
+        <QueryError error={starred.error.error} onRetry={starred.error.retry} />
+      ) : (
+        <ShowEpisodes
+          all={starred.all}
+          listed={listed}
+          loading={episodes.isLoading || starred.pending}
+          syncing={syncing}
+          query={query}
+          onQuery={setQuery}
+          reorder={reorder}
+          actions={{
+            onDelete: (e) => void rows.remove(e),
+            onRedownload: rows.redownload,
+            onForget: (e) => void rows.forget(e),
+          }}
+          moves={move.moves}
+          selection={{ selected: pick.selected, onToggle: pick.toggle, onSetMany: pick.setMany }}
+        />
+      )}
 
       <EpisodeSelectionBar
         picked={reorder.active ? [] : pick.picked}

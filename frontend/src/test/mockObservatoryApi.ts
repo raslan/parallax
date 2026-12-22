@@ -125,6 +125,7 @@ function userDataOf(db: ObservatoryFixtures): ObsUserData {
 
 export const fixtureObservatoryApi: typeof observatoryApi = {
   data: async (folderId) => userDataOf(dbOf(folderId)),
+  matchFavorites: async () => ({ favorites: [] }),
   coverColor: async (folder, _path, folderId) => ({
     color: dbOf(folderId).folders.get(folder)?.color ?? null,
   }),

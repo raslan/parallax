@@ -553,6 +553,7 @@ def _episode_out(v: ShowVideo, titles: dict[int, str | None]) -> ShowEpisodeOut:
         episode=v.episode,
         state=v.state,
         source_id=v.source_id,
+        path=v.path,
         last_error=v.last_error,
     )
 

@@ -20,6 +20,7 @@ const ep = (id: number, season: number, state: EpisodeState, title: string): Sho
   state,
   source_id: 1,
   last_error: null,
+  path: null,
 });
 
 describe("EpisodeTable", () => {

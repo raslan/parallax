@@ -11,6 +11,14 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
+    observatoryApi: {
+      data: () =>
+        Promise.resolve({
+          favorites: [{ path: "top.mp3", createdAt: "" }],
+          aliases: [],
+          covers: [],
+        }),
+    },
     api: {
       ...actual.api,
       getLibraryFolders: () =>
@@ -92,6 +100,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Audio Files", () => {
+  it("marks an Observatory favorite on its row", async () => {
+    renderPage("/audio-files");
+    await screen.findByText("top.mp3");
+    expect(screen.getAllByRole("img", { name: "Observatory favorite" })).toHaveLength(1);
+  });
+
   it("opens the only audio library on its own folder's files, with folders as rows", async () => {
     renderPage("/audio-files");
     expect(await screen.findByText("top.mp3")).toBeTruthy();

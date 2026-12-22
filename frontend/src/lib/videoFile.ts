@@ -19,8 +19,10 @@ export function catalogueToVideoFile(
   row: CatalogueRow,
   root: string,
   heavy?: CatalogueHeavy,
+  favorite = false,
 ): VideoFile {
   return {
+    favorite,
     id: row.id,
     library_id: row.library_id,
     path: `${root.replace(/\/+$/, "")}/${row.disk_rel_path ?? row.rel_path}`,

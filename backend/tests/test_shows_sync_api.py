@@ -70,6 +70,14 @@ def test_videos_route_filters_by_state_and_names_seasons(client, engine):
     assert [r["video_id"] for r in held] == ["b"]
 
 
+def test_videos_route_carries_the_file_path(client, engine):
+    show_id = _show(client, "Alpha")
+    with Session(engine) as s:
+        s.add(ShowVideo(show_id=show_id, video_id="a", title="a", state="filed", path="/s/a.mkv"))
+        s.commit()
+    assert client.get(f"/api/shows/{show_id}/videos").json()[0]["path"] == "/s/a.mkv"
+
+
 def test_show_reports_counts(client, engine):
     show_id = _show(client, "Alpha")
     with Session(engine) as s:

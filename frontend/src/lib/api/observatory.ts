@@ -48,6 +48,12 @@ export const observatoryApi = {
       "/observatory/favorites",
       json({ path: relPath, on, library: libraryId }),
     ),
+  /** Which of these absolute paths are starred. */
+  matchFavorites: (paths: string[]) =>
+    req<{ favorites: string[] }>("/observatory/favorites/match", {
+      method: "POST",
+      body: JSON.stringify({ paths }),
+    }),
   setAlias: (folder: string, name: string | null, libraryId: number) =>
     req<{ folder: string; name: string }>(
       "/observatory/aliases",

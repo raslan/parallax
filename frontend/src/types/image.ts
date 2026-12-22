@@ -16,6 +16,7 @@ export interface ImageDetection {
 }
 
 export interface ImageFile {
+  favorite: boolean;
   id: number;
   library_id: number;
   path: string;

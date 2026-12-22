@@ -36,11 +36,16 @@ import {
 } from "@/lib/customShow";
 import { Link } from "react-router";
 import { PageTitle } from "@/components/PageTitle";
+import { QueryError } from "@/components/QueryError";
+import { ListSkeleton } from "@/components/Skeletons";
+import { useFavoritePaths } from "@/hooks/useFavoritePaths";
 
 interface ApplyResult {
   successes: string[];
   failures: { path: string; error: string }[];
 }
+
+const NO_STARS: ReadonlySet<string> = new Set();
 
 function folderName(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? "";
@@ -423,6 +428,7 @@ export function Identify() {
     setPreviewError("");
   }
 
+  const stars = useFavoritePaths(files);
   const tmdbReady = selected !== null && episodes.length > 0;
   const customReady = mode === "custom" && files.length > 0;
   const workReady = mode === "custom" ? customReady : tmdbReady;
@@ -492,9 +498,14 @@ export function Identify() {
           onSeasonChange={setSeason}
         />
 
-        {mode === "custom" && customReady ? (
+        {workReady && stars.error ? (
+          <QueryError error={stars.error.error} onRetry={stars.error.retry} />
+        ) : workReady && !stars.favorites ? (
+          <ListSkeleton />
+        ) : mode === "custom" && customReady ? (
           <CustomEpisodeList
             groups={customGroups}
+            favorites={stars.favorites!}
             onTitleEdit={(path, v) => setTitles((prev) => ({ ...prev, [path]: v }))}
             onReorder={reorder}
             onSetEpisode={setEpisodeNumber}
@@ -518,6 +529,7 @@ export function Identify() {
         ) : mode !== "custom" && tmdbReady ? (
           <MatchBoard
             key={selected!.tmdb_id}
+            favorites={stars.favorites!}
             files={files}
             episodes={episodes}
             mediaType={tmdbType}
@@ -598,7 +610,7 @@ export function Identify() {
           <Button
             type="button"
             onClick={openPreview}
-            disabled={!canPreview}
+            disabled={!canPreview || !stars.favorites}
             className="gap-2 pointer-coarse:h-11"
           >
             Preview renames
@@ -622,6 +634,7 @@ export function Identify() {
       />
 
       <PreviewSheet
+        favorites={stars.favorites ?? NO_STARS}
         open={previewOpen}
         onOpenChange={(o) => {
           setPreviewOpen(o);

@@ -2,6 +2,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Star, X } from "lucide-react";
 import { DragHandle } from "@/components/DragHandle";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import type { VideoFile } from "@/types/file";
 import type { SplicePreflightFile } from "@/types/splice";
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +66,7 @@ export function MergeOrderRow({
           </p>
         </TapHint>
         <div className="mt-0.5 flex flex-wrap items-center gap-1">
+          {file.favorite && <FavoriteMark />}
           <span className="text-xs tabular-nums text-muted-foreground">
             {formatDuration(file.duration)}
           </span>

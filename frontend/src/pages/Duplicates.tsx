@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Copy, Loader2, ShieldCheck, Play } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
 import { buildRowActions } from "@/lib/rowActions";
 import { ShellBody } from "@/components/browse/ShellBody";
@@ -109,11 +110,17 @@ function FileCard({
             </div>
           )}
         </div>
-        <TapHint content={file.filename}>
-          <p className="text-xs font-medium wrap-anywhere md:truncate" title={file.filename}>
-            {file.filename}
-          </p>
-        </TapHint>
+        <div className="flex min-w-0 items-start gap-1">
+          <TapHint content={file.filename}>
+            <p
+              className="min-w-0 text-xs font-medium wrap-anywhere md:truncate"
+              title={file.filename}
+            >
+              {file.filename}
+            </p>
+          </TapHint>
+          {file.favorite && <FavoriteMark className="mt-0.5" />}
+        </div>
         <TapHint content={file.path}>
           <p className="text-xs text-muted-foreground wrap-anywhere md:truncate" title={file.path}>
             {file.path}

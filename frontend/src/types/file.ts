@@ -20,6 +20,7 @@ interface SubtitleTrack {
 }
 
 export interface VideoFile {
+  favorite: boolean;
   id: number;
   library_id: number;
   path: string;

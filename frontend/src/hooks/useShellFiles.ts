@@ -1,9 +1,9 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useLibraryBrowse } from "@/hooks/useLibraryBrowse";
 import { useSort } from "@/hooks/useSort";
 import type { FolderSortKey } from "@/lib/organizeSort";
-import { api, audioLibrariesApi, imageApi, qk } from "@/lib/api";
+import { api, audioLibrariesApi, imageApi, observatoryApi, qk } from "@/lib/api";
 import { folderView } from "@/lib/libraryScope";
 import { catalogueToAudioFile } from "@/lib/audioFile";
 import { catalogueToImageFile } from "@/lib/imageFile";
@@ -85,7 +85,7 @@ function useShellKindFiles<T>(
   pageKey: string,
   kind: CatalogueKind,
   heavy: HeavyField[],
-  toFile: (row: CatalogueRow, root: string, heavy?: CatalogueHeavy) => T,
+  toFile: (row: CatalogueRow, root: string, heavy?: CatalogueHeavy, favorite?: boolean) => T,
 ) {
   const shell = useShellFiles(pageKey, kind);
   const folderId = shell.browse.library;
@@ -95,14 +95,32 @@ function useShellKindFiles<T>(
     enabled: folderId !== null && heavy.length > 0,
   });
 
+  const favoritesQ = useQuery({
+    queryKey: qk.observatory.data(folderId),
+    queryFn: folderId === null ? skipToken : () => observatoryApi.data(folderId),
+    refetchOnMount: "always",
+  });
+  // Unknown is not "none": a filter on favorites followed by a delete would take keepers.
+  const starred = useMemo(
+    () =>
+      favoritesQ.data && !favoritesQ.error
+        ? new Set(favoritesQ.data.favorites.map((f) => f.path))
+        : undefined,
+    [favoritesQ.data, favoritesQ.error],
+  );
+
   const { view, root } = shell;
   const files = useMemo(() => {
-    if (!view || root === undefined) return undefined;
+    if (!view || root === undefined || !starred) return undefined;
     const joined = heavyById(heavyQ.data);
-    return view.files.map((r) => toFile(r, root, joined.get(r.id)));
-  }, [view, root, heavyQ.data, toFile]);
+    return view.files.map((r) => toFile(r, root, joined.get(r.id), starred.has(r.rel_path)));
+  }, [view, root, starred, heavyQ.data, toFile]);
 
-  return { ...shell, shell, files, heavyQ };
+  const favoritesError = favoritesQ.error
+    ? { error: favoritesQ.error, retry: () => void favoritesQ.refetch() }
+    : null;
+
+  return { ...shell, shell: { ...shell, favoritesError }, files, heavyQ };
 }
 
 /**

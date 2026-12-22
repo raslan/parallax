@@ -179,6 +179,8 @@ export const qk = {
       folderId === undefined
         ? (["observatory", "data"] as const)
         : (["observatory", "data", folderId] as const),
+    // Parallax's own lists ask which of their absolute paths are starred.
+    favoriteMatch: (paths: string[]) => ["observatory", "favoriteMatch", paths] as const,
     coverColor: (folderId: number, folder: string, path: string) =>
       ["observatory", "coverColor", folderId, folder, path] as const,
     peaks: (relPath: string, rootId?: number | null, size?: number, mtime?: number) =>

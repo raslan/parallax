@@ -147,6 +147,7 @@ class ShowEpisodeOut(BaseModel):
     episode: int | None
     state: str
     source_id: int | None
+    path: str | None = Field(None, description="Where the video's file is, when it has one.")
     last_error: str | None = Field(None, description="Why a failed video failed.")
 
 

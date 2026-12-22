@@ -128,7 +128,10 @@ export interface ShowEpisode {
   episode: number | null;
   state: EpisodeState;
   source_id: number | null;
+  path: string | null;
   last_error: string | null;
+  /** Set by the page from the favorites match. */
+  favorite?: boolean;
 }
 
 export interface SyncSnapshot {

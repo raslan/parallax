@@ -8,6 +8,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
+    observatoryApi: { matchFavorites: vi.fn() },
     api: {
       ...actual.api,
       getShow: vi.fn(),
@@ -55,7 +56,7 @@ vi.stubGlobal(
   },
 );
 
-import { api } from "@/lib/api";
+import { api, observatoryApi } from "@/lib/api";
 import { CustomShow } from "./CustomShow";
 
 afterEach(cleanup);
@@ -133,6 +134,7 @@ const episode = (id: number, season: number, n: number, title: string) => ({
   state: "filed" as const,
   source_id: 9,
   last_error: null,
+  path: null,
 });
 
 beforeEach(() => {
@@ -144,6 +146,32 @@ afterEach(() => {
 });
 
 describe("CustomShow sync and episodes", () => {
+  const filed = [
+    { ...episode(1, 1, 1, "Pilot"), path: "/shows/Alpha/a.mkv" },
+    { ...episode(2, 1, 2, "Second"), path: "/shows/Alpha/b.mkv" },
+  ];
+
+  it("marks an episode that is an Observatory favorite", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.listShowEpisodes).mockResolvedValue(filed);
+    vi.mocked(observatoryApi.matchFavorites).mockResolvedValue({
+      favorites: ["/shows/Alpha/a.mkv"],
+    });
+    renderPage();
+    await screen.findByText("Pilot");
+    expect(screen.getAllByRole("img", { name: "Observatory favorite" })).toHaveLength(1);
+  });
+
+  it("shows an error with a retry, not the episodes, when favorites cannot be read", async () => {
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.listShowEpisodes).mockResolvedValue(filed);
+    vi.mocked(observatoryApi.matchFavorites).mockRejectedValue(new Error("no stars"));
+    renderPage();
+    expect(await screen.findByText("no stars")).toBeTruthy();
+    expect(screen.queryByText("Pilot")).toBeNull();
+    expect(screen.getByRole("button", { name: /Retry/ })).toBeTruthy();
+  });
+
   it("starts a sync from the Sync button", async () => {
     vi.mocked(api.getShow).mockResolvedValue(withSource);
     vi.mocked(api.listShowEpisodes).mockResolvedValue([]);

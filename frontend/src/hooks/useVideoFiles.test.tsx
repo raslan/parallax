@@ -10,6 +10,7 @@ import { useVideoFiles } from "./useVideoFiles";
 vi.mock("@/lib/api", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/api")>()),
   api: { getLibraryFolders: vi.fn(), getLibraries: vi.fn(), getCatalogue: vi.fn() },
+  observatoryApi: { data: () => Promise.resolve({ favorites: [], aliases: [], covers: [] }) },
 }));
 
 afterEach(cleanup);

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { CheckCircle2, Loader2, RotateCcw, Search, X } from "lucide-react";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ProgressBar";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -40,7 +41,9 @@ export function RunView({
   onCancel,
   onRetry,
   onCompare,
+  favorites,
 }: {
+  favorites?: ReadonlySet<string>;
   comparing: RunItem | null;
   /** A retry is being submitted: Retry waits so a double click cannot queue two jobs. */
   retrying: boolean;
@@ -151,6 +154,7 @@ export function RunView({
                   {/* Below `sm` the buttons go under: beside them an error has no room. */}
                   <span className="min-w-0 flex-1 wrap-anywhere max-sm:basis-full">
                     <span className="block font-mono sm:truncate">
+                      {favorites?.has(e.item.video_path) && <FavoriteMark className="mr-1" />}
                       {baseName(e.item.video_path)}
                     </span>
                     <span className="text-muted-foreground">
@@ -202,6 +206,7 @@ export function RunView({
                 key={`${e.item.video_path}:${e.item.language}`}
                 className="text-muted-foreground wrap-anywhere"
               >
+                {favorites?.has(e.item.video_path) && <FavoriteMark className="mr-1" />}
                 <span className="font-mono">{baseName(e.item.video_path)}</span>{" "}
                 {languageName(e.item.language)}: {e.result?.sync_error ?? e.result?.cleanup_error}
               </li>

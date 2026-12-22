@@ -160,7 +160,9 @@ export function MatchesView({
   downloading,
   onDownload,
   renderMachine,
+  favorites,
 }: {
+  favorites?: ReadonlySet<string>;
   titles: { key: string; name: string }[];
   rows: MatchRowState[];
   wanted: string[];
@@ -506,6 +508,7 @@ export function MatchesView({
                           <MatchRow
                             key={v.video}
                             cells={v.cells}
+                            favorites={favorites}
                             wanted={wanted}
                             keepExisting={options.keepExisting}
                             checksSkipped={checksSkipped}

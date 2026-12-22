@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { PageTitle } from "@/components/PageTitle";
@@ -101,6 +102,12 @@ function ImageCard({
           <div className="pointer-events-none absolute top-1.5 right-1.5 bg-primary/90 text-primary-foreground text-3xs font-semibold px-1.5 py-0.5 rounded z-10">
             KEEP
           </div>
+        )}
+
+        {img.favorite && (
+          <span className="pointer-events-none absolute left-9 top-1.5 z-10 rounded-full bg-black/60 p-1 leading-none pointer-coarse:left-11">
+            <FavoriteMark />
+          </span>
         )}
 
         {/* A long press opens no context menu on an iPhone, so touch gets the actions' button. */}

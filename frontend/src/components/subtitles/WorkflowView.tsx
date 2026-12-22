@@ -28,7 +28,10 @@ export function WorkflowView({
   onCompareRow,
   onCompareItem,
   comparingItem,
+  favorites,
 }: {
+  /** The video paths that are Observatory favorites. */
+  favorites?: ReadonlySet<string>;
   w: SubtitleWorkflow;
   hasTmdbKey: boolean;
   settingsEngine: string;
@@ -92,6 +95,7 @@ export function WorkflowView({
         </p>
       ) : (
         <MatchesView
+          favorites={favorites}
           titles={w.matches.titles}
           rows={w.matches.rows}
           wanted={w.matchesWanted}
@@ -127,6 +131,7 @@ export function WorkflowView({
     if (wf.stage === "run")
       return w.runJob.loaded ? (
         <RunView
+          favorites={favorites}
           entries={w.entries}
           titleOf={titleOf}
           status={w.runJob.status}

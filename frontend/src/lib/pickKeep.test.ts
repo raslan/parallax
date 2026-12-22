@@ -6,6 +6,7 @@ import type { ImageFile } from "@/types/image";
 
 function video(id: number, over: Partial<VideoFile> = {}): VideoFile {
   return {
+    favorite: false,
     id,
     library_id: 1,
     path: `/m/${id}.mp4`,
@@ -38,6 +39,7 @@ function video(id: number, over: Partial<VideoFile> = {}): VideoFile {
 
 function audio(id: number, over: Partial<AudioFile> = {}): AudioFile {
   return {
+    favorite: false,
     id,
     library_id: 1,
     path: `/a/${id}.mp3`,
@@ -64,6 +66,7 @@ function audio(id: number, over: Partial<AudioFile> = {}): AudioFile {
 
 function image(id: number, over: Partial<ImageFile> = {}): ImageFile {
   return {
+    favorite: false,
     id,
     library_id: 1,
     path: `/i/${id}.jpg`,

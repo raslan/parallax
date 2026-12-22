@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Check, Play, ArrowUpDown } from "lucide-react";
 import { SortDirIcon } from "@/components/SortDir";
 import { Card } from "@/components/ui/card";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { IconButton } from "@/components/IconButton";
 import { RowContextMenu, RowMoreMenu, type RowAction } from "@/components/RowMenu";
 import { buildRowActions } from "@/lib/rowActions";
@@ -33,6 +34,7 @@ export function FileGridCard({
     duration?: number | null;
     size: number;
     scanned_at?: string | null;
+    favorite?: boolean;
   };
   selected: boolean;
   onToggle: () => void;
@@ -119,9 +121,15 @@ export function FileGridCard({
         </div>
 
         <div className="px-2 py-1.5 space-y-0.5 border-t border-border bg-px-elevated">
-          <p className="text-xs font-mono truncate text-foreground/90" title={file.filename}>
-            {file.filename}
-          </p>
+          <div className="flex min-w-0 items-center gap-1">
+            <p
+              className="min-w-0 truncate text-xs font-mono text-foreground/90"
+              title={file.filename}
+            >
+              {file.filename}
+            </p>
+            {file.favorite && <FavoriteMark />}
+          </div>
           {footer ?? (
             <div className="flex items-center gap-2 text-3xs text-muted-foreground">
               {file.codec_name && <span className="uppercase font-mono">{file.codec_name}</span>}
@@ -235,6 +243,7 @@ export function FileListRow({
     codec_name?: string | null;
     duration?: number | null;
     size: number;
+    favorite?: boolean;
   };
   role?: "row";
   name?: React.ReactNode;
@@ -301,47 +310,55 @@ export function FileListRow({
               className="touch-target shrink-0"
             />
           )}
-          {!playable ? (
-            <div className="relative h-8 w-14 shrink-0">
-              {thumbnail ?? <div className="h-8 w-14 rounded bg-muted" />}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onPlay();
-              }}
-              title="Play"
-              className="touch-target relative group/thumb h-8 w-14 shrink-0"
-            >
-              {thumbnail ? (
-                <>
-                  {thumbnail}
-                  {/* hover overlay — the thumbnail already reads as content, so the
+          <div className="relative shrink-0">
+            {!playable ? (
+              <div className="relative h-8 w-14">
+                {thumbnail ?? <div className="h-8 w-14 rounded bg-muted" />}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPlay();
+                }}
+                title="Play"
+                className="touch-target relative group/thumb block h-8 w-14"
+              >
+                {thumbnail ? (
+                  <>
+                    {thumbnail}
+                    {/* hover overlay — the thumbnail already reads as content, so the
                 play glyph only appears on hover */}
-                  <div className="absolute inset-0 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity">
-                    <Play className="h-3.5 w-3.5 text-white fill-white" />
+                    <div className="absolute inset-0 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity">
+                      <Play className="h-3.5 w-3.5 text-white fill-white" />
+                    </div>
+                  </>
+                ) : (
+                  // no real thumbnail (audio) — a softly mottled placeholder (layered
+                  // radial gradients, no hard lines) with the play glyph always visible
+                  <div
+                    className="h-8 w-14 overflow-hidden rounded bg-muted flex items-center justify-center text-muted-foreground/70 group-hover/thumb:text-foreground transition-colors"
+                    style={{
+                      backgroundImage: [
+                        "radial-gradient(130% 150% at 12% 18%, color-mix(in srgb, var(--px-text-muted) 16%, transparent) 0%, transparent 58%)",
+                        "radial-gradient(120% 130% at 88% 82%, color-mix(in srgb, var(--px-text-muted) 11%, transparent) 0%, transparent 55%)",
+                        "radial-gradient(90% 100% at 60% 40%, color-mix(in srgb, var(--px-bg-elevated) 55%, transparent) 0%, transparent 60%)",
+                      ].join(", "),
+                    }}
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" />
                   </div>
-                </>
-              ) : (
-                // no real thumbnail (audio) — a softly mottled placeholder (layered
-                // radial gradients, no hard lines) with the play glyph always visible
-                <div
-                  className="h-8 w-14 overflow-hidden rounded bg-muted flex items-center justify-center text-muted-foreground/70 group-hover/thumb:text-foreground transition-colors"
-                  style={{
-                    backgroundImage: [
-                      "radial-gradient(130% 150% at 12% 18%, color-mix(in srgb, var(--px-text-muted) 16%, transparent) 0%, transparent 58%)",
-                      "radial-gradient(120% 130% at 88% 82%, color-mix(in srgb, var(--px-text-muted) 11%, transparent) 0%, transparent 55%)",
-                      "radial-gradient(90% 100% at 60% 40%, color-mix(in srgb, var(--px-bg-elevated) 55%, transparent) 0%, transparent 60%)",
-                    ].join(", "),
-                  }}
-                >
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                </div>
-              )}
-            </button>
-          )}
+                )}
+              </button>
+            )}
+            {/* Outside the Play button, whose accessible name it would otherwise join. */}
+            {file.favorite && (
+              <span className="pointer-events-none absolute -right-1 -top-1 z-10 rounded-full bg-card p-0.5 leading-none">
+                <FavoriteMark />
+              </span>
+            )}
+          </div>
           {/* Columns beside the name where there is room; stacked, they would leave it none, so
             they go on a line of their own under it. */}
           <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-col">

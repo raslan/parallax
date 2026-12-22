@@ -4,6 +4,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { Loader2, ArrowUpDown } from "lucide-react";
 import { DragHandle } from "@/components/DragHandle";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { useSortSensors } from "@/hooks/useSortSensors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +26,8 @@ export interface CustomSeasonGroup {
 
 interface CustomEpisodeListProps {
   groups: CustomSeasonGroup[];
+  /** The paths that are Observatory favorites. */
+  favorites: ReadonlySet<string>;
   onTitleEdit: (path: string, value: string) => void;
   onReorder: (fromPath: string, toPath: string) => void;
   onSetEpisode: (path: string, episode: number) => void;
@@ -105,9 +108,11 @@ function SortableRow({
   season,
   max,
   genericTitles,
+  favorite,
   onTitleEdit,
   onSetEpisode,
 }: {
+  favorite: boolean;
   row: CustomRow;
   season: number;
   max: number;
@@ -161,6 +166,7 @@ function SortableRow({
             className="mt-1 font-mono text-xs text-muted-foreground wrap-anywhere md:truncate"
             title={row.path}
           >
+            {favorite && <FavoriteMark className="mr-1" />}
             {filename(row.path)}
           </p>
         </TapHint>
@@ -172,10 +178,12 @@ function SortableRow({
 function SeasonBlock({
   group,
   genericTitles,
+  favorites,
   onTitleEdit,
   onReorder,
   onSetEpisode,
 }: {
+  favorites: ReadonlySet<string>;
   group: CustomSeasonGroup;
   genericTitles: boolean;
   onTitleEdit: (path: string, value: string) => void;
@@ -200,6 +208,7 @@ function SeasonBlock({
             <SortableRow
               key={row.path}
               row={row}
+              favorite={favorites.has(row.path)}
               season={group.seasonNumber}
               max={group.rows.length}
               genericTitles={genericTitles}
@@ -301,6 +310,7 @@ function seasonKey(folderName: string | null): string {
 
 export function CustomEpisodeList({
   groups,
+  favorites,
   onTitleEdit,
   onReorder,
   onSetEpisode,
@@ -431,6 +441,7 @@ export function CustomEpisodeList({
                   />
                   <SeasonBlock
                     group={group}
+                    favorites={favorites}
                     genericTitles={genericTitles}
                     onTitleEdit={onTitleEdit}
                     onReorder={onReorder}
@@ -452,6 +463,7 @@ export function CustomEpisodeList({
               )}
               <SeasonBlock
                 group={group}
+                favorites={favorites}
                 genericTitles={genericTitles}
                 onTitleEdit={onTitleEdit}
                 onReorder={onReorder}

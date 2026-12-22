@@ -15587,6 +15587,18 @@
             ],
             "title": "Source Id"
           },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path",
+            "description": "Where the video's file is, when it has one."
+          },
           "last_error": {
             "anyOf": [
               {

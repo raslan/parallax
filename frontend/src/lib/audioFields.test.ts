@@ -10,6 +10,7 @@ const F = Object.fromEntries(audioFields.map((f) => [f.key, f])) as Record<
 
 function row(over: Partial<AudioFile>): AudioFile {
   return {
+    favorite: false,
     id: 1,
     library_id: 1,
     path: "/x.mp3",

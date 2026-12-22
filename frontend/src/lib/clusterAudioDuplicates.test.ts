@@ -18,6 +18,7 @@ const NONE: AudioDuplicateCriteria = {
 
 function f(over: Partial<AudioFile>): AudioFile {
   return {
+    favorite: false,
     id: 1,
     library_id: 1,
     path: "/x",

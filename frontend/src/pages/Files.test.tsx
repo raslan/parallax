@@ -25,6 +25,14 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
+    observatoryApi: {
+      data: () =>
+        Promise.resolve({
+          favorites: [{ path: "top.mp4", createdAt: "" }],
+          aliases: [],
+          covers: [],
+        }),
+    },
     folderOpsApi: {
       rename: calls.rename,
       listFolders: calls.listFolders,
@@ -119,6 +127,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Files", () => {
+  it("marks an Observatory favorite on its card", async () => {
+    renderPage("/files?lib=1");
+    await screen.findByText("top.mp4");
+    expect(screen.getAllByRole("img", { name: "Observatory favorite" })).toHaveLength(1);
+  });
+
   it("lists the libraries as cards, with file counts, before one is opened", async () => {
     renderPage("/files");
     const card = await screen.findByRole("link", { name: /Shows/ });

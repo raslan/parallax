@@ -14,6 +14,14 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
+    observatoryApi: {
+      data: () =>
+        Promise.resolve({
+          favorites: [{ path: "dog.jpg", createdAt: "" }],
+          aliases: [],
+          covers: [],
+        }),
+    },
     api: {
       ...actual.api,
       getLibraryFolders: () =>
@@ -130,6 +138,12 @@ const confirmMove = () =>
   fireEvent.click(screen.getByRole("button", { name: /^Move$/, hidden: false }));
 
 describe("Images page", () => {
+  it("marks an Observatory favorite on its card", async () => {
+    renderPage();
+    await screen.findByText("dog.jpg");
+    expect(screen.getAllByRole("img", { name: "Observatory favorite" })).toHaveLength(1);
+  });
+
   it("badges Live Photos and looks up only their clips", async () => {
     renderPage();
     await screen.findByText("cat.jpg");

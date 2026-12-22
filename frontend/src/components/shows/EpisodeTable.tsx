@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { ChevronRight, Film, MoreHorizontal } from "lucide-react";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -211,7 +212,10 @@ function EpisodeRow({
         {code(e)}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm wrap-anywhere">{e.title || "Untitled"}</p>
+        <div className="flex min-w-0 items-center gap-1">
+          <p className="min-w-0 truncate text-sm wrap-anywhere">{e.title || "Untitled"}</p>
+          {e.favorite && <FavoriteMark />}
+        </div>
         {e.state === "failed" && e.last_error && (
           <p className="text-xs text-destructive wrap-anywhere">{e.last_error}</p>
         )}

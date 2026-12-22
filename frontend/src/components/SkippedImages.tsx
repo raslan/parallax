@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import type { ImageFile } from "@/types/image";
 
@@ -10,7 +11,7 @@ export function SkippedImages({
   skipped: { id: number; reason: string }[];
   files: ImageFile[];
 }) {
-  const names = useMemo(() => new Map(files.map((f) => [f.id, f.filename])), [files]);
+  const byId = useMemo(() => new Map(files.map((f) => [f.id, f])), [files]);
   return (
     <div className="max-w-2xl shrink-0 rounded-lg border border-orange-500/30 bg-orange-500/5 px-4 py-3">
       <p className="text-sm font-medium">
@@ -26,7 +27,8 @@ export function SkippedImages({
           itemHeight={18}
           renderItem={(s) => (
             <p className="pb-0.5 wrap-anywhere">
-              <span className="font-mono">{names.get(s.id) ?? `#${s.id}`}</span> — {s.reason}
+              <span className="font-mono">{byId.get(s.id)?.filename ?? `#${s.id}`}</span>{" "}
+              {byId.get(s.id)?.favorite && <FavoriteMark />} — {s.reason}
             </p>
           )}
         />

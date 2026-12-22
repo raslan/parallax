@@ -96,6 +96,7 @@ const held = (id: number, title: string, episode: number): ShowEpisode => ({
   state: "held",
   source_id: 9,
   last_error: null,
+  path: null,
 });
 
 const EPISODES: ShowEpisode[] = [

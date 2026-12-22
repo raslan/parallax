@@ -20,6 +20,7 @@ const ep = (id: number, state: EpisodeState, source_id: number | null = 1): Show
   state,
   source_id,
   last_error: null,
+  path: null,
 });
 
 const LIST = [ep(1, "filed"), ep(2, "missing"), ep(3, "failed"), ep(4, "deleted", null)];

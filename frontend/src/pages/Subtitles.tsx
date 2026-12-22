@@ -43,6 +43,7 @@ import { useSort } from "@/hooks/useSort";
 import { useSubtitleActions } from "@/hooks/useSubtitleActions";
 import { useSubtitleActivity } from "@/hooks/useSubtitleActivity";
 import { useSubtitleCompare } from "@/hooks/useSubtitleCompare";
+import { useFavoritePaths } from "@/hooks/useFavoritePaths";
 import { useSubtitleFolder } from "@/hooks/useSubtitleFolder";
 import { useSubtitleManage } from "@/hooks/useSubtitleManage";
 import { useSubtitlePanelOpen } from "@/hooks/useSubtitlePanelOpen";
@@ -275,6 +276,9 @@ export function Subtitles() {
     return names;
   };
 
+  const videoPaths = useMemo(() => files.map((x) => x.path), [files]);
+  const stars = useFavoritePaths(videoPaths);
+
   // What the dock acts on: the selected files of the open title, else the selected titles.
   const actionFiles = open
     ? visibleFiles.filter((x) => fileSel.selected.has(x.path))
@@ -346,6 +350,10 @@ export function Subtitles() {
           <QueryError error={f.groupsQ.error} onRetry={() => void f.groupsQ.refetch()} />
         ) : f.groupsQ.isPending ? (
           <GridSkeleton count={4} minColumnWidth={260} />
+        ) : open && stars.error ? (
+          <QueryError error={stars.error.error} onRetry={stars.error.retry} />
+        ) : open && !stars.favorites ? (
+          <GridSkeleton count={4} minColumnWidth={260} />
         ) : open ? (
           <>
             <BrowseControls
@@ -362,6 +370,7 @@ export function Subtitles() {
               }}
             />
             <TitleFiles
+              favorites={stars.favorites!}
               titles={titles}
               openKey={open.group.key}
               onOpenTitle={f.openTitle}
@@ -475,6 +484,7 @@ export function Subtitles() {
       )}
       {w.wf ? (
         <WorkflowView
+          favorites={stars.favorites}
           w={w}
           hasTmdbKey={!!settingsQ.data?.tmdb_api_key}
           settingsEngine={settingsQ.data?.subtitle_sync_engine ?? "alass"}

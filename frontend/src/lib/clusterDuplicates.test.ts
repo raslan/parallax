@@ -29,6 +29,7 @@ const BASE_CRITERIA: DuplicateCriteria = {
 
 function file(id: number, overrides: Partial<VideoFile> = {}): VideoFile {
   return {
+    favorite: false,
     id,
     library_id: 1,
     path: `/media/file${id}.mp4`,

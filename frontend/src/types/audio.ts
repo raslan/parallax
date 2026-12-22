@@ -8,6 +8,7 @@ export interface AudioLibrary {
 }
 
 export interface AudioFile {
+  favorite: boolean;
   id: number;
   library_id: number;
   path: string;

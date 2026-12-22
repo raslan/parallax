@@ -97,7 +97,10 @@ export function TitleFiles({
   cardSize,
   scrollElement,
   marquee,
+  favorites,
 }: {
+  /** The video paths that are Observatory favorites. */
+  favorites: ReadonlySet<string>;
   titles: TitleWithFiles[];
   openKey: string;
   onOpenTitle: (key: string | null) => void;
@@ -130,7 +133,13 @@ export function TitleFiles({
   const open = titles.find((t) => t.group.key === openKey);
   const name = (t: TitleWithFiles) =>
     t.group.year ? `${t.group.title} (${t.group.year})` : t.group.title;
-  const card = (f: ScanFile) => ({ id: 0, path: f.path, filename: f.filename, size: 0 });
+  const card = (f: ScanFile) => ({
+    id: 0,
+    path: f.path,
+    filename: f.filename,
+    size: 0,
+    favorite: favorites.has(f.path),
+  });
   const badges = (f: ScanFile) => (
     <span className="flex min-w-0 items-center gap-1">
       <SubtitleBadges file={f} wanted={wanted} length={lengths[f.path]} />

@@ -12,6 +12,14 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
+    observatoryApi: {
+      data: () =>
+        Promise.resolve({
+          favorites: [{ path: "a.mkv", createdAt: "" }],
+          aliases: [],
+          covers: [],
+        }),
+    },
     api: {
       ...actual.api,
       getLibraryFolders: () =>
@@ -110,6 +118,13 @@ describe("Duplicates on the shell", () => {
       "byte_hash",
       "shared_audio",
     ]);
+  });
+
+  it("marks an Observatory favorite in its duplicate group", async () => {
+    localStorage.setItem("parallax-browse-scope:duplicates", "all");
+    renderPage("/duplicates");
+    await screen.findAllByRole("button", { name: "More actions" });
+    expect(screen.getAllByRole("img", { name: "Observatory favorite" })).toHaveLength(1);
   });
 
   it("extracts for the open folder and scope", async () => {

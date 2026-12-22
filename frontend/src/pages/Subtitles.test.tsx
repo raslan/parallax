@@ -9,6 +9,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
+    observatoryApi: { matchFavorites: vi.fn(async () => ({ favorites: [] })) },
     api: {
       ...actual.api,
       getSettings: vi.fn(async () => ({ subtitle_languages: "en,ar" })),

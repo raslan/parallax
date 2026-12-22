@@ -10,9 +10,11 @@ export function catalogueToAudioFile(
   row: CatalogueRow,
   root: string,
   heavy?: CatalogueHeavy,
+  favorite = false,
 ): AudioFile {
   const extension = extensionOf(row.name);
   return {
+    favorite,
     id: row.id,
     library_id: row.library_id,
     path: `${root.replace(/\/+$/, "")}/${row.disk_rel_path ?? row.rel_path}`,

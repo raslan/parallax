@@ -11,6 +11,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
+    observatoryApi: { data: () => Promise.resolve({ favorites: [], aliases: [], covers: [] }) },
     api: {
       ...actual.api,
       getLibraryFolders: () =>

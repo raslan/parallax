@@ -7,6 +7,7 @@ import { LEFT_REASON_TEXT, sourceName } from "@/lib/subtitleRunDock";
 import { MATCH_GRID, matchColumns } from "@/lib/matchGrid";
 import { cn } from "@/lib/utils";
 import { SeasonPackTag } from "@/components/subtitles/SeasonPackTag";
+import { FavoriteMark } from "@/components/FavoriteMark";
 import { TapHint } from "@/components/TapHint";
 import type { MatchRowState } from "@/types/subtitle";
 
@@ -187,7 +188,9 @@ export function MatchRow({
   onToggleUse,
   onFindAnother,
   onCompare,
+  favorites,
 }: {
+  favorites?: ReadonlySet<string>;
   cells: (MatchRowState | undefined)[];
   wanted: string[];
   keepExisting: boolean;
@@ -203,14 +206,17 @@ export function MatchRow({
       className={cn(MATCH_GRID, "items-start gap-3 border-t border-border/60 px-3 py-2")}
       style={matchColumns(wanted.length)}
     >
-      <TapHint content={first.filename}>
-        <span
-          className="font-mono text-xs wrap-anywhere @max-2xl/matches:font-semibold @2xl/matches:truncate"
-          title={first.filename}
-        >
-          {episodeLabel(first)}
-        </span>
-      </TapHint>
+      <div className="flex min-w-0 items-center gap-1">
+        <TapHint content={first.filename}>
+          <span
+            className="min-w-0 font-mono text-xs wrap-anywhere @max-2xl/matches:font-semibold @2xl/matches:truncate"
+            title={first.filename}
+          >
+            {episodeLabel(first)}
+          </span>
+        </TapHint>
+        {favorites?.has(first.video) && <FavoriteMark />}
+      </div>
       {wanted.map((language, i) => {
         const row = cells[i];
         return (
