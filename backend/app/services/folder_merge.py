@@ -14,6 +14,8 @@ from app.services.scanner import VIDEO_EXTENSIONS
 _MEDIA = frozenset(VIDEO_EXTENSIONS | SUPPORTED_EXTENSIONS | AUDIO_EXTENSIONS)
 _ARTWORK = ("-thumb", "-poster", "-fanart")
 _IGNORE_FILES = frozenset({".ignore", ".plexignore"})
+_NAME_MAX = 255  # bytes
+_LONGEST_REST = 200  # a longer "extension" is trimmed along with the stem
 
 # Names that move under one suffix, each with the length of its stem: the suffix goes after it.
 Group = list[tuple[str, int]]
@@ -36,9 +38,9 @@ def _nfc(text: str) -> str:
     return unicodedata.normalize("NFC", text)
 
 
-def _key(stem: str) -> str:
-    # Case-blind because Live Photo pairing is.
-    return _nfc(stem).casefold()
+def _key(name: str) -> str:
+    # Case-blind: on a case-insensitive mount, rename would silently replace the other file.
+    return _nfc(name).casefold()
 
 
 def _is_media(name: str) -> bool:
@@ -74,27 +76,60 @@ def _groups(names: list[str]) -> list[Group]:
     alone: list[Group] = []
     for name in names:
         cut = cuts.get(name) or _sidecar_stem_length(name, stems)
-        if cut is None:
-            alone.append([(name, len(os.path.splitext(name)[0]))])
+        if cut is None or not _trimmable(name, cut):
+            stem = len(os.path.splitext(name)[0])
+            alone.append([(name, stem if _trimmable(name, stem) else len(name))])
             continue
-        # NFC and NFD twins cannot share a group: no suffix would ever tell them apart.
+        # Twins in case or Unicode form cannot share a group: no suffix would tell them apart.
         twin = 0
-        while any(_nfc(n) == _nfc(name) for n, _ in grouped.get((_key(name[:cut]), twin), [])):
+        while any(_key(n) == _key(name) for n, _ in grouped.get((_key(name[:cut]), twin), [])):
             twin += 1
         grouped.setdefault((_key(name[:cut]), twin), []).append((name, cut))
     return [*grouped.values(), *alone]
+
+
+def _size(name: str) -> int:
+    return len(os.fsencode(name))
+
+
+def _trimmable(name: str, cut: int) -> bool:
+    """True when what follows the stem leaves room for a suffix and some of the stem."""
+    return _size(name[cut:]) <= _LONGEST_REST
+
+
+def _suffixed(group: Group, suffix: str) -> tuple[list[str], list[str]]:
+    """(new names, their stems), the stems trimmed alike so every name fits."""
+    room = _NAME_MAX - _size(suffix) - max(_size(name[cut:]) for name, cut in group)
+    new, stems = [], []
+    for name, cut in group:
+        stem = name[:cut]
+        while _size(stem) > room:
+            stem = stem[:-1]
+        stems.append(stem + suffix)
+        new.append(stem + suffix + name[cut:])
+    return new, stems
+
+
+def _stem_used(stem: str, used: set[str]) -> bool:
+    prefixes = tuple(f"{_key(stem)}{form}." for form in ("", *_ARTWORK))
+    return any(name.startswith(prefixes) for name in used)
 
 
 def _place(group: Group, taken: set[str], reserved: set[str]) -> list[tuple[str, str]]:
     """(name, new name) for a group, under the first suffix that is free for all of it."""
     names = [name for name, _ in group]
     new, n = names, 0
-    unavailable = taken
-    while any(_nfc(name) in unavailable for name in new):
-        n += 1
-        new = [f"{name[:cut]} ({n}){name[cut:]}" for name, cut in group]
+    if any(_key(name) in taken for name in names):
         unavailable = taken | reserved
-    taken.update(map(_nfc, new))
+        media = any(map(_is_media, names))
+        free = False
+        while not free:
+            n += 1
+            new, stems = _suffixed(group, f" ({n})")
+            free = not any(_key(name) in unavailable for name in new)
+            if free and media:
+                free = not any(_stem_used(stem, unavailable) for stem in stems)
+    taken.update(map(_key, new))
     return list(zip(names, new, strict=True))
 
 
@@ -126,8 +161,8 @@ def _plan_directory(
     there = _listing(target)
     files = [f for f in files if not (f in _IGNORE_FILES and f in there)]
     merged = _matching_dirs(dirs, there)
-    taken = set(map(_nfc, there))
-    reserved = set(map(_nfc, [*dirs, *links, *files]))
+    taken = set(map(_key, there))
+    reserved = set(map(_key, [*dirs, *links, *files]))
     whole = [[(name, len(name))] for name in dirs if name not in merged]
     new_dirs = dict(merged)
     for group in whole:

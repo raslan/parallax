@@ -153,6 +153,49 @@ def test_nfc_and_nfd_twins_in_the_source_get_two_names(tmp_path):
     assert sorted(targets) == sorted([f"{nfc}.jpg", f"{nfc} (1).jpg"])
 
 
+def test_names_differing_only_in_case_clash(tmp_path):
+    plan = _plan(tmp_path, ["X.jpg", "D"], ["x.jpg", "d"])
+    assert _named(tmp_path, plan) == {"X.jpg": "X (1).jpg", "D": "D (1)"}
+
+
+def test_case_twins_in_the_source_get_distinct_names(tmp_path):
+    plan = _plan(tmp_path, ["a.mp4", "A.mp4", "a.srt"], ["a.mp4"])
+    targets = [name.casefold() for name in _named(tmp_path, plan).values()]
+    assert len(set(targets)) == 3
+    assert "a.mp4" not in targets
+
+
+@pytest.mark.parametrize("used", ["v (1).mkv", "V (1).en.srt", "v (1)-thumb.jpg"])
+def test_media_never_takes_a_stem_already_in_use(tmp_path, used):
+    plan = _plan(tmp_path, ["v.mp4"], ["v.mp4", used])
+    assert _named(tmp_path, plan) == {"v.mp4": "v (2).mp4"}
+
+
+def test_a_lone_file_may_share_a_stem(tmp_path):
+    plan = _plan(tmp_path, ["n.txt"], ["n.txt", "n (1).log"])
+    assert _named(tmp_path, plan) == {"n.txt": "n (1).txt"}
+
+
+@pytest.mark.parametrize("char", ["v", "é"])
+def test_a_suffix_trims_the_stem_to_fit_the_name_limit(tmp_path, char):
+    stem = char * (247 // len(char.encode()))
+    names = [f"{stem}.mp4", f"{stem}.en.srt"]
+    plan = _plan(tmp_path, names, names[:1])
+    new = _named(tmp_path, plan)
+    video, subtitle = (new[name] for name in names)
+    assert all(len(name.encode()) <= 255 for name in new.values())
+    assert video.removesuffix(" (1).mp4") == subtitle.removesuffix(" (1).en.srt")
+    assert stem.startswith(video.removesuffix(" (1).mp4"))
+
+
+def test_an_overlong_extension_is_trimmed_too(tmp_path):
+    name = "n." + "e" * 253
+    plan = _plan(tmp_path, [name], [name])
+    new = _named(tmp_path, plan)[name]
+    assert len(new.encode()) == 255
+    assert new.endswith(" (1)")
+
+
 @pytest.mark.parametrize("below", ["a/x.jpg", "a/a/x.jpg"])
 def test_overlapping_merge_is_refused(tmp_path, below):
     _make(tmp_path, f"b/a/{below}")
