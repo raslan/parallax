@@ -1,0 +1,275 @@
+import json
+import re
+import unicodedata
+
+import pytest
+from sqlalchemy import String, Text
+from sqlalchemy.exc import IntegrityError
+
+from app.database import Base
+from app.models.audio_file import AudioFile
+from app.models.audio_library import AudioLibrary
+from app.models.file import File
+from app.models.image import ImageDetection, ImageFile
+from app.models.image_library import ImageLibrary
+from app.models.library import Library
+from app.models.library_folder import LibraryFolder
+from app.models.original import Backup
+from app.models.settings import Setting, get_setting
+from app.models.show import Show, ShowVideo
+from app.services import originals, thumbs
+from app.services.folder_paths import EXEMPT, HANDLED, PathMap, repath_main
+
+
+def test_apply_matches_whole_segments():
+    m = PathMap(dirs={"/m/a/b": "/m/a/z"})
+    assert m.apply("/m/a/b/x.mp4") == "/m/a/z/x.mp4"
+    assert m.apply("/m/a/b") == "/m/a/z"
+    assert m.apply("/m/a/bc/x.mp4") is None
+
+
+def test_apply_matches_nfd_and_keeps_the_tail():
+    nfd = unicodedata.normalize("NFD", "é.jpg")
+    m = PathMap(dirs={"/m/Café": "/m/Bar"})
+    assert m.apply(f"/m/{unicodedata.normalize('NFD', 'Café')}/{nfd}") == f"/m/Bar/{nfd}"
+
+
+def test_exact_file_wins_over_its_folder():
+    m = PathMap(dirs={"/m/a": "/m/b"}, files={"/m/a/x.jpg": "/m/b/x (1).jpg"})
+    assert m.apply("/m/a/x.jpg") == "/m/b/x (1).jpg"
+
+
+def test_the_deepest_folder_wins():
+    m = PathMap(dirs={"/m/a": "/m/z", "/m/a/b": "/m/y"})
+    assert m.apply("/m/a/b/x") == "/m/y/x"
+
+
+def test_inverted_takes_every_path_back():
+    m = PathMap(dirs={"/m/a": "/m/b"}, files={"/m/a/x.jpg": "/m/b/x (1).jpg"})
+    for path in ("/m/a", "/m/a/x.jpg", "/m/a/sub/y.jpg"):
+        assert m.inverted().apply(m.apply(path)) == path
+
+
+def _add(db, *rows):
+    db.add_all(rows)
+    db.flush()
+    return rows
+
+
+def _libraries(db, path="/m"):
+    video = Library(name="v", path=path)
+    image = ImageLibrary(name="i", path=path)
+    audio = AudioLibrary(name="a", path=path)
+    _add(db, video, image, audio)
+    return video, image, audio
+
+
+def _file(library, path, **extra):
+    return File(library_id=library.id, path=path, filename=path.rsplit("/", 1)[-1], **extra)
+
+
+def test_repath_keeps_ids_and_measurements(fs_db):
+    with fs_db() as db:
+        video, _, _ = _libraries(db)
+        (row,) = _add(db, _file(video, "/m/a/x.mp4", byte_hash="h"))
+        row_id = row.id
+        repath_main(db, PathMap(dirs={"/m/a": "/m/b"}))
+        db.commit()
+    with fs_db() as db:
+        row = db.get_one(File, row_id)
+        assert (row.path, row.byte_hash) == ("/m/b/x.mp4", "h")
+
+
+def test_repath_renamed_file_updates_filename(fs_db):
+    with fs_db() as db:
+        video, image, audio = _libraries(db)
+        rows = _add(
+            db,
+            _file(video, "/m/a/v.mp4"),
+            ImageFile(
+                library_id=image.id, path="/m/a/p.jpg", filename="p.jpg", extension="jpg", size=1
+            ),
+            AudioFile(library_id=audio.id, path="/m/a/s.mp3", filename="s.mp3"),
+        )
+        repath_main(
+            db,
+            PathMap(
+                files={
+                    "/m/a/v.mp4": "/m/b/v (1).mp4",
+                    "/m/a/p.jpg": "/m/b/p (1).jpg",
+                    "/m/a/s.mp3": "/m/b/s (1).mp3",
+                }
+            ),
+        )
+        assert [(r.path, r.filename) for r in rows] == [
+            ("/m/b/v (1).mp4", "v (1).mp4"),
+            ("/m/b/p (1).jpg", "p (1).jpg"),
+            ("/m/b/s (1).mp3", "s (1).mp3"),
+        ]
+
+
+def test_repath_moving_row_beats_a_row_already_at_the_target(fs_db, tmp_path):
+    with fs_db() as db:
+        video, image, audio = _libraries(db)
+        moving = _add(
+            db,
+            _file(video, "/m/a/v.mp4"),
+            ImageFile(
+                library_id=image.id, path="/m/a/p.jpg", filename="p.jpg", extension="jpg", size=1
+            ),
+            AudioFile(library_id=audio.id, path="/m/a/s.mp3", filename="s.mp3"),
+            Backup(
+                kind="video", backup_path="/m/a/o.mp4", original_path="/m/a/v.mp4", backup_size=1
+            ),
+        )
+        stale = _add(
+            db,
+            _file(video, "/m/b/v.mp4"),
+            ImageFile(
+                library_id=image.id, path="/m/b/p.jpg", filename="p.jpg", extension="jpg", size=1
+            ),
+            AudioFile(library_id=audio.id, path="/m/b/s.mp3", filename="s.mp3"),
+            Backup(
+                kind="video", backup_path="/m/b/o.mp4", original_path="/m/b/v.mp4", backup_size=1
+            ),
+        )
+        _add(db, ImageDetection(image_id=stale[1].id, label="x", confidence=1.0))
+        stale_ids = [(type(r), r.id) for r in stale]
+        thumb = tmp_path / "thumbs" / "image" / f"{stale[1].id}.480.webp"
+        thumb.parent.mkdir()
+        thumb.write_bytes(b"t")
+        repath_main(db, PathMap(dirs={"/m/a": "/m/b"}))
+        db.commit()
+        assert [r.path for r in moving[:3]] == ["/m/b/v.mp4", "/m/b/p.jpg", "/m/b/s.mp3"]
+        assert moving[3].backup_path == "/m/b/o.mp4"
+        assert [db.get(model, i) for model, i in stale_ids] == [None] * 4
+        assert db.query(ImageDetection).count() == 0
+        assert not thumb.exists()
+
+
+def test_repath_drops_the_thumbnails_of_the_rows_it_removes(fs_db, monkeypatch):
+    dropped = []
+    monkeypatch.setattr(thumbs, "drop", lambda kind, i: dropped.append((kind, i)))
+    monkeypatch.setattr(originals, "drop_thumbnail", lambda i: dropped.append(("original", i)))
+    with fs_db() as db:
+        video, _, _ = _libraries(db)
+        rows = _add(
+            db,
+            _file(video, "/m/a/v.mp4"),
+            _file(video, "/m/b/v.mp4"),
+            Backup(kind="video", backup_path="/m/a/o.mp4", original_path="/m/o", backup_size=1),
+            Backup(kind="video", backup_path="/m/b/o.mp4", original_path="/m/o", backup_size=1),
+        )
+        expected = [("video", rows[1].id), ("original", rows[3].id)]
+        repath_main(db, PathMap(dirs={"/m/a": "/m/b"}))
+    assert dropped == expected
+
+
+def test_repath_originals_shows_and_settings(fs_db):
+    with fs_db() as db:
+        folder = LibraryFolder(
+            name="f", path="/m/a", obs_media_start="/m/a/p", obs_audio_start="/m/a/s"
+        )
+        _add(db, folder)
+        video, image, audio = _libraries(db, "/m/a")
+        (photo, backup, show) = _add(
+            db,
+            ImageFile(
+                library_id=image.id,
+                path="/m/a/p.heic",
+                filename="p.heic",
+                extension="heic",
+                size=1,
+                live_clip="/m/a/p.mov",
+            ),
+            Backup(
+                kind="image",
+                backup_path="/m/a/_originals/image/p.heic",
+                original_path="/m/a/p.heic",
+                result_path="/m/a/p.jpg",
+                clip_backup_path="/m/a/_originals/image/p.mov",
+                backup_size=1,
+            ),
+            Show(name="s", folder="/m/a/show"),
+        )
+        (episode,) = _add(db, ShowVideo(show_id=show.id, video_id="v", path="/m/a/show/e.mp4"))
+        _add(
+            db,
+            Setting(key="shows_base_dir", value="/m/a"),
+            Setting(key="download_dir", value="/m/a/dl"),
+            Setting(key="organize_root", value="/m/a"),
+            Setting(key="gallery_list_dirs", value=json.dumps({"l": "/m/a/g", "k": "/other"})),
+            Setting(key="gallery_options", value=json.dumps({"baseDir": "/m/a/g", "keep": 1})),
+        )
+        repath_main(db, PathMap(dirs={"/m/a": "/m/b"}))
+        db.commit()
+
+        assert photo.live_clip == "/m/b/p.mov"
+        assert backup.backup_path == "/m/b/_originals/image/p.heic"
+        assert backup.original_path == "/m/b/p.heic"
+        assert backup.result_path == "/m/b/p.jpg"
+        assert backup.clip_backup_path == "/m/b/_originals/image/p.mov"
+        assert folder.path == "/m/b"
+        assert folder.obs_media_start == "/m/b/p"
+        assert folder.obs_audio_start == "/m/b/s"
+        assert (video.path, image.path, audio.path) == ("/m/b", "/m/b", "/m/b")
+        assert show.folder == "/m/b/show"
+        assert episode.path == "/m/b/show/e.mp4"
+        assert get_setting(db, "shows_base_dir", "") == "/m/b"
+        assert get_setting(db, "download_dir", "") == "/m/b/dl"
+        assert get_setting(db, "organize_root", "") == "/m/b"
+        assert json.loads(get_setting(db, "gallery_list_dirs", "")) == {
+            "l": "/m/b/g",
+            "k": "/other",
+        }
+        assert json.loads(get_setting(db, "gallery_options", "")) == {
+            "baseDir": "/m/b/g",
+            "keep": 1,
+        }
+
+
+def test_repath_leaves_unreadable_settings_alone(fs_db):
+    with fs_db() as db:
+        _add(
+            db,
+            Setting(key="gallery_list_dirs", value="not json"),
+            Setting(key="gallery_options", value="[1]"),
+        )
+        repath_main(db, PathMap(dirs={"/m/a": "/m/b"}))
+        assert get_setting(db, "gallery_list_dirs", "") == "not json"
+        assert get_setting(db, "gallery_options", "") == "[1]"
+
+
+def test_repath_never_deletes_a_library_at_the_target(fs_db):
+    with fs_db() as db:
+        _add(db, LibraryFolder(name="a", path="/m/a"), LibraryFolder(name="b", path="/m/b"))
+        with pytest.raises(IntegrityError):
+            repath_main(db, PathMap(dirs={"/m/a": "/m/b"}))
+
+
+def test_repath_does_not_commit(fs_db):
+    with fs_db() as db:
+        _add(db, Setting(key="organize_root", value="/m/a"))
+        db.commit()
+        repath_main(db, PathMap(dirs={"/m/a": "/m/b"}))
+        db.rollback()
+        assert get_setting(db, "organize_root", "") == "/m/a"
+
+
+def test_like_wildcards_are_literal(fs_db):
+    with fs_db() as db:
+        video, _, _ = _libraries(db)
+        rows = _add(db, _file(video, "/m/50%_off/x"), _file(video, "/m/50XYoff/x"))
+        repath_main(db, PathMap(dirs={"/m/50%_off": "/m/sale"}))
+        assert [r.path for r in rows] == ["/m/sale/x", "/m/50XYoff/x"]
+
+
+def test_every_path_column_is_handled_or_exempt():
+    pattern = re.compile(r"path|dir|folder|start|clip")
+    found = {
+        f"{t.name}.{c.name}"
+        for t in Base.metadata.sorted_tables
+        for c in t.columns
+        if pattern.search(c.name) and isinstance(c.type, String | Text)
+    }
+    assert found <= HANDLED | set(EXEMPT)
