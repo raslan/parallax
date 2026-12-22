@@ -38,6 +38,7 @@ from app.services.common import (
     now,
     should_cancel,
     temp_sibling_path,
+    unwritable_folder,
 )
 from app.services.live_photo import ClipInfo
 from app.services.upscale_image_io import UnsupportedImage
@@ -81,6 +82,14 @@ def _progress(job_id: int, **fields) -> None:
 
 def _same_stem(a: str, b: str) -> bool:
     return os.path.splitext(a)[0] == os.path.splitext(b)[0]
+
+
+def _compress_if_writable(src: _Source, *args) -> dict:
+    if reason := unwritable_folder(src.path):
+        name = os.path.basename(src.path)
+        blank = {"output": None, "skipped": None, "clip": None}
+        return {"id": src.id, "name": name, "error": reason, **blank}
+    return _compress_one(src, *args)
 
 
 def _compress_one(
@@ -210,6 +219,7 @@ class _Batch:
         self.lock = threading.Lock()
         self.running: dict[int, str] = {}
         self.done = 0
+        self.failures: list[tuple[str, str]] = []
 
     def run(self, file_ids: list[int], workers: int) -> list[dict]:
         with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -239,11 +249,14 @@ class _Batch:
         with self.lock:
             self.running.pop(fid, None)
             self.done += 1
-            _progress(
-                self.job_id,
-                processed_files=self.done,
-                progress=min(self.done / self.total * 100.0, 99.0),
-            )
+            fields = {
+                "processed_files": self.done,
+                "progress": min(self.done / self.total * 100.0, 99.0),
+            }
+            if result["error"]:
+                self.failures.append((name, result["error"]))
+                fields["error"] = failure_message(self.failures)[:512]
+            _progress(self.job_id, **fields)
         return result
 
 
@@ -282,7 +295,7 @@ def run_image_compress_job(
         clips = live_photo.find_clips(runnable) if runnable else {}
 
         def compress(s: _Source) -> dict:
-            return _compress_one(
+            return _compress_if_writable(
                 s,
                 clips.get(s.path),
                 job_id,
@@ -328,7 +341,7 @@ def run_image_compress_job(
         bad = [r for r in results if not r["output"]]
         # A skip is a deliberate outcome, kept in `results` for the page to word; only a file that
         # went wrong makes the job's `error`.
-        if failed and not cancelled:
+        if failed:
             fields["error"] = failure_message([(r["name"], r["error"]) for r in failed])[:512]
         _set_job(job_id, **fields)
         verdict = "cancelled" if cancelled else "complete"

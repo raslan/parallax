@@ -112,6 +112,8 @@ volumes:
 
 Compress and Toolbox then write their work in progress there and move the finished file back, which turns lots of slow overlapping reads and writes into one clean read and one clean write. There is no setting. If the folder is mounted it is used, and if not, nothing changes.
 
+Parallax has to be able to write to it, and to your media folders. Create the scratch folder yourself before starting the container, because Docker makes a missing one that only the administrator can write to. A file whose folder cannot be written fails straight away, and the job names the folder.
+
 ## Translation and speech-to-text on an NVIDIA card
 
 [Translating a subtitle](/docs/tools/subtitles#translating-a-subtitle) and [generating one from the audio](/docs/tools/subtitles#generating-a-subtitle-from-the-audio) run on the processor and need nothing extra. With an NVIDIA card they are many times faster. Measured on a small card (an RTX 3050), translating 1,500 subtitle lines took about 9 seconds instead of about 3.5 minutes on the processor, and Whisper small wrote a subtitle for 77 seconds of speech in about 2 seconds instead of 6 (Whisper medium: about 3.5 seconds).

@@ -173,6 +173,27 @@ def test_image_compress_is_credited_but_image_upscale_is_not(fs_db, monkeypatch)
     db.close()
 
 
+def test_a_failed_file_is_not_credited_as_processed_work(fs_db, monkeypatch):
+    import json
+
+    from app.models.job import Job, JobStatus, JobType
+
+    monkeypatch.setattr(stats_service, "SessionLocal", fs_db)
+    db = fs_db()
+    results = [{"ok": True}, {"ok": False}, {"ok": True}]
+    job = Job(
+        type=JobType.COMPRESS,
+        status=JobStatus.COMPLETED,
+        processed_files=3,
+        settings=json.dumps({"results": results}),
+    )
+    db.add(job)
+    db.commit()
+    stats_service.record_finished_job(job.id)
+    assert db.query(StatEvent).one().files == 2
+    db.close()
+
+
 def test_automatic_saves_count_as_subtitle_downloads(db, monkeypatch):
     import json
 

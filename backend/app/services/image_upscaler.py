@@ -35,6 +35,7 @@ from app.services.common import (
     should_cancel,
     staged_beside,
     temp_sibling_path,
+    unwritable_folder,
 )
 from app.services.image_replace import replace_original
 from app.services.upscale_image_io import UnsupportedImage, load_image, save_image
@@ -178,6 +179,10 @@ def _upscale_one(
     reason = upscale_plan.skip_reason(src.path, w, h, scale, prescale)
     if reason:
         result["skipped"] = reason
+        return result
+
+    if reason := unwritable_folder(src.path):
+        result["error"] = reason
         return result
 
     ext = ".jpg" if loaded.converted else os.path.splitext(src.path)[1]

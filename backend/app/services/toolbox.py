@@ -25,6 +25,8 @@ from app.services.common import (
     replace_source,
     should_cancel,
     temp_sibling_path,
+    unwritable_folder,
+    write_queued_logs,
 )
 from app.services.compressor import (
     _MP4_FAMILY,
@@ -413,6 +415,8 @@ def _toolbox_fix_one(
         return False, "Cancelled", None, False
     src = file_path
     base, ext = os.path.splitext(src)
+    if reason := unwritable_folder(src):
+        return False, reason, None, False
 
     duration = 0.0
     try:
@@ -625,6 +629,7 @@ def _toolbox_fix_one(
     )
 
     proc = None
+    encoded = False
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="toolbox_")
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err_fd, text=True)
@@ -733,6 +738,7 @@ def _toolbox_fix_one(
         else:
             _cleanup(err_path)
             _free_gpu()
+        encoded = True
 
         if trimming:
             # Stream copy keeps from the keyframe before; a delayed audio track, with no cut at
@@ -777,7 +783,8 @@ def _toolbox_fix_one(
         # the marker so the banner offers the CPU retry. Cancels return earlier and never land
         # here, so they are never marked.
         message = str(e)
-        return (False, gpu_failure_message(message) if hw else message, None, hw)
+        gpu_failed = hw and not encoded
+        return (False, gpu_failure_message(message) if gpu_failed else message, None, gpu_failed)
     finally:
         shutil.rmtree(cover_dir, ignore_errors=True)
 
@@ -857,18 +864,16 @@ def run_toolbox_job(
             return path, ok, err
 
         def flush_to_db() -> None:
-            while not log_q.empty():
-                try:
-                    level, msg = log_q.get_nowait()
-                    log(db, job_id, msg, level)
-                except _queue.Empty:
-                    break
+            write_queued_logs(db, job_id, log_q)
             with fracs_lock:
                 in_flight = sum(fracs.values())
                 active_names = [os.path.basename(p) for p in fracs.keys()]
-            pct = (completed + in_flight) / total * 100 if total else 100.0
+            processed = completed + failed
+            pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
-            job.processed_files = completed
+            job.processed_files = processed
+            if failed:
+                job.error = outcomes.message()
             job.current_file = " · ".join(active_names) if active_names else None
             db.commit()
 
@@ -901,15 +906,11 @@ def run_toolbox_job(
 
         clear_cancel(job_id)
 
-        while not log_q.empty():
-            try:
-                level, msg = log_q.get_nowait()
-                log(db, job_id, msg, level)
-            except _queue.Empty:
-                break
-
+        write_queued_logs(db, job_id, log_q)
         stored = mark_gpu_failed(json.loads(job.settings or "{}"), gpu_failed_paths)
         job.settings = json.dumps({**stored, "results": outcomes.results})
+        if failed > 0:
+            job.error = outcomes.message()
 
         if was_cancelled:
             job.status = JobStatus.CANCELLED
@@ -919,8 +920,6 @@ def run_toolbox_job(
             log(db, job_id, f"Toolbox fix cancelled — {completed} done, {failed} failed")
             return
 
-        if failed > 0:
-            job.error = outcomes.message()
         job.status = JobStatus.FAILED if (failed > 0 and completed == 0) else JobStatus.COMPLETED
         job.progress = 100.0
         job.finished_at = now()

@@ -88,6 +88,14 @@ def _saved_by_search(settings: str | None) -> int:
         return 0
 
 
+def _failed_files(settings: str | None) -> int:
+    """Files a job's results mark as failed (0 when unreadable)."""
+    try:
+        return sum(1 for r in json.loads(settings or "{}").get("results", []) if not r.get("ok"))
+    except (ValueError, AttributeError, TypeError):
+        return 0
+
+
 def record_finished_job(job_id: int | None) -> None:
     """Write the stat event for a job that just ended. Safe to call for any job id."""
     if job_id is None:
@@ -107,6 +115,8 @@ def record_finished_job(job_id: int | None) -> None:
                 return
         elif job.type in _SKIPPED_TYPES:
             return
+        elif job.type in (JobType.COMPRESS, JobType.TOOLBOX_FIX):
+            files = max(0, files - _failed_files(job.settings))
         duration = 0.0
         if job.started_at and job.finished_at:
             duration = max(0.0, (job.finished_at - job.started_at).total_seconds())

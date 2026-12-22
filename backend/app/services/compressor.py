@@ -27,6 +27,8 @@ from app.services.common import (
     replace_source,
     should_cancel,
     temp_sibling_path,
+    unwritable_folder,
+    write_queued_logs,
 )
 from app.services.encoder import (
     _get_encoders,
@@ -689,8 +691,8 @@ def _compress_one(
         changing_container = False
     tmp = temp_sibling_path(src, out_ext, "compressing")
     dst = src if out_ext == ext.lower() else (base + out_ext)
-    if taken := output_name_taken(src, dst):
-        return False, taken, None, False
+    if reason := output_name_taken(src, dst) or unwritable_folder(src):
+        return False, reason, None, False
 
     streams = _probe_streams(src)
     cover_dir = tempfile.mkdtemp(prefix="covers_")
@@ -755,6 +757,7 @@ def _compress_one(
     vf = _scale_filter(src_w, src_h, max_resolution)
 
     proc = None
+    encoded = False
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="compress_")
     enc = encoder or _resolve_encoder(codec)
     hw = family_for_encoder(enc) != "software"
@@ -819,6 +822,7 @@ def _compress_one(
             return (False, gpu_failure_message(message) if hw else message, None, hw)
 
         _cleanup(err_path)
+        encoded = True
 
         problem = media_length.cut_short(src, tmp, video=True, job_id=job_id)
         if should_cancel(job_id):
@@ -851,7 +855,8 @@ def _compress_one(
         # start (missing device, driver error) is still a GPU encode failure, and the error
         # must carry the marker so the banner can offer the CPU retry.
         message = str(e)
-        return (False, gpu_failure_message(message) if hw else message, None, hw)
+        gpu_failed = hw and not encoded
+        return (False, gpu_failure_message(message) if gpu_failed else message, None, gpu_failed)
     finally:
         shutil.rmtree(cover_dir, ignore_errors=True)
 
@@ -1021,18 +1026,16 @@ def run_compress_job(
             return path, ok, err
 
         def flush_to_db() -> None:
-            while not log_q.empty():
-                try:
-                    level, msg = log_q.get_nowait()
-                    log(db, job_id, msg, level)
-                except _queue.Empty:
-                    break
+            write_queued_logs(db, job_id, log_q)
             with fracs_lock:
                 in_flight = sum(fracs.values())
                 active_names = [os.path.basename(p) for p in fracs.keys()]
-            pct = (completed + in_flight) / total * 100 if total else 100.0
+            processed = completed + failed
+            pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
-            job.processed_files = completed
+            job.processed_files = processed
+            if failed:
+                job.error = outcomes.message()
             job.current_file = " · ".join(active_names) if active_names else None
             db.commit()
 
@@ -1069,16 +1072,11 @@ def run_compress_job(
 
         clear_cancel(job_id)
 
-        # Drain any remaining log messages
-        while not log_q.empty():
-            try:
-                level, msg = log_q.get_nowait()
-                log(db, job_id, msg, level)
-            except _queue.Empty:
-                break
-
+        write_queued_logs(db, job_id, log_q)
         stored = mark_gpu_failed(json.loads(job.settings or "{}"), gpu_failed_paths)
         job.settings = json.dumps({**stored, "results": outcomes.results})
+        if failed > 0:
+            job.error = outcomes.message()
 
         if was_cancelled:
             job.status = JobStatus.CANCELLED
@@ -1088,8 +1086,6 @@ def run_compress_job(
             log(db, job_id, f"Compress cancelled — {completed} done, {failed} failed")
             return
 
-        if failed > 0:
-            job.error = outcomes.message()
         job.status = JobStatus.FAILED if (failed > 0 and completed == 0) else JobStatus.COMPLETED
         job.progress = 100.0
         job.finished_at = now()

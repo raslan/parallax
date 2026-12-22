@@ -37,6 +37,7 @@ from app.services.common import (
     replace_source,
     should_cancel,
     temp_sibling_path,
+    unwritable_folder,
 )
 from app.services.originals import keep_aside
 
@@ -252,6 +253,8 @@ def _toolbox_fix_one(
         return False, "Cancelled"
     if not os.path.isfile(src):
         return False, "Source file missing"
+    if reason := unwritable_folder(src):
+        return False, reason
 
     db = SessionLocal()
     try:
@@ -487,6 +490,11 @@ def run_audio_toolbox_job(
             pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
             job.processed_files = processed
+            broken = [r for r in results if not r["ok"] and r["error"] != "Cancelled"]
+            if broken:
+                job.error = failure_message(
+                    [(os.path.basename(r["path"]), r["error"] or "Unknown error") for r in broken]
+                )
             job.current_file = " · ".join(active_names) if active_names else None
             db.commit()
 

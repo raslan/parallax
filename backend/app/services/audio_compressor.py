@@ -44,6 +44,7 @@ from app.services.common import (
     replace_source,
     should_cancel,
     temp_sibling_path,
+    unwritable_folder,
 )
 from app.services.originals import keep_aside
 from app.services.stats import note_bytes
@@ -270,8 +271,8 @@ def _compress_one(
     base = os.path.splitext(src)[0]
     tmp = temp_sibling_path(src, ext, "compressing")  # fs watcher skips `.compressing*`
     final = base + ext
-    if taken := output_name_taken(src, final):
-        return False, taken
+    if reason := output_name_taken(src, final) or unwritable_folder(src):
+        return False, reason
 
     proc = None
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="audiocompress_")
@@ -471,6 +472,8 @@ def run_audio_compress_job(
             pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
             job.processed_files = processed
+            if failures:
+                job.error = failure_message(failures)
             job.current_file = " · ".join(active_names) if active_names else None
             db.commit()
 
@@ -539,6 +542,8 @@ def run_audio_compress_job(
         except (ValueError, TypeError):
             pass
         job.settings = json.dumps(summary)
+        if failed > 0:
+            job.error = failure_message(failures)
 
         if was_cancelled:
             job.status = JobStatus.CANCELLED
@@ -553,8 +558,6 @@ def run_audio_compress_job(
             )
             return
 
-        if failed > 0:
-            job.error = failure_message(failures)
         job.status = JobStatus.FAILED if (failed > 0 and completed == 0) else JobStatus.COMPLETED
         job.progress = 100.0
         job.processed_files = completed + failed + len(skipped)

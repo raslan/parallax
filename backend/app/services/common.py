@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import os
 import shutil
+import tempfile
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -112,6 +113,23 @@ def temp_sibling_path(src: str, ext: str, infix: str) -> str:
     return _temp_path(directory, ext, infix)
 
 
+def unwritable_folder(src: str) -> str | None:
+    """Why a job replacing `src` cannot finish: a folder it writes to refuses a new file. Asked
+    before the encode, which would otherwise run to the end and only then fail."""
+    folder = os.path.dirname(src)
+    originals = os.path.join(folder, "_originals")
+    for directory in (SCRATCH_DIR, folder, originals):
+        if directory != folder and not os.path.isdir(directory):
+            continue
+        try:
+            with tempfile.NamedTemporaryFile(dir=directory, prefix=".compressing-"):
+                pass
+        except OSError as exc:
+            name = "the scratch folder " if directory == SCRATCH_DIR else ""
+            return f"Cannot write to {name}{directory} ({exc.strerror}), so nothing was changed"
+    return None
+
+
 def _temp_path(directory: str, ext: str, infix: str) -> str:
     return os.path.join(directory, f".{infix}-{os.getpid()}-{threading.get_ident()}{ext}")
 
@@ -180,6 +198,13 @@ def log(db, job_id: int, message: str, level: str = "info") -> None:
 
     db.add(JobLog(job_id=job_id, message=message, level=level))
     db.commit()
+
+
+def write_queued_logs(db, job_id: int, notes) -> None:
+    """Write the `(level, message)` lines worker threads queued, on the runner's own session."""
+    while not notes.empty():
+        level, message = notes.get()
+        log(db, job_id, message, level)
 
 
 def failure_message(failures: list[tuple[str, str]]) -> str:
