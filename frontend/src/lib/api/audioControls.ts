@@ -1,4 +1,5 @@
 import { BASE, req } from "./client";
+import type { TrackChangeBody } from "@/types/audioControls";
 import type { FileDetails, OrganizeFile, OrganizeFolder, ScanState } from "@/types/organize";
 import type { StreamPrepareStatus } from "@/types/stream";
 import { playsHev1 } from "@/lib/videoSupport";
@@ -32,6 +33,11 @@ export const audioControlsApi = {
     req<StreamPrepareStatus>(
       `/audio-controls/stream/prepare-status?${q(path)}&plays_hev1=${playsHev1()}`,
     ),
+  applyAudioControls: (files: TrackChangeBody[]) =>
+    req<{ job_id: number }>("/audio-controls/apply", {
+      method: "POST",
+      body: JSON.stringify({ files }),
+    }),
   audioControlsThumbnailUrl: (path: string) => `${BASE}/audio-controls/thumbnail?${q(path)}`,
   audioControlsFileUrl: (path: string) => `${BASE}/audio-controls/file?${q(path)}`,
 };

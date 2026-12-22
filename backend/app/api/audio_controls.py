@@ -1,7 +1,7 @@
-"""The Audio Controls page's browsing routes: Organize's shapes and sandbox rules over its own
-saved folder and scan. Every route is a plain ``def``, so a hung mount never blocks the loop."""
+"""The Audio Controls page's routes: Organize's shapes and sandbox rules over its own saved
+folder and scan. Every route is a plain ``def``, so a hung mount never blocks the loop."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.utils import (
@@ -17,7 +17,10 @@ from app.api.utils import (
 )
 from app.database import get_db
 from app.models.settings import get_setting, set_setting
+from app.queue import enqueue_threadsafe
 from app.schemas import (
+    AudioTracksApplyBody,
+    AudioTracksApplyResult,
     OrganizeDetailsBody,
     OrganizeDetailsResult,
     OrganizeFile,
@@ -27,7 +30,7 @@ from app.schemas import (
     OrganizeScanState,
     OrganizeStreamBody,
 )
-from app.services import organize_files, stream_cache
+from app.services import audio_tracks_job, organize_files, stream_cache
 from app.services.organize_scan import TreeScan
 from app.services.sandbox_common import resolve_inside, validate_root
 
@@ -113,3 +116,22 @@ def stream_prepare(body: OrganizeStreamBody, db: Session = Depends(get_db)):
 def stream_status(path: str, db: Session = Depends(get_db), plays_hev1: bool = True):
     """``GET /stream/prepare-status`` for a video in the folder (same response)."""
     return stream_cache.needs_prepare(video_only(_servable(db, path)), plays_hev1)
+
+
+@router.post("/apply", response_model=AudioTracksApplyResult)
+def apply_changes(body: AudioTracksApplyBody, db: Session = Depends(get_db)):
+    """Queue a job that changes the audio tracks of videos in the folder, in place.
+
+    A file listed twice is changed once, as first listed. 409 while another job or download
+    is working on one of the files."""
+    root = _root(db)
+    changes: dict[str, dict] = {}
+    for change in body.files:
+        real = video_only(sandboxed_file(root, change.path))
+        changes.setdefault(real, {**change.model_dump(), "path": real})
+    try:
+        job_id = audio_tracks_job.create_job(db, list(changes.values()))
+    except audio_tracks_job.FilesBusy as e:
+        raise HTTPException(409, str(e)) from e
+    enqueue_threadsafe(job_id, audio_tracks_job.run_audio_tracks_job, job_id)
+    return {"job_id": job_id}

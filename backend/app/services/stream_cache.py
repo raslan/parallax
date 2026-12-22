@@ -312,9 +312,20 @@ def _sweep_locked() -> None:
     if run is not None and not run["finished"] and idle > _STALL_SECONDS:
         _stop_run_locked()
     if idle > _IDLE_TTL_SECONDS:
-        _stop_run_locked()
-        shutil.rmtree(_session_dir(_state["sid"]), ignore_errors=True)
-        _state.update(path=None, sid=None, status="idle", plan=[], run=None)
+        _end_session_locked()
+
+
+def _end_session_locked() -> None:
+    _stop_run_locked()
+    shutil.rmtree(_session_dir(_state["sid"]), ignore_errors=True)
+    _state.update(path=None, sid=None, status="idle", plan=[], run=None)
+
+
+def forget(video_path: str) -> None:
+    """Drop the session of a file that was rewritten: sessions are matched by path alone."""
+    with _lock:
+        if _state["sid"] and _state["path"] == video_path:
+            _end_session_locked()
 
 
 _SWEEP_INTERVAL_SECONDS = 30

@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { isConflict, isMissing } from "@/lib/api/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { AudioLines } from "lucide-react";
+import { api, qk } from "@/lib/api";
+import { getErrorMessage, isConflict, isMissing } from "@/lib/api/client";
+import { confirmLine } from "@/lib/audioTracks";
 import { audioControlsSource as source } from "@/lib/browseSource";
 import { sumSizeOf } from "@/lib/format";
 import { clauseSignature } from "@/lib/organizeScroll";
@@ -15,10 +19,17 @@ import { QueryError } from "@/components/QueryError";
 import { SelectionBar } from "@/components/SelectionBar";
 import { PageSkeleton } from "@/components/Skeletons";
 import { WorkingState } from "@/components/WorkingState";
+import { ApplyConfirm } from "@/components/audio-controls/ApplyConfirm";
 import { AudioControlsBrowser } from "@/components/audio-controls/AudioControlsBrowser";
+import { EditTracksSheet } from "@/components/audio-controls/EditTracksSheet";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { OrganizeFolderPicker } from "@/components/organize/OrganizeFolderPicker";
 import { OrganizeRootBar } from "@/components/organize/OrganizeRootBar";
 import { GoneState, NoRootState, UnavailableState } from "@/components/organize/OrganizeStates";
+import { Button } from "@/components/ui/button";
+import { useBulkJob } from "@/hooks/useBulkJob";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useEditTracks } from "@/hooks/useEditTracks";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useMultiTrackFiles } from "@/hooks/useMultiTrackFiles";
 import { useOrganizeBrowse } from "@/hooks/useOrganizeBrowse";
@@ -28,6 +39,12 @@ import { useScrollTopOnChange } from "@/hooks/useScrollTopOnChange";
 import { useSort } from "@/hooks/useSort";
 
 const CHOOSE_TITLE = "Choose a folder for Audio Controls";
+
+const JOB_LABELS = {
+  done: "Audio tracks changed",
+  failed: "Changing audio tracks failed",
+  running: (file: string) => `Changing: ${file}`,
+};
 
 export function AudioControls() {
   const rootState = useOrganizeRoot({ source, onReset: () => list.selection.selectNone() });
@@ -42,6 +59,41 @@ export function AudioControls() {
   const list = useMultiTrackFiles({ currentPath, fileList, detailsProgress, sort: fileSort });
   const { actionFiles, selectedPaths, selectNone } = list.selection;
   useScrollTopOnChange(scroller, `${currentPath}|${clauseSignature(list.filters.clauses)}`);
+
+  const { details, forget } = detailsProgress;
+  const tracks = useEditTracks(actionFiles, details);
+  const queryClient = useQueryClient();
+  const confirm = useConfirm();
+  const bulk = useBulkJob("audio_tracks", (job) => {
+    // An edit can leave path, size and mtime as they were, which is what details are cached by.
+    const changed = JSON.parse(job.settings ?? "{}") as { video_paths?: string[] };
+    forget(changed.video_paths ?? []);
+    void queryClient.invalidateQueries({ queryKey: qk.audioControlsFiles() });
+    void queryClient.invalidateQueries({ queryKey: qk.audioControlsFolder() });
+  });
+
+  const applyTracks = async () => {
+    const { groups, edits, changes } = tracks;
+    const lines = groups.map((g) => confirmLine(g, edits[g.id]!)).filter(Boolean);
+    const confirmed = await confirm({
+      title: "Change audio tracks?",
+      description: <ApplyConfirm lines={lines} />,
+      confirmText: "Apply changes",
+      destructive: changes.some((c) => c.remove.length > 0),
+    });
+    if (!confirmed) return;
+    tracks.setError(null);
+    await bulk.launch(async () => {
+      try {
+        const started = await api.applyAudioControls(changes);
+        tracks.close();
+        return started;
+      } catch (e) {
+        tracks.setError(getErrorMessage(e));
+        throw e;
+      }
+    });
+  };
 
   const picker = (
     <OrganizeFolderPicker
@@ -103,6 +155,8 @@ export function AudioControls() {
         onRescan={() => startScan.mutate(true)}
       />
 
+      <BulkJobProgress job={bulk} labels={JOB_LABELS} />
+
       {unavailable ? (
         <UnavailableState onChangeFolder={() => setPicking(true)} />
       ) : scan?.status === "error" ? (
@@ -139,8 +193,18 @@ export function AudioControls() {
         bytes={sumSizeOf(actionFiles, selectedPaths, (f) => f.path)}
         onClear={selectNone}
       >
-        {null}
+        <Button size="sm" onClick={tracks.show}>
+          <AudioLines className="mr-2 h-4 w-4" />
+          Edit tracks
+        </Button>
       </SelectionBar>
+      <EditTracksSheet
+        tracks={tracks}
+        files={actionFiles.length}
+        running={bulk.isRunning}
+        starting={bulk.starting}
+        onApply={() => void applyTracks()}
+      />
       {picker}
     </div>
   );

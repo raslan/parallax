@@ -70,6 +70,7 @@ const FILE_VERB: Record<string, string> = {
   observatory_scan: "Scanning",
   observatory_peaks: "Analysing",
   folder_merge: "Moving",
+  audio_tracks: "Changing",
 };
 
 function JobProgress({ value }: { value: number }) {

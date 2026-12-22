@@ -42,6 +42,10 @@ class TrackChangeError(ValueError):
     """Why a file's audio tracks were not changed. The file is as it was."""
 
 
+class TracksChanged(TrackChangeError):
+    """The file no longer holds the tracks the change was made for."""
+
+
 @dataclass(frozen=True)
 class Track:
     ordinal: int
@@ -129,7 +133,7 @@ def _result(tracks: list[Track], change: TrackChange) -> list[Track]:
 def validate_change(tracks: list[Track], change: TrackChange) -> None:
     """Raise TrackChangeError unless `change` can be made to a file holding `tracks`."""
     if tuple(map(normalize_language, change.expect)) != tuple(t.language for t in tracks):
-        raise TrackChangeError("The file's audio tracks changed, so nothing was changed")
+        raise TracksChanged("The file's audio tracks changed, so nothing was changed")
     if change.combine or change.default == "master":
         raise TrackChangeError("Combining audio tracks is not supported yet")
     named = {*change.remove, *change.languages}

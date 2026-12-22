@@ -3814,6 +3814,46 @@
         }
       }
     },
+    "/api/audio-controls/apply": {
+      "post": {
+        "tags": ["audio-controls"],
+        "summary": "Apply Changes",
+        "description": "Queue a job that changes the audio tracks of videos in the folder, in place.\n\nA file listed twice is changed once, as first listed. 409 while another job or download\nis working on one of the files.",
+        "operationId": "apply_changes_api_audio_controls_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioTracksApplyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioTracksApplyResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/observatory/cache/clear": {
       "post": {
         "tags": ["observatory"],
@@ -10865,6 +10905,66 @@
         "required": ["file_ids"],
         "title": "AudioToolboxStartRequest"
       },
+      "AudioTrackChange": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "expect": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Expect",
+            "description": "Language of each audio track the file had when picked"
+          },
+          "remove": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Remove",
+            "default": []
+          },
+          "combine": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Combine",
+            "default": []
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "const": "master"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "languages": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Languages",
+            "description": "Track number to new ISO 639-2 language code",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": ["path", "expect"],
+        "title": "AudioTrackChange",
+        "description": "One video's audio track change. Tracks are numbered from 0 in file order."
+      },
       "AudioTrackInfo": {
         "properties": {
           "index": {
@@ -10973,6 +11073,33 @@
           "bitrate"
         ],
         "title": "AudioTrackInfo"
+      },
+      "AudioTracksApplyBody": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/AudioTrackChange"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": ["files"],
+        "title": "AudioTracksApplyBody"
+      },
+      "AudioTracksApplyResult": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": ["job_id"],
+        "title": "AudioTracksApplyResult"
       },
       "AuthStatus": {
         "properties": {

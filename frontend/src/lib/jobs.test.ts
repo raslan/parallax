@@ -35,6 +35,10 @@ describe("jobLabel", () => {
     expect(jobLabel("image_compress")).toBe("Image Compress");
   });
 
+  it("labels audio track jobs", () => {
+    expect(jobLabel("audio_tracks")).toBe("Audio tracks");
+  });
+
   it("labels folder merge jobs", () => {
     expect(jobLabel("folder_merge")).toBe("Folder merge");
   });

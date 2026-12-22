@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 
@@ -18,6 +18,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
       getAudioControlsFiles: vi.fn(),
       getAudioControlsDetails: vi.fn(),
       getOrganizeTags: vi.fn(),
+      applyAudioControls: vi.fn(),
+      getJobs: vi.fn(),
+      getJob: vi.fn(),
     },
   };
 });
@@ -55,8 +58,10 @@ Element.prototype.scrollTo = vi.fn() as unknown as Element["scrollTo"];
 Element.prototype.scrollIntoView = vi.fn();
 
 import { api } from "@/lib/api";
+import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { AudioControls } from "./AudioControls";
 import type { AudioTrackInfo, FileDetails } from "@/types/organize";
+import type { Job } from "@/types/job";
 
 const track = (language: string | null, isDefault = false): AudioTrackInfo => ({
   index: null,
@@ -86,6 +91,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   root = "/r";
+  vi.mocked(api.getJobs).mockResolvedValue([]);
   vi.mocked(api.getAudioControlsRoot).mockImplementation(async () => ({ root }));
   const done = async () => ({ status: "done" as const, folders_scanned: 1, root });
   vi.mocked(api.startAudioControlsScan).mockImplementation(done);
@@ -122,7 +128,9 @@ function renderPage() {
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/audio-controls"]}>
-        <AudioControls />
+        <ConfirmProvider>
+          <AudioControls />
+        </ConfirmProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -249,5 +257,125 @@ describe("AudioControls", () => {
     expect(screen.getByRole("option", { name: "Duration" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /Tag:/ })).toBeNull();
     expect(api.getOrganizeTags).not.toHaveBeenCalled();
+  });
+});
+
+const job = (patch: Partial<Job>): Job => ({
+  id: 7,
+  type: "audio_tracks",
+  status: "completed",
+  library_id: null,
+  progress: 100,
+  total_files: 1,
+  processed_files: 1,
+  current_file: null,
+  error: null,
+  settings: JSON.stringify({ video_paths: ["/r/a.mkv"] }),
+  created_at: "",
+  started_at: null,
+  finished_at: null,
+  ...patch,
+});
+
+describe("AudioControls, Edit tracks", () => {
+  beforeEach(() => {
+    vi.mocked(api.getAudioControlsFiles).mockResolvedValue(
+      ["a.mkv", "b.mkv"].map((name) => ({
+        name,
+        path: `/r/${name}`,
+        kind: "video" as const,
+        size: 10,
+        mtime: 0,
+      })),
+    );
+    vi.mocked(api.getAudioControlsDetails).mockResolvedValue({
+      details: {
+        "/r/a.mkv": details([track("jpn", true), track("eng")]),
+        "/r/b.mkv": details([track("eng", true), track("jpn")]),
+      },
+    });
+    vi.mocked(api.applyAudioControls).mockResolvedValue({ job_id: 7 });
+    vi.mocked(api.getJob).mockResolvedValue(job({}));
+  });
+
+  async function openSheet() {
+    renderPage();
+    await screen.findByText("a.mkv");
+    fireEvent.click(screen.getByRole("button", { name: /in this folder/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit tracks" }));
+    expect(screen.getByText("Edit tracks · 2 files")).toBeTruthy();
+  }
+
+  it("sends only the files that change, after a confirm, then reads them again", async () => {
+    await openSheet();
+    const apply = () => screen.getByRole("button", { name: /^Apply to/ }) as HTMLButtonElement;
+    expect(apply().disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Default: English" }));
+    const english = screen.getByRole("button", { name: "Default: English" });
+    expect(english.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(english);
+    expect(apply().disabled).toBe(true);
+    fireEvent.click(english);
+    expect(screen.getByText("English ★ · Japanese")).toBeTruthy();
+    expect(screen.getByText("default → English")).toBeTruthy();
+    expect(apply().textContent).toBe("Apply to 1 file");
+    fireEvent.click(apply());
+    expect(await screen.findByText("1 file: make English the default")).toBeTruthy();
+    expect(api.applyAudioControls).not.toHaveBeenCalled();
+    const read = vi.mocked(api.getAudioControlsDetails).mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+
+    expect(await screen.findByText("Audio tracks changed")).toBeTruthy();
+    expect(api.applyAudioControls).toHaveBeenCalledWith([
+      {
+        path: "/r/a.mkv",
+        expect: ["jpn", "eng"],
+        remove: [],
+        combine: [],
+        default: 1,
+        languages: {},
+      },
+    ]);
+    expect(screen.queryByText("Edit tracks · 2 files")).toBeNull();
+    // Same path, size and mtime: only dropping the cached details reads the file again.
+    await waitFor(() =>
+      expect(vi.mocked(api.getAudioControlsDetails).mock.calls.slice(read)).toContainEqual([
+        ["/r/a.mkv"],
+      ]),
+    );
+  });
+
+  it("keeps the sheet and says why when the job cannot start", async () => {
+    vi.mocked(api.applyAudioControls).mockRejectedValue(
+      new Error('409: {"detail": "Another job is working on these files."}'),
+    );
+    await openSheet();
+    fireEvent.click(screen.getByRole("button", { name: "Default: English" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Apply to/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply changes" }));
+    expect(
+      (await screen.findAllByText("Another job is working on these files.")).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("Edit tracks · 2 files")).toBeTruthy();
+  });
+
+  it("will not remove every track of a group", async () => {
+    await openSheet();
+    for (const name of ["Japanese", "English"]) {
+      const choice = screen.getByRole("radiogroup", { name: `Keep or remove ${name}` });
+      fireEvent.click(within(choice).getByRole("radio", { name: "Remove" }));
+    }
+    expect(screen.getByText("Keep at least one track")).toBeTruthy();
+    const apply = screen.getByRole("button", { name: /^Apply to/ }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+  });
+
+  it("picks up a change job that was already running", async () => {
+    vi.mocked(api.getJobs).mockResolvedValue([job({ status: "running" })]);
+    vi.mocked(api.getJob).mockResolvedValue(
+      job({ status: "running", progress: 40, current_file: "a.mkv" }),
+    );
+    renderPage();
+    expect(await screen.findByText("Changing: a.mkv")).toBeTruthy();
   });
 });

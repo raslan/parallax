@@ -29,6 +29,7 @@ MEDIA_BY_JOB_TYPE = {
     JobType.PHASH_SCAN: "video",
     JobType.TOOLBOX_FIX: "video",
     JobType.SPLICE_MERGE: "video",
+    JobType.AUDIO_TRACKS: "video",
     JobType.SUBTITLE_DOWNLOAD: "video",
     JobType.SUBTITLE_SYNC: "video",
     JobType.IMAGE_SCAN: "image",
@@ -116,7 +117,7 @@ def record_finished_job(job_id: int | None) -> None:
                 return
         elif job.type in _SKIPPED_TYPES:
             return
-        elif job.type in (JobType.COMPRESS, JobType.TOOLBOX_FIX):
+        elif job.type in (JobType.COMPRESS, JobType.TOOLBOX_FIX, JobType.AUDIO_TRACKS):
             files = max(0, files - _failed_files(job.settings))
         duration = 0.0
         if job.started_at and job.finished_at:

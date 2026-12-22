@@ -29,6 +29,7 @@ const TYPE_LABEL: Record<string, string> = {
   observatory_scan: "Observatory scan",
   observatory_peaks: "Observatory waveforms",
   folder_merge: "Folder merge",
+  audio_tracks: "Audio tracks",
   // Stat-only kind: files removed by Cleanup, duplicates or image delete (no queue job).
   delete: "Cleanup",
 };

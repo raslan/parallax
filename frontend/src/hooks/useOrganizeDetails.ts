@@ -12,11 +12,11 @@ export function useOrganizeDetails(
   files: OrganizeFile[],
   source: BrowseSource = organizeSource,
 ) {
-  const { byPath, loaded, total, done } = useStreamedByFile<FileDetails>({
+  const { byPath, loaded, total, done, forget } = useStreamedByFile<FileDetails>({
     resetKey: folderPath,
     files,
     enabled: true,
     fetchBatch: source.getDetails,
   });
-  return { details: byPath, loaded, total, done };
+  return { details: byPath, loaded, total, done, forget };
 }

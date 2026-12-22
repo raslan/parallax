@@ -36,6 +36,8 @@ class JobType:
     OBSERVATORY_SCAN = "observatory_scan"
     OBSERVATORY_PEAKS = "observatory_peaks"
     FOLDER_MERGE = "folder_merge"
+    # Audio Controls works on a plain folder, so no library either.
+    AUDIO_TRACKS = "audio_tracks"
 
 
 # Which library kind a job type belongs to. Video, image and audio library ids all count from 1

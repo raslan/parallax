@@ -240,6 +240,27 @@ class OrganizeRootBody(BaseModel):
     path: str
 
 
+class AudioTrackChange(BaseModel):
+    """One video's audio track change. Tracks are numbered from 0 in file order."""
+
+    path: str
+    expect: list[str] = Field(description="Language of each audio track the file had when picked")
+    remove: list[int] = []
+    combine: list[int] = []
+    default: int | Literal["master"] | None = None
+    languages: dict[int, str] = Field(
+        default={}, description="Track number to new ISO 639-2 language code"
+    )
+
+
+class AudioTracksApplyBody(BaseModel):
+    files: list[AudioTrackChange] = Field(min_length=1, max_length=2000)
+
+
+class AudioTracksApplyResult(BaseModel):
+    job_id: int
+
+
 class OrganizeCounts(BaseModel):
     files: int = 0
     images: int = 0

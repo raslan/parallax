@@ -1,0 +1,283 @@
+import { describe, expect, it } from "vitest";
+import {
+  alignEdit,
+  applyRule,
+  changesFor,
+  confirmLine,
+  editError,
+  editSummary,
+  groupFiles,
+  groupTitle,
+  initialEdit,
+  languageLabel,
+  resultLabels,
+  trackKeys,
+  type AllRule,
+  type GroupEdit,
+  type TrackGroup,
+} from "./audioTracks";
+import type { AudioTrackInfo } from "@/types/organize";
+
+/** `"jpn"`, `"eng*"` (default), `"eng:Commentary"`, `"-"` (no tag). */
+function tracks(...specs: string[]): AudioTrackInfo[] {
+  return specs.map((spec, index) => {
+    const [head = "", title] = spec.split(":");
+    const language = head.replace("*", "");
+    return {
+      index: index + 1,
+      codec: "aac",
+      channels: 2,
+      layout: "stereo",
+      sample_rate: 48000,
+      bitrate: 128000,
+      language: language === "-" ? null : language,
+      title: title ?? null,
+      default: head.endsWith("*"),
+    };
+  });
+}
+
+const file = (path: string, ...specs: string[]) => ({ path, tracks: tracks(...specs) });
+const only = (groups: TrackGroup[]) => {
+  expect(groups).toHaveLength(1);
+  return groups[0]!;
+};
+const edit = (group: TrackGroup, patch: Partial<GroupEdit>): GroupEdit => ({
+  ...initialEdit(group),
+  ...patch,
+});
+const keyOf = (group: TrackGroup, label: string) => group.labels.indexOf(label);
+
+describe("groupFiles", () => {
+  it("puts two files with the same languages in another order in one group", () => {
+    const group = only(groupFiles([file("a", "jpn*", "eng"), file("b", "eng", "jpn*")]));
+    expect(group.labels).toEqual(["Japanese", "English"]);
+    expect(group.varies).toContain("order");
+    expect(group.byPosition).toBe(false);
+
+    const changes = changesFor(group, edit(group, { defaultKey: keyOf(group, "English") }));
+    expect(changes.map((c) => [c.path, c.default])).toEqual([
+      ["a", 1],
+      ["b", 0],
+    ]);
+    expect(changes[0]).toEqual({
+      path: "a",
+      expect: ["jpn", "eng"],
+      remove: [],
+      combine: [],
+      default: 1,
+      languages: {},
+    });
+  });
+
+  it("keeps untagged apart from English, with und the same as no tag", () => {
+    const groups = groupFiles([
+      file("a", "und", "jpn"),
+      file("b", "-", "jpn"),
+      file("c", "eng", "jpn"),
+    ]);
+    expect(groups.map((g) => g.files.map((f) => f.path))).toEqual([["a", "b"], ["c"]]);
+    expect(groupTitle(groups[0]!)).toBe("Untagged + Japanese");
+  });
+
+  it("matches repeated untitled tracks by position", () => {
+    const group = only(groupFiles([file("a", "kor", "kor", "kor")]));
+    expect(group.byPosition).toBe(true);
+    expect(group.labels).toEqual(["Korean 1", "Korean 2", "Korean 3"]);
+    expect(groupTitle(group)).toBe("Korean ×3");
+  });
+
+  it("tells a repeated language apart by its titles, whatever the order", () => {
+    const group = only(
+      groupFiles([file("a", "jpn", "jpn:Commentary"), file("b", "jpn:Commentary", "jpn")]),
+    );
+    expect(group.byPosition).toBe(false);
+    expect(group.labels).toEqual(["Japanese", "Japanese “Commentary”"]);
+    expect(group.files.map((f) => f.ordinals)).toEqual([
+      [0, 1],
+      [1, 0],
+    ]);
+  });
+
+  it("ignores a title on a language that appears once", () => {
+    only(groupFiles([file("a", "jpn", "eng:Dub"), file("b", "jpn", "eng")]));
+    expect(trackKeys(tracks("eng:Dub"))).toEqual(trackKeys(tracks("eng")));
+  });
+
+  it("uses position when two titles are equal", () => {
+    const group = only(groupFiles([file("a", "eng:Mix", "eng:Mix")]));
+    expect(group.byPosition).toBe(true);
+  });
+
+  it("reports codec and channel differences between files", () => {
+    const b = file("b", "jpn", "eng");
+    b.tracks[1] = { ...b.tracks[1]!, codec: "opus", channels: 6 };
+    const group = only(groupFiles([file("a", "jpn", "eng"), b]));
+    expect(group.varies).toEqual(["codec", "channels"]);
+  });
+
+  it("orders a group as most of its files are, and the biggest group first", () => {
+    const groups = groupFiles([
+      file("z", "kor", "eng"),
+      file("a", "eng", "jpn"),
+      file("b", "jpn", "eng"),
+      file("c", "jpn", "eng"),
+    ]);
+    expect(groups.map((g) => g.labels)).toEqual([
+      ["Japanese", "English"],
+      ["Korean", "English"],
+    ]);
+  });
+});
+
+describe("changesFor", () => {
+  const group = only(groupFiles([file("a", "jpn*", "eng"), file("b", "eng*", "jpn")]));
+  const english = keyOf(group, "English");
+
+  it("gives nothing for an unchanged edit", () => {
+    expect(changesFor(group, initialEdit(group))).toEqual([]);
+  });
+
+  it("leaves out a file whose default is already first and the only one", () => {
+    expect(changesFor(group, edit(group, { defaultKey: english })).map((c) => c.path)).toEqual([
+      "a",
+    ]);
+  });
+
+  it("changes a default that is not first, or not the only one", () => {
+    const other = only(groupFiles([file("a", "jpn", "eng*"), file("b", "eng*", "jpn*")]));
+    const changes = changesFor(other, edit(other, { defaultKey: keyOf(other, "English") }));
+    expect(changes.map((c) => c.path)).toEqual(["a", "b"]);
+  });
+
+  it("names the next default when the current one is removed", () => {
+    const [a, b] = changesFor(group, edit(group, { actions: ["remove", "keep"] }));
+    expect(a).toMatchObject({ path: "a", remove: [0], default: 1 });
+    expect(b).toMatchObject({ path: "b", remove: [1], default: null });
+  });
+
+  it("sends only language tags that differ", () => {
+    const changes = changesFor(group, edit(group, { languages: ["jpn", "fre"] }));
+    expect(changes.map((c) => c.languages)).toEqual([{ 1: "fre" }, { 0: "fre" }]);
+  });
+
+  it("refuses to remove every track, or the picked default", () => {
+    const all = edit(group, { actions: ["remove", "remove"] });
+    expect(editError(group, all)).toBe("Keep at least one track");
+    expect(changesFor(group, all)).toEqual([]);
+    const lost = edit(group, { actions: ["keep", "remove"], defaultKey: english });
+    expect(editError(group, lost)).toBe("The default track cannot be removed");
+    expect(editError(group, initialEdit(group))).toBeNull();
+  });
+});
+
+describe("the After line and the summaries", () => {
+  const group = only(
+    groupFiles([
+      file("a", "jpn*", "eng", "eng:Commentary"),
+      file("b", "jpn*", "eng", "eng:Commentary"),
+    ]),
+  );
+
+  it("shows the default first with a star, without removed tracks", () => {
+    const chosen = edit(group, { defaultKey: 1, actions: ["keep", "keep", "remove"] });
+    expect(resultLabels(group, chosen)).toEqual(["English ★", "Japanese"]);
+    expect(editSummary(group, chosen)).toBe("default → English · remove English “Commentary”");
+    expect(confirmLine(group, chosen)).toBe(
+      "2 files: make English the default, remove English “Commentary”",
+    );
+  });
+
+  it("stars the current default when nothing changes it", () => {
+    expect(resultLabels(group, initialEdit(group))).toEqual([
+      "Japanese ★",
+      "English",
+      "English “Commentary”",
+    ]);
+    expect(editSummary(group, initialEdit(group))).toBe("");
+  });
+
+  it("stars nothing when the files keep different defaults", () => {
+    const mixed = only(groupFiles([file("a", "jpn*", "eng"), file("b", "jpn", "eng*")]));
+    expect(resultLabels(mixed, initialEdit(mixed))).toEqual(["Japanese", "English"]);
+  });
+});
+
+it("keeps an edit on the same tracks when the group's order changes", () => {
+  const before = only(groupFiles([file("a", "jpn", "eng")]));
+  const after = only(
+    groupFiles([file("a", "jpn", "eng"), file("b", "eng", "jpn"), file("c", "eng", "jpn")]),
+  );
+  expect(after.labels).toEqual(["English", "Japanese"]);
+  const made = edit(before, { defaultKey: 1, actions: ["remove", "keep"], languages: [null, "x"] });
+  expect(alignEdit(before.keys, made, after.keys)).toEqual({
+    defaultKey: 0,
+    actions: ["keep", "remove"],
+    languages: ["x", null],
+  });
+});
+
+it("names languages from their codes", () => {
+  expect(["jpn", "ger", "", "qqq"].map(languageLabel)).toEqual([
+    "Japanese",
+    "German",
+    "Untagged",
+    "QQQ",
+  ]);
+});
+
+describe("applyRule", () => {
+  const groups = groupFiles([
+    file("a", "jpn*", "eng"),
+    file("b", "jpn*", "eng", "eng:Commentary"),
+    file("c", "jpn*", "kor"),
+  ]);
+  const [dual, commentary, korean] = [
+    groups.find((g) => g.files[0]!.path === "a")!,
+    groups.find((g) => g.files[0]!.path === "b")!,
+    groups.find((g) => g.files[0]!.path === "c")!,
+  ];
+  const rule = (patch: Partial<AllRule>): AllRule => ({
+    defaultLanguage: null,
+    keepOnly: null,
+    combineAll: false,
+    ...patch,
+  });
+
+  it("fills the default with the main track of the language and lists files without it", () => {
+    const { edits, without } = applyRule(groups, {}, rule({ defaultLanguage: "eng" }));
+    expect(dual.labels[edits[dual.id]!.defaultKey as number]).toBe("English");
+    expect(commentary.labels[edits[commentary.id]!.defaultKey as number]).toBe("English");
+    expect(edits[korean.id]).toEqual(initialEdit(korean));
+    expect(without).toEqual(["c"]);
+  });
+
+  it("keeps every track of one language and leaves a group without it unchanged", () => {
+    const { edits, without } = applyRule(groups, {}, rule({ keepOnly: "eng" }));
+    expect(edits[commentary.id]!.actions).toEqual(["remove", "keep", "keep"]);
+    expect(edits[korean.id]!.actions).toEqual(["keep", "keep"]);
+    expect(without).toEqual(["c"]);
+  });
+
+  it("matches an untagged track by the tag chosen for it, and keeps that tag", () => {
+    const untagged = only(groupFiles([file("u", "jpn*", "-")]));
+    const tagged = edit(untagged, { languages: [null, "eng"] });
+    const { edits, without } = applyRule(
+      [untagged],
+      { [untagged.id]: tagged },
+      rule({ defaultLanguage: "eng" }),
+    );
+    expect(edits[untagged.id]).toEqual({ ...tagged, defaultKey: 1 });
+    expect(without).toEqual([]);
+  });
+
+  it("replaces hand edits of actions and default, never chosen tags", () => {
+    const hand = edit(dual, {
+      actions: ["remove", "keep"],
+      defaultKey: 1,
+      languages: ["fre", null],
+    });
+    const { edits } = applyRule(groups, { [dual.id]: hand }, rule({}));
+    expect(edits[dual.id]).toEqual({ ...initialEdit(dual), languages: ["fre", null] });
+  });
+});
