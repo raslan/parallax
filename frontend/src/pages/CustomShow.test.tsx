@@ -358,9 +358,56 @@ describe("CustomShow favorite warnings", () => {
   it("blocks deleting the show's files when favorites cannot be read", async () => {
     vi.mocked(observatoryApi.matchFavorites).mockRejectedValue(new Error("stars offline"));
     await openShowDelete();
-    expect(await screen.findByText(/stars offline/)).toBeTruthy();
+    const dialog = screen.getByRole("alertdialog");
+    expect(await within(dialog).findByText(/stars offline/)).toBeTruthy();
     const go = screen.getByRole("button", { name: "Delete show and files" }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
+  });
+
+  it("reads favorites again when the show delete is reopened", async () => {
+    vi.mocked(observatoryApi.matchFavorites).mockResolvedValue({ favorites: [] });
+    await openShowDelete();
+    const go = () =>
+      screen.getByRole("button", { name: "Delete show and files" }) as HTMLButtonElement;
+    await waitFor(() => expect(go().disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+    let answer: (v: { favorites: string[] }) => void = () => {};
+    vi.mocked(observatoryApi.matchFavorites).mockReturnValue(new Promise((r) => (answer = r)));
+    fireEvent.click(screen.getByRole("button", { name: /Settings/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Delete show…/ }));
+    fireEvent.click(await screen.findByText("Delete the files too"));
+    await screen.findByText(/deletes 1 video/);
+    expect(go().disabled).toBe(true);
+    answer({ favorites: ["/shows/Alpha/a.mkv"] });
+    expect(await screen.findByText(WARNING)).toBeTruthy();
+  });
+
+  it("reads favorites again when the source removal is reopened", async () => {
+    vi.mocked(api.showSourceRemovalPreview).mockResolvedValue({ videos: 1, files: 1 });
+    vi.mocked(observatoryApi.matchFavorites).mockResolvedValue({ favorites: [] });
+    renderPage();
+    await screen.findByText("Part One");
+    const open = async () => {
+      fireEvent.pointerDown(screen.getByLabelText("Actions for Part One"), {
+        button: 0,
+        ctrlKey: false,
+      });
+      fireEvent.click(await screen.findByText("Remove source"));
+      fireEvent.click(await screen.findByText("Delete this source's videos"));
+    };
+    await open();
+    const go = screen.getByRole("button", { name: "Remove and delete videos" });
+    await waitFor(() => expect((go as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+    vi.mocked(observatoryApi.matchFavorites).mockResolvedValue({
+      favorites: ["/shows/Alpha/a.mkv"],
+    });
+    await open();
+    expect(await screen.findByText(WARNING)).toBeTruthy();
   });
 
   it("warns when a removed source's videos go and one is starred", async () => {

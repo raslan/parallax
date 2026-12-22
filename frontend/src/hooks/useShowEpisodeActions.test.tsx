@@ -60,6 +60,18 @@ describe("useShowEpisodeActions bulk", () => {
     expect(ok).toBe(false);
   });
 
+  it("asks and deletes once for a double click", async () => {
+    const { result } = renderHook(() => useShowEpisodeActions(7), { wrapper });
+    await act(async () => {
+      const first = result.current.removeMany(rows(1));
+      expect(await result.current.removeMany(rows(1))).toBe(false);
+      await result.current.remove(rows(1)[0]!);
+      await first;
+    });
+    expect(env.confirm).toHaveBeenCalledTimes(1);
+    expect(api.bulkShowVideos).toHaveBeenCalledTimes(1);
+  });
+
   it("downloads again without a prompt and says how many were done when some were skipped", async () => {
     vi.mocked(api.bulkShowVideos).mockResolvedValue({ done: [1], skipped: [2] });
     const { result } = renderHook(() => useShowEpisodeActions(7), { wrapper });

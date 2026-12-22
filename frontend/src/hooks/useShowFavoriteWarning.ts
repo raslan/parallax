@@ -19,11 +19,13 @@ export function useShowFavoriteWarning(showId: number, enabled: boolean, sourceI
       );
     },
     enabled,
+    // An answer from an earlier opening must never clear a delete.
+    staleTime: 0,
     gcTime: 0,
     retry: false,
   });
   return {
-    warning: query.isError ? undefined : query.data,
+    warning: query.isError || query.isFetching ? undefined : query.data,
     warningError: query.isError
       ? getErrorMessage(query.error, "Could not check Observatory favorites")
       : null,

@@ -112,6 +112,30 @@ describe("useMoveToOriginals favorites", () => {
     expect(String(error.mock.calls[0]?.[0])).toContain("offline");
   });
 
+  it("asks once for a double click, until the move settles", async () => {
+    confirm.mockResolvedValue(true);
+    let done: () => void = () => {};
+    const move = vi.fn(() => new Promise<void>((r) => (done = r)));
+    const { result } = setup(move);
+    let first: Promise<boolean>;
+    await act(async () => {
+      first = result.current.deleteFiles(new Set([1]));
+      expect(await result.current.deleteFiles(new Set([1]))).toBe(false);
+    });
+    await act(async () => {
+      expect(await result.current.deleteFiles(new Set([1]))).toBe(false);
+    });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      done();
+      await first;
+    });
+    await act(async () => {
+      void result.current.deleteFiles(new Set([1]));
+    });
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
   it("moves only listed files, so an unlisted pick is never taken unchecked", async () => {
     confirm.mockResolvedValue(true);
     const move = vi.fn().mockResolvedValue(undefined);

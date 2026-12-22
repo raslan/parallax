@@ -18,7 +18,7 @@ export function PlaylistGroup({
   items: DownloadItem[];
   onPlay: (item: DownloadItem) => void;
   onClear: (id: number) => void;
-  onDeleteFile: (id: number) => void;
+  onDeleteFile: (id: number) => void | Promise<void>;
   onRetry: (id: number) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);

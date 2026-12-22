@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, qk } from "@/lib/api";
@@ -42,6 +43,17 @@ export function useShowEpisodeActions(showId: number) {
     }
   };
   const n = (rows: ShowEpisode[]) => (rows.length === 1 ? "1 video" : `${rows.length} videos`);
+  const deleting = useRef(false);
+  /** One delete at a time, from the click until its request settles. */
+  const once = async (run: () => Promise<boolean>) => {
+    if (deleting.current) return false;
+    deleting.current = true;
+    try {
+      return await run();
+    } finally {
+      deleting.current = false;
+    }
+  };
   const confirmDelete = async (title: string, ask: string, rows: ShowEpisode[]) => {
     let warning: string | null;
     try {
@@ -61,14 +73,15 @@ export function useShowEpisodeActions(showId: number) {
   return {
     busy: many.isPending,
     redownloadMany: (rows: ShowEpisode[]) => bulk("redownload", rows),
-    removeMany: async (rows: ShowEpisode[]) => {
-      const ok = await confirmDelete(
-        `Delete ${n(rows)}?`,
-        "Their files are removed from the show's folder and will not come back on a later sync.",
-        rows,
-      );
-      return ok && bulk("delete", rows);
-    },
+    removeMany: (rows: ShowEpisode[]) =>
+      once(async () => {
+        const ok = await confirmDelete(
+          `Delete ${n(rows)}?`,
+          "Their files are removed from the show's folder and will not come back on a later sync.",
+          rows,
+        );
+        return ok && bulk("delete", rows);
+      }),
     forgetMany: async (rows: ShowEpisode[]) => {
       const ok = await confirm({
         title: `Forget ${n(rows)}?`,
@@ -80,14 +93,22 @@ export function useShowEpisodeActions(showId: number) {
       return ok && bulk("forget", rows);
     },
     redownload: (e: ShowEpisode) => act.mutate({ kind: "redownload", id: e.id }),
-    remove: async (e: ShowEpisode) => {
-      const ok = await confirmDelete(
-        "Delete this video?",
-        `${name(e)} is removed from the show's folder and will not come back on a later sync.`,
-        [e],
-      );
-      if (ok) act.mutate({ kind: "delete", id: e.id });
-    },
+    remove: (row: ShowEpisode) =>
+      once(async () => {
+        const ok = await confirmDelete(
+          "Delete this video?",
+          `${name(row)} is removed from the show's folder and will not come back on a later sync.`,
+          [row],
+        );
+        if (!ok) return false;
+        try {
+          await act.mutateAsync({ kind: "delete", id: row.id });
+          return true;
+        } catch {
+          // Already toasted by the mutation cache.
+          return false;
+        }
+      }),
     forget: async (e: ShowEpisode) => {
       const ok = await confirm({
         title: "Forget this video?",

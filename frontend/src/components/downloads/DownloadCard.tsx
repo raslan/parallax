@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { ExternalLink, ImageOff, Play, RotateCcw, StopCircle, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
 import type { DownloadItem } from "@/types/download";
-import { getErrorMessage } from "@/lib/api/client";
-import { favoriteWarning } from "@/lib/favoriteWarning";
 import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "./StatusBadge";
@@ -11,7 +8,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
 import { TapHint } from "@/components/TapHint";
-import { useConfirm } from "@/hooks/useConfirm";
+import { useDeleteDownloadFile } from "@/hooks/useDeleteDownloadFile";
 
 export function DownloadCard({
   item,
@@ -23,37 +20,15 @@ export function DownloadCard({
   item: DownloadItem;
   onPlay: (item: DownloadItem) => void;
   onClear: (id: number) => void;
-  onDeleteFile: (id: number) => void;
+  onDeleteFile: (id: number) => void | Promise<void>;
   onRetry: (id: number) => void;
 }) {
   const [imgError, setImgError] = useState(false);
   const [errorExpanded, setErrorExpanded] = useState(false);
-  const confirm = useConfirm();
+  const deleteFile = useDeleteDownloadFile(item, onDeleteFile);
   const isActive = item.status === "pending" || item.status === "running";
   const isCompleted = item.status === "completed";
   const canPlay = isCompleted && !!item.output_path;
-
-  const handleDeleteFile = async (e: React.MouseEvent) => {
-    const skip = e.shiftKey;
-    let warning: string | null;
-    try {
-      warning = await favoriteWarning(item.output_path ? [item.output_path] : []);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Could not check Observatory favorites"));
-      return;
-    }
-    const name = item.title ?? item.url;
-    // Shift skips the question, but never the favorite warning.
-    const confirmed =
-      (skip && !warning) ||
-      (await confirm({
-        title: "Delete file?",
-        description: warning ? `${name}. ${warning}` : name,
-        confirmText: "Delete",
-        destructive: true,
-      }));
-    if (confirmed) onDeleteFile(item.id);
-  };
 
   const act =
     "p-1 rounded hover:bg-muted/60 text-muted-foreground transition-colors pointer-coarse:flex pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:items-center pointer-coarse:justify-center";
@@ -214,7 +189,7 @@ export function DownloadCard({
           {isCompleted && (
             <IconButton
               label="Delete file from disk (Shift+click to skip confirm)"
-              onClick={handleDeleteFile}
+              onClick={(e) => void deleteFile(e.shiftKey)}
               className={cn(act, "hover:text-red-400")}
             >
               <Trash2 className="h-3.5 w-3.5" />

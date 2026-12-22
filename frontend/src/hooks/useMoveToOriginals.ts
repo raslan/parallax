@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -48,8 +48,20 @@ export function useMoveToOriginals(
   const confirm = useConfirm();
   const [deleting, setDeleting] = useState(false);
 
+  const busy = useRef(false);
+
   /** True once the files are gone, so a page can clear its picks. */
   async function deleteFiles(picked: ReadonlySet<number>): Promise<boolean> {
+    if (busy.current) return false;
+    busy.current = true;
+    try {
+      return await confirmAndMove(picked);
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  async function confirmAndMove(picked: ReadonlySet<number>): Promise<boolean> {
     // An unlisted pick has no path to check for a favorite, so it is not moved.
     const listed = items.filter((i) => picked.has(i.id));
     if (listed.length === 0) return false;

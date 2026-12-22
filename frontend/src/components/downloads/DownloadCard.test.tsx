@@ -14,8 +14,8 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function shiftDelete() {
-  const onDeleteFile = vi.fn();
+function shiftDelete(call?: Promise<void>) {
+  const onDeleteFile = vi.fn(() => call);
   render(
     <DownloadCard
       item={
@@ -48,6 +48,17 @@ describe("DownloadCard delete file", () => {
     const onDeleteFile = shiftDelete();
     await waitFor(() => expect(onDeleteFile).toHaveBeenCalledWith(1));
     expect(env.confirm).not.toHaveBeenCalled();
+  });
+
+  it("deletes once for a double click, until the delete settles", async () => {
+    env.match.mockResolvedValue({ favorites: [] });
+    const onDeleteFile = shiftDelete(new Promise<void>(() => {}));
+    const button = screen.getByRole("button", { name: /Delete file from disk/ });
+    fireEvent.click(button, { shiftKey: true });
+    await waitFor(() => expect(onDeleteFile).toHaveBeenCalled());
+    fireEvent.click(button, { shiftKey: true });
+    expect(env.match).toHaveBeenCalledTimes(1);
+    expect(onDeleteFile).toHaveBeenCalledTimes(1);
   });
 
   it("deletes nothing when favorites cannot be read", async () => {
