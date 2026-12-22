@@ -1,0 +1,115 @@
+"""The Audio Controls page's browsing routes: Organize's shapes and sandbox rules over its own
+saved folder and scan. Every route is a plain ``def``, so a hung mount never blocks the loop."""
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.api.utils import (
+    batch_paths,
+    cached_folder,
+    check_batch,
+    folder_files,
+    media_response,
+    sandboxed_file,
+    saved_root,
+    thumbnail_response,
+    video_only,
+)
+from app.database import get_db
+from app.models.settings import get_setting, set_setting
+from app.schemas import (
+    OrganizeDetailsBody,
+    OrganizeDetailsResult,
+    OrganizeFile,
+    OrganizeFolder,
+    OrganizeRoot,
+    OrganizeRootBody,
+    OrganizeScanState,
+    OrganizeStreamBody,
+)
+from app.services import organize_files, stream_cache
+from app.services.organize_scan import TreeScan
+from app.services.sandbox_common import resolve_inside, validate_root
+
+router = APIRouter(prefix="/audio-controls", tags=["audio-controls"])
+
+_ROOT_KEY = "audio_controls_root"
+_scan = TreeScan()
+
+
+def _root(db: Session) -> str:
+    return saved_root(db, _ROOT_KEY)
+
+
+def _servable(db: Session, path: str) -> str:
+    return sandboxed_file(_root(db), path)
+
+
+@router.get("/root", response_model=OrganizeRoot)
+def read_root(db: Session = Depends(get_db)):
+    return OrganizeRoot(root=get_setting(db, _ROOT_KEY, "") or None)
+
+
+@router.put("/root", response_model=OrganizeRoot)
+def write_root(body: OrganizeRootBody, db: Session = Depends(get_db)):
+    root = validate_root(body.path)
+    set_setting(db, _ROOT_KEY, root)
+    _scan.invalidate()
+    return OrganizeRoot(root=root)
+
+
+@router.post("/scan", response_model=OrganizeScanState)
+def start_scan(force: bool = False, db: Session = Depends(get_db)):
+    """Scan the folder; without ``force`` a finished scan of the same folder is reused."""
+    _scan.start(_root(db), force=force)
+    return _scan.state()
+
+
+@router.get("/scan", response_model=OrganizeScanState)
+def read_scan(db: Session = Depends(get_db)):
+    _root(db)
+    return _scan.state()
+
+
+@router.get("/folder", response_model=OrganizeFolder)
+def read_folder(path: str, db: Session = Depends(get_db)):
+    root = _root(db)
+    return OrganizeFolder(**cached_folder(_scan, root, resolve_inside(root, path)))
+
+
+@router.get("/files", response_model=list[OrganizeFile])
+def read_files(path: str, db: Session = Depends(get_db)):
+    """The videos directly in a folder."""
+    root = _root(db)
+    return [f for f in folder_files(resolve_inside(root, path)) if f["kind"] == "video"]
+
+
+@router.post("/details", response_model=OrganizeDetailsResult)
+def read_details(body: OrganizeDetailsBody, db: Session = Depends(get_db)):
+    """Duration, size, codec and audio tracks of the given files."""
+    check_batch(body.paths)
+    paths = batch_paths(_root(db), body.paths)
+    return OrganizeDetailsResult.model_validate({"details": organize_files.get_details(paths)})
+
+
+@router.get("/thumbnail")
+def read_thumbnail(path: str, db: Session = Depends(get_db)):
+    return thumbnail_response(_servable(db, path))
+
+
+@router.get("/file")
+def read_file(path: str, db: Session = Depends(get_db)):
+    """A media file in the folder, with Range support."""
+    return media_response(_servable(db, path))
+
+
+@router.post("/stream/prepare")
+def stream_prepare(body: OrganizeStreamBody, db: Session = Depends(get_db)):
+    """``POST /stream/prepare`` for a video in the folder (same response)."""
+    return stream_cache.start_prepare(video_only(_servable(db, body.path)), body.plays_hev1)
+
+
+@router.get("/stream/prepare-status")
+def stream_status(path: str, db: Session = Depends(get_db), plays_hev1: bool = True):
+    """``GET /stream/prepare-status`` for a video in the folder (same response)."""
+    return stream_cache.needs_prepare(video_only(_servable(db, path)), plays_hev1)

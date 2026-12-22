@@ -348,6 +348,7 @@ def test_details_follow_the_scanner_mapping_rules(tmp_path, monkeypatch):
         "height": 360,
         "codec": "hevc",
         "bitrate": 800000,
+        "audio_tracks": [],
     }
     assert out[str(tmp_path / "a.flac")] == {
         "duration": 3.5,
@@ -416,6 +417,7 @@ def test_details_cached_by_path_size_mtime(tmp_path, probes):
         "height": 1080,
         "codec": "h264",
         "bitrate": 2000000,
+        "audio_tracks": [],
     }
     assert organize_files.get_details([p])[p] == first
     assert len(probes) == 1

@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from app.api.audio_compress import router as audio_compress_router
+from app.api.audio_controls import router as audio_controls_router
 from app.api.audio_files import router as audio_files_router
 from app.api.audio_libraries import router as audio_libraries_router
 from app.api.audio_toolbox import router as audio_toolbox_router
@@ -466,6 +467,10 @@ _OPENAPI_TAGS = [
         "description": "Browse any folder and move, rename or delete what is in it.",
     },
     {
+        "name": "audio-controls",
+        "description": "Browse a chosen folder of videos and read their audio tracks.",
+    },
+    {
         "name": "observatory",
         "description": "Browse a chosen folder as a library: folders, favorites, names and covers.",
     },
@@ -518,6 +523,7 @@ app.include_router(settings_router, prefix="/api")
 app.include_router(maintenance_router, prefix="/api")
 app.include_router(originals_router, prefix="/api")
 app.include_router(organize_router, prefix="/api")
+app.include_router(audio_controls_router, prefix="/api")
 app.include_router(observatory_router, prefix="/api")
 app.include_router(identify_router, prefix="/api")
 app.include_router(image_libraries_router, prefix="/api")

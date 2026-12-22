@@ -61,7 +61,7 @@ def probe_file(path: str) -> dict:
                 "-show_entries",
                 "stream=index,codec_name,codec_type,duration,bit_rate,width,height,"
                 "r_frame_rate,sample_rate,channels,channel_layout"
-                ":stream_tags=language,title,BPS,mimetype,creation_time,date,encoded_date"
+                ":stream_tags=language,title,name,BPS,mimetype,creation_time,date,encoded_date"
                 ":stream_disposition=default,forced,attached_pic",
                 "-show_entries",
                 # `format_tags` is the section that returns the container's tags; `tags` listed
@@ -169,6 +169,8 @@ def _track(s: dict, kind: str) -> dict:
         "default": bool(disp.get("default")),
     }
     if kind == "audio":
+        # MP4 and MOV hand a track's title back as `name`.
+        track["title"] = track["title"] or tags.get("name")
         track["channels"] = _int_or_none(s.get("channels"))
         track["layout"] = s.get("channel_layout")
         track["sample_rate"] = _int_or_none(s.get("sample_rate"))

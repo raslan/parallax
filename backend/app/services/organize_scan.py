@@ -1,5 +1,6 @@
-"""Cached counts tree for the Organize page.
+"""Cached counts trees for the folder-browsing pages.
 
+Each ``TreeScan`` is one page's tree; the module functions are Organize's.
 One background scan of the saved root builds a tree of per-folder counts
 (never file lists). The finished tree is swapped in atomically, so readers
 never see a half-built tree. Hidden entries and symlinks are skipped.
@@ -42,16 +43,6 @@ class FolderNode:
     children: dict[str, "FolderNode"] = field(default_factory=dict)
 
 
-_lock = threading.Lock()
-_tree: FolderNode | None = None
-_state: dict = {"status": "idle", "folders_scanned": 0, "root": None}
-# Bumped by invalidate(): a scan carries the generation it started under and only
-# reports progress / swaps in its tree while that is still current; a superseded
-# walk stops at the next folder.
-_generation = 0
-# Set by a delete while a scan runs: the walk may have counted the deleted entries,
-# so the finished tree is not trusted and the scan walks again (bounded).
-_dirty = False
 _MAX_PASSES = 3
 
 
@@ -59,131 +50,193 @@ class _Stale(Exception):
     """The scan's generation was superseded mid-walk."""
 
 
-def scan_state() -> dict:
-    with _lock:
-        return dict(_state)
+class TreeScan:
+    """One root's cached tree and the background scan that builds it."""
 
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._tree: FolderNode | None = None
+        self._state: dict = {"status": "idle", "folders_scanned": 0, "root": None}
+        # Bumped by invalidate(): a scan carries the generation it started under and only
+        # reports progress / swaps in its tree while that is still current; a superseded
+        # walk stops at the next folder.
+        self._generation = 0
+        # Set by a delete while a scan runs: the walk may have counted the deleted entries,
+        # so the finished tree is not trusted and the scan walks again (bounded).
+        self._dirty = False
 
-def get_node(path: str) -> FolderNode | None:
-    with _lock:
-        chain = _ancestors(path)
-        return chain[-1] if chain else None
+    def state(self) -> dict:
+        with self._lock:
+            return dict(self._state)
 
+    def get_node(self, path: str) -> FolderNode | None:
+        with self._lock:
+            chain = self._ancestors(path)
+            return chain[-1] if chain else None
 
-def invalidate() -> None:
-    global _tree, _generation, _dirty
-    with _lock:
-        _generation += 1
-        _dirty = False
-        _tree = None
-        _state.update(status="idle", folders_scanned=0, root=None)
+    def invalidate(self) -> None:
+        with self._lock:
+            self._generation += 1
+            self._dirty = False
+            self._tree = None
+            self._state.update(status="idle", folders_scanned=0, root=None)
 
-
-def start_scan(root: str, force: bool = False) -> None:
-    """Start a background scan unless one is running, or (without ``force``) a
-    finished tree for this same root is already cached."""
-    with _lock:
-        if _state["status"] == "running":
-            return
-        cached = _state["status"] == "done" and _state["root"] == root and _tree is not None
-        if cached and not force:
-            return
-        gen = _generation
-        _state.update(status="running", folders_scanned=0, root=root)
-    threading.Thread(target=_run, args=(root, gen), daemon=True).start()
-
-
-def _run(root: str, gen: int) -> None:
-    """Walk until a pass finishes with no delete landing during it (at most
-    ``_MAX_PASSES``; the last pass is then trusted). Status stays ``running``
-    across passes."""
-    global _tree, _dirty
-    for attempt in range(1, _MAX_PASSES + 1):
-        with _lock:
-            if gen != _generation:
+    def start(self, root: str, force: bool = False) -> None:
+        """Start a background scan unless one is running, or (without ``force``) a
+        finished tree for this same root is already cached."""
+        with self._lock:
+            state = self._state
+            if state["status"] == "running":
                 return
-            _dirty = False
-            _state["folders_scanned"] = 0
-        try:
-            tree = _build(root, gen)
-        except _Stale:
-            return
-        except Exception:
-            with _lock:
-                if gen == _generation:
-                    _state["status"] = "error"
-            return
-        with _lock:
-            if gen != _generation:
+            cached = state["status"] == "done" and state["root"] == root and self._tree is not None
+            if cached and not force:
                 return
-            if _dirty and attempt < _MAX_PASSES:
-                continue
-            _dirty = False
-            _tree = tree
-            _state["status"] = "done"
-            return
+            gen = self._generation
+            state.update(status="running", folders_scanned=0, root=root)
+        threading.Thread(target=self._run, args=(root, gen), daemon=True).start()
 
+    def _run(self, root: str, gen: int) -> None:
+        """Walk until a pass finishes with no delete landing during it (at most
+        ``_MAX_PASSES``; the last pass is then trusted). Status stays ``running``
+        across passes."""
+        for attempt in range(1, _MAX_PASSES + 1):
+            with self._lock:
+                if gen != self._generation:
+                    return
+                self._dirty = False
+                self._state["folders_scanned"] = 0
+            try:
+                tree = self._build(root, gen)
+            except _Stale:
+                return
+            except Exception:
+                with self._lock:
+                    if gen == self._generation:
+                        self._state["status"] = "error"
+                return
+            with self._lock:
+                if gen != self._generation:
+                    return
+                if self._dirty and attempt < _MAX_PASSES:
+                    continue
+                self._dirty = False
+                self._tree = tree
+                self._state["status"] = "done"
+                return
 
-def _build(path: str, gen: int) -> FolderNode:
-    if gen != _generation:
-        raise _Stale
-    node = FolderNode(path=path, name=os.path.basename(path) or path)
-    subdirs: list[str] = []
-    try:
-        with os.scandir(path) as it:
-            for entry in it:
-                if is_hidden(entry.name):
-                    continue
-                try:
-                    if entry.is_symlink():
-                        continue
-                    if entry.is_dir(follow_symlinks=False):
-                        subdirs.append(entry.name)
-                    elif entry.is_file(follow_symlinks=False):
-                        size = entry.stat(follow_symlinks=False).st_size
-                        node.direct.files += 1
-                        node.direct.bytes += size
-                        attr = _KIND_FIELD[kind_of(entry.name)]
-                        setattr(node.direct, attr, getattr(node.direct, attr) + 1)
-                except OSError:
-                    continue
-    except OSError:
-        pass  # unreadable directory: counted as empty, scan carries on
-    node.total.add(node.direct)
-    for name in subdirs:
-        child = _build(os.path.join(path, name), gen)
-        node.children[name] = child
-        node.total.add(child.total)
-    with _lock:
-        if gen != _generation:
+    def _build(self, path: str, gen: int) -> FolderNode:
+        if gen != self._generation:
             raise _Stale
-        _state["folders_scanned"] += 1
-    return node
+        node = FolderNode(path=path, name=os.path.basename(path) or path)
+        subdirs: list[str] = []
+        try:
+            with os.scandir(path) as it:
+                for entry in it:
+                    if is_hidden(entry.name):
+                        continue
+                    try:
+                        if entry.is_symlink():
+                            continue
+                        if entry.is_dir(follow_symlinks=False):
+                            subdirs.append(entry.name)
+                        elif entry.is_file(follow_symlinks=False):
+                            size = entry.stat(follow_symlinks=False).st_size
+                            node.direct.files += 1
+                            node.direct.bytes += size
+                            attr = _KIND_FIELD[kind_of(entry.name)]
+                            setattr(node.direct, attr, getattr(node.direct, attr) + 1)
+                    except OSError:
+                        continue
+        except OSError:
+            pass  # unreadable directory: counted as empty, scan carries on
+        node.total.add(node.direct)
+        for name in subdirs:
+            child = self._build(os.path.join(path, name), gen)
+            node.children[name] = child
+            node.total.add(child.total)
+        with self._lock:
+            if gen != self._generation:
+                raise _Stale
+            self._state["folders_scanned"] += 1
+        return node
 
+    def _mark_dirty_locked(self) -> None:
+        if self._state["status"] == "running":
+            self._dirty = True
 
-def _mark_dirty_locked() -> None:
-    global _dirty
-    if _state["status"] == "running":
-        _dirty = True
-
-
-def _ancestors(path: str) -> list[FolderNode] | None:
-    """Nodes from the root down to ``path`` inclusive (caller holds the lock)."""
-    node = _tree
-    if node is None:
-        return None
-    rel = os.path.relpath(path, node.path)
-    chain = [node]
-    if rel == ".":
-        return chain
-    if rel.startswith(".."):
-        return None
-    for part in rel.split(os.sep):
-        node = node.children.get(part)
+    def _ancestors(self, path: str) -> list[FolderNode] | None:
+        """Nodes from the root down to ``path`` inclusive (caller holds the lock)."""
+        node = self._tree
         if node is None:
             return None
-        chain.append(node)
-    return chain
+        rel = os.path.relpath(path, node.path)
+        chain = [node]
+        if rel == ".":
+            return chain
+        if rel.startswith(".."):
+            return None
+        for part in rel.split(os.sep):
+            node = node.children.get(part)
+            if node is None:
+                return None
+            chain.append(node)
+        return chain
+
+    def snapshot(self, path: str) -> dict | None:
+        """Detached copy of a node's own data and its children, taken under the lock."""
+        with self._lock:
+            chain = self._ancestors(path)
+            if not chain:
+                return None
+            node = chain[-1]
+            return {
+                "path": node.path,
+                "name": node.name,
+                "direct": asdict(node.direct),
+                "total": asdict(node.total),
+                "children": [
+                    {
+                        "path": c.path,
+                        "name": c.name,
+                        "direct": asdict(c.direct),
+                        "total": asdict(c.total),
+                    }
+                    for c in node.children.values()
+                ],
+            }
+
+    def folder_view(self, root: str, real: str) -> dict | None:
+        """``snapshot(real)`` shaped for the folder page: breadcrumbs from ``root`` down,
+        ``parent`` (None at the root) and subfolders sorted case-insensitively.
+        ``real`` must already be sandboxed inside ``root``. None when not cached."""
+        node = self.snapshot(real)
+        if node is None:
+            return None
+        crumbs = [{"name": os.path.basename(root) or root, "path": root}]
+        cur = root
+        rel = os.path.relpath(real, root)
+        if rel != ".":
+            for part in rel.split(os.sep):
+                cur = os.path.join(cur, part)
+                crumbs.append({"name": part, "path": cur})
+        return {
+            "path": node["path"],
+            "name": node["name"],
+            "parent": os.path.dirname(real) if real != root else None,
+            "breadcrumbs": crumbs,
+            "direct": node["direct"],
+            "total": node["total"],
+            "subfolders": sorted(node["children"], key=lambda c: c["name"].casefold()),
+        }
+
+
+organize_tree = TreeScan()
+scan_state = organize_tree.state
+get_node = organize_tree.get_node
+invalidate = organize_tree.invalidate
+start_scan = organize_tree.start
+snapshot = organize_tree.snapshot
+folder_view = organize_tree.folder_view
 
 
 def file_counts(name: str, size: int) -> Counts:
@@ -198,60 +251,11 @@ def _subtract(target: Counts, counts: Counts) -> None:
         setattr(target, f.name, max(0, getattr(target, f.name) - getattr(counts, f.name)))
 
 
-def snapshot(path: str) -> dict | None:
-    """Detached copy of a node's own data and its children, taken under the lock."""
-    with _lock:
-        chain = _ancestors(path)
-        if not chain:
-            return None
-        node = chain[-1]
-        return {
-            "path": node.path,
-            "name": node.name,
-            "direct": asdict(node.direct),
-            "total": asdict(node.total),
-            "children": [
-                {
-                    "path": c.path,
-                    "name": c.name,
-                    "direct": asdict(c.direct),
-                    "total": asdict(c.total),
-                }
-                for c in node.children.values()
-            ],
-        }
-
-
-def folder_view(root: str, real: str) -> dict | None:
-    """``snapshot(real)`` shaped for the folder page: breadcrumbs from ``root`` down,
-    ``parent`` (None at the root) and subfolders sorted case-insensitively.
-    ``real`` must already be sandboxed inside ``root``. None when not cached."""
-    node = snapshot(real)
-    if node is None:
-        return None
-    crumbs = [{"name": os.path.basename(root) or root, "path": root}]
-    cur = root
-    rel = os.path.relpath(real, root)
-    if rel != ".":
-        for part in rel.split(os.sep):
-            cur = os.path.join(cur, part)
-            crumbs.append({"name": part, "path": cur})
-    return {
-        "path": node["path"],
-        "name": node["name"],
-        "parent": os.path.dirname(real) if real != root else None,
-        "breadcrumbs": crumbs,
-        "direct": node["direct"],
-        "total": node["total"],
-        "subfolders": sorted(node["children"], key=lambda c: c["name"].casefold()),
-    }
-
-
 def apply_deleted_files(folder: str, counts: Counts) -> None:
     """Subtract deleted files from ``folder``'s direct and every total up the chain."""
-    with _lock:
-        _mark_dirty_locked()
-        chain = _ancestors(folder)
+    with organize_tree._lock:
+        organize_tree._mark_dirty_locked()
+        chain = organize_tree._ancestors(folder)
         if not chain:
             return
         _subtract(chain[-1].direct, counts)
@@ -263,9 +267,9 @@ def apply_moved_to_subfolder(folder: str, name: str, counts: Counts) -> None:
     """Files moved from ``folder`` into its direct child ``name`` (created if the cache
     lacks it): ``folder``'s direct counts shrink, the child's grow. Totals of ``folder``
     and its ancestors are unchanged — the files are still somewhere beneath them."""
-    with _lock:
-        _mark_dirty_locked()
-        chain = _ancestors(folder)
+    with organize_tree._lock:
+        organize_tree._mark_dirty_locked()
+        chain = organize_tree._ancestors(folder)
         if not chain:
             return
         parent = chain[-1]
@@ -283,10 +287,10 @@ def apply_moved_between(src: str, dest: str, counts: Counts) -> None:
     tree): ``src``'s direct counts shrink, ``dest``'s grow, and every total on the path
     below the two folders' common ancestor follows; the common ancestors' totals are
     unchanged."""
-    with _lock:
-        _mark_dirty_locked()
-        src_chain = _ancestors(src)
-        dest_chain = _ancestors(dest)
+    with organize_tree._lock:
+        organize_tree._mark_dirty_locked()
+        src_chain = organize_tree._ancestors(src)
+        dest_chain = organize_tree._ancestors(dest)
         if not src_chain or not dest_chain:
             return
         common = 0
@@ -306,9 +310,9 @@ def apply_moved_between(src: str, dest: str, counts: Counts) -> None:
 def apply_recounted_file(folder: str, old: Counts, new: Counts) -> None:
     """A file of ``folder`` changed kind (renamed to another extension): swap its counts
     in ``folder``'s direct and every total up the chain."""
-    with _lock:
-        _mark_dirty_locked()
-        chain = _ancestors(folder)
+    with organize_tree._lock:
+        organize_tree._mark_dirty_locked()
+        chain = organize_tree._ancestors(folder)
         if not chain:
             return
         _subtract(chain[-1].direct, old)
@@ -320,9 +324,9 @@ def apply_recounted_file(folder: str, old: Counts, new: Counts) -> None:
 
 def apply_renamed_folder(path: str, new_name: str) -> None:
     """A folder was renamed in place: rename its node and re-path its whole subtree."""
-    with _lock:
-        _mark_dirty_locked()
-        chain = _ancestors(path)
+    with organize_tree._lock:
+        organize_tree._mark_dirty_locked()
+        chain = organize_tree._ancestors(path)
         if not chain or len(chain) < 2:
             return
         node, parent = chain[-1], chain[-2]
@@ -339,9 +343,9 @@ def _repath(node: FolderNode, path: str, name: str) -> None:
 
 def remove_folder(path: str) -> None:
     """Drop a folder (and its subtree) from the tree and from ancestors' totals."""
-    with _lock:
-        _mark_dirty_locked()
-        chain = _ancestors(path)
+    with organize_tree._lock:
+        organize_tree._mark_dirty_locked()
+        chain = organize_tree._ancestors(path)
         if not chain or len(chain) < 2:
             return
         node = chain[-1]

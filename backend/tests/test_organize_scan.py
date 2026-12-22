@@ -185,7 +185,7 @@ def test_invalidate_clears(tmp_path):
 
 
 def test_start_scan_idempotent_while_running(tmp_path, monkeypatch):
-    organize_scan._state["status"] = "running"
+    organize_scan.organize_tree._state["status"] = "running"
     started = []
     monkeypatch.setattr(organize_scan.threading, "Thread", lambda **kw: started.append(kw))
     organize_scan.start_scan(str(tmp_path))

@@ -63,7 +63,7 @@ _FOLDER_VALUES: tuple[tuple[type, tuple[str, ...]], ...] = (
     (Download, ("output_dir",)),
 )
 
-_PATH_SETTINGS = (BASE_DIR_KEY, "download_dir", "organize_root")
+_PATH_SETTINGS = (BASE_DIR_KEY, "download_dir", "organize_root", "audio_controls_root")
 
 HANDLED: frozenset[str] = frozenset(
     [f"{model.__tablename__}.{column}" for model, column, _ in _REPLACEABLE]

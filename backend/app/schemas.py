@@ -357,12 +357,27 @@ class OrganizeDetailsBody(BaseModel):
     paths: list[str]
 
 
+class AudioTrackInfo(BaseModel):
+    # The stream's index in the file, not its position among the audio tracks.
+    index: int | None
+    codec: str | None
+    language: str | None
+    title: str | None
+    default: bool
+    channels: int | None
+    layout: str | None
+    sample_rate: int | None
+    bitrate: int | None
+
+
 class OrganizeDetails(BaseModel):
     duration: float | None
     width: int | None
     height: int | None
     codec: str | None
     bitrate: int | None
+    # Videos only, in file order; null for audio and images.
+    audio_tracks: list[AudioTrackInfo] | None = None
 
 
 class OrganizeStreamBody(BaseModel):

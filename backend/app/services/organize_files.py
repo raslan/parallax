@@ -9,6 +9,7 @@ them in its threadpool). Because
 import contextlib
 import errno
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -108,13 +109,16 @@ def _media_details(path: str, kind: str) -> dict | None:
         return None
     if not m["probe_ok"]:
         return None
-    return {
+    details = {
         "duration": m["duration"],
         "width": width,
         "height": height,
         "codec": m["codec_name"],
         "bitrate": bitrate,
     }
+    if kind == "video":
+        details["audio_tracks"] = json.loads(m["audio_tracks"])
+    return details
 
 
 def _image_details(path: str) -> dict | None:
@@ -154,7 +158,8 @@ def _details_one(path: str) -> dict | None:
         return None
     if not stat.S_ISREG(st.st_mode):  # also rejects symlinks
         return None
-    key = (path, st.st_size, st.st_mtime_ns)
+    # ctime too: an audio-track edit can keep the size, and the old mtime is copied onto it
+    key = (path, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
     hit = _details_cache.get(key)
     if hit is not None:
         return hit

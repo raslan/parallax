@@ -4,10 +4,20 @@ import os
 import shutil
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.api.utils import heif_jpeg_response, player_file_response
+from app.api.utils import (
+    batch_paths,
+    cached_folder,
+    check_batch,
+    folder_files,
+    media_response,
+    sandboxed_file,
+    saved_root,
+    thumbnail_response,
+    video_only,
+)
 from app.database import get_db
 from app.models.settings import get_setting, set_setting
 from app.schemas import (
@@ -48,7 +58,6 @@ from app.services import (
     organize_tags,
     stream_cache,
 )
-from app.services.image_formats import is_heif
 from app.services.sandbox_common import (
     DeleteFailed,
     FolderNotEmpty,
@@ -67,19 +76,7 @@ _ROOT_KEY = "organize_root"
 
 
 def get_root(db: Session) -> str:
-    """Saved root, or 409 when unset, no longer a directory, or no longer itself
-    (the saved realpath became a symlink, or a parent was swapped).
-
-    Closes ``db`` right after reading the setting, before any filesystem check, so
-    no pooled connection is held across slow I/O (a stale mount can hang isdir).
-    Every caller is done with the session once it has the root."""
-    root = get_setting(db, _ROOT_KEY, "")
-    db.close()
-    if not root:
-        raise HTTPException(409, "No folder selected")
-    if not os.path.isdir(root) or os.path.realpath(root) != root:
-        raise HTTPException(409, "Folder is no longer available")
-    return root
+    return saved_root(db, _ROOT_KEY)
 
 
 # The one place a sandbox refusal becomes an HTTP status (CODE_CONVENTIONS B3):
@@ -129,12 +126,7 @@ def read_scan(db: Session = Depends(get_db)):
 def read_folder(path: str, db: Session = Depends(get_db)):
     root = get_root(db)
     real = resolve_inside(root, path)
-    if organize_scan.scan_state()["status"] == "running":
-        raise HTTPException(409, "scanning")
-    view = organize_scan.folder_view(root, real)
-    if view is None:
-        raise HTTPException(404, "Folder not found")
-    return OrganizeFolder(**view)
+    return OrganizeFolder(**cached_folder(organize_scan.organize_tree, root, real))
 
 
 # Every route here is a plain ``def``: FastAPI runs it in the threadpool, so the
@@ -147,36 +139,20 @@ def read_folder(path: str, db: Session = Depends(get_db)):
 @router.get("/files", response_model=list[OrganizeFile])
 def read_files(path: str, db: Session = Depends(get_db)):
     root = get_root(db)
-    real = resolve_inside(root, path)
-    if not os.path.isdir(real):
-        raise HTTPException(400, "Not a folder")
-    try:
-        return organize_files.list_files(real)
-    except OSError as e:
-        raise HTTPException(409, "Folder could not be read") from e
-
-
-_MAX_DETAILS = 50
+    return folder_files(resolve_inside(root, path))
 
 
 @router.post("/details", response_model=OrganizeDetailsResult)
 def read_details(body: OrganizeDetailsBody, db: Session = Depends(get_db)):
-    if len(body.paths) > _MAX_DETAILS:
-        raise HTTPException(400, f"At most {_MAX_DETAILS} paths per request")
-    root = get_root(db)
-    paths = list(dict.fromkeys(body.paths))
-    for p in paths:
-        # 403/400 fail the batch; the service lstat()s the raw path
-        with contextlib.suppress(PathNotFound):  # a file that vanished just comes back null
-            resolve_inside(root, p)
+    check_batch(body.paths)
+    paths = batch_paths(get_root(db), body.paths)
     return OrganizeDetailsResult(details=organize_files.get_details(paths))
 
 
 @router.post("/tags", response_model=OrganizeTagsResult)
 def read_tags(body: OrganizeTagsBody, db: Session = Depends(get_db)):
     """Embedded tags (title, description, artist, ...) of video, audio and image files."""
-    if len(body.paths) > _MAX_DETAILS:
-        raise HTTPException(400, f"At most {_MAX_DETAILS} paths per request")
+    check_batch(body.paths)
     if body.full and len(body.paths) > 1:
         raise HTTPException(400, "Full tags are read for one file at a time")
     root = get_root(db)
@@ -191,8 +167,7 @@ def read_tags(body: OrganizeTagsBody, db: Session = Depends(get_db)):
 def plan_tags(body: OrganizeTagsPlanBody, db: Session = Depends(get_db)):
     """For each file: can its tags be written, how (in place or by rewriting a copy), why
     not, and how much free space a rewrite needs. The review step shows exactly this."""
-    if len(body.paths) > _MAX_DETAILS:
-        raise HTTPException(400, f"At most {_MAX_DETAILS} paths per request")
+    check_batch(body.paths)
     root = get_root(db)
     paths = list(dict.fromkeys(body.paths))
     for p in paths:
@@ -234,27 +209,13 @@ def apply_tags(body: OrganizeTagsApplyBody, db: Session = Depends(get_db)):
 
 def _servable(db: Session, path: str) -> str:
     """Root check (frees the DB session) + sandbox + regular-file check. Returns the real path."""
-    root = get_root(db)
-    real = resolve_inside(root, path)
-    if not organize_files.servable_file(path):
-        raise HTTPException(404, "File not found")
-    return real
+    return sandboxed_file(get_root(db), path)
 
 
 @router.get("/thumbnail")
 def read_thumbnail(path: str, db: Session = Depends(get_db)):
-    real = _servable(db, path)  # session closed: none held during generation
-    thumb = organize_files.thumbnail_for(real)
-    if thumb is None or not os.path.exists(real):
-        raise HTTPException(404, "No thumbnail")
-    # Read it now rather than FileResponse(thumb): eviction may delete the cache
-    # entry before the response is sent, which would be a 500 instead of a 404.
-    try:
-        with open(thumb, "rb") as fh:
-            data = fh.read()
-    except OSError as e:
-        raise HTTPException(404, "No thumbnail") from e
-    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+    # _servable closes the session: none is held during generation
+    return thumbnail_response(_servable(db, path))
 
 
 @router.get("/file")
@@ -263,13 +224,7 @@ def read_file(path: str, db: Session = Depends(get_db)):
     photos are sent as a JPEG copy. Ogg Opus, and an MP3 or raw AAC file that states no
     length, are sent as a copy of the same audio, not re-encoded, so that the length is right
     and seeking works."""
-    real = _servable(db, path)
-    if kind_of(real) == "other":  # media only: never serve e.g. HTML same-origin
-        raise HTTPException(415, "Not a media file")
-    headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
-    if is_heif(real):  # browsers cannot show HEIC/HEIF: send a JPEG copy, as the image viewer does
-        return heif_jpeg_response(real, headers)
-    return player_file_response(real, headers)  # Range (206) for video/audio seeking
+    return media_response(_servable(db, path))
 
 
 @router.get("/audio")
@@ -285,10 +240,7 @@ def read_audio(path: str, db: Session = Depends(get_db)):
 
 
 def _streamable(db: Session, path: str) -> str:
-    real = _servable(db, path)
-    if kind_of(real) != "video":
-        raise HTTPException(415, "Not a video file")
-    return real
+    return video_only(_servable(db, path))
 
 
 @router.post("/stream/prepare")

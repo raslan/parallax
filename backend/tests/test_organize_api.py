@@ -41,12 +41,13 @@ def test_session_closed_before_any_filesystem_work(db, tmp_path, monkeypatch):
             fn = getattr(os.path, name)
             return lambda *a, **k: order.append(name) or fn(*a, **k)
 
-    monkeypatch.setattr(api, "os", SimpleNamespace(path=RecordingPath(), sep=os.sep))
+    monkeypatch.setattr("app.api.utils.os", SimpleNamespace(path=RecordingPath()))
     real_resolve = api.resolve_inside
     monkeypatch.setattr(
         api, "resolve_inside", lambda r, p: order.append("sandbox") or real_resolve(r, p)
     )
-    monkeypatch.setattr(api.organize_scan, "snapshot", lambda p: order.append("snapshot"))
+    tree = api.organize_scan.organize_tree
+    monkeypatch.setattr(tree, "snapshot", lambda p: order.append("snapshot"))
     with pytest.raises(HTTPException) as e:
         api.read_folder(str(tmp_path.resolve()), db)
     assert e.value.status_code == 404
@@ -146,7 +147,7 @@ def test_folder_endpoint_409_while_scanning(client, tmp_path, _scan_reset):
     from app.services import organize_scan
 
     client.put("/api/organize/root", json={"path": str(tmp_path)})
-    organize_scan._state["status"] = "running"
+    organize_scan.organize_tree._state["status"] = "running"
     r = client.get("/api/organize/folder", params={"path": str(tmp_path)})
     assert r.status_code == 409
     assert r.json()["detail"] == "scanning"

@@ -200,6 +200,7 @@ def test_repath_originals_shows_and_settings(fs_db):
             Setting(key="shows_base_dir", value="/m/a"),
             Setting(key="download_dir", value="/m/a/dl"),
             Setting(key="organize_root", value="/m/a"),
+            Setting(key="audio_controls_root", value="/m/a/ac"),
             Setting(key="gallery_list_dirs", value=json.dumps({"l": "/m/a/g", "k": "/other"})),
             Setting(key="gallery_options", value=json.dumps({"baseDir": "/m/a/g", "keep": 1})),
         )
@@ -220,6 +221,7 @@ def test_repath_originals_shows_and_settings(fs_db):
         assert get_setting(db, "shows_base_dir", "") == "/m/b"
         assert get_setting(db, "download_dir", "") == "/m/b/dl"
         assert get_setting(db, "organize_root", "") == "/m/b"
+        assert get_setting(db, "audio_controls_root", "") == "/m/b/ac"
         assert json.loads(get_setting(db, "gallery_list_dirs", "")) == {
             "l": "/m/b/g",
             "k": "/other",
