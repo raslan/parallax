@@ -365,6 +365,41 @@ describe("refill", () => {
     expect(retag(hand, ["eng", null, "eng"], english).defaultKey).toBe(1);
   });
 
+  it("changes nothing while every track is to be combined", () => {
+    const all: AllRule = { defaultLanguage: "eng", keepOnly: "eng", combineAll: true };
+    const hand = edit(dual, { actions: ["combine", "combine", "combine"], defaultKey: "master" });
+    expect(retag(hand, ["eng", null, null], all)).toEqual({
+      ...hand,
+      languages: ["eng", null, null],
+    });
+  });
+
+  it("keeps a hand Combine on the tracks Keep only still keeps", () => {
+    const keep: AllRule = { defaultLanguage: null, keepOnly: "eng", combineAll: false };
+    const hand = edit(dual, {
+      actions: ["remove", "combine", "combine"],
+      defaultKey: "master",
+      languages: [null, null, "eng"],
+    });
+    const more = retag(hand, ["eng", null, "eng"], keep);
+    expect(more).toMatchObject({ actions: ["keep", "combine", "combine"], defaultKey: "master" });
+    expect(editError(dual, more)).toBeNull();
+
+    const one = retag(hand, ["eng", "jpn", "eng"], keep);
+    expect(one).toMatchObject({ actions: ["keep", "remove", "combine"], defaultKey: "master" });
+    expect(editError(dual, one)).toBe("Mark two or more tracks to combine");
+
+    const none = retag(hand, ["eng", "jpn", "jpn"], keep);
+    expect(none).toMatchObject({ actions: ["keep", "remove", "remove"], defaultKey: null });
+    expect(editError(dual, none)).toBeNull();
+  });
+
+  it("refuses a combined-track default with nothing combined", () => {
+    expect(editError(dual, edit(dual, { defaultKey: "master" }))).toBe(
+      "Mark two or more tracks to combine",
+    );
+  });
+
   it("leaves hand edits alone otherwise", () => {
     const hand = edit(untagged, { actions: ["remove", "keep"], languages: [null, "eng"] });
     expect(refill(untagged, tagged, hand, rules)).toBe(hand);

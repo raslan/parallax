@@ -174,7 +174,10 @@ export function pickedDefault(edit: GroupEdit): GroupEdit["defaultKey"] {
 
 export function editError(group: TrackGroup, edit: GroupEdit): string | null {
   if (group.keys.every((_, k) => edit.actions[k] === "remove")) return "Keep at least one track";
-  if (combinedKeys(edit).length === 1) return "Mark two or more tracks to combine";
+  const combined = combinedKeys(edit).length;
+  if (combined === 1 || (combined === 0 && edit.defaultKey === "master")) {
+    return "Mark two or more tracks to combine";
+  }
   if (typeof edit.defaultKey === "number" && edit.actions[edit.defaultKey] === "remove") {
     return "The default track cannot be removed";
   }
@@ -518,14 +521,24 @@ export function refill(
   const found = editedLanguages(group, after);
   const moved = (language: string | null) =>
     language !== null && found.some((l, k) => (l === language) !== (old[k] === language));
-  if (!moved(rule.defaultLanguage) && !moved(rule.keepOnly)) return after;
+  // Combine all shuts both language rules out.
+  if (rule.combineAll || (!moved(rule.defaultLanguage) && !moved(rule.keepOnly))) return after;
   const { edits, without } = applyRule([group], { [group.id]: after }, rule);
-  const actions = rule.keepOnly === null ? after.actions : edits[group.id]!.actions;
+  // The card only keeps or removes: a kept track marked Combine by hand stays so.
+  const actions =
+    rule.keepOnly === null
+      ? after.actions
+      : edits[group.id]!.actions.map((action, k) =>
+          action === "keep" && after.actions[k] === "combine" ? "combine" : action,
+        );
   let { defaultKey } = after;
   if (rule.defaultLanguage !== null) {
     // A group without the language is left alone, as the card leaves it.
     defaultKey = without.length > 0 ? null : mainTrack(group, found, actions, rule.defaultLanguage);
-  } else if (typeof defaultKey === "number" && actions[defaultKey] === "remove") {
+  } else if (
+    (typeof defaultKey === "number" && actions[defaultKey] === "remove") ||
+    (defaultKey === "master" && !actions.includes("combine"))
+  ) {
     defaultKey = null;
   }
   return { ...after, actions, defaultKey };

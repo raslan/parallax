@@ -265,6 +265,19 @@ def test_ffmpeg_is_killed_when_the_client_goes_away(client, root, slow_ffmpeg):
     assert len(slow_ffmpeg) == 1 and slow_ffmpeg[0].poll() is not None
 
 
+def test_no_database_connection_is_held_while_sampling(client, root, engine, monkeypatch):
+    path = _media(root / "v.mkv", 1, _TONE)
+    held = []
+
+    def sample(*args, **kwargs):
+        held.append(engine.pool.checkedout())
+        return b"", True
+
+    monkeypatch.setattr(audio_sample, "sample_track", sample)
+    assert client.get(f"{AC}/sample", params={"path": path, "track": 0}).status_code == 200
+    assert held == [0]
+
+
 def test_the_route_answers_503_while_every_slot_is_taken(client, root, monkeypatch):
     path = _media(root / "v.mkv", 1, _TONE)
     monkeypatch.setattr(audio_sample, "_SLOTS", threading.BoundedSemaphore(1))
