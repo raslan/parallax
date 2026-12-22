@@ -375,7 +375,7 @@ describe("Organize file actions", () => {
 
   it("only the folder rename dialog says library data does not follow", async () => {
     const note =
-      "Organize only renames the folder on disk. If it's part of a library, favorites, covers and scan data won't follow. To keep them, rename it from the library's pages instead.";
+      "Organize only renames the folder on disk. If it's part of a library, covers and scan data won't follow, and favorites are only found again if the files stay in that library. To keep everything, rename it from the library's pages instead.";
     await openWithFiles();
     fireEvent.click(screen.getByRole("button", { name: /^Rename$/ }));
     await screen.findByText("Rename 2 files");

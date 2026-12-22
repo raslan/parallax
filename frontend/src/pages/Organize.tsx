@@ -45,7 +45,7 @@ import { useTagColumns } from "@/hooks/useTagColumns";
 import { useTagPanelOpen } from "@/hooks/useTagPanelOpen";
 
 const FOLDER_RENAME_NOTE =
-  "Organize only renames the folder on disk. If it's part of a library, favorites, covers and scan data won't follow. To keep them, rename it from the library's pages instead.";
+  "Organize only renames the folder on disk. If it's part of a library, covers and scan data won't follow, and favorites are only found again if the files stay in that library. To keep everything, rename it from the library's pages instead.";
 
 export function Organize() {
   const {
