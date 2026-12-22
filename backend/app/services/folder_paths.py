@@ -51,6 +51,13 @@ def _match(
 class PathMap:
     dirs: Mapping[str, str] = field(default_factory=dict)  # old abs dir -> new: moves the subtree
     files: Mapping[str, str] = field(default_factory=dict)  # old abs file -> new: wins over dirs
+    # old abs dir a merge removes -> new: moves folder-valued data only, never a file row or key
+    folders: Mapping[str, str] = field(default_factory=dict)
+
+    @cached_property
+    def for_folders(self) -> "PathMap":
+        """The map to use on a value that names a directory."""
+        return PathMap(dirs={**self.folders, **self.dirs}, files=self.files)
 
     @cached_property
     def _spelled(self) -> tuple[dict[Segments, str], dict[Segments, str]]:
@@ -80,6 +87,7 @@ class PathMap:
         return PathMap(
             dirs={new: old for old, new in self.dirs.items()},
             files={new: old for old, new in self.files.items()},
+            folders={new: old for old, new in self.folders.items()},
         )
 
 
@@ -105,23 +113,30 @@ _REPLACEABLE: tuple[tuple[type, str, Callable], ...] = (
     (Backup, "backup_path", _forget_backup),
 )
 
-# Library rows are never deleted to make room: a unique clash there raises.
-_PLAIN: tuple[tuple[type, tuple[str, ...]], ...] = (
+_FILE_VALUES: tuple[tuple[type, tuple[str, ...]], ...] = (
     (ImageFile, ("live_clip",)),
     (Backup, ("original_path", "result_path", "clip_backup_path")),
+    (ShowVideo, ("path",)),
+)
+
+# Library rows are never deleted to make room: a unique clash there raises.
+_FOLDER_VALUES: tuple[tuple[type, tuple[str, ...]], ...] = (
     (LibraryFolder, ("path", "obs_media_start", "obs_audio_start")),
     (Library, ("path",)),
     (ImageLibrary, ("path",)),
     (AudioLibrary, ("path",)),
     (Show, ("folder",)),
-    (ShowVideo, ("path",)),
 )
 
 _PATH_SETTINGS = (BASE_DIR_KEY, "download_dir", "organize_root")
 
 HANDLED: frozenset[str] = frozenset(
     [f"{model.__tablename__}.{column}" for model, column, _ in _REPLACEABLE]
-    + [f"{model.__tablename__}.{column}" for model, columns in _PLAIN for column in columns]
+    + [
+        f"{model.__tablename__}.{column}"
+        for model, columns in _FILE_VALUES + _FOLDER_VALUES
+        for column in columns
+    ]
     + [f"{model.__tablename__}.filename" for model in (File, ImageFile, AudioFile)]
 )
 
@@ -195,10 +210,13 @@ def _repath_settings(db: Session, moves: PathMap) -> None:
 def repath_main(db: Session, moves: PathMap) -> None:
     """Point stored paths at moved files; flushes, no commit, safe to rerun. Call AFTER the disk
     move: every key was really moved and no target existed before, so a row at a target is stale.
-    Merges pass walked `files` (`dirs` only for directory symlinks); renames pass `dirs`."""
+    Merges pass walked `files` and the removed `folders` (`dirs` only for directory symlinks);
+    renames pass `dirs`."""
     for model, column, forget in _REPLACEABLE:
         _repath_replaceable(db, model, column, forget, moves)
-    for model, columns in _PLAIN:
+    for model, columns in _FILE_VALUES:
         _repath_plain(db, model, columns, moves)
-    _repath_settings(db, moves)
+    for model, columns in _FOLDER_VALUES:
+        _repath_plain(db, model, columns, moves.for_folders)
+    _repath_settings(db, moves.for_folders)
     db.flush()

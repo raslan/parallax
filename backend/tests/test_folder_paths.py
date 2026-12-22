@@ -14,11 +14,13 @@ from app.models.image import ImageDetection, ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
+from app.models.observatory import ObsLibAlias, ObsLibCover
 from app.models.original import Backup
 from app.models.settings import Setting, get_setting
 from app.models.show import Show, ShowVideo
 from app.services import originals, thumbs
 from app.services.folder_paths import EXEMPT, HANDLED, PathMap, repath_main
+from app.services.observatory_repath import repath_observatory
 
 
 def test_apply_matches_whole_segments():
@@ -226,6 +228,42 @@ def test_repath_originals_shows_and_settings(fs_db):
             "baseDir": "/m/b/g",
             "keep": 1,
         }
+
+
+def test_merged_folders_move_folder_values_but_no_file_rows(fs_db, obs_db):
+    moves = PathMap(files={"/m/a/x.mp4": "/m/b/x.mp4"}, folders={"/m/a": "/m/b"})
+    with fs_db() as db:
+        video, _, _ = _libraries(db)
+        folder = LibraryFolder(name="f", path="/m/a/nested", obs_media_start="/m/a/nested/p")
+        show = Show(name="s", folder="/m/a/show")
+        library = Library(name="n", path="/m/a/nested")
+        _add(db, folder, show, library, Setting(key="organize_root", value="/m/a"))
+        moved, stale = _add(db, _file(video, "/m/a/x.mp4"), _file(video, "/m/a/gone.mp4"))
+        obs_db.add_all(
+            [
+                ObsLibAlias(folder_id=1, folder="a", name="A"),
+                ObsLibCover(folder_id=1, folder="a", cover_rel_path="a/x.mp4"),
+            ]
+        )
+        obs_db.commit()
+
+        repath_main(db, moves)
+        repath_observatory(obs_db, [(1, "/m")], moves)
+        obs_db.commit()
+
+        assert (moved.path, stale.path) == ("/m/b/x.mp4", "/m/a/gone.mp4")
+        assert (folder.path, folder.obs_media_start) == ("/m/b/nested", "/m/b/nested/p")
+        assert (library.path, show.folder) == ("/m/b/nested", "/m/b/show")
+        assert get_setting(db, "organize_root", "") == "/m/b"
+        assert [(r.folder, r.name) for r in obs_db.query(ObsLibAlias)] == [("b", "A")]
+        assert [(r.folder, r.cover_rel_path) for r in obs_db.query(ObsLibCover)] == [
+            ("b", "b/x.mp4")
+        ]
+
+
+def test_inverted_takes_merged_folders_back():
+    m = PathMap(folders={"/m/a": "/m/b"})
+    assert m.inverted() == PathMap(folders={"/m/b": "/m/a"})
 
 
 def test_repath_leaves_unreadable_settings_alone(fs_db):
