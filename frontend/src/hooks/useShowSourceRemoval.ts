@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useShowFavoriteWarning } from "@/hooks/useShowFavoriteWarning";
 import { api, qk } from "@/lib/api";
 import type { ShowSource } from "@/types/shows";
 
@@ -13,6 +14,7 @@ export function useShowSourceRemoval(showId: number, onSettled: () => void) {
     gcTime: 0,
     retry: false,
   });
+  const stars = useShowFavoriteWarning(showId, removing !== null, removing?.id);
   const remove = useMutation({
     mutationFn: (v: { sourceId: number; deleteVideos: boolean }) =>
       api.deleteShowSource(showId, v.sourceId, v.deleteVideos),
@@ -23,11 +25,14 @@ export function useShowSourceRemoval(showId: number, onSettled: () => void) {
     setRemoving(null);
   };
   return {
-    removing,
     start: setRemoving,
-    cancel: () => setRemoving(null),
-    preview: preview.data,
-    previewFailed: preview.isError,
-    confirm,
+    dialog: {
+      source: removing,
+      preview: preview.data,
+      previewFailed: preview.isError,
+      ...stars,
+      onCancel: () => setRemoving(null),
+      onConfirm: confirm,
+    },
   };
 }

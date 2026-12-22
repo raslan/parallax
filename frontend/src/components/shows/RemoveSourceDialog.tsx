@@ -23,12 +23,17 @@ export function RemoveSourceDialog({
   source,
   preview,
   previewFailed = false,
+  warning,
+  warningError = null,
   onCancel,
   onConfirm,
 }: {
   source: ShowSource | null;
   preview: SourceRemovalPreview | undefined;
   previewFailed?: boolean;
+  /** Favorite warning; undefined while unknown, which blocks deleting videos. */
+  warning: string | null | undefined;
+  warningError?: string | null;
   onCancel: () => void;
   onConfirm: (deleteVideos: boolean) => void;
 }) {
@@ -60,13 +65,19 @@ export function RemoveSourceDialog({
                 : "Counting the videos…"
             : "Videos already in the show stay, and so do their files."}
         </p>
+        {deleting && warning && <p className="text-sm font-medium">{warning}</p>}
+        {deleting && warningError && (
+          <p role="alert" className="text-sm text-muted-foreground">
+            {warningError}
+          </p>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel className="touch-target" onClick={onCancel}>
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction
             className={cn("touch-target", buttonVariants({ variant: "destructive" }))}
-            disabled={deleting && !preview}
+            disabled={deleting && (!preview || warning === undefined)}
             onClick={() => onConfirm(deleting)}
           >
             {deleting ? "Remove and delete videos" : "Remove"}

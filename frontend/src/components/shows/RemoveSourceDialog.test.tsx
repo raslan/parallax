@@ -14,6 +14,7 @@ const open = (preview = { videos: 4, files: 3 }) => {
     <RemoveSourceDialog
       source={source}
       preview={preview}
+      warning={null}
       onCancel={vi.fn()}
       onConfirm={onConfirm}
     />,
@@ -44,6 +45,7 @@ describe("RemoveSourceDialog", () => {
         source={source}
         preview={undefined}
         previewFailed
+        warning={null}
         onCancel={vi.fn()}
         onConfirm={onConfirm}
       />,
@@ -63,6 +65,7 @@ describe("RemoveSourceDialog", () => {
       <RemoveSourceDialog
         source={source}
         preview={undefined}
+        warning={null}
         onCancel={vi.fn()}
         onConfirm={onConfirm}
       />,

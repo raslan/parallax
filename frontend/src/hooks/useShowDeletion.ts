@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
+import { useShowFavoriteWarning } from "@/hooks/useShowFavoriteWarning";
 import { api, qk } from "@/lib/api";
 import type { Show } from "@/types/shows";
 
@@ -18,6 +19,7 @@ export function useShowDeletion(showId: number, show: Show | undefined) {
     gcTime: 0,
     retry: false,
   });
+  const stars = useShowFavoriteWarning(showId, open);
   const remove = useMutation({
     mutationFn: (deleteFiles: boolean) => api.deleteShow(showId, deleteFiles),
     onSuccess: (_, deleteFiles) => {
@@ -35,6 +37,7 @@ export function useShowDeletion(showId: number, show: Show | undefined) {
       name,
       preview: preview.data,
       previewFailed: preview.isError,
+      ...stars,
       pending: remove.isPending,
       onCancel: () => setOpen(false),
       onConfirm: (deleteFiles: boolean) => remove.mutate(deleteFiles),

@@ -26,7 +26,11 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    observatoryApi: { data: () => calls.stars() as unknown },
+    observatoryApi: {
+      data: () => calls.stars() as unknown,
+      matchFavorites: (paths: string[]) =>
+        Promise.resolve({ favorites: paths.filter((p) => p.endsWith("/top.mp4")) }),
+    },
     folderOpsApi: {
       rename: calls.rename,
       listFolders: calls.listFolders,
@@ -178,6 +182,26 @@ describe("Files", () => {
     await waitFor(() => expect(screen.queryByText("top.mp4")).toBeNull());
     expect(calls.del).toHaveBeenCalledWith(10, [1]);
     expect(screen.getByText(/1 selected/)).toBeTruthy();
+  });
+
+  it("warns when the single file deleted from its menu is a favorite", async () => {
+    renderPage("/files?lib=1");
+    fireEvent.contextMenu(await screen.findByText("top.mp4"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    expect(
+      await screen.findByText(/files staged for deletion are favorites in Observatory/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(calls.del).not.toHaveBeenCalled();
+  });
+
+  it("shows the error with a retry when the libraries cannot be read", async () => {
+    calls.libraries.mockRejectedValueOnce(new Error("no libraries"));
+    renderPage("/files?lib=1");
+    expect(await screen.findByText("no libraries")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("top.mp4")).toBeTruthy();
   });
 
   it("drops a pick that is no longer on screen", async () => {

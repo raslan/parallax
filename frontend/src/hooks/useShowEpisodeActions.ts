@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, qk } from "@/lib/api";
 import { useConfirm } from "@/hooks/useConfirm";
+import { getErrorMessage } from "@/lib/api/client";
+import { favoriteWarning } from "@/lib/favoriteWarning";
 import type { ShowEpisode } from "@/types/shows";
 
 type BulkKind = "forget" | "delete" | "redownload";
@@ -40,18 +42,31 @@ export function useShowEpisodeActions(showId: number) {
     }
   };
   const n = (rows: ShowEpisode[]) => (rows.length === 1 ? "1 video" : `${rows.length} videos`);
+  const confirmDelete = async (title: string, ask: string, rows: ShowEpisode[]) => {
+    let warning: string | null;
+    try {
+      warning = await favoriteWarning(rows.flatMap((e) => (e.path ? [e.path] : [])));
+    } catch (e) {
+      toast.error(getErrorMessage(e, "Could not check Observatory favorites"));
+      return false;
+    }
+    return confirm({
+      title,
+      description: warning ? `${ask} ${warning}` : ask,
+      confirmText: "Delete",
+      destructive: true,
+    });
+  };
 
   return {
     busy: many.isPending,
     redownloadMany: (rows: ShowEpisode[]) => bulk("redownload", rows),
     removeMany: async (rows: ShowEpisode[]) => {
-      const ok = await confirm({
-        title: `Delete ${n(rows)}?`,
-        description:
-          "Their files are removed from the show's folder and will not come back on a later sync.",
-        confirmText: "Delete",
-        destructive: true,
-      });
+      const ok = await confirmDelete(
+        `Delete ${n(rows)}?`,
+        "Their files are removed from the show's folder and will not come back on a later sync.",
+        rows,
+      );
       return ok && bulk("delete", rows);
     },
     forgetMany: async (rows: ShowEpisode[]) => {
@@ -66,12 +81,11 @@ export function useShowEpisodeActions(showId: number) {
     },
     redownload: (e: ShowEpisode) => act.mutate({ kind: "redownload", id: e.id }),
     remove: async (e: ShowEpisode) => {
-      const ok = await confirm({
-        title: "Delete this video?",
-        description: `${name(e)} is removed from the show's folder and will not come back on a later sync.`,
-        confirmText: "Delete",
-        destructive: true,
-      });
+      const ok = await confirmDelete(
+        "Delete this video?",
+        `${name(e)} is removed from the show's folder and will not come back on a later sync.`,
+        [e],
+      );
       if (ok) act.mutate({ kind: "delete", id: e.id });
     },
     forget: async (e: ShowEpisode) => {

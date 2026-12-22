@@ -24,6 +24,8 @@ export function DeleteShowDialog({
   name,
   preview,
   previewFailed = false,
+  warning,
+  warningError = null,
   pending = false,
   onCancel,
   onConfirm,
@@ -32,6 +34,9 @@ export function DeleteShowDialog({
   name: string;
   preview: ShowRemovalPreview | undefined;
   previewFailed?: boolean;
+  /** Favorite warning; undefined while unknown, which blocks deleting files. */
+  warning: string | null | undefined;
+  warningError?: string | null;
   pending?: boolean;
   onCancel: () => void;
   onConfirm: (deleteFiles: boolean) => void;
@@ -78,6 +83,8 @@ export function DeleteShowDialog({
                 : "Counting the files…"}
             </p>
           )}
+          {deleting && warning && <p className="font-medium text-foreground">{warning}</p>}
+          {deleting && warningError && <p role="alert">{warningError}</p>}
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel className="touch-target" onClick={onCancel}>
@@ -85,7 +92,7 @@ export function DeleteShowDialog({
           </AlertDialogCancel>
           <AlertDialogAction
             className={cn("touch-target", buttonVariants({ variant: "destructive" }))}
-            disabled={pending || (deleting && !preview)}
+            disabled={pending || (deleting && (!preview || warning === undefined))}
             onClick={() => onConfirm(deleting)}
           >
             {deleting ? "Delete show and files" : "Delete show"}

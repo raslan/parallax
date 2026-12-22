@@ -172,14 +172,7 @@ export function CustomShow() {
         <Skeleton className="h-24 w-full" />
       )}
       <EditSourceDialog {...edit.dialog} />
-      <RemoveSourceDialog
-        key={removal.removing?.id}
-        source={removal.removing}
-        preview={removal.preview}
-        previewFailed={removal.previewFailed}
-        onCancel={removal.cancel}
-        onConfirm={removal.confirm}
-      />
+      <RemoveSourceDialog key={removal.dialog.source?.id} {...removal.dialog} />
 
       {starred.error ? (
         <QueryError error={starred.error.error} onRetry={starred.error.retry} />

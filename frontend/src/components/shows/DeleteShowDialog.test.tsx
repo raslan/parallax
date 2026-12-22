@@ -12,6 +12,7 @@ const open = (preview = { videos: 4, files: 3, folder_stays: false }) => {
       open
       name="Alpha"
       preview={preview}
+      warning={null}
       onCancel={vi.fn()}
       onConfirm={onConfirm}
     />,
@@ -49,6 +50,7 @@ describe("DeleteShowDialog", () => {
         name="Alpha"
         preview={undefined}
         previewFailed
+        warning={null}
         onCancel={vi.fn()}
         onConfirm={vi.fn()}
       />,

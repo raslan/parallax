@@ -15,6 +15,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
   return {
     ...actual,
     observatoryApi: {
+      matchFavorites: () => Promise.resolve({ favorites: [] }),
       data: () =>
         Promise.resolve({
           favorites: [{ path: "dog.jpg", createdAt: "" }],

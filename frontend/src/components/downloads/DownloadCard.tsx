@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { ExternalLink, ImageOff, Play, RotateCcw, StopCircle, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import type { DownloadItem } from "@/types/download";
+import { getErrorMessage } from "@/lib/api/client";
+import { favoriteWarning } from "@/lib/favoriteWarning";
 import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "./StatusBadge";
@@ -31,11 +34,21 @@ export function DownloadCard({
   const canPlay = isCompleted && !!item.output_path;
 
   const handleDeleteFile = async (e: React.MouseEvent) => {
+    const skip = e.shiftKey;
+    let warning: string | null;
+    try {
+      warning = await favoriteWarning(item.output_path ? [item.output_path] : []);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Could not check Observatory favorites"));
+      return;
+    }
+    const name = item.title ?? item.url;
+    // Shift skips the question, but never the favorite warning.
     const confirmed =
-      e.shiftKey ||
+      (skip && !warning) ||
       (await confirm({
         title: "Delete file?",
-        description: item.title ?? item.url,
+        description: warning ? `${name}. ${warning}` : name,
         confirmText: "Delete",
         destructive: true,
       }));
