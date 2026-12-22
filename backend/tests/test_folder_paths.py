@@ -256,6 +256,85 @@ def test_repath_does_not_commit(fs_db):
         assert get_setting(db, "organize_root", "") == "/m/a"
 
 
+def test_a_stale_source_row_leaves_the_live_destination_row(fs_db):
+    with fs_db() as db:
+        video, _, _ = _libraries(db)
+        stale, live, moved = _add(
+            db,
+            _file(video, "/m/a/gone.mp4"),
+            _file(video, "/m/b/gone.mp4"),
+            _file(video, "/m/a/x.mp4"),
+        )
+        repath_main(db, PathMap(files={"/m/a/x.mp4": "/m/b/x.mp4"}))
+        db.commit()
+        assert db.query(File).count() == 3
+        assert [r.path for r in (stale, live, moved)] == [
+            "/m/a/gone.mp4",
+            "/m/b/gone.mp4",
+            "/m/b/x.mp4",
+        ]
+
+
+@pytest.mark.parametrize("kind", ["dirs", "files"])
+@pytest.mark.parametrize(("form", "twin_form"), [("NFC", "NFD"), ("NFD", "NFC")])
+def test_repath_leaves_a_look_alike_on_disk_alone(fs_db, tmp_path, form, twin_form, kind):
+    folder, twin = (tmp_path / unicodedata.normalize(f, "Café") for f in (form, twin_form))
+    for directory in (folder, twin):
+        directory.mkdir()
+        (directory / "x.mp4").write_bytes(b"v")
+    target = tmp_path / "Bar"
+    if kind == "dirs":
+        moves = PathMap(dirs={str(folder): str(target)})
+        folder.rename(target)
+    else:
+        target.mkdir()
+        moves = PathMap(files={str(folder / "x.mp4"): str(target / "x.mp4")})
+        (folder / "x.mp4").rename(target / "x.mp4")
+    with fs_db() as db:
+        video, _, _ = _libraries(db, str(tmp_path))
+        moved, kept = _add(db, _file(video, f"{folder}/x.mp4"), _file(video, f"{twin}/x.mp4"))
+        repath_main(db, moves)
+        db.commit()
+        assert (moved.path, kept.path) == (f"{target}/x.mp4", f"{twin}/x.mp4")
+
+
+def test_repath_matches_another_spelling_that_has_no_file_of_its_own(fs_db, tmp_path):
+    stored = tmp_path / unicodedata.normalize("NFD", "Café")
+    key = tmp_path / unicodedata.normalize("NFC", "Café")
+    with fs_db() as db:
+        video, _, _ = _libraries(db, str(tmp_path))
+        (row,) = _add(db, _file(video, f"{stored}/x.mp4"))
+        repath_main(db, PathMap(dirs={str(key): str(tmp_path / "Bar")}))
+        assert row.path == f"{tmp_path}/Bar/x.mp4"
+
+
+def test_repath_twice_changes_nothing_the_second_time(fs_db):
+    moves = PathMap(dirs={"/m/a": "/m/b"}, files={"/m/a/x.mp4": "/m/b/x (1).mp4"})
+    with fs_db() as db:
+        video, _, _ = _libraries(db)
+        _add(
+            db,
+            _file(video, "/m/a/x.mp4"),
+            _file(video, "/m/a/y.mp4"),
+            Setting(key="organize_root", value="/m/a"),
+            Setting(key="gallery_options", value=json.dumps({"baseDir": "/m/a/g"})),
+        )
+        repath_main(db, moves)
+        db.commit()
+
+        def snapshot():
+            return (
+                sorted((f.id, f.path, f.filename) for f in db.query(File)),
+                sorted((s.key, s.value) for s in db.query(Setting)),
+            )
+
+        first = snapshot()
+        repath_main(db, moves)
+        assert not db.dirty
+        db.commit()
+        assert snapshot() == first
+
+
 def test_like_wildcards_are_literal(fs_db):
     with fs_db() as db:
         video, _, _ = _libraries(db)

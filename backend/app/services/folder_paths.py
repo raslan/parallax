@@ -24,9 +24,27 @@ from app.services.gallery_options import LIST_DIRS_KEY, OPTIONS_KEY
 from app.services.image_scanner import forget_image_row
 from app.services.show_options import BASE_DIR_KEY
 
+Segments = tuple[str, ...]
 
-def _segments(path: str) -> tuple[str, ...]:
-    return tuple(unicodedata.normalize("NFC", path).rstrip("/").split("/"))
+
+def _as_spelled(path: str) -> Segments:
+    return tuple(path.rstrip("/").split("/"))
+
+
+def _nfc(path: str) -> Segments:
+    return _as_spelled(unicodedata.normalize("NFC", path))
+
+
+def _match(
+    path: str, wanted: Segments, files: Mapping[Segments, str], dirs: Mapping[Segments, str]
+) -> str | None:
+    if exact := files.get(wanted):
+        return exact
+    for depth in range(len(wanted), 0, -1):
+        if new := dirs.get(wanted[:depth]):
+            tail = path.split("/")[depth:]
+            return "/".join([new.rstrip("/"), *tail]) if tail else new
+    return None
 
 
 @dataclass(frozen=True)
@@ -35,26 +53,30 @@ class PathMap:
     files: Mapping[str, str] = field(default_factory=dict)  # old abs file -> new: wins over dirs
 
     @cached_property
-    def _dirs(self) -> dict[tuple[str, ...], str]:
-        return {_segments(old): new for old, new in self.dirs.items()}
+    def _spelled(self) -> tuple[dict[Segments, str], dict[Segments, str]]:
+        return (
+            {_as_spelled(old): new for old, new in self.files.items()},
+            {_as_spelled(old): new for old, new in self.dirs.items()},
+        )
 
     @cached_property
-    def _files(self) -> dict[tuple[str, ...], str]:
-        return {_segments(old): new for old, new in self.files.items()}
+    def _folded(self) -> tuple[dict[Segments, str], dict[Segments, str]]:
+        return (
+            {_nfc(old): new for old, new in self.files.items()},
+            {_nfc(old): new for old, new in self.dirs.items()},
+        )
 
     def apply(self, path: str) -> str | None:
         """Where `path` is now, or None when unaffected. Below a moved folder, `path` keeps its
         own spelling."""
-        wanted = _segments(path)
-        if exact := self._files.get(wanted):
-            return exact
-        for depth in range(len(wanted), 0, -1):
-            if new := self._dirs.get(wanted[:depth]):
-                tail = path.split("/")[depth:]
-                return "/".join([new.rstrip("/"), *tail]) if tail else new
-        return None
+        if new := _match(path, _as_spelled(path), *self._spelled):
+            return new
+        new = _match(path, _nfc(path), *self._folded)
+        # A file under its own spelling is a look-alike of the moved one, not the moved one.
+        return new if new and not os.path.lexists(path) else None
 
     def inverted(self) -> "PathMap":
+        """The undo. Exact only for a map built as `repath_main` requires, keys as on disk."""
         return PathMap(
             dirs={new: old for old, new in self.dirs.items()},
             files={new: old for old, new in self.files.items()},
@@ -171,8 +193,9 @@ def _repath_settings(db: Session, moves: PathMap) -> None:
 
 
 def repath_main(db: Session, moves: PathMap) -> None:
-    """Point every main-database row and setting at the moved files. Flushes, does not commit;
-    a second run with the same map changes nothing."""
+    """Point stored paths at moved files; flushes, no commit, safe to rerun. Call AFTER the disk
+    move: every key was really moved and no target existed before, so a row at a target is stale.
+    Merges pass walked `files` (`dirs` only for directory symlinks); renames pass `dirs`."""
     for model, column, forget in _REPLACEABLE:
         _repath_replaceable(db, model, column, forget, moves)
     for model, columns in _PLAIN:
