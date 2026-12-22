@@ -45,7 +45,10 @@ export function ShellBody<T, S extends string>({
   shell: Pick<
     Shell,
     "foldersQ" | "folders" | "cards" | "current" | "browse" | "view" | "folderSort"
-  > & { favoritesError?: { error: unknown; retry: () => void } | null };
+  > & {
+    librariesError?: { error: unknown; retry: () => void } | null;
+    favoritesError?: { error: unknown; retry: () => void } | null;
+  };
   scroller: HTMLElement | null;
   /** The empty state's icon (the media type's). */
   icon: LucideIcon;
@@ -105,7 +108,7 @@ export function ShellBody<T, S extends string>({
   if (catalogue.error) {
     return <QueryError error={catalogue.error} onRetry={() => void catalogue.refetch()} />;
   }
-  const failed = shell.favoritesError ?? error;
+  const failed = shell.librariesError ?? shell.favoritesError ?? error;
   if (failed) return <QueryError error={failed.error} onRetry={failed.retry} />;
 
   const linkTo = (path: string | null) => {

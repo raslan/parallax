@@ -76,7 +76,24 @@ export function useShellFiles(pageKey: string, kind: CatalogueKind) {
 
   const folderSort = useSort<FolderSortKey>("name");
 
-  return { foldersQ, folders, cards, current, browse, view, libraryId, root, folderSort };
+  // Without them there is no root path, and a page would load forever.
+  const librariesError =
+    librariesQ.error && !librariesQ.data
+      ? { error: librariesQ.error, retry: () => void librariesQ.refetch() }
+      : null;
+
+  return {
+    foldersQ,
+    folders,
+    cards,
+    current,
+    browse,
+    view,
+    libraryId,
+    root,
+    folderSort,
+    librariesError,
+  };
 }
 
 const NO_HEAVY: HeavyField[] = [];
