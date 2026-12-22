@@ -263,7 +263,7 @@ def test_merged_folders_move_folder_values_but_no_file_rows(fs_db, obs_db):
 
 def test_inverted_takes_merged_folders_back():
     m = PathMap(folders={"/m/a": "/m/b"})
-    assert m.inverted() == PathMap(folders={"/m/b": "/m/a"})
+    assert m.inverted() == PathMap(folders={"/m/b": "/m/a"}, fresh=frozenset({"/m/a"}))
 
 
 def test_repath_leaves_unreadable_settings_alone(fs_db):

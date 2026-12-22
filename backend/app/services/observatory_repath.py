@@ -25,9 +25,23 @@ _TABLES: tuple[tuple[type, str], ...] = (
 )
 
 
+def _full(root: str, rel: str) -> str:
+    return f"{root.rstrip('/')}/{rel}" if rel else root
+
+
+def _replaces(full: str, moves: PathMap) -> bool:
+    """Whether a moving folder key beats the row already at its target. Only a merge into a
+    directory that already existed lets that row win."""
+    target = moves.for_folders.apply(full)
+    if target == moves.apply(full):
+        return True
+    wanted = f"{unicodedata.normalize('NFC', target)}/"
+    return any(wanted.startswith(f"{unicodedata.normalize('NFC', d)}/") for d in moves.fresh)
+
+
 def _moved_key(rel: str, root: str, new_root: str, moves: PathMap) -> str:
     """`rel` after the move; unchanged when unaffected or when it left the library folder."""
-    new = moves.apply(f"{root.rstrip('/')}/{rel}" if rel else root)
+    new = moves.apply(_full(root, rel))
     if new is None:
         return rel
     new = unicodedata.normalize("NFC", new)
@@ -55,14 +69,24 @@ def _repath_table(
         if (new := _moved_key(old, root, new_root, key_moves)) != old:
             moving[row] = new
     taken = {getattr(row, column): row for row in rows if row not in moving}
+    winners = {}
     for row, new in moving.items():
-        if kept := taken.get(new):
-            if model is ObsLibFavorite:
-                kept.created_at = min(kept.created_at, row.created_at)
-            obs.delete(row)
-        else:
-            setattr(row, column, new)
-            taken[new] = row
+        kept = winners.get(new) or taken.get(new)
+        if kept is None:
+            winners[new] = row
+            continue
+        old = getattr(row, column)
+        wins = new not in winners and (column != "folder" or _replaces(_full(root, old), moves))
+        winner, loser = (row, kept) if wins else (kept, row)
+        if model is ObsLibFavorite:
+            winner.created_at = min(winner.created_at, loser.created_at)
+        obs.delete(loser)
+        if wins:
+            winners[new] = row
+    # The unit of work would run the re-keys before these deletes and hit UNIQUE.
+    obs.flush()
+    for new, row in winners.items():
+        setattr(row, column, new)
 
 
 def repath_observatory(obs: Session, folders: Sequence[tuple[int, str]], moves: PathMap) -> None:

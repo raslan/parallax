@@ -1,6 +1,8 @@
 import unicodedata
 from datetime import datetime
 
+import pytest
+
 from app.models.observatory import (
     ObsLibAlias,
     ObsLibColor,
@@ -89,13 +91,55 @@ def test_merge_destination_alias_and_cover_win(obs_db):
         ObsLibAlias(folder_id=1, folder="a", name="from a"),
         ObsLibAlias(folder_id=1, folder="b", name="from b"),
         ObsLibCover(folder_id=1, folder="a", cover_rel_path="a/x.jpg"),
+        ObsLibCover(folder_id=1, folder="b", cover_rel_path="b/y.jpg"),
         ObsLibFavorite(folder_id=1, rel_path="a/x.jpg", created_at=OLD),
         ObsLibFavorite(folder_id=1, rel_path="b/x.jpg", created_at=NEW),
     )
     _repath(obs_db, PathMap(files={"/m/a/x.jpg": "/m/b/x.jpg"}, folders={"/m/a": "/m/b"}))
     assert _aliases(obs_db) == {(1, "b"): "from b"}
-    assert _covers(obs_db) == {(1, "b"): "b/x.jpg"}
+    assert _covers(obs_db) == {(1, "b"): "b/y.jpg"}
     assert _favorites(obs_db) == [(1, "b/x.jpg", OLD)]
+
+
+def _rows_at(db, folder, name, date):
+    _add(
+        db,
+        ObsLibAlias(folder_id=1, folder=folder, name=name),
+        ObsLibCover(folder_id=1, folder=folder, cover_rel_path=f"{folder}/{name}.jpg"),
+        ObsLibColor(folder_id=1, folder=folder, cover_rel_path=f"{folder}/x.jpg", src_sig=name),
+        ObsLibPeaks(folder_id=1, rel_path=f"{folder}/z.mp3", buckets=name.encode()),
+        ObsLibFavorite(folder_id=1, rel_path=f"{folder}/x.jpg", created_at=date),
+    )
+
+
+def _assert_only(db, folder, name, date):
+    assert _aliases(db) == {(1, folder): name}
+    assert _covers(db) == {(1, folder): f"{folder}/{name}.jpg"}
+    assert [(r.folder, r.src_sig) for r in db.query(ObsLibColor)] == [(folder, name)]
+    assert [(r.rel_path, r.buckets) for r in db.query(ObsLibPeaks)] == [
+        (f"{folder}/z.mp3", name.encode())
+    ]
+    assert _favorites(db) == [(1, f"{folder}/x.jpg", date)]
+
+
+def test_rename_onto_a_stale_key_replaces_it(obs_db):
+    _rows_at(obs_db, "a", "live", NEW)
+    _rows_at(obs_db, "b", "stale", OLD)
+    _repath(obs_db, PathMap(dirs={"/m/a": "/m/b"}))
+    _assert_only(obs_db, "b", "live", OLD)
+
+
+@pytest.mark.parametrize(("source", "target"), [("a/s", "b/s"), ("a/s/t", "b/s/t")])
+def test_a_merge_into_a_new_subfolder_replaces_a_stale_key(obs_db, source, target):
+    _rows_at(obs_db, source, "live", NEW)
+    _rows_at(obs_db, target, "stale", OLD)
+    moves = PathMap(
+        files={f"/m/{source}/{n}": f"/m/{target}/{n}" for n in ("x.jpg", "z.mp3", "live.jpg")},
+        folders={f"/m/{source}": f"/m/{target}"},
+        fresh=frozenset({"/m/b/s"}),
+    )
+    _repath(obs_db, moves)
+    _assert_only(obs_db, target, "live", OLD)
 
 
 def test_two_folders_merged_into_one_leave_one_row(obs_db):

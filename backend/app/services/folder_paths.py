@@ -49,10 +49,13 @@ def _match(
 
 @dataclass(frozen=True)
 class PathMap:
+    """Overlapping maps (a new key that is also an old key) are unsupported: merges refuse them."""
+
     dirs: Mapping[str, str] = field(default_factory=dict)  # old abs dir -> new: moves the subtree
     files: Mapping[str, str] = field(default_factory=dict)  # old abs file -> new: wins over dirs
     # old abs dir a merge removes -> new: moves folder-valued data only, never a file row or key
     folders: Mapping[str, str] = field(default_factory=dict)
+    fresh: frozenset[str] = frozenset()  # new dirs a merge creates: nothing there is worth keeping
 
     @cached_property
     def for_folders(self) -> "PathMap":
@@ -88,6 +91,7 @@ class PathMap:
             dirs={new: old for old, new in self.dirs.items()},
             files={new: old for old, new in self.files.items()},
             folders={new: old for old, new in self.folders.items()},
+            fresh=frozenset(self.folders),
         )
 
 
