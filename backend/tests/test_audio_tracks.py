@@ -4,11 +4,10 @@ import os
 import struct
 import subprocess
 
-import mutagen
 import pytest
 from mutagen.mp4 import MP4, MP4FreeForm
 
-from app.services import audio_tracks
+from app.services import audio_tracks, mp4_boxes
 from app.services.audio_mix import normalize_language
 from app.services.audio_tracks import (
     Track,
@@ -581,44 +580,227 @@ def test_mp4_family_keeps_the_tags_ffmpeg_drops(tmp_path, ext):
     assert len(_chapters(path)) == 2
 
 
-def test_tags_that_cannot_be_carried_over_fail_the_file(tmp_path, monkeypatch):
+def test_metadata_that_cannot_be_carried_over_fails_the_file(tmp_path, monkeypatch):
     path = _tagged(tmp_path, "mp4")
     digest = _digest(path)
 
     def broken(src, out):
-        raise mutagen.MutagenError("no room")
+        raise mp4_boxes.BoxError("no room")
 
-    monkeypatch.setattr(audio_tracks.audio_tags, "copy_mp4_atoms", broken)
+    monkeypatch.setattr(audio_tracks.mp4_boxes, "restore_metadata", broken)
 
-    with pytest.raises(TrackChangeError, match="tags could not be copied"):
+    with pytest.raises(TrackChangeError, match="metadata could not be copied"):
         _apply(path, TrackChange(expect=("", "eng"), default=1))
 
     assert _digest(path) == digest
     assert not [p for p in tmp_path.iterdir() if p.name.startswith(".")]
 
 
+def _box(kind, payload):
+    return struct.pack(">I4s", 8 + len(payload), kind) + payload
+
+
+def _boxes(data):
+    found, at = [], 0
+    while at + 8 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, at)
+        if size == 1:
+            size = struct.unpack_from(">Q", data, at + 8)[0]
+        if size < 8:
+            break
+        found.append((kind, data[at : at + size]))
+        at += size
+    return found
+
+
+def _rewrite_moov(path, edit, tail=b""):
+    """Replace the children of `moov` with `edit(children)`. `moov` must be the last box, so that
+    no chunk offset moves."""
+    top = _boxes(path.read_bytes())
+    assert top[-1][0] == b"moov"
+    children = edit(_boxes(top[-1][1][8:]))
+    moov = _box(b"moov", b"".join(box for _, box in children))
+    path.write_bytes(b"".join(box for _, box in top[:-1]) + moov + tail)
+
+
+def _add_udta(path, *added, tail=b""):
+    def edit(children):
+        udta = b"".join(box[8:] for kind, box in children if kind == b"udta")
+        others = [c for c in children if c[0] != b"udta"]
+        return [*others, (b"udta", _box(b"udta", udta + b"".join(added)))]
+
+    _rewrite_moov(path, edit, tail)
+
+
+def _metadata(path):
+    """The movie-level metadata boxes: where each sits, and its bytes."""
+    found = []
+    for kind, box in _boxes(path.read_bytes()):
+        if kind == b"uuid":
+            found.append(("top", box))
+        if kind != b"moov":
+            continue
+        for name, child in _boxes(box[8:]):
+            if name == b"udta":
+                found += [("udta", c) for _, c in _boxes(child[8:])]
+            elif name in (b"meta", b"uuid"):
+                found.append(("moov", child))
+    return sorted(found)
+
+
+def _names(path):
+    return [(place, box[4:8]) for place, box in _metadata(path)]
+
+
+_XMP = b"<?xpacket begin=''?><x:xmpmeta xmlns:x='adobe:ns:meta/'/>"
+_XMP_UUID = bytes.fromhex("be7acfcb97a942e89c71999491e3afac")
+
+
 @pytest.mark.parametrize("ext", ["mp4", "mov"])
-def test_quicktime_keys_metadata_survives(tmp_path, ext):
+def test_xmp_and_vendor_boxes_survive(tmp_path, ext):
+    path = _simple(tmp_path, ext)
+    _add_udta(
+        path,
+        _box(b"XMP_", _XMP),
+        _box(b"FIRM", b"HD9.01"),
+        tail=_box(b"uuid", _XMP_UUID + _XMP),
+    )
+    before = _metadata(path)
+    assert {("udta", b"XMP_"), ("top", b"uuid")} <= set(_names(path))
+
+    _apply(path, TrackChange(expect=("", "eng"), default=1))
+
+    assert _metadata(path) == before
+    assert [t.language for t in probe_tracks(str(path))] == ["eng", ""]
+
+
+def test_an_android_gps_atom_stays_beside_its_keys(tmp_path):
+    path = _simple(
+        tmp_path, "mp4", "-movflags", "use_metadata_tags", "-metadata", "com.android.version=12"
+    )
+    place = b"+12.5000+034.5000/"
+    gps = _box(b"\xa9xyz", struct.pack(">HH", len(place), 0x15C7) + place)
+    _add_udta(path, gps)
+    before, tags = _metadata(path), _format_tags(path)
+    assert ("udta", gps) in before and tags["location"] == place.decode()
+
+    _apply(path, TrackChange(expect=("", "eng"), default=1))
+
+    assert _metadata(path) == before
+    assert _format_tags(path) == tags
+
+
+@pytest.mark.parametrize("ext", ["mp4", "mov"])
+def test_keys_metadata_stays_where_it_was(tmp_path, ext):
     path = _simple(
         tmp_path,
         ext,
         "-movflags", "use_metadata_tags", "-metadata", "com.apple.quicktime.make=Maker",
-        "-metadata:s:a:1", "title=Commentary",
+        "-metadata", "mykey=v", "-metadata:s:a:1", "title=Commentary",
     )  # fmt: skip
-    before = _format_tags(path)
+    before, tags = _metadata(path), _format_tags(path)
 
     _apply(path, TrackChange(expect=("", "eng"), default=1))
 
-    assert _format_tags(path) == before
-    assert before["com.apple.quicktime.make"] == "Maker"
+    assert _metadata(path) == before
+    assert _format_tags(path) == tags
+    assert tags["com.apple.quicktime.make"] == "Maker" and tags["mykey"] == "v"
     assert [t.title for t in probe_tracks(str(path))] == ["Commentary", None]
 
 
-def test_a_tag_that_would_go_missing_refuses_the_file(tmp_path):
-    path = _simple(tmp_path, "mp4", "-movflags", "use_metadata_tags", "-metadata", "mykey=v")
-    digest = _digest(path)
+def test_quicktime_keys_under_moov_stay_there(tmp_path):
+    path = _simple(
+        tmp_path,
+        "mov",
+        "-movflags", "use_metadata_tags", "-metadata", "com.apple.quicktime.make=Maker",
+    )  # fmt: skip
 
-    with pytest.raises(TrackChangeError, match="'mykey'"):
+    def as_an_iphone_writes_it(children):
+        udta = next(box for kind, box in children if kind == b"udta")
+        meta = next(box for kind, box in _boxes(udta[8:]) if kind == b"meta")
+        rest = [c for c in children if c[0] != b"udta"]
+        return [*rest, (b"meta", _box(b"meta", meta[12:]))]
+
+    _rewrite_moov(path, as_an_iphone_writes_it)
+    before = _metadata(path)
+    assert _names(path) == [("moov", b"meta")]
+
+    _apply(path, TrackChange(expect=("", "eng"), default=1))
+
+    assert _metadata(path) == before
+    assert _format_tags(path)["com.apple.quicktime.make"] == "Maker"
+
+
+def _video_digest(path):
+    return subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:v", "-c", "copy", "-f", "md5", "-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+
+
+@pytest.mark.parametrize("faststart", [True, False])
+@pytest.mark.parametrize("ext", ["mp4", "mov", "m4v"])
+def test_the_file_layout_is_kept(tmp_path, ext, faststart):
+    flags = ["-movflags", "faststart"] if faststart else []
+    source = _simple(tmp_path, "mov" if ext == "mov" else "mp4", *flags)
+    path = source.rename(tmp_path / f"layout.{ext}")
+    video, chapters = _video_digest(path), _chapters(path)
+
+    _apply(path, TrackChange(expect=("", "eng"), default=1))
+
+    order = [kind for kind, _ in _boxes(path.read_bytes())]
+    assert (order.index(b"moov") < order.index(b"mdat")) is faststart
+    assert _video_digest(path) == video and _chapters(path) == chapters
+    decoded = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0", "-c:s", "copy", "-f", "null", "-"],
+        capture_output=True,
+        check=True,
+    )
+    assert decoded.stderr == b""
+
+
+@pytest.mark.parametrize(("kind", "fmt"), [(b"stco", ">I"), (b"co64", ">Q")])
+def test_chunk_offsets_move_with_the_movie_data(kind, fmt):
+    def moov(*offsets):
+        table = struct.pack(">II", 0, len(offsets)) + b"".join(struct.pack(fmt, o) for o in offsets)
+        inner = _box(b"stbl", _box(kind, table))
+        return _box(b"moov", _box(b"trak", _box(b"mdia", _box(b"minf", inner))))
+
+    assert mp4_boxes.shift_chunks(moov(48, 4000), 100) == moov(148, 4100)
+
+
+def test_an_offset_that_no_longer_fits_is_an_error():
+    table = struct.pack(">III", 0, 1, 2**32 - 10)
+    moov = _box(b"moov", _box(b"trak", _box(b"stco", table)))
+
+    with pytest.raises(mp4_boxes.BoxError):
+        mp4_boxes.shift_chunks(moov, 100)
+
+
+def test_a_metadata_box_that_would_go_missing_refuses_the_file(tmp_path, monkeypatch):
+    path = _simple(tmp_path, "mp4")
+    _add_udta(path, _box(b"XMP_", _XMP))
+    digest = _digest(path)
+    monkeypatch.setattr(audio_tracks.mp4_boxes, "restore_metadata", lambda src, out: None)
+
+    with pytest.raises(TrackChangeError, match="XMP_"):
         _apply(path, TrackChange(expect=("", "eng"), default=1))
 
     assert _digest(path) == digest
+
+
+def test_a_tag_that_would_go_missing_refuses_the_file(clip, monkeypatch):
+    digest = _digest(clip)
+    real = audio_tracks._command
+
+    def forgetful(*args):
+        *cmd, out = real(*args)
+        return [*cmd, "-metadata", "title=", out]
+
+    monkeypatch.setattr(audio_tracks, "_command", forgetful)
+
+    with pytest.raises(TrackChangeError, match="'title' would be lost"):
+        _apply(clip, TrackChange(expect=("jpn", "eng"), default=1))
+
+    assert _digest(clip) == digest

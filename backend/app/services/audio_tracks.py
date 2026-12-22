@@ -11,9 +11,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-import mutagen
-
-from app.services import audio_tags, file_props, media_length
+from app.services import file_props, media_length, mp4_boxes
 from app.services.audio_mix import normalize_language
 from app.services.common import (
     kill_on_cancel,
@@ -194,7 +192,6 @@ def _command(
     result: list[Track],
     plan: StreamPlan,
     change: TrackChange,
-    keys_metadata: bool,
 ) -> list[str]:
     ext = os.path.splitext(tmp)[1]
     specs = plan.map_args[1::2]
@@ -221,11 +218,6 @@ def _command(
         args += ["-strict", "unofficial"]
         # The plan converts subtitles to mov_text, which the ones that got here already are.
         args += ["-c:s", "copy"]
-        if keys_metadata:
-            # QuickTime `keys` tags are dropped without the flag.
-            args += ["-movflags", "use_metadata_tags"]
-            brands = ("major_brand", "minor_version", "compatible_brands")
-            args += [a for tag in brands for a in ("-metadata", f"{tag}=")]
     if ext == ".m4v":
         # ffmpeg's own .m4v muxer drops track titles and refuses HEVC.
         args += ["-f", "mp4"]
@@ -264,13 +256,17 @@ def _run(cmd: list[str], size: int, job_id: int | None, progress: Callable[[floa
             raise TrackChangeError(text[-512:] or f"ffmpeg exit {proc.returncode}")
 
 
-def _carry_atoms(path: str, tmp: str) -> None:
+def _carry_boxes(path: str, tmp: str) -> None:
+    """Put the source's metadata boxes and layout on the finished MP4-family file."""
     try:
-        audio_tags.copy_mp4_atoms(path, tmp)
-    except mutagen.MutagenError as exc:
+        mp4_boxes.restore_metadata(path, tmp)
+        lost = mp4_boxes.missing_metadata(path, tmp)
+    except mp4_boxes.BoxError as exc:
         raise TrackChangeError(
-            "The file's tags could not be copied, so nothing was changed"
+            f"The file's metadata could not be copied ({exc}), so nothing was changed"
         ) from exc
+    if lost:
+        raise TrackChangeError(f"The metadata box {lost} would be lost, so nothing was changed")
 
 
 def _verify(path: str, tmp: str, result: list[Track], tags: dict, job_id: int | None) -> None:
@@ -314,11 +310,10 @@ def apply_change(
     cover_dir = tempfile.mkdtemp(prefix="covers_")
     try:
         plan = _plan(path, ext, cover_dir)
-        keys_metadata = any(tag.startswith("com.") for tag in tags)
-        cmd = _command(path, tmp, streams, result, plan, change, keys_metadata)
+        cmd = _command(path, tmp, streams, result, plan, change)
         _run(cmd, os.path.getsize(path), job_id, progress)
         if ext in _MP4_FAMILY:
-            _carry_atoms(path, tmp)
+            _carry_boxes(path, tmp)
         _verify(path, tmp, result, tags, job_id)
         file_props.copy_props(path, tmp)
         if taken := replace_source(tmp, path, path, None):
