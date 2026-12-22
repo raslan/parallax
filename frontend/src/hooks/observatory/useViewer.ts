@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import type { ObsEntry } from "@/types/observatory";
 
@@ -23,14 +23,29 @@ function markers(pushed: boolean, feed: boolean): ViewerState | undefined {
   return { ...(pushed ? { obViewer: true } : {}), ...(feed ? { obFeed: true } : {}) };
 }
 
-export function useViewer(entries: ObsEntry[]) {
+/** `entries` as they were ordered in `order`; the ones it does not name go last. */
+function inOrder<T extends ObsEntry>(entries: T[], order: string[] | null): T[] {
+  if (!order) return entries;
+  const at = new Map(order.map((path, i) => [path, i]));
+  const rank = (e: ObsEntry) => at.get(e.relPath) ?? order.length;
+  return [...entries].sort((a, b) => rank(a) - rank(b));
+}
+
+export function useViewer<T extends ObsEntry>(entries: T[]) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const state = useLocation().state as ViewerState | null;
   const pushedHere = state?.obViewer === true;
   const feed = state?.obFeed === true;
   const openPath = params.get("open");
-  const found = openPath === null ? -1 : entries.findIndex((e) => e.relPath === openPath);
+  // The order is held while a file is open: starring can re-sort the grid underneath.
+  const [order, setOrder] = useState<string[] | null>(null);
+  if (order !== null && openPath === null) setOrder(null);
+  else if (order === null && entries.some((e) => e.relPath === openPath)) {
+    setOrder(entries.map((e) => e.relPath));
+  }
+  const shown = useMemo(() => inOrder(entries, order), [entries, order]);
+  const found = openPath === null ? -1 : shown.findIndex((e) => e.relPath === openPath);
   const index = found === -1 ? null : found;
 
   const write = useCallback(
@@ -63,10 +78,10 @@ export function useViewer(entries: ObsEntry[]) {
   const step = useCallback(
     (delta: number) => {
       if (index === null) return;
-      const target = entries[index + delta];
+      const target = shown[index + delta];
       if (target) write(target.relPath, true, markers(pushedHere, feed));
     },
-    [entries, index, write, pushedHere, feed],
+    [shown, index, write, pushedHere, feed],
   );
   const setFeed = useCallback(
     (on: boolean) => {
@@ -75,5 +90,5 @@ export function useViewer(entries: ObsEntry[]) {
     [openPath, write, pushedHere],
   );
 
-  return { index, feed, open, openFeed, close, step, setFeed };
+  return { entries: shown, index, feed, open, openFeed, close, step, setFeed };
 }

@@ -256,6 +256,25 @@ describe("Folders page", () => {
     await waitFor(() => expect(first()).toMatch(/ramen\.jpg$/));
   });
 
+  it("starring under the open viewer keeps your place when Favorites first is on", async () => {
+    localStorage.setItem(
+      "parallax-observatory-sort",
+      '{"sort":"added","dir":"desc","favoritesFirst":true}',
+    );
+    renderAt(JAPAN);
+    await screen.findByRole("button", { name: "torii gate.jpg" });
+    const order = () =>
+      [...document.querySelectorAll("[data-ob-entry]")].map((n) => n.getAttribute("aria-label")!);
+    const [, , opened, neighbour] = order();
+    fireEvent.click(screen.getByRole("button", { name: opened }));
+    const dialog = await screen.findByRole("dialog");
+    const star = () => within(dialog).getByRole("button", { name: `Favorite ${opened}` });
+    fireEvent.click(star());
+    await waitFor(() => expect(star().getAttribute("aria-pressed")).toBe("true"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    expect(within(dialog).getByRole("button", { name: `Favorite ${neighbour}` })).toBeTruthy();
+  });
+
   it("hides the sort control on a page with only folders", async () => {
     renderAt("/observatory/folders?path=Travel");
     await screen.findByRole("button", { name: /Japan 2023/ });

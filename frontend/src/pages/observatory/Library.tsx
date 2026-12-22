@@ -166,7 +166,7 @@ function AllFiles() {
       )}
       {viewer.index !== null && (
         <ViewerModal
-          entries={viewable}
+          entries={viewer.entries}
           index={viewer.index}
           onIndexChange={(i) => viewer.step(i - (viewer.index ?? i))}
           onClose={viewer.close}
@@ -175,7 +175,7 @@ function AllFiles() {
           feed={viewer.feed}
           onFeedChange={viewer.setFeed}
           getFolder={(i) => {
-            const e = viewable[i];
+            const e = viewer.entries[i];
             if (!e) return null;
             return {
               label: e.folderName,

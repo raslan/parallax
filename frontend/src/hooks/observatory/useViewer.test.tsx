@@ -73,6 +73,23 @@ describe("useViewer", () => {
     expect(result.current.loc.search).toBe("?path=x");
   });
 
+  it("keeps the order it opened with: fresh objects, gone files out, new ones last", () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={["/?open=b.jpg"]}>{children}</MemoryRouter>
+    );
+    const { result, rerender } = renderHook(({ list }) => useViewer(list), {
+      wrapper,
+      initialProps: { list: entries },
+    });
+    const starred = { ...mk("c.jpg"), favorite: true };
+    rerender({ list: [mk("d.jpg"), starred, mk("b.jpg")] });
+    expect(result.current.entries.map((e) => e.relPath)).toEqual(["b.jpg", "c.jpg", "d.jpg"]);
+    expect(result.current.entries[1]).toBe(starred);
+    expect(result.current.index).toBe(0);
+    act(() => result.current.close());
+    expect(result.current.entries.map((e) => e.relPath)).toEqual(["d.jpg", "c.jpg", "b.jpg"]);
+  });
+
   describe("Feed", () => {
     it("openFeed opens in Feed and marks the entry as ours", () => {
       const { result } = setup("/?path=x");

@@ -354,7 +354,7 @@ export function Folders() {
       )}
       {viewer.index !== null && (
         <ViewerModal
-          entries={viewable}
+          entries={viewer.entries}
           index={viewer.index}
           onIndexChange={(i) => viewer.step(i - (viewer.index ?? i))}
           onClose={viewer.close}
@@ -363,7 +363,7 @@ export function Folders() {
           feed={viewer.feed}
           onFeedChange={viewer.setFeed}
           getFolder={(i) => {
-            const e = viewable[i];
+            const e = viewer.entries[i];
             if (!e) return null;
             // Browsing, every file is in the open folder: tapping it just leaves Feed.
             if (v.browse === "browse") {
