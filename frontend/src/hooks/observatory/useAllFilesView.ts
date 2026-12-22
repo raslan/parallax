@@ -12,7 +12,7 @@ import { useCurrentRoot } from "./useCurrentRoot";
  */
 export function useAllFilesView() {
   const [kind, setKind] = useState<LibraryKind>("all");
-  const { sort, dir, setSort, toggleDir } = useEntrySort();
+  const { sort, dir, setSort, toggleDir, favoritesFirst, toggleFavoritesFirst } = useEntrySort();
   const [browse, setBrowse] = useState<LibraryBrowse>("browse");
 
   const { rootId } = useCurrentRoot();
@@ -20,7 +20,11 @@ export function useAllFilesView() {
   // never hides the new library's files.
   const filter = useKindFilter(kind, setKind, String(rootId ?? ""), rootId);
   // The server narrows by kind too, so Photos or Videos never downloads the other kind.
-  const all = useObservatoryAll(kind === "all" ? undefined : kind, { sort, dir }, rootId);
+  const all = useObservatoryAll(
+    kind === "all" ? undefined : kind,
+    { sort, dir, favoritesFirst },
+    rootId,
+  );
 
   const { matches } = filter;
   // The server never returns audio and already narrows by kind; only the page's own narrowing is left.
@@ -43,6 +47,8 @@ export function useAllFilesView() {
     sortDir: dir,
     setSort,
     toggleSortDir: toggleDir,
+    favoritesFirst,
+    toggleFavoritesFirst,
     browse,
     setBrowse,
     builder: filter.builder,

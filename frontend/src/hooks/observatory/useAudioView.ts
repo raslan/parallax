@@ -14,10 +14,10 @@ import { useCurrentRoot } from "./useCurrentRoot";
  */
 export function useAudioView() {
   const { rootId, root } = useCurrentRoot();
-  const { sort, dir, setSort, toggleDir } = useEntrySort();
+  const { sort, dir, setSort, toggleDir, favoritesFirst, toggleFavoritesFirst } = useEntrySort();
   const { path, folder, openFolder } = useStartFolder(
     root?.audioStart ?? null,
-    { kind: "audio", sort, dir },
+    { kind: "audio", sort, dir, favoritesFirst },
     rootId,
   );
 
@@ -73,6 +73,8 @@ export function useAudioView() {
     sortDir: dir,
     setSort,
     toggleSortDir: toggleDir,
+    favoritesFirst,
+    toggleFavoritesFirst,
     builder: filter.builder,
     search: filter.quickText,
     setSearch: filter.setQuickText,

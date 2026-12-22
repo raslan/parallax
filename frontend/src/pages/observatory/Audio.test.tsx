@@ -373,6 +373,18 @@ describe("Audio page", () => {
     });
   });
 
+  it("Favorites first leads the list with the starred recording", async () => {
+    renderAt(FIELD);
+    await screen.findByRole("button", { name: "Play forest at dawn.wav" });
+    const first = () =>
+      screen.getAllByRole("button", { name: /^Play / })[0]!.getAttribute("aria-label");
+    expect(first()).not.toBe("Play rain on tin roof.flac");
+    await openViewOptions();
+    fireEvent.click(screen.getByRole("switch", { name: "Favorites first" }));
+    closeViewOptions();
+    await waitFor(() => expect(first()).toBe("Play rain on tin roof.flac"));
+  });
+
   it("the Favorites view lists only favorite recordings", async () => {
     renderAt(FIELD);
     fireEvent.click(await screen.findByRole("radio", { name: "Favorites" }));

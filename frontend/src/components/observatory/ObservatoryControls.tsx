@@ -1,6 +1,7 @@
 import { GalleryVertical, LayoutGrid, Star } from "lucide-react";
 import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
 import { ToolbarSearch } from "@/components/DataToolbar";
+import { Switch } from "@/components/ui/switch";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { OB_CONTROL } from "@/lib/observatoryControls";
 import { GRID_SIZES, type GridSize } from "@/lib/observatoryGrid";
@@ -101,6 +102,19 @@ export function ObservatoryControls({
           }
           className="ob-shell outline-hidden"
           triggerClassName={cn(ROW_BUTTON, "relative")}
+          // Favorites views hold starred files only, so there is nothing to put first.
+          children={
+            options.showSort &&
+            browse !== "favorites" && (
+              <label className="flex items-center justify-between gap-3 text-xs pointer-coarse:min-h-11">
+                Favorites first
+                <Switch
+                  checked={options.favoritesFirst}
+                  onCheckedChange={options.onFavoritesFirst}
+                />
+              </label>
+            )
+          }
           before={
             <>
               {kind !== undefined && onKind && (

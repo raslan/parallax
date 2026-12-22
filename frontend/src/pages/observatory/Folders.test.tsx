@@ -246,6 +246,16 @@ describe("Folders page", () => {
     expect(order().at(-1)).toMatch(/\.jpg$/);
   });
 
+  it("Favorites first leads the folder with its starred file", async () => {
+    renderAt(JAPAN);
+    await screen.findByRole("button", { name: "torii gate.jpg" });
+    const first = () => document.querySelector("[data-ob-entry]")!.getAttribute("data-ob-entry");
+    expect(first()).not.toMatch(/ramen/);
+    await openViewOptions();
+    fireEvent.click(screen.getByRole("switch", { name: "Favorites first" }));
+    await waitFor(() => expect(first()).toMatch(/ramen\.jpg$/));
+  });
+
   it("hides the sort control on a page with only folders", async () => {
     renderAt("/observatory/folders?path=Travel");
     await screen.findByRole("button", { name: /Japan 2023/ });

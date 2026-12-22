@@ -13,7 +13,7 @@ import { useCurrentRoot } from "./useCurrentRoot";
  */
 export function useLibraryView() {
   const [kind, setKind] = useState<LibraryKind>("all");
-  const { sort, dir, setSort, toggleDir } = useEntrySort();
+  const { sort, dir, setSort, toggleDir, favoritesFirst, toggleFavoritesFirst } = useEntrySort();
   const [browse, setBrowseState] = useState<LibraryBrowse>("browse");
   const [favoritesLayout, setFavoritesLayoutState] = useState<FavoritesLayout>("folders");
   const [favoritesIn, setFavoritesIn] = useState<string | null>(null);
@@ -28,7 +28,7 @@ export function useLibraryView() {
   const { rootId, root } = useCurrentRoot();
   const { path, folder, openFolder } = useStartFolder(
     root?.mediaStart ?? null,
-    { sort, dir },
+    { sort, dir, favoritesFirst },
     rootId,
   );
   const filter = useKindFilter(kind, setKind, path, rootId);
@@ -82,6 +82,8 @@ export function useLibraryView() {
     sortDir: dir,
     setSort,
     toggleSortDir: toggleDir,
+    favoritesFirst,
+    toggleFavoritesFirst,
     browse,
     setBrowse,
     favoritesLayout,

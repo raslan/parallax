@@ -104,6 +104,20 @@ describe("Library landing", () => {
     );
   });
 
+  it("Favorites first leads the grid with the starred files", async () => {
+    renderAt("/observatory?root=1");
+    await loaded();
+    const stars = () =>
+      [...document.querySelectorAll("[data-ob-entry]")].map((n) =>
+        n.parentElement!.querySelector("[aria-pressed]")!.getAttribute("aria-pressed"),
+      );
+    expect(stars()[0]).toBe("false");
+    await openViewOptions();
+    fireEvent.click(screen.getByRole("switch", { name: "Favorites first" }));
+    closeViewOptions();
+    await waitFor(() => expect(stars()[0]).toBe("true"));
+  });
+
   it("Favorites narrows the same grid to starred files, as one flat list", async () => {
     renderAt("/observatory?root=1");
     await loaded();

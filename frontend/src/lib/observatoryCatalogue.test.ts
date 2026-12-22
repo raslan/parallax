@@ -125,6 +125,47 @@ describe("allFiles", () => {
   });
 });
 
+describe("favorites first", () => {
+  const rows = [
+    row("a.mp4", "video", { size: 1, duration: 5 }),
+    row("b.jpg", "image", { size: 2 }),
+    row("c.mp4", "video", { size: 3, duration: 9 }),
+    row("d.jpg", "image", { size: 4 }),
+    row("Zed/x.jpg", "image"),
+    row("Alpha/y.jpg", "image"),
+  ];
+  const lib = buildLibrary(rows, {
+    ...NONE,
+    favorites: ["b.jpg", "c.mp4", "Zed/x.jpg"].map((path) => ({ path, createdAt: "" })),
+  });
+  const names = (list: { name: string }[]) => list.map((e) => e.name);
+
+  it("puts starred files first, each group in the chosen sort and direction", () => {
+    const sorted = (dir: "asc" | "desc") =>
+      names(folderView(lib, "", { sort: "size", dir, favoritesFirst: true })!.entries);
+    expect(sorted("asc")).toEqual(["b.jpg", "c.mp4", "a.mp4", "d.jpg"]);
+    expect(sorted("desc")).toEqual(["c.mp4", "b.jpg", "d.jpg", "a.mp4"]);
+    expect(names(allFiles(lib, undefined, { sort: "name", favoritesFirst: true }))).toEqual([
+      "b.jpg",
+      "c.mp4",
+      "x.jpg",
+      "a.mp4",
+      "d.jpg",
+      "y.jpg",
+    ]);
+  });
+
+  it("keeps a starred file with no value for the key ahead of the unstarred ones", () => {
+    const view = folderView(lib, "", { sort: "duration", dir: "desc", favoritesFirst: true })!;
+    expect(names(view.entries)).toEqual(["c.mp4", "b.jpg", "a.mp4", "d.jpg"]);
+  });
+
+  it("leaves folders A to Z", () => {
+    const view = folderView(lib, "", { favoritesFirst: true })!;
+    expect(view.subfolders.map((f) => f.name)).toEqual(["Alpha", "Zed"]);
+  });
+});
+
 describe("search", () => {
   const lib = buildLibrary(ROWS, { ...NONE, aliases: [{ folder: "a/b", name: "Holiday" }] });
 

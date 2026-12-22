@@ -98,6 +98,15 @@ describe("fieldsFor", () => {
     expect(field("video", "size").test!(gone, "lt", 1000000)).toBe(false);
   });
 
+  it("still reads the star of a gone file, which has no row", () => {
+    const gone = { ...entry(), row: null, favorite: true };
+    const audio = audioEntryFields.find((f) => f.key === "favorite")!;
+    for (const f of [field("all", "favorite"), field("image", "favorite"), audio]) {
+      expect(f.test!(gone, "eq", true)).toBe(true);
+      expect(f.test!(gone, "neq", true)).toBe(false);
+    }
+  });
+
   it("filters photos on content detections once they are loaded", () => {
     const heavy: Heavy = new Map([
       [1, { id: 1, detections: [{ label: "FACE_FEMALE", confidence: 0.9 }] }],

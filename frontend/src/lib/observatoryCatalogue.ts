@@ -207,8 +207,19 @@ function sortValue(e: ObsEntry, sort: ObsSort): number | string | null {
   }
 }
 
+type SortOptions = { sort?: ObsSort; dir?: ObsSortDir; favoritesFirst?: boolean };
+
+function sortEntries<T extends ObsEntry>(
+  entries: T[],
+  { sort = "name", dir, favoritesFirst }: SortOptions,
+): T[] {
+  const sorted = sortByKey(entries, sort, dir);
+  if (!favoritesFirst) return sorted;
+  return [...sorted.filter((e) => e.favorite), ...sorted.filter((e) => !e.favorite)];
+}
+
 /** The natural name breaks every tie; a file with no value for the key stays last either way. */
-function sortEntries<T extends ObsEntry>(entries: T[], sort: ObsSort, dir?: ObsSortDir): T[] {
+function sortByKey<T extends ObsEntry>(entries: T[], sort: ObsSort, dir?: ObsSortDir): T[] {
   const desc = dir === undefined ? !ASCENDING_FIRST.has(sort) : dir === "desc";
   const byName = [...entries].sort((a, b) => naturalCompare(a.name, b.name));
   if (sort === "name") return desc ? byName.reverse() : byName;
@@ -248,7 +259,7 @@ export function folderView(
     folder: folderOf(lib, path),
     breadcrumbs: crumbs,
     subfolders,
-    entries: sortEntries(here, opts.sort ?? "name", opts.dir),
+    entries: sortEntries(here, opts),
   };
 }
 
@@ -256,7 +267,7 @@ export function folderView(
 export function allFiles(
   lib: ObsLibrary,
   kind: "video" | "image" | undefined,
-  opts: { sort: ObsSort; dir?: ObsSortDir },
+  opts: SortOptions,
   under = "",
 ): ObsAllEntry[] {
   const prefix = under === "" ? "" : `${under}/`;
@@ -273,7 +284,7 @@ export function allFiles(
         folderName: folder === "" ? ROOT_NAME : (named ?? baseName(folder)),
       };
     });
-  return sortEntries(list, opts.sort, opts.dir);
+  return sortEntries(list, opts);
 }
 
 /** Lower-case with accents removed, so "Café" is found by "cafe". */

@@ -1,6 +1,7 @@
 import type { FieldDef } from "@/hooks/useQueryBuilder";
 import { audioFields } from "@/lib/audioFields";
 import { catalogueToAudioFile } from "@/lib/audioFile";
+import { favoriteField } from "@/lib/fileFieldFactories";
 import { catalogueToImageFile } from "@/lib/imageFile";
 import { imageFields } from "@/lib/imageFields";
 import { catalogueToVideoFile } from "@/lib/videoFile";
@@ -14,19 +15,22 @@ export type Heavy = ReadonlyMap<number, CatalogueHeavy>;
 /**
  * A field list written for one file shape, offered over entries: each test runs on the entry's
  * catalogue row turned into that shape. An entry with no row (a favorite whose file is gone)
- * fails every test, as a file with no value does.
+ * fails every test, as a file with no value does, except the star, which the entry itself has.
  */
 function over<F>(fields: FieldDef<F>[], toFile: (e: ObsEntry) => F | null): FieldDef<ObsEntry>[] {
-  return fields.map((field) => ({
-    ...field,
-    getRowId: undefined,
-    test:
-      field.test &&
-      ((e: ObsEntry, operator, value) => {
-        const file = toFile(e);
-        return file !== null && field.test!(file, operator, value);
-      }),
-  }));
+  return fields.map((field) => {
+    if (field.key === "favorite") return favoriteField((e: ObsEntry) => e.favorite);
+    return {
+      ...field,
+      getRowId: undefined,
+      test:
+        field.test &&
+        ((e: ObsEntry, operator, value) => {
+          const file = toFile(e);
+          return file !== null && field.test!(file, operator, value);
+        }),
+    };
+  });
 }
 
 const videoOf = (e: ObsEntry) =>

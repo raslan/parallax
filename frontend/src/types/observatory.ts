@@ -37,6 +37,8 @@ export type ObsViewOptions = {
   onSortDir: () => void;
   /** False hides the sort: it orders files only (folders are always A to Z). */
   showSort: boolean;
+  favoritesFirst: boolean;
+  onFavoritesFirst: () => void;
   favoritesLayout?: FavoritesLayout;
   onFavoritesLayout?: (v: FavoritesLayout) => void;
   registry: FieldDef<ObsEntry>[];
@@ -147,4 +149,9 @@ export type ObsFavoriteResult = { relPath: string; favorite: boolean };
 
 export type ObsThumbSize = 240 | 480 | 960;
 
-export type ObsFolderOptions = { kind?: ObsKind; sort?: ObsSort; dir?: ObsSortDir };
+export type ObsFolderOptions = {
+  kind?: ObsKind;
+  sort?: ObsSort;
+  dir?: ObsSortDir;
+  favoritesFirst?: boolean;
+};

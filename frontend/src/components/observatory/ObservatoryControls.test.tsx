@@ -55,6 +55,7 @@ function Page({
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<ObsSort>("added");
   const [dir, setDir] = useState<ObsSortDir>("desc");
+  const [favoritesFirst, setFavoritesFirst] = useState(false);
   const registry = useMemo(() => fieldsFor("all", new Map()), []);
   const builder = useQueryBuilder(registry);
   return (
@@ -79,6 +80,8 @@ function Page({
       }}
       onSortDir={() => setDir((d) => (d === "asc" ? "desc" : "asc"))}
       showSort={showSort}
+      favoritesFirst={favoritesFirst}
+      onFavoritesFirst={() => setFavoritesFirst((on) => !on)}
       registry={registry}
       builder={builder}
     />
@@ -164,6 +167,31 @@ describe("View & Filter sheet", () => {
         .compareDocumentPosition(within(sheet).getByRole("combobox", { name: "Sort" })) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("has a Favorites first switch under the sort, off until pressed, not in the badge", async () => {
+    render(<Page />);
+    const sheet = await openViewOptions();
+    const toggle = within(sheet).getByRole("switch", { name: "Favorites first" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(
+      within(sheet).getByRole("combobox", { name: "Sort" }).compareDocumentPosition(toggle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    closeViewOptions();
+    expect(screen.getByRole("button", { name: "View & Filter" })).toBeTruthy();
+  });
+
+  it.each([
+    ["the Favorites view", true, true],
+    ["a view with no files to sort", false, false],
+  ])("has no Favorites first switch in %s", async (_, favorites, showSort) => {
+    render(<Page showSort={showSort} />);
+    if (favorites) fireEvent.click(screen.getByRole("radio", { name: "Favorites" }));
+    const sheet = await openViewOptions();
+    expect(within(sheet).queryByRole("switch", { name: "Favorites first" })).toBeNull();
   });
 
   it("leaves out what the page does not have", async () => {

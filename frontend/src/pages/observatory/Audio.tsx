@@ -294,6 +294,8 @@ export function Audio() {
         onSort={v.setSort}
         sortDir={v.sortDir}
         onSortDir={v.toggleSortDir}
+        favoritesFirst={v.favoritesFirst}
+        onFavoritesFirst={v.toggleFavoritesFirst}
         showSort={
           v.browse === "browse" ? folder.data.entries.length > 0 : v.favoriteEntries.length > 0
         }

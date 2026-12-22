@@ -192,6 +192,8 @@ export function Folders() {
         onSort={v.setSort}
         sortDir={v.sortDir}
         onSortDir={v.toggleSortDir}
+        favoritesFirst={v.favoritesFirst}
+        onFavoritesFirst={v.toggleFavoritesFirst}
         gridSize={gridSize}
         onGridSize={setGridSize}
         showSort={

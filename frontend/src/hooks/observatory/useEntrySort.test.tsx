@@ -24,6 +24,29 @@ describe("useEntrySort", () => {
     expect(again.result.current.dir).toBe("asc");
   });
 
+  it("remembers Favorites first, which a new key or direction leaves alone", () => {
+    const first = renderHook(() => useEntrySort());
+    expect(first.result.current.favoritesFirst).toBe(false);
+    act(() => first.result.current.toggleFavoritesFirst());
+    act(() => first.result.current.setSort("size"));
+    act(() => first.result.current.toggleDir());
+    first.unmount();
+    const again = renderHook(() => useEntrySort());
+    expect(again.result.current.favoritesFirst).toBe(true);
+    act(() => again.result.current.toggleFavoritesFirst());
+    expect(again.result.current).toMatchObject({
+      sort: "size",
+      dir: "asc",
+      favoritesFirst: false,
+    });
+  });
+
+  it("reads a sort saved without Favorites first as off", () => {
+    localStorage.setItem("parallax-observatory-sort", '{"sort":"size","dir":"asc"}');
+    const { result } = renderHook(() => useEntrySort());
+    expect(result.current).toMatchObject({ sort: "size", dir: "asc", favoritesFirst: false });
+  });
+
   it("still works for the session when the browser refuses to store", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("nope");

@@ -115,6 +115,8 @@ function AllFiles() {
         onSort={v.setSort}
         sortDir={v.sortDir}
         onSortDir={v.toggleSortDir}
+        favoritesFirst={v.favoritesFirst}
+        onFavoritesFirst={v.toggleFavoritesFirst}
         gridSize={gridSize}
         onGridSize={setGridSize}
         showSort={v.all.isPending || v.all.data.length > 0}
