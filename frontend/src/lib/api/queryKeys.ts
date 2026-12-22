@@ -25,6 +25,9 @@ export const qk = {
   removedLibraryFolders: () => ["library-folders", "removed"] as const,
   libraryFolderLeftovers: (id: number) => ["library-folders", id, "leftovers"] as const,
   libraryFolderPreview: (path: string) => ["library-folders", "preview", path] as const,
+  libraryFolderDirs: (id: number) => ["library-folders", id, "folders"] as const,
+  libraryFolderMergePreview: (id: number, source: string, dest: string) =>
+    ["library-folders", id, "merge-preview", source, dest] as const,
   catalogue: (folderId: number, kind: CatalogueKind) => ["catalogue", folderId, kind] as const,
   catalogueHeavy: (folderId: number, kind: CatalogueKind, fields: string[], scope = "") =>
     ["catalogue", "heavy", folderId, kind, fields.join(","), scope] as const,

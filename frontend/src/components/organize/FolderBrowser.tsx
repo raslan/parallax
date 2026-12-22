@@ -49,6 +49,7 @@ export function FolderBrowser({
   linkTo,
   onDelete,
   onRename,
+  onMerge,
   onDeleteOpen,
   leaving,
   redact = false,
@@ -64,6 +65,7 @@ export function FolderBrowser({
   linkTo: (path: string) => To;
   onDelete?: (folder: FolderNodeInfo) => void;
   onRename?: (folder: FolderNodeInfo) => void;
+  onMerge?: (folder: FolderNodeInfo) => void;
   /** Delete the open folder itself (header action); omit at the root. */
   onDeleteOpen?: () => void;
   /** Subfolder paths playing their delete exit animation. */
@@ -166,6 +168,7 @@ export function FolderBrowser({
               to={linkTo(f.path)}
               onDelete={onDelete}
               onRename={onRename}
+              onMerge={onMerge}
               redact={redact}
             />
           )}
@@ -206,6 +209,7 @@ export function FolderBrowser({
                 to={linkTo(f.path)}
                 onDelete={onDelete}
                 onRename={onRename}
+                onMerge={onMerge}
                 redact={redact}
               />
             )}

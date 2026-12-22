@@ -36,6 +36,7 @@ export const api = {
 
 export { qk } from "./queryKeys";
 export { imageApi } from "./images";
+export { folderOpsApi } from "./folderOps";
 export { modelsApi } from "./models";
 export { subtitlesApi } from "./subtitles";
 export { hardwareApi } from "./hardware";

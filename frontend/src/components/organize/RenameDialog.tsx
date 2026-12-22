@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { Loader2, Pencil } from "lucide-react";
+import { GitMerge, Loader2, Pencil } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { getErrorMessage } from "@/lib/api/client";
+import { errorCode, getErrorMessage } from "@/lib/api/client";
 import {
   planBulkRename,
   planSingleRename,
@@ -47,6 +47,7 @@ export function RenameDialog({
   items,
   taken,
   onSubmit,
+  onConflict,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -54,6 +55,8 @@ export function RenameDialog({
   items: readonly RenameItem[];
   taken: ReadonlySet<string>;
   onSubmit: (items: RenameItem[]) => Promise<void>;
+  /** Offers "Merge instead" when the server says the typed name is a folder that exists. */
+  onConflict?: (name: string) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -64,6 +67,7 @@ export function RenameDialog({
           items={items}
           taken={taken}
           onSubmit={onSubmit}
+          onConflict={onConflict}
           onClose={() => onOpenChange(false)}
         />
       </FitDialogContent>
@@ -76,12 +80,14 @@ function RenameForm({
   items,
   taken,
   onSubmit,
+  onConflict,
   onClose,
 }: {
   noun: "file" | "folder";
   items: readonly RenameItem[];
   taken: ReadonlySet<string>;
   onSubmit: (items: RenameItem[]) => Promise<void>;
+  onConflict?: (name: string) => void;
   onClose: () => void;
 }) {
   const single = items.length === 1 ? items[0] : undefined;
@@ -89,6 +95,7 @@ function RenameForm({
     defaultValues: { name: single?.name ?? "", find: "", replace: "", regex: false },
   });
   const [submitError, setSubmitError] = useState("");
+  const [conflict, setConflict] = useState("");
   const [name, find, replace, regex] = useWatch({
     control,
     name: ["name", "find", "replace", "regex"],
@@ -102,11 +109,13 @@ function RenameForm({
 
   const submit = handleSubmit(async () => {
     setSubmitError("");
+    setConflict("");
     try {
       await onSubmit(ready.map((r) => ({ path: r.path, name: r.newName })));
       onClose();
     } catch (e) {
       setSubmitError(getErrorMessage(e, `Could not rename the ${noun}s`));
+      if (errorCode(e) === "folder_exists") setConflict(ready[0]?.newName ?? "");
     }
   });
 
@@ -179,6 +188,7 @@ function RenameForm({
           </div>
         )}
         {submitError && <p className="text-xs text-destructive">{submitError}</p>}
+        <MergeInstead taken={conflict} typed={singleRow?.newName} onConflict={onConflict} />
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
             Cancel
@@ -194,6 +204,25 @@ function RenameForm({
         </DialogFooter>
       </form>
     </>
+  );
+}
+
+/** Shown while the field still holds the name the server refused. */
+function MergeInstead({
+  taken,
+  typed,
+  onConflict,
+}: {
+  taken: string;
+  typed: string | undefined;
+  onConflict?: (name: string) => void;
+}) {
+  if (!onConflict || taken === "" || typed !== taken) return null;
+  return (
+    <Button type="button" variant="outline" size="sm" onClick={() => onConflict(taken)}>
+      <GitMerge className="mr-2 h-3.5 w-3.5" />
+      Merge instead
+    </Button>
   );
 }
 

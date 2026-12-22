@@ -6,7 +6,7 @@ import { ScopePill } from "@/components/browse/ScopePill";
 import { FolderBrowser } from "@/components/organize/FolderBrowser";
 import { cleanFolder, type FolderView, type Scope } from "@/lib/libraryScope";
 import type { FolderSortKey } from "@/lib/organizeSort";
-import type { OrganizeFolder } from "@/types/organize";
+import type { FolderNodeInfo, OrganizeFolder } from "@/types/organize";
 
 /** The breadcrumb path that stands for the list of libraries (no real folder path starts with NUL). */
 const LIBRARIES = "\0libraries";
@@ -33,6 +33,8 @@ export function LibraryBrowse({
   sortDir,
   onSort,
   actions,
+  onRename,
+  onMerge,
   children,
 }: {
   libraryName: string;
@@ -51,6 +53,9 @@ export function LibraryBrowse({
   onSort: (key: FolderSortKey) => void;
   /** The page's controls at the right of the scope pill (its View & Filter button). */
   actions?: ReactNode;
+  /** The folder cards' own buttons (the Files pages). */
+  onRename?: (folder: FolderNodeInfo) => void;
+  onMerge?: (folder: FolderNodeInfo) => void;
   children?: ReactNode;
 }) {
   const open = useMemo<OrganizeFolder | undefined>(() => {
@@ -88,6 +93,8 @@ export function LibraryBrowse({
         onSort={onSort}
         linkTo={(path) => linkTo(path === LIBRARIES ? null : path)}
         emptyDescription="Nothing in this folder yet."
+        onRename={onRename}
+        onMerge={onMerge}
       />
       {children}
     </div>

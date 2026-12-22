@@ -81,6 +81,7 @@ export function AudioFiles() {
         onSearch={setSearch}
         registry={audioFields}
         builder={builder}
+        folderActions
       >
         {!files ? (
           <ListSkeleton />

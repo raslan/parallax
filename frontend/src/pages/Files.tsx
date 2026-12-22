@@ -62,6 +62,7 @@ export function Files() {
       onSearch={setSearch}
       registry={videoFields}
       builder={builder}
+      folderActions
     >
       {!view ? (
         <GridSkeleton />

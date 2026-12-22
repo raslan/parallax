@@ -15,6 +15,14 @@ export interface LibraryFolder {
   obs_audio_start: string | null;
 }
 
+/** What merging one folder into another would do. */
+export interface MergePreview {
+  files: number;
+  renamed: number;
+  /** The files have to be copied between drives, so the merge runs as a job. */
+  copies: boolean;
+}
+
 /** Originals kept on disk for one type of a folder. */
 export interface KindLeftovers {
   kind: CatalogueKind;

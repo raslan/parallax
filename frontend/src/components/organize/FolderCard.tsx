@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { Link, type To } from "react-router";
-import { Folder, Pencil, Trash2 } from "lucide-react";
+import { Folder, GitMerge, Pencil, Trash2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { IconButton } from "@/components/IconButton";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -85,6 +85,7 @@ export function FolderCard({
   to,
   onDelete,
   onRename,
+  onMerge,
   redact = false,
 }: {
   folder: FolderNodeInfo;
@@ -97,6 +98,7 @@ export function FolderCard({
   to: To;
   onDelete?: (folder: FolderNodeInfo) => void;
   onRename?: (folder: FolderNodeInfo) => void;
+  onMerge?: (folder: FolderNodeInfo) => void;
   redact?: boolean;
 }) {
   const exit = leaving
@@ -109,7 +111,7 @@ export function FolderCard({
   const style = { "--stagger": index } as CSSProperties;
   const actionClass =
     "touch-target flex h-7 w-7 items-center justify-center rounded-md border bg-px-elevated text-muted-foreground opacity-0 transition-[opacity,color,border-color] duration-100 focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100";
-  const trash = (onDelete || onRename) && (
+  const trash = (onDelete || onRename || onMerge) && (
     <div
       className={cn(
         // Far enough apart on touch that the two 44px hit areas do not overlap.
@@ -124,6 +126,15 @@ export function FolderCard({
           className={cn(actionClass, "hover:border-primary/50 hover:text-primary")}
         >
           <Pencil className="h-3.5 w-3.5" />
+        </IconButton>
+      )}
+      {onMerge && (
+        <IconButton
+          label={`Merge ${name} into…`}
+          onClick={() => onMerge(folder)}
+          className={cn(actionClass, "hover:border-primary/50 hover:text-primary")}
+        >
+          <GitMerge className="h-3.5 w-3.5" />
         </IconButton>
       )}
       {onDelete && (

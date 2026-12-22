@@ -62,6 +62,7 @@ export function Images() {
       registry={imageFields}
       builder={builder}
       error={error}
+      folderActions
     >
       {scanBar && <ScanMissingBar {...scanBar} />}
       {!view || !matching ? (
