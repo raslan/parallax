@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import unicodedata
 
 import pytest
@@ -287,11 +288,127 @@ def test_observatory_commit_failure_keeps_the_rename_and_the_journal(db, obs, tm
     assert _journal(db) is None
 
 
+def _on_an_unmounted_drive(db, tmp_path):
+    """A change inside a second library folder whose mount point is empty."""
+    away = tmp_path / "away"
+    away.mkdir()
+    db.add(LibraryFolder(name="away", path=str(away)))
+    db.commit()
+    return PathMap(dirs={f"{away}/a": f"{away}/b"})
+
+
+@pytest.mark.parametrize("how", ["deleted", "renamed"])
+def test_recover_drops_a_folder_that_is_really_gone(db, obs, tmp_path, how):
+    root = tmp_path / "m"
+    _library(db, obs, root)
+    (root / "keep").mkdir()
+    folder_ops.write_journal(db, PathMap(dirs={f"{root}/old": f"{root}/new"}))
+    if how == "deleted":
+        shutil.rmtree(root / "old")
+    else:
+        (root / "old").rename(root / "elsewhere")
+    folder_ops.recover(db)
+    assert _journal(db) is None
+    assert _paths(db) == [f"{root}/old/a.mp4"]
+
+
+def test_recover_keeps_the_journal_when_the_library_root_is_missing(db, obs, tmp_path):
+    root = tmp_path / "m"
+    _interrupted(db, obs, root)
+    root.rename(tmp_path / "unplugged")
+    folder_ops.recover(db)
+    assert _journal(db) is not None
+
+
+def test_recover_drops_only_the_entries_that_are_gone(db, obs, tmp_path):
+    root = tmp_path / "m"
+    _library(db, obs, root)
+    away = _on_an_unmounted_drive(db, tmp_path)
+    folder_ops.write_journal(db, PathMap(dirs={f"{root}/gone": f"{root}/new", **away.dirs}))
+    folder_ops.recover(db)
+    assert json.loads(_journal(db).value)["dirs"] == dict(away.dirs)
+
+
+def test_a_link_into_a_deleted_folder_goes_with_it(db, obs, tmp_path):
+    root = tmp_path / "m"
+    _library(db, obs, root)
+    (root / "keep").mkdir()
+    (root / "old" / "in").mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(root / "old" / "in")
+    db.add(ImageLibrary(name="i", path=str(alias)))
+    db.commit()
+    folder_ops.write_journal(
+        db, PathMap(dirs={f"{root}/old": f"{root}/new", str(alias): f"{root}/new/in"})
+    )
+    shutil.rmtree(root / "old")
+    folder_ops.recover(db)
+    assert _journal(db) is None
+
+
+def test_the_refusal_after_the_main_commit_names_observatory(db, obs, tmp_path, monkeypatch):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    monkeypatch.setattr(obs.class_, "commit", _fails)
+    _refused(db, folder, "old", "new", 500, "observatory_failed")
+    with pytest.raises(folder_ops.FolderOpError, match="Observatory") as caught:
+        folder_ops.rename_folder(db, folder, "new", "other")
+    assert caught.value.code == "folder_busy"
+    assert "reconnect" not in str(caught.value)
+
+
+@pytest.mark.parametrize(("watched", "busy"), [("", True), ("old", True), ("keep", False)])
+def test_a_waveform_job_in_the_folder_is_busy(db, obs, tmp_path, watched, busy):
+    root = tmp_path / "m"
+    folder, _, _ = _library(db, obs, root)
+    (root / "keep").mkdir()
+    settings = json.dumps({"library_id": folder.id, "folder": watched})
+    db.add(Job(type=JobType.OBSERVATORY_PEAKS, status=JobStatus.RUNNING, settings=settings))
+    db.commit()
+    if busy:
+        _refused(db, folder, "old", "new", 409, "folder_busy")
+    else:
+        assert folder_ops.rename_folder(db, folder, "old", "new") == "new"
+
+
+@pytest.mark.parametrize("touched", [True, False])
+def test_removing_a_library_folder_drops_the_journal_that_touches_it(lib_env, obs, touched):
+    root = lib_env.root / "m"
+    other = lib_env.root / "other"
+    other.mkdir()
+    with lib_env.Session() as db:
+        folder, _, _ = _library(db, obs, root)
+        second = LibraryFolder(name="o", path=str(other))
+        db.add(second)
+        db.commit()
+        removed = folder.id if touched else second.id
+        folder_ops.write_journal(db, PathMap(dirs={f"{root}/old": f"{root}/new"}))
+    assert lib_env.client.delete(f"/api/library-folders/{removed}").status_code == 204
+    with lib_env.Session() as db:
+        assert (db.get(Setting, folder_ops.JOURNAL_KEY) is None) is touched
+        folder_ops.clear_journal(db)
+
+
+def test_a_repeating_integrity_error_says_how_to_get_out(db, obs, tmp_path, caplog):
+    root = tmp_path / "m"
+    _interrupted(db, obs, root)
+    db.add_all(
+        [
+            LibraryFolder(name="a", path=f"{root}/old/deep"),
+            LibraryFolder(name="b", path=f"{root}/new/deep"),
+        ]
+    )
+    db.commit()
+    folder_ops.recover(db)
+    assert "remove the library folder" in caplog.text
+    assert _journal(db) is not None
+
+
 def test_an_unfinished_change_is_never_overwritten(db, obs, tmp_path, monkeypatch):
     root = tmp_path / "m"
     folder, _, _ = _library(db, obs, root)
     (root / "other").mkdir()
-    pending = PathMap(dirs={f"{root}/x/a": f"{root}/x/b"})
+    pending = _on_an_unmounted_drive(db, tmp_path)
     folder_ops.write_journal(db, pending)
     with pytest.raises(folder_ops.FolderOpError, match="reconnect") as caught:
         folder_ops.rename_folder(db, folder, "other", "new")

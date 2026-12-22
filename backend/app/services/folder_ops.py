@@ -21,6 +21,7 @@ from app.models.job import (
     IMAGE_LIBRARY_JOB_TYPES,
     Job,
     JobStatus,
+    JobType,
     video_library_job_filter,
 )
 from app.models.library import Library
@@ -28,7 +29,7 @@ from app.models.library_folder import LibraryFolder
 from app.models.settings import Setting, set_setting
 from app.models.show import Show
 from app.observatory_db import ObsSession
-from app.services import fs_watcher, show_health, show_sync
+from app.services import folder_journal, fs_watcher, show_health, show_sync
 from app.services.common import apply_lock, is_ignored_dir
 from app.services.folder_journal import JOURNAL_KEY
 from app.services.folder_paths import PathMap, repath_main
@@ -123,8 +124,12 @@ def _job_settings(text: str | None) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _job_paths(data: dict) -> list[str]:
+def _job_paths(db: Session, job_type: str, data: dict) -> list[str]:
     """The paths a job's settings name, for the jobs that belong to no library."""
+    if job_type == JobType.OBSERVATORY_PEAKS:
+        # Its `library_id` is a library folder's, and its `folder` is relative to that.
+        folder = db.query(LibraryFolder).filter(LibraryFolder.id == data.get("library_id")).first()
+        return [os.path.join(folder.path, data.get("folder") or "")] if folder else []
     results = data.get("results") or []
     rows = [
         *(data.get("items") or []),
@@ -137,12 +142,13 @@ def _job_paths(data: dict) -> list[str]:
 
 def _job_on(db: Session, keys: Sequence[str]) -> bool:
     active = Job.status.in_([JobStatus.PENDING, JobStatus.RUNNING])
-    for library_id, text in db.query(Job.library_id, Job.settings).filter(active):
+    jobs = db.query(Job.type, Job.library_id, Job.settings).filter(active)
+    for job_type, library_id, text in jobs:
         data = _job_settings(text)
         # A selection can span libraries. Only a folder inside counts: its parent is not in use.
         if any(folder_key(f).startswith(k) for f in data.get("folders", ()) for k in keys):
             return True
-        if library_id is None and any(_overlaps(p, keys) for p in _job_paths(data)):
+        if library_id is None and any(_overlaps(p, keys) for p in _job_paths(db, job_type, data)):
             return True
     return False
 
@@ -253,16 +259,63 @@ def _moved_part(moves: PathMap) -> PathMap:
     return PathMap(moved(moves.dirs), moved(moves.files), moved(moves.folders), moves.fresh)
 
 
+def _library_roots(db: Session) -> list[str]:
+    models = (LibraryFolder, *(model for _, model, _ in _LIBRARIES))
+    return [p for model in models for (p,) in db.query(model.path)]
+
+
+def _root_reachable(path: str, roots: Sequence[str]) -> bool:
+    """Whether the nearest library root above `path` has content: an unmounted drive leaves its
+    mount point empty or missing."""
+    key = folder_key(path)
+    above = [r for r in roots if folder_key(r) != key and key.startswith(folder_key(r))]
+    return bool(above) and show_health.folder_usable(max(above, key=lambda r: len(folder_key(r))))
+
+
+def _discard_unmoved(db: Session, moves: PathMap) -> None:
+    """Drop what never moved, or what has since left the disk; wait for an unmounted drive."""
+    roots = _library_roots(db)
+
+    def left(entries):
+        return {
+            old: new
+            for old, new in entries.items()
+            if _still_there(old, new)
+            or _listed(new)
+            or not (_root_reachable(old, roots) or _root_reachable(new, roots))
+        }
+
+    rest = PathMap(left(moves.dirs), left(moves.files), left(moves.folders), moves.fresh)
+    planned = {**rest.dirs, **rest.files, **rest.folders}
+    if all(_still_there(old, new) for old, new in planned.items()):
+        clear_journal(db)
+    elif rest != moves:
+        write_journal(db, rest)
+
+
+def library_folder_paths(db: Session, folder: LibraryFolder) -> list[str]:
+    """The folder's own path and its libraries', which can be spelled differently."""
+    return [folder.path] + [
+        p
+        for _, model, _ in _LIBRARIES
+        for (p,) in db.query(model.path).filter(model.folder_id == folder.id)
+    ]
+
+
+def drop_journal_touching(db: Session, paths: list[str]) -> None:
+    """Removing a library folder is the way out of a change that cannot be finished."""
+    with apply_lock:
+        if folder_journal.touches(db, paths):
+            clear_journal(db)
+
+
 def _finish(db: Session, value: str) -> None:
     moves = read_journal(value)
     folders = json.loads(value).get("committed")
     if folders is None:
         moved = _moved_part(moves)
         if not (moved.dirs or moved.files or moved.folders):
-            planned = {**moves.dirs, **moves.files, **moves.folders}
-            # Neither path there is a drive that is not mounted: wait for it.
-            if all(_still_there(old, new) for old, new in planned.items()):
-                clear_journal(db)
+            _discard_unmoved(db, moves)
             return
         moves, folders = moved, _folders(db)
         repath_main(db, moves)
@@ -289,6 +342,12 @@ def recover(db: Session) -> None:
             clear_journal(db)
             return
         _finish(db, setting.value)
+    except IntegrityError:
+        logger.exception(
+            "Could not finish an interrupted folder change. If this repeats, remove the library "
+            "folder and add it again."
+        )
+        db.rollback()
     except Exception:
         logger.exception("Could not finish an interrupted folder change")
         db.rollback()
@@ -379,12 +438,15 @@ def retry_pending(db: Session) -> None:
 
 def _rename(db: Session, root: str, rel: str, name: str) -> str:
     recover(db)
-    if _journal(db):
+    if pending := _journal(db):
         raise FolderOpError(
             409,
             "folder_busy",
-            "An earlier folder change is unfinished. If its drive is disconnected, reconnect it, "
-            "then restart Parallax.",
+            "The last folder change is done, but Observatory's data cannot be saved yet (it is "
+            "from a newer version, or could not be written). Folders can be renamed once it is."
+            if "committed" in _job_settings(pending.value)
+            else "An earlier folder change is unfinished. If its drive is disconnected, "
+            "reconnect it, then restart Parallax.",
         )
     if not rel.strip("/"):
         raise _invalid("The top folder cannot be renamed")

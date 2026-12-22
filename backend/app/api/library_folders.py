@@ -12,8 +12,8 @@ from app.api.libraries import delete_library
 from app.database import get_db
 from app.models.job import Job, JobStatus, JobType
 from app.models.library_folder import LibraryFolder
+from app.services import folder_ops, measurements, originals_catalogue
 from app.services import library_folders as svc
-from app.services import measurements, originals_catalogue
 from app.services.scope import resolve_scope
 
 router = APIRouter(prefix="/library-folders", tags=["library-folders"])
@@ -157,12 +157,14 @@ def remove_library_folder(
     never touched. With `keep` the folder is remembered as removed so Restore brings it back."""
     folder = _active(db, folder_id)
     libs = svc.folder_libraries(db, folder)
+    paths = folder_ops.library_folder_paths(db, folder)
     for lib in libs:
         _DELETE[lib["kind"]](lib["id"], delete_leftovers, db)
     if keep:
         svc.mark_removed(db, folder, [lib["kind"] for lib in libs])
     else:
         svc.forget_folder(db, folder)
+    folder_ops.drop_journal_touching(db, paths)
 
 
 @router.post("/{folder_id}/restore", response_model=LibraryFolderRead)
