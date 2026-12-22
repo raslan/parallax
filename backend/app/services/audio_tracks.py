@@ -153,7 +153,8 @@ def _start(path: str, ordinal: int) -> float:
 
 
 def _sources(path: str, tracks: list[Track], change: TrackChange) -> list[Track]:
-    """The tracks to mix, in the order they are fed to the mix. Raises for one starting too late."""
+    """The tracks to mix, in the order they are fed to the mix. Raises for one starting too late,
+    or for speakers that no layout holds together."""
     mixed = [t for t in tracks if t.ordinal in change.combine]
     for track in mixed:
         if (start := _start(path, track.ordinal)) > _LATEST_START:
@@ -164,7 +165,13 @@ def _sources(path: str, tracks: list[Track], change: TrackChange) -> list[Track]
                 "so nothing was changed"
             )
     # The mix takes the first input's sample rate, so the highest one goes first.
-    return sorted(mixed, key=lambda t: -(t.sample_rate or 0))
+    mixed.sort(key=lambda t: -(t.sample_rate or 0))
+    if mixed:
+        try:
+            mix_layout(_mix_inputs(mixed))
+        except ValueError as exc:
+            raise TrackChangeError(f"{exc}, so nothing was changed") from exc
+    return mixed
 
 
 def _mix_inputs(mixed: list[Track]) -> list[MixInput]:

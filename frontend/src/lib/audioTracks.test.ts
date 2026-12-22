@@ -10,7 +10,6 @@ import {
   groupTitle,
   initialEdit,
   languageLabel,
-  layoutNote,
   mixWarning,
   resultLabels,
   trackKeys,
@@ -466,23 +465,6 @@ describe("combining", () => {
       "2 files: remove Japanese. English becomes the default in 1 file, " +
         "English stays the default in 1 file",
     );
-  });
-
-  it("says nothing is lost when 3.1 or 4.1 sound may be written as 5.1", () => {
-    const surround = (path: string, layout: string, channels: number) => {
-      const made = file(path, "jpn*", "eng");
-      Object.assign(made.tracks[0]!, { layout, channels });
-      return made;
-    };
-    const group = only(
-      groupFiles([surround("a", "3.1", 4), surround("b", "4.1", 5), surround("c", "5.1", 6)]),
-    );
-    const both = edit(group, { actions: ["combine", "combine"] });
-    expect(layoutNote(group, both)).toBe(
-      "2 files with 3.1 or 4.1 sound: if the new track has to be AAC, it is written as 5.1. " +
-        "No sound is lost.",
-    );
-    expect(layoutNote(group, initialEdit(group))).toBe("");
   });
 
   it("warns only when the mixed tracks differ in language", () => {

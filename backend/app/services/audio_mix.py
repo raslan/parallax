@@ -14,6 +14,37 @@ _SAME_AS = {"5.1(side)": "5.1", "5.0(side)": "5.0", "quad(side)": "quad", "downm
 # AAC writes these with no layout either, and a player then reads the LFE as another speaker, so
 # they go into 5.1: what 4.1's rear centre adds to each rear speaker.
 _AAC_AS_5_1 = {"3.1": "", "4.1": "|BL=0.707*BC|BR=0.707*BC"}
+# The speakers of each layout up to eight channels, as `ffmpeg -layouts` lists them.
+SPEAKERS = {
+    "mono": "FC",
+    "stereo": "FL+FR",
+    "2.1": "FL+FR+LFE",
+    "3.0": "FL+FR+FC",
+    "3.0(back)": "FL+FR+BC",
+    "4.0": "FL+FR+FC+BC",
+    "quad": "FL+FR+BL+BR",
+    "3.1": "FL+FR+FC+LFE",
+    "5.0": "FL+FR+FC+BL+BR",
+    "4.1": "FL+FR+FC+LFE+BC",
+    "5.1": "FL+FR+FC+LFE+BL+BR",
+    "6.0": "FL+FR+FC+BC+SL+SR",
+    "6.0(front)": "FL+FR+FLC+FRC+SL+SR",
+    "3.1.2": "FL+FR+FC+LFE+TFL+TFR",
+    "hexagonal": "FL+FR+FC+BL+BR+BC",
+    "6.1": "FL+FR+FC+LFE+BC+SL+SR",
+    "6.1(back)": "FL+FR+FC+LFE+BL+BR+BC",
+    "6.1(front)": "FL+FR+LFE+FLC+FRC+SL+SR",
+    "7.0": "FL+FR+FC+BL+BR+SL+SR",
+    "7.0(front)": "FL+FR+FC+FLC+FRC+SL+SR",
+    "7.1": "FL+FR+FC+LFE+BL+BR+SL+SR",
+    "7.1(wide)": "FL+FR+FC+LFE+BL+BR+FLC+FRC",
+    "7.1(wide-side)": "FL+FR+FC+LFE+FLC+FRC+SL+SR",
+    "5.1.2": "FL+FR+FC+LFE+SL+SR+TFL+TFR",
+    "5.1.2(back)": "FL+FR+FC+LFE+BL+BR+TFL+TFR",
+    "octagonal": "FL+FR+FC+BL+BR+BC+SL+SR",
+    "cube": "FL+FR+BL+BR+TFL+TFR+TBL+TBR",
+}
+_SIDE_NAMES = {"BL": "SL", "BR": "SR"}
 
 
 class MixInput(NamedTuple):
@@ -40,24 +71,48 @@ def channel_layout(layout: str | None, channels: int) -> str:
     return _SAME_AS.get(layout, layout)
 
 
-def has_lfe(layout: str) -> bool:
-    return "LFE" in layout.split("+") or bool(re.match(r"\d+\.[1-9]", layout))
+def _speakers(layout: str) -> list[str]:
+    return SPEAKERS.get(layout, layout).split("+")
+
+
+def _places(layout: str) -> set[str]:
+    """`layout`'s speakers for comparing: a lone surround pair is one, named side or back."""
+    names = set(_speakers(layout))
+    if "SL" in names and "BL" not in names:
+        return names - {"SL", "SR"} | {"BL", "BR"}
+    return names
 
 
 def _widest(inputs: Sequence[MixInput]) -> str:
-    """The layout the tracks are summed in: the widest one's, widened when that has no LFE and
-    another's does, because the resampler drops an LFE the output has no place for."""
+    """The layout the tracks are summed in: the widest one's, or when that lacks a speaker another
+    has, one that holds them all, because the resampler folds or drops such a speaker."""
     found = [(i.channels or 2, channel_layout(i.layout, i.channels)) for i in inputs]
-    channels, layout = max(found, key=lambda f: (f[0], has_lfe(f[1])))
-    if has_lfe(layout) or not any(has_lfe(other) for _, other in found):
-        return layout
-    if channels <= 5:
-        return "5.1"
-    return "6.1" if channels == 6 else "7.1"
+    # A mono track has no place of its own: it is heard through whatever the front is.
+    needed = set().union(*(_places(layout) for _, layout in found if layout != "mono"))
+    widest_first = [layout for _, layout in sorted(found, key=lambda f: -f[0])]
+    for layout in [*widest_first, "5.1", "6.1", "7.1"]:
+        if needed <= _places(layout):
+            return layout
+    # Nothing holds a rear centre beside two surround pairs, so 7.1 splits it between the rears.
+    if needed - {"BC"} <= _places("7.1"):
+        return "7.1"
+    raise ValueError("These speaker layouts cannot be combined without losing a speaker")
 
 
-def mix_layout(inputs: Sequence[MixInput], codec: str) -> str:
-    """The layout of the combined track, encoded as `codec`."""
+def _side_rears(source: str, layout: str) -> str:
+    """A filter renaming `source`'s rear pair to the side pair `layout` has instead, or "".
+    Left as back speakers they would be folded into a rear centre."""
+    have, want = _speakers(source), _speakers(layout)
+    if "BL" not in have or "SL" in have or "SL" not in want or "BL" in want:
+        return ""
+    routes = "|".join(f"{c}-{_SIDE_NAMES.get(c, c)}" for c in have)
+    # Not `pan`: it silences a channel when the new names change the speakers' order.
+    return f"aformat=channel_layouts={source},channelmap=map={routes},"
+
+
+def mix_layout(inputs: Sequence[MixInput], codec: str | None = None) -> str:
+    """The layout of the combined track, encoded as `codec`. Raises ValueError when no layout
+    holds every speaker."""
     layout = _widest(inputs)
     return "5.1" if codec == "aac" and layout in _AAC_AS_5_1 else layout
 
@@ -69,10 +124,11 @@ def mix_filter(inputs: Sequence[MixInput], out_label: str, codec: str) -> str:
     mix holds the whole file in memory when one track ends long before the others."""
     layout = _widest(inputs)
     # amix ignores timestamps, so aresample first pads each track out to the file's own start.
-    chains = [
-        f"[{track.spec}]aresample=async=1:first_pts=0,aformat=channel_layouts={layout}[m{n}]"
-        for n, track in enumerate(inputs)
-    ]
+    chains = []
+    for n, track in enumerate(inputs):
+        rears = _side_rears(channel_layout(track.layout, track.channels), layout)
+        pad = f"[{track.spec}]aresample=async=1:first_pts=0"
+        chains.append(f"{pad},{rears}aformat=channel_layouts={layout}[m{n}]")
     labels = "".join(f"[m{n}]" for n in range(len(inputs)))
     mix = (
         f"{labels}amix=inputs={len(inputs)}:normalize=0:duration=longest,"

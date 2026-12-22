@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from mutagen.mp4 import MP4, MP4FreeForm
 
-from app.services import audio_tracks, media_length, mp4_boxes
+from app.services import audio_mix, audio_tracks, media_length, mp4_boxes
 from app.services.audio_mix import (
     MixInput,
     codec_id,
@@ -873,19 +873,48 @@ def test_the_mix_takes_the_widest_layout():
         ([(3, None), (2, "stereo")], "2.1"),
         ([(4, "unknown"), (2, "stereo")], "4.0"),
         ([(3, "3 channels (FL+FR+LFE)"), (2, "stereo")], "FL+FR+LFE"),
-        ([(3, "3.0"), (3, "2.1")], "2.1"),
         # TrueHD calls some plain two-channel tracks a downmix.
         ([(2, "downmix"), (2, "stereo")], "stereo"),
-        # A wider track without an LFE still has to make room for a narrower one's.
+        # A mono track has no place of its own: it is heard through the front.
+        ([(1, "mono"), (2, "stereo")], "stereo"),
+        ([(1, "mono"), (1, "mono")], "mono"),
+        ([(1, "mono"), (4, "quad")], "quad"),
+        # Speakers the widest track lacks widen the mix.
         ([(5, "5.0"), (3, "2.1")], "5.1"),
-        ([(3, "3.0"), (3, "3 channels (FL+FR+LFE)")], "FL+FR+LFE"),
+        ([(3, "3.0"), (3, "2.1")], "5.1"),
+        ([(3, "3.0"), (3, "3 channels (FL+FR+LFE)")], "5.1"),
+        ([(4, "quad"), (3, "3.0")], "5.1"),
+        ([(4, "3.1"), (4, "quad")], "5.1"),
+        ([(5, "4.1"), (5, "5.0")], "6.1"),
+        ([(6, "5.1"), (4, "4.0")], "6.1"),
         ([(6, "hexagonal"), (3, "2.1")], "6.1"),
+        ([(7, "6.1"), (6, "5.1(side)")], "6.1"),
+        ([(7, "7.0"), (7, "6.1")], "7.1"),
     ],
 )
-def test_the_mix_layout_keeps_every_lfe(inputs, expected):
+def test_the_mix_layout_holds_every_speaker(inputs, expected):
     inputs = [MixInput(f"{n}:a:0", *i) for n, i in enumerate(inputs)]
 
     assert mix_layout(inputs, "flac") == expected
+
+
+@pytest.mark.parametrize(
+    "layouts", [[(8, "7.1(wide)"), (8, "7.1")], [(8, "cube"), (2, "binaural")]]
+)
+def test_speakers_no_layout_holds_together_are_refused(layouts):
+    inputs = [MixInput(f"{n}:a:0", *i) for n, i in enumerate(layouts)]
+
+    with pytest.raises(ValueError, match="cannot be combined without losing a speaker"):
+        mix_layout(inputs, "aac")
+
+
+def test_the_speaker_table_agrees_with_ffmpeg():
+    listed = subprocess.run(
+        ["ffmpeg", "-v", "error", "-layouts"], check=True, capture_output=True, text=True
+    ).stdout.split("Standard channel layouts:")[1]
+    ffmpeg = dict(line.split()[:2] for line in listed.splitlines()[2:] if line)
+
+    assert audio_mix.SPEAKERS == {name: ffmpeg[name] for name in audio_mix.SPEAKERS}
 
 
 @pytest.mark.parametrize(
@@ -1243,6 +1272,70 @@ def test_3_1_and_4_1_go_into_5_1_when_the_new_track_is_aac(tmp_path, name, first
             assert np.abs(mixed[:, channel]).max() < 0.01
         else:
             assert _level(mixed[:, channel], rear, rate) == pytest.approx(0.2 * 0.707, abs=0.02)
+
+
+@pytest.mark.parametrize("second_codec", ["flac", "aac"])
+@pytest.mark.parametrize(
+    ("first", "second", "layout", "channels"),
+    [
+        # What each output channel must hold, in the output layout's order.
+        (
+            ("4.1", (300, 400, 500, 60, 700)),
+            ("5.0", (1000, 1100, 1200, 1300, 1400)),
+            "6.1",
+            # FL, FR, FC, LFE, BC, SL, SR
+            [(300, 1000), (400, 1100), (500, 1200), (60,), (700,), (1300,), (1400,)],
+        ),
+        (
+            ("3.1", (300, 400, 500, 60)),
+            ("quad", (1000, 1100, 1300, 1400)),
+            "5.1",
+            # FL, FR, FC, LFE, BL, BR
+            [(300, 1000), (400, 1100), (500,), (60,), (1300,), (1400,)],
+        ),
+        (
+            ("2.1", (300, 400, 60)),
+            ("3.0", (1000, 1100, 1200)),
+            "5.1",
+            [(300, 1000), (400, 1100), (1200,), (60,), (), ()],
+        ),
+    ],
+    ids=["4.1+5.0", "3.1+quad", "2.1+3.0"],
+)
+def test_unlike_layouts_keep_every_speaker_in_its_place(
+    tmp_path, first, second, layout, channels, second_codec
+):
+    path = _layers(tmp_path, _speakers(*first), _speakers(*second), extra=["-c:a:1", second_codec])
+
+    _combine(path)
+
+    (master,) = _audio(path)
+    assert master["codec_name"] == second_codec
+    mixed = _samples(path)
+    assert mixed.shape[1] == len(channels)
+    rate = int(master["sample_rate"])
+    every = {freq for heard in channels for freq in heard}
+    for channel, heard in enumerate(channels):
+        for freq in every:
+            level = _level(mixed[:, channel], freq, rate)
+            expected = 0.2 if freq in heard else 0
+            assert level == pytest.approx(expected, abs=0.04), (layout, channel, freq)
+
+
+def test_hexagonal_rears_move_to_the_sides_of_6_1(tmp_path):
+    path = _layers(
+        tmp_path,
+        _speakers("hexagonal", (300, 400, 500, 600, 700, 800)),
+        _speakers("2.1", (1000, 1100, 60)),
+    )
+
+    _combine(path)
+
+    mixed = _samples(path)
+    rate = int(_audio(path)[0]["sample_rate"])
+    # 6.1 is FL, FR, FC, LFE, BC, SL, SR; hexagonal is FL, FR, FC, BL, BR, BC.
+    for channel, freq in [(0, 300), (1, 400), (2, 500), (3, 60), (4, 800), (5, 600), (6, 700)]:
+        assert _level(mixed[:, channel], freq, rate) == pytest.approx(0.2, abs=0.04), freq
 
 
 def test_a_layout_the_encoder_cannot_label_refuses_the_file(tmp_path):

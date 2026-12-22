@@ -425,22 +425,6 @@ export function confirmLine(group: TrackGroup, edit: GroupEdit): string {
   return `${fileCount(n)}: ${parts}${note && `. ${note}`}`;
 }
 
-// The one layout fact the page repeats: AAC cannot store these, so the server writes 5.1.
-const WRITTEN_AS_5_1 = new Set(["3.1", "4.1"]);
-
-/** Says that surround sound survives, for files whose widest mixed track is 3.1 or 4.1. */
-export function layoutNote(group: TrackGroup, edit: GroupEdit): string {
-  if (changesFor(group, edit).length === 0) return "";
-  const combined = combinedKeys(edit);
-  const n = group.files.filter((file) => {
-    const mixed = combined.map((k) => file.tracks[file.ordinals[k]!]!);
-    const widest = Math.max(...mixed.map((t) => t.channels ?? 0));
-    return mixed.some((t) => t.channels === widest && WRITTEN_AS_5_1.has(t.layout ?? ""));
-  }).length;
-  if (n === 0) return "";
-  return `${fileCount(n)} with 3.1 or 4.1 sound: if the new track has to be AAC, it is written as 5.1. No sound is lost.`;
-}
-
 /** Why combining this group is worth a second look: it mixes different languages. */
 export function mixWarning(group: TrackGroup, edit: GroupEdit): string {
   const all = editedLanguages(group, edit);
