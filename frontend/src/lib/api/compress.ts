@@ -1,5 +1,6 @@
 import { req } from "./client";
 import type {
+  CombinePreview,
   CompressAudioOptions,
   CompressCodec,
   EncoderFamilies,
@@ -15,6 +16,12 @@ export const compressApi = {
 
   encoderFamilies: () => req<EncoderFamilies>("/compress/encoder-families"),
 
+  combinePreview: (file_ids: number[]) =>
+    req<CombinePreview>("/compress/combine-preview", {
+      method: "POST",
+      body: JSON.stringify({ file_ids }),
+    }),
+
   start: (body: {
     file_ids: number[];
     codec: string;
@@ -25,5 +32,6 @@ export const compressApi = {
     audio_mode: string;
     audio_quality: string;
     audio_stereo: boolean;
+    combine_audio: boolean;
   }) => req<{ job_id: number }>("/compress/start", { method: "POST", body: JSON.stringify(body) }),
 };

@@ -24,7 +24,12 @@ const track = (codec: string, channels: number, kbps: number | null): AudioTrack
   title: null,
   default: false,
 });
-const pick = (mode: string, quality = "medium", stereo = false) => ({ mode, quality, stereo });
+const pick = (mode: string, quality = "medium", stereo = false) => ({
+  mode,
+  quality,
+  stereo,
+  combine: false,
+});
 
 describe("audioChoice (mirrors the backend's _audio_choice)", () => {
   it("auto copies what a browser plays and converts the rest, surround at double rate", () => {
@@ -74,6 +79,36 @@ describe("estimateAudioBytes", () => {
     });
     expect(estimateAudioBytes(null, 100, pick("auto"), OPTS)).toEqual({ before: 0, after: 0 });
     expect(estimateAudioBytes([track("ac3", 6, 640)], 100, pick("auto"), undefined)).toEqual({
+      before: 0,
+      after: 0,
+    });
+  });
+
+  it("counts one track for a file that will be combined, at the picked quality", () => {
+    const tracks = [track("aac", 2, 128), track("aac", 2, 128), track("ac3", 6, 640)];
+    const secs = 100;
+    const before = (896_000 * secs) / 8;
+    const after = (p: ReturnType<typeof pick>) =>
+      estimateAudioBytes(tracks, secs, p, OPTS, true).after;
+
+    expect(estimateAudioBytes(tracks, secs, pick("auto"), OPTS, true).before).toBe(before);
+    expect(after(pick("auto"))).toBe((384_000 * secs) / 8);
+    expect(after(pick("auto", "low", true))).toBe((128_000 * secs) / 8);
+    // Copy hides the quality and surround choices, so the track is made at the usual rate.
+    expect(after(pick("copy", "low", true))).toBe((384_000 * secs) / 8);
+  });
+
+  it("counts a lossless combined track as its largest source", () => {
+    const tracks = [track("flac", 2, 900), track("flac", 2, 700)];
+    expect(estimateAudioBytes(tracks, 100, pick("auto"), OPTS, true)).toEqual({
+      before: (1_600_000 * 100) / 8,
+      after: (900_000 * 100) / 8,
+    });
+  });
+
+  it("adds no combined track to a file whose audio size is unknown", () => {
+    const tracks = [track("aac", 2, null), track("aac", 2, null)];
+    expect(estimateAudioBytes(tracks, 100, pick("auto"), OPTS, true)).toEqual({
       before: 0,
       after: 0,
     });

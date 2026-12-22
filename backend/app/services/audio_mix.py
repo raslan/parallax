@@ -126,8 +126,11 @@ def mix_layout(inputs: Sequence[MixInput], codec: str | None = None) -> str:
     return "5.1" if codec == "aac" and layout in _AAC_AS_5_1 else layout
 
 
-def mix_filter(inputs: Sequence[MixInput], out_label: str, codec: str) -> str:
-    """The filtergraph summing `inputs` into `[out_label]`, to be encoded as `codec`.
+def mix_filter(
+    inputs: Sequence[MixInput], out_label: str, codec: str, *, stereo: bool = False
+) -> str:
+    """The filtergraph summing `inputs` into `[out_label]`, to be encoded as `codec`, and with
+    `stereo` folded to two channels.
 
     The output takes the first input's sample rate. Give each track an `-i` of its own, or the
     mix holds the whole file in memory when one track ends long before the others."""
@@ -139,11 +142,13 @@ def mix_filter(inputs: Sequence[MixInput], out_label: str, codec: str) -> str:
         pad = f"[{track.spec}]aresample=async=1:first_pts=0"
         chains.append(f"{pad},{rears}aformat=channel_layouts={layout}[m{n}]")
     labels = "".join(f"[m{n}]" for n in range(len(inputs)))
+    # Folded before the limiter, or the downmix can still clip.
+    fold = "aformat=channel_layouts=stereo," if stereo else ""
     mix = (
-        f"{labels}amix=inputs={len(inputs)}:normalize=0:duration=longest,"
+        f"{labels}amix=inputs={len(inputs)}:normalize=0:duration=longest,{fold}"
         "alimiter=limit=1:level=disabled:latency=true"
     )
-    if mix_layout(inputs, codec) != layout:
+    if not stereo and mix_layout(inputs, codec) != layout:
         mix += f",pan=5.1|FL=FL|FR=FR|FC=FC|LFE=LFE{_AAC_AS_5_1[layout]}"
     return ";".join([*chains, f"{mix}[{out_label}]"])
 
@@ -179,6 +184,12 @@ def normalize_language(tag: str | None) -> str:
 def written_language(code: str, ext: str) -> str:
     """The tag to give ffmpeg for a `normalize_language` code in an `ext` file."""
     return _MOV_CODES.get(code, code) if ext == ".mov" else code
+
+
+def same_language(tags: Sequence[str | None]) -> bool:
+    """Whether tracks carrying these language tags can be combined: two or more, all in one
+    language (all untagged counts as one)."""
+    return len(tags) > 1 and len({normalize_language(tag) for tag in tags}) == 1
 
 
 def with_normalized_languages(details: dict | None) -> dict | None:

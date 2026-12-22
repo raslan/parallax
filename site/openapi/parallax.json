@@ -7139,6 +7139,46 @@
         }
       }
     },
+    "/api/compress/combine-preview": {
+      "post": {
+        "tags": ["compress"],
+        "summary": "Combine Preview",
+        "description": "Which of these files \"combine audio tracks\" would combine, going by their last scan. A file\nwith one track, or not scanned yet, is in neither list.",
+        "operationId": "combine_preview_api_compress_combine_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CombinePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CombinePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/compress/audio-options": {
       "get": {
         "tags": ["compress"],
@@ -11697,6 +11737,41 @@
         "required": ["statuses"],
         "title": "ClearGalleriesRequest"
       },
+      "CombinePreview": {
+        "properties": {
+          "combine_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Combine Ids"
+          },
+          "skipped_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Skipped Ids"
+          }
+        },
+        "type": "object",
+        "required": ["combine_ids", "skipped_ids"],
+        "title": "CombinePreview"
+      },
+      "CombinePreviewRequest": {
+        "properties": {
+          "file_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "File Ids"
+          }
+        },
+        "type": "object",
+        "required": ["file_ids"],
+        "title": "CombinePreviewRequest"
+      },
       "CompressStartRequest": {
         "properties": {
           "file_ids": {
@@ -11750,6 +11825,11 @@
           "audio_stereo": {
             "type": "boolean",
             "title": "Audio Stereo",
+            "default": false
+          },
+          "combine_audio": {
+            "type": "boolean",
+            "title": "Combine Audio",
             "default": false
           }
         },

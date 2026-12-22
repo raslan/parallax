@@ -1,3 +1,11 @@
+import hashlib
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import numpy as np
 import pytest
 from sqlalchemy.orm import sessionmaker
 
@@ -5,6 +13,9 @@ import app.services.compressor as c
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
+from app.services import compress_audio, media_length, retry_cpu, scanner
+from app.services.audio_mix import normalize_language
+from app.services.audio_tracks import probe_tracks
 from app.services.compressor import AudioOptions, _build_compress_cmd, _resolve_encoder
 from app.services.gpu_pool import GPUDevice
 
@@ -1190,3 +1201,462 @@ def test_build_cmd_keeps_a_ten_bit_source_deep_for_hevc_nvenc():
     deep = _build_compress_cmd(*args, encoder="hevc_nvenc", ten_bit=True)
 
     assert deep == _build_compress_cmd(*args, encoder="hevc_nvenc")
+
+
+# Combine audio tracks.
+
+
+def _voices(folder, *languages, name="voices.mkv", codec="aac", seconds=3, sources=(), extra=()):
+    """A picture plus one tone per language ("" for untagged), the first track the default.
+    `sources` replaces the tones with lavfi inputs of its own."""
+    path = folder / name
+    args = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i"]
+    args += [f"testsrc=d={seconds}:s=160x120:r=10"]
+    for n in range(len(languages)):
+        tone = ("-f", "lavfi", "-i", f"sine=f={440 * (n + 1)}:r=48000:d={seconds}")
+        args += sources[n] if sources else tone
+    args += [a for n in range(len(languages) + 1) for a in ("-map", str(n))]
+    args += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", codec]
+    for n, language in enumerate(languages):
+        args += [f"-metadata:s:a:{n}", f"language={language}"]
+        args += [f"-disposition:a:{n}", "default" if n == 0 else "0"]
+    subprocess.run([*args, *extra, str(path)], check=True, capture_output=True)
+    return str(path)
+
+
+def _wave(expr, seconds=3):
+    return ("-f", "lavfi", "-i", f"aevalsrc={expr}:s=48000:d={seconds}")
+
+
+def _compress(path, audio):
+    notes = []
+    ok, err, final, gpu_failed = c._compress_one(
+        path,
+        "h264",
+        35,
+        "ultrafast",
+        1,
+        keep_original=False,
+        encoder="libx264",
+        audio=audio,
+        note_cb=lambda level, message: notes.append(message),
+    )
+    assert not gpu_failed
+    return ok, err, final, notes
+
+
+def _decoded(path, channels, track=0):
+    """Audio track `track` as floats, one column per channel."""
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", path, "-map", f"0:a:{track}", "-f", "f32le", "-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    return np.frombuffer(raw, dtype=np.float32).reshape(-1, channels)
+
+
+def _tone_level(samples, freq, rate=48000):
+    t = np.arange(len(samples)) / rate
+    return 2 * abs(np.dot(samples, np.exp(-2j * np.pi * freq * t))) / len(samples)
+
+
+def _record_commands(monkeypatch):
+    real, commands = c._build_compress_cmd, []
+
+    def recorded(*args, **kwargs):
+        commands.append(real(*args, **kwargs))
+        return commands[-1]
+
+    monkeypatch.setattr(c, "_build_compress_cmd", recorded)
+    return commands
+
+
+def _digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _refused(path, match):
+    digest = _digest(path)
+    before = sorted(os.listdir(os.path.dirname(path)))
+
+    ok, err, final, _ = _compress(path, AudioOptions(combine=True))
+
+    assert not ok and final is None
+    assert match in err, err
+    assert _digest(path) == digest
+    assert sorted(os.listdir(os.path.dirname(path))) == before
+
+
+@pytest.mark.parametrize("languages", [("kor", "kor", "kor"), ("", ""), ("deu", "ger")])
+def test_tracks_in_one_language_come_out_as_one(tmp_path, languages):
+    src = _voices(tmp_path, *languages)
+
+    ok, err, final, _ = _compress(src, AudioOptions(combine=True))
+
+    assert ok, err
+    (track,) = probe_tracks(final)
+    assert track.language == normalize_language(languages[0])
+    assert (track.codec, track.default, track.title) == ("aac", True, None)
+    heard = _decoded(final, track.channels)[:, 0]
+    for n in range(len(languages)):
+        assert _tone_level(heard, 440 * (n + 1)) > 0.05, n
+
+
+@pytest.mark.parametrize("languages", [("jpn", "eng"), ("", "eng")])
+def test_tracks_in_different_languages_are_kept_and_the_log_says_why(tmp_path, languages):
+    src = _voices(tmp_path, *languages)
+
+    ok, err, final, notes = _compress(src, AudioOptions(combine=True))
+
+    assert ok, err
+    assert [t.language for t in probe_tracks(final)] == list(languages)
+    assert "not combined: tracks differ in language" in notes
+
+
+def test_a_file_with_one_track_is_left_to_the_audio_mode(tmp_path, monkeypatch):
+    src = _voices(tmp_path, "jpn", codec="ac3")
+    commands = _record_commands(monkeypatch)
+
+    ok, err, final, notes = _compress(src, AudioOptions(combine=True))
+
+    assert ok, err
+    assert "-filter_complex" not in commands[0]
+    assert [t.codec for t in probe_tracks(final)] == ["aac"]
+    assert not any("combine" in note for note in notes)
+
+
+def test_copy_still_encodes_the_combined_track_and_copies_the_ones_it_leaves(tmp_path):
+    same = _voices(tmp_path, "kor", "kor", name="same.mkv", codec="ac3")
+    mixed = _voices(tmp_path, "jpn", "eng", name="mixed.mkv", codec="ac3")
+    copy = AudioOptions(mode="copy", combine=True)
+
+    for src in (same, mixed):
+        ok, err, _, _ = _compress(src, copy)
+        assert ok, err
+
+    assert [t.codec for t in probe_tracks(same)] == ["aac"]
+    assert [t.codec for t in probe_tracks(mixed)] == ["ac3", "ac3"]
+
+
+@pytest.mark.parametrize(
+    ("audio", "channels", "bitrate"),
+    [
+        (AudioOptions(combine=True), 6, "384k"),
+        (AudioOptions(quality="low", combine=True), 6, "256k"),
+        (AudioOptions(stereo=True, combine=True), 2, "192k"),
+        (AudioOptions(quality="high", stereo=True, combine=True), 2, "256k"),
+        # Copy hides the surround and quality choices, so neither applies.
+        (AudioOptions(mode="copy", quality="low", stereo=True, combine=True), 6, "384k"),
+    ],
+)
+def test_the_combined_track_follows_the_quality_and_stereo_picks(
+    tmp_path, monkeypatch, audio, channels, bitrate
+):
+    surround = _wave("'" + "|".join(["0.1*sin(2*PI*440*t)"] * 6) + "':c=5.1")
+    src = _voices(tmp_path, "jpn", "jpn", sources=(surround, surround))
+    commands = _record_commands(monkeypatch)
+
+    ok, err, final, _ = _compress(src, audio)
+
+    assert ok, err
+    assert [t.channels for t in probe_tracks(final)] == [channels]
+    assert commands[0][commands[0].index("-b:a:0") + 1] == bitrate
+
+
+def test_a_loud_combined_track_folded_to_stereo_does_not_clip(tmp_path):
+    loud = _wave("'" + "|".join(["0.9*sin(2*PI*440*t)"] * 6) + "':c=5.1")
+    src = _voices(tmp_path, "jpn", "jpn", codec="flac", sources=(loud, loud))
+
+    ok, err, final, _ = _compress(src, AudioOptions(stereo=True, combine=True))
+
+    assert ok, err
+    # Past the limiter's attack: a clipped sine grows odd harmonics, a turned-down one does not.
+    heard = _decoded(final, 2)[4800:-4800, 0]
+    assert _tone_level(heard, 440) == pytest.approx(1, abs=0.05)
+    assert _tone_level(heard, 1320) < 0.01
+
+
+def test_lossless_tracks_in_matroska_combine_losslessly(tmp_path):
+    src = _voices(tmp_path, "jpn", "jpn", codec="flac")
+
+    ok, err, final, _ = _compress(src, AudioOptions(combine=True))
+
+    assert ok, err
+    assert [t.codec for t in probe_tracks(final)] == ["flac"]
+
+
+@pytest.mark.parametrize(("name", "out"), [("a.mp4", ".mp4"), ("a.mov", ".mov"), ("a.avi", ".mkv")])
+def test_the_combined_track_keeps_its_language_in_every_container(tmp_path, name, out):
+    # QuickTime writes French as `fra`, and drops `fre` without a word.
+    codec = "mp3" if name.endswith(".avi") else "aac"
+    language = "eng" if name.endswith(".avi") else "fra"
+    src = _voices(tmp_path, language, language, name=name, codec=codec)
+    if name.endswith(".avi"):
+        languages = [t.language for t in probe_tracks(src)]
+        assert len(languages) == 2  # AVI holds no language tag, so both read as untagged
+
+    ok, err, final, _ = _compress(src, AudioOptions(combine=True))
+
+    assert ok, err
+    assert final.endswith(out)
+    (track,) = probe_tracks(final)
+    assert track.language == ("" if name.endswith(".avi") else "fre")
+
+
+def test_combining_keeps_the_other_streams_and_drops_the_old_statistics(tmp_path):
+    src = _dual_audio_mkv(tmp_path)
+    same = str(tmp_path / "same.mkv")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", src, "-map", "0", "-c", "copy"]
+        + ["-metadata:s:a:0", "language=eng", "-metadata:s:a:0", "BPS=640000", same],
+        check=True,
+    )
+
+    def others(path):
+        # A cover is attached again after the fonts, so the order may differ.
+        return sorted(
+            (s["codec_type"], s.get("tags", {}).get("language") or "")
+            for s in _ffprobe(path)["streams"]
+            if s["codec_type"] != "audio"
+        )
+
+    before, chapters = others(same), _ffprobe(same)["chapters"]
+
+    ok, err, final, notes = _compress(same, AudioOptions(combine=True))
+
+    assert ok, err
+    assert others(final) == before
+    assert len(_ffprobe(final)["chapters"]) == len(chapters)
+    assert len(probe_tracks(final)) == 1
+    stats = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream_tags=BPS"]
+        + ["-of", "csv=p=0", final],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert stats == ""
+    assert "2 audio tracks combined into one AAC 192k track" in notes
+
+
+def test_each_mixed_track_has_an_input_of_its_own_and_ac3_is_read_without_drc(
+    tmp_path, monkeypatch
+):
+    src = _voices(tmp_path, "jpn", "jpn", "jpn", codec="ac3", extra=["-c:a:2", "aac"])
+    commands = _record_commands(monkeypatch)
+
+    ok, err, _, _ = _compress(src, AudioOptions(combine=True))
+
+    assert ok, err
+    (cmd,) = commands
+    inputs = [i for i, arg in enumerate(cmd) if arg == "-i"]
+    assert [cmd[i - 2 : i] == ["-drc_scale", "0"] for i in inputs] == [False, True, True, False]
+    assert cmd[cmd.index("-max_error_rate") + 1] == "0.01"
+
+
+def test_a_combined_layer_that_starts_late_stays_late(tmp_path):
+    late = ("-itsoffset", "2.5", "-f", "lavfi", "-i", "sine=f=880:r=48000:d=2")
+    src = _voices(tmp_path, "jpn", "jpn", seconds=6, sources=(_wave("0", 6), late))
+
+    ok, err, final, _ = _compress(src, AudioOptions(combine=True))
+
+    assert ok, err
+    heard = np.flatnonzero(np.abs(_decoded(final, 1)[:, 0]) > 0.05)
+    assert heard[0] / 48000 == pytest.approx(2.5, abs=0.01)
+
+
+def test_combine_refuses_a_track_starting_over_a_minute_late(tmp_path, monkeypatch):
+    late = ("-itsoffset", "150", "-f", "lavfi", "-i", "sine=f=880:r=48000:d=2")
+    src = _voices(tmp_path, "jpn", "jpn", seconds=155, sources=(_wave("0", 155), late))
+    monkeypatch.setattr(c, "_build_compress_cmd", lambda *a, **k: pytest.fail("ffmpeg was run"))
+
+    _refused(src, "Audio track 2 starts 2 minutes into the file")
+
+
+def test_combine_refuses_a_layer_that_cannot_be_decoded(tmp_path):
+    src = _voices(tmp_path, "jpn", "jpn")
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:1", "-show_entries", "packet=pos,size"]
+        + ["-of", "json", src],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    data = bytearray(Path(src).read_bytes())
+    for packet in json.loads(out)["packets"][::2]:
+        start, size = int(packet["pos"]) + 8, int(packet["size"]) - 8
+        data[start : start + size] = hashlib.shake_256(bytes(str(start), "ascii")).digest(size)
+    Path(src).write_bytes(data)
+
+    _refused(src, "could not be decoded cleanly")
+
+
+def test_a_short_mix_never_replaces_the_file(tmp_path, monkeypatch):
+    src = _voices(tmp_path, "jpn", "jpn")
+    real = compress_audio.mix_filter
+
+    def short(inputs, out, codec, **kwargs):
+        return real(inputs, out, codec, **kwargs).replace(f"[{out}]", f",atrim=end=1[{out}]")
+
+    monkeypatch.setattr(compress_audio, "mix_filter", short)
+
+    _refused(src, "The combined track came out 1 s long")
+
+
+def test_a_layout_aac_cannot_label_never_replaces_the_file(tmp_path):
+    wide = _wave("'" + "|".join(["0.1*sin(2*PI*440*t)"] * 8) + "':c=7.1(wide)")
+    stereo = _wave("'0.1*sin(2*PI*440*t)|0.1*sin(2*PI*660*t)':c=stereo")
+    src = _voices(
+        tmp_path, "jpn", "jpn", codec="flac", sources=(wide, stereo), extra=["-c:a:1", "aac"]
+    )
+
+    _refused(src, "cannot keep the 7.1(wide) layout")
+
+
+def test_combining_does_not_hold_the_file_in_memory(tmp_path, monkeypatch):
+    path = tmp_path / "long.mkv"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=s=64x64:r=1:d=600"]
+        + ["-f", "lavfi", "-i", "sine=f=440:r=48000:d=600"]
+        + ["-f", "lavfi", "-i", "sine=f=880:r=48000:d=2"]
+        + ["-map", "0", "-map", "1", "-map", "2", "-c:v", "libx264", "-c:a", "aac", "-ac", "2"]
+        + [str(path)],
+        check=True,
+    )
+    commands = _record_commands(monkeypatch)
+    real, peaks = subprocess.Popen, []
+
+    class Measured(real):
+        def __init__(self, cmd, *args, **kwargs):
+            if commands and cmd is commands[0]:
+                cmd[1:1] = ["-benchmark"]
+                kwargs["stderr"] = bench
+            super().__init__(cmd, *args, **kwargs)
+
+    with open(tmp_path / "bench.log", "w+") as bench:
+        monkeypatch.setattr(c.subprocess, "Popen", Measured)
+        ok, err, final, _ = _compress(str(path), AudioOptions(combine=True))
+        monkeypatch.setattr(c.subprocess, "Popen", real)
+        bench.seek(0)
+        peaks = re.findall(r"maxrss=(\d+)", bench.read())
+
+    assert ok, err
+    # Holding the whole mix takes several times this, and grows with the length.
+    assert int(peaks[-1]) < 300_000
+    assert media_length.packet_length(final, audio=(0,)) == pytest.approx(600, abs=0.1)
+
+
+def test_with_combine_off_the_command_is_what_it_always_was(monkeypatch, tmp_path):
+    def stream(index, kind, **extra):
+        return {"index": index, "codec_type": kind, "cover": False, "tags": {}, **extra}
+
+    streams = [
+        stream(0, "video", codec_name="h264", ten_bit=False),
+        stream(1, "audio", codec_name="ac3", channels=6, bit_rate=640_000),
+        stream(2, "audio", codec_name="aac", channels=2, bit_rate=128_000),
+    ]
+    src, tmp = str(tmp_path / "in.mkv"), str(tmp_path / "tmp.mkv")
+    _stub_failing_run(monkeypatch, "boom")
+    monkeypatch.setattr(c, "_probe_streams", lambda p: streams)
+    monkeypatch.setattr(c, "temp_sibling_path", lambda *a: tmp)
+    commands = _record_commands(monkeypatch)
+
+    c._compress_one(src, "hevc", 28, "medium", 1, encoder="libx265", audio=AudioOptions())
+
+    stale = ["BPS", "DURATION", "NUMBER_OF_FRAMES", "NUMBER_OF_BYTES", "_STATISTICS_TAGS"]
+    stale += ["_STATISTICS_WRITING_APP", "_STATISTICS_WRITING_DATE_UTC"]
+    assert commands[0] == [
+        "ffmpeg", "-y", "-i", src, "-map", "0:0", "-map", "0:1", "-map", "0:2",
+        "-map_metadata", "0", "-map_chapters", "0", "-c", "copy",
+        "-c:v:0", "libx265", "-crf", "28", "-preset", "medium",
+        "-c:a", "copy", "-c:a:0", "aac", "-b:a:0", "384k",
+        *[a for tag in stale for a in ("-metadata:s:a:0", f"{tag}=")],
+        *[a for tag in stale for a in ("-metadata:s:v:0", f"{tag}=")],
+        "-progress", "pipe:1", "-nostats", tmp,
+    ]  # fmt: skip
+
+
+def test_combine_preview_matches_what_the_job_does(client, engine, tmp_path):
+    wanted = {
+        "same.mkv": ("kor", "kor"),
+        "codes.mkv": ("deu", "ger"),
+        "bare.mkv": ("", "und"),
+        "two.mkv": ("jpn", "eng"),
+        "half.mkv": ("", "eng"),
+        "one.mkv": ("jpn",),
+    }
+    Session = sessionmaker(bind=engine)
+    paths = {}
+    with Session() as db:
+        lib = Library(name="combine", path=str(tmp_path))
+        db.add(lib)
+        db.flush()
+        for name, languages in wanted.items():
+            path = _voices(tmp_path, *languages, name=name)
+            row = File(
+                library_id=lib.id,
+                filename=name,
+                path=path,
+                size=1,
+                audio_tracks=scanner.probe_metadata(path)["audio_tracks"],
+            )
+            db.add(row)
+            db.flush()
+            paths[row.id] = path
+        unscanned = File(library_id=lib.id, filename="new.mkv", path=str(tmp_path / "n"), size=1)
+        db.add(unscanned)
+        db.commit()
+        ids = [*paths, unscanned.id]
+
+    body = client.post("/api/compress/combine-preview", json={"file_ids": ids}).json()
+
+    named = {key: [os.path.basename(paths[i]) for i in body[key]] for key in body}
+    assert named == {
+        "combine_ids": ["same.mkv", "codes.mkv", "bare.mkv"],
+        "skipped_ids": ["two.mkv", "half.mkv"],
+    }
+    for file_id, path in paths.items():
+        ok, err, final, _ = _compress(path, AudioOptions(combine=True))
+        assert ok, err
+        combined = len(probe_tracks(final)) == 1 and len(wanted[os.path.basename(path)]) > 1
+        assert combined == (file_id in body["combine_ids"]), path
+    with Session() as db:
+        db.query(File).filter(File.id.in_(ids)).delete()
+        db.query(Library).filter(Library.name == "combine").delete()
+        db.commit()
+
+
+@pytest.mark.parametrize("combine", [True, False])
+def test_start_stores_the_combine_pick_and_retry_on_cpu_keeps_it(
+    client, engine, tmp_path, monkeypatch, combine
+):
+    Session = sessionmaker(bind=engine)
+    queued = []
+
+    async def fake_enqueue(job_id, fn, *args):
+        queued.append(args)
+
+    monkeypatch.setattr("app.api.compress.SessionLocal", Session)
+    monkeypatch.setattr("app.api.compress.enqueue", fake_enqueue)
+    with Session() as db:
+        lib = Library(name="stored", path=str(tmp_path))
+        db.add(lib)
+        db.flush()
+        row = File(library_id=lib.id, filename="a.mkv", path=str(tmp_path / "a.mkv"), size=1)
+        db.add(row)
+        db.commit()
+        file_id = row.id
+
+    body = {"file_ids": [file_id], "combine_audio": combine}
+    job_id = client.post("/api/compress/start", json=body).json()["job_id"]
+
+    with Session() as db:
+        job = db.get(Job, job_id)
+        assert json.loads(job.settings)["combine_audio"] is combine
+        _, args = retry_cpu.restart_job(job, job_id + 1, [str(tmp_path / "a.mkv")])
+        db.query(Job).filter(Job.id == job_id).delete()
+        db.query(File).filter(File.id == file_id).delete()
+        db.query(Library).filter(Library.name == "stored").delete()
+        db.commit()
+    assert queued[0][-1].combine is combine
+    assert args[-1].combine is combine

@@ -38,8 +38,10 @@ function renderPanel(
       maxResolution="original"
       onMaxResolutionChange={noop}
       audioOptions={undefined}
-      audio={{ mode: "auto", quality: "medium", stereo: false }}
+      audio={{ mode: "auto", quality: "medium", stereo: false, combine: false }}
       onAudioChange={noop}
+      combineCounts={null}
+      combineError={null}
       files={null}
       selectedCount={0}
       viewTotalSize={0}
@@ -102,5 +104,36 @@ describe("CompressEstimatePanel savings card", () => {
     });
     expect(screen.getByText(/60% reduction/)).toBeTruthy();
     expect(screen.getByText(/includes rough guesses/)).toBeTruthy();
+  });
+});
+
+describe("CompressEstimatePanel combine audio tracks", () => {
+  const combining = { mode: "auto", quality: "medium", stereo: false, combine: true };
+  const box = () => screen.getByRole("checkbox", { name: "Combine audio tracks" });
+
+  it("ticks the option without touching the other audio picks", () => {
+    const onAudioChange = vi.fn();
+    renderPanel(true, { onAudioChange });
+
+    fireEvent.click(box());
+
+    expect(onAudioChange).toHaveBeenCalledWith(combining);
+    expect(screen.queryByText(/will be combined/)).toBeNull();
+  });
+
+  it("is offered in Copy mode too, and says how many files it applies to", () => {
+    renderPanel(true, {
+      audio: { ...combining, mode: "copy" },
+      combineCounts: { combined: 30, skipped: 13 },
+    });
+
+    expect(box().getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("30 will be combined, 13 skipped (languages differ)")).toBeTruthy();
+  });
+
+  it("says why when the files cannot be counted", () => {
+    renderPanel(true, { audio: combining, combineError: "No connection" });
+
+    expect(screen.getByRole("alert").textContent).toBe("No connection");
   });
 });

@@ -9,8 +9,9 @@ import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { videoFields } from "@/lib/videoFields";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { compressApi, api, qk } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
 import { useBulkJob } from "@/hooks/useBulkJob";
 import { useListSelection } from "@/hooks/useSelection";
 import { useShellSort } from "@/hooks/useSort";
@@ -54,13 +55,21 @@ type EncodeSettings = {
   audioOptions: CompressAudioOptions | undefined;
   /** The encoder family per output codec; undefined until loaded. */
   families: EncoderFamilies | undefined;
+  /** The files whose audio tracks become one; empty unless the option is ticked. */
+  combineIds: Set<number>;
 };
 
 // The video part of a file is estimated from its bitrate density and the active encoder
 // (`estimateVideoSize`); its audio is taken out first and added back at what the audio pick makes
 // of it (`estimateAudioBytes`). `rough` means the flat per-codec table was used instead.
 function estimate(f: VideoFile, enc: EncodeSettings): { bytes: number; rough: boolean } {
-  const audio = estimateAudioBytes(f.audio_tracks, f.duration, enc.audio, enc.audioOptions);
+  const audio = estimateAudioBytes(
+    f.audio_tracks,
+    f.duration,
+    enc.audio,
+    enc.audioOptions,
+    enc.combineIds.has(f.id),
+  );
   return estimateVideoSize(
     {
       size: f.size,
@@ -207,9 +216,27 @@ export function Compress() {
     () => resolutions.find((r) => r.id === maxResolution)?.max_short_side ?? null,
     [resolutions, maxResolution],
   );
+  const fileIds = files?.map((f) => f.id) ?? [];
+  const combineQ = useQuery({
+    queryKey: qk.compressCombinePreview(fileIds, heavyQ.dataUpdatedAt),
+    queryFn: () => compressApi.combinePreview(fileIds),
+    enabled: audioPick.combine && fileIds.length > 0,
+    placeholderData: keepPreviousData,
+  });
+  const preview = audioPick.combine ? combineQ.data : undefined;
+  const combineIds = useMemo(() => new Set(preview?.combine_ids), [preview]);
   const enc = useMemo<EncodeSettings>(
-    () => ({ codec, crf, speed, maxShortSide, audio: audioPick, audioOptions, families }),
-    [codec, crf, speed, maxShortSide, audioPick, audioOptions, families],
+    () => ({
+      codec,
+      crf,
+      speed,
+      maxShortSide,
+      audio: audioPick,
+      audioOptions,
+      families,
+      combineIds,
+    }),
+    [codec, crf, speed, maxShortSide, audioPick, audioOptions, families, combineIds],
   );
   // The speed presets only change an NVENC or software encode; QSV and VAAPI have none.
   const showSpeed = !["qsv", "vaapi"].includes(families?.[codec] ?? "");
@@ -318,6 +345,15 @@ export function Compress() {
   const TotalIcon =
     totalLabel.tone === "grow" ? TrendingUp : totalLabel.tone === "shrink" ? TrendingDown : Minus;
 
+  const skippedIds = new Set(preview?.skipped_ids);
+  const counted = selectedFiles.length > 0 ? selectedFiles : (filteredFiles ?? []);
+  const combineCounts = preview
+    ? {
+        combined: counted.filter((f) => combineIds.has(f.id)).length,
+        skipped: counted.filter((f) => skippedIds.has(f.id)).length,
+      }
+    : null;
+
   // Stats for every file in view (scope and filters applied), not just the selected ones
   const viewTotalSize = useMemo(
     () => (filteredFiles ?? []).reduce((s, f) => s + f.size, 0),
@@ -349,6 +385,7 @@ export function Compress() {
         audio_mode: audioPick.mode,
         audio_quality: audioPick.quality,
         audio_stereo: audioPick.stereo,
+        combine_audio: audioPick.combine,
       }),
     );
   };
@@ -503,6 +540,12 @@ export function Compress() {
         audioOptions={audioOptions}
         audio={audioPick}
         onAudioChange={setAudioPick}
+        combineCounts={combineCounts}
+        combineError={
+          combineQ.error
+            ? getErrorMessage(combineQ.error, "Could not check which files can be combined")
+            : null
+        }
         files={filteredFiles}
         selectedCount={selected.size}
         viewTotalSize={viewTotalSize}

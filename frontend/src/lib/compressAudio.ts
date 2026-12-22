@@ -2,14 +2,20 @@ import type { AudioTrack } from "@/types/file";
 import type { CompressAudioOptions } from "@/types/compress";
 
 // The audio half of the Compress size estimate. Follows what the backend's `audio_target_kbps` and
-// `_audio_choice` in `compressor.py` do to each track when the job runs.
+// `audio_choice` in `compress_audio.py` do to each track when the job runs. Which files get their
+// tracks combined is the server's answer (`compressApi.combinePreview`), not worked out here.
 
 /** Source codecs that carry no bitrate worth matching (re-encoding them is never an up-conversion). */
 const LOSSLESS = new Set(["flac", "alac", "truehd", "mlp", "wavpack", "tta"]);
 
-export type AudioPick = { mode: string; quality: string; stereo: boolean };
+export type AudioPick = { mode: string; quality: string; stereo: boolean; combine: boolean };
 
-export const DEFAULT_AUDIO_PICK: AudioPick = { mode: "auto", quality: "medium", stereo: false };
+export const DEFAULT_AUDIO_PICK: AudioPick = {
+  mode: "auto",
+  quality: "medium",
+  stereo: false,
+  combine: false,
+};
 
 /** AAC bitrate for a track: the quality's stereo rate, doubled for surround. */
 export function audioTargetKbps(
@@ -45,13 +51,32 @@ export function audioChoice(
   return target;
 }
 
+/** Bytes of the one track a combined file ends up with: a rough figure, since a lossless mix is
+ *  taken to be as large as its largest source. */
+function combinedBytes(
+  tracks: AudioTrack[],
+  durationS: number,
+  pick: AudioPick,
+  opts: CompressAudioOptions,
+): number {
+  if (tracks.every((t) => LOSSLESS.has((t.codec ?? "").toLowerCase()))) {
+    return (Math.max(...tracks.map((t) => t.bitrate ?? 0)) * durationS) / 8;
+  }
+  const chosen = pick.mode !== "copy";
+  let channels = Math.max(...tracks.map((t) => t.channels ?? 0));
+  if (chosen && pick.stereo) channels = Math.min(channels, 2);
+  const kbps = audioTargetKbps(opts.qualities, chosen ? pick.quality : "medium", channels);
+  return (kbps * 1000 * durationS) / 8;
+}
+
 /** Bytes the file's audio takes now, and after the pick. A track with no known bitrate counts as
- *  zero in both (it stays part of the rest of the file). */
+ *  zero in both (it stays part of the rest of the file). `combined`: the tracks become one. */
 export function estimateAudioBytes(
   tracks: AudioTrack[] | null | undefined,
   durationS: number | null | undefined,
   pick: AudioPick,
   opts: CompressAudioOptions | undefined,
+  combined = false,
 ): { before: number; after: number } {
   if (!tracks || !durationS || durationS <= 0 || !opts) return { before: 0, after: 0 };
   let before = 0;
@@ -63,5 +88,6 @@ export function estimateAudioBytes(
     const kbps = audioChoice(t, pick, opts);
     after += kbps === null ? kept : (kbps * 1000 * durationS) / 8;
   }
+  if (combined && before > 0) after = combinedBytes(tracks, durationS, pick, opts);
   return { before: Math.floor(before), after: Math.floor(after) };
 }

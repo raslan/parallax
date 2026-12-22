@@ -105,7 +105,8 @@ def _as_int(value) -> int | None:
 
 def _valid_paths(s: dict) -> bool:
     """Whether a Compress job's settings can be rebuilt into a runnable job."""
-    from app.services.compressor import AUDIO_MODES, AUDIO_QUALITY_KBPS, RESOLUTION_PRESETS
+    from app.services.compress_audio import AUDIO_MODES, AUDIO_QUALITY_KBPS
+    from app.services.compressor import RESOLUTION_PRESETS
 
     preset = s.get("max_resolution")
     if preset is not None and preset not in RESOLUTION_PRESETS:
@@ -114,7 +115,7 @@ def _valid_paths(s: dict) -> bool:
         return False
     if s.get("audio_quality", "medium") not in AUDIO_QUALITY_KBPS:
         return False
-    if not isinstance(s.get("audio_stereo", False), bool):
+    if not all(isinstance(s.get(k, False), bool) for k in ("audio_stereo", "combine_audio")):
         return False
     try:
         int(s.get("crf", 28))
@@ -135,6 +136,7 @@ def restart_job(job: Job, new_job_id: int, paths: list[str]) -> tuple[Callable, 
             s.get("audio_mode", "auto"),
             s.get("audio_quality", "medium"),
             s.get("audio_stereo", False),
+            s.get("combine_audio", False),
         )
         return run_compress_job, (
             new_job_id,

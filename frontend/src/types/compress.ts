@@ -21,5 +21,12 @@ export interface CompressAudioOptions {
   web_safe_codecs: string[];
 }
 
+/** Which files "combine audio tracks" applies to. A file with one track is in neither list. */
+export interface CombinePreview {
+  combine_ids: number[];
+  /** Two or more tracks, in different languages: they keep them. */
+  skipped_ids: number[];
+}
+
 /** The encoder family ("nvenc", "qsv", "vaapi", "amf", "software") each output codec resolves to. */
 export type EncoderFamilies = Record<string, string>;

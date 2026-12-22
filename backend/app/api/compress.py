@@ -1,18 +1,18 @@
 import json
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
+from app.database import SessionLocal, get_db
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.queue import enqueue
+from app.services.audio_mix import same_language
+from app.services.compress_audio import AUDIO_MODES, AUDIO_QUALITY_KBPS, AudioOptions
 from app.services.compressor import (
-    AUDIO_MODES,
-    AUDIO_QUALITY_KBPS,
     RESOLUTION_PRESETS,
-    AudioOptions,
     get_available_codecs,
     get_resolution_presets,
     run_compress_job,
@@ -35,6 +35,31 @@ class CompressStartRequest(BaseModel):
     audio_mode: str = "auto"
     audio_quality: str = "medium"
     audio_stereo: bool = False  # also fold surround tracks to two channels (converted tracks)
+    # Mix a file's audio tracks into one when they all share a language; others keep theirs.
+    combine_audio: bool = False
+
+
+class CombinePreviewRequest(BaseModel):
+    file_ids: list[int]
+
+
+class CombinePreview(BaseModel):
+    combine_ids: list[int]
+    skipped_ids: list[int]  # two or more tracks, in different languages
+
+
+@router.post("/compress/combine-preview", response_model=CombinePreview)
+def combine_preview(req: CombinePreviewRequest, db: Session = Depends(get_db)):
+    """Which of these files "combine audio tracks" would combine, going by their last scan. A file
+    with one track, or not scanned yet, is in neither list."""
+    combine_ids: list[int] = []
+    skipped_ids: list[int] = []
+    rows = db.query(File.id, File.audio_tracks).filter(File.id.in_(req.file_ids))
+    for file_id, stored in rows.order_by(File.id):
+        tags = [t.get("language") for t in json.loads(stored or "[]")]
+        if len(tags) > 1:
+            (combine_ids if same_language(tags) else skipped_ids).append(file_id)
+    return CombinePreview(combine_ids=combine_ids, skipped_ids=skipped_ids)
 
 
 @router.get("/compress/audio-options")
@@ -75,7 +100,7 @@ async def start_compress(req: CompressStartRequest):
         raise HTTPException(422, "Unknown audio mode")
     if req.audio_quality not in AUDIO_QUALITY_KBPS:
         raise HTTPException(422, "Unknown audio quality")
-    audio = AudioOptions(req.audio_mode, req.audio_quality, req.audio_stereo)
+    audio = AudioOptions(req.audio_mode, req.audio_quality, req.audio_stereo, req.combine_audio)
 
     db = SessionLocal()
     try:
@@ -97,6 +122,7 @@ async def start_compress(req: CompressStartRequest):
                 "audio_mode": req.audio_mode,
                 "audio_quality": req.audio_quality,
                 "audio_stereo": req.audio_stereo,
+                "combine_audio": req.combine_audio,
                 "folders": sorted({os.path.dirname(p) for p in video_paths}),
             }
         )

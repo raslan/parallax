@@ -6,6 +6,7 @@ import type { AudioPick } from "@/lib/compressAudio";
 import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
 import { RadioToggle } from "@/components/RadioToggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Checkbox } from "@/components/ui/checkbox";
 import { LabeledSlider } from "@/components/LabeledSlider";
 import {
   Sheet,
@@ -74,6 +75,39 @@ const AUDIO_QUALITY_LABELS: Record<string, string> = {
   high: "High",
 };
 
+type CombineCounts = { combined: number; skipped: number } | null;
+
+function CombineTracks({
+  checked,
+  onChange,
+  counts,
+  error,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  counts: CombineCounts;
+  error: string | null;
+}) {
+  return (
+    <div>
+      <label className="flex items-center gap-2 text-xs pointer-coarse:min-h-11">
+        <Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} />
+        Combine audio tracks
+      </label>
+      {checked && counts && (
+        <p className="mt-1 pl-6 text-2xs text-muted-foreground">
+          {`${counts.combined} will be combined, ${counts.skipped} skipped (languages differ)`}
+        </p>
+      )}
+      {checked && error && (
+        <p role="alert" className="mt-1 pl-6 text-2xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function CompressEstimatePanel({
   codecs,
   codec,
@@ -92,6 +126,8 @@ export function CompressEstimatePanel({
   audioOptions,
   audio,
   onAudioChange,
+  combineCounts,
+  combineError,
   files,
   selectedCount,
   viewTotalSize,
@@ -121,6 +157,9 @@ export function CompressEstimatePanel({
   audioOptions: CompressAudioOptions | undefined;
   audio: AudioPick;
   onAudioChange: (a: AudioPick) => void;
+  /** How many of the selected files (or of those in view) combine; null until known. */
+  combineCounts: CombineCounts;
+  combineError: string | null;
   files: VideoFile[] | null;
   selectedCount: number;
   viewTotalSize: number;
@@ -211,6 +250,7 @@ export function CompressEstimatePanel({
                   selectedResolution.id !== "original" &&
                   `max ${selectedResolution.label}`,
                 `audio ${AUDIO_MODE_OPTIONS.find((m) => m.id === audio.mode)?.label}`,
+                audio.combine && "combine tracks",
               ]}
             />
           </SheetTrigger>
@@ -360,6 +400,12 @@ export function CompressEstimatePanel({
                       </div>
                     </>
                   )}
+                  <CombineTracks
+                    checked={audio.combine}
+                    onChange={(combine) => onAudioChange({ ...audio, combine })}
+                    counts={combineCounts}
+                    error={combineError}
+                  />
                 </div>
               </div>
 

@@ -5,7 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import type { CatalogueRow } from "@/types/catalogue";
 
-const calls = vi.hoisted(() => ({ catalogue: vi.fn(), heavy: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  catalogue: vi.fn(),
+  heavy: vi.fn(),
+  preview: vi.fn(),
+  start: vi.fn(),
+}));
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -29,7 +34,8 @@ vi.mock("@/lib/api", async (importOriginal) => {
       resolutions: () => Promise.resolve([]),
       audioOptions: () => Promise.resolve(undefined),
       encoderFamilies: () => Promise.resolve({}),
-      start: vi.fn(),
+      combinePreview: (ids: number[]) => calls.preview(ids) as unknown,
+      start: (body: unknown) => calls.start(body) as unknown,
     },
   };
 });
@@ -91,6 +97,10 @@ beforeEach(() => {
   calls.heavy.mockReset();
   calls.catalogue.mockResolvedValue([row(1, "top.mp4"), row(2, "sub/deep.mp4")]);
   calls.heavy.mockResolvedValue([{ id: 1, audio_tracks: [] }]);
+  calls.preview.mockReset();
+  calls.preview.mockResolvedValue({ combine_ids: [1], skipped_ids: [] });
+  calls.start.mockReset();
+  calls.start.mockResolvedValue({ job_id: 5 });
 });
 afterEach(cleanup);
 
@@ -107,6 +117,24 @@ describe("Compress on the browse shell", () => {
     renderPage("/compress");
     await screen.findByText("top.mp4");
     expect(calls.heavy).toHaveBeenCalledWith(1, "video", ["audio_tracks"]);
+  });
+
+  it("asks which files combine only once ticked, and sends the pick with the job", async () => {
+    renderPage("/compress");
+    await screen.findByText("top.mp4");
+    expect(calls.preview).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Encoding settings/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Combine audio tracks" }));
+
+    const line = "1 will be combined, 0 skipped (languages differ)";
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(calls.preview).toHaveBeenCalledWith([1]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress" }));
+    await waitFor(() => expect(calls.start).toHaveBeenCalled());
+    expect(calls.start.mock.calls[0]![0]).toMatchObject({ file_ids: [1], combine_audio: true });
   });
 
   it("selects only what is in view", async () => {

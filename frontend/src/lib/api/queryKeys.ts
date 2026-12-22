@@ -146,6 +146,9 @@ export const qk = {
   compressResolutions: () => ["compress", "resolutions"] as const,
   compressAudioOptions: () => ["compress", "audio-options"] as const,
   compressEncoderFamilies: () => ["compress", "encoder-families"] as const,
+  // `tracksReadAt`: the answer comes from the same stored tracks, so it goes stale with them.
+  compressCombinePreview: (ids: number[], tracksReadAt: number) =>
+    ["compress", "combine-preview", ids, tracksReadAt] as const,
   splicePreflight: (
     ids: number[],
     referenceId: number | null,

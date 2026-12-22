@@ -15,7 +15,7 @@ from app.database import SessionLocal
 from app.models.file import File
 from app.models.job import Job, JobStatus
 from app.services import file_props, media_length
-from app.services.audio_mix import LOSSLESS_AUDIO
+from app.services.audio_combine import DECODE_ERRORS, insert_after_video
 from app.services.common import (
     FileOutcomes,
     arm_cancel,
@@ -31,6 +31,15 @@ from app.services.common import (
     unwritable_folder,
     write_queued_logs,
 )
+from app.services.compress_audio import (
+    AudioOptions,
+    Combined,
+    audio_choice,
+    audio_target_kbps,
+    clear_stale_stats,
+    plan_combine,
+    verify_combined,
+)
 from app.services.encoder import (
     _get_encoders,
     family_for_encoder,
@@ -42,7 +51,6 @@ from app.services.originals import keep_aside
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
 from app.services.stats import note_bytes
-from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
 
 _NEEDS_REMUX = {".webm", ".flv", ".avi", ".wmv"}
 
@@ -65,72 +73,6 @@ _PICTURE_TYPES = {
     "gif": (".gif", "image/gif"),
     "webp": (".webp", "image/webp"),
 }
-
-
-AUDIO_MODES = ("auto", "copy", "reencode")
-# AAC bitrate per quality for a stereo track; a surround track gets double (a 5.1 mix at 192k
-# sounds worse than the stereo one at the same rate).
-AUDIO_QUALITY_KBPS: dict[str, int] = {"low": 128, "medium": 192, "high": 256}
-
-# mkvmerge writes size statistics onto each Matroska track. Metadata is carried over, so a stream
-# that is re-encoded would keep its OLD bitrate, byte count and frame count (a 256k track now at
-# 128k still says BPS=256000, and the scan trusts that tag). Cleared on re-encoded streams only; a
-# copied stream's statistics are still true.
-_STALE_STATS_TAGS = (
-    "BPS",
-    "DURATION",
-    "NUMBER_OF_FRAMES",
-    "NUMBER_OF_BYTES",
-    "_STATISTICS_TAGS",
-    "_STATISTICS_WRITING_APP",
-    "_STATISTICS_WRITING_DATE_UTC",
-)
-
-
-def _clear_stale_stats(kind: str, ordinal: int) -> list[str]:
-    return [a for tag in _STALE_STATS_TAGS for a in (f"-metadata:s:{kind}:{ordinal}", f"{tag}=")]
-
-
-class AudioOptions(NamedTuple):
-    """What the user picked for audio on the Compress page.
-
-    `auto` copies every track the browser can play and re-encodes the rest to AAC, `copy` never
-    touches audio, `reencode` converts every track to AAC (a track already at or under the target
-    is copied, so audio is never up-converted). `stereo` also folds surround tracks to two channels.
-    """
-
-    mode: str = "auto"
-    quality: str = "medium"
-    stereo: bool = False
-
-
-def audio_target_kbps(quality: str, channels: int | None) -> int:
-    base = AUDIO_QUALITY_KBPS.get(quality, AUDIO_QUALITY_KBPS["medium"])
-    return base * 2 if channels and channels > 2 else base
-
-
-def _audio_choice(s: dict, opts: AudioOptions, force: bool) -> tuple[int | None, int | None]:
-    """What to do with one audio stream: `(kbps, channels)` to encode as AAC, or `(None, None)`
-    to copy it. `force` means the container is changing and every track is converted."""
-    mode = "reencode" if force else opts.mode
-    codec = (s.get("codec_name") or "").lower()
-    if mode == "copy":
-        return None, None
-    if mode == "auto" and codec in WEB_SAFE_AUDIO_CODECS:
-        return None, None
-    src_ch = s.get("channels")
-    out_ch = 2 if opts.stereo and src_ch and src_ch > 2 else src_ch
-    target = audio_target_kbps(opts.quality, out_ch)
-    # Round half up, as the frontend's Math.round does (Python's round() goes to even).
-    src_kbps = int(s["bit_rate"] / 1000 + 0.5) if s.get("bit_rate") else None
-    if mode == "reencode" and not force:
-        # Already AAC at or under the target (a re-encode could only lower its quality).
-        if codec == "aac" and src_kbps and src_kbps <= target * 1.15 and out_ch == src_ch:
-            return None, None
-    # A lossless source has no bitrate worth matching.
-    if src_kbps and codec not in LOSSLESS_AUDIO:
-        target = min(target, src_kbps)
-    return target, (out_ch if out_ch != src_ch else None)
 
 
 def _is_ten_bit(pix_fmt: str | None) -> bool:
@@ -283,6 +225,8 @@ class StreamPlan(NamedTuple):
     audio_kbps: int | None = None
     # A mapped video stream may be a cover, so video options must name `video_ordinals`.
     has_cover: bool = False
+    filter_complex: str | None = None  # builds `[mix]`, the combined audio track
+    input_args: tuple[str, ...] = ()  # the extra inputs the mix reads
 
 
 def _plan_streams(
@@ -350,12 +294,12 @@ def _plan_streams(
         elif kind == "video":
             ordinals.append(videos)
         elif kind == "audio":
-            kbps, channels = _audio_choice(s, audio, force_audio)
+            kbps, channels = audio_choice(s, audio, force_audio)
             if kbps:
                 stream_args += [f"-c:a:{audios}", "aac", f"-b:a:{audios}", f"{kbps}k"]
                 if channels:
                     stream_args += [f"-ac:a:{audios}", str(channels)]
-                stream_args += _clear_stale_stats("a", audios)
+                stream_args += clear_stale_stats("a", audios)
                 info.append(
                     f"audio stream {idx} ({codec}, {s.get('channels') or '?'} ch) re-encoded to"
                     f" AAC {kbps}k" + (f" in {channels} ch" if channels else "")
@@ -404,6 +348,19 @@ def _plan_streams(
         stream_args += ["-c:s", "mov_text"]
     stream_args += cover_attach_args(attached, first=attachments)
     return StreamPlan(maps, stream_args, ordinals or [0], notes, info, has_cover=has_cover)
+
+
+def _add_combined(plan: StreamPlan, streams: list[dict], combined: Combined) -> StreamPlan:
+    """`plan`, made without the audio streams, with the combined track added to it."""
+    specs = plan.map_args[1::2]
+    insert_after_video(specs, streams, ["[mix]"])
+    return plan._replace(
+        map_args=[a for spec in specs for a in ("-map", spec)],
+        stream_args=[*plan.stream_args, *combined.stream_args],
+        info=[*plan.info, combined.info],
+        filter_complex=combined.filter_complex,
+        input_args=combined.input_args,
+    )
 
 
 # Long-standing resolution-name convention: the number names the SHORT side in
@@ -556,6 +513,8 @@ def _build_compress_cmd(
     encoder: str | None = None,
     ten_bit: bool = False,
     odd_size: bool = False,
+    filter_complex: str | None = None,
+    input_args: tuple[str, ...] = (),
 ) -> list[str]:
     """`ten_bit`: the source picture is deeper than 8 bits. QSV and VAAPI then upload p010 frames
     for a HEVC target, so the output keeps its depth, colour tags and HDR data.
@@ -621,7 +580,8 @@ def _build_compress_cmd(
     # the default for every other track, or for all of them when the tracks could not be read.
     audio_args = ["-c:a", "aac", "-b:a", f"{audio_kbps}k"] if audio_kbps else ["-c:a", "copy"]
     filter_args = [a for k in ordinals for a in (f"-filter:v:{k}", vf)] if vf else []
-    filter_args += [a for k in ordinals for a in _clear_stale_stats("v", k)]
+    filter_args += [a for k in ordinals for a in clear_stale_stats("v", k)]
+    mix_args = ["-filter_complex", filter_complex] if filter_complex else []
 
     return [
         "ffmpeg",
@@ -629,6 +589,8 @@ def _build_compress_cmd(
         *hwaccel_args,
         "-i",
         input_path,
+        *input_args,
+        *mix_args,
         *(map_args or ["-map", "0"]),
         "-map_metadata",
         "0",
@@ -691,13 +653,25 @@ def _compress_one(
         changing_container = False
     tmp = temp_sibling_path(src, out_ext, "compressing")
     dst = src if out_ext == ext.lower() else (base + out_ext)
-    if reason := output_name_taken(src, dst) or unwritable_folder(src):
+    reason = output_name_taken(src, dst) or unwritable_folder(src)
+    streams = None if reason else _probe_streams(src)
+    combined = None
+    if not reason and audio and audio.combine:
+        combined, skipped, reason = plan_combine(src, out_ext, audio, changing_container)
+        if combined and streams is None:
+            reason = "The file could not be read, so nothing was changed"
+        if skipped and note_cb:
+            note_cb("info", skipped)
+    if reason:
         return False, reason, None, False
-
-    streams = _probe_streams(src)
     cover_dir = tempfile.mkdtemp(prefix="covers_")
     unread = extract_covers(src, streams, cover_dir) if out_ext in _ATTACHMENT_EXTS else []
-    plan = _plan_streams(out_ext, streams, audio, force_audio=changing_container)
+    kept = streams
+    if combined and streams:
+        kept = [s for s in streams if s["codec_type"] != "audio"]
+    plan = _plan_streams(out_ext, kept, audio, force_audio=changing_container)
+    if combined and streams:
+        plan = _add_combined(plan, streams, combined)
     if note_cb:
         for line in plan.info:
             note_cb("info", line)
@@ -783,6 +757,8 @@ def _compress_one(
                 encoder=enc,
                 ten_bit=_has_ten_bit_video(streams),
                 odd_size=odd is not None,
+                filter_complex=plan.filter_complex,
+                input_args=plan.input_args,
             ),
             stdout=subprocess.PIPE,
             stderr=err_fd,
@@ -819,12 +795,17 @@ def _compress_one(
             stderr_text = _read_and_remove(err_path)
             _cleanup(tmp)
             message = stderr_text[-512:] if stderr_text else f"ffmpeg exit {proc.returncode}"
+            if combined and proc.returncode == DECODE_ERRORS:
+                hw = False  # not the GPU's doing, so no CPU retry is offered
+                message = "The file could not be decoded cleanly, so nothing was changed"
             return (False, gpu_failure_message(message) if hw else message, None, hw)
 
         _cleanup(err_path)
         encoded = True
 
         problem = media_length.cut_short(src, tmp, video=True, job_id=job_id)
+        if not problem and combined:
+            problem = verify_combined(src, tmp, combined, job_id=job_id)
         if should_cancel(job_id):
             problem = "Cancelled"
         if problem:

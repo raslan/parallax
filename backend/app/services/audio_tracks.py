@@ -2,7 +2,6 @@
 several tracks into one."""
 
 import contextlib
-import json
 import os
 import re
 import shutil
@@ -13,17 +12,27 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from app.services import file_props, media_length, mp4_boxes
+from app.services.audio_combine import (
+    DECODE_ERRORS,
+    MAX_ERRORS,
+    Track,
+    TrackChangeError,
+    check_layout,
+    codec_pairs,
+    insert_after_video,
+    mix_input_args,
+    mix_inputs,
+    mix_sources,
+    mixed_layout,
+)
+from app.services.audio_combine import parse_tracks as _audio_tracks
+from app.services.audio_combine import probe as _probe
 from app.services.audio_mix import (
-    MixInput,
-    channel_layout,
-    codec_id,
     master_codec,
     master_codec_args,
     mix_filter,
-    mix_layout,
     normalize_language,
     normalize_title,
-    track_title,
     written_language,
 )
 from app.services.common import (
@@ -41,7 +50,6 @@ from app.services.compressor import (
     _probe_streams,
     extract_covers,
 )
-from app.services.scanner import _int_or_none
 
 SUPPORTED_EXTS = frozenset({".mkv", ".mp4", ".m4v", ".mov", ".webm"})
 
@@ -51,31 +59,10 @@ _MUXER_TAGS = frozenset(
 )
 # `Track.ordinal` of the combined track in a result.
 _MASTER = -1
-# ffmpeg's exit status when more packets than `-max_error_rate` allows could not be decoded.
-_DECODE_ERRORS = 69
-# aresample builds the silence before a late track as one buffer: about 200 MB a minute in 7.1.
-_LATEST_START = 60
-
-
-class TrackChangeError(ValueError):
-    """Why a file's audio tracks were not changed. The file is as it was."""
 
 
 class TracksChanged(TrackChangeError):
     """The file no longer holds the tracks the change was made for."""
-
-
-@dataclass(frozen=True)
-class Track:
-    ordinal: int
-    index: int
-    codec: str
-    channels: int
-    sample_rate: int | None
-    language: str
-    title: str | None
-    default: bool
-    layout: str | None = None
 
 
 @dataclass(frozen=True)
@@ -87,101 +74,8 @@ class TrackChange:
     languages: Mapping[int, str] = field(default_factory=dict)  # ordinal -> ISO 639-2
 
 
-def _lower_keys(tags: dict | None) -> dict:
-    return {str(k).lower(): v for k, v in (tags or {}).items()}
-
-
-def _ffprobe(path: str, args: list[str], timeout: float = 30) -> dict:
-    try:
-        out = subprocess.run(
-            ["ffprobe", "-v", "error", *args, "-of", "json", path],
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=timeout,
-            check=True,
-        ).stdout
-        return json.loads(out)
-    except (OSError, subprocess.SubprocessError, ValueError) as exc:
-        raise TrackChangeError("The file could not be read") from exc
-
-
-def _probe(path: str) -> tuple[list[dict], dict]:
-    """Every stream of `path` and the file's own tags, with the tag names lower-cased."""
-    entries = (
-        "stream=index,codec_type,codec_name,profile,channels,channel_layout,sample_rate"
-        ":stream_tags:stream_disposition=default:format_tags"
-    )
-    data = _ffprobe(path, ["-show_entries", entries])
-    streams = [{**s, "tags": _lower_keys(s.get("tags"))} for s in data.get("streams", [])]
-    return streams, _lower_keys(data.get("format", {}).get("tags"))
-
-
-def _audio_tracks(streams: list[dict]) -> list[Track]:
-    audio = [s for s in streams if s.get("codec_type") == "audio"]
-    return [
-        Track(
-            ordinal=ordinal,
-            index=s["index"],
-            codec=codec_id(s.get("codec_name") or "", s.get("profile")),
-            channels=_int_or_none(s.get("channels")) or 0,
-            sample_rate=_int_or_none(s.get("sample_rate")),
-            language=normalize_language(s["tags"].get("language")),
-            title=track_title(s["tags"]),
-            default=bool((s.get("disposition") or {}).get("default")),
-            layout=s.get("channel_layout"),
-        )
-        for ordinal, s in enumerate(audio)
-    ]
-
-
 def probe_tracks(path: str) -> list[Track]:
     return _audio_tracks(_probe(path)[0])
-
-
-def _start(path: str, ordinal: int) -> float:
-    """Seconds from the start of the file to the first packet of audio track `ordinal`. The
-    stream header does not say: Matroska's reads 0 for a track that starts late."""
-    args = ["-select_streams", f"a:{ordinal}", "-read_intervals", "%+#1"]
-    args += ["-show_entries", "packet=pts_time:format=start_time"]
-    # Reaching a late track's first packet reads everything before it.
-    data = _ffprobe(path, args, timeout=600)
-    try:
-        first = float(data["packets"][0]["pts_time"])
-        return first - float(data.get("format", {}).get("start_time") or 0)
-    except (IndexError, KeyError, ValueError):
-        return 0.0
-
-
-def _sources(path: str, tracks: list[Track], change: TrackChange) -> list[Track]:
-    """The tracks to mix, in the order they are fed to the mix. Raises for one starting too late,
-    or for speakers that no layout holds together."""
-    mixed = [t for t in tracks if t.ordinal in change.combine]
-    for track in mixed:
-        if (start := _start(path, track.ordinal)) > _LATEST_START:
-            minutes = round(start / 60)
-            raise TrackChangeError(
-                f"Audio track {track.ordinal + 1} starts {minutes} "
-                f"minute{'' if minutes == 1 else 's'} into the file, too late to combine, "
-                "so nothing was changed"
-            )
-    # The mix takes the first input's sample rate, so the highest one goes first.
-    mixed.sort(key=lambda t: -(t.sample_rate or 0))
-    if mixed:
-        try:
-            mix_layout(_mix_inputs(mixed))
-        except ValueError as exc:
-            raise TrackChangeError(f"{exc}, so nothing was changed") from exc
-    return mixed
-
-
-def _mix_inputs(mixed: list[Track]) -> list[MixInput]:
-    """`mixed` as inputs 1 onwards of the command, each with an `-i` of its own."""
-    return [MixInput(f"{n}:a:{t.ordinal}", t.channels, t.layout) for n, t in enumerate(mixed, 1)]
-
-
-def _codec_pairs(mixed: list[Track]) -> list[tuple[str, int]]:
-    return [(t.codec, t.channels) for t in mixed]
 
 
 def _master(mixed: list[Track]) -> Track:
@@ -306,31 +200,23 @@ def _command(
 ) -> list[str]:
     ext = os.path.splitext(tmp)[1]
     specs = plan.map_args[1::2]
-    videos = {f"0:{s['index']}" for s in streams if s.get("codec_type") == "video"}
-    # Audio goes right after the picture: attachments must stay after the subtitles.
-    at = max((i + 1 for i, spec in enumerate(specs) if spec in videos), default=0)
-    specs[at:at] = ["[mix]" if t.ordinal == _MASTER else f"0:{t.index}" for t in result]
+    audio = ["[mix]" if t.ordinal == _MASTER else f"0:{t.index}" for t in result]
+    insert_after_video(specs, streams, audio)
 
     args = ["ffmpeg", "-y", "-v", "error", "-nostdin"]
     if mixed:
-        # A layer that half fails to decode would otherwise go missing from the mix unnoticed.
-        args += ["-max_error_rate", "0.01"]
-    args += ["-i", path]
-    for track in mixed:
-        # Or the AC-3 family's dynamic range compression is baked into the new track.
-        if track.codec in ("ac3", "eac3"):
-            args += ["-drc_scale", "0"]
-        args += ["-i", path]
+        args += MAX_ERRORS
+    args += ["-i", path, *mix_input_args(path, mixed)]
     if mixed:
-        codec = master_codec(_codec_pairs(mixed), ext)
-        args += ["-filter_complex", mix_filter(_mix_inputs(mixed), "mix", codec)]
+        codec = master_codec(codec_pairs(mixed), ext)
+        args += ["-filter_complex", mix_filter(mix_inputs(mixed), "mix", codec)]
     args += [a for spec in specs for a in ("-map", spec)]
     args += ["-map_metadata", "0", "-map_chapters", "0", "-c", "copy", *plan.stream_args]
     # Every track gets an explicit flag, or ffmpeg hands out a default of its own.
     for k, track in enumerate(result):
         args += [f"-disposition:a:{k}", "+default" if track.default else "-default"]
         if track.ordinal == _MASTER:
-            args += master_codec_args(_codec_pairs(mixed), ext, str(k))
+            args += master_codec_args(codec_pairs(mixed), ext, str(k))
         if track.ordinal == _MASTER or track.ordinal in change.languages:
             args += [f"-metadata:s:a:{k}", f"language={written_language(track.language, ext)}"]
     if ext in _MP4_FAMILY:
@@ -375,7 +261,7 @@ def _run(cmd: list[str], size: int, job_id: int | None, progress: Callable[[floa
             if proc.poll() is None:
                 proc.kill()
         _stop_if_cancelled(job_id)
-        if proc.returncode == _DECODE_ERRORS:
+        if proc.returncode == DECODE_ERRORS:
             raise TrackChangeError("The audio could not be decoded cleanly, so nothing was changed")
         if proc.returncode != 0:
             errors.seek(0)
@@ -394,17 +280,6 @@ def _carry_boxes(path: str, tmp: str) -> None:
         ) from exc
     if lost:
         raise TrackChangeError(f"The metadata box {lost} would be lost, so nothing was changed")
-
-
-def _check_layout(master: Track, mixed: list[Track], ext: str) -> None:
-    """Refuse a combined track the encoder could not give its layout: AAC stores some with none,
-    and a player then puts sound in the wrong speakers."""
-    layout = mix_layout(_mix_inputs(mixed), master_codec(_codec_pairs(mixed), ext))
-    if channel_layout(master.layout, master.channels) != layout:
-        raise TrackChangeError(
-            f"The combined track cannot keep the {layout} layout in this {ext} file, "
-            "so nothing was changed"
-        )
 
 
 def _verify(
@@ -426,7 +301,8 @@ def _verify(
         raise TrackChangeError(f"The tag '{lost[0]}' would be lost, so nothing was changed")
     master = next((k for k, t in enumerate(result) if t.ordinal == _MASTER), None)
     if master is not None:
-        _check_layout(tracks[master], mixed, os.path.splitext(path)[1].lower())
+        ext = os.path.splitext(path)[1].lower()
+        check_layout(tracks[master], mixed_layout(mixed, ext), ext)
     problem = media_length.cut_short(path, tmp, video=True, job_id=job_id)
     # The picture outlasting the sound would hide a short mix from the check above.
     if not problem and master is not None:
@@ -465,7 +341,7 @@ def apply_change(
             for t in result
         ]
 
-    mixed = _sources(path, tracks, change)
+    mixed = mix_sources(path, [t for t in tracks if t.ordinal in change.combine])
     _stop_if_cancelled(job_id)
 
     tmp = temp_sibling_path(path, ext, "compressing")
