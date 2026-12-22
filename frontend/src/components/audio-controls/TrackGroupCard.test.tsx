@@ -353,6 +353,64 @@ describe("Detect language", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  /** The first request waits for `answer()`; later ones answer at once. */
+  const held = (by: (item: Item) => [string | null, number]) => {
+    const run = { answer: () => {} };
+    vi.mocked(api.detectAudioLanguages)
+      .mockImplementationOnce(
+        (items) =>
+          new Promise((resolve) => {
+            run.answer = () => void hears(by)(items).then(resolve);
+          }),
+      )
+      .mockImplementation(hears(by));
+    return run;
+  };
+  const shown = (label: string) =>
+    screen.getByRole("combobox", { name: `Language of ${label}` }).textContent;
+
+  it.each([
+    ["another language", ["jpn", "kor"]],
+    ["the tag the track already has", ["jpn", "eng"]],
+  ])("keeps a pick made while listening over %s", async (_, said) => {
+    const run = held(({ track: t }) => [said[t]!, 0.95]);
+    renderCard(group());
+    await detect();
+    pick("Language of English", "French");
+    await act(async () => run.answer());
+    await waitFor(() => expect(shown("Untagged")).toBe("Japanese"));
+    expect(shown("English")).toBe("French");
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ languages: ["jpn", "fre"] }),
+    );
+  });
+
+  it("stops listening when the group's files change", async () => {
+    const run = held(() => ["jpn", 0.95]);
+    const { show } = renderCard(group(12));
+    await detect();
+    await screen.findByText("Heard 0 of 24");
+    show(group(13));
+    expect(vi.mocked(api.detectAudioLanguages).mock.calls[0]![1]!.aborted).toBe(true);
+    await waitFor(() => expect(screen.queryByText(/Heard/)).toBeNull());
+    const button = screen.getByRole("button", { name: "Detect language" });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    await act(async () => run.answer());
+    expect(api.detectAudioLanguages).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("goes on listening when the same files are only put in another order", async () => {
+    const run = held(() => ["jpn", 0.95]);
+    const same = files(2, untagged, eng);
+    const { show } = renderCard(groupFiles(same)[0]!);
+    await detect();
+    show(groupFiles([...same].reverse())[0]!);
+    expect(vi.mocked(api.detectAudioLanguages).mock.calls[0]![1]!.aborted).toBe(false);
+    await act(async () => run.answer());
+    expect(await screen.findAllByText("Japanese (2/2)")).toHaveLength(2);
+  });
+
   it("gives up the request when the card goes", async () => {
     vi.mocked(api.detectAudioLanguages).mockImplementation(() => new Promise(() => {}));
     const { unmount } = renderCard(group());

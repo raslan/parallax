@@ -255,10 +255,14 @@ def test_detect_is_503_while_another_holds_the_turn(client, root, installed, wor
 
 def test_nothing_more_runs_once_the_page_has_gone(root, installed, worker):
     path = _media(root / "v.mkv", 2, _TONE)
-    left = iter([False])
+
+    # Gone once the model has answered, however often a slow ffmpeg run asks before that.
+    def gone():
+        return bool(worker.heard)
+
+    language_detect.detect(path, 0, gone)
     with pytest.raises(audio_sample.SampleCancelled):
-        language_detect.detect(path, 0, gone=lambda: next(left, True))
-        language_detect.detect(path, 0, gone=lambda: next(left, True))
+        language_detect.detect(path, 0, gone)
     assert len(worker.heard) == 1
 
 

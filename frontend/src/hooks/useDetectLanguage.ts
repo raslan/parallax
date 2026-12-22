@@ -14,9 +14,15 @@ import type { Detection } from "@/types/audioControls";
 /** The most tracks the server takes in one request. */
 const CHUNK = 10;
 
-/** Which files an answer is about: a changed selection or file makes it stale. */
+/** Which files an answer is about, in any order: a changed selection or file makes it stale. */
 const scopeOf = (group: TrackGroup) =>
-  group.files.map((f) => `${f.path}\u0000${f.version}`).join("\u0001");
+  group.files
+    .map((f) => `${f.path}\u0000${f.version}`)
+    .sort()
+    .join("\u0001");
+
+const chosenFor = (group: TrackGroup, edit: GroupEdit, key: string) =>
+  edit.languages[group.keys.indexOf(key)] ?? null;
 
 /** Hears every kept track of every file in the group and prefills the languages the files agree
  * on. Nothing is written until the edit is applied. */
@@ -39,7 +45,6 @@ export function useDetectLanguage(
     latest.current = { group, edit, onChange };
   });
   const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
 
   const detect = useMutation({
@@ -59,6 +64,7 @@ export function useDetectLanguage(
         setProgress({ done: i, total: items.length });
         const chunk = items.slice(i, i + CHUNK);
         results.push(...(await api.detectAudioLanguages(chunk, controller.signal)).results);
+        controller.signal.throwIfAborted();
       }
       const count = asked.files.length;
       const verdicts = new Map<string, DetectionVerdict>(
@@ -67,13 +73,17 @@ export function useDetectLanguage(
           detectionVerdict(results.slice(n * count, (n + 1) * count)),
         ]),
       );
-      return { scope: scopeOf(asked), verdicts };
+      return { asked, made, verdicts };
     },
-    onSuccess: ({ scope, verdicts }) => {
+    onSuccess: ({ asked, made, verdicts }) => {
       const now = latest.current;
-      if (request.current?.signal.aborted || scopeOf(now.group) !== scope) return;
+      if (scopeOf(now.group) !== scopeOf(asked)) return;
       const suggested = new Map(
-        [...verdicts].flatMap(([key, v]) => (v.language ? [[key, v.language] as const] : [])),
+        [...verdicts].flatMap(([key, v]) => {
+          // A language picked by hand while this was listening stands.
+          const picked = chosenFor(now.group, now.edit, key) !== chosenFor(asked, made, key);
+          return v.language && !picked ? [[key, v.language] as const] : [];
+        }),
       );
       if (suggested.size > 0) now.onChange(withSuggestions(now.group, now.edit, suggested));
     },
@@ -83,6 +93,17 @@ export function useDetectLanguage(
     },
   });
 
+  // A request about other files, or from a card that has gone, is nobody's to wait for.
+  const scope = scopeOf(group);
+  const { reset } = detect;
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      reset();
+    },
+    [scope, reset],
+  );
+
   return {
     model: model.data,
     /** Not yet known whether the model is there. */
@@ -91,6 +112,7 @@ export function useDetectLanguage(
     running: detect.isPending,
     progress,
     error: detect.isPending ? null : detect.error,
-    verdicts: detect.data?.scope === scopeOf(group) ? detect.data.verdicts : undefined,
+    verdicts:
+      detect.data && scopeOf(detect.data.asked) === scope ? detect.data.verdicts : undefined,
   };
 }
