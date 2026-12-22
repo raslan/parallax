@@ -3898,6 +3898,46 @@
         }
       }
     },
+    "/api/observatory/favorites/match": {
+      "post": {
+        "tags": ["observatory"],
+        "summary": "Which of these files are starred",
+        "description": "Takes full file paths and returns those that are starred. A path outside every library is\nleft out.",
+        "operationId": "match_favorites_api_observatory_favorites_match_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObsFavoriteMatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObsFavoriteMatchOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/observatory/aliases": {
       "put": {
         "tags": ["observatory"],
@@ -12935,6 +12975,36 @@
         "type": "object",
         "required": ["path", "createdAt"],
         "title": "ObsFavoriteItem"
+      },
+      "ObsFavoriteMatchBody": {
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paths",
+            "description": "Full paths of files, as the catalogue lists them."
+          }
+        },
+        "type": "object",
+        "required": ["paths"],
+        "title": "ObsFavoriteMatchBody"
+      },
+      "ObsFavoriteMatchOut": {
+        "properties": {
+          "favorites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Favorites",
+            "description": "The given paths that are starred."
+          }
+        },
+        "type": "object",
+        "required": ["favorites"],
+        "title": "ObsFavoriteMatchOut"
       },
       "ObsFavoriteOut": {
         "properties": {

@@ -116,4 +116,5 @@ def renumber(db: Session, show: Show, source: ShowSource, to: int) -> Preview:
             journal.undo()
             db.rollback()
             raise
+        journal.follow()
         return plan.preview

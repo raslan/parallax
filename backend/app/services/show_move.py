@@ -184,6 +184,7 @@ def _move(
         journal.undo()
         db.rollback()
         raise
+    journal.follow()
     tidy(show, emptied)
     return Moved(
         season=season,

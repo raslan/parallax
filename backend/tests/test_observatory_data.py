@@ -4,6 +4,7 @@ from sqlalchemy.orm import sessionmaker
 from app.models.library_folder import LibraryFolder
 from app.models.observatory import ObsLibAlias, ObsLibCover, ObsLibFavorite
 from app.services import observatory_data as data
+from app.services import observatory_repath
 
 
 @pytest.fixture
@@ -68,7 +69,8 @@ def test_a_favorite_follows_a_rename_inside_its_folder(obs_session, fs_db, monke
     with fs_db() as main:
         main.add(LibraryFolder(id=7, name="lib", path=str(root)))
         main.commit()
-    monkeypatch.setattr(data, "SessionLocal", fs_db)
+    monkeypatch.setattr(observatory_repath, "SessionLocal", fs_db)
+    monkeypatch.setattr(observatory_repath, "ObsSession", data.ObsSession)
     data.set_favorite(obs_session, 7, "a/old.mp3", True)
 
     data.follow_rename(str(root / "a" / "old.mp3"), str(root / "a" / "new.mp3"))

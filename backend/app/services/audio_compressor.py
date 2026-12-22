@@ -30,7 +30,6 @@ from app.services import (
     audio_tags,
     file_props,
     media_length,
-    observatory_data,
 )
 from app.services.common import (
     arm_cancel,
@@ -238,8 +237,6 @@ def _rescan_after_compress(old_path: str, final_path: str, ext: str) -> None:
         row.compressed_at = now()
         db.commit()
         audio_scanner.rescan_audio_file(db, row)
-        if final_path != old_path:
-            observatory_data.follow_rename(old_path, final_path)
     except Exception:
         pass
     finally:

@@ -4,6 +4,8 @@ import shutil
 
 from app.models.file import File
 from app.models.library import Library
+from app.services.observatory_repath import follow_moves
+from app.services.path_map import PathMap
 from app.services.scanner import VIDEO_EXTENSIONS
 from app.services.subtitle_adopt import build_subs_index
 
@@ -216,6 +218,7 @@ def apply_ops(
         try:
             os.makedirs(os.path.dirname(op["new_path"]), exist_ok=True)
             shutil.move(op["old_path"], op["new_path"])  # new_path may sit on another mount
+            follow_moves(PathMap(files={op["old_path"]: op["new_path"]}))
             f = db.query(File).filter(File.path == op["old_path"]).first()
             if f:
                 f.path = op["new_path"]
@@ -234,6 +237,7 @@ def apply_ops(
             # shutil.move (not os.rename) so a target_dir on another filesystem
             # works — os.rename raises EXDEV across mount points.
             shutil.move(op["old_path"], op["new_path"])
+            follow_moves(PathMap(dirs={op["old_path"]: op["new_path"]}))
 
             old_prefix = op["old_path"].rstrip("/") + "/"
             new_prefix = op["new_path"].rstrip("/") + "/"

@@ -5,7 +5,6 @@ foreign key to anything, so removing a folder keeps them and only `forget` delet
 """
 
 import logging
-import os
 from datetime import datetime
 
 from sqlalchemy import delete, func, select
@@ -23,6 +22,8 @@ from app.models.observatory import (
 )
 from app.observatory_db import ObsSession
 from app.services.observatory_keys import InvalidRelPath, normalize_rel
+from app.services.observatory_repath import follow_moves
+from app.services.path_map import PathMap
 
 logger = logging.getLogger(__name__)
 
@@ -117,32 +118,25 @@ def forget(folder_id: int) -> None:
 
 def follow_rename(old_path: str, new_path: str) -> None:
     """Move a file's star to its new name after Parallax renamed it on disk. Never raises."""
-    old, new = (
-        os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
-        for p in (old_path, new_path)
-    )
+    follow_moves(PathMap(files={old_path: new_path}))
+
+
+def _rel(path: str) -> str | None:
     try:
-        with SessionLocal() as main:
-            folders = main.execute(select(LibraryFolder.id, LibraryFolder.path)).all()
-        with ObsSession() as db:
-            for folder_id, root in folders:
-                prefix = os.path.realpath(root).rstrip("/") + "/"
-                if not (old.startswith(prefix) and new.startswith(prefix)):
-                    continue
-                old_rel, new_rel = (normalize_rel(p[len(prefix) :]) for p in (old, new))
-                star = db.get(ObsLibFavorite, (folder_id, old_rel))
-                if star is None:
-                    continue
-                if db.get(ObsLibFavorite, (folder_id, new_rel)) is None:
-                    db.add(
-                        ObsLibFavorite(
-                            folder_id=folder_id, rel_path=new_rel, created_at=star.created_at
-                        )
-                    )
-                db.delete(star)
-            db.commit()
-    except (SQLAlchemyError, InvalidRelPath, OSError):
-        logger.warning("could not move a favorite to a renamed file", exc_info=True)
+        return normalize_rel(path)
+    except InvalidRelPath:
+        return None
+
+
+def starred(main: Session, obs: Session, paths: list[str]) -> list[str]:
+    """Which of these absolute paths are starred, in the order given."""
+    found: set[str] = set()
+    live = select(LibraryFolder.id, LibraryFolder.path).where(LibraryFolder.removed_at.is_(None))
+    for folder_id, root in main.execute(live).all():
+        stars = {rel for rel, _ in favorites(obs, folder_id)}
+        prefix = root.rstrip("/") + "/"
+        found.update(p for p in paths if p.startswith(prefix) and _rel(p[len(prefix) :]) in stars)
+    return [p for p in paths if p in found]
 
 
 def drop_derived(folder_id: int) -> None:

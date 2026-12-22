@@ -159,6 +159,12 @@ class MovedAside(Protocol):
     def done(self, result_path: str) -> None: ...
 
 
+def _follow_rename(old: str, new: str) -> None:
+    from app.services.observatory_data import follow_rename  # it imports this module
+
+    follow_rename(old, new)
+
+
 def replace_source(
     tmp: str, src: str, dst: str, move_aside: Callable[[str], MovedAside] | None
 ) -> str | None:
@@ -184,6 +190,8 @@ def replace_source(
             except OSError:
                 os.remove(dst)
                 raise
+    if src != dst:
+        _follow_rename(src, dst)
     if kept:
         kept.done(dst)  # hashes the file, so not under the lock
     return None

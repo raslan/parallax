@@ -617,6 +617,14 @@ class ObsFavoriteOut(ObsModel):
     favorite: bool
 
 
+class ObsFavoriteMatchBody(ObsModel):
+    paths: list[str] = Field(description="Full paths of files, as the catalogue lists them.")
+
+
+class ObsFavoriteMatchOut(ObsModel):
+    favorites: list[str] = Field(description="The given paths that are starred.")
+
+
 class ObsAliasBody(ObsModel):
     library: int = _LIBRARY_FIELD
     folder: str

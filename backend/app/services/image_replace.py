@@ -20,6 +20,7 @@ from app.services import file_props, originals
 from app.services.common import apply_lock, staged_beside
 from app.services.image_scanner import forget_image_row
 from app.services.live_photo import ClipInfo
+from app.services.observatory_data import follow_rename
 
 logger = logging.getLogger(__name__)
 
@@ -120,4 +121,6 @@ def replace_original(
                     os.remove(clip.path)
             except OSError:
                 logger.warning("Could not delete the clip %s", clip.path, exc_info=True)
+    if dest != src_path:
+        follow_rename(src_path, dest)
     return dest

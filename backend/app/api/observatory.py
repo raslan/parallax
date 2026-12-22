@@ -24,6 +24,8 @@ from app.schemas import (
     ObsCoverItem,
     ObsFavoriteBody,
     ObsFavoriteItem,
+    ObsFavoriteMatchBody,
+    ObsFavoriteMatchOut,
     ObsFavoriteOut,
     ObsStreamBody,
     ObsSubtitleTrack,
@@ -264,6 +266,21 @@ def write_favorite(
         raise HTTPException(404, "That file is not in Observatory")
     data.set_favorite(db, folder.id, rel, body.on)
     return ObsFavoriteOut(path=rel, favorite=body.on)
+
+
+@router.post(
+    "/favorites/match",
+    response_model=ObsFavoriteMatchOut,
+    summary="Which of these files are starred",
+)
+def match_favorites(
+    body: ObsFavoriteMatchBody,
+    main: Session = Depends(get_db),
+    db: Session = Depends(get_obs_db),
+):
+    """Takes full file paths and returns those that are starred. A path outside every library is
+    left out."""
+    return ObsFavoriteMatchOut(favorites=data.starred(main, db, body.paths))
 
 
 @router.put("/aliases", response_model=ObsAliasItem, summary="Give a folder a display name")

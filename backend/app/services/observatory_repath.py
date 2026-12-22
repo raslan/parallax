@@ -1,10 +1,16 @@
 """Rewrite Observatory's keys after a folder or file moved on disk."""
 
+import logging
+import os
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import observatory_db
+from app.database import SessionLocal
+from app.models.library_folder import LibraryFolder
 from app.models.observatory import (
     ObsLibAlias,
     ObsLibColor,
@@ -12,8 +18,11 @@ from app.models.observatory import (
     ObsLibFavorite,
     ObsLibPeaks,
 )
-from app.services.folder_paths import PathMap
+from app.observatory_db import ObsSession
 from app.services.observatory_keys import InvalidRelPath, normalize_rel
+from app.services.path_map import PathMap
+
+logger = logging.getLogger(__name__)
 
 # Each table's key column; a `folder` key names a directory, a `rel_path` key a file.
 _TABLES: tuple[tuple[type, str], ...] = (
@@ -96,3 +105,27 @@ def repath_observatory(obs: Session, folders: Sequence[tuple[int, str]], moves: 
         for model, column in _TABLES:
             _repath_table(obs, model, column, folder_id, root, moves)
     obs.flush()
+
+
+def _resolved(entries: Mapping[str, str]) -> dict[str, str]:
+    def real(path: str) -> str:
+        parent, name = os.path.split(os.path.abspath(path))
+        return os.path.join(os.path.realpath(parent), name)
+
+    return {real(old): real(new) for old, new in entries.items()}
+
+
+def follow_moves(moves: PathMap) -> None:
+    """Move favorites, names and covers after Parallax moved files on disk. Never raises."""
+    if observatory_db.newer_schema:
+        return
+    try:
+        moves = PathMap(dirs=_resolved(moves.dirs), files=_resolved(moves.files))
+        with SessionLocal() as main:
+            found = main.execute(select(LibraryFolder.id, LibraryFolder.path)).all()
+        folders = [(folder_id, os.path.realpath(path)) for folder_id, path in found]
+        with ObsSession() as obs:
+            repath_observatory(obs, folders, moves)
+            obs.commit()
+    except Exception:
+        logger.exception("could not move Observatory data after a rename")

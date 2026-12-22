@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.models.show import Show, ShowSeason, ShowVideo
 from app.services import artwork, nfo, renamer
+from app.services.observatory_repath import follow_moves
+from app.services.path_map import PathMap
 
 SUBTITLE_EXTENSIONS = (".srt", ".vtt", ".ass")
 
@@ -115,6 +117,14 @@ class Journal:
         self.made_dirs: list[str] = []
         self.made_files: list[str] = []
         self.overwritten: dict[str, str] = {}
+
+    def follow(self) -> None:
+        """Move stars along once the records are committed, one move at a time, in disk order."""
+        for src, dest in self.moved:
+            if os.path.isdir(dest):
+                follow_moves(PathMap(dirs={src: dest}))
+            elif not dest.endswith((".nfo", *SUBTITLE_EXTENSIONS)):
+                follow_moves(PathMap(files={src: dest}))
 
     def undo(self) -> None:
         for path, text in self.overwritten.items():
