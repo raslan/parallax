@@ -44,6 +44,9 @@ import { useOrganizeTagPanel } from "@/hooks/useOrganizeTagPanel";
 import { useTagColumns } from "@/hooks/useTagColumns";
 import { useTagPanelOpen } from "@/hooks/useTagPanelOpen";
 
+const FOLDER_RENAME_NOTE =
+  "Organize only renames the folder on disk. If it's part of a library, favorites, covers and scan data won't follow. To keep them, rename it from the library's pages instead.";
+
 export function Organize() {
   const {
     rootQ,
@@ -340,7 +343,10 @@ export function Organize() {
       />
       <MoveToSubfolderDialog {...move.subfolderDialogProps} />
       <MoveToFolderDialog {...move.folderDialogProps} />
-      <RenameDialog {...rename.dialogProps} />
+      <RenameDialog
+        {...rename.dialogProps}
+        note={rename.dialogProps.noun === "folder" ? FOLDER_RENAME_NOTE : undefined}
+      />
       <TagPanel
         open={panelOn && actionFiles.length > 0}
         onOpenChange={(next) => {

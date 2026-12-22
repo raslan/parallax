@@ -373,6 +373,18 @@ describe("Organize file actions", () => {
     expect(await screen.findByText(/1 selected/)).toBeTruthy();
   });
 
+  it("only the folder rename dialog says library data does not follow", async () => {
+    const note =
+      "Organize only renames the folder on disk. If it's part of a library, favorites, covers and scan data won't follow. To keep them, rename it from the library's pages instead.";
+    await openWithFiles();
+    fireEvent.click(screen.getByRole("button", { name: /^Rename$/ }));
+    await screen.findByText("Rename 2 files");
+    expect(screen.queryByText(note)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rename b" }));
+    expect(await screen.findByText(note)).toBeTruthy();
+  });
+
   it("Rescan forces a scan and clears the selection", async () => {
     await openWithFiles();
     fireEvent.click(screen.getByRole("button", { name: /Rescan/ }));

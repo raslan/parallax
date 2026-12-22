@@ -48,6 +48,7 @@ export function RenameDialog({
   taken,
   onSubmit,
   onConflict,
+  note,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -57,6 +58,8 @@ export function RenameDialog({
   onSubmit: (items: RenameItem[]) => Promise<void>;
   /** Offers "Merge instead" when the server says the typed name is a folder that exists. */
   onConflict?: (name: string) => void;
+  /** An extra line under the dialog's description. */
+  note?: string;
 }) {
   const busy = useRef(false);
   const change = (next: boolean) => {
@@ -81,6 +84,7 @@ export function RenameDialog({
           taken={taken}
           onSubmit={submit}
           onConflict={onConflict}
+          note={note}
           onClose={() => change(false)}
         />
       </FitDialogContent>
@@ -94,6 +98,7 @@ function RenameForm({
   taken,
   onSubmit,
   onConflict,
+  note,
   onClose,
 }: {
   noun: "file" | "folder";
@@ -101,6 +106,7 @@ function RenameForm({
   taken: ReadonlySet<string>;
   onSubmit: (items: RenameItem[]) => Promise<void>;
   onConflict?: (name: string) => void;
+  note?: string;
   onClose: () => void;
 }) {
   const single = items.length === 1 ? items[0] : undefined;
@@ -144,6 +150,7 @@ function RenameForm({
             ? "Nothing is overwritten: a name that is already taken is refused."
             : "Find and replace in each name (the extension is left alone). Nothing is overwritten: names that are taken are skipped."}
         </p>
+        {note && <p className="text-sm text-muted-foreground">{note}</p>}
       </DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {single ? (
