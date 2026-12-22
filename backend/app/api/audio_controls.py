@@ -122,8 +122,9 @@ def stream_status(path: str, db: Session = Depends(get_db), plays_hev1: bool = T
 def read_sample(path: str, track: int = Query(ge=0), db: Session = Depends(get_db)):
     """A short MP3 of one audio track of a video in the folder, made on the fly and not stored.
 
-    A file of up to a minute is sampled whole, a longer one for 20 seconds from 30% in. Tracks are
-    numbered from 0 in file order. ``X-Sample-Silent`` is ``1`` when the sample is silent."""
+    A file of up to a minute is sampled whole, a longer one for 20 seconds from 30% in, or from the
+    first sound when that stretch is silent. Tracks are numbered from 0 in file order.
+    ``X-Sample-Silent`` is ``1`` only when the whole track is silent."""
     real = video_only(_servable(db, path))
     try:
         content, silent = audio_sample.sample_track(real, track)

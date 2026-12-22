@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -60,14 +61,70 @@ def test_a_file_just_under_a_minute_is_sampled_whole(tmp_path):
     assert _seconds(data) == pytest.approx(59, abs=0.2)
 
 
-def test_a_track_with_nothing_in_the_window_reads_as_silent(tmp_path):
-    # The second track ends long before the 30% the sample starts at.
-    args = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=s=64x64:r=1:d=100"]
-    args += ["-f", "lavfi", "-t", "100", "-i", _TONE, "-f", "lavfi", "-t", "5", "-i", _TONE]
-    path = str(tmp_path / "v.mkv")
-    args += ["-map", "0", "-map", "1", "-map", "2", "-c:v", "mpeg4", "-c:a", "aac", path]
-    subprocess.run(args, check=True)
-    assert sample_track(path, 1)[1]
+def _peak(mp3: bytes) -> float:
+    out = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-f", "mp3", "-i", "pipe:0", "-af", "volumedetect"]
+        + ["-f", "null", "-"],
+        input=mp3,
+        capture_output=True,
+        check=True,
+    ).stderr.decode()
+    return float(out.split("max_volume: ")[-1].split(" dB")[0])
+
+
+def _only(start, end):
+    """A tone heard from `start` to `end` seconds and silence around it."""
+    return f"{_TONE},volume=volume=0:enable='not(between(t,{start},{end}))':eval=frame"
+
+
+@pytest.mark.parametrize(
+    ("source", "seconds"),
+    [
+        # Only the last few seconds of the track, far past the window of 45 s to 65 s.
+        (_only(146, 150), 4),
+        # Only before the window.
+        (_only(0, 5), 20),
+        # A sound a fraction of a second long.
+        (_only(140, 140.05), 10),
+        # One rear speaker of a surround track, late.
+        (f"{_only(145, 150)},pan=5.1|BR=c0", 5),
+    ],
+    ids=["at-the-end", "at-the-start", "a-click", "one-rear-speaker"],
+)
+def test_sound_outside_the_window_is_found_and_sampled(tmp_path, source, seconds):
+    data, silent = sample_track(_media(tmp_path / "v.mkv", 150, source, codec="flac"), 0)
+    assert not silent
+    assert _seconds(data) == pytest.approx(seconds, abs=0.3)
+    assert _peak(data) > -30
+
+
+@pytest.mark.parametrize("seconds", [3, 150])
+def test_a_track_silent_from_end_to_end_reads_as_silent(tmp_path, seconds):
+    path = _media(tmp_path / "v.mkv", seconds, _QUIET)
+    assert sample_track(path, 0)[1]
+
+
+def test_sound_below_the_threshold_is_silence(tmp_path):
+    path = _media(tmp_path / "v.mkv", 150, f"{_TONE},volume=-50dB", codec="flac")
+    assert sample_track(path, 0)[1]
+
+
+def test_a_track_that_cannot_be_decoded_is_not_called_silent(tmp_path):
+    path = _media(tmp_path / "v.mkv", 150, _only(100, 150))
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "packet=pos,size"]
+        + ["-of", "json", path],
+        capture_output=True,
+        check=True,
+    ).stdout
+    data = bytearray(Path(path).read_bytes())
+    # Silence packs into packets of a few bytes: these are the ones holding the tone.
+    for packet in [p for p in json.loads(out)["packets"] if int(p["size"]) > 100][::3]:
+        start, size = int(packet["pos"]) + 8, int(packet["size"]) - 8
+        data[start : start + size] = hashlib.shake_256(str(start).encode()).digest(size)
+    Path(path).write_bytes(data)
+    with pytest.raises(SampleError):
+        sample_track(path, 0)
 
 
 @pytest.mark.parametrize("layout", ["5.1", "7.1"])
