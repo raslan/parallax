@@ -43,7 +43,9 @@ def _candidates(main: Session, root: str, sizes: set[int]) -> dict[str, tuple[in
 def _move_star(folder_id: int, root: str, old: str, new: str, byte_hash: str) -> bool:
     # Under the lock a folder change takes, so none can start between the check and the write.
     with apply_lock, database.SessionLocal() as main, ObsSession() as db:
-        if folder_journal.changing(main, root) or data.disk_path(root, old) is not None:
+        spellings = (old, unicodedata.normalize("NFD", old))
+        back = any(os.path.lexists(os.path.join(root, s)) for s in spellings)
+        if back or folder_journal.changing(main, root):
             return False
         row = db.get(ObsLibFavorite, (folder_id, old))
         # A delete by Parallax since the star was read has cleared its fingerprint.
@@ -52,6 +54,44 @@ def _move_star(folder_id: int, root: str, old: str, new: str, byte_hash: str) ->
         row.rel_path = new
         db.commit()
     return True
+
+
+def _same_file(
+    star, candidates: dict, taken: set[str], prints: dict, same_name: bool
+) -> str | None:
+    """The first untaken candidate by path that is the lost star's file, among those with its
+    filename or among the others."""
+    rel, size, byte_hash = star
+    name = os.path.basename(rel)
+    for new, (found_size, path) in sorted(candidates.items()):
+        if found_size != size or new in taken:
+            continue
+        if (unicodedata.normalize("NFC", os.path.basename(new)) == name) != same_name:
+            continue
+        if path not in prints:
+            prints[path] = data.fingerprint(path)
+        if prints[path] == (size, byte_hash):
+            return new
+    return None
+
+
+def _match(folder_id: int, root: str, lost: list, taken: set[str]) -> int:
+    with database.SessionLocal() as main:
+        candidates = _candidates(main, root, {s.size for s in lost})
+    prints: dict[str, tuple[int, str] | None] = {}
+    waiting = list(lost)
+    moved = 0
+    # Every star gets its own filename first, so another one cannot take it from under it.
+    for same_name in (True, False):
+        for star in list(waiting):
+            new = _same_file(star, candidates, taken, prints, same_name)
+            if new is None:
+                continue
+            waiting.remove(star)
+            if _move_star(folder_id, root, star.rel_path, new, star.byte_hash):
+                taken.add(new)
+                moved += 1
+    return moved
 
 
 def _relink(folder_id: int) -> int:
@@ -70,30 +110,8 @@ def _relink(folder_id: int) -> int:
     with ObsSession() as db:
         stars = db.execute(stmt).all()
     # Empty files are all alike, so they are never matched.
-    lost = [s for s in stars if s.size and s.byte_hash and data.disk_path(root, s.rel_path) is None]
-    if not lost:
-        return 0
-    with database.SessionLocal() as main:
-        candidates = _candidates(main, root, {s.size for s in lost})
-    taken = {s.rel_path for s in stars}
-    prints: dict[str, tuple[int, str] | None] = {}
-    moved = 0
-    for rel, size, byte_hash in lost:
-        name = os.path.basename(rel)
-        same_size = sorted(
-            (unicodedata.normalize("NFC", os.path.basename(new)) != name, new, path)
-            for new, (found_size, path) in candidates.items()
-            if found_size == size and new not in taken
-        )
-        for _, new, path in same_size:
-            if path not in prints:
-                prints[path] = data.fingerprint(path)
-            if prints[path] == (size, byte_hash):
-                if _move_star(folder_id, root, rel, new, byte_hash):
-                    taken.add(new)
-                    moved += 1
-                break
-    return moved
+    lost = [s for s in stars if s.size and s.byte_hash and data.locate(root, s.rel_path)[1]]
+    return _match(folder_id, root, lost, {s.rel_path for s in stars}) if lost else 0
 
 
 def relink_favorites(folder_id: int) -> int:

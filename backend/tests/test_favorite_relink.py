@@ -1,4 +1,5 @@
 import os
+import shutil
 import unicodedata
 from datetime import datetime
 from functools import partial
@@ -103,6 +104,7 @@ def test_moved_to_another_folder(lib):
 
 
 def test_same_name_wins_among_copies(lib):
+    lib.write("old/keeper.jpg", b"stays")
     _moved(lib, "old/x.jpg", "a.jpg")
     lib.write("z/x.jpg")
 
@@ -356,6 +358,7 @@ def _by_download(lib, path):
 )
 def test_a_star_of_a_file_parallax_deleted_is_not_passed_to_a_copy(lib, delete):
     path = lib.write("d/a.jpg")
+    lib.write("d/keeper.jpg", b"stays")  # an emptied folder would hold the star anyway
     lib.write("copy.jpg")
     lib.star("d/a.jpg")
 
@@ -421,6 +424,68 @@ def test_forgetting_never_raises(lib, monkeypatch):
 
     monkeypatch.setattr(data, "SessionLocal", broken)
     data.forget_fingerprints(str(lib.root / "a.jpg"))
+
+
+@pytest.mark.parametrize("rel", ["drive/a.jpg", "drive/deep/a.jpg"])
+def test_an_empty_mount_point_holds_its_stars(lib, rel):
+    lib.write(rel)
+    lib.star(rel)
+    shutil.rmtree(lib.root / "drive")
+    (lib.root / "drive").mkdir()
+    lib.write("copy.jpg")
+
+    assert favorite_relink.relink_favorites(lib.id) == 0
+    assert lib.stars() == [rel]
+
+
+def test_an_unlistable_folder_holds_its_stars(lib, monkeypatch):
+    lib.write("drive/keeper.jpg", b"stays")
+    _moved(lib, "drive/a.jpg", "copy.jpg")
+    real = os.listdir
+
+    def stale(path):
+        if str(path).endswith("drive"):
+            raise OSError("stale handle")
+        return real(path)
+
+    monkeypatch.setattr(data.os, "listdir", stale)
+
+    assert favorite_relink.relink_favorites(lib.id) == 0
+    assert lib.stars() == ["drive/a.jpg"]
+
+
+def test_a_link_to_a_drive_that_is_away_holds_its_star(lib, tmp_path):
+    lib.write("a.jpg")
+    lib.star("a.jpg")
+    (lib.root / "a.jpg").unlink()
+    (lib.root / "a.jpg").symlink_to(tmp_path / "away" / "a.jpg")
+    lib.write("copy.jpg")
+
+    assert favorite_relink.relink_favorites(lib.id) == 0
+
+
+def test_a_lost_star_is_looked_up_on_disk_only(lib, monkeypatch):
+    mixed = f"{unicodedata.normalize('NFD', 'é')}/ü.jpg"
+    lib.write(mixed, index=False)
+
+    def no_database():
+        raise AssertionError("the file tables were read")
+
+    monkeypatch.setattr(data, "SessionLocal", no_database)
+
+    assert data.disk_path(str(lib.root), "é/ü.jpg") == str(lib.root / mixed)
+    assert data.disk_path(str(lib.root), "é/gone.jpg") is None
+
+
+def test_same_names_are_matched_before_other_names(lib):
+    for name in ("a.jpg", "x.jpg"):
+        lib.write(name)
+        lib.star(name)
+        (lib.root / name).unlink()
+    lib.write("b/x.jpg")
+
+    assert favorite_relink.relink_favorites(lib.id) == 1
+    assert lib.stars() == ["a.jpg", "b/x.jpg"]
 
 
 def test_a_library_of_no_folder_is_left_alone(lib):

@@ -30,7 +30,6 @@ from app.models.observatory import (
 from app.observatory_db import ObsSession
 from app.services.byte_hash import compute_byte_hash
 from app.services.observatory_keys import InvalidRelPath, normalize_rel
-from app.services.observatory_library import find_file
 from app.services.observatory_repath import follow_moves, rel_inside
 from app.services.path_map import PathMap
 
@@ -102,15 +101,40 @@ def set_favorite(
     db.commit()
 
 
-def disk_path(root: str, rel: str) -> str | None:
-    """Where a star's file is on disk (the disk may spell it NFD), or None when it is gone."""
+def _walk(root: str, rel: str) -> tuple[str | None, bool]:
+    """`locate` for a name the disk spells its own way, one folder at a time."""
+    here = [root]
+    for part in rel.split("/"):
+        found: list[str] = []
+        empty = False
+        for folder in here:
+            names = os.listdir(folder)
+            empty = empty or not names
+            found += [
+                os.path.join(folder, n) for n in names if unicodedata.normalize("NFC", n) == part
+            ]
+        if not found:
+            # An empty folder may be where a drive that is away is mounted.
+            return None, not empty
+        here = found
+    # An entry that is no file may be a link to a drive that is away.
+    return next((p for p in here if os.path.isfile(p)), None), False
+
+
+def locate(root: str, rel: str) -> tuple[str | None, bool]:
+    """Where a star's file is on disk (or None), and whether it is confirmed gone."""
     for spelling in (rel, unicodedata.normalize("NFD", rel)):
         path = os.path.join(root, spelling)
         if os.path.isfile(path):
-            return path
-    with SessionLocal() as main:
-        found = find_file(main, root, rel)
-    return found[1] if found and os.path.isfile(found[1]) else None
+            return path, False
+    try:
+        return _walk(root, rel)
+    except OSError:
+        return None, False
+
+
+def disk_path(root: str, rel: str) -> str | None:
+    return locate(root, rel)[0]
 
 
 def _fingerprint_folder(folder_id: int, root: str) -> int:
