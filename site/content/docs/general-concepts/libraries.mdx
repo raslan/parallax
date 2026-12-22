@@ -27,6 +27,23 @@ The Audio section stays tucked away until you add your first audio library.
 
 **Files** is the first page of the Videos and Audio sections and **Images** is the first page of the Images section. With one library of that type, the page opens straight into it. With several, you see a card for each. If you have not added a folder yet, the page says so and links to **Settings → Libraries**.
 
+## Renaming and merging folders
+
+On the Files pages (**Videos → Files**, **Images → Images** and **Audio → Files**), each folder card inside a library has two buttons, **Rename** and **Merge into…**. Both change the folder on your disk, and Parallax keeps what it knows about the files: what it has computed, thumbnails, backups, and your [Observatory](/docs/observatory) favorites, folder names and covers. Nothing needs scanning again. A folder is one folder on disk, so the change applies to its videos, images and audio together. The library's top folder cannot be renamed.
+
+**Rename** refuses a name that is already taken. If the name belongs to another folder, it offers **Merge instead**.
+
+**Merge into…** moves everything in one folder into another folder of the same library. Before anything moves, it tells you how many files will move and how many will be renamed. It works like a file manager:
+
+- Folders with the same name are combined.
+- Nothing is overwritten or deleted. Where a name is taken, the file already there keeps it and the one moving in gets a number, such as `name (1).mp4`, along with its subtitles and other companion files.
+- Files are not compared. If the merge leaves you with copies, [Duplicates](/docs/features/duplicates) finds them.
+- The emptied folder is removed.
+
+If the two folders are on different drives or volumes, the files have to be copied, so the merge runs as a [job](/docs/general-concepts/jobs) you can watch or cancel. Whatever has already moved stays moved, and you can merge again for the rest.
+
+Both wait until nothing else is working in the folders: stop or wait for scans, jobs, downloads and show syncs first.
+
 ## Edit, Refresh and Rescan
 
 Each folder card has these buttons. On a phone they carry their names, and on a computer you can hover them.

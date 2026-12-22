@@ -18,8 +18,8 @@
     "src": "features/files/grid.webp",
     "width": 1184,
     "height": 580,
-    "bytes": 213670,
-    "quality": 90
+    "bytes": 180856,
+    "quality": 85
   },
   "features/cleanup/duration-filter": {
     "id": "features/cleanup/duration-filter",
@@ -96,7 +96,7 @@
     "src": "features/files/list.webp",
     "width": 1184,
     "height": 454,
-    "bytes": 93132,
+    "bytes": 96542,
     "quality": 90
   },
   "features/duplicates/results": {
@@ -107,7 +107,7 @@
     "src": "features/duplicates/results.webp",
     "width": 1184,
     "height": 700,
-    "bytes": 95072,
+    "bytes": 96632,
     "quality": 90
   },
   "features/compress/select": {
@@ -217,8 +217,8 @@
     "src": "features/files/images.webp",
     "width": 1184,
     "height": 560,
-    "bytes": 207748,
-    "quality": 80
+    "bytes": 193596,
+    "quality": 75
   },
   "features/image-upscale/options": {
     "id": "features/image-upscale/options",
@@ -3200,7 +3200,7 @@
     "src": "observatory/library/tile-size.webp",
     "width": 384,
     "height": 520,
-    "bytes": 14964,
+    "bytes": 16748,
     "quality": 90
   },
   "observatory/library/all": {

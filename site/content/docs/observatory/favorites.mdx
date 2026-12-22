@@ -33,13 +33,28 @@ There, each favorite also has a button naming its folder, so you can jump to it.
 
 An empty view says **No favorites here yet**, or **No favorite recordings yet** on Audio. On Library and Folders the kind switch and the filters apply to favorites too, so make sure they are not hiding what you starred. Audio has no kind switch.
 
+## Favorites first
+
+Turn on **Favorites first** in **View & Filter** to put your starred files at the top of the page, with everything else after them. It works with whichever sort you picked, is off until you turn it on, and is remembered on this device. Folders stay A to Z.
+
+## Favorites in Parallax
+
+A star is also a "keep this one" mark for [Parallax](/docs/general-concepts/libraries). You set stars in Observatory, and Parallax reads them:
+
+- A starred file has a small star wherever Parallax lists files from your libraries.
+- The **Observatory favorite** filter, **is** or **is not**, is available wherever you can filter a library, so you can work on only your favorites, or on everything else. See [Filters](/docs/general-concepts/filters).
+- When you delete something you starred, the confirmation says **Some of the files staged for deletion are favorites in Observatory**. It is a warning only, and the choice stays yours.
+
+[Organize](/docs/tools/organize) works on any folder and knows nothing about libraries, so it shows none of this.
+
 ## What happens when files change
 
-Favorites are kept by the file's place inside its library, not by anything the scan made. That has three useful results:
+Favorites are kept by the file's place inside its library, and Parallax works to keep that place up to date:
 
-- Refreshing or rescanning does not lose them.
-- Adding or removing other files does not affect them.
-- A file that is no longer in the folder shows in Favorites as a dimmed entry that cannot be opened, until the file comes back. Rename or move a folder and the star is not carried to the new place, so star the files again there. If Parallax renames a file itself, for example when you compress audio, the favorite follows the new name.
+- Refreshing or rescanning does not lose them, and adding or removing other files does not affect them.
+- When Parallax renames, moves or converts a file, the favorite goes with it. This includes [renaming or merging a folder](/docs/general-concepts/libraries#renaming-and-merging-folders), Identify, custom shows and Compress. An upscale that keeps both files leaves the star on the original.
+- If you rename or move a file yourself, outside Parallax, the star finds it again at the next check, as long as the file stays in the same library and its contents are unchanged. If a whole folder is left empty, only a file with the same name is taken, because an unplugged drive can look like that.
+- A file that is gone shows in Favorites as a dimmed entry that cannot be opened, until it comes back. A file you delete in Parallax never passes its star to another copy. If you delete one outside Parallax and an identical copy is in the same library, the star moves to the copy.
 - Removing a library can keep them too. You choose when you remove it, and they come back if you restore the library or add the same folder again. See [Libraries and settings](/docs/observatory/libraries).
 
 Nothing about a favorite is written into the file itself. Each library has its own favorites. A favorite lives only in Observatory, in the database described under [Setting up and refreshing](/docs/observatory/setup-and-rescanning#what-is-stored-and-what-to-back-up).
