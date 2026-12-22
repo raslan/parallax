@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 from dataclasses import replace
@@ -11,8 +12,11 @@ from mutagen.mp4 import MP4, MP4FreeForm
 
 from app.services import audio_tracks, media_length, mp4_boxes
 from app.services.audio_mix import (
+    MixInput,
+    codec_id,
     master_codec_args,
     mix_filter,
+    mix_layout,
     normalize_language,
     track_title,
 )
@@ -853,11 +857,66 @@ def test_the_master_codec(sources, ext, kbps, expected):
 
 
 def test_the_mix_takes_the_widest_layout():
-    graph = mix_filter([("0:a:0", 2), ("0:a:2", 6)], "mix")
+    inputs = [MixInput("1:a:0", 2, "stereo"), MixInput("2:a:2", 6, "5.1(side)")]
+
+    graph = mix_filter(inputs, "mix", "aac")
 
     assert graph.count("channel_layouts=5.1[") == 2
-    assert graph.startswith("[0:a:0]") and "[0:a:2]" in graph and graph.endswith("[mix]")
-    assert "amix=inputs=2:normalize=0:duration=longest" in graph
+    assert graph.startswith("[1:a:0]") and "[2:a:2]" in graph and graph.endswith("[mix]")
+    assert "amix=inputs=2:normalize=0:duration=longest" in graph and "pan=" not in graph
+
+
+@pytest.mark.parametrize(
+    ("inputs", "expected"),
+    [
+        # A track that names no layout gets the one ffmpeg assumes for its channel count.
+        ([(3, None), (2, "stereo")], "2.1"),
+        ([(4, "unknown"), (2, "stereo")], "4.0"),
+        ([(3, "3 channels (FL+FR+LFE)"), (2, "stereo")], "FL+FR+LFE"),
+        ([(3, "3.0"), (3, "2.1")], "2.1"),
+        # TrueHD calls some plain two-channel tracks a downmix.
+        ([(2, "downmix"), (2, "stereo")], "stereo"),
+        # A wider track without an LFE still has to make room for a narrower one's.
+        ([(5, "5.0"), (3, "2.1")], "5.1"),
+        ([(3, "3.0"), (3, "3 channels (FL+FR+LFE)")], "FL+FR+LFE"),
+        ([(6, "hexagonal"), (3, "2.1")], "6.1"),
+    ],
+)
+def test_the_mix_layout_keeps_every_lfe(inputs, expected):
+    inputs = [MixInput(f"{n}:a:0", *i) for n, i in enumerate(inputs)]
+
+    assert mix_layout(inputs, "flac") == expected
+
+
+@pytest.mark.parametrize(
+    ("layout", "channels", "codec", "expected"),
+    [
+        ("3.1", 4, "aac", "5.1"),
+        ("4.1", 5, "aac", "5.1"),
+        ("3.1", 4, "flac", "3.1"),
+        ("4.1", 5, "flac", "4.1"),
+        ("6.1", 7, "aac", "6.1"),
+    ],
+)
+def test_aac_takes_3_1_and_4_1_as_5_1(layout, channels, codec, expected):
+    assert mix_layout([MixInput("1:a:0", channels, layout)], codec) == expected
+
+
+@pytest.mark.parametrize(
+    ("codec", "profile", "expected"),
+    [
+        ("dts", "DTS-HD MA", "dts_hd_ma"),
+        ("dts", "DTS-HD MA + DTS:X", "dts_hd_ma"),
+        ("dts", "DTS-HD HRA", "dts"),
+        ("dts", "DTS", "dts"),
+        ("dts", None, "dts"),
+        ("aac", "LC", "aac"),
+    ],
+)
+def test_dts_hd_master_audio_counts_as_lossless(codec, profile, expected):
+    assert codec_id(codec, profile) == expected
+    lossless = master_codec_args([(expected, 6), ("flac", 2)], ".mkv", "0") == ["-c:a:0", "flac"]
+    assert lossless is (expected == "dts_hd_ma")
 
 
 def _tone(freq, volume=0.25):
@@ -1107,10 +1166,236 @@ def test_a_short_combined_track_never_replaces_the_originals(tmp_path, monkeypat
     monkeypatch.setattr(
         audio_tracks,
         "mix_filter",
-        lambda inputs, out: real(inputs, out).replace(f"[{out}]", f",atrim=end=1[{out}]"),
+        lambda inputs, out, codec: real(inputs, out, codec).replace(
+            f"[{out}]", f",atrim=end=1[{out}]"
+        ),
     )
 
     with pytest.raises(TrackChangeError, match="combined track came out 1 s"):
         _combine(path)
 
     _assert_untouched(path, digest)
+
+
+def _speakers(layout, freqs):
+    """A lavfi source for `layout` with one tone per speaker."""
+    return "'" + "|".join(_tone(f, 0.2) for f in freqs) + f"':c={layout}"
+
+
+_STEREO = (1000, 1200)
+
+
+@pytest.mark.parametrize(
+    ("name", "codec", "first", "freqs", "second", "layout", "lfe"),
+    [
+        ("a.mp4", "aac", "2.1", (300, 400, 60), "stereo", "2.1", 2),
+        ("a.mkv", "flac", "4.1", (300, 400, 500, 60, 700), "stereo", "4.1", 3),
+        ("a.mp4", "aac", "5.1(side)", (300, 400, 500, 60, 700, 800), "stereo", "5.1", 3),
+        # The narrower track's LFE has to fit beside the wider track's speakers.
+        ("a.mkv", "flac", "5.0", (300, 400, 500, 700, 800), "2.1", "5.1", 3),
+    ],
+)
+def test_every_lfe_survives_the_mix(tmp_path, name, codec, first, freqs, second, layout, lfe):
+    other = (1000, 1200) if second == "stereo" else (1000, 1200, 60)
+    path = _layers(
+        tmp_path, _speakers(first, freqs), _speakers(second, other), name=name, codec=codec
+    )
+
+    _combine(path)
+
+    (master,) = _audio(path)
+    assert master["channel_layout"] == layout
+    mixed = _samples(path)
+    rate = int(master["sample_rate"])
+    assert _level(mixed[:, lfe], 60, rate) > 0.15
+    assert _level(mixed[:, 0], 300, rate) > 0.15 and _level(mixed[:, 0], 1000, rate) > 0.15
+
+
+@pytest.mark.parametrize("name", ["a.mp4", "a.mov", "a.mkv"])
+@pytest.mark.parametrize(
+    ("first", "freqs", "rear"),
+    [("3.1", (300, 400, 500, 60), None), ("4.1", (300, 400, 500, 60, 700), 700)],
+)
+def test_3_1_and_4_1_go_into_5_1_when_the_new_track_is_aac(tmp_path, name, first, freqs, rear):
+    # One lossy layer makes the MKV case AAC; MP4 and MOV keep these layouts only in PCM here.
+    mkv = name == "a.mkv"
+    path = _layers(
+        tmp_path,
+        _speakers(first, freqs),
+        _speakers("stereo", _STEREO),
+        name=name,
+        codec="flac" if mkv else "pcm_s16le",
+        extra=["-c:a:1", "aac"] if mkv else [],
+    )
+
+    _combine(path)
+
+    (master,) = _audio(path)
+    assert master["codec_name"] == "aac" and master["channel_layout"] == "5.1"
+    mixed = _samples(path)
+    rate = int(master["sample_rate"])
+    # 5.1 is FL, FR, FC, LFE, BL, BR.
+    for channel, freq in enumerate((300, 400, 500, 60)):
+        assert _level(mixed[:, channel], freq, rate) == pytest.approx(0.2, abs=0.04), freq
+    assert _level(mixed[:, 0], 1000, rate) == pytest.approx(0.2, abs=0.04)
+    for channel in (4, 5):
+        if rear is None:
+            assert np.abs(mixed[:, channel]).max() < 0.01
+        else:
+            assert _level(mixed[:, channel], rear, rate) == pytest.approx(0.2 * 0.707, abs=0.02)
+
+
+def test_a_layout_the_encoder_cannot_label_refuses_the_file(tmp_path):
+    path = _layers(
+        tmp_path,
+        _speakers("7.1(wide)", (300, 400, 500, 60, 700, 800, 900, 950)),
+        _speakers("stereo", _STEREO),
+        extra=["-c:a:1", "aac"],
+    )
+    digest = _digest(path)
+
+    with pytest.raises(TrackChangeError, match=r"keep the 7\.1\(wide\) layout"):
+        _combine(path)
+
+    _assert_untouched(path, digest)
+
+
+def test_a_track_starting_over_a_minute_late_is_refused_before_ffmpeg(tmp_path, monkeypatch):
+    late = ("-itsoffset", "150", "-f", "lavfi", "-i", "sine=f=880:r=48000:d=2")
+    path = _layers(tmp_path, _tone(440), late, codec="aac", seconds=155)
+    digest = _digest(path)
+    monkeypatch.setattr(audio_tracks, "_run", lambda *a: pytest.fail("ffmpeg was run"))
+
+    with pytest.raises(TrackChangeError, match="track 2 starts 2 minutes into the file"):
+        _combine(path)
+
+    _assert_untouched(path, digest)
+
+
+@pytest.mark.parametrize("name", ["late.mkv", "late.mp4"])
+def test_a_track_starting_well_into_the_file_keeps_its_place(tmp_path, name):
+    late = ("-itsoffset", "5.5", "-f", "lavfi", "-i", "sine=f=880:r=48000:d=2")
+    path = _layers(tmp_path, "0", late, name=name, codec="aac", seconds=10)
+
+    _combine(path)
+
+    mixed = _samples(path)[:, 0]
+    rate = int(_audio(path)[0]["sample_rate"])
+    heard = np.flatnonzero(np.abs(mixed) > 0.05)
+    assert heard[0] / rate == pytest.approx(5.5, abs=0.01)
+    assert heard[-1] / rate == pytest.approx(7.5, abs=0.01)
+
+
+def _peak_memory(monkeypatch):
+    """Make the engine's ffmpeg report its peak memory, in KiB, into the returned list."""
+    peaks = []
+
+    def measured(cmd, size, job_id, progress):
+        *args, out = cmd
+        done = subprocess.run(
+            [*args, "-benchmark", "-v", "info", out],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert done.returncode == 0, done.stderr[-2000:]
+        peaks.append(int(re.findall(r"maxrss=(\d+)", done.stderr)[-1]))
+
+    monkeypatch.setattr(audio_tracks, "_run", measured)
+    return peaks
+
+
+def test_a_much_shorter_track_does_not_fill_memory(tmp_path, monkeypatch):
+    path = tmp_path / "long.mkv"
+    _ffmpeg(
+        *("-f", "lavfi", "-i", "color=s=64x64:r=1:d=600"),
+        *("-f", "lavfi", "-i", "sine=f=440:r=48000:d=600"),
+        *("-f", "lavfi", "-i", "sine=f=880:r=48000:d=2"),
+        *("-map", "0", "-map", "1", "-map", "2", "-c:v", "libx264", "-c:a", "aac", "-ac", "2"),
+        path,
+    )
+    peaks = _peak_memory(monkeypatch)
+
+    _combine(path)
+
+    # Holding the whole mix in memory takes well over this, and grows with the length.
+    assert peaks[0] < 300_000
+    assert media_length.packet_length(str(path), audio=(0,)) == pytest.approx(600, abs=0.1)
+
+
+def test_a_dts_hd_master_audio_layer_is_mixed_losslessly(tmp_path, monkeypatch):
+    # ffmpeg only encodes the DTS core, so the probe stands in for a Master Audio track.
+    path = _layers(tmp_path, _tone(440), _tone(660), codec="dca", extra=["-strict", "-2"])
+    real = audio_tracks._probe
+
+    def master_audio(probed):
+        streams, tags = real(probed)
+        for s in streams:
+            if probed == str(path) and s["codec_type"] == "audio":
+                assert s["profile"] == "DTS"
+                s["profile"] = "DTS-HD MA"
+        return streams, tags
+
+    monkeypatch.setattr(audio_tracks, "_probe", master_audio)
+
+    _combine(path)
+
+    assert _codecs(path) == ["flac"]
+
+
+@pytest.mark.parametrize(
+    ("change", "defaults"),
+    [
+        ({"combine": (1, 2)}, [1, 0]),
+        ({"combine": (0, 1)}, [1, 0]),
+        ({"remove": frozenset({1})}, [1, 0]),
+        ({"languages": {1: "kor"}}, [1, 0, 0]),
+    ],
+)
+def test_a_change_leaves_one_default_at_most(tmp_path, change, defaults):
+    flags = ("default", "0", "default")
+    path = _layers(
+        tmp_path,
+        _tone(440),
+        _tone(660),
+        _tone(880),
+        extra=[a for n, flag in enumerate(flags) for a in (f"-disposition:a:{n}", flag)],
+    )
+    assert _defaults(path) == [1, 0, 1]
+
+    _apply(path, TrackChange(expect=(("", None),) * 3, **change))
+
+    assert _defaults(path) == defaults
+
+
+def test_a_second_default_alone_is_nothing_to_change():
+    both = [_track(0, "jpn", default=True), _track(1, "eng", default=True)]
+
+    with pytest.raises(TrackChangeError, match="nothing to change"):
+        validate_change(both, TrackChange(expect=_JPN_ENG, languages={0: "jpn"}))
+
+
+def test_ac3_layers_are_decoded_without_dynamic_range_compression(tmp_path, monkeypatch):
+    path = _layers(
+        tmp_path,
+        _tone(440),
+        _tone(660),
+        _tone(880),
+        codec="ac3",
+        extra=["-c:a:1", "eac3", "-c:a:2", "aac"],
+    )
+    real, commands = audio_tracks._command, []
+
+    def recorded(*args):
+        commands.append(real(*args))
+        return commands[-1]
+
+    monkeypatch.setattr(audio_tracks, "_command", recorded)
+
+    _combine(path, (0, 1, 2))
+
+    (cmd,) = commands
+    inputs = [i for i, arg in enumerate(cmd) if arg == "-i"]
+    # The first input is what gets copied; then one per mixed track.
+    assert [cmd[i - 2 : i] == ["-drc_scale", "0"] for i in inputs] == [False, True, True, False]

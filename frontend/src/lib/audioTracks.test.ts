@@ -10,6 +10,7 @@ import {
   groupTitle,
   initialEdit,
   languageLabel,
+  layoutNote,
   mixWarning,
   resultLabels,
   trackKeys,
@@ -446,6 +447,42 @@ describe("combining", () => {
     expect(confirmLine(group, chosen)).toBe(
       "1 file: combine English, Korean into one track. Japanese is the default",
     );
+  });
+
+  it("names the one default left where a file flagged several", () => {
+    const two = only(
+      groupFiles([file("a", "jpn*", "eng*", "kor"), file("b", "jpn*", "eng", "kor")]),
+    );
+    const drop = edit(two, { actions: ["keep", "keep", "remove"] });
+    expect(changesFor(two, drop).map((c) => c.default)).toEqual([null, null]);
+    expect(confirmLine(two, drop)).toBe(
+      "2 files: remove Korean. Japanese stays the default in 1 file",
+    );
+    expect(editSummary(two, drop)).toBe("remove Korean · Japanese stays the default in 1 file");
+    expect(resultLabels(two, drop)).toEqual(["Japanese ★", "English"]);
+
+    const gone = edit(two, { actions: ["remove", "keep", "keep"] });
+    expect(confirmLine(two, gone)).toBe(
+      "2 files: remove Japanese. English becomes the default in 1 file, " +
+        "English stays the default in 1 file",
+    );
+  });
+
+  it("says nothing is lost when 3.1 or 4.1 sound may be written as 5.1", () => {
+    const surround = (path: string, layout: string, channels: number) => {
+      const made = file(path, "jpn*", "eng");
+      Object.assign(made.tracks[0]!, { layout, channels });
+      return made;
+    };
+    const group = only(
+      groupFiles([surround("a", "3.1", 4), surround("b", "4.1", 5), surround("c", "5.1", 6)]),
+    );
+    const both = edit(group, { actions: ["combine", "combine"] });
+    expect(layoutNote(group, both)).toBe(
+      "2 files with 3.1 or 4.1 sound: if the new track has to be AAC, it is written as 5.1. " +
+        "No sound is lost.",
+    );
+    expect(layoutNote(group, initialEdit(group))).toBe("");
   });
 
   it("warns only when the mixed tracks differ in language", () => {

@@ -354,25 +354,34 @@ const LONG: Verbs = {
 
 const fileCount = (n: number) => (n === 1 ? "1 file" : `${n.toLocaleString()} files`);
 
-/** "English becomes the default in 1 file, Korean in 1": the defaults nobody picked. */
+/** "English becomes the default in 1 file, Korean in 1": the defaults nobody picked, and where a
+ * file that flagged several keeps only one. */
 function successorNote(group: TrackGroup, edit: GroupEdit): string {
   if (edit.defaultKey !== null) return "";
-  const counts = new Map<number, number>();
+  const becomes = new Map<number, number>();
+  const stays = new Map<number, number>();
+  const add = (counts: Map<number, number>, k: number) => counts.set(k, (counts.get(k) ?? 0) + 1);
   for (const file of group.files) {
-    const chosen = fileChange(file, edit)?.default;
-    if (typeof chosen !== "number") continue;
-    const k = file.ordinals.indexOf(chosen);
-    counts.set(k, (counts.get(k) ?? 0) + 1);
+    const change = fileChange(file, edit);
+    if (!change) continue;
+    if (typeof change.default === "number") {
+      add(becomes, file.ordinals.indexOf(change.default));
+    } else if (file.tracks.filter((t) => t.default).length > 1) {
+      const left = defaultAfter(file, edit);
+      if (typeof left === "number") add(stays, left);
+    }
   }
-  return [...counts]
-    .sort(([a, m], [b, n]) => n - m || a - b)
-    .map(([k, n], i) => {
-      const label = keyLabel(group.keys[k]!, edit.languages[k]);
-      return i === 0
-        ? `${label} becomes the default in ${fileCount(n)}`
-        : `${label} in ${n.toLocaleString()}`;
-    })
-    .join(", ");
+  const ranked = (counts: Map<number, number>) =>
+    [...counts].sort(([a, m], [b, n]) => n - m || a - b);
+  const label = (k: number) => keyLabel(group.keys[k]!, edit.languages[k]);
+  return [
+    ...ranked(becomes).map(([k, n], i) =>
+      i === 0
+        ? `${label(k)} becomes the default in ${fileCount(n)}`
+        : `${label(k)} in ${n.toLocaleString()}`,
+    ),
+    ...ranked(stays).map(([k, n]) => `${label(k)} stays the default in ${fileCount(n)}`),
+  ].join(", ");
 }
 
 /** Where the default ends up in each file when tracks are combined and none was picked. */
@@ -414,6 +423,22 @@ export function confirmLine(group: TrackGroup, edit: GroupEdit): string {
   const note = defaultNote(group, edit, LONG);
   const parts = changeParts(group, edit, LONG).join(", ");
   return `${fileCount(n)}: ${parts}${note && `. ${note}`}`;
+}
+
+// The one layout fact the page repeats: AAC cannot store these, so the server writes 5.1.
+const WRITTEN_AS_5_1 = new Set(["3.1", "4.1"]);
+
+/** Says that surround sound survives, for files whose widest mixed track is 3.1 or 4.1. */
+export function layoutNote(group: TrackGroup, edit: GroupEdit): string {
+  if (changesFor(group, edit).length === 0) return "";
+  const combined = combinedKeys(edit);
+  const n = group.files.filter((file) => {
+    const mixed = combined.map((k) => file.tracks[file.ordinals[k]!]!);
+    const widest = Math.max(...mixed.map((t) => t.channels ?? 0));
+    return mixed.some((t) => t.channels === widest && WRITTEN_AS_5_1.has(t.layout ?? ""));
+  }).length;
+  if (n === 0) return "";
+  return `${fileCount(n)} with 3.1 or 4.1 sound: if the new track has to be AAC, it is written as 5.1. No sound is lost.`;
 }
 
 /** Why combining this group is worth a second look: it mixes different languages. */
