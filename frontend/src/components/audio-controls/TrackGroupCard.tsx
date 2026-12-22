@@ -6,6 +6,7 @@ import {
   editError,
   editSummary,
   groupTitle,
+  pickedDefault,
   resultLabels,
   type GroupEdit,
   type TrackGroup,
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 const ACTIONS = [
   { value: "keep", label: "Keep" },
   { value: "remove", label: "Remove" },
+  { value: "combine", label: "Combine" },
 ] as const;
 
 const CODEC_NAMES: Record<string, string> = { opus: "Opus", vorbis: "Vorbis" };
@@ -61,7 +63,10 @@ function TrackRow({
   const { codecs, channels } = described(group, k);
   const removed = edit.actions[k] === "remove";
   const current = group.files.every((f) => f.tracks[f.ordinals[k]!]!.default);
-  const picked = edit.defaultKey === k;
+  // The mixed tracks share one Default, the combined track's, on the first of their rows.
+  const combined = edit.actions[k] === "combine";
+  const showDefault = !combined || edit.actions.indexOf("combine") === k;
+  const picked = combined ? pickedDefault(edit) === "master" : edit.defaultKey === k;
   const Mark = picked ? CircleDot : Circle;
   return (
     <div className="space-y-1.5 border-t py-2">
@@ -78,33 +83,37 @@ function TrackRow({
             · {codecs} · {channels}
           </span>
         </span>
-        <button
-          type="button"
-          aria-pressed={picked}
-          aria-label={`Default: ${label}`}
-          disabled={removed}
-          // A second click takes the pick back, leaving each file's default as it is.
-          onClick={() => onChange({ ...edit, defaultKey: picked ? null : k })}
-          className={cn(
-            "flex items-center gap-1.5 rounded-sm text-xs pointer-coarse:min-h-11 disabled:opacity-40",
-            picked ? "text-primary" : "text-muted-foreground",
-          )}
-        >
-          <Mark className="h-4 w-4" aria-hidden />
-          Default
-        </button>
+        {showDefault && (
+          <button
+            type="button"
+            aria-pressed={picked}
+            aria-label={`Default: ${combined ? "combined track" : label}`}
+            disabled={removed}
+            // A second click takes the pick back, leaving each file's default as it is.
+            onClick={() =>
+              onChange({ ...edit, defaultKey: picked ? null : combined ? "master" : k })
+            }
+            className={cn(
+              "flex items-center gap-1.5 rounded-sm text-xs pointer-coarse:min-h-11 disabled:opacity-40",
+              picked ? "text-primary" : "text-muted-foreground",
+            )}
+          >
+            <Mark className="h-4 w-4" aria-hidden />
+            Default
+          </button>
+        )}
       </div>
       <ChoiceGroup
-        label={`Keep or remove ${label}`}
+        label={`Keep, remove or combine ${label}`}
         value={edit.actions[k]}
         options={ACTIONS}
-        onChange={(action) =>
-          onChange({
-            ...edit,
-            actions: group.keys.map((_, i) => (i === k ? action : edit.actions[i]!)),
-            defaultKey: action === "remove" && edit.defaultKey === k ? null : edit.defaultKey,
-          })
-        }
+        onChange={(action) => {
+          const actions = group.keys.map((_, i) => (i === k ? action : edit.actions[i]!));
+          const gone =
+            (action === "remove" && edit.defaultKey === k) ||
+            (edit.defaultKey === "master" && !actions.includes("combine"));
+          onChange({ ...edit, actions, defaultKey: gone ? null : edit.defaultKey });
+        }}
       />
     </div>
   );

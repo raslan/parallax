@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AudioLines } from "lucide-react";
 import { api, qk } from "@/lib/api";
 import { getErrorMessage, isConflict, isMissing } from "@/lib/api/client";
-import { confirmLine } from "@/lib/audioTracks";
+import { confirmLine, mixWarning } from "@/lib/audioTracks";
 import { audioControlsSource as source } from "@/lib/browseSource";
 import { sumSizeOf } from "@/lib/format";
 import { clauseSignature } from "@/lib/organizeScroll";
@@ -75,11 +75,12 @@ export function AudioControls() {
   const applyTracks = async () => {
     const { groups, edits, changes } = tracks;
     const lines = groups.map((g) => confirmLine(g, edits[g.id]!)).filter(Boolean);
+    const warnings = groups.map((g) => mixWarning(g, edits[g.id]!)).filter(Boolean);
     const confirmed = await confirm({
       title: "Change audio tracks?",
-      description: <ApplyConfirm lines={lines} />,
+      description: <ApplyConfirm lines={lines} warnings={warnings} />,
       confirmText: "Apply changes",
-      destructive: changes.some((c) => c.remove.length > 0),
+      destructive: changes.some((c) => c.remove.length > 0 || c.combine.length > 0),
     });
     if (!confirmed) return;
     tracks.setError(null);

@@ -5,11 +5,17 @@ import struct
 import subprocess
 from dataclasses import replace
 
+import numpy as np
 import pytest
 from mutagen.mp4 import MP4, MP4FreeForm
 
-from app.services import audio_tracks, mp4_boxes
-from app.services.audio_mix import normalize_language, track_title
+from app.services import audio_tracks, media_length, mp4_boxes
+from app.services.audio_mix import (
+    master_codec_args,
+    mix_filter,
+    normalize_language,
+    track_title,
+)
 from app.services.audio_tracks import (
     Track,
     TrackChange,
@@ -308,8 +314,12 @@ def tracks():
         (TrackChange(expect=_JPN_ENG, languages={-1: "kor"}), "no track"),
         (TrackChange(expect=_JPN_ENG, remove=frozenset({0}), default=0), "removed"),
         (TrackChange(expect=_JPN_ENG, languages={0: "english"}), "language code"),
-        (TrackChange(expect=_JPN_ENG, combine=(0, 1)), "not supported"),
-        (TrackChange(expect=_JPN_ENG, default="master"), "not supported"),
+        (TrackChange(expect=_JPN_ENG, combine=(0,)), "two or more"),
+        (TrackChange(expect=_JPN_ENG, combine=(1, 1)), "two or more"),
+        (TrackChange(expect=_JPN_ENG, combine=(0, 1), remove=frozenset({1})), "removed and"),
+        (TrackChange(expect=_JPN_ENG, combine=(0, 2)), "no track"),
+        (TrackChange(expect=_JPN_ENG, default="master"), "no combined track"),
+        (TrackChange(expect=_JPN_ENG, combine=(0, 1), default=0), "combined track"),
         (TrackChange(expect=_JPN_ENG), "nothing to change"),
         (TrackChange(expect=_JPN_ENG, default=0), "nothing to change"),
         (TrackChange(expect=_JPN_ENG, languages={1: "eng"}), "nothing to change"),
@@ -326,6 +336,7 @@ def test_invalid_changes_are_refused(tracks, change, message):
         TrackChange(expect=_JPN_ENG, default=1),
         TrackChange(expect=_JPN_ENG, remove=frozenset({1})),
         TrackChange(expect=_JPN_ENG, languages={1: "und"}),
+        TrackChange(expect=_JPN_ENG, combine=(1, 0), default="master"),
     ],
 )
 def test_real_changes_are_accepted(tracks, change):
@@ -823,3 +834,283 @@ def test_a_tag_that_would_go_missing_refuses_the_file(clip, monkeypatch):
         _apply(clip, TrackChange(expect=_JPN_ENG, default=1))
 
     assert _digest(clip) == digest
+
+
+@pytest.mark.parametrize(
+    ("sources", "ext", "kbps", "expected"),
+    [
+        ([("aac", 2), ("flac", 2)], ".mkv", None, ["-c:a:1", "aac", "-b:a:1", "192k"]),
+        ([("aac", 6), ("aac", 2)], ".mp4", None, ["-c:a:1", "aac", "-b:a:1", "384k"]),
+        ([("aac", 1), ("aac", 1)], ".mov", None, ["-c:a:1", "aac", "-b:a:1", "192k"]),
+        ([("flac", 6), ("pcm_s16le", 2)], ".mkv", None, ["-c:a:1", "flac"]),
+        ([("flac", 2), ("flac", 2)], ".mp4", None, ["-c:a:1", "aac", "-b:a:1", "192k"]),
+        ([("flac", 6), ("flac", 2)], ".webm", None, ["-c:a:1", "libopus", "-b:a:1", "192k"]),
+        ([("aac", 2), ("aac", 2)], ".m4v", 128, ["-c:a:1", "aac", "-b:a:1", "128k"]),
+    ],
+)
+def test_the_master_codec(sources, ext, kbps, expected):
+    assert master_codec_args(sources, ext, "1", kbps) == expected
+
+
+def test_the_mix_takes_the_widest_layout():
+    graph = mix_filter([("0:a:0", 2), ("0:a:2", 6)], "mix")
+
+    assert graph.count("channel_layouts=5.1[") == 2
+    assert graph.startswith("[0:a:0]") and "[0:a:2]" in graph and graph.endswith("[mix]")
+    assert "amix=inputs=2:normalize=0:duration=longest" in graph
+
+
+def _tone(freq, volume=0.25):
+    return f"{volume}*sin(2*PI*{freq}*t)"
+
+
+def _layers(folder, *sources, name="layers.mkv", codec="flac", seconds=4, extra=()):
+    """A picture plus one audio track per lavfi source: an expression, or (input args...)."""
+    args = ["-f", "lavfi", "-i", f"testsrc=d={seconds}:s=160x120:r=10"]
+    for source in sources:
+        if isinstance(source, str):
+            source = ("-f", "lavfi", "-i", f"aevalsrc={source}:d={seconds}")
+        args += source
+    maps = [a for n in range(len(sources) + 1) for a in ("-map", str(n))]
+    path = folder / name
+    _ffmpeg(*args, *maps, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", codec, *extra, path)
+    return path
+
+
+def _combine(path, tracks=(0, 1), **kwargs):
+    expect = tuple((t.language, t.title) for t in probe_tracks(str(path)))
+    _apply(path, TrackChange(expect=expect, combine=tracks, **kwargs))
+
+
+def _samples(path, track=0):
+    """Audio track `track` decoded to floats, one column per channel."""
+    channels = _audio(path)[track]["channels"]
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-map", f"0:a:{track}", "-f", "f32le", "-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    return np.frombuffer(raw, dtype=np.float32).reshape(-1, channels)
+
+
+def _level(samples, freq, rate):
+    """Amplitude of the `freq` tone in one channel."""
+    t = np.arange(len(samples)) / rate
+    return 2 * abs(np.dot(samples, np.exp(-2j * np.pi * freq * t))) / len(samples)
+
+
+def _db(samples):
+    return 20 * np.log10(np.sqrt(np.mean(np.square(samples, dtype=np.float64))))
+
+
+@pytest.mark.parametrize("codec", ["flac", "aac"])
+def test_a_lone_layer_keeps_its_volume_beside_a_silent_one(tmp_path, codec):
+    path = _layers(tmp_path, _tone(440), "0", codec=codec)
+    before = _db(_samples(path, 0))
+
+    _combine(path)
+
+    assert len(_audio(path)) == 1
+    assert _db(_samples(path)) == pytest.approx(before, abs=0.5)
+
+
+def test_two_loud_layers_do_not_clip_and_keep_the_length(tmp_path):
+    path = _layers(tmp_path, _tone(440, 0.9), _tone(660, 0.9))
+    before = media_length.packet_length(str(path), audio=(0, 1))
+
+    _combine(path)
+
+    loud = np.abs(_samples(path)[:, 0]) >= 0.999
+    # A clipped sum holds full scale for many samples in a row.
+    assert not np.any(loud[:-3] & loud[1:-2] & loud[2:-1] & loud[3:])
+    assert media_length.packet_length(str(path), audio=(0,)) == pytest.approx(before, abs=0.05)
+
+
+def test_surround_and_stereo_mix_into_surround_with_every_tone(tmp_path):
+    surround = (300, 400, 500, 60, 700, 800)
+    path = _layers(
+        tmp_path,
+        "'" + "|".join(_tone(f, 0.2) for f in surround) + "':c=5.1",
+        "'" + _tone(1000, 0.2) + "|" + _tone(1200, 0.2) + "':c=stereo",
+        codec="aac",
+        name="surround.mp4",
+    )
+
+    _combine(path)
+
+    (master,) = _audio(path)
+    assert master["channels"] == 6 and master["codec_name"] == "aac"
+    mixed = _samples(path)
+    rate = int(master["sample_rate"])
+    for channel, freq in [*enumerate(surround), (0, 1000), (1, 1200)]:
+        assert _level(mixed[:, channel], freq, rate) == pytest.approx(0.2, abs=0.04), freq
+
+
+@pytest.mark.parametrize("rates", [(44100, 48000), (48000, 44100)])
+def test_different_rates_keep_the_higher_one_and_the_longest_length(tmp_path, rates):
+    short, long = (
+        ("-f", "lavfi", "-i", f"sine=f={freq}:r={rate}:d={seconds}")
+        for freq, rate, seconds in ((440, rates[0], 3), (880, rates[1], 5))
+    )
+    path = _layers(tmp_path, short, long, seconds=4)
+
+    _combine(path)
+
+    (master,) = _audio(path)
+    assert master["sample_rate"] == "48000"
+    assert media_length.packet_length(str(path), audio=(0,)) == pytest.approx(5, abs=0.05)
+
+
+def test_a_layer_that_starts_late_stays_late(tmp_path):
+    late = ("-itsoffset", "2", "-f", "lavfi", "-i", "sine=f=880:d=2")
+    path = _layers(tmp_path, _tone(440), late)
+
+    _combine(path)
+
+    mixed = _samples(path)[:, 0]
+    rate = int(_audio(path)[0]["sample_rate"])
+    assert _level(mixed[:rate], 880, rate) < 0.01
+    assert _level(mixed[int(2.5 * rate) : int(3.5 * rate)], 880, rate) > 0.08
+
+
+@pytest.fixture
+def three(tmp_path):
+    """MKV with jpn (default), eng and a second jpn track."""
+    return _layers(
+        tmp_path,
+        _tone(440),
+        _tone(660),
+        _tone(880),
+        extra=[
+            *("-metadata:s:a:0", "language=jpn", "-metadata:s:a:0", "title=Voice"),
+            *("-metadata:s:a:1", "language=eng"),
+            *("-metadata:s:a:2", "language=jpn"),
+            *("-disposition:a:0", "default", "-disposition:a:1", "0", "-disposition:a:2", "0"),
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("combine", "extra", "languages", "defaults"),
+    [
+        ((1, 2), {}, ["jpn", "mul"], [1, 0]),
+        ((0, 1), {}, ["mul", "jpn"], [1, 0]),
+        ((0, 2), {}, ["jpn", "eng"], [1, 0]),
+        ((1, 2), {"default": "master"}, ["mul", "jpn"], [1, 0]),
+        ((0, 2), {"default": 1}, ["eng", "jpn"], [1, 0]),
+        ((1, 2), {"languages": {2: "eng"}}, ["jpn", "eng"], [1, 0]),
+    ],
+)
+def test_the_combined_track_takes_its_place_flag_and_language(
+    three, combine, extra, languages, defaults
+):
+    _combine(three, combine, **extra)
+
+    assert _languages(three) == languages
+    assert _defaults(three) == defaults
+
+
+def test_the_combined_track_inherits_no_title(three):
+    _combine(three, (0, 1))
+
+    master, other = _audio(three)
+    assert "title" not in _tags(master) and master["codec_name"] == "flac"
+    assert _level(_samples(three, 1)[:, 0], 880, 44100) == pytest.approx(0.25, abs=0.01)
+
+
+def test_combined_untagged_tracks_stay_untagged(tmp_path):
+    path = _layers(tmp_path, _tone(440), _tone(660))
+
+    _combine(path)
+
+    assert [t.language for t in probe_tracks(str(path))] == [""]
+    assert _defaults(path) == [1]
+
+
+def test_combining_with_no_default_hands_out_none(tmp_path):
+    path = _layers(
+        tmp_path,
+        _tone(440),
+        _tone(660),
+        _tone(880),
+        extra=["-disposition:a:0", "0", "-disposition:a:1", "0", "-disposition:a:2", "0"],
+    )
+
+    _combine(path, (1, 2))
+
+    assert _defaults(path) == [0, 0]
+
+
+def test_combining_keeps_every_other_stream(clip):
+    before, chapters = _others(clip), _chapters(clip)
+
+    _combine(clip)
+
+    assert _others(clip) == before and _chapters(clip) == chapters
+    assert _format_tags(clip)["title"] == "Source title"
+    assert _languages(clip) == ["mul"] and _defaults(clip) == [1]
+    assert [p.name for p in clip.parent.iterdir()] == [clip.name]
+
+
+@pytest.mark.parametrize(
+    ("ext", "codec"),
+    [("mkv", "aac"), ("mp4", "aac"), ("mov", "aac"), ("m4v", "aac"), ("webm", "opus")],
+)
+def test_combining_in_every_container(tmp_path, ext, codec):
+    path = _simple(tmp_path, ext)
+    before, chapters = _others(path), _chapters(path)
+
+    _combine(path)
+
+    assert _codecs(path) == [codec]
+    # The sources were untagged and English; QuickTime has no code for "multiple".
+    assert [t.language for t in probe_tracks(str(path))] == ["" if ext == "mov" else "mul"]
+    assert _defaults(path) == [1]
+    assert _others(path) == before and _chapters(path) == chapters
+
+
+def test_combining_keeps_the_mp4_metadata_boxes(tmp_path):
+    path = _tagged(tmp_path, "mp4")
+
+    _combine(path)
+
+    tags = MP4(path).tags
+    assert {key: list(tags[key]) for key in _ATOMS} == _ATOMS
+
+
+def test_a_layer_that_cannot_be_decoded_refuses_the_file(tmp_path):
+    path = _layers(tmp_path, _tone(440), _tone(880), codec="aac")
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:1", "-show_entries", "packet=pos,size"]
+        + ["-of", "json", str(path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    data = bytearray(path.read_bytes())
+    for packet in json.loads(out)["packets"][::2]:
+        start, size = int(packet["pos"]) + 8, int(packet["size"]) - 8
+        data[start : start + size] = hashlib.shake_256(bytes(str(start), "ascii")).digest(size)
+    path.write_bytes(data)
+    digest = _digest(path)
+
+    with pytest.raises(TrackChangeError, match="decoded cleanly"):
+        _combine(path)
+
+    _assert_untouched(path, digest)
+
+
+def test_a_short_combined_track_never_replaces_the_originals(tmp_path, monkeypatch):
+    path = _layers(tmp_path, _tone(440), _tone(880))
+    digest = _digest(path)
+    real = audio_tracks.mix_filter
+    monkeypatch.setattr(
+        audio_tracks,
+        "mix_filter",
+        lambda inputs, out: real(inputs, out).replace(f"[{out}]", f",atrim=end=1[{out}]"),
+    )
+
+    with pytest.raises(TrackChangeError, match="combined track came out 1 s"):
+        _combine(path)
+
+    _assert_untouched(path, digest)

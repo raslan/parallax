@@ -10,6 +10,7 @@ import {
   groupTitle,
   initialEdit,
   languageLabel,
+  mixWarning,
   resultLabels,
   trackKeys,
   type AllRule,
@@ -333,5 +334,126 @@ describe("applyRule", () => {
     });
     const { edits } = applyRule(groups, { [dual.id]: hand }, rule({}));
     expect(edits[dual.id]).toEqual({ ...initialEdit(dual), languages: ["fre", null] });
+  });
+
+  it("marks every track of every group for combining", () => {
+    const { edits, without } = applyRule(groups, {}, rule({ combineAll: true }));
+    expect(edits[dual.id]).toEqual({ ...initialEdit(dual), actions: ["combine", "combine"] });
+    expect(edits[commentary.id]!.actions).toEqual(["combine", "combine", "combine"]);
+    expect(edits[korean.id]!.actions).toEqual(["combine", "combine"]);
+    expect(without).toEqual([]);
+  });
+});
+
+describe("combining", () => {
+  const layers = only(
+    groupFiles([file("a", "kor*", "kor", "kor"), file("b", "kor*", "kor", "kor")]),
+  );
+  const all = edit(layers, { actions: ["combine", "combine", "combine"] });
+
+  it("sends the marked tracks and leaves the default to follow them", () => {
+    expect(changesFor(layers, all)[0]).toMatchObject({
+      combine: [0, 1, 2],
+      remove: [],
+      default: null,
+      languages: {},
+    });
+  });
+
+  it("needs two or more tracks", () => {
+    const one = edit(layers, { actions: ["combine", "keep", "keep"] });
+    expect(editError(layers, one)).toBe("Mark two or more tracks to combine");
+    expect(changesFor(layers, one)).toEqual([]);
+  });
+
+  it("says what is mixed and that the combined track is the default", () => {
+    expect(resultLabels(layers, all)).toEqual(["Combined (1+2+3) ★"]);
+    expect(editSummary(layers, all)).toBe("combine Korean 1, 2, 3 · default → Combined");
+    expect(confirmLine(layers, all)).toBe(
+      "2 files: combine Korean 1, 2, 3 into one track. The combined track is the default",
+    );
+  });
+
+  it("sends a picked combined track as the master default", () => {
+    const picked = { ...all, defaultKey: "master" as const };
+    expect(changesFor(layers, picked)[0]).toMatchObject({ default: "master" });
+    expect(confirmLine(layers, picked)).toBe(
+      "2 files: combine Korean 1, 2, 3 into one track, make the combined track the default",
+    );
+    expect(editSummary(layers, picked)).toBe("combine Korean 1, 2, 3 · default → Combined");
+  });
+
+  it("treats a default picked on a mixed track as the master", () => {
+    const picked = { ...all, defaultKey: 1 };
+    expect(editError(layers, picked)).toBeNull();
+    expect(changesFor(layers, picked)[0]).toMatchObject({ default: "master" });
+    expect(confirmLine(layers, picked)).toContain("make the combined track the default");
+  });
+
+  const dual = only(
+    groupFiles([
+      file("a", "eng", "jpn*", "jpn:Commentary"),
+      file("b", "eng*", "jpn", "jpn:Commentary"),
+    ]),
+  );
+  const jpn = keyOf(dual, "Japanese");
+  const mixJapanese = edit(dual, {
+    actions: dual.keys.map((_, k) => (k === keyOf(dual, "English") ? "keep" : "combine")),
+  });
+
+  it("counts which track ends up default when the files differ", () => {
+    expect(changesFor(dual, mixJapanese).map((c) => c.default)).toEqual([null, null]);
+    expect(confirmLine(dual, mixJapanese)).toBe(
+      "2 files: combine Japanese, Japanese “Commentary” into one track. " +
+        "Default: the combined track in 1 file, English in 1",
+    );
+    expect(editSummary(dual, mixJapanese)).toBe(
+      "combine Japanese, Japanese “Commentary” · default: Combined in 1, English in 1",
+    );
+    expect(resultLabels(dual, mixJapanese)).toEqual([
+      "English",
+      "Combined (Japanese + Japanese “Commentary”)",
+    ]);
+  });
+
+  it("says when no track is marked default", () => {
+    const unflagged = only(groupFiles([file("a", "jpn", "eng", "kor")]));
+    const mixed = edit(unflagged, { actions: ["keep", "combine", "combine"] });
+    expect(confirmLine(unflagged, mixed)).toBe(
+      "1 file: combine English, Korean into one track. No track is marked default",
+    );
+    expect(resultLabels(unflagged, mixed)).toEqual(["Japanese", "Combined (English + Korean)"]);
+  });
+
+  it("hands a removed default to the combined track when it comes next", () => {
+    const group = only(groupFiles([file("a", "jpn*", "eng", "eng:Commentary")]));
+    const chosen = edit(group, { actions: ["remove", "combine", "combine"] });
+    expect(changesFor(group, chosen)[0]).toMatchObject({
+      remove: [0],
+      combine: [1, 2],
+      default: "master",
+    });
+    expect(confirmLine(group, chosen)).toBe(
+      "1 file: combine English, English “Commentary” into one track, remove Japanese. " +
+        "The combined track is the default",
+    );
+  });
+
+  it("puts the combined track where the first mixed one was", () => {
+    const group = only(groupFiles([file("a", "jpn*", "eng", "kor")]));
+    const chosen = edit(group, { actions: ["keep", "combine", "combine"] });
+    expect(resultLabels(group, chosen)).toEqual(["Japanese ★", "Combined (English + Korean)"]);
+    expect(confirmLine(group, chosen)).toBe(
+      "1 file: combine English, Korean into one track. Japanese is the default",
+    );
+  });
+
+  it("warns only when the mixed tracks differ in language", () => {
+    expect(mixWarning(layers, all)).toBe("");
+    expect(mixWarning(dual, mixJapanese)).toBe("");
+    const both = edit(dual, { actions: dual.keys.map(() => "combine") });
+    expect(mixWarning(dual, both)).toMatch(/^2 files mix languages: English and Japanese /);
+    const tagged = { ...both, languages: dual.keys.map((_, k) => (k === jpn ? null : "jpn")) };
+    expect(mixWarning(dual, tagged)).toBe("");
   });
 });

@@ -11,6 +11,7 @@ packet, and by whole seconds for a low frame rate with B-frames.)
 import contextlib
 import subprocess
 import threading
+from collections.abc import Sequence
 
 from app.services.common import kill_on_cancel
 
@@ -22,12 +23,19 @@ _CUT_SHORT_TOLERANCE = 2.0
 
 
 def packet_length(
-    path: str, *, video: bool = False, job_id: int | None = None, timeout: float | None = None
+    path: str,
+    *,
+    video: bool = False,
+    audio: Sequence[int] = (0,),
+    job_id: int | None = None,
+    timeout: float | None = None,
 ) -> float | None:
-    """Seconds from the start of `path` to the end of its last packet: the first audio stream,
-    or with `video` the first video stream and every audio stream. None when it cannot be read.
-    Blocking (reads the whole file). A cancel of `job_id` stops it."""
-    maps = ["-map", "0:v:0?", "-map", "0:a?"] if video else ["-map", "0:a:0"]
+    """Seconds from the start of `path` to the end of its last packet: the `audio` streams
+    (numbered among the audio streams), or with `video` the first video stream and every audio
+    stream. None when it cannot be read. Blocking (reads the whole file). A cancel of `job_id`
+    stops it."""
+    wanted = ["v:0?", "a?"] if video else [f"a:{n}" for n in audio]
+    maps = [a for spec in wanted for a in ("-map", f"0:{spec}")]
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", path, *maps, "-c", "copy"]
     try:
         proc = subprocess.Popen(
@@ -86,6 +94,23 @@ def cut_short(src: str, out: str, *, video: bool = False, job_id: int | None = N
         return None
     return (
         f"The new file came out {written:.0f} s long instead of about {source:.0f} s, "
+        "so the original was left untouched"
+    )
+
+
+def mix_short(
+    src: str, sources: Sequence[int], out: str, mixed: int, *, job_id: int | None = None
+) -> str | None:
+    """A message unless audio stream `mixed` of `out` runs as long as the longest of the
+    `sources` of `src` it was mixed from. Blocking (reads both)."""
+    longest = packet_length(src, audio=sources, job_id=job_id)
+    written = packet_length(out, audio=(mixed,), job_id=job_id)
+    if longest is None or written is None:
+        return "The combined track could not be checked, so the original was left untouched"
+    if written >= longest - _SHORT_TOLERANCE:
+        return None
+    return (
+        f"The combined track came out {written:.0f} s long instead of about {longest:.0f} s, "
         "so the original was left untouched"
     )
 

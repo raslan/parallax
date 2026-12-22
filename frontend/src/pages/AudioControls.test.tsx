@@ -366,13 +366,64 @@ describe("AudioControls, Edit tracks", () => {
 
   it("will not remove every track of a group", async () => {
     await openSheet();
-    for (const name of ["Japanese", "English"]) {
-      const choice = screen.getByRole("radiogroup", { name: `Keep or remove ${name}` });
-      fireEvent.click(within(choice).getByRole("radio", { name: "Remove" }));
-    }
+    for (const name of ["Japanese", "English"]) pickAction(name, "Remove");
     expect(screen.getByText("Keep at least one track")).toBeTruthy();
     const apply = screen.getByRole("button", { name: /^Apply to/ }) as HTMLButtonElement;
     expect(apply.disabled).toBe(true);
+  });
+
+  function pickAction(track: string, action: string) {
+    const choice = screen.getByRole("radiogroup", { name: `Keep, remove or combine ${track}` });
+    fireEvent.click(within(choice).getByRole("radio", { name: action }));
+  }
+
+  it("combines the marked tracks, with one Default for the combined track", async () => {
+    await openSheet();
+    pickAction("Japanese", "Combine");
+    expect(screen.getByText("Mark two or more tracks to combine")).toBeTruthy();
+    pickAction("English", "Combine");
+    expect(screen.getByText("Combined (Japanese + English) ★")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Default: English" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Default: combined track" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply to 2 files" }));
+    expect(
+      await screen.findByText(
+        "2 files: combine Japanese, English into one track, make the combined track the default",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/^2 files mix languages: Japanese and English/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+    await waitFor(() => expect(api.applyAudioControls).toHaveBeenCalled());
+    expect(vi.mocked(api.applyAudioControls).mock.calls[0]![0]).toMatchObject([
+      { path: "/r/a.mkv", combine: [0, 1], default: "master" },
+      { path: "/r/b.mkv", combine: [0, 1], default: "master" },
+    ]);
+  });
+
+  it("forgets a combined-track default once nothing is combined", async () => {
+    await openSheet();
+    pickAction("Japanese", "Combine");
+    pickAction("English", "Combine");
+    fireEvent.click(screen.getByRole("button", { name: "Default: combined track" }));
+    pickAction("Japanese", "Keep");
+    pickAction("English", "Keep");
+    const apply = screen.getByRole("button", { name: /^Apply to/ }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+  });
+
+  it("combines all from the card, which shuts out the language rules", async () => {
+    await openSheet();
+    const all = screen.getByRole("checkbox", { name: "Combine all tracks in each file" });
+    fireEvent.click(all);
+    for (const name of ["Default language", "Keep only"]) {
+      expect((screen.getByRole("combobox", { name }) as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(screen.getByText("combine Japanese, English · default → Combined")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Apply to 2 files" })).toBeTruthy();
+    fireEvent.click(all);
+    expect(
+      (screen.getByRole("combobox", { name: "Keep only" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
   });
 
   it("picks up a change job that was already running", async () => {

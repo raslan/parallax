@@ -150,8 +150,18 @@ export function alignEdit(from: string[], edit: GroupEdit, to: string[]): GroupE
   };
 }
 
+const combinedKeys = (edit: GroupEdit) =>
+  edit.actions.flatMap((action, k) => (action === "combine" ? [k] : []));
+
+/** The default as it is sent: one picked on a mixed track is the combined track's. */
+export function pickedDefault(edit: GroupEdit): GroupEdit["defaultKey"] {
+  const key = edit.defaultKey;
+  return typeof key === "number" && edit.actions[key] === "combine" ? "master" : key;
+}
+
 export function editError(group: TrackGroup, edit: GroupEdit): string | null {
   if (group.keys.every((_, k) => edit.actions[k] === "remove")) return "Keep at least one track";
+  if (combinedKeys(edit).length === 1) return "Mark two or more tracks to combine";
   if (typeof edit.defaultKey === "number" && edit.actions[edit.defaultKey] === "remove") {
     return "The default track cannot be removed";
   }
@@ -185,8 +195,8 @@ function fileChange(file: GroupFile, edit: GroupEdit): TrackChangeBody | null {
     }
   });
 
-  let chosen: TrackChangeBody["default"] =
-    typeof edit.defaultKey === "number" ? file.ordinals[edit.defaultKey]! : edit.defaultKey;
+  const pick = pickedDefault(edit);
+  let chosen: TrackChangeBody["default"] = typeof pick === "number" ? file.ordinals[pick]! : pick;
   const gone = (i: number) => remove.includes(i);
   // The default is going: name the next one, so the result is what the sheet shows.
   if (
@@ -194,7 +204,8 @@ function fileChange(file: GroupFile, edit: GroupEdit): TrackChangeBody | null {
     file.tracks.some((t) => t.default) &&
     !file.tracks.some((t, i) => t.default && !gone(i))
   ) {
-    chosen = successor(file, edit, remove);
+    const next = successor(file, edit, remove);
+    chosen = combine.includes(next) ? "master" : next;
   }
   const isDefaultAlready = chosen === 0 && file.tracks.every((t, i) => t.default === (i === 0));
   const unchanged =
@@ -219,63 +230,126 @@ export function changesFor(group: TrackGroup, edit: GroupEdit): TrackChangeBody[
   return group.files.flatMap((f) => fileChange(f, edit) ?? []);
 }
 
-function resultDefault(group: TrackGroup, edit: GroupEdit): number | null {
-  const stars = new Set(
-    group.files.map((file) => {
-      const chosen = fileChange(file, edit)?.default;
-      const ordinal =
-        typeof chosen === "number"
-          ? chosen
-          : file.tracks.findIndex(
-              (t, i) => t.default && edit.actions[file.ordinals.indexOf(i)] !== "remove",
-            );
-      return file.ordinals.indexOf(ordinal);
-    }),
-  );
-  const [only = -1] = stars;
-  return stars.size === 1 && only >= 0 ? only : null;
+/** A group key, the combined track, or null when the file marks no track as default. */
+type Default = number | "master" | null;
+
+function defaultAfter(file: GroupFile, edit: GroupEdit): Default {
+  const chosen = fileChange(file, edit)?.default ?? null;
+  if (chosen === "master") return chosen;
+  if (chosen !== null) return file.ordinals.indexOf(chosen);
+  const action = (i: number) => edit.actions[file.ordinals.indexOf(i)];
+  const kept = file.tracks.findIndex((t, i) => t.default && action(i) === "keep");
+  // The combined track sits at the first mixed place, flagged when any mixed track was.
+  const mixed = file.tracks.some((t, i) => t.default && action(i) === "combine");
+  const at = file.tracks.findIndex((_, i) => action(i) === "combine");
+  if (mixed && (kept < 0 || at < kept)) return "master";
+  return kept < 0 ? null : file.ordinals.indexOf(kept);
+}
+
+/** The positions of `keys` when nothing else tells them apart, as in layers of one language. */
+function positions(group: TrackGroup, keys: number[]): string[] | null {
+  const parsed = keys.map((k) => parseKey(group.keys[k]!));
+  const alike = parsed.every((p) => p.position !== null && p.language === parsed[0]!.language);
+  if (!alike) return null;
+  return parsed.map((p) => p.position!).sort((a, b) => Number(a) - Number(b));
+}
+
+/** "Korean 1, 2, 3", or each track by its own name. */
+function mixedNames(group: TrackGroup, keys: number[]): string {
+  const by = positions(group, keys);
+  if (!by) return keys.map((k) => keyLabel(group.keys[k]!)).join(", ");
+  return `${languageLabel(parseKey(group.keys[keys[0]!]!).language)} ${by.join(", ")}`;
+}
+
+function combinedLabel(group: TrackGroup, edit: GroupEdit): string {
+  const keys = combinedKeys(edit);
+  const names =
+    positions(group, keys)?.join("+") ??
+    keys.map((k) => keyLabel(group.keys[k]!, edit.languages[k])).join(" + ");
+  return `Combined (${names})`;
 }
 
 export function resultLabels(group: TrackGroup, edit: GroupEdit): string[] {
-  const star = resultDefault(group, edit);
-  const kept = group.keys.map((_, k) => k).filter((k) => edit.actions[k] !== "remove");
+  const stars = new Set(group.files.map((file) => defaultAfter(file, edit)));
+  const star = stars.size === 1 ? [...stars][0] : null;
+  const first = combinedKeys(edit)[0];
+  const rows = group.keys.flatMap<number | "master">((_, k) => {
+    if (edit.actions[k] === "keep") return [k];
+    return k === first ? ["master"] : [];
+  });
   // A default the engine is handed moves first; shown as for a file in the group's order.
   const shown = group.files.find(inGroupOrder) ?? group.files[0]!;
   const chosen = fileChange(shown, edit)?.default;
-  if (typeof chosen === "number") {
-    const first = shown.ordinals.indexOf(chosen);
-    kept.sort((a, b) => Number(a !== first) - Number(b !== first));
+  if (chosen != null) {
+    const top = chosen === "master" ? chosen : shown.ordinals.indexOf(chosen);
+    rows.sort((a, b) => Number(a !== top) - Number(b !== top));
   }
-  return kept.map((k) => keyLabel(group.keys[k]!, edit.languages[k]) + (k === star ? " ★" : ""));
+  return rows.map((row) => {
+    const label =
+      row === "master"
+        ? combinedLabel(group, edit)
+        : keyLabel(group.keys[row]!, edit.languages[row]);
+    return label + (row === star ? " ★" : "");
+  });
 }
 
 function changeParts(group: TrackGroup, edit: GroupEdit, verbs: Verbs): string[] {
   const label = (k: number) => keyLabel(group.keys[k]!, edit.languages[k]);
+  const combined = combinedKeys(edit);
   const removed = group.keys.flatMap((_, k) => (edit.actions[k] === "remove" ? [label(k)] : []));
-  const tagged = group.keys.flatMap((key, k) => {
+  const newTag = (k: number) => {
     const code = edit.languages[k];
-    if (code == null || edit.actions[k] === "remove" || code === parseKey(key).language) return [];
-    return [verbs.tag(keyLabel(key), languageLabel(code))];
-  });
+    return code != null && code !== parseKey(group.keys[k]!).language;
+  };
+  const tagged = group.keys.flatMap((key, k) =>
+    edit.actions[k] === "keep" && newTag(k)
+      ? [verbs.tag(keyLabel(key), languageLabel(edit.languages[k]!))]
+      : [],
+  );
+  // A mixed track is gone, so its new tag shows only as the combined track's.
+  const languages = new Set(combined.map((k) => editedLanguages(group, edit)[k]!));
+  const mixedTag =
+    combined.some(newTag) && languages.size === 1 ? languageLabel([...languages][0]!) : "";
+  const pick = pickedDefault(edit);
   return [
-    ...(typeof edit.defaultKey === "number" ? [verbs.default(label(edit.defaultKey))] : []),
+    ...(combined.length > 0 ? [verbs.combine(mixedNames(group, combined), mixedTag)] : []),
+    ...(pick === null ? [] : [verbs.default(pick === "master" ? verbs.master : label(pick))]),
     ...(removed.length > 0 ? [`remove ${removed.join(", ")}`] : []),
     ...tagged,
   ];
 }
 
 interface Verbs {
+  master: string;
+  combine: (names: string, tag: string) => string;
   default: (label: string) => string;
   tag: (from: string, to: string) => string;
+  /** The default nobody picked, when every file ends up with the same one. */
+  same: (of: Default, label: string) => string;
+  differs: (counts: string) => string;
 }
 
 const SHORT: Verbs = {
+  master: "Combined",
+  combine: (names, tag) => `combine ${names}${tag && ` → ${tag}`}`,
   default: (label) => `default → ${label}`,
   tag: (from, to) => `${from} → ${to}`,
+  same: (of, label) => {
+    if (of === null) return "no default marked";
+    return of === "master" ? `default → ${label}` : `default stays ${label}`;
+  },
+  differs: (counts) => `default: ${counts}`,
 };
 const LONG: Verbs = {
+  master: "the combined track",
+  combine: (names, tag) => `combine ${names} into one track${tag && ` tagged ${tag}`}`,
   default: (label) => `make ${label} the default`,
   tag: (from, to) => `tag ${from} as ${to}`,
+  same: (of, label) => {
+    if (of === null) return "No track is marked default";
+    return of === "master" ? "The combined track is the default" : `${label} is the default`;
+  },
+  differs: (counts) => `Default: ${counts}`,
 };
 
 const fileCount = (n: number) => (n === 1 ? "1 file" : `${n.toLocaleString()} files`);
@@ -301,18 +375,56 @@ function successorNote(group: TrackGroup, edit: GroupEdit): string {
     .join(", ");
 }
 
+/** Where the default ends up in each file when tracks are combined and none was picked. */
+function combinedNote(group: TrackGroup, edit: GroupEdit, verbs: Verbs): string {
+  if (pickedDefault(edit) !== null) return "";
+  const counts = new Map<Default, number>();
+  for (const file of group.files) {
+    const of = defaultAfter(file, edit);
+    counts.set(of, (counts.get(of) ?? 0) + 1);
+  }
+  const name = (of: Default) => {
+    if (of === null) return "none";
+    return of === "master" ? verbs.master : keyLabel(group.keys[of]!, edit.languages[of]);
+  };
+  const sorted = [...counts].sort(([, m], [, n]) => n - m);
+  if (sorted.length === 1) return verbs.same(sorted[0]![0], name(sorted[0]![0]));
+  return verbs.differs(
+    sorted
+      .map(([of, n], i) => {
+        const count = i === 0 && verbs === LONG ? fileCount(n) : n.toLocaleString();
+        return `${name(of)} in ${count}`;
+      })
+      .join(", "),
+  );
+}
+
+const defaultNote = (group: TrackGroup, edit: GroupEdit, verbs: Verbs) =>
+  combinedKeys(edit).length > 0 ? combinedNote(group, edit, verbs) : successorNote(group, edit);
+
 export function editSummary(group: TrackGroup, edit: GroupEdit): string {
   if (changesFor(group, edit).length === 0) return "";
-  const parts = [...changeParts(group, edit, SHORT), successorNote(group, edit)];
+  const parts = [...changeParts(group, edit, SHORT), defaultNote(group, edit, SHORT)];
   return parts.filter(Boolean).join(" · ");
 }
 
 export function confirmLine(group: TrackGroup, edit: GroupEdit): string {
   const n = changesFor(group, edit).length;
   if (n === 0) return "";
-  const note = successorNote(group, edit);
+  const note = defaultNote(group, edit, LONG);
   const parts = changeParts(group, edit, LONG).join(", ");
   return `${fileCount(n)}: ${parts}${note && `. ${note}`}`;
+}
+
+/** Why combining this group is worth a second look: it mixes different languages. */
+export function mixWarning(group: TrackGroup, edit: GroupEdit): string {
+  const all = editedLanguages(group, edit);
+  const languages = [...new Set(combinedKeys(edit).map((k) => all[k]!))];
+  const n = changesFor(group, edit).length;
+  if (n === 0 || languages.length < 2) return "";
+  const labels = languages.map(languageLabel);
+  const names = `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+  return `${fileCount(n)} ${n === 1 ? "mixes" : "mix"} languages: ${names} will be heard at the same time, in one track with no single language.`;
 }
 
 export interface AllRule {
@@ -337,6 +449,10 @@ export function applyRule(
     const found = editedLanguages(group, edits[group.id]);
     const edit: GroupEdit = { ...initialEdit(group), languages };
     filled[group.id] = edit;
+    if (rule.combineAll) {
+      if (group.keys.length > 1) edit.actions = group.keys.map(() => "combine");
+      continue;
+    }
     const wanted = [rule.defaultLanguage, rule.keepOnly].filter((l) => l !== null);
     if (wanted.some((l) => !found.includes(l))) {
       without.push(...group.files.map((f) => f.path));

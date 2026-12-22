@@ -15,6 +15,7 @@ from app.database import SessionLocal
 from app.models.file import File
 from app.models.job import Job, JobStatus
 from app.services import file_props, media_length
+from app.services.audio_mix import LOSSLESS_AUDIO
 from app.services.common import (
     FileOutcomes,
     arm_cancel,
@@ -70,8 +71,6 @@ AUDIO_MODES = ("auto", "copy", "reencode")
 # AAC bitrate per quality for a stereo track; a surround track gets double (a 5.1 mix at 192k
 # sounds worse than the stereo one at the same rate).
 AUDIO_QUALITY_KBPS: dict[str, int] = {"low": 128, "medium": 192, "high": 256}
-# Source codecs that carry no bitrate worth matching: re-encoding them is never an up-conversion.
-_LOSSLESS_AUDIO = {"flac", "alac", "truehd", "mlp", "wavpack", "tta"}
 
 # mkvmerge writes size statistics onto each Matroska track. Metadata is carried over, so a stream
 # that is re-encoded would keep its OLD bitrate, byte count and frame count (a 256k track now at
@@ -128,7 +127,8 @@ def _audio_choice(s: dict, opts: AudioOptions, force: bool) -> tuple[int | None,
         # Already AAC at or under the target (a re-encode could only lower its quality).
         if codec == "aac" and src_kbps and src_kbps <= target * 1.15 and out_ch == src_ch:
             return None, None
-    if src_kbps and codec not in _LOSSLESS_AUDIO:
+    # A lossless source has no bitrate worth matching.
+    if src_kbps and codec not in LOSSLESS_AUDIO:
         target = min(target, src_kbps)
     return target, (out_ch if out_ch != src_ch else None)
 

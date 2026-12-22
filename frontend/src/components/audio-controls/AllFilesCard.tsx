@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -15,6 +16,7 @@ import {
   type TrackGroup,
 } from "@/lib/audioTracks";
 import { baseName } from "@/lib/path";
+import { cn } from "@/lib/utils";
 
 // A select value cannot be empty, and "" is the untagged language.
 const toValue = (code: string | null) => (code === null ? "none" : `=${code}`);
@@ -25,16 +27,18 @@ function LanguageSelect({
   none,
   value,
   languages,
+  disabled,
   onChange,
 }: {
   label: string;
   none: string;
   value: string | null;
   languages: string[];
+  disabled: boolean;
   onChange: (code: string | null) => void;
 }) {
   return (
-    <Select value={toValue(value)} onValueChange={(v) => onChange(toCode(v))}>
+    <Select value={toValue(value)} onValueChange={(v) => onChange(toCode(v))} disabled={disabled}>
       <SelectTrigger aria-label={label} className="h-8 w-40 pointer-coarse:h-11">
         <SelectValue />
       </SelectTrigger>
@@ -103,6 +107,7 @@ export function AllFilesCard({
             none="Leave as is"
             value={rule.defaultLanguage}
             languages={languages}
+            disabled={rule.combineAll}
             onChange={(defaultLanguage) =>
               onChange({
                 ...rule,
@@ -125,6 +130,7 @@ export function AllFilesCard({
           none="Any language"
           value={rule.keepOnly}
           languages={languages}
+          disabled={rule.combineAll}
           onChange={(keepOnly) =>
             onChange({
               ...rule,
@@ -134,6 +140,19 @@ export function AllFilesCard({
           }
         />
       </div>
+      <label
+        className={cn(
+          "flex items-center gap-2 pointer-coarse:min-h-11",
+          alone !== null && "text-muted-foreground",
+        )}
+      >
+        <Checkbox
+          checked={rule.combineAll}
+          disabled={alone !== null}
+          onCheckedChange={(v) => onChange({ ...rule, combineAll: v === true })}
+        />
+        Combine all tracks in each file
+      </label>
       {alone !== null && without.length > 0 && (
         <div className="space-y-1.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
