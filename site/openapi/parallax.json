@@ -3,7 +3,7 @@
   "info": {
     "title": "Parallax API",
     "description": "The HTTP API behind the Parallax web app. Everything the app does in the browser goes through these routes, all under `/api`.",
-    "version": "5.0.0"
+    "version": "5.1.0"
   },
   "paths": {
     "/api/health": {
@@ -992,6 +992,208 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library-folders/{folder_id}/folders": {
+      "get": {
+        "tags": ["library-folders"],
+        "summary": "List Folders",
+        "description": "Every folder inside a library folder, as relative paths. Hidden folders, backup folders\nand links are left out.",
+        "operationId": "list_folders_api_library_folders__folder_id__folders_get",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library-folders/{folder_id}/merge-preview": {
+      "get": {
+        "tags": ["library-folders"],
+        "summary": "Merge Preview",
+        "description": "What merging `source` into `dest` would do, without changing anything: how many files\nmove, how many get a new name, and whether they have to be copied between drives.",
+        "operationId": "merge_preview_api_library_folders__folder_id__merge_preview_get",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "dest",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library-folders/{folder_id}/merge-folder": {
+      "post": {
+        "tags": ["library-folders"],
+        "summary": "Merge Folder",
+        "description": "Move everything in one folder into another, keeping records, favorites and settings.\nNothing is overwritten: a taken name gets a number. Files on the same drive move at once and\n`job_id` is null; otherwise a job copies them and `job_id` names it.",
+        "operationId": "merge_folder_api_library_folders__folder_id__merge_folder_post",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderMerge"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library-folders/{folder_id}/rename-folder": {
+      "post": {
+        "tags": ["library-folders"],
+        "summary": "Rename Folder",
+        "description": "Rename a folder inside a library on disk, keeping its records, favorites and settings.\n`path` is relative to the library folder; the answer is the folder's new relative path.",
+        "operationId": "rename_folder_api_library_folders__folder_id__rename_folder_post",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Folder Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderRename"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderPath"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -11093,6 +11295,61 @@
         "required": ["file_path"],
         "title": "FileMapping"
       },
+      "FolderList": {
+        "properties": {
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Folders"
+          }
+        },
+        "type": "object",
+        "required": ["folders"],
+        "title": "FolderList"
+      },
+      "FolderMerge": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "dest": {
+            "type": "string",
+            "title": "Dest"
+          }
+        },
+        "type": "object",
+        "required": ["source", "dest"],
+        "title": "FolderMerge"
+      },
+      "FolderPath": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": ["path"],
+        "title": "FolderPath"
+      },
+      "FolderRename": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": ["path", "name"],
+        "title": "FolderRename"
+      },
       "GPUInfo": {
         "properties": {
           "vendor": {
@@ -12316,6 +12573,43 @@
         "type": "object",
         "required": ["video", "image", "audio"],
         "title": "MediaCounts"
+      },
+      "MergePreview": {
+        "properties": {
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          },
+          "renamed": {
+            "type": "integer",
+            "title": "Renamed"
+          },
+          "copies": {
+            "type": "boolean",
+            "title": "Copies"
+          }
+        },
+        "type": "object",
+        "required": ["files", "renamed", "copies"],
+        "title": "MergePreview"
+      },
+      "MergeStarted": {
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "type": "object",
+        "required": ["job_id"],
+        "title": "MergeStarted"
       },
       "ModelInfo": {
         "properties": {

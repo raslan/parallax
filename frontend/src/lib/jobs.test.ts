@@ -35,6 +35,10 @@ describe("jobLabel", () => {
     expect(jobLabel("image_compress")).toBe("Image Compress");
   });
 
+  it("labels folder merge jobs", () => {
+    expect(jobLabel("folder_merge")).toBe("Folder merge");
+  });
+
   it("labels the Observatory jobs", () => {
     expect(jobLabel("observatory_scan")).toBe("Observatory scan");
     expect(jobLabel("observatory_peaks")).toBe("Observatory waveforms");

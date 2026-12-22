@@ -1,15 +1,27 @@
-"""Plan moving everything in one folder into another, like a file manager: nothing is compared or
-removed, and a taken name gets ` (n)`."""
+"""Merge one folder into another, like a file manager: nothing is compared or removed, and a
+taken name gets ` (n)`. The plan and the disk steps; `folder_ops` keeps the records."""
 
+import contextlib
+import errno
+import logging
 import os
 import re
+import shutil
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 from app.services.audio_scanner import AUDIO_EXTENSIONS
+from app.services.common import is_ignored_dir
+from app.services.file_props import copy_props
 from app.services.image_scanner import SUPPORTED_EXTENSIONS
 from app.services.scanner import VIDEO_EXTENSIONS
+
+logger = logging.getLogger(__name__)
+
+# What puts a disk step back, newest last.
+Undo = list[Callable[[], object]]
 
 _MEDIA = frozenset(VIDEO_EXTENSIONS | SUPPORTED_EXTENSIONS | AUDIO_EXTENSIONS)
 _ARTWORK = ("-thumb", "-poster", "-fanart")
@@ -232,3 +244,100 @@ def plan_merge(src: str, dest: str, mounts: Sequence[str] | None = None) -> Merg
         folders=folders,
         fresh=frozenset(d for d in folders.values() if not os.path.isdir(d)),
     )
+
+
+def list_folders(root: str) -> list[str]:
+    """Every folder below `root`, relative to it; hidden, excluded and linked ones left out."""
+    found: list[str] = []
+    for path, dirs, _files in os.walk(root, followlinks=False):
+        dirs[:] = sorted(
+            d for d in dirs if not is_ignored_dir(d) and not os.path.islink(os.path.join(path, d))
+        )
+        found += [os.path.relpath(os.path.join(path, d), root) for d in dirs]
+    return sorted(found)
+
+
+def _check_free(path: str) -> None:
+    """A rename replaces what is there without a word, so ask right before each one."""
+    if os.path.lexists(path):
+        name = os.path.basename(path)
+        raise FileExistsError(errno.EEXIST, f"{name} already exists in the destination")
+
+
+def make_dirs(path: str, undo: Undo) -> None:
+    if os.path.isdir(path):
+        return
+    make_dirs(os.path.dirname(path), undo)
+    os.mkdir(path)
+    undo.append(partial(os.rmdir, path))
+
+
+def _rename_to_free(old: str, new: str) -> None:
+    _check_free(new)
+    os.rename(old, new)
+
+
+def move_file(old: str, new: str, undo: Undo) -> None:
+    make_dirs(os.path.dirname(new), undo)
+    _rename_to_free(old, new)
+    undo.append(partial(_rename_to_free, new, old))
+
+
+def copy_file(old: str, new: str, temp_name: str) -> None:
+    """Copy a file or link to `new`, which only ever holds a whole one. `old` stays."""
+    make_dirs(os.path.dirname(new), [])
+    _check_free(new)
+    temp = os.path.join(os.path.dirname(new), temp_name)
+    try:
+        if os.path.islink(old):
+            os.symlink(os.readlink(old), temp)
+        else:
+            shutil.copyfile(old, temp)
+            if os.path.getsize(temp) != os.path.getsize(old):
+                raise OSError(errno.EIO, f"The copy of {os.path.basename(old)} does not match")
+            copy_props(old, temp)
+        _rename_to_free(temp, new)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(temp)
+
+
+def _write(path: str, content: bytes) -> None:
+    with open(path, "wb") as fh:
+        fh.write(content)
+
+
+def _remove_if_empty(old: str, new: str, undo: Undo) -> bool:
+    """`rmdir` a source folder holding nothing but ignore files the destination has its own of."""
+    removed: Undo = []
+    try:
+        names = os.listdir(old)
+        if not all(n in _IGNORE_FILES and os.path.isfile(os.path.join(new, n)) for n in names):
+            return False
+        for name in names:
+            path = os.path.join(old, name)
+            with open(path, "rb") as fh:
+                content = fh.read()
+            os.remove(path)
+            removed.append(partial(_write, path, content))
+        os.rmdir(old)
+    except OSError:
+        logger.warning("Could not remove the emptied folder %s", old, exc_info=True)
+        for restore in reversed(removed):
+            restore()
+        return False
+    undo += [*removed, partial(os.mkdir, old)]
+    return True
+
+
+def remove_emptied(folders: dict[str, str], complete: bool, undo: Undo) -> dict[str, str]:
+    """Remove the emptied source folders, deepest first; returns those gone, as in `folders`.
+    A `complete` merge also makes the destination of an empty one; a partial one leaves it."""
+    removed: dict[str, str] = {}
+    for old in sorted(folders, key=len, reverse=True):
+        new = folders[old]
+        if complete:
+            make_dirs(new, undo)
+        if os.path.isdir(new) and _remove_if_empty(old, new, undo):
+            removed[old] = new
+    return removed

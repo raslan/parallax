@@ -1,37 +1,38 @@
-"""Rename a folder inside a library: the disk change and both databases, or neither."""
+"""Rename or merge a folder inside a library: the disk change and both databases, or neither."""
 
+import contextlib
 import json
 import logging
 import os
 import unicodedata
-from collections.abc import Sequence
-from dataclasses import fields
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field, fields
+from functools import partial
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.elements import ColumnElement
 
-from app import observatory_db
-from app.models.audio_library import AudioLibrary
-from app.models.download import Download, DownloadStatus
-from app.models.gallery_download import GalleryDownload, GalleryDownloadStatus
-from app.models.image_library import ImageLibrary
-from app.models.job import (
-    AUDIO_LIBRARY_JOB_TYPES,
-    IMAGE_LIBRARY_JOB_TYPES,
-    Job,
-    JobStatus,
-    JobType,
-    video_library_job_filter,
-)
-from app.models.library import Library
+from app import database, observatory_db
+from app.models.job import Job, JobStatus, JobType
 from app.models.library_folder import LibraryFolder
 from app.models.settings import Setting, set_setting
-from app.models.show import Show
 from app.observatory_db import ObsSession
-from app.services import folder_journal, fs_watcher, show_health, show_sync
-from app.services.common import apply_lock, is_ignored_dir
+from app.services import folder_journal, folder_merge, fs_watcher, show_health
+from app.services.common import (
+    apply_lock,
+    arm_cancel,
+    clear_cancel,
+    enter_scan_guard,
+    fail_job,
+    is_ignored_dir,
+    log,
+    now,
+    request_cancel,
+    should_cancel,
+)
+from app.services.folder_busy import LIBRARIES, is_busy, job_settings, overlaps
 from app.services.folder_journal import JOURNAL_KEY
+from app.services.folder_merge import MergePlan, OverlappingMerge, plan_merge
 from app.services.folder_paths import PathMap, repath_main
 from app.services.library_folders import Kind, folder_key
 from app.services.observatory_repath import repath_observatory
@@ -39,14 +40,6 @@ from app.services.organize_files import _validate_name
 from app.services.sandbox_common import SandboxError, resolve_inside
 
 logger = logging.getLogger(__name__)
-
-_LIBRARIES: tuple[
-    tuple[Kind, type[Library] | type[ImageLibrary] | type[AudioLibrary], ColumnElement[bool]], ...
-] = (
-    ("video", Library, video_library_job_filter()),
-    ("image", ImageLibrary, Job.type.in_(IMAGE_LIBRARY_JOB_TYPES)),
-    ("audio", AudioLibrary, Job.type.in_(AUDIO_LIBRARY_JOB_TYPES)),
-)
 
 
 class FolderOpError(Exception):
@@ -111,71 +104,16 @@ def disk_dir(root: str, rel: str) -> str:
     return path
 
 
-def _overlaps(path: str, keys: Sequence[str]) -> bool:
-    key = folder_key(path)
-    return any(key.startswith(k) or k.startswith(key) for k in keys)
-
-
-def _job_settings(text: str | None) -> dict:
-    try:
-        data = json.loads(text or "")
-    except ValueError:
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _job_paths(db: Session, job_type: str, data: dict) -> list[str]:
-    """The paths a job's settings name, for the jobs that belong to no library."""
-    if job_type == JobType.OBSERVATORY_PEAKS:
-        # Its `library_id` is a library folder's, and its `folder` is relative to that.
-        folder = db.query(LibraryFolder).filter(LibraryFolder.id == data.get("library_id")).first()
-        return [os.path.join(folder.path, data.get("folder") or "")] if folder else []
-    results = data.get("results") or []
-    rows = [
-        *(data.get("items") or []),
-        *(results.values() if isinstance(results, dict) else results),
-    ]
-    paths = [data.get("path"), *(data.get("video_paths") or [])]
-    paths += [row.get("video_path") for row in rows if isinstance(row, dict)]
-    return [p for p in paths if isinstance(p, str) and p]
-
-
-def _job_on(db: Session, keys: Sequence[str]) -> bool:
-    active = Job.status.in_([JobStatus.PENDING, JobStatus.RUNNING])
-    jobs = db.query(Job.type, Job.library_id, Job.settings).filter(active)
-    for job_type, library_id, text in jobs:
-        data = _job_settings(text)
-        # A selection can span libraries. Only a folder inside counts: its parent is not in use.
-        if any(folder_key(f).startswith(k) for f in data.get("folders", ()) for k in keys):
-            return True
-        if library_id is None and any(_overlaps(p, keys) for p in _job_paths(db, job_type, data)):
-            return True
-    return False
-
-
-def ensure_idle(db: Session, paths: Sequence[str]) -> None:
-    """Refuse (409) while a job, download or show is working at, above or below `paths`."""
-    keys = [folder_key(p) for p in paths]
-    busy = FolderOpError(409, "folder_busy", "Something is working in this folder. Wait for it.")
-    active = [JobStatus.PENDING, JobStatus.RUNNING]
-    if _job_on(db, keys):
-        raise busy
-    for _, model, job_types in _LIBRARIES:
-        ids = [i for i, p in db.query(model.id, model.path) if _overlaps(p, keys)]
-        if (
-            db.query(Job.id)
-            .filter(Job.library_id.in_(ids), Job.status.in_(active), job_types)
-            .first()
-        ):
-            raise busy
-    for model, status in ((Download, DownloadStatus), (GalleryDownload, GalleryDownloadStatus)):
-        rows = db.query(model.output_dir).filter(model.status.in_([status.PENDING, status.RUNNING]))
-        if any(_overlaps(d, keys) for (d,) in rows):
-            raise busy
-    for show_id, folder in db.query(Show.id, Show.folder):
-        working = show_sync.sync_active(show_id) or show_health.locked(show_id)
-        if working and _overlaps(folder, keys):
-            raise busy
+def ensure_idle(
+    db: Session,
+    paths: Sequence[str],
+    own: int | None = None,
+    statuses: Sequence[str] = (JobStatus.PENDING, JobStatus.RUNNING),
+) -> None:
+    """Refuse (409) while a job, download or show is working at, above or below `paths`.
+    A job asking passes its `own` id, and only RUNNING: what waits behind it is not working."""
+    if is_busy(db, paths, Job.status.in_(statuses) & (Job.id != (own or 0))):
+        raise FolderOpError(409, "folder_busy", "Something is working in this folder. Wait for it.")
 
 
 def _dump(moves: PathMap) -> dict:
@@ -260,7 +198,7 @@ def _moved_part(moves: PathMap) -> PathMap:
 
 
 def _library_roots(db: Session) -> list[str]:
-    models = (LibraryFolder, *(model for _, model, _ in _LIBRARIES))
+    models = (LibraryFolder, *(model for _, model, _ in LIBRARIES))
     return [p for model in models for (p,) in db.query(model.path)]
 
 
@@ -297,7 +235,7 @@ def library_folder_paths(db: Session, folder: LibraryFolder) -> list[str]:
     """The folder's own path and its libraries', which can be spelled differently."""
     return [folder.path] + [
         p
-        for _, model, _ in _LIBRARIES
+        for _, model, _ in LIBRARIES
         for (p,) in db.query(model.path).filter(model.folder_id == folder.id)
     ]
 
@@ -362,7 +300,7 @@ def _moves(db: Session, src: str, dst: str) -> PathMap:
     src_real = os.path.realpath(src)
     dst_real = os.path.join(os.path.dirname(src_real), os.path.basename(dst))
     dirs = {src: dst, src_real: dst_real}
-    models = (LibraryFolder, *(model for _, model, _ in _LIBRARIES))
+    models = (LibraryFolder, *(model for _, model, _ in LIBRARIES))
     for root in {os.path.normpath(p) for model in models for (p,) in db.query(model.path)}:
         real = os.path.realpath(root)
         if _within(real, src_real):
@@ -374,32 +312,72 @@ def _moves(db: Session, src: str, dst: str) -> PathMap:
     return PathMap(dirs=dirs)
 
 
-def _move(db: Session, src: str, dst: str) -> None:
-    moves = _moves(db, src, dst)
-    write_journal(db, moves)
+def _os_error(e: OSError) -> FolderOpError:
+    return FolderOpError(400, "os_error", e.strerror or str(e))
+
+
+@contextlib.contextmanager
+def _os_errors():
     try:
-        os.rename(src, dst)
+        yield
     except OSError as e:
-        clear_journal(db)
-        raise FolderOpError(400, "os_error", e.strerror or str(e)) from e
+        raise _os_error(e) from e
+
+
+def _undo(undo: folder_merge.Undo) -> bool:
+    whole = True
+    for step in reversed(undo):
+        try:
+            step()
+        except OSError:
+            logger.exception("Could not put a folder change back")
+            whole = False
+    return whole
+
+
+def _change(
+    db: Session,
+    planned: PathMap,
+    disk: Callable[[folder_merge.Undo], PathMap],
+    unfinished: FolderOpError | None = None,
+) -> None:
+    """Journal `planned`, run `disk` and record what it did; on failure the disk goes back.
+    `unfinished` is raised when it cannot, unless the change then counts as done."""
+    write_journal(db, planned)
+    undo: folder_merge.Undo = []
     try:
+        moves = disk(undo)
+        if moves != planned:
+            write_journal(db, moves)
         saved = commit_moves(db, moves)
     except ObservatoryNotSaved:
         raise
     except BaseException as e:
         db.rollback()
-        try:
-            os.rename(dst, src)
-        except OSError:
-            logger.exception("Could not put the folder back; keeping the change")
+        if not _undo(undo):
             _roll_forward(db, e)
+            if unfinished:
+                raise unfinished from e
             return
         clear_journal(db)
+        if isinstance(e, OSError):
+            raise _os_error(e) from e
         if isinstance(e, IntegrityError):
             raise FolderOpError(409, "folder_exists", "That name is already taken") from e
         raise
     if saved:
         clear_journal(db)
+
+
+def _move(db: Session, src: str, dst: str) -> None:
+    moves = _moves(db, src, dst)
+
+    def disk(undo: folder_merge.Undo) -> PathMap:
+        os.rename(src, dst)
+        undo.append(partial(os.rename, dst, src))
+        return moves
+
+    _change(db, moves, disk)
 
 
 def _roll_forward(db: Session, cause: BaseException) -> None:
@@ -414,9 +392,7 @@ def _roll_forward(db: Session, cause: BaseException) -> None:
 
 
 def _library_paths(db: Session) -> dict[tuple[Kind, int], str]:
-    return {
-        (kind, i): p for kind, model, _ in _LIBRARIES for i, p in db.query(model.id, model.path)
-    }
+    return {(kind, i): p for kind, model, _ in LIBRARIES for i, p in db.query(model.id, model.path)}
 
 
 def _rewatch(before: dict[tuple[Kind, int], str], after: dict[tuple[Kind, int], str]) -> None:
@@ -436,18 +412,23 @@ def retry_pending(db: Session) -> None:
     _rewatch(before, _library_paths(db))
 
 
-def _rename(db: Session, root: str, rel: str, name: str) -> str:
+def _require_settled(db: Session) -> None:
+    """Finish an earlier change, or refuse: a new journal must not replace an unfinished one."""
     recover(db)
     if pending := _journal(db):
         raise FolderOpError(
             409,
             "folder_busy",
             "The last folder change is done, but Observatory's data cannot be saved yet (it is "
-            "from a newer version, or could not be written). Folders can be renamed once it is."
-            if "committed" in _job_settings(pending.value)
+            "from a newer version, or could not be written). Folders can be changed once it is."
+            if "committed" in job_settings(pending.value)
             else "An earlier folder change is unfinished. If its drive is disconnected, "
             "reconnect it, then restart Parallax.",
         )
+
+
+def _rename(db: Session, root: str, rel: str, name: str) -> str:
+    _require_settled(db)
     if not rel.strip("/"):
         raise _invalid("The top folder cannot be renamed")
     src = disk_dir(root, rel)
@@ -478,3 +459,295 @@ def rename_folder(db: Session, folder: LibraryFolder, rel: str, name: str) -> st
     finally:
         _rewatch(before, _library_paths(db))
     return os.path.relpath(dst, root)
+
+
+@dataclass(frozen=True)
+class _Merge:
+    """A planned merge, and every spelling the records under it may use."""
+
+    plan: MergePlan
+    src: str
+    dst: str
+    links: frozenset[str] = field(default_factory=frozenset)  # moved symlinks to a directory
+    # (a stored spelling, the source folder it spells, the destination spelled the same way)
+    spellings: tuple[tuple[str, str, str], ...] = ()
+
+    def _spelled(self, moves: Iterable[tuple[str, str]]) -> dict[str, str]:
+        moves = list(moves)
+        return {
+            alias + old[len(sub) :]: dest + new[len(self.dst) :]
+            for alias, sub, dest in self.spellings
+            for old, new in moves
+            if _within(old, sub)
+        }
+
+    def records(self, moved: Sequence[tuple[str, str]], removed: dict[str, str]) -> PathMap:
+        """What the records must follow: the `moved` files and the `removed` folders."""
+        return PathMap(
+            dirs=self._spelled(m for m in moved if m[0] in self.links),
+            files=self._spelled(m for m in moved if m[0] not in self.links),
+            folders=self._spelled(removed.items()),
+            fresh=frozenset(
+                dest + new[len(self.dst) :]
+                for _, _, dest in self.spellings
+                for new in self.plan.fresh
+            ),
+        )
+
+
+def _spellings(db: Session, src: str, dst: str) -> tuple[tuple[str, str, str], ...]:
+    src_real, dst_real = os.path.realpath(src), os.path.realpath(dst)
+    found = [(src, src, dst), (src_real, src, dst_real)]
+    models = (LibraryFolder, *(model for _, model, _ in LIBRARIES))
+    for root in {os.path.normpath(p) for model in models for (p,) in db.query(model.path)}:
+        real = os.path.realpath(root)
+        if _within(real, src_real):
+            if not (_within(root, src) or _within(root, src_real)):
+                found.append((root, src + real[len(src_real) :], dst_real))
+        elif _within(src_real, real):
+            alias = os.path.normpath(os.path.join(root, os.path.relpath(src_real, real)))
+            dest = dst_real
+            if _within(dst_real, real):
+                dest = os.path.normpath(os.path.join(root, os.path.relpath(dst_real, real)))
+            found.append((alias, src, dest))
+    return tuple(dict.fromkeys(found))
+
+
+def _check_roots(db: Session, merge: _Merge) -> None:
+    """Library paths are unique, so two landing on one would leave the records unsaveable."""
+    gone = PathMap(dirs=merge.records([], merge.plan.folders).folders)
+    for model in (LibraryFolder, *(model for _, model, _ in LIBRARIES)):
+        paths = [p for (p,) in db.query(model.path)]
+        if len({gone.apply(p) or p for p in paths}) < len(paths):
+            raise FolderOpError(
+                409,
+                "folder_exists",
+                "Both folders hold a library of their own, so they cannot be merged.",
+            )
+
+
+def _ends(root: str, source: str, dest: str) -> tuple[str, str]:
+    if not source.strip("/"):
+        raise _invalid("The top folder cannot be merged into another")
+    src = disk_dir(root, source)
+    dst = os.path.normpath(disk_dir(root, dest))
+    if not os.path.isdir(dst):
+        raise _missing()
+    if _within(dst, src):
+        raise _invalid("A folder cannot be merged into itself")
+    return src, dst
+
+
+def _plan(db: Session, root: str, source: str, dest: str) -> _Merge:
+    src, dst = _ends(root, source, dest)
+    try:
+        plan = plan_merge(src, dst)
+    except OverlappingMerge as e:
+        raise _invalid(
+            "A subfolder has the same name as a folder being merged. Rename the subfolder first."
+        ) from e
+    links = frozenset(old for old, _ in plan.moves if os.path.islink(old) and os.path.isdir(old))
+    merge = _Merge(plan, src, dst, links, _spellings(db, src, dst))
+    _check_roots(db, merge)
+    return merge
+
+
+def _merge_now(db: Session, merge: _Merge) -> None:
+    plan = merge.plan
+
+    def disk(undo: folder_merge.Undo) -> PathMap:
+        for old, new in plan.moves:
+            folder_merge.move_file(old, new, undo)
+        return merge.records(plan.moves, folder_merge.remove_emptied(plan.folders, True, undo))
+
+    unfinished = FolderOpError(
+        500,
+        "merge_unfinished",
+        "The merge failed and not everything could be moved back, so some files are now in the "
+        "destination folder.",
+    )
+    _change(db, merge.records(plan.moves, plan.folders), disk, unfinished)
+
+
+def preview_merge(db: Session, folder: LibraryFolder, source: str, dest: str) -> MergePlan:
+    with _os_errors():
+        return _plan(db, folder.path, source, dest).plan
+
+
+def merge_folders(db: Session, folder: LibraryFolder, source: str, dest: str) -> MergePlan:
+    """Merge `source` into `dest` now. A plan that has to copy is returned with nothing done."""
+    root = folder.path
+    before = _library_paths(db)
+    try:
+        with _os_errors(), apply_lock:
+            _require_settled(db)
+            merge = _plan(db, root, source, dest)
+            ensure_idle(db, [merge.src, merge.dst])
+            if not merge.plan.copies:
+                _merge_now(db, merge)
+    finally:
+        _rewatch(before, _library_paths(db))
+    return merge.plan
+
+
+def queue_merge(db: Session, folder: LibraryFolder, source: str, dest: str) -> int:
+    """The id of a new pending job that runs a merge which has to copy."""
+    with _os_errors(), apply_lock:
+        src, dst = _ends(folder.path, source, dest)
+        ensure_idle(db, [src, dst])
+        # As spelled on disk, which is what the busy check of another change compares.
+        source, dest = (os.path.relpath(end, folder.path) for end in (src, dst))
+        settings = {"folder_id": folder.id, "source": source, "dest": "" if dest == "." else dest}
+        text = json.dumps(settings)
+        job = Job(type=JobType.FOLDER_MERGE, status=JobStatus.PENDING, settings=text)
+        db.add(job)
+        db.commit()
+        return job.id
+
+
+def cancel_merges(db: Session, folder_id: int) -> None:
+    """Stop the merges of a library folder that is being removed."""
+    from app.queue import cancel_pending
+
+    active = Job.status.in_([JobStatus.PENDING, JobStatus.RUNNING])
+    for job in db.query(Job).filter(Job.type == JobType.FOLDER_MERGE, active):
+        if job_settings(job.settings).get("folder_id") != folder_id:
+            continue
+        if job.status == JobStatus.RUNNING:
+            request_cancel(job.id)
+        else:
+            cancel_pending(job.id)
+            job.status, job.finished_at = JobStatus.CANCELLED, now()
+            job.error = "The library folder was removed"
+    db.commit()
+
+
+def _record_copy(
+    db: Session, merge: _Merge, unsaved: list[tuple[str, str]], move: tuple[str, str]
+) -> list[tuple[str, str]]:
+    """Point the records at a finished copy, then delete the original. Returns the moves a kept
+    journal still has to carry, which the next journal must not drop."""
+    old, new = move
+    pending = [*unsaved, move]
+    records = merge.records(pending, {})
+    try:
+        write_journal(db, records)
+        saved = commit_moves(db, records)
+    except ObservatoryNotSaved:
+        os.remove(old)
+        raise
+    except BaseException:
+        db.rollback()
+        os.remove(new)
+        if unsaved:
+            write_journal(db, merge.records(unsaved, {}))
+        else:
+            clear_journal(db)
+        raise
+    if saved:
+        clear_journal(db)
+    os.remove(old)
+    return [] if saved else pending
+
+
+def _settle(db: Session, merge: _Merge, complete: bool) -> None:
+    """Remove the folders a copy merge emptied and move the data that names them."""
+    db.rollback()
+    moved = [
+        (old, new)
+        for old, new in merge.plan.moves
+        if not os.path.lexists(old) and os.path.lexists(new)
+    ]
+    if not (moved or complete):
+        return
+    with apply_lock:
+        write_journal(db, merge.records(moved, merge.plan.folders))
+        removed = folder_merge.remove_emptied(merge.plan.folders, complete, [])
+        records = merge.records(moved, removed)
+        write_journal(db, records)
+        if commit_moves(db, records):
+            clear_journal(db)
+
+
+def _copy_files(db: Session, job: Job, merge: _Merge) -> bool:
+    """Move file by file across mounts. False when cancelled part way."""
+    moves = merge.plan.moves
+    job.total_files = len(moves)
+    unsaved: list[tuple[str, str]] = []
+    complete = False
+    try:
+        for done, (old, new) in enumerate(moves, 1):
+            if should_cancel(job.id):
+                break
+            job.current_file = os.path.basename(old)
+            db.commit()
+            folder_merge.copy_file(old, new, f".transcoding-merge-{job.id}")
+            with apply_lock:
+                unsaved = _record_copy(db, merge, unsaved, (old, new))
+            job.processed_files, job.progress = done, 100 * done / len(moves)
+            db.commit()
+        else:
+            complete = True
+    finally:
+        _settle(db, merge, complete)
+    return complete
+
+
+def _libraries_at(db: Session, paths: Sequence[str]) -> list[tuple[Kind, int]]:
+    keys = [folder_key(p) for p in paths]
+    return [
+        (kind, i)
+        for kind, model, _ in LIBRARIES
+        for i, p in db.query(model.id, model.path)
+        if overlaps(p, keys)
+    ]
+
+
+def _merge_job(db: Session, job: Job) -> None:
+    data = job_settings(job.settings)
+    folder = db.get(LibraryFolder, data.get("folder_id"))
+    if folder is None or folder.removed_at is not None:
+        raise _missing()
+    with apply_lock:
+        _require_settled(db)
+        merge = _plan(db, folder.path, data["source"], data["dest"])
+        ensure_idle(db, [merge.src, merge.dst], own=job.id, statuses=[JobStatus.RUNNING])
+    with contextlib.ExitStack() as scans:
+        for kind, library_id in _libraries_at(db, [merge.src, merge.dst]):
+            enter_scan_guard(scans, db, job, kind, library_id)
+        complete = _copy_files(db, job, merge)
+    if complete:
+        job.status, job.progress = JobStatus.COMPLETED, 100.0
+    else:
+        job.status, job.error = JobStatus.CANCELLED, "Cancelled by user"
+    job.current_file, job.finished_at = "", now()
+    db.commit()
+    log(db, job.id, f"Moved {job.processed_files} of {job.total_files} files")
+
+
+def run_merge_job(job_id: int) -> None:
+    """The queued merge of two folders on different mounts: settings {folder_id, source, dest}."""
+    db = database.SessionLocal()
+    try:
+        started = (
+            db.query(Job)
+            .filter(Job.id == job_id, Job.status == JobStatus.PENDING)
+            .update({"status": JobStatus.RUNNING, "started_at": now()})
+        )
+        db.commit()
+        if not started:
+            return
+        arm_cancel(job_id)
+        job = db.get_one(Job, job_id)
+        before = _library_paths(db)
+        try:
+            _merge_job(db, job)
+        except Exception as e:
+            logger.exception("Folder merge job %s failed", job_id)
+            fail_job(db, job, e)
+            log(db, job_id, str(e), "error")
+        finally:
+            _rewatch(before, _library_paths(db))
+    finally:
+        clear_cancel(job_id)
+        db.close()

@@ -181,6 +181,15 @@ def _repath_plain(db: Session, model: type, columns: tuple[str, ...], moves: Pat
                 setattr(row, column, new)
 
 
+def _repath_origins(db: Session, moves: PathMap) -> None:
+    """An original whose file is gone names no moved file, only a folder that may be removed."""
+    removed = PathMap(dirs=moves.folders)
+    for row in db.query(Backup).all():
+        parent, name = os.path.split(row.original_path)
+        if new := removed.apply(parent):
+            row.original_path = os.path.join(new, name)
+
+
 def _repath_json(db: Session, key: str, moves: PathMap, only: str | None = None) -> None:
     """Rewrite the string values of a JSON object setting, or just the one under `only`."""
     setting = db.get(Setting, key)
@@ -220,6 +229,7 @@ def repath_main(db: Session, moves: PathMap) -> None:
         _repath_replaceable(db, model, column, forget, moves)
     for model, columns in _FILE_VALUES:
         _repath_plain(db, model, columns, moves)
+    _repath_origins(db, moves)
     for model, columns in _FOLDER_VALUES:
         _repath_plain(db, model, columns, moves.for_folders)
     _repath_settings(db, moves.for_folders)

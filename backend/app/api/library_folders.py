@@ -156,6 +156,7 @@ def remove_library_folder(
     """Remove the folder's libraries and their records, thumbnails and caches; the media files are
     never touched. With `keep` the folder is remembered as removed so Restore brings it back."""
     folder = _active(db, folder_id)
+    folder_ops.cancel_merges(db, folder.id)
     libs = svc.folder_libraries(db, folder)
     paths = folder_ops.library_folder_paths(db, folder)
     for lib in libs:

@@ -69,6 +69,7 @@ const FILE_VERB: Record<string, string> = {
   subtitle_generate: "Transcribing",
   observatory_scan: "Scanning",
   observatory_peaks: "Analysing",
+  folder_merge: "Moving",
 };
 
 function JobProgress({ value }: { value: number }) {

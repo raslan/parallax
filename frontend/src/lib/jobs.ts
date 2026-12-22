@@ -28,6 +28,7 @@ const TYPE_LABEL: Record<string, string> = {
   thumbnail_warm: "Generating thumbnails",
   observatory_scan: "Observatory scan",
   observatory_peaks: "Observatory waveforms",
+  folder_merge: "Folder merge",
   // Stat-only kind: files removed by Cleanup, duplicates or image delete (no queue job).
   delete: "Cleanup",
 };

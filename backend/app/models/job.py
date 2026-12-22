@@ -32,9 +32,10 @@ class JobType:
     SUBTITLE_TRANSLATE = "subtitle_translate"
     SUBTITLE_GENERATE = "subtitle_generate"
     NVIDIA_PACKAGE = "nvidia_package"
-    # Observatory jobs belong to no library (`library_id` stays NULL).
+    # Observatory jobs and folder merges belong to no library (`library_id` stays NULL).
     OBSERVATORY_SCAN = "observatory_scan"
     OBSERVATORY_PEAKS = "observatory_peaks"
+    FOLDER_MERGE = "folder_merge"
 
 
 # Which library kind a job type belongs to. Video, image and audio library ids all count from 1
