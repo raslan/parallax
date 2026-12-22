@@ -169,6 +169,7 @@ def reorder(
             journal.undo()
             db.rollback()
             raise
+        journal.follow()
         shutil.rmtree(stage, ignore_errors=True)
         res.removed = sorted(drop)
         show_move.tidy(show, res.removed)

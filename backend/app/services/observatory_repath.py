@@ -6,7 +6,7 @@ import unicodedata
 from collections.abc import Mapping, Sequence
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app import observatory_db
 from app.database import SessionLocal
@@ -48,19 +48,23 @@ def _replaces(full: str, moves: PathMap) -> bool:
     return any(wanted.startswith(f"{unicodedata.normalize('NFC', d)}/") for d in moves.fresh)
 
 
+def _rel_inside(path: str, root: str) -> str | None:
+    """`path` as a key of the library folder at `root`, or None when it is not inside."""
+    path = unicodedata.normalize("NFC", path)
+    top = unicodedata.normalize("NFC", root).rstrip("/")
+    if path != top and not path.startswith(f"{top}/"):
+        return None
+    try:
+        return normalize_rel(path[len(top) :])
+    except InvalidRelPath:
+        return None
+
+
 def _moved_key(rel: str, root: str, new_root: str, moves: PathMap) -> str:
     """`rel` after the move; unchanged when unaffected or when it left the library folder."""
     new = moves.apply(_full(root, rel))
-    if new is None:
-        return rel
-    new = unicodedata.normalize("NFC", new)
-    top = unicodedata.normalize("NFC", new_root).rstrip("/")
-    if new != top and not new.startswith(f"{top}/"):
-        return rel
-    try:
-        return normalize_rel(new[len(top) :])
-    except InvalidRelPath:
-        return rel
+    moved = None if new is None else _rel_inside(new, new_root)
+    return rel if moved is None else moved
 
 
 def _repath_table(
@@ -69,7 +73,10 @@ def _repath_table(
     folder_moves = moves.for_folders
     new_root = folder_moves.apply(root) or root
     key_moves = folder_moves if column == "folder" else moves
-    rows = obs.query(model).filter(model.folder_id == folder_id).all()
+    query = obs.query(model).filter(model.folder_id == folder_id)
+    if model is ObsLibPeaks:
+        query = query.options(defer(ObsLibPeaks.buckets))
+    rows = query.all()
     moving = {}
     for row in rows:
         if cover := getattr(row, "cover_rel_path", None):
@@ -107,6 +114,48 @@ def repath_observatory(obs: Session, folders: Sequence[tuple[int, str]], moves: 
     obs.flush()
 
 
+def _transfer(
+    obs: Session, row, column: str, to: tuple[int, str, str], old_root: str, moves: PathMap
+) -> None:
+    """Give a row to another library folder, `to` = (its id, its path, the row's key there)."""
+    folder_id, root, key = to
+    if isinstance(row, ObsLibColor):
+        obs.delete(row)  # derived: worked out again when asked for
+        return
+    if stale := obs.get(type(row), (folder_id, key)):
+        if isinstance(row, ObsLibFavorite):
+            row.created_at = min(row.created_at, stale.created_at)
+        obs.delete(stale)
+        obs.flush()
+    if isinstance(row, ObsLibCover) and row.cover_rel_path:
+        new = moves.apply(_full(old_root, row.cover_rel_path))
+        row.cover_rel_path = None if new is None else _rel_inside(new, root)
+    row.folder_id = folder_id
+    setattr(row, column, key)
+
+
+def _hand_over(obs: Session, folders: Sequence[tuple[int, str]], moves: PathMap) -> None:
+    """What left its library folder for another one goes to that one, the deepest if nested."""
+    # A library folder that moved itself is not a destination: its stored path is the old one.
+    still = [f for f in folders if moves.for_folders.apply(f[1]) is None]
+    still.sort(key=lambda f: len(f[1]), reverse=True)
+    for folder_id, root in folders:
+        own = moves.for_folders.apply(root) or root
+        for model, column in _TABLES:
+            key_moves = moves.for_folders if column == "folder" else moves
+            stmt = select(getattr(model, column)).where(model.folder_id == folder_id)
+            for key in obs.scalars(stmt).all():
+                new = key_moves.apply(_full(root, key))
+                if new is None or _rel_inside(new, own) is not None:
+                    continue
+                for dest_id, dest in still:
+                    if (rel := _rel_inside(new, dest)) is not None:
+                        row = obs.get(model, (folder_id, key))
+                        _transfer(obs, row, column, (dest_id, dest, rel), root, moves)
+                        break
+    obs.flush()
+
+
 def _resolved(entries: Mapping[str, str]) -> dict[str, str]:
     def real(path: str) -> str:
         parent, name = os.path.split(os.path.abspath(path))
@@ -125,6 +174,7 @@ def follow_moves(moves: PathMap) -> None:
             found = main.execute(select(LibraryFolder.id, LibraryFolder.path)).all()
         folders = [(folder_id, os.path.realpath(path)) for folder_id, path in found]
         with ObsSession() as obs:
+            _hand_over(obs, folders, moves)
             repath_observatory(obs, folders, moves)
             obs.commit()
     except Exception:

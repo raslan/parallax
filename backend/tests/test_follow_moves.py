@@ -5,22 +5,27 @@ import subprocess
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 
 from app.models.library_folder import LibraryFolder
+from app.models.observatory import ObsLibPeaks
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo
 from app.services import (
     artwork,
+    audio_compressor,
     compressor,
     image_replace,
     observatory_repath,
     renamer,
     show_move,
     show_renumber,
+    show_reorder,
     show_sync,
     toolbox,
 )
 from app.services import observatory_data as data
+from app.services.path_map import PathMap
 from tests.test_show_move import seed
 
 
@@ -199,3 +204,130 @@ def test_failed_show_move_leaves_star(stars, show, monkeypatch):
             show_move.move_videos(db, db.get(Show, show.id), [show.video], None)
 
     assert stars.starred() == before
+
+
+def test_audio_compress_keeps_star(stars, monkeypatch):
+    monkeypatch.setattr(audio_compressor, "SessionLocal", stars.db)
+    src = stars.root / "a.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", str(src)], check=True)
+    stars.star(src)
+
+    ok, err = audio_compressor._compress_one(
+        str(src), "libopus", ".opus", 96, job_id=1, keep_original=False
+    )
+
+    assert (ok, err) == (True, None)
+    assert stars.starred() == {"a.opus"}
+
+
+def test_reorder_exchanging_names_carries_the_star(stars, show):
+    with stars.db() as db:
+        row = db.get(Show, show.id)
+        first = db.get(ShowVideo, show.video)
+        second = seed(db, row, stars.root.parent, 1, 2)
+        for v in (first, second):
+            v.title = "Same"
+        db.commit()
+        show_reorder.reorder(db, row, [show_reorder.SeasonLayout(1, [second.id, first.id])], [])
+        names = [first.path, second.path]
+        show_reorder.reorder(db, row, [show_reorder.SeasonLayout(1, [first.id, second.id])], [])
+        # The two now hold each other's names.
+        assert [second.path, first.path] == names
+        starred_now = _rel_path(stars, db, show.video)
+        show_reorder.reorder(db, row, [show_reorder.SeasonLayout(1, [second.id, first.id])], [])
+        moved = _rel_path(stars, db, show.video)
+
+    assert moved != starred_now
+    assert stars.starred() == {moved}
+
+
+@pytest.fixture
+def other(stars):
+    """A second library folder beside the first."""
+    root = stars.root.parent / "other"
+    root.mkdir()
+    with stars.db() as db:
+        db.add(LibraryFolder(id=8, name="other", path=str(root)))
+        db.commit()
+
+    def starred():
+        stars.obs.expire_all()
+        return {rel for rel, _ in data.favorites(stars.obs, 8)}
+
+    return SimpleNamespace(root=root, starred=starred)
+
+
+def test_a_file_moved_to_another_library_takes_its_star(stars, other):
+    old, new = stars.root / "a.mkv", other.root / "in" / "a.mkv"
+    old.write_bytes(b"x")
+    stars.star(old)
+    at = data.favorites(stars.obs, 7)[0][1]
+
+    _apply_identify(stars, [(old, new)], [])
+
+    assert stars.starred() == set()
+    assert data.favorites(stars.obs, 8) == [("in/a.mkv", at)]
+
+
+def test_a_folder_moved_to_another_library_takes_stars_names_and_covers(stars, other):
+    old, new = stars.root / "show", other.root / "Show"
+    old.mkdir()
+    (old / "a.mkv").write_bytes(b"x")
+    stars.star(old / "a.mkv")
+    data.set_alias(stars.obs, 7, "show", "Mine")
+    data.set_cover(stars.obs, 7, "show", "show/a.mkv", "#112233")
+    stars.obs.add(ObsLibPeaks(folder_id=7, rel_path="show/a.mkv", buckets=b"wave"))
+    stars.obs.commit()
+
+    _apply_identify(stars, [], [(old, new)])
+
+    assert (stars.starred(), stars.names(), data.covers(stars.obs, 7)) == (set(), {}, {})
+    assert other.starred() == {"Show/a.mkv"}
+    assert data.aliases(stars.obs, 8) == {"Show": "Mine"}
+    assert data.covers(stars.obs, 8) == {"Show": ("Show/a.mkv", "#112233")}
+    assert stars.obs.get(ObsLibPeaks, (8, "Show/a.mkv")).buckets == b"wave"
+
+
+def test_a_stale_star_at_the_destination_library_is_merged(stars, other):
+    old, new = stars.root / "a.mkv", other.root / "a.mkv"
+    old.write_bytes(b"x")
+    stars.star(old)
+    data.set_favorite(stars.obs, 8, "a.mkv", True)
+    at = data.favorites(stars.obs, 7)[0][1]
+
+    _apply_identify(stars, [(old, new)], [])
+
+    assert stars.starred() == set()
+    assert data.favorites(stars.obs, 8) == [("a.mkv", at)]
+
+
+def test_a_file_moved_out_of_every_library_keeps_its_stub(stars, other):
+    old, new = stars.root / "a.mkv", stars.root.parent / "nowhere" / "a.mkv"
+    old.write_bytes(b"x")
+    stars.star(old)
+
+    _apply_identify(stars, [(old, new)], [])
+
+    assert stars.starred() == {"a.mkv"}
+    assert other.starred() == set()
+
+
+def test_following_a_move_does_not_load_waveforms(stars):
+    stars.obs.add(ObsLibPeaks(folder_id=7, rel_path="b.mp3", buckets=b"wave"))
+    stars.obs.commit()
+    seen = []
+    engine = stars.obs.get_bind()
+
+    def record(_conn, _cursor, statement, *_):
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        observatory_repath.follow_moves(
+            PathMap(files={str(stars.root / "a.mkv"): str(stars.root / "c.mkv")})
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+    assert any("obs_lib_peaks" in s for s in seen)
+    assert not any("buckets" in s for s in seen)
