@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from app.database import SessionLocal
 from app.models.job import Job, JobStatus
-from app.services.audio_mix import normalize_language, track_title
+from app.services.audio_mix import normalize_language, track_title, written_language
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -38,6 +38,14 @@ from app.services.retry_cpu import (  # noqa: F401 — re-exported for existing 
     gpu_failure_message,
     software_encoder,
 )
+from app.services.splice_subtitles import (
+    JoinedTrack,
+    SubtitleStream,
+    build_joined,
+    codec_for,
+    parse_subtitles,
+    plan_subtitles,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +70,7 @@ class StreamFacts:
     audio_ordinal: int | None = None  # the track merged; the audio facts above are its own
     audio_tracks: tuple[dict, ...] = ()
     layout: tuple[str, ...] = ()  # the kind of each stream, in file order
+    subtitles: tuple[SubtitleStream, ...] = ()
 
     @property
     def has_audio(self) -> bool:
@@ -154,6 +163,7 @@ def parse_probe(path: str, data: dict, audio_ordinal: int | None = None) -> Stre
         audio_ordinal=picked,
         audio_tracks=tuple(_listed_track(i, s) for i, s in enumerate(audios)),
         layout=tuple(str(s.get("codec_type")) for s in streams),
+        subtitles=parse_subtitles(streams),
     )
 
 
@@ -306,20 +316,44 @@ def _cover_args(covers: list[dict], output_path: str, first_input: int) -> tuple
     return inputs, args
 
 
+Subtitles = list[tuple[JoinedTrack, str]]  # `build_joined`: each joined track and its .srt
+
+
+def _subtitle_args(subtitles: Subtitles, output_path: str, first_input: int) -> tuple[list, list]:
+    if not subtitles:
+        return [], []
+    ext = os.path.splitext(output_path)[1].lower()
+    inputs: list[str] = []
+    args: list[str] = []
+    for k, (track, path) in enumerate(subtitles):
+        inputs += ["-i", path]
+        args += ["-map", f"{first_input + k}:s:0"]
+        if track.language:
+            args += [f"-metadata:s:s:{k}", f"language={written_language(track.language, ext)}"]
+        if track.title:
+            args += [f"-metadata:s:s:{k}", f"title={track.title}"]
+    return inputs, [*args, "-c:s", codec_for(ext)]
+
+
 def build_copy_cmd(
     list_path: str,
     output_path: str,
     chapters_path: str | None,
     covers: list[dict] | None = None,
+    subtitles: Subtitles | None = None,
 ) -> list[str]:
     cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path]
     if chapters_path:
         cmd += ["-i", chapters_path]
-    cover_inputs, cover_args = _cover_args(covers or [], output_path, 2 if chapters_path else 1)
-    cmd += [*cover_inputs, "-map", "0:v:0", "-map", "0:a:0?"]
+    first = 2 if chapters_path else 1
+    cover_inputs, cover_args = _cover_args(covers or [], output_path, first)
+    sub_inputs, sub_args = _subtitle_args(
+        subtitles or [], output_path, first + len(cover_inputs) // 2
+    )
+    cmd += [*cover_inputs, *sub_inputs, "-map", "0:v:0", "-map", "0:a:0?"]
     cmd += _no_inherited_metadata()
     cmd += ["-map_chapters", "1" if chapters_path else "-1"]
-    cmd += ["-c", "copy", *cover_args, "-progress", "pipe:1", "-nostats", output_path]
+    cmd += ["-c", "copy", *cover_args, *sub_args, "-progress", "pipe:1", "-nostats", output_path]
     return cmd
 
 
@@ -343,6 +377,7 @@ def build_reencode_cmd(
     gpu: GPUDevice | None,
     encoder: str | None = None,
     covers: list[dict] | None = None,
+    subtitles: Subtitles | None = None,
 ) -> list[str]:
     w, h = _even(ref.width, 1280), _even(ref.height, 720)
     if ref.rotation in (90, 270):  # the filters auto-rotate, so the target is the displayed size
@@ -391,8 +426,12 @@ def build_reencode_cmd(
         cmd += ["-i", f.path]
     if chapters_path:
         cmd += ["-i", chapters_path]
-    cover_inputs, cover_args = _cover_args(covers or [], output_path, n + bool(chapters_path))
-    cmd += [*cover_inputs, "-filter_complex", ";".join(chains), "-map", "[v]"]
+    first = n + bool(chapters_path)
+    cover_inputs, cover_args = _cover_args(covers or [], output_path, first)
+    sub_inputs, sub_args = _subtitle_args(
+        subtitles or [], output_path, first + len(cover_inputs) // 2
+    )
+    cmd += [*cover_inputs, *sub_inputs, "-filter_complex", ";".join(chains), "-map", "[v]"]
     if any_audio:
         cmd += ["-map", "[a]"]
     cmd += _no_inherited_metadata()
@@ -403,7 +442,7 @@ def build_reencode_cmd(
     if any_audio:
         cmd += ["-c:a", "aac", "-b:a", "192k"]
     # After the encoder's `-c:v`, so a cover's own `-c:v:K copy` wins.
-    cmd += [*cover_args, "-progress", "pipe:1", "-nostats", output_path]
+    cmd += [*cover_args, *sub_args, "-progress", "pipe:1", "-nostats", output_path]
     return cmd
 
 
@@ -502,6 +541,7 @@ def perform_merge(
     aux: list[str] = []
     cover_dir: str | None = None
     parts_dir: str | None = None
+    subs_dir: str | None = None
     gpu = pool = None
     with _RESERVED_LOCK:
         if final in _RESERVED:
@@ -529,6 +569,19 @@ def perform_merge(
             for note in extract_covers(paths[0], covers, cover_dir):
                 note_cb(note, "warning")
             covers = [s for s in covers if s.get("cover_file")]
+        joined: Subtitles = []
+        if settings.get("subtitles"):
+            plan = plan_subtitles([f.subtitles for f in facts], ext)
+            for note in plan.notes:
+                note_cb(note, "warning")
+            subs_dir = tempfile.mkdtemp(prefix="subs_")
+            joined = build_joined(
+                paths,
+                [f.duration for f in facts],
+                plan,
+                subs_dir,
+                lambda cmd: _run_ffmpeg(cmd, 0, lambda _: None, is_cancelled),
+            )
         if settings["verdict"] == "copy":
             list_path = tmp + ".list.txt"
             aux.append(list_path)
@@ -536,7 +589,7 @@ def perform_merge(
             sources = _picked_sources(facts, paths, parts_dir, is_cancelled)
             with open(list_path, "w", encoding="utf-8") as fh:
                 fh.write(build_concat_list(sources))
-            cmd = build_copy_cmd(list_path, tmp, chapters_path, covers)
+            cmd = build_copy_cmd(list_path, tmp, chapters_path, covers, joined)
         else:
             ref = facts[settings.get("reference_index", 0)]
             encoder = (
@@ -568,6 +621,7 @@ def perform_merge(
                 gpu,
                 encoder,
                 covers,
+                joined,
             )
         try:
             _run_ffmpeg(cmd, total, progress_cb, is_cancelled)
@@ -582,6 +636,8 @@ def perform_merge(
         out = probe_facts(tmp)
         if out.vcodec is None or (any(f.has_audio for f in facts) and not out.has_audio):
             raise RuntimeError("Output failed verification: missing stream")
+        if len(out.subtitles) != len(joined):
+            raise RuntimeError("Output failed verification: missing subtitle track")
         if not duration_ok(out.duration, total):
             raise RuntimeError(
                 f"Output failed verification: duration {out.duration:.1f}s vs expected {total:.1f}s"
@@ -620,7 +676,7 @@ def perform_merge(
         _remove(tmp)
         for a in aux:
             _remove(a)
-        for folder in (cover_dir, parts_dir):
+        for folder in (cover_dir, parts_dir, subs_dir):
             if folder:
                 shutil.rmtree(folder, ignore_errors=True)
 

@@ -71,6 +71,8 @@ interface MergeSheetProps {
   onOutputDirChange: (path: string | null) => void;
   audioPicks: Record<number, number>;
   onPickAudio: (id: number, ordinal: number) => void;
+  keepSubtitles: boolean;
+  onKeepSubtitlesChange: (v: boolean) => void;
 }
 
 export function MergeSheet({
@@ -108,6 +110,8 @@ export function MergeSheet({
   onOutputDirChange,
   audioPicks,
   onPickAudio,
+  keepSubtitles,
+  onKeepSubtitlesChange,
 }: MergeSheetProps) {
   const [picking, setPicking] = useState(false);
   const info = new Map((preflight?.files ?? []).map((f) => [f.file_id, f]));
@@ -327,6 +331,24 @@ export function MergeSheet({
             onCheckedChange={onChaptersChange}
             className="touch-target"
           />
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="splice-subtitles">Keep subtitles</Label>
+            <Switch
+              id="splice-subtitles"
+              checked={keepSubtitles}
+              onCheckedChange={onKeepSubtitlesChange}
+              className="touch-target"
+            />
+          </div>
+          {keepSubtitles &&
+            preflight?.subtitle_notes?.map((note) => (
+              <p key={note} className="text-xs text-orange-400">
+                {note}
+              </p>
+            ))}
         </div>
 
         {lowDisk && (

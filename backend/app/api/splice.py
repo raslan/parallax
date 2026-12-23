@@ -15,6 +15,7 @@ from app.models.library import Library
 from app.queue import enqueue
 from app.services import splice as sp
 from app.services.common import is_ignored_dir
+from app.services.splice_subtitles import plan_subtitles
 
 router = APIRouter()
 
@@ -39,6 +40,7 @@ class SplicePreflightRequest(BaseModel):
     codec: Codec = "h264"
     # file id -> which audio track to merge, counting from 0; unlisted files use their default
     audio_tracks: dict[int, int] = Field(default_factory=dict)
+    subtitles: bool = False  # join the files' text subtitles into the merged video
 
 
 class SpliceMergeRequest(BaseModel):
@@ -48,6 +50,7 @@ class SpliceMergeRequest(BaseModel):
     chapters: bool = True
     reencode: SpliceReencode | None = None
     audio_tracks: dict[int, int] = Field(default_factory=dict)
+    subtitles: bool = False
 
 
 @dataclass(frozen=True)
@@ -162,6 +165,9 @@ def preflight(req: SplicePreflightRequest):
         "free_bytes": shutil.disk_usage(out_dir).free,
         "total_duration": sum(f.duration for f in facts),
         "total_size": sum(f.size for f in files),
+        "subtitle_notes": (
+            list(plan_subtitles([f.subtitles for f in facts], ext).notes) if req.subtitles else []
+        ),
         "files": [
             {
                 "file_id": f.id,
@@ -232,6 +238,7 @@ async def start_merge(req: SpliceMergeRequest):
         ),
         "reference_index": ref_idx,
         "force_cpu": bool(req.reencode and req.reencode.force_cpu),
+        "subtitles": req.subtitles,
         "audio_tracks": {
             str(f.id): fa.audio_ordinal
             for f, fa in zip(files, facts, strict=True)

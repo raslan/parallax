@@ -32,6 +32,8 @@ export interface SplicePreflight {
   free_bytes: number;
   total_duration: number;
   total_size: number;
+  /** What Keep subtitles will lose; empty when it is off. */
+  subtitle_notes?: string[];
   files: SplicePreflightFile[];
 }
 export interface SplicePreflightRequest {
@@ -42,6 +44,7 @@ export interface SplicePreflightRequest {
   codec?: string;
   /** File id to audio track, only for files where one was picked. */
   audio_tracks?: Record<number, number>;
+  subtitles?: boolean;
 }
 interface SpliceReencode {
   codec: string;
@@ -57,4 +60,5 @@ export interface SpliceMergeRequest {
   chapters: boolean;
   reencode: SpliceReencode | null;
   audio_tracks?: Record<number, number>;
+  subtitles?: boolean;
 }

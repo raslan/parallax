@@ -93,6 +93,8 @@ const base = {
   onOutputDirChange: vi.fn(),
   audioPicks: {},
   onPickAudio: vi.fn(),
+  keepSubtitles: false,
+  onKeepSubtitlesChange: vi.fn(),
 };
 
 describe("MergeSheet", () => {
@@ -221,6 +223,28 @@ describe("MergeSheet audio tracks", () => {
   it("shows the track picked over the preselected one", () => {
     render(<MergeSheet {...base} audioPicks={{ 1: 1 }} preflight={withTracks()} />);
     expect(picker().textContent).toBe("English (untagged)");
+  });
+});
+
+describe("MergeSheet subtitles", () => {
+  it("offers Keep subtitles, off, and says what joining them will lose", () => {
+    const onKeepSubtitlesChange = vi.fn();
+    const { rerender } = render(
+      <MergeSheet {...base} onKeepSubtitlesChange={onKeepSubtitlesChange} preflight={pre({})} />,
+    );
+    const toggle = screen.getByRole("switch", { name: "Keep subtitles" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle);
+    expect(onKeepSubtitlesChange).toHaveBeenCalledWith(true);
+
+    rerender(
+      <MergeSheet
+        {...base}
+        keepSubtitles
+        preflight={pre({ subtitle_notes: ["Subtitle styling will be lost"] })}
+      />,
+    );
+    expect(screen.getByText("Subtitle styling will be lost")).toBeTruthy();
   });
 });
 

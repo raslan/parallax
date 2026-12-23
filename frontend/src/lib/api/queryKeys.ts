@@ -151,22 +151,15 @@ export const qk = {
     ["compress", "combine-preview", ids, tracksReadAt] as const,
   splicePreflight: (
     ids: number[],
-    referenceId: number | null,
-    name: string,
-    codec: string,
-    outputDir: string | null,
-    audioTracks: Record<number, number>,
-  ) =>
-    [
-      "splice",
-      "preflight",
-      ids.join(","),
-      referenceId,
-      name,
-      codec,
-      outputDir,
-      audioTracks,
-    ] as const,
+    request: {
+      referenceId: number | null;
+      name: string;
+      codec: string;
+      outputDir: string | null;
+      audioTracks: Record<number, number>;
+      subtitles: boolean;
+    },
+  ) => ["splice", "preflight", ids.join(","), request] as const,
 
   subtitleScan: (path: string) => ["subtitles", "scan", path] as const,
   subtitleTracks: (path: string) => ["subtitles", "tracks", path] as const,

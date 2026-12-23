@@ -100,6 +100,7 @@ export function MergeTab() {
   const [referenceId, setReferenceId] = useState<number | null>(null);
   const [forceCpu, setForceCpu] = useState(false);
   const [audioPicks, setAudioPicks] = useState<Record<number, number>>({});
+  const [keepSubtitles, setKeepSubtitles] = useState(false);
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
@@ -203,11 +204,19 @@ export function MergeTab() {
     isFetching: preflightLoading,
     error: preflightErr,
   } = useQuery({
-    queryKey: qk.splicePreflight(ids, activeReferenceId, settledName, codec, outputDir, picks),
+    queryKey: qk.splicePreflight(ids, {
+      referenceId: activeReferenceId,
+      name: settledName,
+      codec,
+      outputDir,
+      audioTracks: picks,
+      subtitles: keepSubtitles,
+    }),
     queryFn: () =>
       spliceApi.preflight({
         file_ids: ids,
         audio_tracks: picks,
+        subtitles: keepSubtitles,
         reference_file_id: activeReferenceId,
         output_name: settledName || null,
         output_dir: outputDir,
@@ -258,6 +267,7 @@ export function MergeTab() {
         output_dir: outputDir,
         chapters,
         audio_tracks: picks,
+        subtitles: keepSubtitles,
         reencode:
           preflight.verdict === "reencode"
             ? {
@@ -479,6 +489,8 @@ export function MergeTab() {
         onOutputDirChange={setOutputDir}
         audioPicks={audioPicks}
         onPickAudio={(id, ordinal) => setAudioPicks((prev) => ({ ...prev, [id]: ordinal }))}
+        keepSubtitles={keepSubtitles}
+        onKeepSubtitlesChange={setKeepSubtitles}
       />
     </div>
   );
