@@ -163,7 +163,8 @@ def parse_probe(path: str, data: dict, audio_ordinal: int | None = None) -> Stre
         duration = float((data.get("format") or {}).get("duration") or 0)
     except ValueError:
         duration = 0.0
-    lengths = [_stream_seconds(s) for s in (video, audio) if s]
+    merged = [s for s in (video, audio) if s]
+    lengths = [t for s in merged if (t := _stream_seconds(s)) is not None]
     return StreamFacts(
         path=path,
         duration=duration,
@@ -180,7 +181,7 @@ def parse_probe(path: str, data: dict, audio_ordinal: int | None = None) -> Stre
         audio_tracks=tuple(_listed_track(i, s) for i, s in enumerate(audios)),
         layout=tuple(str(s.get("codec_type")) for s in streams),
         subtitles=parse_subtitles(streams),
-        av_duration=max(lengths) if lengths and all(lengths) else None,
+        av_duration=max(lengths) if lengths and len(lengths) == len(merged) else None,
     )
 
 
