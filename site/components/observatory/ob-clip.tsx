@@ -36,7 +36,6 @@ export function ObClip({ id, className }: { id: string; className?: string }) {
       height={clip.height}
       poster={clip.poster ? `/media/${clip.poster}` : undefined}
       aria-label={clip.alt}
-      role="img"
       muted
       loop
       playsInline
