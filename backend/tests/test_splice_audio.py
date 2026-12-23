@@ -201,3 +201,61 @@ def test_a_reencode_maps_the_picked_track():
     )
     graph = cmd[cmd.index("-filter_complex") + 1]
     assert "[0:a:1]aresample" in graph and "[1:a:0]aresample" in graph
+
+
+def _seconds_of_sound(path):
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0", "-ac", "1", "-f", "s16le", "-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    return len(raw) / 2 / 48000
+
+
+def _reorder(path, *maps):
+    source = path.with_name("source.mkv")
+    path.rename(source)
+    args = ["ffmpeg", "-v", "error", "-i", str(source)]
+    for spec in maps:
+        args += ["-map", spec]
+    subprocess.run([*args, "-c", "copy", str(path)], check=True)
+    source.unlink()
+
+
+def test_files_whose_streams_are_ordered_differently_keep_their_sound(tmp_path):
+    _clip(tmp_path / "a.mkv")
+    _clip(tmp_path / "b.mkv")
+    _reorder(tmp_path / "b.mkv", "0:a:0", "0:v", "0:a:1")
+    out = _merge(tmp_path, ["a.mkv", "b.mkv"], _settings({"1": 0, "2": 0}))
+    assert _seconds_of_sound(out) > 1.8
+    assert abs(_tone(out) - 440) < 20
+
+
+def _with_a_long_unpicked_track(path):
+    args = ["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=25"]
+    args += ["-f", "lavfi", "-i", "sine=duration=9:frequency=440:sample_rate=48000"]
+    args += ["-f", "lavfi", "-i", "sine=duration=2:frequency=880:sample_rate=48000"]
+    args += ["-map", "0:v", "-map", "1:a", "-map", "2:a", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+    subprocess.run([*args, "-c:a", "aac", str(path)], check=True, capture_output=True)
+
+
+@pytest.mark.parametrize("verdict", ["copy", "reencode"])
+def test_a_longer_track_that_is_left_out_does_not_stretch_the_merge(tmp_path, verdict):
+    _with_a_long_unpicked_track(tmp_path / "a.mkv")
+    _with_a_long_unpicked_track(tmp_path / "b.mkv")
+    settings = _settings({"1": 1, "2": 1}, verdict)
+    if verdict == "reencode":
+        settings["reencode"] = {"codec": "h264", "crf": 30, "speed": "fast"}
+        settings["force_cpu"] = True
+    settings["chapters"] = True
+    out = _merge(tmp_path, ["a.mkv", "b.mkv"], settings)
+    chapters = json.loads(
+        subprocess.run(
+            ["ffprobe", "-v", "error", "-of", "json", "-show_chapters", out],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    )["chapters"]
+    assert abs(float(chapters[1]["start_time"]) - 2) < 0.3
+    assert sp.probe_facts(out).duration < 4.5

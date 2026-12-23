@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.database import SessionLocal
 from app.models.job import Job, JobStatus
@@ -70,6 +70,7 @@ class StreamFacts:
     audio_ordinal: int | None = None  # the track merged; the audio facts above are its own
     audio_tracks: tuple[dict, ...] = ()
     layout: tuple[str, ...] = ()  # the kind of each stream, in file order
+    av_duration: float | None = None  # the picture or the picked track, whichever ends later
     subtitles: tuple[SubtitleStream, ...] = ()
 
     @property
@@ -138,6 +139,20 @@ def _picked_ordinal(path: str, audios: list[dict], ordinal: int | None) -> int |
     return ordinal
 
 
+def _stream_seconds(stream: dict) -> float | None:
+    """A stream's own length: MP4 states it, Matroska writes a `DURATION` tag."""
+    stated = stream.get("duration") or (stream.get("tags") or {}).get("DURATION")
+    if not stated:
+        return None
+    try:
+        seconds = 0.0
+        for part in str(stated).split(":"):
+            seconds = seconds * 60 + float(part)
+        return seconds
+    except ValueError:
+        return None
+
+
 def parse_probe(path: str, data: dict, audio_ordinal: int | None = None) -> StreamFacts:
     streams = data.get("streams") or []
     video = next((s for s in streams if s.get("codec_type") == "video"), {})
@@ -148,6 +163,7 @@ def parse_probe(path: str, data: dict, audio_ordinal: int | None = None) -> Stre
         duration = float((data.get("format") or {}).get("duration") or 0)
     except ValueError:
         duration = 0.0
+    lengths = [_stream_seconds(s) for s in (video, audio) if s]
     return StreamFacts(
         path=path,
         duration=duration,
@@ -164,6 +180,7 @@ def parse_probe(path: str, data: dict, audio_ordinal: int | None = None) -> Stre
         audio_tracks=tuple(_listed_track(i, s) for i, s in enumerate(audios)),
         layout=tuple(str(s.get("codec_type")) for s in streams),
         subtitles=parse_subtitles(streams),
+        av_duration=max(lengths) if lengths and all(lengths) else None,
     )
 
 
@@ -498,9 +515,10 @@ def _run_ffmpeg(cmd, total: float, progress_cb, is_cancelled) -> None:
 def _picked_sources(
     facts: list[StreamFacts], paths: list[str], folder: str, is_cancelled
 ) -> list[str]:
-    """The files a stream copy joins. The concat demuxer takes each file's first audio stream, so
-    when a later one is picked, every file holding more than that is first cut down to it."""
-    if not any(f.audio_ordinal for f in facts):
+    """The files a stream copy joins. The concat demuxer matches streams by their position in the
+    file, so unless all are laid out alike with the first track picked, every file holding more
+    than picture then sound is first cut down to that."""
+    if not any(f.audio_ordinal for f in facts) and len({f.layout for f in facts}) == 1:
         return paths
     sources = []
     for i, (f, path) in enumerate(zip(facts, paths, strict=True)):
@@ -515,6 +533,17 @@ def _picked_sources(
     return sources
 
 
+def _as_merged(facts: list[StreamFacts], sources: list[str], verdict: str) -> list[StreamFacts]:
+    """Each file as long as what the merge takes of it: a track or subtitle left out may outlast
+    the rest, and would push every later chapter and subtitle late."""
+    if verdict != "copy":
+        return [replace(f, duration=f.av_duration or f.duration) for f in facts]
+    return [
+        f if s == f.path else replace(f, duration=probe_facts(s).duration)
+        for f, s in zip(facts, sources, strict=True)
+    ]
+
+
 def perform_merge(
     ids: list[int],
     paths: list[str],
@@ -525,7 +554,6 @@ def perform_merge(
 ) -> str:
     picks = settings.get("audio_tracks") or {}
     facts = [probe_facts(p, picks.get(str(i))) for i, p in zip(ids, paths, strict=True)]
-    total = sum(f.duration for f in facts)
     reencode = settings.get("reencode")
     codec = reencode["codec"] if reencode else None
     ext = pick_output_ext(settings["verdict"], os.path.splitext(paths[0])[1], codec)
@@ -548,6 +576,12 @@ def perform_merge(
             raise RuntimeError(f"{os.path.basename(final)} is in use by another merge")
         _RESERVED.add(final)
     try:
+        sources = paths
+        if settings["verdict"] == "copy":
+            parts_dir = tempfile.mkdtemp(prefix=".compressing-", dir=os.path.dirname(tmp))
+            sources = _picked_sources(facts, paths, parts_dir, is_cancelled)
+        facts = _as_merged(facts, sources, settings["verdict"])
+        total = sum(f.duration for f in facts)
         chapters_path = None
         if settings.get("chapters"):
             chapters_path = tmp + ".chapters.txt"
@@ -581,12 +615,11 @@ def perform_merge(
                 plan,
                 subs_dir,
                 lambda cmd: _run_ffmpeg(cmd, 0, lambda _: None, is_cancelled),
+                ext=ext,
             )
         if settings["verdict"] == "copy":
             list_path = tmp + ".list.txt"
             aux.append(list_path)
-            parts_dir = tempfile.mkdtemp(prefix=".compressing-", dir=os.path.dirname(tmp))
-            sources = _picked_sources(facts, paths, parts_dir, is_cancelled)
             with open(list_path, "w", encoding="utf-8") as fh:
                 fh.write(build_concat_list(sources))
             cmd = build_copy_cmd(list_path, tmp, chapters_path, covers, joined)

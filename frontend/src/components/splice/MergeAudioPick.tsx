@@ -37,21 +37,24 @@ export function MergeAudioPick({
   if (tracks.length === 0) return null;
   const names = labels(tracks);
   return (
-    <Select value={value === null ? "" : String(value)} onValueChange={(v) => onPick(Number(v))}>
-      <SelectTrigger
-        aria-label={`Audio track of ${filename}`}
-        className="h-7 w-auto max-w-full min-w-0 gap-1 text-xs pointer-coarse:h-11"
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {tracks.map((t, i) => (
-          <SelectItem key={t.ordinal} value={String(t.ordinal)}>
-            {names[i]}
-            {t.default ? " ★" : ""}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+      Audio
+      <Select value={value === null ? "" : String(value)} onValueChange={(v) => onPick(Number(v))}>
+        <SelectTrigger
+          aria-label={`Audio track of ${filename}`}
+          className="h-7 w-auto max-w-full min-w-0 gap-1 text-xs text-foreground pointer-coarse:h-11"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {tracks.map((t, i) => (
+            <SelectItem key={t.ordinal} value={String(t.ordinal)}>
+              {names[i]}
+              {t.default ? " ★" : ""}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </span>
   );
 }

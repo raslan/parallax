@@ -1597,3 +1597,37 @@ def test_the_formats_refused_are_the_ones_ffmpeg_shifts_per_input():
             shifted.add(demuxer.contents.name.decode())
 
     assert audio_combine.OWN_START_FORMATS == shifted
+
+
+def _with_a_longer_dub(folder):
+    path = folder / "long.mkv"
+    _ffmpeg(
+        "-f", "lavfi", "-i", "testsrc=duration=4:size=160x120:rate=10",
+        "-f", "lavfi", "-i", "sine=duration=4:frequency=440",
+        "-f", "lavfi", "-i", "sine=duration=9:frequency=880",
+        "-map", "0:v", "-map", "1:a", "-map", "2:a",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+        "-metadata:s:a:0", "language=jpn", "-metadata:s:a:1", "language=eng",
+        path,
+    )  # fmt: skip
+    return path
+
+
+def test_a_track_much_longer_than_the_rest_can_be_removed(tmp_path):
+    path = _with_a_longer_dub(tmp_path)
+
+    _apply(path, TrackChange(expect=_JPN_ENG, remove=frozenset({1})))
+
+    assert _languages(path) == ["jpn"]
+
+
+def test_a_file_that_changes_while_it_is_worked_on_is_left_alone(clip):
+    newer = clip.read_bytes() + b"newer"
+
+    def replaced_meanwhile(fraction):
+        clip.write_bytes(newer)
+
+    with pytest.raises(TrackChangeError, match="changed while"):
+        _apply(clip, TrackChange(expect=_JPN_ENG, default=1), progress=replaced_meanwhile)
+
+    assert clip.read_bytes() == newer

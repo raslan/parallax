@@ -203,3 +203,28 @@ def test_the_switch_off_carries_no_subtitles(tmp_path):
     _clip(tmp_path / "b.mkv", _srt("second"))
     out = _merge(tmp_path, ["a.mkv", "b.mkv"], subtitles=False)
     assert sp.probe_facts(out).subtitles == ()
+
+
+def test_lines_that_share_a_moment_become_one_line_each_for_that_time():
+    cues = [Cue(1.0, 3.0, "sign"), Cue(1.0, 2.0, "speech")]
+    assert subs.one_at_a_time(cues) == [Cue(1.0, 2.0, "sign\nspeech"), Cue(2.0, 3.0, "sign")]
+
+
+def test_an_mp4_merge_keeps_both_of_two_lines_that_start_together(tmp_path):
+    # A re-encode into mp4 from Matroska, whose two lines are both whole.
+    both = _srt("sign") + "\n2\n00:00:00,500 --> 00:00:01,500\nspeech\n"
+    _clip(tmp_path / "a.mkv", _srt("seed"))
+    _as_mp4(tmp_path / "a.mkv")
+    _clip(tmp_path / "b.mkv", both)
+    reencode = {"codec": "h264", "crf": 30, "speed": "fast"}
+    out = _merge(tmp_path, ["a.mp4", "b.mkv"], "reencode", reencode=reencode, force_cpu=True)
+    assert out.endswith(".mp4")
+    text = " ".join(words for _, words in _merged_cues(out))
+    assert "sign" in text and "speech" in text
+    out_srt = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(out), "-map", "0:s:0", "-f", "srt", "-"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert all(c.end - c.start > 0.5 for c in subs.parse_srt(out_srt))

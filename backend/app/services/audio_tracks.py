@@ -36,6 +36,7 @@ from app.services.audio_mix import (
     written_language,
 )
 from app.services.common import (
+    file_version,
     kill_on_cancel,
     replace_source,
     should_cancel,
@@ -303,7 +304,9 @@ def _verify(
     if master is not None:
         ext = os.path.splitext(path)[1].lower()
         check_layout(tracks[master], mixed_layout(mixed, ext), ext)
-    problem = media_length.cut_short(path, tmp, video=True, job_id=job_id)
+    # A removed track may outlast everything else, so only what was taken is measured.
+    taken = [t.ordinal for t in result if t.ordinal != _MASTER] + [t.ordinal for t in mixed]
+    problem = media_length.cut_short(path, tmp, video=True, source_audio=taken, job_id=job_id)
     # The picture outlasting the sound would hide a short mix from the check above.
     if not problem and master is not None:
         sources = [t.ordinal for t in mixed]
@@ -330,6 +333,10 @@ def apply_change(
         raise TrackChangeError(f"Audio tracks cannot be changed in {ext or 'extensionless'} files")
     if reason := unwritable_folder(path):
         raise TrackChangeError(reason)
+    try:
+        before = file_version(os.stat(path))
+    except OSError as exc:
+        raise TrackChangeError(f"The file could not be read: {exc.strerror}") from exc
     streams, tags = _probe(path)
     tracks = _audio_tracks(streams)
     validate_change(tracks, change)
@@ -353,6 +360,10 @@ def apply_change(
         if ext in _MP4_FAMILY:
             _carry_boxes(path, tmp)
         _verify(path, tmp, result, tags, mixed, job_id)
+        if file_version(os.stat(path)) != before:
+            raise TrackChangeError(
+                "The file changed while it was being worked on, so nothing was changed"
+            )
         file_props.copy_props(path, tmp)
         if taken := replace_source(tmp, path, path, None):
             raise TrackChangeError(taken)

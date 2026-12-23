@@ -26,15 +26,18 @@ def packet_length(
     path: str,
     *,
     video: bool = False,
-    audio: Sequence[int] = (0,),
+    audio: Sequence[int] | None = None,
     job_id: int | None = None,
     timeout: float | None = None,
 ) -> float | None:
     """Seconds from the start of `path` to the end of its last packet: the `audio` streams
-    (numbered among the audio streams), or with `video` the first video stream and every audio
-    stream. None when it cannot be read. Blocking (reads the whole file). A cancel of `job_id`
-    stops it."""
-    wanted = ["v:0?", "a?"] if video else [f"a:{n}" for n in audio]
+    (numbered among the audio streams; the first when not given), or with `video` the first video
+    stream and the `audio` streams (every one when not given). None when it cannot be read.
+    Blocking (reads the whole file). A cancel of `job_id` stops it."""
+    if audio is None:
+        wanted = ["v:0?", "a?"] if video else ["a:0"]
+    else:
+        wanted = [*(["v:0?"] if video else []), *(f"a:{n}" for n in audio)]
     maps = [a for spec in wanted for a in ("-map", f"0:{spec}")]
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", path, *maps, "-c", "copy"]
     try:
@@ -82,9 +85,17 @@ def packet_length(
     return end if proc.returncode == 0 and end is not None and end > 0 else None
 
 
-def cut_short(src: str, out: str, *, video: bool = False, job_id: int | None = None) -> str | None:
-    """A message when a re-encoded file lost part of `src`, else None. Blocking (reads both)."""
-    source = packet_length(src, video=video, job_id=job_id)
+def cut_short(
+    src: str,
+    out: str,
+    *,
+    video: bool = False,
+    source_audio: Sequence[int] | None = None,
+    job_id: int | None = None,
+) -> str | None:
+    """A message when a re-encoded file lost part of `src`, else None. `source_audio` limits which
+    of `src`'s audio tracks count, when some were removed on purpose. Blocking (reads both)."""
+    source = packet_length(src, video=video, audio=source_audio, job_id=job_id)
     if source is None:
         return None  # nothing to compare with
     written = packet_length(out, video=video, job_id=job_id)

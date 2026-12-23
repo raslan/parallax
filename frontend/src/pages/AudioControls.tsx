@@ -93,6 +93,8 @@ export function AudioControls() {
       try {
         const started = await api.applyAudioControls(changes);
         tracks.close();
+        // Changed files drop out while their details are read again, which would half-keep it.
+        selectNone();
         return started;
       } catch (e) {
         tracks.setError(getErrorMessage(e));

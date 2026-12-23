@@ -5,6 +5,7 @@ import os
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 from app.services.audio_mix import normalize_language, track_title
 from app.services.srt_io import Cue, decode_srt, parse_srt, write_srt
@@ -108,6 +109,22 @@ def join_cues(parts: Sequence[tuple[list[Cue], float]]) -> list[Cue]:
     return joined
 
 
+def one_at_a_time(cues: list[Cue]) -> list[Cue]:
+    """The same words with no two cues overlapping: mov_text gives the first of two lines that
+    start together no time at all."""
+    edges = sorted({t for c in cues for t in (c.start, c.end)})
+    out: list[Cue] = []
+    for start, end in pairwise(edges):
+        words = "\n".join(c.text for c in cues if c.start <= start and c.end >= end)
+        if not words:
+            continue
+        if out and out[-1].end == start and out[-1].text == words:
+            out[-1] = Cue(out[-1].start, end, words)
+        else:
+            out.append(Cue(start, end, words))
+    return out
+
+
 def _extract(path: str, ordinal: int, out: str, run: Callable[[list[str]], None]) -> list[Cue]:
     run(["ffmpeg", "-v", "error", "-y", "-i", path, "-map", f"0:s:{ordinal}", "-c:s", "srt", out])
     with open(out, "rb") as fh:
@@ -122,6 +139,8 @@ def build_joined(
     plan: SubtitlePlan,
     folder: str,
     run: Callable[[list[str]], None],
+    *,
+    ext: str,
 ) -> list[tuple[JoinedTrack, str]]:
     """Writes each planned track as a .srt in `folder`; a track with no words is left out.
     `run` runs an ffmpeg command."""
@@ -134,6 +153,8 @@ def build_joined(
                 cues = _extract(path, ordinal, os.path.join(folder, f"{n}-{f}.srt"), run)
             parts.append((cues, durations[f]))
         cues = join_cues(parts)
+        if cues and codec_for(ext) == "mov_text":
+            cues = one_at_a_time(cues)
         if not cues:
             continue
         out = os.path.join(folder, f"joined-{n}.srt")

@@ -328,6 +328,8 @@ describe("AudioControls, Edit tracks", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
 
     expect(await screen.findByText("Audio tracks changed")).toBeTruthy();
+    // Not left holding whichever files the job happened not to change.
+    expect(screen.queryByText(/\d selected/)).toBeNull();
     expect(api.applyAudioControls).toHaveBeenCalledWith([
       {
         path: "/r/a.mkv",
