@@ -131,6 +131,17 @@ describe("CompressEstimatePanel combine audio tracks", () => {
     expect(screen.getByText("30 will be combined, 13 skipped (languages differ)")).toBeTruthy();
   });
 
+  it("does not promise in Copy mode's hint that every track is left as it is", async () => {
+    renderPanel(true);
+
+    // Auto, Copy, Re-encode: the only options with a hint here.
+    fireEvent.focus(screen.getAllByRole("button", { name: "About this option" })[1]!);
+
+    expect((await screen.findByRole("tooltip")).textContent).toBe(
+      "Leaves every audio track as it is, unless it is combined below.",
+    );
+  });
+
   it("says why when the files cannot be counted", () => {
     renderPanel(true, { audio: combining, combineError: "No connection" });
 

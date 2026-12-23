@@ -666,9 +666,7 @@ def _compress_one(
         return False, reason, None, False
     cover_dir = tempfile.mkdtemp(prefix="covers_")
     unread = extract_covers(src, streams, cover_dir) if out_ext in _ATTACHMENT_EXTS else []
-    kept = streams
-    if combined and streams:
-        kept = [s for s in streams if s["codec_type"] != "audio"]
+    kept = [s for s in streams or [] if s["codec_type"] != "audio"] if combined else streams
     plan = _plan_streams(out_ext, kept, audio, force_audio=changing_container)
     if combined and streams:
         plan = _add_combined(plan, streams, combined)
@@ -795,8 +793,9 @@ def _compress_one(
             stderr_text = _read_and_remove(err_path)
             _cleanup(tmp)
             message = stderr_text[-512:] if stderr_text else f"ffmpeg exit {proc.returncode}"
-            if combined and proc.returncode == DECODE_ERRORS:
-                hw = False  # not the GPU's doing, so no CPU retry is offered
+            # A failing hardware decoder trips `-max_error_rate` too; its message drives a retry.
+            undecodable = combined and proc.returncode == DECODE_ERRORS
+            if undecodable and not is_hwaccel_failure(stderr_text):
                 message = "The file could not be decoded cleanly, so nothing was changed"
             return (False, gpu_failure_message(message) if hw else message, None, hw)
 

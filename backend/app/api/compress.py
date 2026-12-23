@@ -9,6 +9,7 @@ from app.database import SessionLocal, get_db
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.queue import enqueue
+from app.services.audio_combine import OWN_START_FORMATS
 from app.services.audio_mix import same_language
 from app.services.compress_audio import AUDIO_MODES, AUDIO_QUALITY_KBPS, AudioOptions
 from app.services.compressor import (
@@ -51,14 +52,17 @@ class CombinePreview(BaseModel):
 @router.post("/compress/combine-preview", response_model=CombinePreview)
 def combine_preview(req: CombinePreviewRequest, db: Session = Depends(get_db)):
     """Which of these files "combine audio tracks" would combine, going by their last scan. A file
-    with one track, or not scanned yet, is in neither list."""
+    with one track, not scanned yet, or of a kind that cannot be combined in sync is in neither
+    list."""
     combine_ids: list[int] = []
     skipped_ids: list[int] = []
-    rows = db.query(File.id, File.audio_tracks).filter(File.id.in_(req.file_ids))
-    for file_id, stored in rows.order_by(File.id):
+    rows = db.query(File.id, File.audio_tracks, File.container).filter(File.id.in_(req.file_ids))
+    for file_id, stored, container in rows.order_by(File.id):
         tags = [t.get("language") for t in json.loads(stored or "[]")]
-        if len(tags) > 1:
-            (combine_ids if same_language(tags) else skipped_ids).append(file_id)
+        if len(tags) > 1 and not same_language(tags):
+            skipped_ids.append(file_id)
+        elif len(tags) > 1 and container not in OWN_START_FORMATS:
+            combine_ids.append(file_id)
     return CombinePreview(combine_ids=combine_ids, skipped_ids=skipped_ids)
 
 

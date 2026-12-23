@@ -14,7 +14,7 @@ from app.services.audio_mix import (
     normalize_language,
     track_title,
 )
-from app.services.scanner import _int_or_none
+from app.services.scanner import _int_or_none, is_cover_art
 
 # Or a layer that half fails to decode goes missing from the mix unnoticed.
 MAX_ERRORS = ["-max_error_rate", "0.01"]
@@ -22,6 +22,11 @@ MAX_ERRORS = ["-max_error_rate", "0.01"]
 DECODE_ERRORS = 69
 # aresample builds the silence before a late track as one buffer: about 200 MB a minute in 7.1.
 _LATEST_START = 60
+# ffmpeg takes each input's start time for these from the streams that input reads, so a track
+# with an `-i` of its own loses its offset from the picture (its AVFMT_TS_DISCONT demuxers).
+OWN_START_FORMATS = frozenset(
+    {"dhav", "hls", "live_flv", "m4v", "mpeg", "mpegts", "mpegtsraw", "ogg", "rcwt", "ty"}
+)
 
 
 class TrackChangeError(ValueError):
@@ -64,7 +69,7 @@ def probe(path: str) -> tuple[list[dict], dict]:
     """Every stream of `path` and the file's own tags, with the tag names lower-cased."""
     entries = (
         "stream=index,codec_type,codec_name,profile,channels,channel_layout,sample_rate"
-        ":stream_tags:stream_disposition=default:format_tags"
+        ":stream_tags:stream_disposition=default,attached_pic:format_tags"
     )
     data = _ffprobe(path, ["-show_entries", entries])
     streams = [{**s, "tags": _lower_keys(s.get("tags"))} for s in data.get("streams", [])]
@@ -114,8 +119,15 @@ def codec_pairs(mixed: list[Track]) -> list[tuple[str, int]]:
 
 
 def mix_sources(path: str, mixed: list[Track]) -> list[Track]:
-    """The tracks to mix, in the order they are fed to the mix. Raises for one starting too late,
-    or for speakers that no layout holds together."""
+    """The tracks to mix, in the order they are fed to the mix. Raises for a kind of file that
+    cannot keep them in sync, a track starting too late, or speakers no layout holds together."""
+    if mixed:
+        found = _ffprobe(path, ["-show_entries", "format=format_name"])
+        if (name := found.get("format", {}).get("format_name")) in OWN_START_FORMATS:
+            raise TrackChangeError(
+                f"Combined audio in this kind of file ({name}) would lose its sync with the "
+                "picture, so nothing was changed"
+            )
     for track in mixed:
         if (start := _start(path, track.ordinal)) > _LATEST_START:
             minutes = round(start / 60)
@@ -148,7 +160,11 @@ def mix_input_args(path: str, mixed: list[Track]) -> list[str]:
 def insert_after_video(specs: list[str], streams: list[dict], new: list[str]) -> None:
     """Put the audio specifiers `new` into the map list right after the picture: attachments must
     stay after the subtitles."""
-    videos = {f"0:{s['index']}" for s in streams if s.get("codec_type") == "video"}
+    videos = {
+        f"0:{s['index']}"
+        for s in streams
+        if s.get("codec_type") == "video" and not (s.get("cover") or is_cover_art(s))
+    }
     at = max((i + 1 for i, spec in enumerate(specs) if spec in videos), default=0)
     specs[at:at] = new
 

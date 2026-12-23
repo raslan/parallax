@@ -7143,7 +7143,7 @@
       "post": {
         "tags": ["compress"],
         "summary": "Combine Preview",
-        "description": "Which of these files \"combine audio tracks\" would combine, going by their last scan. A file\nwith one track, or not scanned yet, is in neither list.",
+        "description": "Which of these files \"combine audio tracks\" would combine, going by their last scan. A file\nwith one track, not scanned yet, or of a kind that cannot be combined in sync is in neither\nlist.",
         "operationId": "combine_preview_api_compress_combine_preview_post",
         "requestBody": {
           "content": {

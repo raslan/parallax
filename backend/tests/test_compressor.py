@@ -15,9 +15,9 @@ from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
 from app.services import compress_audio, media_length, retry_cpu, scanner
 from app.services.audio_mix import normalize_language
-from app.services.audio_tracks import probe_tracks
+from app.services.audio_tracks import TrackChange, apply_change, probe_tracks
 from app.services.compressor import AudioOptions, _build_compress_cmd, _resolve_encoder
-from app.services.gpu_pool import GPUDevice
+from app.services.gpu_pool import GPUDevice, is_hwaccel_failure
 
 
 def _nvidia(index="0"):
@@ -1660,3 +1660,171 @@ def test_start_stores_the_combine_pick_and_retry_on_cpu_keeps_it(
         db.commit()
     assert queued[0][-1].combine is combine
     assert args[-1].combine is combine
+
+
+def _spaced_voices(folder, name, codec="aac", extra=()):
+    """Two tracks in one language, sounding 1 s and 3.5 s after the picture starts."""
+    late = [
+        ("-itsoffset", str(start), "-f", "lavfi", "-i", f"sine=f={freq}:r=48000:d=3")
+        for start, freq in ((1, 440), (3.5, 880))
+    ]
+    return _voices(
+        folder, "", "", name=name, codec=codec, seconds=8, sources=late, extra=list(extra)
+    )
+
+
+def _onsets(path):
+    """Seconds from the picture's start to the first sound of each of the 440 and 880 Hz tones."""
+    streams = json.loads(
+        subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time"]
+            + ["-of", "json", path],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    )["streams"]
+    picture = next(float(s["start_time"]) for s in streams if s["codec_type"] == "video")
+    found = {}
+    for track, s in enumerate(s for s in streams if s["codec_type"] == "audio"):
+        heard = _decoded(path, 1, track)[:, 0]
+        for freq in (440, 880):
+            turn = np.exp(-2j * np.pi * freq * np.arange(len(heard)) / 48000)
+            level = 2 * np.abs(np.convolve(heard * turn, np.ones(480) / 480, "same"))
+            if len(at := np.flatnonzero(level > 0.05)):
+                found[freq] = float(s["start_time"]) + at[0] / 48000 - picture
+    return found
+
+
+@pytest.mark.parametrize(
+    ("name", "codec", "extra"),
+    [
+        ("a.mkv", "aac", ()),
+        ("a.mp4", "aac", ()),
+        ("a.mov", "aac", ()),
+        ("a.flv", "aac", ()),
+        ("a.webm", "libopus", ("-c:v", "libvpx")),
+    ],
+)
+def test_a_combined_layer_keeps_its_place_against_the_picture(tmp_path, name, codec, extra):
+    src = _spaced_voices(tmp_path, name, codec, extra)
+    assert _onsets(src) == pytest.approx({440: 1.0, 880: 3.5}, abs=0.03)
+
+    ok, err, final, _ = _compress(src, AudioOptions(combine=True))
+
+    assert ok, err
+    assert len(probe_tracks(final)) == 1
+    assert _onsets(final) == pytest.approx({440: 1.0, 880: 3.5}, abs=0.03)
+
+
+@pytest.mark.parametrize(
+    ("name", "codec", "extra"),
+    [
+        ("a.ts", "aac", ()),
+        ("a.m2ts", "ac3", ()),
+        # The contents decide, not the name.
+        ("a.mp4", "aac", ("-f", "mpegts")),
+        ("a.mpg", "mp2", ("-c:v", "mpeg2video")),
+        ("a.ogv", "libvorbis", ("-c:v", "libtheora")),
+    ],
+)
+def test_combine_refuses_a_file_whose_tracks_would_slide(tmp_path, name, codec, extra):
+    src = _spaced_voices(tmp_path, name, codec, extra)
+
+    _refused(src, "would lose its sync with the picture")
+
+
+def test_a_transport_stream_that_keeps_its_tracks_is_still_compressed(tmp_path):
+    src = _voices(tmp_path, "jpn", "eng", name="a.ts")
+
+    ok, err, final, _ = _compress(src, AudioOptions(combine=True))
+
+    assert ok, err
+    assert len(probe_tracks(final)) == 2
+
+
+def test_combine_preview_leaves_out_a_file_the_job_would_refuse(client, engine, tmp_path):
+    Session = sessionmaker(bind=engine)
+    tracks = json.dumps([{"language": "jpn"}, {"language": "jpn"}])
+    with Session() as db:
+        lib = Library(name="shifting", path=str(tmp_path))
+        db.add(lib)
+        db.flush()
+        rows = [
+            File(library_id=lib.id, filename=n, path=str(tmp_path / n), size=1, audio_tracks=tracks)
+            for n in ("a.ts", "b.mkv")
+        ]
+        rows[0].container, rows[1].container = "mpegts", "matroska,webm"
+        db.add_all(rows)
+        db.commit()
+        ts, mkv = (row.id for row in rows)
+
+    body = client.post("/api/compress/combine-preview", json={"file_ids": [ts, mkv]}).json()
+
+    with Session() as db:
+        db.query(File).filter(File.id.in_([ts, mkv])).delete()
+        db.query(Library).filter(Library.name == "shifting").delete()
+        db.commit()
+    assert body == {"combine_ids": [mkv], "skipped_ids": []}
+
+
+@pytest.mark.parametrize(
+    ("stderr", "shown", "device_retry"),
+    [
+        ("decode_slice_header error", "could not be decoded cleanly", False),
+        ("Cannot load libcuda.so.1", "Cannot load libcuda.so.1", True),
+    ],
+)
+def test_too_many_decode_errors_on_a_gpu_keep_both_retries(
+    tmp_path, monkeypatch, stderr, shown, device_retry
+):
+    src = _voices(tmp_path, "jpn", "jpn")
+    # 69 is ffmpeg's exit status past `-max_error_rate`.
+    fake = ["sh", "-c", f"echo '{stderr}' >&2; exit 69"]
+    monkeypatch.setattr(c, "_build_compress_cmd", lambda *a, **k: fake)
+
+    ok, err, _, gpu_failed = c._compress_one(
+        src, "hevc", 28, "medium", 1, encoder="hevc_nvenc", audio=AudioOptions(combine=True)
+    )
+
+    assert not ok and gpu_failed
+    assert err.startswith("GPU encode failed") and shown in err
+    assert is_hwaccel_failure(err) is device_retry
+
+
+def _covered_mp4(folder):
+    """An MP4 with two Japanese tracks, a subtitle and a cover picture."""
+    plain = _voices(folder, "jpn", "jpn", name="plain.mkv")
+    (folder / "s.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n")
+    cover, path = str(folder / "cover.jpg"), str(folder / "covered.mp4")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=64x48"]
+        + ["-frames:v", "1", cover],
+        check=True,
+    )
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", plain, "-i", str(folder / "s.srt"), "-i", cover]
+        + ["-map", "0", "-map", "1", "-map", "2", "-c", "copy", "-c:s", "mov_text"]
+        + ["-disposition:v:1", "attached_pic", path],
+        check=True,
+    )
+    return path
+
+
+@pytest.mark.parametrize("caller", ["compress", "audio controls"])
+def test_the_combined_track_goes_before_the_subtitles_of_an_mp4_with_a_cover(tmp_path, caller):
+    src = _covered_mp4(tmp_path)
+
+    def kinds():
+        return [s["codec_type"] for s in _ffprobe(src)["streams"]]
+
+    assert kinds() == ["video", "audio", "audio", "subtitle", "video"]
+
+    if caller == "compress":
+        ok, err, _, _ = _compress(src, AudioOptions(combine=True))
+        assert ok, err
+    else:
+        change = TrackChange(expect=(("jpn", None), ("jpn", None)), combine=(0, 1))
+        apply_change(src, change, job_id=None, progress=lambda f: None, note=lambda *a: None)
+
+    assert kinds() == ["video", "audio", "subtitle", "video"]

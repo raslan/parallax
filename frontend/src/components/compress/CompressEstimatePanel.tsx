@@ -60,7 +60,7 @@ const AUDIO_MODE_OPTIONS = [
   {
     id: "copy",
     label: "Copy",
-    hint: "Leaves every audio track exactly as it is.",
+    hint: "Leaves every audio track as it is, unless it is combined below.",
   },
   {
     id: "reencode",

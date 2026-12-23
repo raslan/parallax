@@ -1,3 +1,6 @@
+import ctypes
+import ctypes.util
+import glob
 import hashlib
 import json
 import os
@@ -10,7 +13,7 @@ import numpy as np
 import pytest
 from mutagen.mp4 import MP4, MP4FreeForm
 
-from app.services import audio_mix, audio_tracks, media_length, mp4_boxes
+from app.services import audio_combine, audio_mix, audio_tracks, media_length, mp4_boxes
 from app.services.audio_mix import (
     MixInput,
     codec_id,
@@ -1559,3 +1562,38 @@ def test_ac3_layers_are_decoded_without_dynamic_range_compression(tmp_path, monk
     inputs = [i for i, arg in enumerate(cmd) if arg == "-i"]
     # The first input is what gets copied; then one per mixed track.
     assert [cmd[i - 2 : i] == ["-drc_scale", "0"] for i in inputs] == [False, True, True, False]
+
+
+def test_combining_a_transport_stream_named_mp4_is_refused(tmp_path):
+    path = _layers(
+        tmp_path, _tone(440), _tone(880), name="a.mp4", codec="aac", extra=["-f", "mpegts"]
+    )
+    digest = _digest(path)
+
+    with pytest.raises(TrackChangeError, match="would lose its sync with the picture"):
+        _combine(path)
+
+    _assert_untouched(path, digest)
+
+
+def test_the_formats_refused_are_the_ones_ffmpeg_shifts_per_input():
+    class Demuxer(ctypes.Structure):
+        _fields_ = [
+            ("name", ctypes.c_char_p),
+            ("long_name", ctypes.c_char_p),
+            ("flags", ctypes.c_int),
+        ]
+
+    found = glob.glob("/usr/lib/jellyfin-ffmpeg/lib/libavformat.so*")
+    library = found[0] if found else ctypes.util.find_library("avformat")
+    if not library:
+        pytest.skip("libavformat cannot be loaded here")
+    lib = ctypes.CDLL(library)
+    lib.av_demuxer_iterate.restype = ctypes.POINTER(Demuxer)
+    lib.av_demuxer_iterate.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+    state, shifted = ctypes.c_void_p(), set()
+    while demuxer := lib.av_demuxer_iterate(ctypes.byref(state)):
+        if demuxer.contents.flags & 0x200:  # AVFMT_TS_DISCONT
+            shifted.add(demuxer.contents.name.decode())
+
+    assert audio_combine.OWN_START_FORMATS == shifted
