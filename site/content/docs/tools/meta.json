@@ -1,4 +1,13 @@
 {
   "title": "Tools",
-  "pages": ["index", "identify", "subtitles", "organize", "downloads", "galleries", "custom-shows"]
+  "pages": [
+    "index",
+    "identify",
+    "subtitles",
+    "organize",
+    "audio-controls",
+    "downloads",
+    "galleries",
+    "custom-shows"
+  ]
 }

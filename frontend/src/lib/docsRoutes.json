@@ -23,7 +23,7 @@
     "/image-upscale": "features/image-upscale",
     "/image-compress": "features/image-compress",
     "/organize": "tools/organize",
-    "/audio-controls": "tools/organize",
+    "/audio-controls": "tools/audio-controls",
     "/identify": "tools/identify",
     "/subtitles": "tools/subtitles",
     "/downloads": "tools/downloads",

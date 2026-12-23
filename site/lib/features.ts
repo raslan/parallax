@@ -102,6 +102,12 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
           "Look inside any folder, read and fix the tags inside the files, then move, rename or delete them in a few clicks.",
       },
       {
+        href: "/docs/tools/audio-controls",
+        title: "Audio Controls",
+        summary:
+          "Set the default language, remove audio tracks you do not want or mix several into one, across a whole folder.",
+      },
+      {
         href: "/docs/features/toolbox",
         title: "Toolbox",
         summary:

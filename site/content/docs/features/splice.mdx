@@ -15,6 +15,10 @@ Splice joins videos together. It is useful when a film came in several parts, or
 4. Drag the videos into the order you want them to play. The **Name**, **Duration**, **Content date**, **Added to library** and **Date modified** buttons sort the list for you, and **Reverse** flips it.
 5. Check the output folder and name, then click the merge button at the bottom.
 
+## Choosing the sound
+
+A video with more than one audio track has an **Audio** menu on its row in the drawer. It starts on the track the file plays by default, marked with a star, so there is nothing to do if that is the one you want. A track with no language is shown as "English (untagged)". If you merge episodes often, you can set the default language on all of them first with [Audio Controls](/docs/tools/audio-controls).
+
 ## Where the new video goes
 
 **Output folder** in the drawer shows where the new video will be saved. It starts as the closest folder that holds all the videos you picked, so videos from one folder stay in that folder.
@@ -25,7 +29,7 @@ Click **Change** to choose another folder. It has to be inside the same library,
 
 Parallax looks at your videos and tells you which way it will join them.
 
-**Stream copy** is used when all the videos match each other (same format, size, frame rate and sound). The picture and sound are joined as they are. It is very fast and loses no quality at all. The drawer shows the total length and the size it will come to.
+**Stream copy** is used when all the videos match each other (same format, size, frame rate and the sound you picked). The picture and sound are joined as they are. It is very fast and loses no quality at all. The drawer shows the total length and the size it will come to.
 
 **Re-encode needed** appears when the videos differ, for example one is 1080p and another is 720p. Parallax then has to make a new video from all of them, and the drawer shows a few extra choices:
 
@@ -42,7 +46,9 @@ Parallax looks at your videos and tells you which way it will join them.
 
 The merged video is a brand new file. It does not take over the title, artist, description or other tags of any of the videos you merged, and it gets today's date. If you want a title on it, add one afterwards in [Organize](/docs/tools/organize#changing-the-tags-inside-files).
 
-The merged video does keep the cover picture of the first video in your list, if its file type can hold one. Only the first picture and first sound track of each video are joined, so extra audio languages, subtitles and fonts are not carried over. They are still in your originals.
+**Keep subtitles** joins the subtitles inside your videos into the new one, with their times moved to match. It is off by default. They come through as plain text, so special fonts and positioning are lost, and picture based subtitles are left out. The drawer warns you before you merge when this applies. Subtitle files sitting beside your videos are not joined.
+
+The merged video does keep the cover picture of the first video in your list, if its file type can hold one. It has one picture and one sound track, so other audio languages and fonts are not carried over. They are still in your originals.
 
 If the folder is short on space, the drawer warns you before you start.
 

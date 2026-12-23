@@ -118,7 +118,7 @@
     "src": "features/compress/select.webp",
     "width": 1184,
     "height": 520,
-    "bytes": 124842,
+    "bytes": 130542,
     "quality": 90
   },
   "features/compress/settings": {
@@ -129,7 +129,7 @@
     "src": "features/compress/settings.webp",
     "width": 608,
     "height": 1180,
-    "bytes": 99874,
+    "bytes": 113218,
     "quality": 90
   },
   "features/toolbox/fixes": {
@@ -151,7 +151,7 @@
     "src": "features/splice/merge.webp",
     "width": 480,
     "height": 500,
-    "bytes": 48190,
+    "bytes": 50984,
     "quality": 90
   },
   "features/originals/list": {
@@ -206,7 +206,7 @@
     "src": "features/compress/audio.webp",
     "width": 608,
     "height": 690,
-    "bytes": 52266,
+    "bytes": 55494,
     "quality": 90
   },
   "features/files/images": {
@@ -3412,5 +3412,27 @@
     "height": 844,
     "bytes": 498062,
     "crf": 26
+  },
+  "tools/audio-controls/page": {
+    "id": "tools/audio-controls/page",
+    "kind": "still",
+    "alt": "Audio Controls showing a folder of videos, each card listing its audio tracks by language with the default one starred.",
+    "route": "/audio-controls",
+    "src": "tools/audio-controls/page.webp",
+    "width": 1184,
+    "height": 1100,
+    "bytes": 138548,
+    "quality": 90
+  },
+  "tools/audio-controls/edit-tracks": {
+    "id": "tools/audio-controls/edit-tracks",
+    "kind": "still",
+    "alt": "The Edit tracks drawer: rules for all selected files at the top, then one group with Keep, Remove, Combine, Listen and language controls for each track.",
+    "route": "/audio-controls",
+    "src": "tools/audio-controls/edit-tracks.webp",
+    "width": 480,
+    "height": 900,
+    "bytes": 60632,
+    "quality": 90
   }
 }

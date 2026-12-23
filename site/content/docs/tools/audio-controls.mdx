@@ -1,0 +1,86 @@
+---
+title: Audio Controls
+description: Change, remove and combine the audio tracks inside your videos, many files at once.
+---
+
+Many videos carry more than one sound track: a second language, or a soundtrack split into separate layers such as voices, music and effects. Audio Controls lets you decide what happens to those tracks, for a whole folder in one go.
+
+It is on **Tools → Audio Controls**.
+
+<Shot id="tools/audio-controls/page" />
+
+<Callout type="warn">
+  Audio Controls changes your files where they are. It keeps no copy in `_originals`, so a track you
+  remove or combine cannot be brought back. If you are unsure, try it on copies first.
+</Callout>
+
+## Choosing a folder
+
+The first time, click **Choose folder** and pick one. Parallax remembers it, separately from the folder you use in [Organize](/docs/tools/organize). Browse it the same way: open folders, use the trail of links to go back up, and switch between cards and a list.
+
+Only videos with two or more audio tracks are listed, and each card shows its tracks. The star marks the default one. A line above the files says how many other videos are hidden.
+
+The folder does not have to be part of a library. If it is, the library picks up the changes.
+
+## Editing tracks
+
+1. Select the videos and click **Edit tracks** in the bar at the bottom.
+2. Make your choices in the drawer. Nothing changes yet.
+3. Click **Apply**, check the summary, then **Apply changes**.
+
+<Shot id="tools/audio-controls/edit-tracks" />
+
+### One rule for everything
+
+The card at the top works on every selected video at once:
+
+- **Default language** makes that language the one that plays first.
+- **Keep only** removes every track in another language.
+- **Combine all tracks in each file** mixes all of a video's tracks into one.
+
+A video that does not have the language you picked is left alone, and the card tells you how many. Parallax never swaps in a different one.
+
+### Groups
+
+Below the card, videos are grouped by which languages they have, so a season put together from different places shows up as a few groups. You can change any group by hand. It does not matter if the tracks are in a different order from one file to the next, because Parallax goes by language. When tracks cannot be told apart, such as three tracks all marked Korean, it goes by their position and says so.
+
+For each track:
+
+- **Keep**, **Remove** or **Combine**. Tracks marked Combine become one new track.
+- **Default** picks the track that plays first.
+- **Listen** plays a short sample, so you know what you are about to remove. A track with nothing on it says it is silent.
+- **Language** puts the right name on a track that has none, or the wrong one.
+
+The **After** line shows what each file will end up with.
+
+### Detect language
+
+If a track is unlabelled or you do not trust the label, **Detect language** listens to it and suggests one. It works on your own computer and nothing is sent anywhere. A suggestion is only filled in when every file in the group agrees, and nothing is written until you apply.
+
+It needs a small extra model, about 75 MB. Download it under **Settings → AI Models**, on the **Language Detection (Whisper)** card. It can be wrong, especially on a track that is mostly music.
+
+## While it runs
+
+The work happens in the background, with a banner showing which file Parallax is on. You can cancel, and it also appears on the [Jobs](/docs/general-concepts/jobs) page. To work on several files at once, change **Concurrent audio transcodes** under **Settings → Transcoder**.
+
+Wait for it to finish before you use [Compress](/docs/features/compress), [Toolbox](/docs/features/toolbox) or [Splice](/docs/features/splice) on the same videos.
+
+## When a file is left alone
+
+The video, subtitles, chapters, cover picture and other details of a file are kept as they are. If Parallax cannot do what you asked without losing something, it leaves that file untouched and says why. This happens when:
+
+- the file is not an MP4, M4V, MOV, MKV or WebM,
+- the file type cannot hold something the file already has,
+- a track to be combined starts more than a minute after the others,
+- the file changed after you opened the page.
+
+If something goes wrong partway, the file stays as it was.
+
+## Advanced
+
+- Changing the default, removing a track or setting a language copies the video and sound without re-encoding. Only a combined track is re-encoded: AAC at 192k (384k for surround), FLAC when every source is lossless and the file is MKV, or Opus for WebM.
+- Combining adds the tracks together at their own loudness, with a limiter so the result does not clip. A mono layer mixed into a stereo one is spread across both speakers.
+- AAC cannot describe 3.1 or 4.1 surround, so those are written as 5.1 with the same sound.
+- Setting the default also moves that track to the front, because web playback of converted files uses the first track whatever the file says.
+- A MOV file has no way to mark a track as mixed language, so a combined track of two languages is left unlabelled there.
+- A few specialist tags stored on a single track, such as the marker on some 360° videos, are not carried over.

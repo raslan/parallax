@@ -433,6 +433,8 @@ def main() -> None:
 
     call("PUT", "/api/organize/root", {"path": "/work"})
     print("organize: root=/work")
+    call("PUT", "/api/audio-controls/root", {"path": "/work/audio-tracks"})
+    print("audio controls: root=/work/audio-tracks")
 
     seed_observatory(folders)
 

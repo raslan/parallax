@@ -22,7 +22,39 @@ const matchTv = async (page) => {
     .waitFor({ timeout: 20000 });
 };
 
+const pickAllTracks = async (page) => {
+  await page.getByRole("button", { name: /in this folder/ }).click();
+};
+
 export default [
+  {
+    id: "tools/audio-controls/page",
+    kind: "still",
+    route: "/audio-controls",
+    alt: "Audio Controls showing a folder of videos, each card listing its audio tracks by language with the default one starred.",
+    waitFor: [/Part 1\.mkv/, /Multi-track/i],
+    viewport: { width: 1440, height: 1200 }, // tall enough for the track chips under each card
+    setup: pickAllTracks,
+    crop: { rect: { x: 240, y: 80, width: 1184, height: 1100 } },
+    budgetKB: 220,
+  },
+  {
+    id: "tools/audio-controls/edit-tracks",
+    kind: "still",
+    route: "/audio-controls",
+    alt: "The Edit tracks drawer: rules for all selected files at the top, then one group with Keep, Remove, Combine, Listen and language controls for each track.",
+    waitFor: [/Part 1\.mkv/],
+    setup: async (page) => {
+      await pickAllTracks(page);
+      await page.getByRole("button", { name: "Edit tracks" }).click();
+      const drawer = page.getByRole("dialog");
+      await drawer.getByRole("combobox").first().click();
+      await page.getByRole("option", { name: "English" }).click();
+      await page.waitForTimeout(600);
+    },
+    settleMs: 800,
+    crop: { rect: { x: 960, y: 0, width: 480, height: 900 } },
+  },
   {
     id: "tools/identify/tv-match",
     kind: "still",

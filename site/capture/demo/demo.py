@@ -38,6 +38,27 @@ FIELD_FILES = [
 ]
 
 
+# Videos with two audio tracks for Audio Controls, made from a demo clip's own sound. The last
+# one lists its languages the other way round, as episodes from mixed sources do.
+TRACKS = WORK / "audio-tracks"
+TRACK_FILES = [
+    ("Part 1.mkv", "videos/Shorts/Tears of Steel - Part 1.mp4", ("eng", "jpn")),
+    ("Part 2.mkv", "videos/Shorts/Tears of Steel - Part 2.mp4", ("eng", "jpn")),
+    ("Part 3.mkv", "videos/Shorts/Tears of Steel - Part 3.mp4", ("jpn", "eng")),
+]
+
+
+def build_track_files() -> None:
+    TRACKS.mkdir(exist_ok=True)
+    for name, source, languages in TRACK_FILES:
+        cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(PRISTINE / source)]
+        cmd += ["-map", "0:v:0", "-map", "0:a:0", "-map", "0:a:0", "-c", "copy"]
+        for i, language in enumerate(languages):
+            cmd += [f"-metadata:s:a:{i}", f"language={language}"]
+            cmd += [f"-disposition:a:{i}", "default" if language == "eng" else "0"]
+        subprocess.run([*cmd, str(TRACKS / name)], check=True)
+
+
 def size(p: Path) -> str:
     if not p.exists():
         return "absent"
@@ -59,6 +80,7 @@ def main() -> None:
         for d in WORK_DIRS:
             subprocess.run(["rsync", "-a", "--delete", "--exclude", ".placeholder.mkv",
                             f"{PRISTINE / d}/", f"{WORK / d}/"], check=True)
+        build_track_files()
         for src, dest in FIELD_FILES:
             (FIELD / dest).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(PRISTINE / src, FIELD / dest)
