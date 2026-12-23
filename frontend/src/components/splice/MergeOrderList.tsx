@@ -10,6 +10,8 @@ export function MergeOrderList({
   info,
   referenceId,
   showReferencePick,
+  audioPicks,
+  onPickAudio,
   onReorder,
   onRemove,
   onPickReference,
@@ -18,6 +20,8 @@ export function MergeOrderList({
   info: Map<number, SplicePreflightFile>;
   referenceId: number | null;
   showReferencePick: boolean;
+  audioPicks: Record<number, number>;
+  onPickAudio: (id: number, ordinal: number) => void;
   onReorder: (from: number, to: number) => void;
   onRemove: (id: number) => void;
   onPickReference: (id: number) => void;
@@ -44,6 +48,8 @@ export function MergeOrderList({
               info={info.get(f.id)}
               isReference={f.id === referenceId}
               showReferencePick={showReferencePick}
+              audioPick={audioPicks[f.id]}
+              onPickAudio={(ordinal) => onPickAudio(f.id, ordinal)}
               onRemove={() => onRemove(f.id)}
               onPickReference={() => onPickReference(f.id)}
             />

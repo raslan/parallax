@@ -69,6 +69,8 @@ interface MergeSheetProps {
   /** The folder the user chose; null is the default. */
   outputDir: string | null;
   onOutputDirChange: (path: string | null) => void;
+  audioPicks: Record<number, number>;
+  onPickAudio: (id: number, ordinal: number) => void;
 }
 
 export function MergeSheet({
@@ -104,6 +106,8 @@ export function MergeSheet({
   onForceCpuChange,
   outputDir,
   onOutputDirChange,
+  audioPicks,
+  onPickAudio,
 }: MergeSheetProps) {
   const [picking, setPicking] = useState(false);
   const info = new Map((preflight?.files ?? []).map((f) => [f.file_id, f]));
@@ -163,6 +167,8 @@ export function MergeSheet({
           info={info}
           referenceId={referenceId ?? preflight?.reference_file_id ?? null}
           showReferencePick={reencode}
+          audioPicks={audioPicks}
+          onPickAudio={onPickAudio}
           onReorder={onReorder}
           onRemove={onRemove}
           onPickReference={onReferenceChange}

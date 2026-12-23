@@ -155,7 +155,18 @@ export const qk = {
     name: string,
     codec: string,
     outputDir: string | null,
-  ) => ["splice", "preflight", ids.join(","), referenceId, name, codec, outputDir] as const,
+    audioTracks: Record<number, number>,
+  ) =>
+    [
+      "splice",
+      "preflight",
+      ids.join(","),
+      referenceId,
+      name,
+      codec,
+      outputDir,
+      audioTracks,
+    ] as const,
 
   subtitleScan: (path: string) => ["subtitles", "scan", path] as const,
   subtitleTracks: (path: string) => ["subtitles", "tracks", path] as const,

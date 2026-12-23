@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from app.database import SessionLocal
 from app.models.job import Job, JobStatus
+from app.services.audio_mix import normalize_language, track_title
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -58,6 +59,9 @@ class StreamFacts:
     sample_rate: int | None
     channels: int | None
     rotation: int = 0  # display rotation in degrees, legacy `rotate` tag convention (0/90/180/270)
+    audio_ordinal: int | None = None  # the track merged; the audio facts above are its own
+    audio_tracks: tuple[dict, ...] = ()
+    layout: tuple[str, ...] = ()  # the kind of each stream, in file order
 
     @property
     def has_audio(self) -> bool:
@@ -98,10 +102,39 @@ def _rotation(video: dict) -> int:
         return 0
 
 
-def parse_probe(path: str, data: dict) -> StreamFacts:
+class ProbeError(RuntimeError):
+    """A source file could not be probed (missing, unreadable, not a video)."""
+
+
+def _listed_track(ordinal: int, stream: dict) -> dict:
+    tags = stream.get("tags") or {}
+    return {
+        "ordinal": ordinal,
+        "language": normalize_language(tags.get("language")) or None,
+        "title": track_title(tags),
+        "default": bool((stream.get("disposition") or {}).get("default")),
+        "codec": stream.get("codec_name"),
+        "channels": _int(stream.get("channels")),
+    }
+
+
+def _picked_ordinal(path: str, audios: list[dict], ordinal: int | None) -> int | None:
+    """`ordinal`, else the default-flagged track, else the first. None for a file without audio."""
+    if not audios:
+        return None
+    if ordinal is None:
+        return next((i for i, s in enumerate(audios) if s.get("disposition", {}).get("default")), 0)
+    if not 0 <= ordinal < len(audios):
+        raise ProbeError(f"{os.path.basename(path)} has no audio track {ordinal + 1}")
+    return ordinal
+
+
+def parse_probe(path: str, data: dict, audio_ordinal: int | None = None) -> StreamFacts:
     streams = data.get("streams") or []
     video = next((s for s in streams if s.get("codec_type") == "video"), {})
-    audio = next((s for s in streams if s.get("codec_type") == "audio"), {})
+    audios = [s for s in streams if s.get("codec_type") == "audio"]
+    picked = _picked_ordinal(path, audios, audio_ordinal)
+    audio = {} if picked is None else audios[picked]
     try:
         duration = float((data.get("format") or {}).get("duration") or 0)
     except ValueError:
@@ -118,14 +151,13 @@ def parse_probe(path: str, data: dict) -> StreamFacts:
         sample_rate=_int(audio.get("sample_rate")),
         channels=_int(audio.get("channels")),
         rotation=_rotation(video),
+        audio_ordinal=picked,
+        audio_tracks=tuple(_listed_track(i, s) for i, s in enumerate(audios)),
+        layout=tuple(str(s.get("codec_type")) for s in streams),
     )
 
 
-class ProbeError(RuntimeError):
-    """A source file could not be probed (missing, unreadable, not a video)."""
-
-
-def probe_facts(path: str) -> StreamFacts:
+def probe_facts(path: str, audio_ordinal: int | None = None) -> StreamFacts:
     name = os.path.basename(path)
     try:
         result = subprocess.run(
@@ -149,7 +181,7 @@ def probe_facts(path: str) -> StreamFacts:
     except OSError as e:
         raise ProbeError(f"Could not run ffprobe on {name}: {e}") from e
     try:
-        facts = parse_probe(path, json.loads(result.stdout or "{}"))
+        facts = parse_probe(path, json.loads(result.stdout or "{}"), audio_ordinal)
     except ValueError as e:
         raise ProbeError(f"Could not read {name}") from e
     if result.returncode != 0:
@@ -334,7 +366,7 @@ def build_reencode_cmd(
         if any_audio:
             if f.has_audio:
                 chains.append(
-                    f"[{i}:a:0]aresample={rate},"
+                    f"[{i}:a:{f.audio_ordinal or 0}]aresample={rate},"
                     f"aformat=sample_fmts=fltp:channel_layouts={layout}[a{i}]"
                 )
             else:
@@ -424,6 +456,26 @@ def _run_ffmpeg(cmd, total: float, progress_cb, is_cancelled) -> None:
         _remove(err_path)
 
 
+def _picked_sources(
+    facts: list[StreamFacts], paths: list[str], folder: str, is_cancelled
+) -> list[str]:
+    """The files a stream copy joins. The concat demuxer takes each file's first audio stream, so
+    when a later one is picked, every file holding more than that is first cut down to it."""
+    if not any(f.audio_ordinal for f in facts):
+        return paths
+    sources = []
+    for i, (f, path) in enumerate(zip(facts, paths, strict=True)):
+        if f.layout in (("video",), ("video", "audio")):
+            sources.append(path)
+            continue
+        part = os.path.join(folder, f"{i}{os.path.splitext(path)[1]}")
+        cmd = ["ffmpeg", "-v", "error", "-y", "-i", path, "-map", "0:v:0"]
+        cmd += ["-map", f"0:a:{f.audio_ordinal or 0}?", "-c", "copy", part]
+        _run_ffmpeg(cmd, 0, lambda _: None, is_cancelled)
+        sources.append(part)
+    return sources
+
+
 def perform_merge(
     ids: list[int],
     paths: list[str],
@@ -432,7 +484,8 @@ def perform_merge(
     is_cancelled: Callable[[], bool],
     note_cb: Callable[..., None] = lambda *_: None,  # (message, level="info")
 ) -> str:
-    facts = [probe_facts(p) for p in paths]
+    picks = settings.get("audio_tracks") or {}
+    facts = [probe_facts(p, picks.get(str(i))) for i, p in zip(ids, paths, strict=True)]
     total = sum(f.duration for f in facts)
     reencode = settings.get("reencode")
     codec = reencode["codec"] if reencode else None
@@ -448,6 +501,7 @@ def perform_merge(
     used_hw_encoder = False
     aux: list[str] = []
     cover_dir: str | None = None
+    parts_dir: str | None = None
     gpu = pool = None
     with _RESERVED_LOCK:
         if final in _RESERVED:
@@ -478,8 +532,10 @@ def perform_merge(
         if settings["verdict"] == "copy":
             list_path = tmp + ".list.txt"
             aux.append(list_path)
+            parts_dir = tempfile.mkdtemp(prefix=".compressing-", dir=os.path.dirname(tmp))
+            sources = _picked_sources(facts, paths, parts_dir, is_cancelled)
             with open(list_path, "w", encoding="utf-8") as fh:
-                fh.write(build_concat_list(paths))
+                fh.write(build_concat_list(sources))
             cmd = build_copy_cmd(list_path, tmp, chapters_path, covers)
         else:
             ref = facts[settings.get("reference_index", 0)]
@@ -564,8 +620,9 @@ def perform_merge(
         _remove(tmp)
         for a in aux:
             _remove(a)
-        if cover_dir:
-            shutil.rmtree(cover_dir, ignore_errors=True)
+        for folder in (cover_dir, parts_dir):
+            if folder:
+                shutil.rmtree(folder, ignore_errors=True)
 
 
 def run_splice_job(job_id: int, ids: list[int], paths: list[str], settings: dict) -> None:

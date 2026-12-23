@@ -12,6 +12,7 @@ import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { TapHint } from "@/components/TapHint";
 import { formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { MergeAudioPick } from "./MergeAudioPick";
 
 export function MergeOrderRow({
   file,
@@ -19,6 +20,8 @@ export function MergeOrderRow({
   info,
   isReference,
   showReferencePick,
+  audioPick,
+  onPickAudio,
   onRemove,
   onPickReference,
 }: {
@@ -27,6 +30,8 @@ export function MergeOrderRow({
   info: SplicePreflightFile | undefined;
   isReference: boolean;
   showReferencePick: boolean;
+  audioPick: number | undefined;
+  onPickAudio: (ordinal: number) => void;
   onRemove: () => void;
   onPickReference: () => void;
 }) {
@@ -70,6 +75,14 @@ export function MergeOrderRow({
           <span className="text-xs tabular-nums text-muted-foreground">
             {formatDuration(file.duration)}
           </span>
+          {info?.audio_tracks && (
+            <MergeAudioPick
+              filename={file.filename}
+              tracks={info.audio_tracks}
+              value={audioPick ?? info.audio_track ?? null}
+              onPick={onPickAudio}
+            />
+          )}
           {info?.reasons.map((r) => (
             <Badge
               key={r}

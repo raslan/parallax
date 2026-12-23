@@ -1,5 +1,16 @@
 type SpliceVerdict = "copy" | "reencode";
+export interface SpliceAudioTrack {
+  ordinal: number;
+  language: string | null;
+  title: string | null;
+  default: boolean;
+  codec: string | null;
+  channels: number | null;
+}
 export interface SplicePreflightFile {
+  audio_tracks?: SpliceAudioTrack[];
+  /** The track the merge takes; null for a file without audio. */
+  audio_track?: number | null;
   file_id: number;
   filename: string;
   size: number;
@@ -29,6 +40,8 @@ export interface SplicePreflightRequest {
   output_name?: string | null;
   output_dir?: string | null;
   codec?: string;
+  /** File id to audio track, only for files where one was picked. */
+  audio_tracks?: Record<number, number>;
 }
 interface SpliceReencode {
   codec: string;
@@ -43,4 +56,5 @@ export interface SpliceMergeRequest {
   output_dir: string | null;
   chapters: boolean;
   reencode: SpliceReencode | null;
+  audio_tracks?: Record<number, number>;
 }

@@ -256,9 +256,9 @@ def test_routes_probe_without_holding_a_db_session(client, seeded, monkeypatch):
     seen = []
     real_probe = sp.probe_facts
 
-    def probe(path):
+    def probe(path, audio_ordinal=None):
         seen.append(open_sessions["n"])
-        return real_probe(path)
+        return real_probe(path, audio_ordinal)
 
     async def fake_enqueue(job_id, fn, *args):
         pass
@@ -423,3 +423,35 @@ def test_symlinked_library_accepts_resolved_folder(client, seeded, engine):
     r = client.post("/api/splice/preflight", json=body)
     assert r.status_code == 200
     assert r.json()["output_dir"] == str(link / "out")
+
+
+def test_preflight_lists_each_files_audio_tracks_and_the_preselected_one(client, seeded):
+    ids, _ = seeded
+    r = client.post("/api/splice/preflight", json={"file_ids": [ids["a.mp4"], ids["b.mp4"]]})
+    first = r.json()["files"][0]
+    assert first["audio_track"] == 0
+    assert [t["ordinal"] for t in first["audio_tracks"]] == [0]
+
+
+@pytest.mark.parametrize("route", ["preflight", "merge"])
+def test_picking_a_track_a_file_does_not_have_is_422(client, seeded, route):
+    ids, _ = seeded
+    body = _merge_body(ids, audio_tracks={ids["b.mp4"]: 4})
+    r = client.post(f"/api/splice/{route}", json=body)
+    assert r.status_code == 422
+    assert "b.mp4 has no audio track 5" in r.json()["detail"]
+
+
+def test_merge_stores_the_track_of_every_file_for_the_job(client, seeded, monkeypatch):
+    ids, _ = seeded
+    queued = []
+
+    async def fake_enqueue(job_id, fn, *args):
+        queued.append(args)
+
+    monkeypatch.setattr("app.api.splice.enqueue", fake_enqueue)
+    pair = [ids["a.mp4"], ids["b.mp4"]]
+    r = client.post("/api/splice/merge", json=_merge_body(ids, audio_tracks={pair[1]: 0}))
+    assert r.status_code == 200
+    settings = queued[0][-1]
+    assert settings["audio_tracks"] == {str(pair[0]): 0, str(pair[1]): 0}

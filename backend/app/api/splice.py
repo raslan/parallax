@@ -37,6 +37,8 @@ class SplicePreflightRequest(BaseModel):
     output_name: str | None = None
     output_dir: str | None = None
     codec: Codec = "h264"
+    # file id -> which audio track to merge, counting from 0; unlisted files use their default
+    audio_tracks: dict[int, int] = Field(default_factory=dict)
 
 
 class SpliceMergeRequest(BaseModel):
@@ -45,6 +47,7 @@ class SpliceMergeRequest(BaseModel):
     output_dir: str | None = None
     chapters: bool = True
     reencode: SpliceReencode | None = None
+    audio_tracks: dict[int, int] = Field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -120,9 +123,9 @@ def _target(files: list[_Source], out_dir: str, stem: str, ext: str) -> tuple[st
     return target, (os.path.exists(target) and target not in sources)
 
 
-def _facts_for(files: list[_Source]) -> list[sp.StreamFacts]:
+def _facts_for(files: list[_Source], picks: dict[int, int]) -> list[sp.StreamFacts]:
     try:
-        return [sp.probe_facts(f.path) for f in files]
+        return [sp.probe_facts(f.path, picks.get(f.id)) for f in files]
     except sp.ProbeError as e:
         raise HTTPException(422, str(e)) from e
 
@@ -140,7 +143,7 @@ def preflight(req: SplicePreflightRequest):
     files = _load_ordered(req.file_ids)
     ref_idx = _reference_index(files, req.reference_file_id)
     out_dir, library_root = _output_dir(files, req.output_dir)
-    facts = _facts_for(files)
+    facts = _facts_for(files, req.audio_tracks)
     ref = facts[ref_idx]
     verdict = sp.verdict_for(ref, facts)
     ext = sp.pick_output_ext(
@@ -170,6 +173,8 @@ def preflight(req: SplicePreflightRequest):
                 "fps": fa.fps,
                 "vcodec": fa.vcodec,
                 "acodec": fa.acodec,
+                "audio_tracks": list(fa.audio_tracks),
+                "audio_track": fa.audio_ordinal,
                 "reasons": [] if i == ref_idx else sp.mismatch_reasons(ref, fa),
             }
             for i, (f, fa) in enumerate(zip(files, facts, strict=True))
@@ -202,7 +207,7 @@ async def start_merge(req: SpliceMergeRequest):
     ref_idx = _reference_index(files, req.reencode.reference_file_id if req.reencode else None)
     out_dir, _ = await run_in_threadpool(_output_dir, files, req.output_dir)
     # ffprobe is blocking subprocess work — keep it off the event loop
-    facts = await run_in_threadpool(_facts_for, files)
+    facts = await run_in_threadpool(_facts_for, files, req.audio_tracks)
     verdict = sp.verdict_for(facts[ref_idx], facts)
     if verdict == "reencode" and req.reencode is None:
         raise HTTPException(
@@ -227,6 +232,11 @@ async def start_merge(req: SpliceMergeRequest):
         ),
         "reference_index": ref_idx,
         "force_cpu": bool(req.reencode and req.reencode.force_cpu),
+        "audio_tracks": {
+            str(f.id): fa.audio_ordinal
+            for f, fa in zip(files, facts, strict=True)
+            if fa.audio_ordinal is not None
+        },
     }
     job_id = _create_job(files, settings)
     await enqueue(

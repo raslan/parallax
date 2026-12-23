@@ -99,6 +99,7 @@ export function MergeTab() {
   const [speed, setSpeed] = useState("medium");
   const [referenceId, setReferenceId] = useState<number | null>(null);
   const [forceCpu, setForceCpu] = useState(false);
+  const [audioPicks, setAudioPicks] = useState<Record<number, number>>({});
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
@@ -133,6 +134,7 @@ export function MergeTab() {
     setSheetOpen(false);
     setReferenceId(null);
     setOutputDir(null);
+    setAudioPicks({});
   }
 
   const byId = useMemo(() => new Map((files ?? []).map((f) => [f.id, f])), [files]);
@@ -186,6 +188,10 @@ export function MergeTab() {
   const ids = orderedFiles.map((f) => f.id);
   // A reference whose file left the selection (live refetch prune) falls back to the first.
   const activeReferenceId = referenceId != null && ids.includes(referenceId) ? referenceId : null;
+  // Only the picks of files still in the merge.
+  const picks = Object.fromEntries(
+    ids.flatMap((id) => (audioPicks[id] === undefined ? [] : [[id, audioPicks[id]]])),
+  );
 
   const effectiveName = nameOverride ?? defaultOutputName(orderedFiles);
   // Each preflight ffprobes every selected file, so don't fire one per keystroke.
@@ -197,10 +203,11 @@ export function MergeTab() {
     isFetching: preflightLoading,
     error: preflightErr,
   } = useQuery({
-    queryKey: qk.splicePreflight(ids, activeReferenceId, settledName, codec, outputDir),
+    queryKey: qk.splicePreflight(ids, activeReferenceId, settledName, codec, outputDir, picks),
     queryFn: () =>
       spliceApi.preflight({
         file_ids: ids,
+        audio_tracks: picks,
         reference_file_id: activeReferenceId,
         output_name: settledName || null,
         output_dir: outputDir,
@@ -250,6 +257,7 @@ export function MergeTab() {
         output_name: effectiveName.trim(),
         output_dir: outputDir,
         chapters,
+        audio_tracks: picks,
         reencode:
           preflight.verdict === "reencode"
             ? {
@@ -266,6 +274,7 @@ export function MergeTab() {
       applySelection(new Set());
       setNameOverride(null);
       setOutputDir(null);
+      setAudioPicks({});
     } catch (e: unknown) {
       setStartError(getErrorMessage(e));
     } finally {
@@ -468,6 +477,8 @@ export function MergeTab() {
         onForceCpuChange={setForceCpu}
         outputDir={outputDir}
         onOutputDirChange={setOutputDir}
+        audioPicks={audioPicks}
+        onPickAudio={(id, ordinal) => setAudioPicks((prev) => ({ ...prev, [id]: ordinal }))}
       />
     </div>
   );

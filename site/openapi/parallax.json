@@ -17606,6 +17606,13 @@
                 "type": "null"
               }
             ]
+          },
+          "audio_tracks": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Audio Tracks"
           }
         },
         "type": "object",
@@ -17659,6 +17666,13 @@
             "enum": ["h264", "hevc", "av1"],
             "title": "Codec",
             "default": "h264"
+          },
+          "audio_tracks": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Audio Tracks"
           }
         },
         "type": "object",

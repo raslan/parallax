@@ -91,6 +91,8 @@ const base = {
   onForceCpuChange: vi.fn(),
   outputDir: null,
   onOutputDirChange: vi.fn(),
+  audioPicks: {},
+  onPickAudio: vi.fn(),
 };
 
 describe("MergeSheet", () => {
@@ -176,6 +178,49 @@ describe("MergeSheet", () => {
     );
     fireEvent.click(screen.getByLabelText(/encode on cpu/i));
     expect(onForceCpuChange).toHaveBeenCalledWith(true);
+  });
+});
+
+describe("MergeSheet audio tracks", () => {
+  Element.prototype.scrollIntoView = () => {};
+  const track = (ordinal: number, language: string | null, isDefault = false) => ({
+    ordinal,
+    language,
+    title: null,
+    default: isDefault,
+    codec: "aac",
+    channels: 2,
+  });
+  const withTracks = () => {
+    const p = pre({});
+    p.files[0] = {
+      ...p.files[0]!,
+      audio_tracks: [track(0, "jpn", true), track(1, null)],
+      audio_track: 0,
+    };
+    p.files[1] = { ...p.files[1]!, audio_tracks: [track(0, "eng")], audio_track: 0 };
+    return p;
+  };
+  const picker = () => screen.getByRole("combobox", { name: "Audio track of a.mp4" });
+
+  it("offers a choice only where a file has more than one track", () => {
+    render(<MergeSheet {...base} preflight={withTracks()} />);
+    expect(picker().textContent).toBe("Japanese ★");
+    expect(screen.queryByRole("combobox", { name: "Audio track of b.mp4" })).toBeNull();
+    expect(screen.getByText("(one track)")).toBeTruthy();
+  });
+
+  it("reads an untagged track as English and reports the pick", () => {
+    const onPickAudio = vi.fn();
+    render(<MergeSheet {...base} onPickAudio={onPickAudio} preflight={withTracks()} />);
+    fireEvent.keyDown(picker(), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: "English (untagged)" }));
+    expect(onPickAudio).toHaveBeenCalledWith(1, 1);
+  });
+
+  it("shows the track picked over the preselected one", () => {
+    render(<MergeSheet {...base} audioPicks={{ 1: 1 }} preflight={withTracks()} />);
+    expect(picker().textContent).toBe("English (untagged)");
   });
 });
 

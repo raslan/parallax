@@ -43,6 +43,8 @@ describe("the favorite mark", () => {
         info={undefined}
         isReference={false}
         showReferencePick={false}
+        audioPick={undefined}
+        onPickAudio={none}
         onRemove={none}
         onPickReference={none}
       />,
