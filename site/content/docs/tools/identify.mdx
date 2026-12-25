@@ -21,7 +21,7 @@ Custom mode, described below, needs no key at all.
 
 ## Renaming a show
 
-1. Open **Tools → Identify** and click **Browse** under **Source folder**. Pick the folder with the episodes. Parallax finds the video files in it, including any in folders inside it.
+1. Open **Tools → Identify** and click **Browse** under **Source folder**. Pick the show's own folder, with the episodes in it. Parallax finds the video files in it, including any in folders inside it.
 2. Make sure **TV** is selected. A search opens with a guess already filled in from the folder name. Pick your show from the results, or change the search.
 3. Every episode of every season appears as a row, and Parallax puts each file into the right slot by reading the season and episode numbers in the file names.
 4. Fix anything it got wrong. Drag a file onto a different episode, or use the picker on a row. The **×** pulls a file back out into the **Unassigned** list.
@@ -50,6 +50,17 @@ By default the folder is renamed where it is. If you would rather file it somewh
 If a folder with the new name already exists at the destination, Parallax will not overwrite it and tells you.
 
 Libraries that point at the folder, and the files in them, are updated, so you do not need to rescan afterwards.
+
+## Folders it will not rename
+
+Identify renames the folder you pick as the source, so it refuses one that has to stay where it is, and says why as soon as you pick it:
+
+- a mounted drive or folder, such as `/media`, or a folder that has one inside it
+- a folder that contains one of your libraries
+- a folder that is itself an image or audio library
+- Parallax's own folders
+
+Choose the show's or movie's own folder instead. This is only about the source: `/media` is fine under **Move to**.
 
 ## Custom mode
 

@@ -39,7 +39,7 @@ The options on the right:
 - **Trim** takes only part of the video. Enter a start and an end time as hours, minutes and seconds. Only that part is fetched. A trimmed video is encoded again so it starts and ends exactly where you asked, as an MP4 that plays almost anywhere (10-bit and HDR video stays that way). This can lose a little quality. For a short video, you can also download the whole thing and trim it in [Toolbox](/docs/features/toolbox).
 - **Output directory** is where this download goes. Click **Change** to pick a folder.
 - **Download subtitles** also fetches subtitle files, and you choose which languages.
-- **Group by uploader** puts each download in a folder named after whoever uploaded it.
+- **Group by uploader** puts each download in a folder named after whoever uploaded it. A channel already gets its own folder, so this adds nothing there.
 - **Embed metadata** writes the title, uploader, date and description into the file, which tools like [Identify](/docs/tools/identify) can read. It is on by default. Untick it if a download fails, or if you would rather the file did not carry those details.
 - **Embed chapters** writes the video's chapter markers into the file so players can jump between them. It is on by default.
 - **Fix disguised segments** is for streams that dress up their pieces as pictures, which can leave clicks, drops or glitches in the sound. It needs the address of the playlist (it ends in `.m3u8`). Parallax then fetches the stream itself, tidies each piece, and hands the clean result to the downloader. While it is on, only the **Referer** is sent to the site: the cookies you pasted and **Impersonate browser** are not used, so a stream that needs them will not download this way. It also does not work with streams that use byte ranges or low latency. It is off unless you turn it on.
@@ -58,7 +58,13 @@ On each item you can open the original link, play the finished file in Parallax,
 
 **Clear completed** removes finished items from the list without touching the files. **Clear all** also removes failed and cancelled ones. Neither deletes anything from your disk.
 
-Playlists are grouped together in the queue.
+## Playlists and channels
+
+Paste a link to a playlist or a channel and every video in it is added to the queue, grouped together, and saved in one folder named after the playlist or channel. A channel's main link includes its Shorts and live videos. To get only the regular ones, paste the link to its Videos tab.
+
+A big channel takes a while to read, so **Adding** can stay on the button for a few minutes.
+
+Paste the same channel again later to fetch what is new. Videos that are already in its folder are not downloaded twice.
 
 ## Galleries
 

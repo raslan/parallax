@@ -2683,7 +2683,7 @@
       "post": {
         "tags": ["organize"],
         "summary": "Start Scan",
-        "description": "Scan the root; without ``force`` a finished scan of the same root is reused.",
+        "description": "Scan the root. Without ``force`` a finished scan of the same root stays readable\nuntil this one replaces it (``refreshing``).",
         "operationId": "start_scan_api_organize_scan_post",
         "parameters": [
           {
@@ -3470,7 +3470,7 @@
       "post": {
         "tags": ["audio-controls"],
         "summary": "Start Scan",
-        "description": "Scan the folder; without ``force`` a finished scan of the same folder is reused.",
+        "description": "Scan the folder. Without ``force`` a finished scan of the same folder stays readable\nuntil this one replaces it (``refreshing``).",
         "operationId": "start_scan_api_audio_controls_scan_post",
         "parameters": [
           {
@@ -11596,6 +11596,81 @@
             ],
             "title": "Fps"
           },
+          "audio_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Count"
+          },
+          "audio_langs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Langs"
+          },
+          "audio_codecs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Codecs"
+          },
+          "sub_langs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub Langs"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
+          },
+          "sample_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Rate"
+          },
           "status": {
             "anyOf": [
               {
@@ -14253,6 +14328,61 @@
             ],
             "title": "Bitrate"
           },
+          "date": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
+          },
+          "sample_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Rate"
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps"
+          },
           "audio_tracks": {
             "anyOf": [
               {
@@ -14266,6 +14396,27 @@
               }
             ],
             "title": "Audio Tracks"
+          },
+          "subtitle_langs": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle Langs"
           },
           "version": {
             "anyOf": [
@@ -14608,6 +14759,11 @@
               }
             ],
             "title": "Root"
+          },
+          "refreshing": {
+            "type": "boolean",
+            "title": "Refreshing",
+            "default": false
           }
         },
         "type": "object",

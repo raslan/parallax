@@ -5,7 +5,7 @@ export default [
     route: "/organize?path=%2Fwork%2Forganize-sandbox%2FInbox",
     alt: "Organize listing an unsorted folder, with common-name chips and one-click smart selection by file type.",
     waitFor: [/common names/i, /Holiday 2023/],
-    crop: { rect: { x: 240, y: 425, width: 1184, height: 290 } },
+    crop: { rect: { x: 240, y: 462, width: 1184, height: 214 } },
   },
   {
     id: "tools/organize/tags",
@@ -23,7 +23,7 @@ export default [
         localStorage.setItem("parallax-organize-panel", "1");
       });
       await page.reload();
-      await page.getByTestId("view-list").click();
+      await switchToList(page);
       // The list is virtualised against the page scroll: bring the music files into view.
       await page.mouse.move(700, 500);
       await page.mouse.wheel(0, 1400);
@@ -68,6 +68,13 @@ export default [
   },
 ];
 
+async function switchToList(page) {
+  await page.getByRole("button", { name: /^View & Filter/ }).click();
+  await page.getByTestId("view-list").click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+}
+
 /** List view, the three first voice memos selected, the tags panel open on them. */
 async function openThreeMemos(page) {
   await page.evaluate(() => {
@@ -75,7 +82,7 @@ async function openThreeMemos(page) {
     localStorage.setItem("parallax-organize-panel", "1");
   });
   await page.reload();
-  await page.getByTestId("view-list").click();
+  await switchToList(page);
   // The list is virtualised against the page scroll: bring the music files into view.
   await page.mouse.move(700, 500);
   await page.mouse.wheel(0, 1400);

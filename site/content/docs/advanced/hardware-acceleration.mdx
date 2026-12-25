@@ -122,7 +122,7 @@ This needs a download of about 2 GB, the NVIDIA CUDA libraries, which Parallax d
 
 Open **Settings → Hardware** and:
 
-1. Click **Install** next to **NVIDIA acceleration package**. It downloads once and can be updated with **Update** or taken away with the bin button.
+1. Click **Install** next to **NVIDIA acceleration package**. It downloads once and can be updated with **Update** or taken away with the bin button. If Parallax found no NVIDIA card it asks first, and you can still install it.
 2. Click **Check**. It runs a tiny test on the card. If it says CUDA sees no card although you have one, add the `compute` capability to the NVIDIA device in your compose file (next to `gpu` and `video`) and start the container again.
 3. Leave **Use GPU for translation and speech-to-text** on.
 

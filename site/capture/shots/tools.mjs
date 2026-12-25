@@ -126,7 +126,7 @@ export default [
     id: "tools/organize/folders",
     kind: "still",
     route: "/organize?path=%2Fwork%2Forganize-sandbox",
-    alt: "Organize showing a folder as cards, each with its file count and size, with breadcrumbs above and sort controls beside them.",
+    alt: "Organize showing a folder as cards, each with its file count and size, with the name box and the View & Filter button above.",
     waitFor: [/Organizing/],
     crop: { rect: { x: 240, y: 80, width: 1184, height: 560 } },
   },

@@ -16,27 +16,20 @@ Open the page, choose the folder you want to tidy, and decide how far to look wi
 <Tabs items={["Videos", "Audio"]}>
 <Tab value="Videos">
 
+- **Extension** and **File size**: there are size shortcuts for 100 MB up to 2 GB.
 - **Duration**: shorter or longer than a number of seconds. Handy for clips and samples.
-- **Framerate**: below or above a number of frames per second.
-- **Content date**, **Added to library** and **Date modified**: before or after a point in time, such as 30 days ago or a date from the calendar.
-- **File size**: over or under a size. There are shortcuts for 100 MB up to 2 GB.
-- **Orientation**: portrait, landscape or square.
 - **Resolution**: over or under 4K, 1440p, 1080p, 720p or 480p. This is measured on the shorter side of the picture, so a portrait video is judged the same way as a landscape one.
-- **Filename**: contains some text, does not contain it, or roughly matches it, which also catches names that are spelled a little differently.
+- **Orientation**: portrait, landscape or square.
+- **Codec**, **Bitrate** and **Framerate**: how the picture is stored. Handy for finding what is worth compressing.
+- **Audio language**, **Audio codec**, **Audio channels** and **Audio tracks**: what the sound is, and how many tracks there are.
+- **Embedded subtitles**: the languages of the subtitles inside the file. Subtitle files next to the video do not count.
+- **Content date**, **Added to library** and **Date modified**: before or after a point in time, such as 30 days ago or a date from the calendar.
+- **Filename**: contains some text, starts or ends with it, or roughly matches it, which also catches names that are spelled a little differently.
 
 </Tab>
 <Tab value="Audio">
 
-Audio has six things to filter on, since there is no picture:
-
-- **Duration**
-- **Content date**
-- **Added to library**
-- **Date modified**
-- **File size**
-- **Filename**
-
-They work the same as the video versions.
+Audio has the same conditions, less the ones about the picture: **Extension**, **File size**, **Duration**, **Codec**, **Bitrate**, **Audio channels** (mono, stereo or surround), the three dates and **Filename**. It adds **Sample rate**.
 
 </Tab>
 </Tabs>

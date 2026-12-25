@@ -32,10 +32,10 @@ The **View & Filter** button opens a panel (a side panel on a computer and a dra
 <Shot id="features/files/view-filter" />
 
 - **Layout** switches between a grid and a list, where the page has both. Audio is always a list. In the grid, a slider sets how big the cards are. That size is remembered and is shared by every page that has a grid.
-- **Sort** orders the files by name, extension, size, duration, bitrate or any of the three dates below, and flips the direction.
-- **Filters** starts with a box that filters by name, then **Add filter** lets you stack conditions such as size, duration, resolution, orientation and the dates. See [Filters](/docs/general-concepts/filters).
+- **Sort** orders the files by name, extension, size, duration, resolution, codec, bitrate, framerate or any of the three dates below, and flips the direction. In the list you can also click a column heading. **Sort folders** does the same for the folder cards.
+- **Filters** has **Add filter**, where you stack conditions such as size, duration, resolution, codec, audio language and the dates. See [Filters](/docs/general-concepts/filters).
 
-On a phone the name box moves into the panel, and while you type the panel shrinks out of the way so you can see the results.
+The **Filter by name** box beside the button narrows both the files and the folder cards as you type, so it is also the quick way to find a folder. It empties when you open one. On a phone the box is in the panel, and while you type the panel shrinks out of the way so you can see the results.
 
 Parallax keeps three dates for every file, and they are not the same thing:
 
@@ -73,7 +73,8 @@ In **View & Filter** you can also:
 
 - Filter by **Scan status** (scanned, or failed to read).
 - Filter by **Detections** (has detections, or none), or by a single detection label such as **No detections at all**. These use the same information as [Content detection](/docs/advanced/content-detection). Pictures that have never been checked do not match a detection filter, so when you add one Parallax counts the unchecked pictures in the folder you are looking at and asks whether to check them now. Nothing is checked until you confirm.
-- Sort by name, size, content date, added to library, date modified or width, and flip the order. A photo with no date stored inside it is placed by its date modified.
+- Filter by **Format** (JPEG, PNG, HEIC and so on), **Camera** and **Live Photo**.
+- Sort by name, extension, size, resolution or any of the three dates. A photo with no date stored inside it is placed by its date modified.
 
 The menu on each picture has **Open** and **Delete**. Delete asks you to confirm, then moves the picture into an `_originals` folder without erasing it. You will find it on the [Originals](/docs/features/originals) page.
 
@@ -88,7 +89,7 @@ Open a Live Photo and press and hold the picture to play its clip for as long as
 
 Audio files are shown as a list rather than a grid, because there are no pictures to show. Each row shows the file's name, format, length, bitrate, dates and size.
 
-You can sort by file name, size, duration, bitrate, content date, added to library or date modified. Press the play button on a row to listen to it right in the browser. As on the other pages, you can pick files and **Delete** them, which moves them into `_originals`.
+You can filter and sort by codec and bitrate, and filter by sample rate and by mono, stereo or surround. Press the play button on a row to listen to it right in the browser. As on the other pages, you can pick files and **Delete** them, which moves them into `_originals`.
 
 </Tab>
 </Tabs>

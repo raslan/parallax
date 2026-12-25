@@ -36,12 +36,12 @@ On a wide screen View & Filter opens on the right. On a phone it slides up from 
 
 The fields depend on what you are looking at, and are the same ones Parallax uses:
 
-- **All** offers the fields every kind has: **Filename**, **File size**, **Content date**, **Added to library**, **Date modified** and **Observatory favorite**.
-- **Videos** adds **Duration**, **Framerate**, **Resolution** and **Orientation**.
-- **Photos** adds **Resolution**, **Orientation**, **Scan status** and the **Detections** and detection labels, such as **No detections at all**. See [Finding pictures by what is in them](/docs/features/content-review).
-- **Audio** has **Duration** as well as the shared ones.
+- **All** offers the fields photos and videos share: **Filename**, **Extension**, **File size**, **Resolution**, **Orientation**, **Content date**, **Added to library**, **Date modified** and **Observatory favorite**.
+- **Videos** adds **Duration**, **Codec**, **Bitrate**, **Framerate**, **Audio language**, **Audio codec**, **Audio channels**, **Audio tracks** and **Embedded subtitles**.
+- **Photos** adds **Format**, **Camera**, **Live Photo**, **Scan status** and the **Detections** and detection labels, such as **No detections at all**. See [Finding pictures by what is in them](/docs/features/content-review).
+- **Audio** has **Duration**, **Codec**, **Bitrate**, **Audio channels** and **Sample rate** as well as the name, extension, size, dates and favorite.
 
-Names can be tested with contains, doesn't contain, or roughly matches. Content date is the date stored inside the file (when a photo was taken, a video was uploaded or a recording was made), Added to library is when Parallax first saw the file, and Date modified is the file's own date on disk. See [Filters](/docs/general-concepts/filters) for how conditions combine.
+Content date is the date stored inside the file (when a photo was taken, a video was uploaded or a recording was made), Added to library is when Parallax first saw the file, and Date modified is the file's own date on disk. See [Filters](/docs/general-concepts/filters) for how conditions combine.
 
 If you switch **Show** to a kind that lacks a field you were filtering on, that condition is dropped and a message says so.
 
