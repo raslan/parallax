@@ -194,9 +194,7 @@ export function languageField<T>(
       const q = typed(value);
       if (!q) return true;
       const spoken = (code: string) =>
-        code === q ||
-        languageLabel(code).toLowerCase().startsWith(q) ||
-        languageLabel(code).toLowerCase().includes(` ${q}`);
+        code === q || ` ${languageLabel(code).toLowerCase()}`.includes(` ${q}`);
       return codes.some(spoken) === (operator !== "neq");
     },
   };
@@ -210,8 +208,10 @@ export function cameraField<T>(get: (row: T) => string | null | undefined): Fiel
     operators: ["contains", "not_contains"],
     defaultOperator: "contains",
     test: (row, operator, value) => {
+      const q = typed(value);
+      if (!q) return true;
       const camera = get(row)?.toLowerCase();
-      return !!camera && camera.includes(typed(value)) === (operator !== "not_contains");
+      return !!camera && camera.includes(q) === (operator !== "not_contains");
     },
   };
 }

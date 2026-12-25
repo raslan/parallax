@@ -42,6 +42,7 @@ describe("image format filter", () => {
   it.each([
     ["jpg", "jpeg"],
     ["JPEG", "jpeg"],
+    ["MPO", "jpeg"],
     ["png", "png"],
     ["webp", "webp"],
     ["gif", "gif"],
@@ -71,6 +72,12 @@ describe("image camera and Live Photo filters", () => {
     expect(camera.test!(shot, "not_contains", { text: "acme" })).toBe(false);
     expect(camera.test!(none, "contains", { text: "acme" })).toBe(false);
     expect(camera.test!(none, "not_contains", { text: "acme" })).toBe(false);
+  });
+
+  it("hides nothing while no camera is typed", () => {
+    const none = { exif_camera: null } as ImageFile;
+    for (const op of ["contains", "not_contains"] as const)
+      expect(of("camera").test!(none, op, { text: " " })).toBe(true);
   });
 
   it("tells Live Photos from the rest", () => {

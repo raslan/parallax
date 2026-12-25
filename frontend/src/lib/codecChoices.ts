@@ -36,7 +36,7 @@ export const AUDIO_CODECS: CodecChoice[] = [
 ];
 
 export const IMAGE_FORMATS: CodecChoice[] = [
-  { label: "JPEG", value: "jpeg", ids: ["jpg", "jpeg"] },
+  { label: "JPEG", value: "jpeg", ids: ["jpg", "jpeg", "mpo"] },
   { label: "PNG", value: "png", ids: ["png"] },
   { label: "WebP", value: "webp", ids: ["webp"] },
   { label: "GIF", value: "gif", ids: ["gif"] },

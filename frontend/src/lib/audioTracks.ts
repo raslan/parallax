@@ -9,7 +9,7 @@ const languageOf = (t: AudioTrackInfo) => trackLanguage(t.language).toLowerCase(
 
 const NAMES = new Intl.DisplayNames(["en"], { type: "language" });
 
-export function languageLabel(code: string): string {
+function nameLanguage(code: string): string {
   if (!code) return "Untagged";
   try {
     const name = NAMES.of(code);
@@ -18,6 +18,15 @@ export function languageLabel(code: string): string {
     // Not a language code at all.
   }
   return code.toUpperCase();
+}
+
+// `Intl` is slow, and a filter asks for every track of every file.
+const labels = new Map<string, string>();
+
+export function languageLabel(code: string): string {
+  let label = labels.get(code);
+  if (label === undefined) labels.set(code, (label = nameLanguage(code)));
+  return label;
 }
 
 // A key is the language, then `\u0001t<title>` or `\u0001p<n>` when the language alone is not enough.
