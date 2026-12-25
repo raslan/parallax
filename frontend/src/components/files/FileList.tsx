@@ -27,7 +27,7 @@ const FROM = {
 
 export interface FileColumn<T> {
   label: string;
-  width: "w-14" | "w-16" | "w-20" | "w-24";
+  width: "w-14" | "w-16" | "w-20" | "w-24" | "w-28";
   /** The window width from which a desktop row shows it; always when absent. */
   from?: keyof typeof FROM;
   /** Extra cell classes, such as a stacked row's unit or label. */
@@ -107,7 +107,7 @@ export function FileList<T extends ListFile>({
     },
     {
       label: "Date modified",
-      width: "w-24",
+      width: "w-28",
       from: "xl",
       className: "stacked:before:content-['modified:_']",
       sort: "modified",
