@@ -32,9 +32,10 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatSize } from "@/lib/format";
 import { canRetryCpu } from "@/lib/retryCpu";
-import type { SortDir } from "@/components/FileSelectGrid";
 import { FileListHeader, ColHeader } from "@/components/FileSelectGrid";
-import { filterByFilename, applySortDir } from "@/lib/fileGrid";
+import { searchByName, sortByValue } from "@/lib/fileRows";
+import { VIDEO_SORTS, type FileSort, type SortOption } from "@/lib/fileSort";
+import { videoSortValue } from "@/lib/videoRows";
 import { PageTitle } from "@/components/PageTitle";
 
 // Resolution-name convention: the number names the SHORT side in landscape
@@ -125,53 +126,12 @@ const BADGE_TONE = {
 const ROUGH_HINT =
   "Rough estimate: Parallax has no measured model for this file or encoder, so it uses a flat guess per codec.";
 
-type SortKey = "filename" | "codec" | "duration" | "size" | "savings";
+type SortKey = FileSort | "savings";
 
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "filename", label: "Name" },
-  { value: "codec", label: "Codec" },
-  { value: "duration", label: "Duration" },
-  { value: "size", label: "Size" },
-  { value: "savings", label: "Savings" },
-];
+const SORTS: SortOption<SortKey>[] = [...VIDEO_SORTS, { value: "savings", label: "Savings" }];
 
 // The estimate reads each file's audio tracks, which the slim catalogue row does not carry.
 const COMPRESS_HEAVY: HeavyField[] = ["audio_tracks"];
-
-function sortFiles(
-  files: VideoFile[],
-  key: SortKey,
-  dir: SortDir,
-  enc: EncodeSettings,
-): VideoFile[] {
-  const sorted = [...files].sort((a, b) => {
-    let va: number | string, vb: number | string;
-    switch (key) {
-      case "filename":
-        va = a.filename.toLowerCase();
-        vb = b.filename.toLowerCase();
-        break;
-      case "codec":
-        va = a.codec_name ?? "";
-        vb = b.codec_name ?? "";
-        break;
-      case "duration":
-        va = a.duration ?? 0;
-        vb = b.duration ?? 0;
-        break;
-      case "size":
-        va = a.size;
-        vb = b.size;
-        break;
-      case "savings":
-        va = savingsPct(a, enc);
-        vb = savingsPct(b, enc);
-        break;
-    }
-    return va < vb ? -1 : va > vb ? 1 : 0;
-  });
-  return applySortDir(sorted, dir);
-}
 
 export function Compress() {
   const queryClient = useQueryClient();
@@ -189,7 +149,7 @@ export function Compress() {
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const sort = useShellSort(SORTS);
   const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
 
@@ -270,17 +230,16 @@ export function Compress() {
   const displayFiles = useMemo(
     () =>
       files
-        ? sortFiles(
+        ? sortByValue(
             files.filter((f) => evaluate(f)),
-            sortKey,
+            (f) => (sortKey === "savings" ? savingsPct(f, enc) : videoSortValue(f, sortKey)),
             sortDir,
-            enc,
           )
         : null,
     [files, evaluate, sortKey, sortDir, enc],
   );
   const filteredFiles = useMemo(
-    () => (displayFiles ? filterByFilename(displayFiles, search) : null),
+    () => (displayFiles ? searchByName(displayFiles, search) : null),
     [displayFiles, search],
   );
   const {
@@ -443,7 +402,7 @@ export function Compress() {
   );
   const listHeader = (
     <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Filename", "name", "flex-1")}
       {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
       {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
       {sortHeader("Current", "size", "w-16 justify-end shrink-0")}

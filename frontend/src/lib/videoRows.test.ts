@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { catalogueToVideoFile } from "@/lib/videoFile";
-import { searchByName } from "@/lib/fileRows";
-import { sortVideoFiles } from "@/lib/videoRows";
+import { searchByName, sortByValue } from "@/lib/fileRows";
+import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
+import { videoSortValue } from "@/lib/videoRows";
 import type { CatalogueRow } from "@/types/catalogue";
 
 const row = (name: string, extra: Partial<CatalogueRow> = {}): CatalogueRow => ({
@@ -16,17 +17,39 @@ const row = (name: string, extra: Partial<CatalogueRow> = {}): CatalogueRow => (
   ...extra,
 });
 
-describe("sortVideoFiles", () => {
+describe("videoSortValue", () => {
+  it("reads a value for every sort a video is offered", () => {
+    const full = catalogueToVideoFile(
+      row("a.mkv", {
+        size: 1,
+        duration: 2,
+        width: 40,
+        height: 30,
+        codec: "hevc",
+        bitrate: 3,
+        fps: 25,
+        taken_at: 4,
+        added_at: "2026-01-02T00:00:00",
+        mtime: 5,
+      }),
+      "/m",
+    );
+    const values = VIDEO_SORTS.map((o) => videoSortValue(full, o.value));
+    expect(values).toEqual(["a.mkv", "mkv", 1, 2, 1200, "hevc", 3, 25, 4, full.created_at, 5]);
+  });
+});
+
+describe("sorting videos", () => {
   const items = [
     catalogueToVideoFile(row("b10.mkv", { id: 1, size: 5 }), "/m"),
     catalogueToVideoFile(row("b2.mp4", { id: 2, size: 9, duration: 3 }), "/m"),
     catalogueToVideoFile(row("a.avi", { id: 3 }), "/m"),
   ];
-  const names = (key: Parameters<typeof sortVideoFiles>[1], dir: "asc" | "desc") =>
-    sortVideoFiles(items, key, dir).map((i) => i.filename);
+  const names = (key: FileSort, dir: "asc" | "desc") =>
+    sortByValue(items, (f) => videoSortValue(f, key), dir).map((i) => i.filename);
 
   it("sorts names naturally and by extension", () => {
-    expect(names("filename", "asc")).toEqual(["a.avi", "b2.mp4", "b10.mkv"]);
+    expect(names("name", "asc")).toEqual(["a.avi", "b2.mp4", "b10.mkv"]);
     expect(names("extension", "asc")).toEqual(["a.avi", "b10.mkv", "b2.mp4"]);
   });
 

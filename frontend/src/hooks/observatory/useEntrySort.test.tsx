@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
+import { AUDIO_SORTS } from "@/lib/fileSort";
 import { useEntrySort } from "./useEntrySort";
 
 beforeEach(() => localStorage.clear());
@@ -22,6 +23,17 @@ describe("useEntrySort", () => {
     const again = renderHook(() => useEntrySort());
     expect(again.result.current.sort).toBe("size");
     expect(again.result.current.dir).toBe("asc");
+  });
+
+  it("opens on the default where the remembered key is not offered, and keeps it for the rest", () => {
+    localStorage.setItem(
+      "parallax-observatory-sort",
+      '{"sort":"resolution","dir":"asc","favoritesFirst":true}',
+    );
+    const audio = renderHook(() => useEntrySort(AUDIO_SORTS)).result.current;
+    expect(audio).toMatchObject({ sort: "added", dir: "desc", favoritesFirst: true });
+    const media = renderHook(() => useEntrySort()).result.current;
+    expect(media).toMatchObject({ sort: "resolution", dir: "asc" });
   });
 
   it("remembers Favorites first, which a new key or direction leaves alone", () => {

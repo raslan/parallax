@@ -1,4 +1,5 @@
 import type { SortDir } from "@/components/FileSelectGrid";
+import { naturalCompare } from "@/lib/naturalSort";
 
 /** Sorted copy. A file with no value goes last in either direction. */
 export function sortByValue<T extends { id: number }>(
@@ -12,9 +13,7 @@ export function sortByValue<T extends { id: number }>(
     const y = valueOf(b);
     if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
     const order =
-      typeof x === "number" && typeof y === "number"
-        ? x - y
-        : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
+      typeof x === "number" && typeof y === "number" ? x - y : naturalCompare(String(x), String(y));
     return order === 0 ? a.id - b.id : sign * order;
   });
 }

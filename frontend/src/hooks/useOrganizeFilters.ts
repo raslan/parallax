@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { searchNames } from "@/lib/fileRows";
 import { clauseSignature } from "@/lib/organizeScroll";
-import { organizeFields } from "@/lib/organizeSearch";
+import { LISTED_FIELDS, organizeFields } from "@/lib/organizeSearch";
 import { sortFiles, type FileSortKey } from "@/lib/organizeSort";
 import { activeFilterCount } from "@/lib/viewFilter";
 import type { SortDir } from "@/components/FileSelectGrid";
@@ -9,9 +9,6 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useOrganizeTags } from "@/hooks/useOrganizeTags";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import type { FileDetails, OrganizeFile } from "@/types/organize";
-
-/** Filter fields that need ffprobe details, which stream in after the list. */
-const ENRICHED = new Set(["duration", "resolution", "orientation", "codec", "bitrate"]);
 
 /**
  * The filtered and sorted view of the open folder's files: the name box (`search`, which
@@ -48,6 +45,12 @@ export function useOrganizeFilters(
   const { details } = detailsProgress;
   const { tags } = tagsProgress;
   const [search, setSearch] = useState("");
+  // The box finds the folder to open, so it starts empty inside it.
+  const [searchedIn, setSearchedIn] = useState(tagSource.folderPath);
+  if (searchedIn !== tagSource.folderPath) {
+    setSearchedIn(tagSource.folderPath);
+    setSearch("");
+  }
   const desktop = useIsDesktop();
   const visibleFiles = useMemo(() => {
     const named = searchNames(fileList, search, (f) => f.name);
@@ -64,7 +67,9 @@ export function useOrganizeFilters(
   // Computed once per list of files (NameGroupChips defers and memoises on this identity).
   const fileNames = useMemo(() => fileList.map((f) => f.name), [fileList]);
 
-  const enrichedActive = clauses.some((c) => ENRICHED.has(c.fieldKey));
+  const enrichedActive = clauses.some(
+    (c) => !LISTED_FIELDS.has(c.fieldKey) && !c.fieldKey.startsWith("tag_"),
+  );
   const detailsPending = enrichedActive
     ? Math.max(0, detailsProgress.total - detailsProgress.loaded)
     : 0;

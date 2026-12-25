@@ -17,13 +17,15 @@ import { useDeleteImageFiles } from "@/hooks/useDeleteImageFiles";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useListSelection } from "@/hooks/useSelection";
 import { useShellSort } from "@/hooks/useSort";
+import { sortByValue } from "@/lib/fileRows";
+import { IMAGE_SORTS } from "@/lib/fileSort";
 import { sumSizeOf } from "@/lib/format";
 import { imageFields } from "@/lib/imageFields";
-import { IMAGE_SORT_OPTIONS, sortImageFiles } from "@/lib/imageRows";
+import { imageSortValue } from "@/lib/imageRows";
 import type { ImageFile } from "@/types/image";
 
 export function Images() {
-  const sort = useShellSort(IMAGE_SORT_OPTIONS, "filename");
+  const sort = useShellSort(IMAGE_SORTS);
   const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(180);
@@ -37,7 +39,7 @@ export function Images() {
   useLiveCatalogue("image", libraryId);
   const folderOps = useFolderOps(shell.current);
   const items = useMemo(
-    () => sortImageFiles(matching ?? [], sortKey, sortDir),
+    () => sortByValue(matching ?? [], (f) => imageSortValue(f, sortKey), sortDir),
     [matching, sortKey, sortDir],
   );
 
@@ -82,6 +84,7 @@ export function Images() {
             <SectionHeader>Files · {items.length.toLocaleString()}</SectionHeader>
             <ImageFileBrowser
               items={items}
+              sort={sort}
               viewMode={viewMode}
               cardSize={gridSize}
               scrollElement={scroller}

@@ -1,50 +1,30 @@
-import type { SortDir } from "@/components/FileSelectGrid";
-import { sortByValue } from "@/lib/fileRows";
+import { pixelCount, type FileSort } from "@/lib/fileSort";
 import { extensionOf } from "@/lib/path";
 import type { VideoFile } from "@/types/file";
 
-export type VideoSortKey =
-  | "filename"
-  | "extension"
-  | "size"
-  | "duration"
-  | "video_bitrate"
-  | "file_date"
-  | "created_at"
-  | "file_mtime";
-
-export const VIDEO_SORT_OPTIONS: { value: VideoSortKey; label: string }[] = [
-  { value: "filename", label: "Name" },
-  { value: "extension", label: "Extension" },
-  { value: "size", label: "Size" },
-  { value: "duration", label: "Duration" },
-  { value: "video_bitrate", label: "Bitrate" },
-  { value: "file_date", label: "Content date" },
-  { value: "created_at", label: "Added to library" },
-  { value: "file_mtime", label: "Date modified" },
-];
-
-function valueOf(item: VideoFile, key: VideoSortKey): string | number | null {
+export function videoSortValue(file: VideoFile, key: FileSort): string | number | null {
   switch (key) {
-    case "filename":
-      return item.filename;
+    case "name":
+      return file.filename;
     case "extension":
-      return extensionOf(item.filename);
+      return extensionOf(file.filename);
     case "size":
-      return item.size;
+      return file.size;
     case "duration":
-      return item.duration;
-    case "video_bitrate":
-      return item.video_bitrate;
-    case "file_date":
-      return item.file_date;
-    case "created_at":
-      return item.created_at;
-    case "file_mtime":
-      return item.file_mtime;
+      return file.duration;
+    case "resolution":
+      return pixelCount(file.file_width, file.file_height);
+    case "codec":
+      return file.codec_name;
+    case "bitrate":
+      return file.video_bitrate;
+    case "fps":
+      return file.file_fps;
+    case "date":
+      return file.file_date;
+    case "added":
+      return file.created_at;
+    case "modified":
+      return file.file_mtime;
   }
-}
-
-export function sortVideoFiles(items: VideoFile[], key: VideoSortKey, dir: SortDir): VideoFile[] {
-  return sortByValue(items, (item) => valueOf(item, key), dir);
 }

@@ -3,7 +3,7 @@ import { ToolbarSearch, type ViewMode } from "@/components/DataToolbar";
 import { TagColumnsMenu } from "@/components/organize/TagColumnsMenu";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import type { useOrganizeFilters } from "@/hooks/useOrganizeFilters";
-import type { useSort } from "@/hooks/useSort";
+import { sheetSort, type useSort } from "@/hooks/useSort";
 import type { organizeFields } from "@/lib/organizeSearch";
 import type { FileSortKey, FolderSortKey } from "@/lib/organizeSort";
 import type { TagColumnId } from "@/lib/organizeTags";
@@ -12,15 +12,6 @@ interface SortControl<K extends string> {
   options: { value: K; label: string }[];
   state: Pick<ReturnType<typeof useSort<K>>, "sortKey" | "sortDir" | "toggleSort">;
 }
-
-// `toggleSort` starts a newly picked key in its own direction and flips the current one.
-const forSheet = <K extends string>({ options, state }: SortControl<K>) => ({
-  options,
-  key: state.sortKey,
-  onKey: state.toggleSort,
-  dir: state.sortDir,
-  onDir: () => state.toggleSort(state.sortKey),
-});
 
 /**
  * Organize's and Audio Controls' control strip, stuck to the top of the page scroll: the name box
@@ -72,8 +63,8 @@ export function OrganizeControls({
       )}
       <ViewFilterSheet
         layout={{ mode: viewMode, onMode: onViewMode, size, onSize }}
-        folderSort={folderSort && forSheet(folderSort)}
-        sort={fileSort && forSheet(fileSort)}
+        folderSort={folderSort && sheetSort(folderSort.options, folderSort.state)}
+        sort={fileSort && sheetSort(fileSort.options, fileSort.state)}
         search={filters.search}
         onSearch={filters.setSearch}
         registry={registry}

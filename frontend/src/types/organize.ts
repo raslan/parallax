@@ -56,8 +56,17 @@ export interface FileDetails {
   height: number | null;
   codec: string | null;
   bitrate: number | null;
+  /** When it was made. An image with no date inside has none. */
+  date?: number | null;
+  /** Images only. */
+  camera?: string | null;
+  /** Audio files only. */
+  channels?: number | null;
+  sample_rate?: number | null;
   /** Videos only; null for audio and images. */
+  fps?: number | null;
   audio_tracks?: AudioTrackInfo[] | null;
+  subtitle_langs?: (string | null)[] | null;
   /** Videos only: changes when the file is rewritten. */
   version?: string | null;
 }

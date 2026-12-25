@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { SortDir } from "@/components/FileSelectGrid";
+import { defaultSortDir, type SortOption } from "@/lib/fileSort";
 
 const ascending = (): SortDir => "asc";
 
@@ -33,16 +34,20 @@ export function useSort<K extends string>(
   return { sortKey, setSortKey, sortDir, setSortDir, toggleSort };
 }
 
-/** `useSort` for a shell page, with `control` ready for `ShellBody`'s `sort`. */
-export function useShellSort<K extends string>(options: { value: K; label: string }[], initial: K) {
-  const sort = useSort(initial);
-  const { sortKey, setSortKey, sortDir, setSortDir } = sort;
-  const control = {
-    options,
-    key: sortKey,
-    onKey: setSortKey,
-    dir: sortDir,
-    onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
-  };
-  return { ...sort, control };
+/** A `useSort` as `ViewFilterSheet` takes it: a newly picked key starts in its own direction. */
+export const sheetSort = <K extends string>(
+  options: SortOption<K>[],
+  sort: Pick<ReturnType<typeof useSort<K>>, "sortKey" | "sortDir" | "toggleSort">,
+) => ({
+  options,
+  key: sort.sortKey,
+  onKey: sort.toggleSort,
+  dir: sort.sortDir,
+  onDir: () => sort.toggleSort(sort.sortKey),
+});
+
+/** `useSort` over the shared file sorts, with `control` ready for `ShellBody`'s `sort`. */
+export function useShellSort<K extends string>(options: SortOption<K | "name">[]) {
+  const sort = useSort<K | "name">("name", defaultSortDir);
+  return { ...sort, control: sheetSort(options, sort) };
 }

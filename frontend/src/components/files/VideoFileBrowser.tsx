@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Trash2 } from "lucide-react";
-import { FileList, type FileColumn } from "@/components/files/FileList";
+import { FileList, type FileColumn, type ListSort } from "@/components/files/FileList";
 import type { RowAction } from "@/components/RowMenu";
 import { FileGridCard } from "@/components/FileSelectGrid";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
@@ -16,26 +16,35 @@ const COLUMNS: FileColumn<VideoFile>[] = [
     label: "Codec",
     width: "w-16",
     from: "md",
+    sort: "codec",
     cell: (f) => (f.codec_name ? f.codec_name.toUpperCase() : "—"),
   },
   {
     label: "Resolution",
-    width: "w-20",
+    width: "w-24",
     from: "md",
+    sort: "resolution",
     cell: (f) => (f.file_width && f.file_height ? `${f.file_width}×${f.file_height}` : "—"),
   },
   {
     label: "FPS",
     width: "w-14",
     from: "lg",
+    sort: "fps",
     className: "stacked:after:content-['_fps']",
     cell: (f) => (f.file_fps != null ? f.file_fps.toFixed(2) : "—"),
   },
-  { label: "Duration", width: "w-16", cell: (f) => formatDuration(f.duration) },
+  {
+    label: "Duration",
+    width: "w-20",
+    sort: "duration",
+    cell: (f) => formatDuration(f.duration),
+  },
   {
     label: "Bitrate",
     width: "w-20",
     from: "md",
+    sort: "bitrate",
     cell: (f) => (f.video_bitrate ? formatBitrate(f.video_bitrate) : "—"),
   },
 ];
@@ -58,8 +67,10 @@ export function VideoFileBrowser({
   listHeader,
   cells,
   trailing,
+  sort,
   onDelete,
 }: {
+  sort?: ListSort;
   /** Adds Delete to each file's menu. Only the Files page deletes from here. */
   onDelete?: (file: VideoFile) => void;
   /**
@@ -123,6 +134,7 @@ export function VideoFileBrowser({
       actions={actions}
       marquee={marquee}
       columns={COLUMNS}
+      sort={sort}
       contentDate={(f) => f.file_date}
       thumbnail={(f) => (
         <VideoThumbnail

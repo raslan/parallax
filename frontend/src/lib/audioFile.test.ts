@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogueToAudioFile } from "@/lib/audioFile";
-import { sortAudioFiles } from "@/lib/audioRows";
+import { audioSortValue } from "@/lib/audioRows";
+import { sortByValue } from "@/lib/fileRows";
 import type { CatalogueRow } from "@/types/catalogue";
 
 const row = (name: string, extra: Partial<CatalogueRow> = {}): CatalogueRow => ({
@@ -18,9 +19,15 @@ const row = (name: string, extra: Partial<CatalogueRow> = {}): CatalogueRow => (
 describe("catalogueToAudioFile", () => {
   it("maps slim and heavy values and nulls what is absent", () => {
     const file = catalogueToAudioFile(
-      row("Talk.MP3", { size: 9, bitrate: 128000, taken_at: 5 }),
+      row("Talk.MP3", {
+        size: 9,
+        bitrate: 128000,
+        taken_at: 5,
+        sample_rate: 44100,
+        channels: 2,
+      }),
       "/m/lib/",
-      { id: 4, shared_audio: "[]", sample_rate: 44100, channels: 2 },
+      { id: 4, shared_audio: "[]" },
     );
     expect(file).toMatchObject({
       path: "/m/lib/d/Talk.MP3",
@@ -37,7 +44,7 @@ describe("catalogueToAudioFile", () => {
   });
 });
 
-describe("sortAudioFiles", () => {
+describe("sorting audio files", () => {
   it("keeps files with no value last in either direction", () => {
     const files = [
       catalogueToAudioFile(row("a.mp3", { id: 1 }), "/m"),
@@ -45,7 +52,7 @@ describe("sortAudioFiles", () => {
       catalogueToAudioFile(row("c.mp3", { id: 3, bitrate: 128 }), "/m"),
     ];
     const names = (dir: "asc" | "desc") =>
-      sortAudioFiles(files, "bitrate", dir).map((f) => f.filename);
+      sortByValue(files, (f) => audioSortValue(f, "bitrate"), dir).map((f) => f.filename);
     expect(names("asc")).toEqual(["b.mp3", "c.mp3", "a.mp3"]);
     expect(names("desc")).toEqual(["c.mp3", "b.mp3", "a.mp3"]);
   });

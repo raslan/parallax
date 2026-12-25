@@ -237,7 +237,7 @@ describe("Folders page", () => {
       );
     await openViewOptions();
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "ArrowDown" });
-    fireEvent.click(await screen.findByRole("option", { name: "Sort: Duration" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Duration" }));
     await waitFor(() => expect(order().at(-1)).toMatch(/\.jpg$/));
     const longestFirst = order();
     expect(longestFirst[0]).toMatch(/\.(mp4|mov)$/);
@@ -413,7 +413,7 @@ describe("Folders page", () => {
     await openViewOptions();
     const trigger = screen.getByRole("combobox", { name: "Sort" });
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
-    fireEvent.keyDown(await screen.findByRole("option", { name: "Sort: Size" }), {
+    fireEvent.keyDown(await screen.findByRole("option", { name: "Size" }), {
       key: "Enter",
     });
     closeViewOptions();

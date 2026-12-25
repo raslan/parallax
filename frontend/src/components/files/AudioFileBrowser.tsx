@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Trash2 } from "lucide-react";
-import { FileList, type FileColumn } from "@/components/files/FileList";
+import { FileList, type FileColumn, type ListSort } from "@/components/files/FileList";
 import type { RowAction } from "@/components/RowMenu";
 import { formatBitrate, formatDuration } from "@/lib/format";
 import type { AudioFile } from "@/types/audio";
@@ -10,13 +10,20 @@ const COLUMNS: FileColumn<AudioFile>[] = [
     label: "Codec",
     width: "w-16",
     from: "md",
+    sort: "codec",
     cell: (f) => (f.codec_name ? f.codec_name.toUpperCase() : "—"),
   },
-  { label: "Duration", width: "w-16", cell: (f) => formatDuration(f.duration) },
+  {
+    label: "Duration",
+    width: "w-20",
+    sort: "duration",
+    cell: (f) => formatDuration(f.duration),
+  },
   {
     label: "Bitrate",
     width: "w-20",
     from: "md",
+    sort: "bitrate",
     cell: (f) => (f.bitrate ? formatBitrate(f.bitrate) : "—"),
   },
 ];
@@ -34,8 +41,10 @@ export function AudioFileBrowser({
   marquee,
   listHeader,
   trailing,
+  sort,
   onDelete,
 }: {
+  sort?: ListSort;
   items: AudioFile[];
   scrollElement: HTMLElement | null;
   selected: ReadonlySet<number>;
@@ -68,6 +77,7 @@ export function AudioFileBrowser({
       actions={actions}
       marquee={marquee}
       columns={COLUMNS}
+      sort={sort}
       contentDate={(f) => f.file_date}
       listHeader={listHeader}
       trailing={trailing}

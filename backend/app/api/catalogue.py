@@ -33,6 +33,15 @@ class CatalogueRow(BaseModel):
     codec: str | None = None
     bitrate: int | None = None
     fps: float | None = None
+    # Video files: their audio tracks. A track with no language is "".
+    audio_count: int | None = None
+    audio_langs: list[str] | None = None
+    audio_codecs: list[str] | None = None
+    # Video files: the languages of the subtitles inside the file.
+    sub_langs: list[str] | None = None
+    # Of an audio file, or of the audio track of a video that has the most.
+    channels: int | None = None
+    sample_rate: int | None = None
     status: str | None = None
     scanned: bool | None = None
     camera: str | None = None

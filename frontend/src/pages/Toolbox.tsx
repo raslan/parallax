@@ -7,9 +7,10 @@ import { ShellBody } from "@/components/browse/ShellBody";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
 import { toolboxApi, api } from "@/lib/api";
 import type { VideoFile } from "@/types/file";
-import type { SortDir } from "@/components/FileSelectGrid";
 import { FileListHeader, ColHeader } from "@/components/FileSelectGrid";
-import { applySortDir, filterByFilename } from "@/lib/fileGrid";
+import { searchByName, sortByValue } from "@/lib/fileRows";
+import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
+import { videoSortValue } from "@/lib/videoRows";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useBulkJob } from "@/hooks/useBulkJob";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
@@ -30,15 +31,6 @@ import { Button } from "@/components/ui/button";
 import { canRetryCpu } from "@/lib/retryCpu";
 import { PageTitle } from "@/components/PageTitle";
 
-type SortKey = "filename" | "codec" | "duration" | "size";
-
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "filename", label: "Name" },
-  { value: "codec", label: "Codec" },
-  { value: "duration", label: "Duration" },
-  { value: "size", label: "Size" },
-];
-
 const FIX_LABELS = {
   done: "Fix complete",
   failed: "Fix failed",
@@ -52,32 +44,6 @@ const FIX_DEFAULTS: FixValues = {
   rotateDeg: 90,
   syncOffsetMs: 0,
 };
-
-function sortFiles(files: VideoFile[], key: SortKey, dir: SortDir): VideoFile[] {
-  const sorted = [...files].sort((a, b) => {
-    let va: number | string, vb: number | string;
-    switch (key) {
-      case "filename":
-        va = a.filename.toLowerCase();
-        vb = b.filename.toLowerCase();
-        break;
-      case "codec":
-        va = a.codec_name ?? "";
-        vb = b.codec_name ?? "";
-        break;
-      case "duration":
-        va = a.duration ?? 0;
-        vb = b.duration ?? 0;
-        break;
-      case "size":
-        va = a.size;
-        vb = b.size;
-        break;
-    }
-    return va < vb ? -1 : va > vb ? 1 : 0;
-  });
-  return applySortDir(sorted, dir);
-}
 
 export function Toolbox() {
   const queryClient = useQueryClient();
@@ -101,7 +67,7 @@ export function Toolbox() {
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const sort = useShellSort(VIDEO_SORTS);
   const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
 
@@ -113,16 +79,16 @@ export function Toolbox() {
   const displayFiles = useMemo(
     () =>
       files
-        ? sortFiles(
+        ? sortByValue(
             files.filter((f) => evaluate(f)),
-            sortKey,
+            (f) => videoSortValue(f, sortKey),
             sortDir,
           )
         : null,
     [files, evaluate, sortKey, sortDir],
   );
   const filteredFiles = useMemo(
-    () => (displayFiles ? filterByFilename(displayFiles, search) : null),
+    () => (displayFiles ? searchByName(displayFiles, search) : null),
     [displayFiles, search],
   );
   const {
@@ -161,7 +127,7 @@ export function Toolbox() {
     );
   };
 
-  const sortHeader = (label: string, key: SortKey, className: string) => (
+  const sortHeader = (label: string, key: FileSort, className: string) => (
     <ColHeader
       label={label}
       sortKey={key}
@@ -173,7 +139,7 @@ export function Toolbox() {
   );
   const listHeader = (
     <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Filename", "name", "flex-1")}
       {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
       {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
       {sortHeader("Size", "size", "w-16 justify-end shrink-0")}

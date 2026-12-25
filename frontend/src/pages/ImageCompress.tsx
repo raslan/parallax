@@ -32,9 +32,11 @@ import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
 import { LivePhotoDialog } from "@/components/image-compress/LivePhotoDialog";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
-import { ColHeader, FileListHeader, type SortDir } from "@/components/FileSelectGrid";
-import { applySortDir } from "@/lib/fileGrid";
+import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
+import { sortByValue } from "@/lib/fileRows";
+import { IMAGE_SORTS, type FileSort, type SortOption } from "@/lib/fileSort";
 import { imageFields } from "@/lib/imageFields";
+import { imageSortValue } from "@/lib/imageRows";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/components/PageTitle";
@@ -50,14 +52,9 @@ import {
   liveKeepClipAllowed,
 } from "@/lib/imageCompress";
 
-type SortKey = "filename" | "size" | "pixels" | "savings";
+type SortKey = FileSort | "savings";
 
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "filename", label: "Name" },
-  { value: "pixels", label: "Dimensions" },
-  { value: "size", label: "Size" },
-  { value: "savings", label: "Savings" },
-];
+const SORTS: SortOption<SortKey>[] = [...IMAGE_SORTS, { value: "savings", label: "Savings" }];
 
 /** How many of the images in view are sent for the "if all selected" estimate. */
 const VIEW_SAMPLE_IDS = 200;
@@ -70,7 +67,6 @@ const COMPRESS_LABELS = {
   running: (file: string) => `Compressing: ${file}`,
 };
 
-const pixels = (f: ImageFile) => (f.width ?? 0) * (f.height ?? 0);
 const dimsLabel = (f: ImageFile) => (f.width && f.height ? `${f.width}×${f.height}` : "—");
 
 /** The sampled out/in ratio of an image's format group; null while that group has no estimate. */
@@ -128,7 +124,7 @@ export function ImageCompress() {
 
   const { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps } =
     useSelection<number>();
-  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const sort = useShellSort(SORTS);
   const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
@@ -207,20 +203,15 @@ export function ImageCompress() {
   const savingsEstimate = sortKey === "savings" ? estimate : undefined;
   const sorted = useMemo(() => {
     if (!matching) return null;
-    const ratio = (f: ImageFile) => groupRatio(savingsEstimate, f.extension) ?? 2;
-    const list = [...matching].sort((a, b) => {
-      switch (sortKey) {
-        case "filename":
-          return a.filename.localeCompare(b.filename, undefined, { numeric: true });
-        case "size":
-          return a.size - b.size;
-        case "pixels":
-          return pixels(a) - pixels(b);
-        case "savings":
-          return ratio(b) - ratio(a);
-      }
-    });
-    return applySortDir(list, sortDir as SortDir);
+    const saved = (f: ImageFile) => {
+      const ratio = groupRatio(savingsEstimate, f.extension);
+      return ratio === null ? null : 1 - ratio;
+    };
+    return sortByValue(
+      matching,
+      (f) => (sortKey === "savings" ? saved(f) : imageSortValue(f, sortKey)),
+      sortDir,
+    );
   }, [matching, sortKey, sortDir, savingsEstimate]);
   const orderedIds = useMemo(() => (sorted ?? []).map((f) => f.id), [sorted]);
   useSelectionOrder(setOrder, orderedIds);
@@ -422,8 +413,8 @@ export function ImageCompress() {
   );
   const listHeader = (
     <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-      {sortHeader("Filename", "filename", "flex-1")}
-      {sortHeader("Dimensions", "pixels", "w-24 justify-end shrink-0")}
+      {sortHeader("Filename", "name", "flex-1")}
+      {sortHeader("Resolution", "resolution", "w-24 justify-end shrink-0")}
       {sortHeader("Current", "size", "w-16 justify-end shrink-0")}
       <span className="w-16 text-right shrink-0 text-3xs uppercase tracking-wider text-muted-foreground">
         Estimated

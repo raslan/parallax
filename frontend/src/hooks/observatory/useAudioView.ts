@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { AUDIO_SORTS } from "@/lib/fileSort";
 import { audioEntryFields } from "@/lib/observatoryFields";
 import { groupByFolder } from "@/lib/observatoryGroups";
 import type { FavoritesLayout, LibraryBrowse } from "@/types/observatory";
@@ -14,7 +15,8 @@ import { useCurrentRoot } from "./useCurrentRoot";
  */
 export function useAudioView() {
   const { rootId, root } = useCurrentRoot();
-  const { sort, dir, setSort, toggleDir, favoritesFirst, toggleFavoritesFirst } = useEntrySort();
+  const { sort, dir, setSort, toggleDir, favoritesFirst, toggleFavoritesFirst } =
+    useEntrySort(AUDIO_SORTS);
   const { path, folder, openFolder } = useStartFolder(
     root?.audioStart ?? null,
     { kind: "audio", sort, dir, favoritesFirst },

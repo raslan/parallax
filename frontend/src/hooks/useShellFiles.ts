@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useLibraryBrowse } from "@/hooks/useLibraryBrowse";
-import { useSort } from "@/hooks/useSort";
-import type { FolderSortKey } from "@/lib/organizeSort";
+import { sheetSort, useSort } from "@/hooks/useSort";
+import { FOLDER_SORT_OPTIONS, folderSortDefaultDir, type FolderSortKey } from "@/lib/organizeSort";
 import { api, audioLibrariesApi, imageApi, observatoryApi, qk } from "@/lib/api";
 import { folderView } from "@/lib/libraryScope";
 import { catalogueToAudioFile } from "@/lib/audioFile";
@@ -74,7 +74,12 @@ export function useShellFiles(pageKey: string, kind: CatalogueKind) {
     [rows, browse.folder, browse.scope],
   );
 
-  const folderSort = useSort<FolderSortKey>("name");
+  const sort = useSort<FolderSortKey>("name", folderSortDefaultDir);
+  /** `control` is for the sheet, which offers it only where there are folders to sort. */
+  const folderSort = {
+    ...sort,
+    control: view?.folders.length ? sheetSort(FOLDER_SORT_OPTIONS, sort) : undefined,
+  };
 
   // Without them there is no root path, and a page would load forever.
   const librariesError =

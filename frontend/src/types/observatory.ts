@@ -1,18 +1,11 @@
 import type { FieldDef, useQueryBuilder } from "@/hooks/useQueryBuilder";
+import type { FileSort, SortOption } from "@/lib/fileSort";
 import type { GridSize } from "@/lib/observatoryGrid";
 import type { CatalogueRow } from "@/types/catalogue";
 
 export type ObsKind = "video" | "image" | "audio";
 
-export type ObsSort =
-  | "name"
-  | "extension"
-  | "size"
-  | "duration"
-  | "bitrate"
-  | "date"
-  | "added"
-  | "modified";
+export type ObsSort = FileSort;
 export type ObsSortDir = "asc" | "desc";
 
 export type LibraryKind = "all" | "image" | "video";
@@ -30,6 +23,8 @@ export type ObsViewOptions = {
   onKind?: (v: LibraryKind) => void;
   gridSize?: GridSize;
   onGridSize?: (v: GridSize) => void;
+  /** The sorts the page's files have values for; all of them when left out. */
+  sorts?: SortOption[];
   sort: ObsSort;
   sortDir: ObsSortDir;
   /** Choose a sort key; it starts in its own direction. */

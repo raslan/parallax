@@ -32,22 +32,15 @@ import { SkippedImages } from "@/components/SkippedImages";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { UpscalePanel } from "@/components/image-upscale/UpscalePanel";
-import type { SortDir } from "@/components/FileSelectGrid";
-import { applySortDir } from "@/lib/fileGrid";
+import { sortByValue } from "@/lib/fileRows";
+import { IMAGE_SORTS } from "@/lib/fileSort";
 import { imageFields } from "@/lib/imageFields";
+import { imageSortValue } from "@/lib/imageRows";
 import { Button } from "@/components/ui/button";
 import { describeSelection, sumSizeOf } from "@/lib/format";
 import { countConvertedToJpeg } from "@/lib/imageFormats";
 import { exceedsCap, outputDims } from "@/lib/upscale";
 import { PageTitle } from "@/components/PageTitle";
-
-type SortKey = "filename" | "size" | "pixels";
-
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "filename", label: "Name" },
-  { value: "pixels", label: "Dimensions" },
-  { value: "size", label: "Size" },
-];
 
 const UPSCALE_LABELS = {
   done: "Upscale complete",
@@ -56,20 +49,6 @@ const UPSCALE_LABELS = {
 };
 
 const pixels = (f: ImageFile) => (f.width ?? 0) * (f.height ?? 0);
-
-function sortImages(files: ImageFile[], key: SortKey, dir: SortDir): ImageFile[] {
-  const sorted = [...files].sort((a, b) => {
-    switch (key) {
-      case "filename":
-        return a.filename.localeCompare(b.filename, undefined, { numeric: true });
-      case "size":
-        return a.size - b.size;
-      case "pixels":
-        return pixels(a) - pixels(b);
-    }
-  });
-  return applySortDir(sorted, dir);
-}
 
 export function ImageUpscale() {
   const qc = useQueryClient();
@@ -83,7 +62,7 @@ export function ImageUpscale() {
   const keepOriginal = originals !== "overwrite";
   const confirm = useConfirm();
 
-  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const sort = useShellSort(IMAGE_SORTS);
   const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
@@ -110,7 +89,7 @@ export function ImageUpscale() {
   const gpuAvailable = tierData?.gpu_available ?? false;
 
   const filteredFiles = useMemo(
-    () => (matching ? sortImages(matching, sortKey, sortDir) : null),
+    () => (matching ? sortByValue(matching, (f) => imageSortValue(f, sortKey), sortDir) : null),
     [matching, sortKey, sortDir],
   );
   const { selected, toggle, selectAll, selectNone, orderedIds, selectedFiles, marqueeProps } =

@@ -47,6 +47,14 @@ export interface VideoFile {
   container: string | null;
   /** null: scanned before tracks were recorded; []: the file has none. */
   audio_tracks: AudioTrack[] | null;
+  /** Summed up from the tracks, so a page can filter without loading them. Null when unknown. */
+  audio_count: number | null;
+  /** Language codes, "" for a track that names none. */
+  audio_langs: string[] | null;
+  audio_codecs: string[] | null;
+  /** Of the audio track that has the most. */
+  channels: number | null;
+  sub_langs: string[] | null;
   subtitle_tracks: SubtitleTrack[] | null;
   attachment_count: number | null;
 }

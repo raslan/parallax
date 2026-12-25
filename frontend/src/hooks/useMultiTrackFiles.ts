@@ -6,8 +6,9 @@ import type { FileSortKey } from "@/lib/organizeSort";
 import type { SortDir } from "@/components/FileSelectGrid";
 import type { FileDetails, OrganizeFile } from "@/types/organize";
 
-// Every file here is a video (no Type filter); tags are read from Organize's folder only.
-const FIELDS = organizeFields.filter((f) => f.key !== "kind" && !f.key.startsWith("tag_"));
+// Every file here is a video; tags are read from Organize's folder only.
+const NOT_VIDEO = new Set(["kind", "format", "camera", "sample_rate"]);
+const FIELDS = organizeFields.filter((f) => !NOT_VIDEO.has(f.key) && !f.key.startsWith("tag_"));
 
 /**
  * The open folder's videos with 2+ audio tracks (known once details arrive), filtered, sorted

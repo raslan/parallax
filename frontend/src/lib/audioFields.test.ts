@@ -54,24 +54,38 @@ describe("audioFields", () => {
     ["pcm_s16le", "pcm"],
     ["pcm_s24be", "pcm"],
     ["wmav2", "wma"],
-    ["ac3", "other"],
+    ["ac3", "ac3"],
+    ["eac3", "eac3"],
+    ["tta", "other"],
   ])("files a %s recording under one codec choice, %s", (codec, choice) => {
     const f = audioFields.find((x) => x.key === "codec")!;
     const picked = f.options!.filter((o) => f.test!(row({ codec_name: codec }), "eq", o.value));
     expect(picked.map((o) => o.value)).toEqual([choice]);
   });
 
-  it("has exactly the eight named fields", () => {
-    expect(audioFields.map((f) => f.key).sort()).toEqual([
-      "added",
-      "codec",
-      "date",
-      "duration",
-      "favorite",
-      "file_modified",
-      "filename",
+  it("has a field for everything a recording carries", () => {
+    expect(audioFields.map((f) => f.key)).toEqual([
+      "extension",
       "size",
+      "duration",
+      "codec",
+      "bitrate",
+      "channels",
+      "sample_rate",
+      "date",
+      "added",
+      "file_modified",
+      "favorite",
+      "filename",
     ]);
+  });
+
+  it("reads the bitrate in kbps and the sample rate in kHz", () => {
+    const of = (key: string) => audioFields.find((x) => x.key === key)!;
+    expect(of("bitrate").test!(row({ bitrate: 192000 }), "gt", 128)).toBe(true);
+    expect(of("bitrate").test!(row({ bitrate: null }), "lt", 128)).toBe(false);
+    expect(of("sample_rate").test!(row({ sample_rate: 44100 }), "eq", 44.1)).toBe(true);
+    expect(of("sample_rate").test!(row({ sample_rate: 22050 }), "lt", 44.1)).toBe(true);
   });
 
   it("duration gt / lt", () => {

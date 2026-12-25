@@ -215,6 +215,41 @@ describe("Files", () => {
     closeViewOptions();
     await waitFor(() => expect(screen.queryByText(/selected/)).toBeNull());
   });
+
+  it("finds a folder by name, and starts with an empty box inside it", async () => {
+    calls.catalogue.mockResolvedValue([
+      row(1, "top.mp4"),
+      row(2, "sub/deep.mp4"),
+      row(3, "b/c.mp4"),
+    ]);
+    renderPage("/files?lib=1");
+    await screen.findByText("top.mp4");
+    let sheet = await openViewOptions();
+    fireEvent.change(within(sheet).getByLabelText("Filter by name…"), { target: { value: "SUB" } });
+    closeViewOptions();
+    expect(screen.queryByRole("link", { name: /^b/ })).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: /sub/ }));
+    expect(await screen.findByText("deep.mp4")).toBeTruthy();
+    sheet = await openViewOptions();
+    expect(within(sheet).getByLabelText<HTMLInputElement>("Filter by name…").value).toBe("");
+  });
+
+  it("sorts from a list column's header, largest first", async () => {
+    calls.catalogue.mockResolvedValue([
+      { ...row(1, "a.mp4"), size: 5 },
+      { ...row(2, "b.mp4"), size: 9 },
+    ]);
+    renderPage("/files?lib=1");
+    await screen.findByText("a.mp4");
+    const sheet = await openViewOptions();
+    fireEvent.click(within(sheet).getByRole("button", { name: "List view" }));
+    closeViewOptions();
+    const names = () => screen.getAllByText(/^[ab]\.mp4$/).map((el) => el.textContent);
+    expect(names()).toEqual(["a.mp4", "b.mp4"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Size" }));
+    expect(names()).toEqual(["b.mp4", "a.mp4"]);
+    expect(screen.getByRole("button", { name: "Sort by Size, descending" })).toBeTruthy();
+  });
 });
 
 describe("Files folder actions", () => {

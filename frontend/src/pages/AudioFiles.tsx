@@ -19,13 +19,14 @@ import { useShellSort } from "@/hooks/useSort";
 import { useShellAudioFiles } from "@/hooks/useShellFiles";
 import { audioFilesApi } from "@/lib/api";
 import { audioFields } from "@/lib/audioFields";
-import { AUDIO_SORT_OPTIONS, sortAudioFiles } from "@/lib/audioRows";
-import { searchByName } from "@/lib/fileRows";
+import { audioSortValue } from "@/lib/audioRows";
+import { searchByName, sortByValue } from "@/lib/fileRows";
+import { AUDIO_SORTS } from "@/lib/fileSort";
 import { sumSizeOf } from "@/lib/format";
 import type { AudioFile } from "@/types/audio";
 
 export function AudioFiles() {
-  const sort = useShellSort(AUDIO_SORT_OPTIONS, "filename");
+  const sort = useShellSort(AUDIO_SORTS);
   const { sortKey, sortDir } = sort;
   const [search, setSearch] = useState("");
   // Folders only: audio files have no thumbnails, so they are always a list.
@@ -38,12 +39,12 @@ export function AudioFiles() {
   const { shell, libraryId, files } = useShellAudioFiles("audio-files");
   const items = useMemo(
     () =>
-      sortAudioFiles(
+      sortByValue(
         searchByName(
           (files ?? []).filter((f) => evaluate(f)),
           search,
         ),
-        sortKey,
+        (f) => audioSortValue(f, sortKey),
         sortDir,
       ),
     [files, evaluate, search, sortKey, sortDir],
@@ -101,6 +102,7 @@ export function AudioFiles() {
               <SectionHeader>Files · {items.length.toLocaleString()}</SectionHeader>
               <AudioFileBrowser
                 items={items}
+                sort={sort}
                 scrollElement={scroller}
                 selected={picked}
                 onToggle={toggle}

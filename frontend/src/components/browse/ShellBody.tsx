@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -84,6 +84,15 @@ export function ShellBody<T, S extends string>({
   const { foldersQ, folders, cards, current, browse, view, folderSort } = shell;
   const catalogue = browse.catalogue;
 
+  // The name box finds the folder to open, so it starts empty inside it.
+  const place = `${browse.library}|${browse.folder}`;
+  const searchedIn = useRef(place);
+  useEffect(() => {
+    if (searchedIn.current === place) return;
+    searchedIn.current = place;
+    onSearch("");
+  }, [place, onSearch]);
+
   if (foldersQ.isLoading) return <GridSkeleton />;
   if (foldersQ.error) {
     return <QueryError error={foldersQ.error} onRetry={() => void foldersQ.refetch()} />;
@@ -133,6 +142,7 @@ export function ShellBody<T, S extends string>({
       sortKey={folderSort.sortKey}
       sortDir={folderSort.sortDir}
       onSort={folderSort.toggleSort}
+      search={search}
       actions={
         <div className="flex items-center gap-2">
           {desktop && (
@@ -145,6 +155,7 @@ export function ShellBody<T, S extends string>({
           )}
           <ViewFilterSheet
             layout={layout}
+            folderSort={folderSort.control}
             sort={sort}
             search={search}
             onSearch={onSearch}

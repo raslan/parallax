@@ -32,6 +32,7 @@ export function LibraryBrowse({
   sortKey,
   sortDir,
   onSort,
+  search,
   actions,
   onRename,
   onMerge,
@@ -51,6 +52,8 @@ export function LibraryBrowse({
   sortKey: FolderSortKey;
   sortDir: SortDir;
   onSort: (key: FolderSortKey) => void;
+  /** The page's name box: it narrows the folder cards too. */
+  search?: string;
   /** The page's controls at the right of the scope pill (its View & Filter button). */
   actions?: ReactNode;
   /** The folder cards' own buttons (the Files pages). */
@@ -91,6 +94,7 @@ export function LibraryBrowse({
         sortKey={sortKey}
         sortDir={sortDir}
         onSort={onSort}
+        search={search}
         linkTo={(path) => linkTo(path === LIBRARIES ? null : path)}
         emptyDescription="Nothing in this folder yet."
         onRename={onRename}

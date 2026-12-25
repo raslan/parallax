@@ -1,14 +1,23 @@
 import type { FieldDef, Operator } from "@/hooks/useQueryBuilder";
 import type { FileDetails, OrganizeFile, OrganizeTagInfo } from "@/types/organize";
+import { trackLanguage } from "@/lib/audioTracks";
+import { AUDIO_CODECS, IMAGE_FORMATS, VIDEO_CODECS } from "@/lib/codecChoices";
 import {
+  bitrateField,
+  cameraField,
+  channelsField,
+  codecField,
   dateField,
   durationField,
+  extensionField,
   filenameField,
+  languageField,
+  numberField,
   orientationField,
   resolutionField,
+  sampleRateField,
   sizeField,
 } from "@/lib/fileFieldFactories";
-import { extensionOf } from "@/lib/path";
 
 type OrganizeRow = OrganizeFile & {
   details?: FileDetails | null;
@@ -33,13 +42,8 @@ function tagValue(row: OrganizeRow, name: string): string | undefined {
   return row.tags?.fields[name] ?? "";
 }
 
-function textOf(value: unknown): string {
-  return (value as { text?: string } | null)?.text ?? "";
-}
-
-/** Case-insensitive, NFC-normalised comparison for the extension and codec fields. */
+/** Case-insensitive, NFC on both sides so decomposed (macOS) text matches a composed query. */
 function matchText(subjectRaw: string, operator: Operator, raw: string): boolean {
-  // NFC both sides so decomposed (macOS) names match composed queries.
   const s = subjectRaw.normalize("NFC").toLowerCase();
   const q = raw.normalize("NFC").toLowerCase();
   switch (operator) {
@@ -56,45 +60,23 @@ function matchText(subjectRaw: string, operator: Operator, raw: string): boolean
   }
 }
 
+const codecOf = (kind: OrganizeFile["kind"]) => (r: OrganizeRow) =>
+  r.kind === kind ? r.details?.codec : null;
+
+const tracksOf = (r: OrganizeRow) => r.details?.audio_tracks;
+
+/** Known from the file listing; every other field waits for details or tags to load. */
+export const LISTED_FIELDS = new Set(["name", "extension", "kind", "size", "file_modified"]);
+
 /**
- * Organize's filter fields. Name, size, file added, duration, resolution and
- * orientation are the shared definitions Cleanup uses (`fileFieldFactories`); name
- * adds starts/ends/exact/regex and NFC matching, the size presets suit a mixed
- * folder. Details-backed fields are false until a file's details have loaded.
+ * Organize's filter fields: the ones the library pages have, for all three kinds of file at once,
+ * then the embedded tags. A field that needs details is false until a file's details have loaded.
  */
 export const organizeFields: FieldDef<OrganizeRow>[] = [
-  filenameField((r) => r.name, {
-    key: "name",
-    label: "Name",
-    operators: [
-      "contains",
-      "not_contains",
-      "fuzzy_contains",
-      "starts_with",
-      "ends_with",
-      "eq",
-      "regex",
-    ],
-    nfc: true,
-  }),
-  {
-    key: "extension",
-    label: "Extension",
-    category: "search",
-    valueType: "text",
-    operators: ["eq", "neq"],
-    defaultOperator: "eq",
-    defaultValue: { text: "" },
-    test: (row, operator, value) => {
-      const q = textOf(value).trim().replace(/^\./, "");
-      if (!q) return true;
-      return matchText(extensionOf(row.name), operator, q);
-    },
-  },
   {
     key: "kind",
     label: "Type",
-    category: "label",
+    category: "numeric",
     valueType: "select",
     operators: ["eq", "neq"],
     defaultOperator: "eq",
@@ -107,6 +89,7 @@ export const organizeFields: FieldDef<OrganizeRow>[] = [
     ],
     test: (row, operator, value) => (operator === "neq" ? row.kind !== value : row.kind === value),
   },
+  extensionField((r) => r.name),
   sizeField((r) => r.size, {
     defaultValue: 100,
     presets: [
@@ -116,7 +99,6 @@ export const organizeFields: FieldDef<OrganizeRow>[] = [
       { label: "1 GB", value: 1000 },
     ],
   }),
-  dateField("file_modified", "Date modified", (r) => r.mtime),
   durationField((r) => r.details?.duration),
   resolutionField(
     (r) => r.details?.width,
@@ -126,43 +108,48 @@ export const organizeFields: FieldDef<OrganizeRow>[] = [
     (r) => r.details?.width,
     (r) => r.details?.height,
   ),
-  {
-    key: "codec",
-    label: "Codec",
-    category: "search",
-    valueType: "text",
-    operators: ["eq", "neq", "contains", "not_contains"],
-    defaultOperator: "eq",
-    defaultValue: { text: "" },
-    test: (row, operator, value) => {
-      const codec = row.details?.codec;
-      if (codec == null) return false;
-      const q = textOf(value).trim();
-      if (!q) return true;
-      return matchText(codec, operator, q);
-    },
-  },
-  {
-    key: "bitrate",
-    label: "Bitrate",
-    category: "numeric",
-    valueType: "number",
-    operators: ["gt", "lt"],
+  codecField(codecOf("video"), VIDEO_CODECS),
+  codecField(codecOf("image"), IMAGE_FORMATS, { key: "format", label: "Format" }),
+  bitrateField((r) => r.details?.bitrate, 5000, [128, 320, 5000, 10000]),
+  numberField((r) => r.details?.fps, {
+    key: "fps",
+    label: "Framerate",
+    defaultOperator: "lt",
+    defaultValue: 24,
+    unitLabel: "fps",
+  }),
+  languageField("audio_language", "Audio language", (r) =>
+    tracksOf(r)?.map((t) => trackLanguage(t.language)),
+  ),
+  codecField(
+    (r) => codecOf("audio")(r) ?? tracksOf(r)?.flatMap((t) => t.codec ?? []),
+    AUDIO_CODECS,
+    { key: "audio_codec", label: "Audio codec" },
+  ),
+  channelsField(
+    (r) => r.details?.channels ?? Math.max(0, ...(tracksOf(r) ?? []).map((t) => t.channels ?? 0)),
+  ),
+  numberField((r) => tracksOf(r)?.length, {
+    key: "audio_tracks",
+    label: "Audio tracks",
+    operators: ["gt", "lt", "eq"],
     defaultOperator: "gt",
-    defaultValue: 5000,
-    unitLabel: "kbps",
-    test: (row, operator, value) => {
-      const b = row.details?.bitrate;
-      if (b == null) return false;
-      const kbps = b / 1000;
-      return operator === "gt" ? kbps > (value as number) : kbps < (value as number);
-    },
-  },
+    defaultValue: 1,
+  }),
+  sampleRateField((r) => r.details?.sample_rate),
+  languageField("subtitle_language", "Embedded subtitles", (r) =>
+    r.details?.subtitle_langs?.map(trackLanguage),
+  ),
+  cameraField((r) => r.details?.camera),
+  dateField("date", "Content date", (r) => r.details && (r.details.date ?? r.mtime)),
+  dateField("file_modified", "Date modified", (r) => r.mtime),
+  filenameField((r) => r.name, "name"),
   // Tags stream in after the list, like details: false until a file's tags have loaded.
   ...TAG_FILTERS.map(([name, label]): FieldDef<OrganizeRow> => ({
     key: `tag_${name}`,
     label: `Tag: ${label}`,
-    category: "search",
+    category: "label",
+    group: "Tags",
     valueType: "text",
     operators: ["contains", "not_contains", "eq", "neq"],
     defaultOperator: "contains",
@@ -170,7 +157,7 @@ export const organizeFields: FieldDef<OrganizeRow>[] = [
     test: (row, operator, value) => {
       const v = tagValue(row, name);
       if (v === undefined) return false;
-      const q = textOf(value).trim();
+      const q = ((value as { text?: string } | null)?.text ?? "").trim();
       if (!q) return true;
       return matchText(v, operator, q);
     },
@@ -179,6 +166,7 @@ export const organizeFields: FieldDef<OrganizeRow>[] = [
     key: "tag_missing",
     label: "Missing tag",
     category: "label",
+    group: "Tags",
     valueType: "select",
     operators: ["eq", "neq"],
     defaultOperator: "eq",

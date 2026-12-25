@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { videoFields } from "@/lib/videoFields";
 import { catalogueToVideoFile } from "@/lib/videoFile";
-import { VIDEO_SORT_OPTIONS, type VideoSortKey } from "@/lib/videoRows";
+import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
 import { closeViewOptions, openViewOptions } from "@/test/viewOptions";
 import type { VideoFile } from "@/types/file";
 import { ViewFilterSheet } from "./ViewFilterSheet";
@@ -45,7 +45,7 @@ function Page({
 }) {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [size, setSize] = useState(180);
-  const [sortKey, setSortKey] = useState<VideoSortKey>("filename");
+  const [sortKey, setSortKey] = useState<FileSort>("name");
   const [dir, setDir] = useState<"asc" | "desc">("asc");
   const [search, setSearch] = useState("");
   const builder = useQueryBuilder(videoFields);
@@ -54,7 +54,7 @@ function Page({
       <ViewFilterSheet
         layout={{ mode: viewMode, onMode: setViewMode, size, onSize: setSize }}
         sort={{
-          options: VIDEO_SORT_OPTIONS,
+          options: VIDEO_SORTS,
           key: sortKey,
           onKey: setSortKey,
           dir,

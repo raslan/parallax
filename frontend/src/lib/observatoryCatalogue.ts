@@ -1,4 +1,6 @@
+import { defaultSortDir, pixelCount } from "@/lib/fileSort";
 import { naturalCompare } from "@/lib/naturalSort";
+import { extensionOf } from "@/lib/path";
 import type { CatalogueRow } from "@/types/catalogue";
 import type {
   ObsAllEntry,
@@ -186,18 +188,22 @@ const display = (f: ObsFolder) => f.alias ?? f.name;
 const byFolderName = (a: ObsFolder, b: ObsFolder) =>
   naturalCompare(display(a), display(b)) || (a.relPath < b.relPath ? -1 : 1);
 
-const ASCENDING_FIRST = new Set<ObsSort>(["name", "extension"]);
-
 function sortValue(e: ObsEntry, sort: ObsSort): number | string | null {
   switch (sort) {
     case "extension":
-      return e.name.slice(e.name.lastIndexOf(".")).toLowerCase();
+      return extensionOf(e.name);
     case "size":
       return e.size;
     case "duration":
       return e.duration;
+    case "resolution":
+      return pixelCount(e.width, e.height);
+    case "codec":
+      return e.kind === "image" ? null : (e.row?.codec ?? null);
     case "bitrate":
-      return e.duration ? (e.size * 8) / e.duration : null;
+      return e.row?.bitrate ?? null;
+    case "fps":
+      return e.row?.fps ?? null;
     case "added":
       return e.addedAt ?? e.mtime;
     case "modified":
@@ -220,7 +226,7 @@ function sortEntries<T extends ObsEntry>(
 
 /** The natural name breaks every tie; a file with no value for the key stays last either way. */
 function sortByKey<T extends ObsEntry>(entries: T[], sort: ObsSort, dir?: ObsSortDir): T[] {
-  const desc = dir === undefined ? !ASCENDING_FIRST.has(sort) : dir === "desc";
+  const desc = (dir ?? defaultSortDir(sort)) === "desc";
   const byName = [...entries].sort((a, b) => naturalCompare(a.name, b.name));
   if (sort === "name") return desc ? byName.reverse() : byName;
   const valued: [number | string, T][] = [];

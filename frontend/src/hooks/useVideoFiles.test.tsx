@@ -50,7 +50,7 @@ describe("useVideoFiles", () => {
     );
 
     const { result } = renderHook(
-      () => useVideoFiles("video-files", "", "filename", "asc", () => true),
+      () => useVideoFiles("video-files", "", "name", "asc", () => true),
       {
         wrapper,
       },

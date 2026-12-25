@@ -328,16 +328,17 @@ describe("Audio page", () => {
       fireEvent.keyDown(sortBox(), { key: "ArrowDown" });
       const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
       expect(options).toEqual([
-        "Sort: Name",
-        "Sort: Extension",
-        "Sort: Size",
-        "Sort: Duration",
-        "Sort: Bitrate",
-        "Sort: Content date",
-        "Sort: Added to library",
-        "Sort: Date modified",
+        "Name",
+        "Extension",
+        "Size",
+        "Duration",
+        "Codec",
+        "Bitrate",
+        "Content date",
+        "Added to library",
+        "Date modified",
       ]);
-      fireEvent.click(screen.getByRole("option", { name: "Sort: Duration" }));
+      fireEvent.click(screen.getByRole("option", { name: "Duration" }));
       const toggle = await screen.findByRole("button", {
         name: "Descending: Z to A, largest first",
       });
@@ -355,7 +356,7 @@ describe("Audio page", () => {
       expect(order()[0]).toBe("Play Café ambience — Lisboa.mp3");
       await openViewOptions();
       fireEvent.keyDown(sortBox(), { key: "ArrowDown" });
-      fireEvent.click(await screen.findByRole("option", { name: "Sort: Size" }));
+      fireEvent.click(await screen.findByRole("option", { name: "Size" }));
       closeViewOptions();
       await waitFor(() => expect(order()[0]).toBe("Play forest at dawn.wav"));
     });

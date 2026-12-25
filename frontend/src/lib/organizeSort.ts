@@ -1,5 +1,13 @@
 import type { SortDir } from "@/components/FileSelectGrid";
+import {
+  defaultSortDir,
+  FILE_SORTS,
+  pixelCount,
+  type FileSort,
+  type SortOption,
+} from "@/lib/fileSort";
 import { naturalCompare } from "@/lib/naturalSort";
+import { extensionOf } from "@/lib/path";
 import type { FileDetails, FolderNodeInfo, OrganizeFile, OrganizeTagInfo } from "@/types/organize";
 
 export type FolderSortKey = "files" | "size" | "name";
@@ -12,32 +20,22 @@ type TagSortKey =
   | "tag_genre"
   | "tag_date";
 
-export type FileSortKey =
-  | "name"
-  | "size"
-  | "added"
-  | "kind"
-  | "duration"
-  | "resolution"
-  | "codec"
-  | "bitrate"
-  | TagSortKey;
+/** Files here are in no library, so "Added to library" is the one shared sort they lack. */
+type SharedSort = Exclude<FileSort, "added">;
+
+export type FileSortKey = SharedSort | "kind" | TagSortKey;
 
 export const FOLDER_SORT_OPTIONS: { value: FolderSortKey; label: string }[] = [
-  { value: "files", label: "Files" },
-  { value: "size", label: "Size" },
   { value: "name", label: "Name" },
+  { value: "size", label: "Size" },
+  { value: "files", label: "Files" },
 ];
 
+const isShared = (o: SortOption): o is SortOption<SharedSort> => o.value !== "added";
+
 export const FILE_SORT_OPTIONS: { value: FileSortKey; label: string }[] = [
-  { value: "name", label: "Name" },
-  { value: "size", label: "Size" },
-  { value: "added", label: "Date modified" },
+  ...FILE_SORTS.filter(isShared),
   { value: "kind", label: "Type" },
-  { value: "duration", label: "Duration" },
-  { value: "resolution", label: "Resolution" },
-  { value: "codec", label: "Codec" },
-  { value: "bitrate", label: "Bitrate" },
   { value: "tag_title", label: "Tag: Title" },
   { value: "tag_description", label: "Tag: Description" },
   { value: "tag_artist", label: "Tag: Artist" },
@@ -50,9 +48,9 @@ export const FILE_SORT_OPTIONS: { value: FileSortKey; label: string }[] = [
 export const folderSortDefaultDir = (key: FolderSortKey): SortDir =>
   key === "name" ? "asc" : "desc";
 
-/** Text-like keys ascending; measures (size, dates, duration, …) largest/newest first. */
+/** The shared directions; Type and the tags are text, so they read A to Z too. */
 export const fileSortDefaultDir = (key: FileSortKey): SortDir =>
-  key === "name" || key === "kind" || key === "codec" || key.startsWith("tag_") ? "asc" : "desc";
+  key === "kind" || key.startsWith("tag_") ? "asc" : defaultSortDir(key);
 
 /**
  * Sorts a copy of `folders`. Names use the locale-aware natural compare (so
@@ -77,23 +75,38 @@ export function sortFolders(
 const KIND_ORDER: Record<OrganizeFile["kind"], number> = { video: 0, image: 1, audio: 2, other: 3 };
 
 /** The value a details-backed key sorts on, or null when the file has none (yet). */
-function detailValue(d: FileDetails | null | undefined, key: FileSortKey): number | string | null {
+function detailValue(
+  d: FileDetails | null | undefined,
+  key: FileSortKey,
+  mtime: number,
+): number | string | null {
   if (!d) return null;
   switch (key) {
     case "duration":
       return d.duration;
     case "resolution":
-      return d.width != null && d.height != null ? d.width * d.height : null;
+      return pixelCount(d.width, d.height);
     case "codec":
       return d.codec;
     case "bitrate":
       return d.bitrate;
+    case "fps":
+      return d.fps ?? null;
+    case "date":
+      return d.date ?? mtime;
     default:
       return null;
   }
 }
 
-const DETAIL_KEYS = new Set<FileSortKey>(["duration", "resolution", "codec", "bitrate"]);
+const DETAIL_KEYS = new Set<FileSortKey>([
+  "duration",
+  "resolution",
+  "codec",
+  "bitrate",
+  "fps",
+  "date",
+]);
 
 /** A tag key's value for a file, or null when its tags haven't loaded or lack that tag. */
 function tagSortValue(t: OrganizeTagInfo | null | undefined, key: FileSortKey): string | null {
@@ -102,8 +115,8 @@ function tagSortValue(t: OrganizeTagInfo | null | undefined, key: FileSortKey): 
 
 /**
  * Sorts a copy of `files` by `key`. Name/codec use the natural compare,
- * resolution the pixel count. For the details-backed keys (duration, resolution,
- * codec, bitrate) and the tag keys, files without that value — details or tags not
+ * resolution the pixel count. For the details-backed keys (`DETAIL_KEYS`) and the
+ * tag keys, files without that value — details or tags not
  * loaded, failed, or the field is empty — go last in input order, whatever the
  * direction. Ties keep their input order in both directions.
  */
@@ -121,7 +134,7 @@ export function sortFiles(
     for (const f of files) {
       const v = key.startsWith("tag_")
         ? tagSortValue(tags?.[f.path], key)
-        : detailValue(details[f.path], key);
+        : detailValue(details[f.path], key, f.mtime);
       if (v == null) missing.push(f);
       else known.push({ f, v });
     }
@@ -138,8 +151,10 @@ export function sortFiles(
     switch (key) {
       case "size":
         return a.size - b.size;
-      case "added":
+      case "modified":
         return a.mtime - b.mtime;
+      case "extension":
+        return naturalCompare(extensionOf(a.name), extensionOf(b.name));
       case "kind":
         return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
       default:

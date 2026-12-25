@@ -19,12 +19,12 @@ import { useShellSort } from "@/hooks/useSort";
 import { useVideoFiles } from "@/hooks/useVideoFiles";
 import { api } from "@/lib/api";
 import { sumSizeOf } from "@/lib/format";
+import { VIDEO_SORTS } from "@/lib/fileSort";
 import { videoFields } from "@/lib/videoFields";
-import { VIDEO_SORT_OPTIONS } from "@/lib/videoRows";
 import type { VideoFile } from "@/types/file";
 
 export function Files() {
-  const sort = useShellSort(VIDEO_SORT_OPTIONS, "filename");
+  const sort = useShellSort(VIDEO_SORTS);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(180);
   const [search, setSearch] = useState("");
@@ -82,6 +82,7 @@ export function Files() {
             <SectionHeader>Files · {items.length.toLocaleString()}</SectionHeader>
             <VideoFileBrowser
               items={items}
+              sort={sort}
               viewMode={viewMode}
               cardSize={gridSize}
               scrollElement={scroller}

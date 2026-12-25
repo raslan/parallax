@@ -30,6 +30,7 @@ from app.services import (  # noqa: F401  (image_formats registers HEIC/HEIF wit
     stats,
 )
 from app.services.common import file_version
+from app.services.image_exif import read_exif
 from app.services.observatory_data import letting_go
 from app.services.organize_scan import Counts
 from app.services.sandbox_common import (
@@ -116,9 +117,15 @@ def _media_details(path: str, kind: str) -> dict | None:
         "height": height,
         "codec": m["codec_name"],
         "bitrate": bitrate,
+        "date": m["file_date"],
     }
     if kind == "video":
+        details["fps"] = m["file_fps"]
         details["audio_tracks"] = json.loads(m["audio_tracks"])
+        details["subtitle_langs"] = [s["language"] for s in json.loads(m["subtitle_tracks"])]
+    else:
+        details["channels"] = m["channels"]
+        details["sample_rate"] = m["sample_rate"]
     return details
 
 
@@ -136,6 +143,7 @@ def _image_details(path: str) -> dict | None:
         with Image.open(path) as im:
             width, height, _ = image_formats.displayed_size(im)
             fmt = im.format
+            exif = read_exif(im)
     except Exception:
         return None
     return {
@@ -144,6 +152,8 @@ def _image_details(path: str) -> dict | None:
         "height": height,
         "codec": fmt.lower() if fmt else None,
         "bitrate": None,
+        "date": exif.date,
+        "camera": exif.camera,
     }
 
 

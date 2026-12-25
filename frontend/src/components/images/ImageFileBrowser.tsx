@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Trash2 } from "lucide-react";
-import { FileList, type FileColumn } from "@/components/files/FileList";
+import { FileList, type FileColumn, type ListSort } from "@/components/files/FileList";
 import { FileGridCard } from "@/components/FileSelectGrid";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import type { RowAction } from "@/components/RowMenu";
@@ -19,9 +19,10 @@ const COLUMNS: FileColumn<ImageFile>[] = [
     label: "Format",
     width: "w-16",
     from: "md",
+    sort: "extension",
     cell: (f) => (f.extension ? f.extension.toUpperCase() : "—"),
   },
-  { label: "Resolution", width: "w-24", cell: dimensions },
+  { label: "Resolution", width: "w-24", sort: "resolution", cell: dimensions },
 ];
 
 // Shown only when some listed image has a detection loaded.
@@ -48,7 +49,9 @@ export function ImageFileBrowser({
   cardBadge,
   listHeader,
   columns,
+  sort,
 }: {
+  sort?: ListSort;
   /** A page's own extras: a corner badge on each card, and its own list header and columns. */
   cardBadge?: (file: ImageFile) => ReactNode;
   listHeader?: ReactNode;
@@ -125,6 +128,7 @@ export function ImageFileBrowser({
       actions={actions}
       marquee={marquee}
       columns={items.some((f) => f.detections.length > 0) ? [DETECTIONS, ...COLUMNS] : COLUMNS}
+      sort={sort}
       contentDate={(f) => f.exif_date}
       thumbnail={(f) => (
         <div className="relative h-8 w-14 overflow-hidden rounded">

@@ -2,6 +2,7 @@ import os
 import time
 
 import pytest
+from PIL import Image
 
 from app.services import audio_scanner, organize_files, organize_scan, scanner, thumbnail_common
 from app.services.organize_sandbox import FolderNotEmpty, InvalidPath, OutsideRoot, PathNotFound
@@ -348,6 +349,9 @@ def test_details_follow_the_scanner_mapping_rules(tmp_path, monkeypatch):
         "height": 360,
         "codec": "hevc",
         "bitrate": 800000,
+        "date": (tmp_path / "v.mkv").stat().st_mtime,
+        "fps": None,
+        "subtitle_langs": [],
         "audio_tracks": [],
         "version": f"1:{(tmp_path / 'v.mkv').stat().st_ctime_ns}",
     }
@@ -357,7 +361,44 @@ def test_details_follow_the_scanner_mapping_rules(tmp_path, monkeypatch):
         "height": None,
         "codec": "flac",
         "bitrate": 900000,
+        "date": (tmp_path / "a.flac").stat().st_mtime,
+        "channels": None,
+        "sample_rate": None,
     }
+
+
+def test_details_carry_what_the_filters_read(tmp_path, monkeypatch):
+    tags = {"creation_time": "2020-05-04T03:02:01Z"}
+    v = {
+        "streams": [
+            {"codec_type": "video", "codec_name": "h264", "r_frame_rate": "25/1"},
+            {"codec_type": "audio", "codec_name": "aac", "tags": {"language": "jpn"}},
+            {"codec_type": "subtitle", "codec_name": "ass", "tags": {"language": "eng"}},
+            {"codec_type": "subtitle", "codec_name": "ass"},
+        ],
+        "format": {"tags": tags},
+    }
+    a = {"streams": [{"codec_name": "mp3", "channels": 1, "sample_rate": "22050"}], "format": {}}
+    monkeypatch.setattr(scanner, "probe_file", lambda p: v)
+    monkeypatch.setattr(audio_scanner, "probe_audio", lambda p: a)
+    organize_files.clear_details_cache()
+    video, audio, photo = (str(tmp_path / n) for n in ("v.mkv", "a.mp3", "p.jpg"))
+    for path in (video, audio):
+        with open(path, "wb") as f:
+            f.write(b"x")
+    exif = Image.Exif()
+    exif[0x010F], exif[0x0110] = "Acme", "One"
+    exif.get_ifd(0x8769)[0x9003] = "2019:01:02 03:04:05"
+    Image.new("RGB", (4, 3)).save(photo, exif=exif)
+
+    out = organize_files.get_details([video, audio, photo])
+
+    assert out[video]["fps"] == 25
+    assert out[video]["date"] == 1588561321
+    assert out[video]["subtitle_langs"] == ["eng", None]
+    assert (out[audio]["channels"], out[audio]["sample_rate"]) == (1, 22050)
+    assert out[photo]["camera"] == "Acme One"
+    assert out[photo]["date"] is not None
 
 
 def test_details_audio_uses_the_guarded_probe(tmp_path, monkeypatch):
@@ -418,6 +459,9 @@ def test_details_cached_by_path_size_mtime(tmp_path, probes):
         "height": 1080,
         "codec": "h264",
         "bitrate": 2000000,
+        "date": f.stat().st_mtime,
+        "fps": None,
+        "subtitle_langs": [],
         "audio_tracks": [],
         "version": f"1:{f.stat().st_ctime_ns}",
     }
@@ -465,6 +509,8 @@ def test_details_images_read_header_size_and_format(tmp_path, probes):
         "height": 30,
         "codec": "png",
         "bitrate": None,
+        "date": None,
+        "camera": None,
     }
     assert out[paths["b.webp"]]["codec"] == "webp" and out[paths["b.webp"]]["width"] == 8
     assert (out[paths["r.jpg"]]["width"], out[paths["r.jpg"]]["height"]) == (30, 40)

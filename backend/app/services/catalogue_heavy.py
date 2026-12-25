@@ -16,7 +16,7 @@ from app.services.scope import in_scope, resolve_scope
 HEAVY_FIELDS: dict[str, frozenset[str]] = {
     "video": frozenset({"audio_tracks", "phash", "phash_frames", "byte_hash", "shared_audio"}),
     "image": frozenset({"phash", "detections"}),
-    "audio": frozenset({"shared_audio", "sample_rate", "channels"}),
+    "audio": frozenset({"shared_audio"}),
 }
 
 _SOURCES = {

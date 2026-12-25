@@ -49,7 +49,7 @@ import type { AudioDuplicateCriteria } from "@/types/audioDuplicate";
 import type { HeavyField } from "@/types/catalogue";
 
 // What matching and the keeper choice read beyond the slim catalogue row.
-const DUPLICATE_HEAVY: HeavyField[] = ["shared_audio", "sample_rate", "channels"];
+const DUPLICATE_HEAVY: HeavyField[] = ["shared_audio"];
 
 // Stable references: a fresh `[]` every render would re-trigger the clustering effect.
 const EMPTY_FILES: AudioFile[] = [];

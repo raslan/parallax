@@ -1,24 +1,24 @@
-import type { SortDir } from "@/components/FileSelectGrid";
-import { sortByValue } from "@/lib/fileRows";
+import { pixelCount, type FileSort } from "@/lib/fileSort";
+import { extensionOf } from "@/lib/path";
 import type { ImageFile } from "@/types/image";
 
-export type ImageSortKey =
-  | "filename"
-  | "size"
-  | "exif_date"
-  | "created_at"
-  | "file_mtime"
-  | "width";
-
-export const IMAGE_SORT_OPTIONS: { value: ImageSortKey; label: string }[] = [
-  { value: "filename", label: "Name" },
-  { value: "size", label: "Size" },
-  { value: "exif_date", label: "Content date" },
-  { value: "created_at", label: "Added to library" },
-  { value: "file_mtime", label: "Date modified" },
-  { value: "width", label: "Width" },
-];
-
-export function sortImageFiles(items: ImageFile[], key: ImageSortKey, dir: SortDir): ImageFile[] {
-  return sortByValue(items, (item) => item[key], dir);
+export function imageSortValue(file: ImageFile, key: FileSort): string | number | null {
+  switch (key) {
+    case "name":
+      return file.filename;
+    case "extension":
+      return extensionOf(file.filename);
+    case "size":
+      return file.size;
+    case "resolution":
+      return pixelCount(file.width, file.height);
+    case "date":
+      return file.exif_date ?? file.file_mtime;
+    case "added":
+      return file.created_at;
+    case "modified":
+      return file.file_mtime;
+    default:
+      return null;
+  }
 }

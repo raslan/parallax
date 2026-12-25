@@ -28,6 +28,7 @@ import { useFavoriteFolders } from "@/hooks/observatory/useFavoriteFolders";
 import { useCurrentRoot } from "@/hooks/observatory/useCurrentRoot";
 import { useFocusEntry } from "@/hooks/observatory/useFocusEntry";
 import { useSetFavorite } from "@/hooks/observatory/useSetFavorite";
+import { AUDIO_SORTS } from "@/lib/fileSort";
 import { OB_ICON_CONTROL } from "@/lib/observatoryControls";
 import { countParts } from "@/lib/observatoryCounts";
 import { cn } from "@/lib/utils";
@@ -290,6 +291,7 @@ export function Audio() {
         onFavoritesLayout={v.setFavoritesLayout}
         search={v.search}
         onSearch={v.setSearch}
+        sorts={AUDIO_SORTS}
         sort={v.sort}
         onSort={v.setSort}
         sortDir={v.sortDir}

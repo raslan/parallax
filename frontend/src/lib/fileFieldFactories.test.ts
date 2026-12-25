@@ -2,11 +2,13 @@ import { describe, it, expect } from "vitest";
 import type { Operator } from "@/hooks/useQueryBuilder";
 import {
   bigramSimilarity,
+  channelsField,
   codecField,
   createdAtSeconds,
   dateField,
   durationField,
   filenameField,
+  languageField,
   nameSimilarity,
   orientationField,
   resolutionField,
@@ -128,22 +130,8 @@ describe("resolutionField", () => {
 describe("filenameField", () => {
   const t = (text: string, threshold?: number) => ({ text, threshold });
   const basic = filenameField<Row>((r) => r.name ?? "");
-  const rich = filenameField<Row>((r) => r.name ?? "", {
-    key: "name",
-    label: "Name",
-    operators: ["contains", "fuzzy_contains", "starts_with", "ends_with", "eq", "regex"],
-    nfc: true,
-  });
   const row = { name: "Holiday Clip.MP4" };
 
-  it("defaults to Cleanup's filename field", () => {
-    expect([basic.key, basic.label, basic.operators]).toEqual([
-      "filename",
-      "Filename",
-      ["contains", "not_contains", "fuzzy_contains"],
-    ]);
-    expect([rich.key, rich.label]).toEqual(["name", "Name"]);
-  });
   it("contains / not_contains are case-insensitive over a trimmed query", () => {
     expect(run(basic, row, "contains", t(" HOLIDAY "))).toBe(true);
     expect(run(basic, row, "not_contains", t("holiday"))).toBe(false);
@@ -154,20 +142,64 @@ describe("filenameField", () => {
     expect(run(basic, { name: "the office" }, "fuzzy_contains", t("ofice", 95))).toBe(false);
   });
   it("starts_with / ends_with / eq", () => {
-    expect(run(rich, row, "starts_with", t("holiday"))).toBe(true);
-    expect(run(rich, row, "ends_with", t(".mp4"))).toBe(true);
-    expect(run(rich, row, "eq", t("holiday clip.mp4"))).toBe(true);
-    expect(run(rich, row, "eq", t("holiday"))).toBe(false);
+    expect(run(basic, row, "starts_with", t("holiday"))).toBe(true);
+    expect(run(basic, row, "ends_with", t(".mp4"))).toBe(true);
+    expect(run(basic, row, "eq", t("holiday clip.mp4"))).toBe(true);
+    expect(run(basic, row, "eq", t("holiday"))).toBe(false);
   });
   it("regex is case-insensitive and an invalid pattern matches nothing", () => {
-    expect(run(rich, row, "regex", t("^holiday\\s+clip"))).toBe(true);
-    expect(() => run(rich, row, "regex", t("([unclosed"))).not.toThrow();
-    expect(run(rich, row, "regex", t("([unclosed"))).toBe(false);
+    expect(run(basic, row, "regex", t("^holiday\\s+clip"))).toBe(true);
+    expect(() => run(basic, row, "regex", t("([unclosed"))).not.toThrow();
+    expect(run(basic, row, "regex", t("([unclosed"))).toBe(false);
   });
-  it("nfc matches decomposed names against composed queries", () => {
+  it("matches decomposed names against composed queries", () => {
     const nfd = { name: "카리나 직캠.mp4".normalize("NFD") };
-    expect(run(rich, nfd, "contains", t("카리나"))).toBe(true);
-    expect(run(basic, nfd, "contains", t("카리나"))).toBe(false);
+    expect(run(basic, nfd, "contains", t("카리나"))).toBe(true);
+  });
+});
+
+describe("track fields", () => {
+  type Tracks = { langs?: string[] | null; codecs?: string[]; n?: number | null };
+  const language = languageField<Tracks>("l", "Language", (r) => r.langs);
+  const speaks = (langs: string[] | null, text: string, op: Operator = "eq") =>
+    language.test!({ langs }, op, { text });
+
+  it("finds a language by name, the start of its name, or code", () => {
+    for (const typed of ["Japanese", "jap", "jpn"])
+      expect(speaks(["eng", "jpn"], typed)).toBe(true);
+    expect(speaks(["fre"], "en")).toBe(false);
+    expect(speaks(["", "eng"], "untagged")).toBe(true);
+    expect(speaks(["eng"], "")).toBe(true);
+  });
+
+  it("is not means no track has it, and an unread file matches neither", () => {
+    expect(speaks(["eng", "jpn"], "english", "neq")).toBe(false);
+    expect(speaks(["jpn"], "english", "neq")).toBe(true);
+    expect(speaks([], "english", "neq")).toBe(true);
+    expect(speaks(null, "english")).toBe(false);
+    expect(speaks(null, "english", "neq")).toBe(false);
+  });
+
+  it("reads a list of codecs the same way", () => {
+    const f = codecField<Tracks>(
+      (r) => r.codecs,
+      [
+        { label: "AAC", value: "aac", ids: ["aac"] },
+        { label: "Other", value: "other", ids: [] },
+      ],
+    );
+    expect(f.test!({ codecs: ["dts", "aac"] }, "eq", "aac")).toBe(true);
+    expect(f.test!({ codecs: ["dts", "aac"] }, "neq", "aac")).toBe(false);
+    expect(f.test!({ codecs: ["dts"] }, "eq", "other")).toBe(true);
+    expect(f.test!({ codecs: [] }, "neq", "aac")).toBe(true);
+    expect(f.test!({}, "neq", "aac")).toBe(false);
+  });
+
+  it("names the channel count", () => {
+    const f = channelsField<Tracks>((r) => r.n);
+    expect([1, 2, 6].map((n) => f.test!({ n }, "eq", "surround"))).toEqual([false, false, true]);
+    expect(f.test!({ n: 1 }, "neq", "stereo")).toBe(true);
+    expect(f.test!({ n: null }, "neq", "stereo")).toBe(false);
   });
 });
 

@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import type { SortDir } from "@/components/FileSelectGrid";
 import { useShellVideoFiles } from "@/hooks/useShellFiles";
-import { searchByName } from "@/lib/fileRows";
-import { sortVideoFiles, type VideoSortKey } from "@/lib/videoRows";
+import { searchByName, sortByValue } from "@/lib/fileRows";
+import type { FileSort } from "@/lib/fileSort";
+import { videoSortValue } from "@/lib/videoRows";
 import type { VideoFile } from "@/types/file";
 
 /**
@@ -13,7 +14,7 @@ import type { VideoFile } from "@/types/file";
 export function useVideoFiles(
   pageKey: string,
   search: string,
-  sortBy: VideoSortKey,
+  sortBy: FileSort,
   sortDir: SortDir,
   matches: (item: VideoFile) => boolean,
 ) {
@@ -21,7 +22,11 @@ export function useVideoFiles(
 
   const items = useMemo(() => {
     if (!files) return [];
-    return sortVideoFiles(searchByName(files.filter(matches), search), sortBy, sortDir);
+    return sortByValue(
+      searchByName(files.filter(matches), search),
+      (f) => videoSortValue(f, sortBy),
+      sortDir,
+    );
   }, [files, search, sortBy, sortDir, matches]);
 
   return { shell, browse, view, items, loading: !files, videoLibraryId: libraryId };

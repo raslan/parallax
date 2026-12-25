@@ -1,9 +1,16 @@
 import type { ReactNode } from "react";
-import { FileListHeader, FileListRow, FileRowName } from "@/components/FileSelectGrid";
+import {
+  ColHeader,
+  FileListHeader,
+  FileListRow,
+  FileRowName,
+  type SortDir,
+} from "@/components/FileSelectGrid";
 import { RelativeTime } from "@/components/RelativeTime";
 import type { RowAction } from "@/components/RowMenu";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { useStackedList } from "@/hooks/useStackedList";
+import type { FileSort } from "@/lib/fileSort";
 import { formatSize, formatUnixDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -25,8 +32,15 @@ export interface FileColumn<T> {
   from?: keyof typeof FROM;
   /** Extra cell classes, such as a stacked row's unit or label. */
   className?: string;
+  sort?: FileSort;
   cell: (file: T) => ReactNode;
 }
+
+export type ListSort = {
+  sortKey: FileSort;
+  sortDir: SortDir;
+  toggleSort: (key: FileSort) => void;
+};
 
 type ListFile = Parameters<typeof FileListRow>[0]["file"] & {
   path: string;
@@ -46,6 +60,7 @@ export function FileList<T extends ListFile>({
   actions,
   marquee,
   columns,
+  sort,
   contentDate,
   thumbnail,
   listHeader,
@@ -64,6 +79,8 @@ export function FileList<T extends ListFile>({
     onMarquee: (keys: readonly (string | number)[]) => void;
   };
   columns: FileColumn<T>[];
+  /** The page's sort: makes the list's own headers clickable. */
+  sort?: ListSort;
   contentDate: (file: T) => number | null;
   thumbnail?: (file: T) => ReactNode;
   /**
@@ -85,6 +102,7 @@ export function FileList<T extends ListFile>({
       from: "lg",
       // Stacked, no header stands over a date to say which one it is.
       className: "stacked:before:content-['content:_']",
+      sort: "date",
       cell: (f) => formatUnixDate(contentDate(f)),
     },
     {
@@ -92,15 +110,30 @@ export function FileList<T extends ListFile>({
       width: "w-24",
       from: "lg",
       className: "stacked:before:content-['modified:_']",
+      sort: "modified",
       cell: (f) => <RelativeTime unix={f.file_mtime} fallback="—" inControl />,
     },
   ];
+
+  const heading = (label: string, key?: FileSort) =>
+    sort && key ? (
+      <ColHeader
+        label={label}
+        sortKey={key}
+        current={sort.sortKey}
+        dir={sort.sortDir}
+        onSort={sort.toggleSort}
+        className={key === "name" ? undefined : "ml-auto"}
+      />
+    ) : (
+      label
+    );
 
   const header = (
     <div role="row">
       <FileListHeader className="px-3 py-2 bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider rounded-t-lg">
         <div role="columnheader" className="flex-1">
-          Filename
+          {heading("Filename", "name")}
         </div>
         {all.map((c) => (
           <div
@@ -108,11 +141,11 @@ export function FileList<T extends ListFile>({
             role="columnheader"
             className={cn(c.from && FROM[c.from], c.width, "shrink-0 text-right")}
           >
-            {c.label}
+            {heading(c.label, c.sort)}
           </div>
         ))}
         <div role="columnheader" className="w-16 shrink-0 text-right">
-          Size
+          {heading("Size", "size")}
         </div>
       </FileListHeader>
     </div>

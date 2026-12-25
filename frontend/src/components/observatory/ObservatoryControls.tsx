@@ -3,11 +3,11 @@ import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
 import { ToolbarSearch } from "@/components/DataToolbar";
 import { Switch } from "@/components/ui/switch";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { FILE_SORTS } from "@/lib/fileSort";
 import { OB_CONTROL } from "@/lib/observatoryControls";
 import { GRID_SIZES, type GridSize } from "@/lib/observatoryGrid";
-import { SORT_OPTIONS } from "@/lib/observatorySort";
 import { KIND_OPTIONS } from "@/lib/observatoryViewOptions";
-import type { LibraryBrowse, ObsSort, ObsViewOptions } from "@/types/observatory";
+import type { LibraryBrowse, ObsViewOptions } from "@/types/observatory";
 import { cn } from "@/lib/utils";
 import { ObButton } from "./ObButton";
 import { PillSwitch } from "./PillSwitch";
@@ -17,8 +17,6 @@ const ROW_BUTTON = cn(
   "shrink-0 rounded-(--ob-radius-pill) text-xs max-md:w-9 max-md:px-0 max-md:pointer-coarse:w-11",
 );
 const ROW_LABEL = "max-md:hidden";
-
-const SORTS = SORT_OPTIONS.map((o) => ({ value: o.value, label: `Sort: ${o.label}` }));
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -92,9 +90,9 @@ export function ObservatoryControls({
           sort={
             options.showSort
               ? {
-                  options: SORTS,
+                  options: options.sorts ?? FILE_SORTS,
                   key: options.sort,
-                  onKey: (key) => options.onSort(key as ObsSort),
+                  onKey: options.onSort,
                   dir: options.sortDir,
                   onDir: options.onSortDir,
                 }

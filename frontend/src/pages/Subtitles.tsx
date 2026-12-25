@@ -10,7 +10,7 @@ import {
   TITLE_FILE_SORTS,
   type TitleFileSort,
 } from "@/lib/subtitleGroups";
-import { filterByFilename } from "@/lib/fileGrid";
+import { searchByName } from "@/lib/fileRows";
 import type { ViewMode } from "@/components/DataToolbar";
 import { EmptyState } from "@/components/EmptyState";
 import { FlowGrid } from "@/components/FlowGrid";
@@ -235,7 +235,7 @@ export function Subtitles() {
     const all = open.files;
     const byShow = show === "all" ? all : all.filter((x) => flags[show].has(x.path));
     const filtered = season === "all" ? byShow : byShow.filter((x) => x.season === season);
-    return sortTitleFiles(filterByFilename(filtered, search), sort.sortKey, sort.sortDir);
+    return sortTitleFiles(searchByName(filtered, search), sort.sortKey, sort.sortDir);
   }, [open, show, season, flags, search, sort.sortKey, sort.sortDir]);
   const seasons = useMemo(
     () =>

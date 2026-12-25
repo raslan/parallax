@@ -11,6 +11,14 @@ function heavyValues(heavy?: CatalogueHeavy) {
   };
 }
 
+const trackFacts = (row: CatalogueRow) => ({
+  audio_count: row.audio_count ?? null,
+  audio_langs: row.audio_langs ?? null,
+  audio_codecs: row.audio_codecs ?? null,
+  channels: row.channels ?? null,
+  sub_langs: row.sub_langs ?? null,
+});
+
 /**
  * A catalogue video row (plus the heavy values the page asked for) as the full `VideoFile` the
  * tool pages' components read. What neither source carries is null: the pages never need it.
@@ -43,6 +51,7 @@ export function catalogueToVideoFile(
     file_date: row.taken_at ?? null,
     file_mtime: row.mtime ?? null,
     ...heavyValues(heavy),
+    ...trackFacts(row),
     container: null,
     subtitle_tracks: null,
     attachment_count: null,

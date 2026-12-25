@@ -431,8 +431,18 @@ class OrganizeDetails(BaseModel):
     height: int | None
     codec: str | None
     bitrate: int | None
+    # When it was made: the date inside the file. Without one, the date modified for videos and
+    # audio, and null for images.
+    date: float | None = None
+    # Images only.
+    camera: str | None = None
+    # Audio files only.
+    channels: int | None = None
+    sample_rate: int | None = None
     # Videos only, in file order; null for audio and images.
+    fps: float | None = None
     audio_tracks: list[AudioTrackInfo] | None = None
+    subtitle_langs: list[str | None] | None = None
     # Videos only: changes when the file is rewritten.
     version: str | None = None
 

@@ -16,7 +16,7 @@ import {
 import { ShellBody } from "@/components/browse/ShellBody";
 import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { AudioFileBrowser } from "@/components/files/AudioFileBrowser";
-import { ColHeader, FileListHeader, type SortDir } from "@/components/FileSelectGrid";
+import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
 import { Button } from "@/components/ui/button";
 import { useBulkJob } from "@/hooks/useBulkJob";
 import { useGridSize } from "@/hooks/useGridSize";
@@ -29,18 +29,11 @@ import { useShellSort } from "@/hooks/useSort";
 import { audioFilesApi, audioToolboxApi } from "@/lib/api";
 import type { AudioToolboxStartBody } from "@/lib/api/audioToolbox";
 import { audioFields } from "@/lib/audioFields";
+import { audioSortValue } from "@/lib/audioRows";
 import { searchByName, sortByValue } from "@/lib/fileRows";
+import { AUDIO_SORTS, type FileSort } from "@/lib/fileSort";
 import { sumSizeOf } from "@/lib/format";
 import type { AudioFile } from "@/types/audio";
-
-type SortKey = "filename" | "codec" | "duration" | "size";
-
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "filename", label: "Name" },
-  { value: "codec", label: "Codec" },
-  { value: "duration", label: "Duration" },
-  { value: "size", label: "Size" },
-];
 
 const FIX_LABELS = {
   done: "Fix complete",
@@ -53,10 +46,6 @@ const AUDIO_FIX_DEFAULTS: AudioFixValues = {
   trimEnd: 0,
   channelOp: "mono",
 };
-
-function sortFiles(files: AudioFile[], key: SortKey, dir: SortDir): AudioFile[] {
-  return sortByValue(files, (f) => (key === "codec" ? f.codec_name : f[key]), dir);
-}
 
 export function AudioToolbox() {
   const queryClient = useQueryClient();
@@ -77,7 +66,7 @@ export function AudioToolbox() {
       return next;
     });
 
-  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const sort = useShellSort(AUDIO_SORTS);
   const { sortKey, sortDir } = sort;
   const [playing, setPlaying] = useState<AudioFile | null>(null);
   const [search, setSearch] = useState("");
@@ -91,12 +80,12 @@ export function AudioToolbox() {
   const filteredFiles = useMemo(
     () =>
       files
-        ? sortFiles(
+        ? sortByValue(
             searchByName(
               files.filter((f) => evaluate(f)),
               search,
             ),
-            sortKey,
+            (f) => audioSortValue(f, sortKey),
             sortDir,
           )
         : null,
@@ -127,7 +116,7 @@ export function AudioToolbox() {
     void job.launch(() => audioToolboxApi.start(body));
   };
 
-  const sortHeader = (label: string, key: SortKey, className: string) => (
+  const sortHeader = (label: string, key: FileSort, className: string) => (
     <ColHeader
       label={label}
       sortKey={key}
@@ -139,7 +128,7 @@ export function AudioToolbox() {
   );
   const listHeader = (
     <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Filename", "name", "flex-1")}
       {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
       {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
       {sortHeader("Size", "size", "w-16 justify-end shrink-0")}

@@ -1,50 +1,25 @@
 import type { FieldDef } from "@/hooks/useQueryBuilder";
+import { AUDIO_CODECS, VIDEO_CODECS } from "@/lib/codecChoices";
 import type { VideoFile } from "@/types/file";
 import {
+  bitrateField,
+  channelsField,
   codecField,
   createdAtSeconds,
   dateField,
   durationField,
+  extensionField,
   favoriteField,
   filenameField,
+  languageField,
+  numberField,
   orientationField,
   resolutionField,
   sizeField,
 } from "@/lib/fileFieldFactories";
 
-const VIDEO_CODECS = [
-  { label: "H.264", value: "h264", ids: ["h264"] },
-  { label: "HEVC (H.265)", value: "hevc", ids: ["hevc", "h265"] },
-  { label: "AV1", value: "av1", ids: ["av1"] },
-  { label: "VP9", value: "vp9", ids: ["vp9"] },
-  { label: "VP8", value: "vp8", ids: ["vp8"] },
-  { label: "MPEG-4 (DivX, Xvid)", value: "mpeg4", ids: ["mpeg4", "msmpeg4"] },
-  { label: "MPEG-1/2", value: "mpeg2", ids: ["mpeg1", "mpeg2"] },
-  { label: "WMV (VC-1)", value: "wmv", ids: ["wmv", "vc1"] },
-  { label: "ProRes", value: "prores", ids: ["prores"] },
-  { label: "Other", value: "other", ids: [] },
-];
-
 export const videoFields: FieldDef<VideoFile>[] = [
-  durationField((r) => r.duration),
-  {
-    key: "fps",
-    label: "Framerate",
-    category: "numeric",
-    valueType: "number",
-    operators: ["gt", "lt"],
-    defaultOperator: "lt",
-    defaultValue: 24,
-    unitLabel: "fps",
-    test: (row, operator, value) => {
-      if (row.file_fps == null) return false;
-      const v = value as number;
-      return operator === "gt" ? row.file_fps > v : row.file_fps < v;
-    },
-  },
-  dateField("date", "Content date", (r) => r.file_date),
-  dateField("added", "Added to library", createdAtSeconds),
-  dateField("file_modified", "Date modified", (r) => r.file_mtime),
+  extensionField((r) => r.filename),
   sizeField((r) => r.size, {
     defaultValue: 500,
     presets: [
@@ -54,15 +29,38 @@ export const videoFields: FieldDef<VideoFile>[] = [
       { label: "2 GB", value: 2000 },
     ],
   }),
-  orientationField(
-    (r) => r.file_width,
-    (r) => r.file_height,
-  ),
+  durationField((r) => r.duration),
   resolutionField(
     (r) => r.file_width,
     (r) => r.file_height,
   ),
+  orientationField(
+    (r) => r.file_width,
+    (r) => r.file_height,
+  ),
   codecField((r) => r.codec_name, VIDEO_CODECS),
-  filenameField((r) => r.filename, { nfc: true }),
+  bitrateField((r) => r.video_bitrate, 5000, [2000, 5000, 10000, 20000]),
+  numberField((r) => r.file_fps, {
+    key: "fps",
+    label: "Framerate",
+    defaultOperator: "lt",
+    defaultValue: 24,
+    unitLabel: "fps",
+  }),
+  languageField("audio_language", "Audio language", (r) => r.audio_langs),
+  codecField((r) => r.audio_codecs, AUDIO_CODECS, { key: "audio_codec", label: "Audio codec" }),
+  channelsField((r) => r.channels),
+  numberField((r) => r.audio_count, {
+    key: "audio_tracks",
+    label: "Audio tracks",
+    operators: ["gt", "lt", "eq"],
+    defaultOperator: "gt",
+    defaultValue: 1,
+  }),
+  languageField("subtitle_language", "Embedded subtitles", (r) => r.sub_langs),
+  dateField("date", "Content date", (r) => r.file_date),
+  dateField("added", "Added to library", createdAtSeconds),
+  dateField("file_modified", "Date modified", (r) => r.file_mtime),
   favoriteField((r) => r.favorite),
+  filenameField((r) => r.filename),
 ];

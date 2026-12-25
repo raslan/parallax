@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useSort } from "./useSort";
+import { VIDEO_SORTS } from "@/lib/fileSort";
+import { useShellSort, useSort } from "./useSort";
 
 type K = "name" | "size" | "files";
 
@@ -33,5 +34,16 @@ describe("useSort", () => {
     const { result } = renderHook(() => useSort<K>("name"), { reactStrictMode: true });
     act(() => result.current.toggleSort("name"));
     expect(result.current.sortDir).toBe("desc");
+  });
+});
+
+describe("useShellSort", () => {
+  it("starts by name and gives a key picked in the sheet its own direction", () => {
+    const { result } = renderHook(() => useShellSort(VIDEO_SORTS));
+    expect(result.current.control).toMatchObject({ key: "name", dir: "asc" });
+    act(() => result.current.control.onKey("size"));
+    expect(result.current.control).toMatchObject({ key: "size", dir: "desc" });
+    act(() => result.current.control.onDir());
+    expect(result.current.control).toMatchObject({ key: "size", dir: "asc" });
   });
 });

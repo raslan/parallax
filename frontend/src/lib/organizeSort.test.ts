@@ -112,7 +112,7 @@ describe("sortFiles", () => {
       f("c", { size: 2, mtime: 20, kind: "video" }),
     ];
     expect(fileNames(sortFiles(fs, {}, "size", "desc"))).toEqual(["a", "c", "b"]);
-    expect(fileNames(sortFiles(fs, {}, "added", "asc"))).toEqual(["a", "c", "b"]);
+    expect(fileNames(sortFiles(fs, {}, "modified", "asc"))).toEqual(["a", "c", "b"]);
     expect(fileNames(sortFiles(fs, {}, "kind", "asc"))).toEqual(["c", "b", "a"]);
   });
 
@@ -176,7 +176,7 @@ describe("sortFiles", () => {
       "asc",
     ]);
     expect(
-      ["size", "added", "duration", "resolution", "bitrate"].map((k) =>
+      ["size", "modified", "duration", "resolution", "bitrate"].map((k) =>
         fileSortDefaultDir(k as never),
       ),
     ).toEqual(["desc", "desc", "desc", "desc", "desc"]);

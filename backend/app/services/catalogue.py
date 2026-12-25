@@ -1,3 +1,4 @@
+import json
 import os
 import unicodedata
 from datetime import datetime
@@ -12,6 +13,7 @@ from app.models.image_library import ImageLibrary
 from app.models.library import Library
 from app.models.library_folder import LibraryFolder
 from app.services import thumbs
+from app.services.audio_mix import normalize_language
 
 _LIBRARIES = {"video": Library, "image": ImageLibrary, "audio": AudioLibrary}
 
@@ -68,6 +70,30 @@ def _base(kind: str, lib, f, have: set[int]) -> dict:
     }
 
 
+def _tracks(stored: str | None) -> list[dict] | None:
+    """A stored track list; None when the file was scanned before tracks were recorded."""
+    try:
+        return json.loads(stored) if stored else None
+    except ValueError:
+        return None
+
+
+def _languages(tracks: list[dict]) -> list[str]:
+    return sorted({normalize_language(t.get("language")) for t in tracks})
+
+
+def _track_facts(audio: list[dict] | None, subtitles: list[dict] | None) -> dict:
+    facts: dict = {}
+    if audio is not None:
+        facts["audio_count"] = len(audio)
+        facts["audio_langs"] = _languages(audio)
+        facts["audio_codecs"] = sorted({t["codec"] for t in audio if t.get("codec")})
+        facts["channels"] = max((t.get("channels") or 0 for t in audio), default=0) or None
+    if subtitles is not None:
+        facts["sub_langs"] = _languages(subtitles)
+    return facts
+
+
 def _video_rows(db: Session, lib: Library) -> list[dict]:
     have = thumbs.present("video")
     rows = []
@@ -85,6 +111,8 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
         File.codec_name,
         File.video_bitrate,
         File.file_fps,
+        File.audio_tracks,
+        File.subtitle_tracks,
         File.status,
         File.scanned_at.isnot(None).label("scanned"),
         File.byte_hash.isnot(None).label("byte_hash"),
@@ -103,6 +131,7 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
             fps=f.file_fps,
             status=f.status,
             scanned=f.scanned,
+            **_track_facts(_tracks(f.audio_tracks), _tracks(f.subtitle_tracks)),
             **_flags(
                 byte_hash=f.byte_hash,
                 phash=f.phash,
@@ -171,6 +200,8 @@ def _audio_rows(db: Session, lib: AudioLibrary) -> list[dict]:
         AudioFile.duration,
         AudioFile.codec_name,
         AudioFile.bitrate,
+        AudioFile.channels,
+        AudioFile.sample_rate,
         AudioFile.shared_audio.isnot(None).label("fingerprint"),
     ).filter(AudioFile.library_id == lib.id):
         row = _base("audio", lib, f, set())
@@ -179,6 +210,8 @@ def _audio_rows(db: Session, lib: AudioLibrary) -> list[dict]:
             duration=f.duration,
             codec=f.codec_name,
             bitrate=f.bitrate,
+            channels=f.channels,
+            sample_rate=f.sample_rate,
             **_flags(fingerprint=f.fingerprint),
         )
         rows.append(_slim(row))

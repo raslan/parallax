@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { evaluateClauses, type Clause, type FieldDef } from "@/hooks/useQueryBuilder";
 import type { FileDetails, OrganizeFile, OrganizeTagInfo } from "@/types/organize";
+import { audioFields } from "./audioFields";
+import { imageFields } from "./imageFields";
+import { videoFields } from "./videoFields";
 import { organizeFields } from "./organizeSearch";
 
 type Row = OrganizeFile & { details?: FileDetails | null; tags?: OrganizeTagInfo | null };
@@ -38,40 +41,23 @@ function run(key: string, operator: Clause["operator"], value: unknown, r: Row) 
 const text = (t: string) => ({ text: t });
 
 describe("organizeFields keys", () => {
-  it("exposes the expected fields", () => {
-    expect(organizeFields.map((f) => f.key)).toEqual([
-      "name",
-      "extension",
-      "kind",
-      "size",
-      "file_modified",
-      "duration",
-      "resolution",
-      "orientation",
-      "codec",
-      "bitrate",
-      "tag_title",
-      "tag_description",
-      "tag_artist",
-      "tag_album",
-      "tag_genre",
-      "tag_comment",
-      "tag_date",
-      "tag_missing",
+  it("offers what the library pages do, less what only a library or a detector knows", () => {
+    const own = new Set(organizeFields.map((f) => f.label));
+    const missing = [...videoFields, ...audioFields, ...imageFields]
+      .filter((f) => f.category !== "label" && !own.has(f.label))
+      .map((f) => f.label);
+    expect([...new Set(missing)]).toEqual([
+      "Added to library",
+      "Observatory favorite",
+      "Live Photo",
+      "Scan status",
     ]);
   });
-  it("shares Cleanup's labels and operators where the fields overlap", () => {
-    expect(byKey.file_modified!.label).toBe("Date modified");
-    expect(byKey.resolution!.unitLabel).toBe("px short side");
-    expect(byKey.name!.operators).toEqual([
-      "contains",
-      "not_contains",
-      "fuzzy_contains",
-      "starts_with",
-      "ends_with",
-      "eq",
-      "regex",
-    ]);
+  it("puts the tag fields last, under their own heading", () => {
+    const groups = organizeFields.map((f) => f.group);
+    const first = groups.indexOf("Tags");
+    expect(groups.slice(0, first).every((g) => g === undefined)).toBe(true);
+    expect(groups.slice(first).every((g) => g === "Tags")).toBe(true);
   });
 });
 
@@ -184,8 +170,12 @@ describe("enriched fields", () => {
       ["duration", "lt", 1000],
       ["resolution", "gt", 1],
       ["resolution", "lt", 99999],
-      ["codec", "eq", text("h264")],
+      ["codec", "eq", "h264"],
+      ["codec", "neq", "hevc"],
       ["bitrate", "gt", 1],
+      ["channels", "neq", "mono"],
+      ["audio_language", "neq", text("english")],
+      ["date", "lt", { n: 1, unit: "days" }],
     ] as const) {
       expect(run(key, op, val, row())).toBe(false);
       expect(run(key, op, val, row({ details: null }))).toBe(false);
@@ -197,7 +187,7 @@ describe("enriched fields", () => {
     });
     expect(run("duration", "gt", 1, r)).toBe(false);
     expect(run("resolution", "gt", 1, r)).toBe(false);
-    expect(run("codec", "contains", text("h"), r)).toBe(false);
+    expect(run("codec", "neq", "hevc", r)).toBe(false);
     expect(run("bitrate", "gt", 1, r)).toBe(false);
   });
   it("compare when details exist", () => {
@@ -206,9 +196,8 @@ describe("enriched fields", () => {
     expect(run("duration", "lt", 60, r)).toBe(false);
     expect(run("resolution", "lt", 1440, r)).toBe(true);
     expect(run("resolution", "gt", 1080, r)).toBe(false);
-    expect(run("codec", "eq", text("H264"), r)).toBe(true);
-    expect(run("codec", "contains", text("264"), r)).toBe(true);
-    expect(run("codec", "not_contains", text("hevc"), r)).toBe(true);
+    expect(run("codec", "eq", "h264", r)).toBe(true);
+    expect(run("codec", "neq", "hevc", r)).toBe(true);
     expect(run("bitrate", "gt", 4000, r)).toBe(true);
     expect(run("bitrate", "lt", 4000, r)).toBe(false);
   });
@@ -222,9 +211,36 @@ describe("enriched fields", () => {
     expect(run("resolution", "lt", 2160, img)).toBe(false);
     expect(run("orientation", "eq", "landscape", img)).toBe(true);
     expect(run("orientation", "eq", "portrait", img)).toBe(false);
-    expect(run("codec", "eq", text("JPEG"), img)).toBe(true);
+    expect(run("format", "eq", "jpeg", img)).toBe(true);
+    expect(run("codec", "neq", "h264", img)).toBe(false);
     expect(run("duration", "gt", 0, img)).toBe(false);
     expect(run("bitrate", "gt", 0, img)).toBe(false);
+  });
+  it("reads a video's tracks and an audio file's own sound with the same filters", () => {
+    const track = { index: 1, title: null, default: true, layout: null, bitrate: null };
+    const film = row({
+      details: details({
+        audio_tracks: [
+          { ...track, codec: "ac3", language: "eng", channels: 6, sample_rate: 48000 },
+          { ...track, codec: "aac", language: "und", channels: 2, sample_rate: 48000 },
+        ],
+        subtitle_langs: ["jpn", null],
+      }),
+    });
+    const talk = row({
+      name: "talk.mp3",
+      kind: "audio",
+      details: details({ codec: "mp3", channels: 1, sample_rate: 22050 }),
+    });
+    expect(run("audio_codec", "eq", "ac3", film)).toBe(true);
+    expect(run("audio_codec", "eq", "mp3", talk)).toBe(true);
+    expect(run("codec", "eq", "mp3", talk)).toBe(false);
+    expect(run("channels", "eq", "surround", film)).toBe(true);
+    expect(run("channels", "eq", "mono", talk)).toBe(true);
+    expect(run("sample_rate", "lt", 44.1, talk)).toBe(true);
+    expect(run("audio_language", "eq", text("untagged"), film)).toBe(true);
+    expect(run("subtitle_language", "eq", text("japanese"), film)).toBe(true);
+    expect(run("audio_tracks", "gt", 1, film)).toBe(true);
   });
   it("resolution compares the shortest side, the same as Cleanup", () => {
     const r = row({ details: details({ width: 1080, height: 1920 }) });

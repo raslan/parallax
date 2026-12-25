@@ -35,6 +35,16 @@ export interface CatalogueRow {
   bitrate?: number;
   /** Frames per second (video rows only). */
   fps?: number;
+  /** Video rows: how many audio tracks, their languages ("" for none named) and codecs. */
+  audio_count?: number;
+  audio_langs?: string[];
+  audio_codecs?: string[];
+  /** Video rows: the languages of the subtitles inside the file. */
+  sub_langs?: string[];
+  /** The file's on audio rows, the widest audio track's on video rows. */
+  channels?: number;
+  /** Hz (audio rows only). */
+  sample_rate?: number;
   /** Video and image rows: the scan state and whether the probe or scan has run. */
   status?: string;
   scanned?: boolean;
@@ -56,8 +66,6 @@ export interface CatalogueHeavy {
   phash_frames?: string;
   byte_hash?: string;
   shared_audio?: string;
-  sample_rate?: number;
-  channels?: number;
   detections?: { label: string; confidence: number }[];
 }
 

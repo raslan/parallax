@@ -19,12 +19,6 @@ describe("image favorite filter", () => {
 });
 
 describe("image filename filter", () => {
-  it("is offered, with the same operators as Cleanup", () => {
-    expect(filename).toBeDefined();
-    expect(filename!.operators).toEqual(["contains", "not_contains", "fuzzy_contains"]);
-    expect(filename!.defaultOperator).toBe("contains");
-  });
-
   it("contains finds the upscaled copies, case-insensitively", () => {
     expect(test("holiday_2x.jpg", "contains", "_2x")).toBe(true);
     expect(test("HOLIDAY_2X.JPG", "contains", "_2x")).toBe(true);
@@ -63,6 +57,26 @@ describe("image format filter", () => {
     expect(f.test!({ extension: "png" } as ImageFile, "neq", "jpeg")).toBe(true);
     expect(f.test!({ extension: "" } as ImageFile, "eq", "jpeg")).toBe(false);
     expect(f.test!({ extension: "" } as ImageFile, "neq", "jpeg")).toBe(false);
+  });
+});
+
+describe("image camera and Live Photo filters", () => {
+  const of = (key: string) => imageFields.find((x) => x.key === key)!;
+
+  it("finds a camera by part of its name, and leaves out pictures that name none", () => {
+    const shot = { exif_camera: "Acme One" } as ImageFile;
+    const none = { exif_camera: null } as ImageFile;
+    const camera = of("camera");
+    expect(camera.test!(shot, "contains", { text: "acme" })).toBe(true);
+    expect(camera.test!(shot, "not_contains", { text: "acme" })).toBe(false);
+    expect(camera.test!(none, "contains", { text: "acme" })).toBe(false);
+    expect(camera.test!(none, "not_contains", { text: "acme" })).toBe(false);
+  });
+
+  it("tells Live Photos from the rest", () => {
+    const live = { live_clip: "a/x.mov" } as ImageFile;
+    expect(of("live_photo").test!(live, "eq", true)).toBe(true);
+    expect(of("live_photo").test!({} as ImageFile, "neq", true)).toBe(true);
   });
 });
 

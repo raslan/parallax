@@ -1,3 +1,4 @@
+import json
 import os
 import unicodedata
 from datetime import datetime
@@ -10,7 +11,8 @@ ALWAYS = {"id", "kind", "library_id", "rel_path", "name", "has_thumbnail", "has"
 ALLOWED = ALWAYS | {
     "size", "mtime", "added_at", "taken_at", "width", "height", "duration", "orientation",
     "live_clip", "codec", "bitrate", "fps", "disk_rel_path", "status", "scanned",
-    "camera", "scan_error",
+    "camera", "scan_error", "audio_count", "audio_langs", "audio_codecs", "sub_langs", "channels",
+    "sample_rate",
 }  # fmt: skip
 
 
@@ -158,12 +160,12 @@ def test_heavy_audio_values(lib_env, tmp_path):
 
     resp = lib_env.client.get(
         "/api/catalogue/heavy",
-        params={"folder_id": fid, "kind": "audio", "fields": "shared_audio,sample_rate,channels"},
+        params={"folder_id": fid, "kind": "audio", "fields": "shared_audio"},
     )
 
     assert resp.status_code == 200
     (row,) = resp.json()
-    assert (row["shared_audio"], row["sample_rate"], row["channels"]) == ("[]", 44100, 2)
+    assert row["shared_audio"] == "[]"
 
 
 def test_rel_path_is_nfc(lib_env, tmp_path):
@@ -287,6 +289,46 @@ def _image(lib_id, path, **values):
     return ImageFile(
         library_id=lib_id, path=str(path), filename=path.name, extension="jpg", size=1, **values
     )
+
+
+def test_video_rows_sum_up_their_tracks(lib_env, tmp_path):
+    fid, libs = _folder(lib_env, tmp_path, ["video"])
+    audio = [
+        {"codec": "ac3", "channels": 6, "language": "eng"},
+        {"codec": "aac", "channels": 2, "language": "fra"},
+        {"codec": "aac", "channels": 2, "language": "und"},
+    ]
+    stored = {
+        "both.mkv": (json.dumps(audio), json.dumps([{"language": "ger"}, {"language": None}])),
+        "silent.mkv": ("[]", "[]"),
+        "old.mkv": (None, None),
+        "broken.mkv": ("{", None),
+    }
+    with lib_env.Session() as s:
+        for name, (tracks, subs) in stored.items():
+            s.add(File(library_id=libs["video"], path=str(tmp_path / name), filename=name, size=1,
+                       audio_tracks=tracks, subtitle_tracks=subs))  # fmt: skip
+        s.commit()
+
+    got = lib_env.client.get("/api/catalogue", params={"folder_id": fid}).json()
+
+    names = ("audio_count", "audio_langs", "audio_codecs", "channels", "sub_langs")
+    facts = {r["name"]: [r.get(n) for n in names] for r in got}
+    assert facts["both.mkv"] == [3, ["", "eng", "fre"], ["aac", "ac3"], 6, ["", "ger"]]
+    assert facts["silent.mkv"] == [0, [], [], None, []]
+    assert facts["old.mkv"] == facts["broken.mkv"] == [None] * 5
+
+
+def test_audio_rows_carry_their_channels_and_sample_rate(lib_env, tmp_path):
+    fid, libs = _folder(lib_env, tmp_path, ["audio"])
+    with lib_env.Session() as s:
+        s.add(AudioFile(library_id=libs["audio"], path=str(tmp_path / "a.flac"), size=1,
+                        filename="a.flac", channels=1, sample_rate=48000))  # fmt: skip
+        s.commit()
+
+    (row,) = lib_env.client.get("/api/catalogue", params={"folder_id": fid}).json()
+
+    assert (row["channels"], row["sample_rate"]) == (1, 48000)
 
 
 def test_image_rows_carry_state(lib_env, tmp_path):

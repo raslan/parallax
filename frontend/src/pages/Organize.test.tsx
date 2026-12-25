@@ -500,14 +500,14 @@ describe("Organize name box", () => {
     expect(screen.getByText(/1 selected/)).toBeTruthy();
   });
 
-  it("stays filled in on entering another folder, as on the Files pages", async () => {
+  it("starts empty in the folder it found, as on the Files pages", async () => {
     renderAt(["/organize"]);
     await screen.findByText("Folders · 2");
     type("a");
     fireEvent.click(screen.getByRole("link", { name: /^a/ }));
     await current("a");
-    expect(box().value).toBe("a");
-    expect(await screen.findByText("Files · 1")).toBeTruthy();
+    expect(box().value).toBe("");
+    expect(await screen.findByText("Files · 2")).toBeTruthy();
   });
 
   it("empties when names are redacted, and shows no real name when nothing matches", async () => {

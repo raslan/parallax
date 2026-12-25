@@ -59,7 +59,7 @@ const COLUMNS: {
   value: (f: OrganizeFile, d: FileDetails | null | undefined) => string;
 }[] = [
   {
-    key: "added",
+    key: "modified",
     label: "Date modified",
     width: "w-24",
     show: "lg",

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { useScanMissing } from "@/hooks/useScanMissing";
 import { useShellImageFiles } from "@/hooks/useShellFiles";
-import { filterByFilename } from "@/lib/fileGrid";
+import { searchByName } from "@/lib/fileRows";
 import { imageFields } from "@/lib/imageFields";
 import { countUnmeasured, scopeLabel } from "@/lib/unmeasured";
 import type { HeavyField } from "@/types/catalogue";
@@ -28,7 +28,7 @@ export function useImageBrowse(pageKey: string, search: string, heavy: HeavyFiel
   /** The files in view, unsorted; undefined while they load. */
   const matching = useMemo(() => {
     if (!files || !loaded) return undefined;
-    return filterByFilename(
+    return searchByName(
       files.filter((f) => evaluate(f)),
       search,
     );

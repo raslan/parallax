@@ -228,7 +228,7 @@ describe("AudioControls", () => {
     await screen.findByText("a.mkv");
     await openViewOptions();
     fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
-    fireEvent.click(screen.getByRole("option", { name: "Name" }));
+    fireEvent.click(screen.getByRole("option", { name: "Filename" }));
     closeViewOptions();
     fireEvent.click(screen.getByRole("link", { name: /solo/ }));
     expect(await screen.findByText("No multi-track videos here")).toBeTruthy();
@@ -268,13 +268,15 @@ describe("AudioControls", () => {
     expect(screen.queryByText(/1 selected/)).toBeNull();
   });
 
-  it("offers no Type filter, since every file here is a video", async () => {
+  it("offers only the filters a video has a value for", async () => {
     renderPage();
     await screen.findByText("two.mkv");
     await openViewOptions();
     fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
-    expect(screen.getByRole("option", { name: "Name" })).toBeTruthy();
-    expect(screen.queryByRole("option", { name: "Type" })).toBeNull();
+    expect(screen.getByRole("option", { name: "Audio language" })).toBeTruthy();
+    for (const name of ["Type", "Format", "Camera", "Sample rate", "Tag: Title"]) {
+      expect(screen.queryByRole("option", { name })).toBeNull();
+    }
   });
 
   it("shows the same chips in a Tracks column in list view", async () => {

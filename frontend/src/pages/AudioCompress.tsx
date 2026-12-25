@@ -12,7 +12,7 @@ import { AudioEstimatePanel } from "@/components/audio-compress/AudioEstimatePan
 import { ShellBody } from "@/components/browse/ShellBody";
 import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import { AudioFileBrowser } from "@/components/files/AudioFileBrowser";
-import { ColHeader, FileListHeader, type SortDir } from "@/components/FileSelectGrid";
+import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -27,37 +27,16 @@ import { useShellSort } from "@/hooks/useSort";
 import { audioCompressApi, audioFilesApi, qk } from "@/lib/api";
 import { audioCompressDoneLabel, estimateAudioSize } from "@/lib/audioCompress";
 import { audioFields } from "@/lib/audioFields";
+import { audioSortValue } from "@/lib/audioRows";
 import { searchByName, sortByValue } from "@/lib/fileRows";
+import { AUDIO_SORTS, type FileSort, type SortOption } from "@/lib/fileSort";
 import { formatSize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AudioFile } from "@/types/audio";
 
-type SortKey = "filename" | "codec" | "duration" | "size" | "estimated";
+type SortKey = FileSort | "estimated";
 
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "filename", label: "Name" },
-  { value: "codec", label: "Codec" },
-  { value: "duration", label: "Duration" },
-  { value: "size", label: "Size" },
-  { value: "estimated", label: "Estimated" },
-];
-
-function sortFiles(
-  files: AudioFile[],
-  key: SortKey,
-  dir: SortDir,
-  estimate: (f: AudioFile) => number,
-): AudioFile[] {
-  return sortByValue(
-    files,
-    (f) => {
-      if (key === "codec") return f.codec_name;
-      if (key === "estimated") return estimate(f);
-      return f[key];
-    },
-    dir,
-  );
-}
+const SORTS: SortOption<SortKey>[] = [...AUDIO_SORTS, { value: "estimated", label: "Estimated" }];
 
 export function AudioCompress() {
   const queryClient = useQueryClient();
@@ -71,7 +50,7 @@ export function AudioCompress() {
   const [keepOriginal, setKeepOriginal] = useState(true);
   const [m4a, setM4a] = useState(false);
 
-  const sort = useShellSort(SORT_OPTIONS, "filename");
+  const sort = useShellSort(SORTS);
   const { sortKey, sortDir } = sort;
   const [playing, setPlaying] = useState<AudioFile | null>(null);
   const [search, setSearch] = useState("");
@@ -120,14 +99,13 @@ export function AudioCompress() {
   const filteredFiles = useMemo(
     () =>
       files
-        ? sortFiles(
+        ? sortByValue(
             searchByName(
               files.filter((f) => evaluate(f)),
               search,
             ),
-            sortKey,
+            (f) => (sortKey === "estimated" ? estimate(f) : audioSortValue(f, sortKey)),
             sortDir,
-            estimate,
           )
         : null,
     [files, evaluate, search, sortKey, sortDir, estimate],
@@ -207,7 +185,7 @@ export function AudioCompress() {
   );
   const listHeader = (
     <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Filename", "name", "flex-1")}
       {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
       {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
       {sortHeader("Current", "size", "w-16 justify-end shrink-0")}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { audioFields } from "./audioFields";
 import { audioEntryFields, fieldsFor, nameMatches, type Heavy } from "./observatoryFields";
 import type { CatalogueRow } from "@/types/catalogue";
 import type { ObsEntry } from "@/types/observatory";
@@ -47,6 +48,7 @@ describe("fieldsFor", () => {
       [
         "added",
         "date",
+        "extension",
         "favorite",
         "file_modified",
         "filename",
@@ -101,6 +103,22 @@ describe("fieldsFor", () => {
     expect(codec.test!(hevc, "neq", "hevc")).toBe(false);
     expect(codec.test!(hevc, "neq", "h264")).toBe(true);
     expect(codec.test!({ ...hevc, row: null }, "neq", "h264")).toBe(false);
+  });
+
+  it("filters videos on the tracks their catalogue row sums up", () => {
+    const film = entry({
+      kind: "video",
+      audio_count: 2,
+      audio_langs: ["eng", "jpn"],
+      audio_codecs: ["aac", "ac3"],
+      channels: 6,
+      sub_langs: ["fre"],
+    });
+    expect(field("video", "audio_language").test!(film, "eq", { text: "Japanese" })).toBe(true);
+    expect(field("video", "audio_codec").test!(film, "eq", "ac3")).toBe(true);
+    expect(field("video", "audio_tracks").test!(film, "gt", 1)).toBe(true);
+    expect(field("video", "channels").test!(film, "eq", "surround")).toBe(true);
+    expect(field("video", "subtitle_language").test!(film, "neq", { text: "english" })).toBe(true);
   });
 
   it("filters photos on the format of their catalogue row", () => {
@@ -166,19 +184,10 @@ describe("audioEntryFields", () => {
   const rec = (over: Partial<CatalogueRow> = {}) =>
     entry({ kind: "audio", name: "Rain on tin roof.flac", duration: 90, ...over });
 
-  it("offers what a recording has: length, codec, the dates, size and name", () => {
-    expect(keys(audioEntryFields).sort()).toEqual(
-      [
-        "added",
-        "codec",
-        "date",
-        "duration",
-        "favorite",
-        "file_modified",
-        "filename",
-        "size",
-      ].sort(),
-    );
+  it("offers everything Parallax's audio pages do", () => {
+    expect(keys(audioEntryFields)).toEqual(keys(audioFields));
+    expect(A.channels!.test!(rec({ channels: 1 }), "eq", "mono")).toBe(true);
+    expect(A.sample_rate!.test!(rec({ sample_rate: 96000 }), "gt", 48)).toBe(true);
   });
 
   it("filters on the codec of the catalogue row", () => {

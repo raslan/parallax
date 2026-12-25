@@ -8,8 +8,10 @@ import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
 import { api, compressApi, qk, spliceApi } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import type { VideoFile } from "@/types/file";
-import { ColHeader, FileListHeader, type SortDir } from "@/components/FileSelectGrid";
-import { applySortDir, filterByFilename } from "@/lib/fileGrid";
+import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
+import { searchByName, sortByValue } from "@/lib/fileRows";
+import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
+import { videoSortValue } from "@/lib/videoRows";
 import { CompressProgress } from "@/components/compress/CompressProgress";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { useScrollParent } from "@/hooks/useScrollParent";
@@ -27,7 +29,7 @@ import { RetryCpuButton } from "@/components/jobs/RetryCpuButton";
 import { canRetryCpu } from "@/lib/retryCpu";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useDropHiddenPicks, useSelection } from "@/hooks/useSelection";
-import { useSort } from "@/hooks/useSort";
+import { useShellSort } from "@/hooks/useSort";
 import {
   defaultOutputName,
   moveById,
@@ -42,41 +44,6 @@ const MERGE_LABELS = {
   failed: "Merge failed",
   running: (file: string) => `Merging: ${file}`,
 };
-
-type SortKey = "filename" | "codec" | "duration" | "size";
-
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "filename", label: "Name" },
-  { value: "codec", label: "Codec" },
-  { value: "duration", label: "Duration" },
-  { value: "size", label: "Size" },
-];
-
-function sortFiles(files: VideoFile[], key: SortKey, dir: SortDir): VideoFile[] {
-  const sorted = [...files].sort((a, b) => {
-    let va: number | string, vb: number | string;
-    switch (key) {
-      case "filename":
-        va = a.filename.toLowerCase();
-        vb = b.filename.toLowerCase();
-        break;
-      case "codec":
-        va = a.codec_name ?? "";
-        vb = b.codec_name ?? "";
-        break;
-      case "duration":
-        va = a.duration ?? 0;
-        vb = b.duration ?? 0;
-        break;
-      case "size":
-        va = a.size;
-        vb = b.size;
-        break;
-    }
-    return va < vb ? -1 : va > vb ? 1 : 0;
-  });
-  return applySortDir(sorted, dir);
-}
 
 export function MergeTab() {
   const queryClient = useQueryClient();
@@ -104,13 +71,8 @@ export function MergeTab() {
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const {
-    sortKey,
-    setSortKey,
-    sortDir,
-    setSortDir,
-    toggleSort: handleSort,
-  } = useSort<SortKey>("filename");
+  const sort = useShellSort(VIDEO_SORTS);
+  const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
   const [search, setSearch] = useState("");
   const [starting, setStarting] = useState(false);
@@ -141,13 +103,13 @@ export function MergeTab() {
   const byId = useMemo(() => new Map((files ?? []).map((f) => [f.id, f])), [files]);
 
   const displayFiles = useMemo(
-    () => (files ? sortFiles(files, sortKey, sortDir) : null),
+    () => (files ? sortByValue(files, (f) => videoSortValue(f, sortKey), sortDir) : null),
     [files, sortKey, sortDir],
   );
   const filteredFiles = useMemo(
     () =>
       displayFiles
-        ? filterByFilename(
+        ? searchByName(
             displayFiles.filter((f) => evaluate(f)),
             search,
           )
@@ -304,19 +266,19 @@ export function MergeTab() {
   const isRunning = jobStatus === "running" || jobStatus === "pending";
   const isDone = jobStatus === "completed" || jobStatus === "failed" || jobStatus === "cancelled";
 
-  const sortHeader = (label: string, key: SortKey, className: string) => (
+  const sortHeader = (label: string, key: FileSort, className: string) => (
     <ColHeader
       label={label}
       sortKey={key}
       current={sortKey}
       dir={sortDir}
-      onSort={handleSort}
+      onSort={sort.toggleSort}
       className={className}
     />
   );
   const listHeader = (
     <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-      {sortHeader("Filename", "filename", "flex-1")}
+      {sortHeader("Filename", "name", "flex-1")}
       {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
       {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
       {sortHeader("Size", "size", "w-16 justify-end shrink-0")}
@@ -329,13 +291,7 @@ export function MergeTab() {
       scroller={scroller}
       icon={Film}
       layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-      sort={{
-        options: SORT_OPTIONS,
-        key: sortKey,
-        onKey: setSortKey,
-        dir: sortDir,
-        onDir: () => setSortDir((d) => (d === "asc" ? "desc" : "asc")),
-      }}
+      sort={sort.control}
       search={search}
       onSearch={setSearch}
       registry={videoFields}

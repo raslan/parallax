@@ -1,9 +1,12 @@
 import type { FieldDef, Operator } from "@/hooks/useQueryBuilder";
 import { dateCutoffSeconds, type DateValue } from "@/lib/dateValue";
+import { languageLabel } from "@/lib/audioTracks";
+import type { CodecChoice } from "@/lib/codecChoices";
 import { parseServerDate } from "@/lib/format";
+import { extensionOf } from "@/lib/path";
 
 /**
- * Field factories shared by the file filter registries (`cleanupFields`,
+ * Field factories shared by the file filter registries (`videoFields`, `imageFields`,
  * `audioFields`, `organizeFields`), so "Duration", "File size", "Resolution",
  * "Orientation", the date fields and "Filename" mean the same thing on every page.
  * Each takes a getter over the page's own row shape; a getter returning null /
@@ -59,7 +62,159 @@ export function nameSimilarity(a: string, b: string): number {
 }
 
 const compare = (actual: number, operator: Operator, v: number) =>
-  operator === "gt" ? actual > v : actual < v;
+  operator === "eq" ? actual === v : operator === "gt" ? actual > v : actual < v;
+
+export function numberField<T>(
+  get: (row: T) => Num,
+  field: Pick<FieldDef<T>, "key" | "label" | "defaultOperator" | "unitLabel"> & {
+    defaultValue: number;
+    presets?: { label: string; value: number }[];
+    operators?: Operator[];
+  },
+): FieldDef<T> {
+  return {
+    category: "numeric",
+    valueType: "number",
+    operators: ["gt", "lt"],
+    ...field,
+    test: (row, operator, value) => {
+      const n = get(row);
+      return n != null && compare(n, operator, value as number);
+    },
+  };
+}
+
+/** `get` gives bits per second; the filter reads in kbps. */
+export function bitrateField<T>(
+  get: (row: T) => Num,
+  defaultValue: number,
+  presets: number[],
+): FieldDef<T> {
+  return numberField(
+    (row) => {
+      const bits = get(row);
+      return bits == null ? null : bits / 1000;
+    },
+    {
+      key: "bitrate",
+      label: "Bitrate",
+      defaultOperator: "gt",
+      defaultValue,
+      unitLabel: "kbps",
+      presets: presets.map((value) => ({ label: value.toLocaleString("en"), value })),
+    },
+  );
+}
+
+/** `get` gives Hz; the filter reads in kHz. */
+export function sampleRateField<T>(get: (row: T) => Num): FieldDef<T> {
+  return numberField(
+    (row) => {
+      const hz = get(row);
+      return hz == null ? null : hz / 1000;
+    },
+    {
+      key: "sample_rate",
+      label: "Sample rate",
+      operators: ["gt", "lt", "eq"],
+      defaultOperator: "lt",
+      defaultValue: 44.1,
+      unitLabel: "kHz",
+      presets: [22.05, 44.1, 48, 96].map((value) => ({ label: String(value), value })),
+    },
+  );
+}
+
+/** Mono, stereo or more, from a channel count. */
+export function channelsField<T>(get: (row: T) => Num): FieldDef<T> {
+  return {
+    key: "channels",
+    label: "Audio channels",
+    category: "numeric",
+    valueType: "select",
+    operators: ["eq", "neq"],
+    defaultOperator: "eq",
+    defaultValue: "mono",
+    options: [
+      { label: "Mono", value: "mono" },
+      { label: "Stereo", value: "stereo" },
+      { label: "Surround", value: "surround" },
+    ],
+    test: (row, operator, value) => {
+      const n = get(row);
+      if (!n) return false;
+      const layout = n === 1 ? "mono" : n === 2 ? "stereo" : "surround";
+      return (layout === value) === (operator !== "neq");
+    },
+  };
+}
+
+const typed = (value: unknown) =>
+  ((value as { text?: string } | null)?.text ?? "").normalize("NFC").trim().toLowerCase();
+
+const TYPED = {
+  category: "numeric",
+  valueType: "text",
+  operators: ["eq", "neq"],
+  defaultOperator: "eq",
+  defaultValue: { text: "" },
+} as const;
+
+export function extensionField<T>(getName: (row: T) => string): FieldDef<T> {
+  return {
+    ...TYPED,
+    operators: [...TYPED.operators],
+    key: "extension",
+    label: "Extension",
+    test: (row, operator, value) => {
+      const q = typed(value).replace(/^\./, "");
+      if (!q) return true;
+      return (extensionOf(getName(row)).toLowerCase() === q) === (operator !== "neq");
+    },
+  };
+}
+
+/**
+ * Whether a file has a track in a language, typed as its name or the start of one ("jap"), or as
+ * its code. `get` gives the tracks' codes ("" for a track that names none), or null when unknown.
+ */
+export function languageField<T>(
+  key: string,
+  label: string,
+  get: (row: T) => string[] | null | undefined,
+): FieldDef<T> {
+  return {
+    ...TYPED,
+    operators: [...TYPED.operators],
+    key,
+    label,
+    test: (row, operator, value) => {
+      const codes = get(row);
+      if (!codes) return false;
+      const q = typed(value);
+      if (!q) return true;
+      const spoken = (code: string) =>
+        code === q ||
+        languageLabel(code).toLowerCase().startsWith(q) ||
+        languageLabel(code).toLowerCase().includes(` ${q}`);
+      return codes.some(spoken) === (operator !== "neq");
+    },
+  };
+}
+
+export function cameraField<T>(get: (row: T) => string | null | undefined): FieldDef<T> {
+  return {
+    ...TYPED,
+    key: "camera",
+    label: "Camera",
+    operators: ["contains", "not_contains"],
+    defaultOperator: "contains",
+    test: (row, operator, value) => {
+      const camera = get(row)?.toLowerCase();
+      return !!camera && camera.includes(typed(value)) === (operator !== "not_contains");
+    },
+  };
+}
 
 export function durationField<T>(get: (row: T) => Num): FieldDef<T> {
   return {
@@ -79,10 +234,13 @@ export function durationField<T>(get: (row: T) => Num): FieldDef<T> {
   };
 }
 
-export function favoriteField<T>(get: (row: T) => boolean): FieldDef<T> {
+export const favoriteField = <T>(get: (row: T) => boolean): FieldDef<T> =>
+  yesNoField("favorite", "Observatory favorite", get);
+
+export function yesNoField<T>(key: string, label: string, get: (row: T) => boolean): FieldDef<T> {
   return {
-    key: "favorite",
-    label: "Observatory favorite",
+    key,
+    label,
     category: "numeric",
     valueType: "boolean",
     operators: ["eq", "neq"],
@@ -162,12 +320,12 @@ export function orientationField<T>(
 }
 
 /**
- * A choice among codecs (or picture formats) by readable name. `ids` are lower-case prefixes of the
- * stored value; a choice with none takes every known value the others do not.
+ * A choice among codecs (or picture formats) by readable name. A file with several tracks gives a
+ * list: "is" means one of them, "is not" means none.
  */
 export function codecField<T>(
-  get: (row: T) => string | null | undefined,
-  choices: { label: string; value: string; ids: string[] }[],
+  get: (row: T) => string | string[] | null | undefined,
+  choices: CodecChoice[],
   { key = "codec", label = "Codec" }: { key?: string; label?: string } = {},
 ): FieldDef<T> {
   const other = choices.find((c) => c.ids.length === 0)?.value;
@@ -181,10 +339,11 @@ export function codecField<T>(
     defaultValue: choices[0]!.value,
     options: choices.map((c) => ({ label: c.label, value: c.value })),
     test: (row, operator, value) => {
-      const stored = get(row)?.toLowerCase();
+      const stored = get(row);
       if (!stored) return false;
-      const own = choices.find((c) => c.ids.some((id) => stored.startsWith(id)))?.value ?? other;
-      return (own === value) === (operator !== "neq");
+      const choiceOf = (codec: string) =>
+        choices.find((c) => c.ids.some((id) => codec.toLowerCase().startsWith(id)))?.value ?? other;
+      return [stored].flat().some((c) => choiceOf(c) === value) === (operator !== "neq");
     },
   };
 }
@@ -245,28 +404,26 @@ function compileRegex(source: string): RegExp | null {
 
 /**
  * The filename search: case-insensitive, the query trimmed; `fuzzy_contains` is the
- * bigram similarity against the clause's threshold (default 40%). Pages opt into
- * more operators (`starts_with`, `ends_with`, `eq`, `regex` — an invalid pattern
- * matches nothing and never throws; the pattern itself is not trimmed) and into NFC
- * normalisation of both sides (`nfc`, so decomposed macOS names match composed
- * queries).
+ * bigram similarity against the clause's threshold (default 40%). An invalid `regex`
+ * matches nothing and never throws, and the pattern itself is not trimmed. Both sides
+ * are NFC normalised, so decomposed macOS names match composed queries.
  */
-export function filenameField<T>(
-  get: (row: T) => string,
-  {
-    key = "filename",
-    label = "Filename",
-    operators = ["contains", "not_contains", "fuzzy_contains"],
-    nfc = false,
-  }: { key?: string; label?: string; operators?: Operator[]; nfc?: boolean } = {},
-): FieldDef<T> {
-  const norm = (s: string) => (nfc ? s.normalize("NFC") : s);
+export function filenameField<T>(get: (row: T) => string, key = "filename"): FieldDef<T> {
+  const norm = (s: string) => s.normalize("NFC");
   return {
     key,
-    label,
+    label: "Filename",
     category: "search",
     valueType: "text",
-    operators,
+    operators: [
+      "contains",
+      "not_contains",
+      "fuzzy_contains",
+      "starts_with",
+      "ends_with",
+      "eq",
+      "regex",
+    ],
     defaultOperator: "contains",
     defaultValue: { text: "" },
     test: (row, operator, value) => {
