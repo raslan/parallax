@@ -14,8 +14,44 @@ import tempfile
 import threading
 import urllib.request
 from collections.abc import Sequence
+from urllib.parse import urlsplit
 
 import requests
+
+_CHANNEL_PATHS = ("/@", "/channel/", "/c/", "/user/")
+
+
+def is_playlist_url(url: str) -> bool:
+    link = urlsplit(url)
+    return "list=" in link.query or link.path.rstrip("/").endswith("/playlist")
+
+
+def is_channel_url(url: str) -> bool:
+    """Whether the link is a YouTube channel or one of its tabs."""
+    link = urlsplit(url)
+    host = (link.hostname or "").lower()
+    return (
+        (host == "youtube.com" or host.endswith(".youtube.com"))
+        and not is_playlist_url(url)
+        and link.path.startswith(_CHANNEL_PATHS)
+    )
+
+
+def is_channel_dump(info: dict) -> bool:
+    """Whether a flat yt-dlp dump is a channel page rather than a real playlist: its `id` is the
+    channel's id or an `@handle`, or it lists the channel's own tabs (an old-style address)."""
+    if info.get("_type") != "playlist":
+        return False
+    ident, channel_id = info.get("id"), info.get("channel_id")
+    if str(ident or "").startswith("@"):
+        return True
+    return bool(channel_id) and (
+        ident == channel_id
+        or any(
+            e and e.get("_type") == "playlist" and e.get("id") == channel_id
+            for e in info.get("entries") or []
+        )
+    )
 
 
 class ResizableSemaphore:

@@ -18,15 +18,20 @@ from app.services.common import spawn
 from app.services.downloader import (
     _cleanup_part_files,
     cancel_download,
-    fetch_playlist_info,
     output_stem,
     resolve_collision_suffix,
     retry_options,
     run_download,
     sanitize_collision_name,
-    unique_playlist_dir,
 )
 from app.services.observatory_data import letting_go
+from app.services.playlist_probe import (
+    FOLDER_KEY,
+    ProbeError,
+    fetch_playlist_info,
+    folder_kind,
+    unique_playlist_dir,
+)
 from app.services.ytdlp import get_ytdlp_info, list_impersonate_targets
 
 router = APIRouter(prefix="/downloads", tags=["downloads"])
@@ -84,6 +89,28 @@ def _serialize(d: Download) -> dict:
     }
 
 
+def _queued_folder(db: Session, info: dict) -> str | None:
+    """The folder this playlist or channel was queued into before."""
+    query = db.query(Download).filter(Download.playlist_id.in_(info["playlist_ids"]))
+    if info["is_channel"]:
+        # Older rows hold one tab in a folder of its own ("Name - Videos").
+        prefix = f"{info['playlist_title']} - "
+        query = query.filter(~Download.playlist_title.startswith(prefix, autoescape=True))
+    existing = query.first()
+    return existing.output_dir if existing else None
+
+
+def _name_suffixes(claims: set[str], titles: list[str | None]) -> list[str | None]:
+    """The ` (N)` each title needs, claiming the names as it goes. Slow for a big channel."""
+    suffixes: list[str | None] = []
+    for title in titles:
+        suffix = resolve_collision_suffix(claims, title) if title else None
+        if title:
+            claims.add(sanitize_collision_name(f"{title}{suffix}") + ".")
+        suffixes.append(suffix)
+    return suffixes
+
+
 @router.post("")
 async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db)):
     output_dir = req.output_dir
@@ -117,9 +144,15 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
     # playlist probe, a whole extra yt-dlp run, is skipped.
     probe_playlists = not req.unmask_segments
 
-    async def probe(url: str):
-        return await asyncio.to_thread(fetch_playlist_info, url) if probe_playlists else None
+    async def probe(url: str) -> dict | ProbeError | None:
+        if not probe_playlists:
+            return None
+        try:
+            return await asyncio.to_thread(fetch_playlist_info, url)
+        except ProbeError as exc:
+            return exc
 
+    db.close()  # reading a big channel takes minutes: hold no connection over it
     playlist_results = await asyncio.gather(*[probe(url) for url in req.urls])
 
     # Per-output-dir set of already-claimed (sanitized) filenames, seeded from disk
@@ -129,18 +162,12 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
     dir_claims: dict[str, set[str]] = {}
 
     for url, playlist_info in zip(req.urls, playlist_results, strict=False):
-        if playlist_info:
+        if isinstance(playlist_info, dict):
             # Reuse the same folder if this exact playlist was queued before (continuation);
             # otherwise pick a fresh, non-colliding name — sites without a real playlist
             # title all fall back to the same generic "playlist" name otherwise.
-            existing = (
-                db.query(Download)
-                .filter(Download.playlist_id == playlist_info["playlist_id"])
-                .first()
-            )
-            if existing:
-                playlist_output_dir = existing.output_dir
-            else:
+            playlist_output_dir = _queued_folder(db, playlist_info)
+            if not playlist_output_dir:
                 playlist_output_dir = await asyncio.to_thread(
                     unique_playlist_dir, output_dir, playlist_info["playlist_title"]
                 )
@@ -156,15 +183,18 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
                     for f in existing_files
                     if not f.endswith(".part") and not f.endswith(".ytdl")
                 }
-            claims = dir_claims[playlist_output_dir]
+            entries = playlist_info["entries"]
+            suffixes = await asyncio.to_thread(
+                _name_suffixes, dir_claims[playlist_output_dir], [e.get("title") for e in entries]
+            )
 
-            for entry in playlist_info["entries"]:
+            for entry, suffix in zip(entries, suffixes, strict=True):
                 entry_title = entry.get("title")
                 row_options = dict(options)
-                if entry_title:
-                    suffix = resolve_collision_suffix(claims, entry_title)
+                if playlist_info["own_videos"]:
+                    row_options["group_by_uploader"] = False
+                if suffix is not None:
                     row_options["_output_title_suffix"] = suffix
-                    claims.add(sanitize_collision_name(f"{entry_title}{suffix}"))
                 download = Download(
                     url=entry["url"],
                     title=entry_title,
@@ -179,11 +209,14 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
                 db.flush()
                 created_ids.append(download.id)
         else:
+            row_options = dict(options)
+            if playlist_info is not None:
+                row_options[FOLDER_KEY] = folder_kind(url)
             download = Download(
                 url=url,
                 output_dir=output_dir,
                 status=DownloadStatus.PENDING,
-                options=json.dumps(options),
+                options=json.dumps(row_options),
                 source_url=url,
             )
             db.add(download)

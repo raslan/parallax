@@ -4,13 +4,12 @@ import json
 import subprocess
 from dataclasses import dataclass
 from typing import Literal
-from urllib.parse import urlparse
 
 from app.services import node_runtime, ytdlp
+from app.services.download_common import is_channel_url
 
 PROBE_TIMEOUT = 90
 LIST_TIMEOUT = 600
-_YOUTUBE_CHANNEL_PREFIXES = ("/@", "/channel/", "/c/", "/user/")
 _UNAVAILABLE = ("private", "needs_auth", "subscriber_only", "premium_only")
 _TAB_NAMES = ("videos", "shorts", "streams", "playlists", "featured", "live", "podcasts")
 
@@ -74,16 +73,6 @@ def _dump(url: str, timeout: int = PROBE_TIMEOUT) -> dict:
 
 def _is_youtube(extractor: str) -> bool:
     return extractor.lower().startswith("youtube")
-
-
-def _is_youtube_url(url: str) -> bool:
-    host = (urlparse(url).hostname or "").lower()
-    return host == "youtu.be" or host == "youtube.com" or host.endswith(".youtube.com")
-
-
-def _is_playlist_url(url: str) -> bool:
-    parsed = urlparse(url)
-    return "list=" in parsed.query or parsed.path.rstrip("/").endswith("/playlist")
 
 
 def _channel_root(url: str) -> str:
@@ -191,11 +180,7 @@ def _entries(
 
 def has_sections(url: str) -> bool:
     """Whether the link is a YouTube channel, the only kind with Shorts and live tabs."""
-    return (
-        _is_youtube_url(url)
-        and not _is_playlist_url(url)
-        and urlparse(url).path.startswith(_YOUTUBE_CHANNEL_PREFIXES)
-    )
+    return is_channel_url(url)
 
 
 def list_entries(url: str, *, shorts: bool, live: bool) -> list[Entry]:

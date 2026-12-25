@@ -38,6 +38,7 @@ from app.services.download_common import (
     embed_metadata_args,
     format_selector,
     format_sort,
+    is_channel_dump,
 )
 from app.services.gallery_archive import seed_ytdlp_archive, ytdlp_archive_path
 from app.services.gallery_dl_install import GALLERY_DL_PKG_DIR
@@ -116,17 +117,12 @@ def safe_folder_name(name: object) -> str | None:
 def folder_name_from_info(info: dict) -> str | None:
     """Folder name for a yt-dlp `-J --flat-playlist` dump: the channel or the playlist title.
 
-    A channel page's `title` can carry a tab suffix ("Name - Shorts"), so a channel — its `id`
-    is the channel id or an `@handle` — is named by `channel`. A real playlist is named by its
-    `title`. A single video falls under its uploader, never its own title.
+    A channel page's `title` can carry a tab suffix ("Name - Shorts"), so a channel is named by
+    `channel`. A real playlist is named by its `title`. A single video falls under its
+    uploader, never its own title.
     """
-    ident, chan_id = info.get("id"), info.get("channel_id")
-    is_playlist = info.get("_type") == "playlist"
-    is_channel_page = is_playlist and (
-        bool(chan_id and ident == chan_id) or str(ident or "").startswith("@")
-    )
     title, channel, uploader = info.get("title"), info.get("channel"), info.get("uploader")
-    if is_playlist and not is_channel_page:
+    if info.get("_type") == "playlist" and not is_channel_dump(info):
         candidates = (title, channel, uploader)
     else:
         candidates = (channel, uploader, title)

@@ -40,6 +40,7 @@ from app.services.download_common import (
     format_sort as _format_sort,
 )
 from app.services.hls_unmask import UnmaskServer
+from app.services.playlist_probe import FOLDER_KEY, folder_template
 from app.services.reencode import download_trim_args, is_deep
 from app.services.ytdlp import get_ytdlp_info
 
@@ -119,8 +120,10 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     # part; yt-dlp expands the dir per video. Unknown uploader (non-YouTube
     # sources) falls back to an "Unknown" folder.
     title_suffix = options.get("_output_title_suffix") or ""
-    uploader_dir = "%(uploader,channel,Unknown)s/" if options.get("group_by_uploader") else ""
-    cmd += ["-o", f"{output_dir}/{uploader_dir}%(title)s{title_suffix}.%(ext)s"]
+    folder = folder_template(options.get(FOLDER_KEY))
+    if options.get("group_by_uploader") and options.get(FOLDER_KEY) != "channel":
+        folder += "%(uploader,channel,Unknown)s/"
+    cmd += ["-o", f"{output_dir}/{folder}%(title)s{title_suffix}.%(ext)s"]
 
     cmd += _format_args(options)
     cmd += download_trim_args(options)  # after the format: it overrides the container
@@ -148,91 +151,6 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
 
     cmd.append(url)
     return cmd
-
-
-def _safe_dirname(name: str) -> str:
-    import unicodedata
-
-    name = unicodedata.normalize("NFC", name)
-    for ch in r'\/:*?"<>|':
-        name = name.replace(ch, "_")
-    name = name.strip(". ")
-    return name[:100] or "playlist"
-
-
-def unique_playlist_dir(output_dir: str, title: str) -> str:
-    """Return a non-colliding playlist directory path under output_dir for *title*.
-
-    Sites that don't expose a playlist title (flat-playlist dump has no
-    "title"/"uploader") all fall back to the same generic "playlist" name via
-    _safe_dirname — without this, two unrelated playlists would land in and
-    mix files in the same folder.
-    """
-    safe = _safe_dirname(title)
-    candidate = os.path.join(output_dir, safe)
-    if not os.path.exists(candidate):
-        return candidate
-    n = 2
-    while True:
-        numbered = os.path.join(output_dir, f"{safe} ({n})")
-        if not os.path.exists(numbered):
-            return numbered
-        n += 1
-
-
-def fetch_playlist_info(url: str) -> dict | None:
-    """Probe *url* to determine if it's a playlist.
-
-    Returns a dict with keys:
-      playlist_id: str
-      playlist_title: str
-      entries: list[{"url": str, "title": str | None, "index": int}]
-
-    Returns None if the URL is not a playlist, or on any error.
-    Blocking — wrap in asyncio.to_thread.
-    """
-    try:
-        result = ytdlp.run(["--dump-single-json", "--flat-playlist", "--no-warnings", url], 60)
-    except subprocess.TimeoutExpired:
-        return None
-    except Exception:
-        return None
-
-    if result.returncode != 0 or not result.stdout.strip():
-        return None
-
-    try:
-        data = json.loads(result.stdout.strip())
-    except json.JSONDecodeError:
-        return None
-
-    if data.get("_type") != "playlist":
-        return None
-
-    entries_raw = data.get("entries") or []
-    entries = []
-    for i, entry in enumerate(entries_raw):
-        if not entry:
-            continue
-        video_url = entry.get("url") or entry.get("webpage_url")
-        if not video_url:
-            continue
-        entries.append(
-            {
-                "url": video_url,
-                "title": entry.get("title"),
-                "index": i + 1,
-            }
-        )
-
-    if not entries:
-        return None
-
-    return {
-        "playlist_id": data.get("id") or data.get("webpage_url") or url,
-        "playlist_title": data.get("title") or data.get("uploader") or "playlist",
-        "entries": entries,
-    }
 
 
 def get_semaphore(max_concurrent: int) -> _ResizableSemaphore:
@@ -750,7 +668,8 @@ def _run_download_sync(download_id: int) -> None:
             download.progress = 100.0
             download.finished_at = now()
             if output_path:
-                download.output_path = output_path
+                # An empty folder in the template leaves a double slash in the printed path.
+                download.output_path = os.path.normpath(output_path)
         elif _pg.is_cancelled(download_id) or _pg.is_cancel_requested(download_id):
             _pg.discard(download_id)
             download.status = DownloadStatus.CANCELLED
