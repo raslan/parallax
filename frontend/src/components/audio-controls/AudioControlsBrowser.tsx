@@ -19,8 +19,10 @@ import {
 
 type Hidden = ReturnType<typeof useMultiTrackFiles>["hidden"];
 
-// No tag sorts: see `useMultiTrackFiles`.
-const FILE_SORTS = FILE_SORT_OPTIONS.filter((o) => !o.value.startsWith("tag_"));
+// Every file here is a video, and no tags are read: see `useMultiTrackFiles`.
+const FILE_SORTS = FILE_SORT_OPTIONS.filter(
+  (o) => o.value !== "kind" && !o.value.startsWith("tag_"),
+);
 
 const EMPTY = {
   title: "No multi-track videos here",

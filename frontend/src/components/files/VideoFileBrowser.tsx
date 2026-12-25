@@ -29,7 +29,7 @@ const COLUMNS: FileColumn<VideoFile>[] = [
   {
     label: "FPS",
     width: "w-14",
-    from: "lg",
+    from: "xl",
     sort: "fps",
     className: "stacked:after:content-['_fps']",
     cell: (f) => (f.file_fps != null ? f.file_fps.toFixed(2) : "—"),

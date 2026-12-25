@@ -22,7 +22,7 @@ const CELL = "shrink-0 text-right tabular-nums text-xs text-muted-foreground fon
 // row puts them all under the name, where there is room.
 const FROM = {
   md: "hidden md:block stacked:block",
-  lg: "hidden lg:block stacked:block",
+  xl: "hidden xl:block stacked:block",
 };
 
 export interface FileColumn<T> {
@@ -99,7 +99,7 @@ export function FileList<T extends ListFile>({
     {
       label: "Content date",
       width: "w-24",
-      from: "lg",
+      from: "xl",
       // Stacked, no header stands over a date to say which one it is.
       className: "stacked:before:content-['content:_']",
       sort: "date",
@@ -108,7 +108,7 @@ export function FileList<T extends ListFile>({
     {
       label: "Date modified",
       width: "w-24",
-      from: "lg",
+      from: "xl",
       className: "stacked:before:content-['modified:_']",
       sort: "modified",
       cell: (f) => <RelativeTime unix={f.file_mtime} fallback="—" inControl />,
