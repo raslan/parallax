@@ -1,6 +1,7 @@
 import type { FieldDef } from "@/hooks/useQueryBuilder";
 import type { ImageFile } from "@/types/image";
 import {
+  codecField,
   createdAtSeconds,
   dateField,
   favoriteField,
@@ -175,9 +176,19 @@ const detectionsField: FieldDef<ImageFile> = {
   },
 };
 
+const FORMATS = [
+  { label: "JPEG", value: "jpeg", ids: ["jpg", "jpeg"] },
+  { label: "PNG", value: "png", ids: ["png"] },
+  { label: "WebP", value: "webp", ids: ["webp"] },
+  { label: "GIF", value: "gif", ids: ["gif"] },
+  { label: "HEIC", value: "heic", ids: ["heic", "heif"] },
+  { label: "AVIF", value: "avif", ids: ["avif"] },
+];
+
 /** The filters every image page offers. */
 export const imageFields: FieldDef<ImageFile>[] = [
   ...generalFields,
+  codecField((r) => r.extension, FORMATS, { key: "format", label: "Format" }),
   ...LABEL_GROUPS.flatMap((g) => g.labels.map((label) => labelField(label, g.label))),
   resolutionField(
     (r) => r.width,

@@ -103,6 +103,13 @@ describe("fieldsFor", () => {
     expect(codec.test!({ ...hevc, row: null }, "neq", "h264")).toBe(false);
   });
 
+  it("filters photos on the format of their catalogue row", () => {
+    const format = field("image", "format");
+    expect(format.test!(entry({ codec: "heic" }), "eq", "heic")).toBe(true);
+    expect(format.test!(entry({ codec: "jpg" }), "neq", "heic")).toBe(true);
+    expect(format.test!(entry(), "neq", "heic")).toBe(false);
+  });
+
   it("fails every test for an entry with no row, like a file with no value", () => {
     const gone = { ...entry(), row: null };
     expect(field("video", "size").test!(gone, "lt", 1000000)).toBe(false);

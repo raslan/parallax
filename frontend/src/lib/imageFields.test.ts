@@ -42,6 +42,30 @@ describe("image filename filter", () => {
   });
 });
 
+describe("image format filter", () => {
+  const f = imageFields.find((x) => x.key === "format")!;
+
+  it.each([
+    ["jpg", "jpeg"],
+    ["JPEG", "jpeg"],
+    ["png", "png"],
+    ["webp", "webp"],
+    ["gif", "gif"],
+    ["heic", "heic"],
+    ["heif", "heic"],
+    ["avif", "avif"],
+  ])("files a .%s picture under one choice, %s", (extension, choice) => {
+    const picked = f.options!.filter((o) => f.test!({ extension } as ImageFile, "eq", o.value));
+    expect(picked.map((o) => o.value)).toEqual([choice]);
+  });
+
+  it("has is not, and matches neither without a format", () => {
+    expect(f.test!({ extension: "png" } as ImageFile, "neq", "jpeg")).toBe(true);
+    expect(f.test!({ extension: "" } as ImageFile, "eq", "jpeg")).toBe(false);
+    expect(f.test!({ extension: "" } as ImageFile, "neq", "jpeg")).toBe(false);
+  });
+});
+
 describe("image dates", () => {
   const byKey = Object.fromEntries(imageFields.map((f) => [f.key, f]));
   const NOW = Math.floor(Date.now() / 1000);
