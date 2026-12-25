@@ -4,8 +4,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { videoFields } from "@/lib/videoFields";
+import { catalogueToVideoFile } from "@/lib/videoFile";
 import { VIDEO_SORT_OPTIONS, type VideoSortKey } from "@/lib/videoRows";
 import { closeViewOptions, openViewOptions } from "@/test/viewOptions";
+import type { VideoFile } from "@/types/file";
 import { ViewFilterSheet } from "./ViewFilterSheet";
 
 const media = vi.hoisted(() => ({ desktop: true }));
@@ -30,7 +32,11 @@ afterEach(() => {
   media.desktop = true;
 });
 
-function Page(extra: {
+function Page({
+  files = [],
+  ...extra
+}: {
+  files?: VideoFile[];
   before?: ReactNode;
   className?: string;
   triggerClassName?: string;
@@ -44,21 +50,30 @@ function Page(extra: {
   const [search, setSearch] = useState("");
   const builder = useQueryBuilder(videoFields);
   return (
-    <ViewFilterSheet
-      layout={{ mode: viewMode, onMode: setViewMode, size, onSize: setSize }}
-      sort={{
-        options: VIDEO_SORT_OPTIONS,
-        key: sortKey,
-        onKey: setSortKey,
-        dir,
-        onDir: () => setDir((d) => (d === "asc" ? "desc" : "asc")),
-      }}
-      search={search}
-      onSearch={setSearch}
-      registry={videoFields}
-      builder={builder}
-      {...extra}
-    />
+    <>
+      <ViewFilterSheet
+        layout={{ mode: viewMode, onMode: setViewMode, size, onSize: setSize }}
+        sort={{
+          options: VIDEO_SORT_OPTIONS,
+          key: sortKey,
+          onKey: setSortKey,
+          dir,
+          onDir: () => setDir((d) => (d === "asc" ? "desc" : "asc")),
+        }}
+        search={search}
+        onSearch={setSearch}
+        registry={videoFields}
+        builder={builder}
+        {...extra}
+      />
+      <ul data-testid="files">
+        {files
+          .filter((f) => builder.evaluate(f))
+          .map((f) => (
+            <li key={f.filename}>{f.filename}</li>
+          ))}
+      </ul>
+    </>
   );
 }
 
@@ -113,6 +128,48 @@ describe("ViewFilterSheet", () => {
     expect(await screen.findByText("Resolution")).toBeTruthy();
     expect(screen.getByText("Framerate")).toBeTruthy();
     expect(screen.queryByText("Detection Labels")).toBeNull();
+  });
+
+  it("filters by codec, picked by name, with is and is not", async () => {
+    const file = (name: string, codec?: string) =>
+      catalogueToVideoFile(
+        {
+          id: 1,
+          kind: "video",
+          library_id: 1,
+          rel_path: name,
+          name,
+          codec,
+          has_thumbnail: false,
+          has: [],
+          missing: [],
+        },
+        "/m",
+      );
+    render(
+      <Page files={[file("old.avi", "mpeg4"), file("new.mkv", "hevc"), file("unread.mp4")]} />,
+    );
+    const shown = () =>
+      within(screen.getByTestId("files"))
+        .queryAllByText(/./)
+        .map((el) => el.textContent);
+    expect(shown()).toEqual(["old.avi", "new.mkv", "unread.mp4"]);
+
+    const sheet = await openViewOptions();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add filter" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Codec" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "HEVC (H.265)" }));
+    expect(shown()).toEqual(["new.mkv"]);
+
+    const operator = within(sheet)
+      .getAllByRole("combobox")
+      .find((el) => el.textContent === "is")!;
+    fireEvent.keyDown(operator, { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "is not" }));
+    expect(shown()).toEqual(["old.avi"]);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    expect(within(sheet).getByRole("button", { name: /Codec\s*≠\s*HEVC \(H\.265\)/ })).toBeTruthy();
   });
 
   it("is a bottom drawer on a phone and a side sheet on desktop", async () => {

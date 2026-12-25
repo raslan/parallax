@@ -162,6 +162,34 @@ export function orientationField<T>(
 }
 
 /**
+ * A choice among codecs (or picture formats) by readable name. `ids` are lower-case prefixes of the
+ * stored value; a choice with none takes every known value the others do not.
+ */
+export function codecField<T>(
+  get: (row: T) => string | null | undefined,
+  choices: { label: string; value: string; ids: string[] }[],
+  { key = "codec", label = "Codec" }: { key?: string; label?: string } = {},
+): FieldDef<T> {
+  const other = choices.find((c) => c.ids.length === 0)?.value;
+  return {
+    key,
+    label,
+    category: "numeric",
+    valueType: "select",
+    operators: ["eq", "neq"],
+    defaultOperator: "eq",
+    defaultValue: choices[0]!.value,
+    options: choices.map((c) => ({ label: c.label, value: c.value })),
+    test: (row, operator, value) => {
+      const stored = get(row)?.toLowerCase();
+      if (!stored) return false;
+      const own = choices.find((c) => c.ids.some((id) => stored.startsWith(id)))?.value ?? other;
+      return (own === value) === (operator !== "neq");
+    },
+  };
+}
+
+/**
  * Shortest side of the frame in px (1080p = 1080 whether the clip is landscape or
  * portrait), with the usual 4K…480p presets.
  */

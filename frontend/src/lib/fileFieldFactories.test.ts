@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { Operator } from "@/hooks/useQueryBuilder";
 import {
   bigramSimilarity,
+  codecField,
   createdAtSeconds,
   dateField,
   durationField,
@@ -60,6 +61,51 @@ describe("orientationField", () => {
     expect(run(f, { w: 720, h: 720 }, "eq", "square")).toBe(true);
     expect(run(f, { w: 720, h: 720 }, "eq", "landscape")).toBe(false);
     expect(run(f, { w: 720, h: null }, "eq", "landscape")).toBe(false);
+  });
+});
+
+describe("codecField", () => {
+  const choices = [
+    { label: "HEVC (H.265)", value: "hevc", ids: ["hevc"] },
+    { label: "PCM", value: "pcm", ids: ["pcm_"] },
+  ];
+  const f = codecField<Row>((r) => r.name, choices);
+  const withOther = codecField<Row>(
+    (r) => r.name,
+    [...choices, { label: "Other", value: "other", ids: [] }],
+  );
+
+  it("offers readable names with is and is not, starting on the first choice", () => {
+    expect([f.key, f.label, f.defaultValue]).toEqual(["codec", "Codec", "hevc"]);
+    expect(f.operators).toEqual(["eq", "neq"]);
+    expect(f.options).toEqual([
+      { label: "HEVC (H.265)", value: "hevc" },
+      { label: "PCM", value: "pcm" },
+    ]);
+  });
+
+  it("matches the stored value whatever its case, and a whole family by prefix", () => {
+    expect(run(f, { name: "HEVC" }, "eq", "hevc")).toBe(true);
+    expect(run(f, { name: "HEVC" }, "neq", "hevc")).toBe(false);
+    expect(run(f, { name: "pcm_s16le" }, "eq", "pcm")).toBe(true);
+    expect(run(f, { name: "pcm_s16le" }, "neq", "hevc")).toBe(true);
+  });
+
+  it("matches neither operator while the codec is not known", () => {
+    for (const row of [{}, { name: "" }]) {
+      for (const field of [f, withOther]) {
+        expect(run(field, row, "eq", "hevc")).toBe(false);
+        expect(run(field, row, "neq", "hevc")).toBe(false);
+      }
+      expect(run(withOther, row, "eq", "other")).toBe(false);
+    }
+  });
+
+  it("puts a known but unlisted codec under Other", () => {
+    expect(run(withOther, { name: "theora" }, "eq", "other")).toBe(true);
+    expect(run(withOther, { name: "hevc" }, "eq", "other")).toBe(false);
+    expect(run(withOther, { name: "hevc" }, "neq", "other")).toBe(true);
+    expect(run(f, { name: "theora" }, "neq", "hevc")).toBe(true);
   });
 });
 

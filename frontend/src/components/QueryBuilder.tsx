@@ -304,15 +304,20 @@ function ValueEditor<T>({
   }
   if (field.valueType === "select") {
     return (
-      <ChoiceGroup
-        label={field.label}
-        value={String(value)}
-        onChange={(picked) =>
-          onChange(field.options!.find((o) => String(o.value) === picked)!.value)
-        }
-        itemClassName="text-sm"
-        options={(field.options ?? []).map((o) => ({ value: String(o.value), label: o.label }))}
-      />
+      <div className="flex flex-col items-start gap-2.5">
+        {field.operators.length > 1 && (
+          <PhraseOperatorSelect field={field} value={operator} onChange={onOperatorChange} />
+        )}
+        <ChoiceGroup
+          label={field.label}
+          value={String(value)}
+          onChange={(picked) =>
+            onChange(field.options!.find((o) => String(o.value) === picked)!.value)
+          }
+          itemClassName="text-sm"
+          options={(field.options ?? []).map((o) => ({ value: String(o.value), label: o.label }))}
+        />
+      </div>
     );
   }
   if (field.valueType === "boolean") {

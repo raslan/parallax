@@ -81,6 +81,32 @@ describe("videoFields over catalogue rows", () => {
     expect(test(clause("filename", "contains", { text: "holi" }))).toBe(true);
   });
 
+  it.each([
+    ["h264", "h264"],
+    ["hevc", "hevc"],
+    ["av1", "av1"],
+    ["vp9", "vp9"],
+    ["vp8", "vp8"],
+    ["mpeg4", "mpeg4"],
+    ["msmpeg4v3", "mpeg4"],
+    ["mpeg1video", "mpeg2"],
+    ["mpeg2video", "mpeg2"],
+    ["wmv3", "wmv"],
+    ["vc1", "wmv"],
+    ["prores", "prores"],
+    ["theora", "other"],
+  ])("files a %s video under one codec choice, %s", (codec, choice) => {
+    const picked = F.codec!.options!.filter((o) =>
+      evaluateClauses([clause("codec", "eq", o.value)], item({ codec }), F, {}),
+    );
+    expect(picked.map((o) => o.value)).toEqual([choice]);
+  });
+
+  it("matches a row with no codec on neither is nor is not", () => {
+    expect(evaluateClauses([clause("codec", "eq", "h264")], item({}), F, {})).toBe(false);
+    expect(evaluateClauses([clause("codec", "neq", "h264")], item({}), F, {})).toBe(false);
+  });
+
   it("fails a row that lacks the value", () => {
     const bare = item({});
     expect(evaluateClauses([clause("resolution", "gt", 1)], bare, F, {})).toBe(false);

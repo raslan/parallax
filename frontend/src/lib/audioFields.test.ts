@@ -44,9 +44,27 @@ describe("audioFields", () => {
     expect([f.test!(starred, "neq", true), f.test!(plain, "neq", true)]).toEqual([false, true]);
   });
 
-  it("has exactly the seven named fields", () => {
+  it.each([
+    ["mp3", "mp3"],
+    ["aac", "aac"],
+    ["opus", "opus"],
+    ["vorbis", "vorbis"],
+    ["flac", "flac"],
+    ["alac", "alac"],
+    ["pcm_s16le", "pcm"],
+    ["pcm_s24be", "pcm"],
+    ["wmav2", "wma"],
+    ["ac3", "other"],
+  ])("files a %s recording under one codec choice, %s", (codec, choice) => {
+    const f = audioFields.find((x) => x.key === "codec")!;
+    const picked = f.options!.filter((o) => f.test!(row({ codec_name: codec }), "eq", o.value));
+    expect(picked.map((o) => o.value)).toEqual([choice]);
+  });
+
+  it("has exactly the eight named fields", () => {
     expect(audioFields.map((f) => f.key).sort()).toEqual([
       "added",
+      "codec",
       "date",
       "duration",
       "favorite",

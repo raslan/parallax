@@ -93,6 +93,16 @@ describe("fieldsFor", () => {
     expect(size.test!(clip, "gt", 40)).toBe(false);
   });
 
+  it("filters videos on the codec of their catalogue row", () => {
+    const codec = field("video", "codec");
+    const hevc = entry({ kind: "video", codec: "hevc" });
+    expect(codec.options!.map((o) => o.label)).toContain("HEVC (H.265)");
+    expect(codec.test!(hevc, "eq", "hevc")).toBe(true);
+    expect(codec.test!(hevc, "neq", "hevc")).toBe(false);
+    expect(codec.test!(hevc, "neq", "h264")).toBe(true);
+    expect(codec.test!({ ...hevc, row: null }, "neq", "h264")).toBe(false);
+  });
+
   it("fails every test for an entry with no row, like a file with no value", () => {
     const gone = { ...entry(), row: null };
     expect(field("video", "size").test!(gone, "lt", 1000000)).toBe(false);
@@ -149,10 +159,25 @@ describe("audioEntryFields", () => {
   const rec = (over: Partial<CatalogueRow> = {}) =>
     entry({ kind: "audio", name: "Rain on tin roof.flac", duration: 90, ...over });
 
-  it("offers what a recording has: length, the dates, size and name", () => {
+  it("offers what a recording has: length, codec, the dates, size and name", () => {
     expect(keys(audioEntryFields).sort()).toEqual(
-      ["added", "date", "duration", "favorite", "file_modified", "filename", "size"].sort(),
+      [
+        "added",
+        "codec",
+        "date",
+        "duration",
+        "favorite",
+        "file_modified",
+        "filename",
+        "size",
+      ].sort(),
     );
+  });
+
+  it("filters on the codec of the catalogue row", () => {
+    expect(A.codec!.test!(rec({ codec: "pcm_s16le" }), "eq", "pcm")).toBe(true);
+    expect(A.codec!.test!(rec({ codec: "flac" }), "neq", "pcm")).toBe(true);
+    expect(A.codec!.test!(rec(), "neq", "pcm")).toBe(false);
   });
 
   it("filters by name, length and modified date", () => {
