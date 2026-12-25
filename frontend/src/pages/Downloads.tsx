@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link as RouterLink } from "react-router";
 import { useForm } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   Download,
   StopCircle,
@@ -182,7 +183,8 @@ export function Downloads() {
           embed_chapters: opts.embedChapters,
           unmask_segments: opts.unmaskSegments || undefined,
         };
-        await api.enqueueDownloads(body);
+        const { ids } = await api.enqueueDownloads(body);
+        if (ids.length === 0) toast.info("Nothing new to download");
         setUrlInput("");
       } catch (e: unknown) {
         setSubmitError(getErrorMessage(e));
