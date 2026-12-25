@@ -172,6 +172,13 @@ def test_same_titled_videos_get_different_names(paste, site):
     assert suffixes == ["", " (1)"]
 
 
+def test_a_channel_pasted_again_names_its_files_the_same(paste, tmp_path):
+    paste(ROOT)
+    for title in ("Folding", "Glue", "Quick fold"):
+        (tmp_path / "Paper Lantern" / f"{title}.mp4").touch()
+    assert {json.loads(r.options)["_output_title_suffix"] for r in paste(ROOT)} == {""}
+
+
 @pytest.mark.parametrize("url", [ROOT, f"{ROOT}/videos", ROOT.removeprefix("https://")])
 @pytest.mark.parametrize("slow", [True, False])
 def test_an_unread_channel_still_gets_its_own_folder(paste, site, tmp_path, url, slow):

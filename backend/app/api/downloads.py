@@ -100,6 +100,14 @@ def _queued_folder(db: Session, info: dict) -> str | None:
     return existing.output_dir if existing else None
 
 
+def _names_on_disk(folder: str) -> set[str]:
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return set()
+    return {sanitize_collision_name(n) for n in names if not n.endswith((".part", ".ytdl"))}
+
+
 def _name_suffixes(claims: set[str], titles: list[str | None]) -> list[str | None]:
     """The ` (N)` each title needs, claiming the names as it goes. Slow for a big channel."""
     suffixes: list[str | None] = []
@@ -174,15 +182,12 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
             await asyncio.to_thread(os.makedirs, playlist_output_dir, exist_ok=True)
 
             if playlist_output_dir not in dir_claims:
-                try:
-                    existing_files = await asyncio.to_thread(os.listdir, playlist_output_dir)
-                except OSError:
-                    existing_files = []
-                dir_claims[playlist_output_dir] = {
-                    sanitize_collision_name(f)
-                    for f in existing_files
-                    if not f.endswith(".part") and not f.endswith(".ytdl")
-                }
+                # A channel pasted again skips the files it already has, so it claims none of them.
+                dir_claims[playlist_output_dir] = (
+                    set()
+                    if playlist_info["is_channel"]
+                    else await asyncio.to_thread(_names_on_disk, playlist_output_dir)
+                )
             entries = playlist_info["entries"]
             suffixes = await asyncio.to_thread(
                 _name_suffixes, dir_claims[playlist_output_dir], [e.get("title") for e in entries]
