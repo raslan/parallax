@@ -43,6 +43,36 @@ function Section({
   );
 }
 
+interface SheetSort<K extends string> {
+  options: { value: K; label: string }[];
+  key: K;
+  onKey: (key: K) => void;
+  dir: "asc" | "desc";
+  onDir: () => void;
+}
+
+function SortSection<K extends string>({ title, sort }: { title: string; sort: SheetSort<K> }) {
+  return (
+    <Section title={title}>
+      <div className="flex gap-2">
+        <Select value={sort.key} onValueChange={(v) => sort.onKey(v as K)}>
+          <SelectTrigger aria-label={title} className="h-8 min-w-0 flex-1 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {sort.options.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <SortDirButton dir={sort.dir} onToggle={sort.onDir} />
+      </div>
+    </Section>
+  );
+}
+
 /**
  * "View & Filter": one button, and a side sheet (a bottom drawer on phones) with the View part
  * (layout, card size, sort) above the Filter part (the query builder, and on a phone the name box;
@@ -51,9 +81,10 @@ function Section({
  * phone, while the name box has the focus, the sheet shows only that box at the top of the screen,
  * undimmed, so the results show above the keyboard.
  */
-export function ViewFilterSheet<T, S extends string>({
+export function ViewFilterSheet<T, S extends string, F extends string = string>({
   layout,
   sort,
+  folderSort,
   search,
   onSearch,
   registry,
@@ -72,13 +103,9 @@ export function ViewFilterSheet<T, S extends string>({
     size: number;
     onSize: (v: number) => void;
   };
-  sort?: {
-    options: { value: S; label: string }[];
-    key: S;
-    onKey: (key: S) => void;
-    dir: "asc" | "desc";
-    onDir: () => void;
-  };
+  sort?: SheetSort<S>;
+  /** A second sort, for a page whose folders have their own (Organize). */
+  folderSort?: SheetSort<F>;
   search: string;
   onSearch: (v: string) => void;
   registry: FieldDef<T>[];
@@ -203,25 +230,8 @@ export function ViewFilterSheet<T, S extends string>({
             </Section>
           )}
 
-          {sort && (
-            <Section title="Sort">
-              <div className="flex gap-2">
-                <Select value={sort.key} onValueChange={(v) => sort.onKey(v as S)}>
-                  <SelectTrigger aria-label="Sort" className="h-8 min-w-0 flex-1 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {sort.options.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <SortDirButton dir={sort.dir} onToggle={sort.onDir} />
-              </div>
-            </Section>
-          )}
+          {folderSort && <SortSection title="Sort folders" sort={folderSort} />}
+          {sort && <SortSection title={folderSort ? "Sort files" : "Sort"} sort={sort} />}
 
           {children}
 

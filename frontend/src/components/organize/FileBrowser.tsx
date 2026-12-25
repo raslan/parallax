@@ -335,7 +335,7 @@ export function FileBrowser({
   redact?: boolean;
   /**
    * The page's sort (`useSort`): in list view a `ColHeader` row (the dropdown lives in
-   * the page's `BrowseControls`). Omit `onSort` for no sort controls.
+   * the page's View & Filter). Omit `onSort` for no sort controls.
    */
   sortKey?: FileSortKey;
   sortDir?: SortDir;
@@ -539,7 +539,7 @@ export function FileBrowser({
           title={filtered ? "No files match" : (empty?.title ?? "No files here")}
           description={
             filtered
-              ? "Nothing in this folder matches the current filters. Adjust or remove a filter to see files again."
+              ? "No file in this folder matches the name box and filters. Clear or change them to see files again."
               : (empty?.description ??
                 "Files in this folder were moved or deleted since the last scan. Rescan to refresh.")
           }

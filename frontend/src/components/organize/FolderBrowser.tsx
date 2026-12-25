@@ -14,6 +14,7 @@ import {
   FolderCard,
   type ShareBy,
 } from "@/components/organize/FolderCard";
+import { searchNames } from "@/lib/fileRows";
 import { folderCardWidth } from "@/lib/organizeGrid";
 import { REDACTED_FOLDER } from "@/lib/organizeRedact";
 import { sortFolders, type FolderSortKey } from "@/lib/organizeSort";
@@ -25,12 +26,41 @@ const SORT_HEADERS: { value: FolderSortKey; label: string; className: string }[]
   { value: "size", label: "Size", className: "w-20 shrink-0 justify-end" },
 ];
 
+/** No folder to show: the name box hides them all, or there are none. */
+function NoFolders({
+  folder,
+  emptyDescription,
+}: {
+  folder: OrganizeFolder;
+  emptyDescription: string;
+}) {
+  const hasFiles = folder.direct.files > 0;
+  if (folder.subfolders.length > 0) {
+    // One line beside files, so the ones that do match stay in view below it.
+    return hasFiles ? (
+      <p className="text-sm text-muted-foreground">No folders match the name you typed.</p>
+    ) : (
+      <EmptyState
+        size="sm"
+        icon={FolderTree}
+        title="No folders match"
+        description="No folder here has the name you typed. Clear the name box to see them all."
+      />
+    );
+  }
+  // A folder with only files is not empty: the file browser below shows them.
+  if (hasFiles) return null;
+  return (
+    <EmptyState icon={FolderTree} title="This folder is empty" description={emptyDescription} />
+  );
+}
+
 /**
  * Breadcrumb + sortable folder grid/list for the open Organize folder.
  * `folder` undefined means the listing is loading (skeleton). Props-in/
  * callbacks-out: the sort (`useSort` in the page) comes in as `sortKey`/`sortDir`
  * and `onSort` (its `toggleSort`); list view shows a `ColHeader` row (the sort
- * dropdown lives in the page's `BrowseControls`). `redact` swaps every folder
+ * picker lives in the page's View & Filter). `redact` swaps every folder
  * name for "Redacted folder". View mode and card size come from the page (one
  * control for folders and files); the folder cards clamp the size locally
  * (`folderCardWidth`) without touching the setting. `scrollElement` is the page
@@ -53,6 +83,7 @@ export function FolderBrowser({
   onDeleteOpen,
   leaving,
   redact = false,
+  search = "",
   emptyDescription,
 }: {
   folder: OrganizeFolder | undefined;
@@ -71,14 +102,23 @@ export function FolderBrowser({
   /** Subfolder paths playing their delete exit animation. */
   leaving?: ReadonlySet<string>;
   redact?: boolean;
+  /** The page's name box, where it narrows the folders too. */
+  search?: string;
   /** Replaces the Organize wording of the empty-folder message. */
   emptyDescription?: string;
 }) {
   const cardWidth = folderCardWidth(cardSize);
 
   const sorted = useMemo(
-    () => (folder ? sortFolders(folder.subfolders, sortKey, sortDir) : []),
-    [folder, sortKey, sortDir],
+    () =>
+      folder
+        ? sortFolders(
+            searchNames(folder.subfolders, search, (f) => f.name),
+            sortKey,
+            sortDir,
+          )
+        : [],
+    [folder, search, sortKey, sortDir],
   );
 
   const shareBy: ShareBy = sortKey === "size" ? "size" : "files";
@@ -127,7 +167,7 @@ export function FolderBrowser({
         </nav>
       </div>
 
-      {folder && sorted.length > 0 && (
+      {folder && folder.subfolders.length > 0 && (
         <SectionHeader>Folders · {sorted.length.toLocaleString()}</SectionHeader>
       )}
 
@@ -138,17 +178,13 @@ export function FolderBrowser({
           <ListSkeleton rows={6} />
         )
       ) : sorted.length === 0 ? (
-        // A folder with only files is not empty: the file browser below shows them.
-        folder.direct.files > 0 ? null : (
-          <EmptyState
-            icon={FolderTree}
-            title="This folder is empty"
-            description={
-              emptyDescription ??
-              `${redact ? REDACTED_FOLDER : folder.name} has no files or subfolders that Organize can see (hidden entries are skipped).`
-            }
-          />
-        )
+        <NoFolders
+          folder={folder}
+          emptyDescription={
+            emptyDescription ??
+            `${redact ? REDACTED_FOLDER : folder.name} has no files or subfolders that Organize can see (hidden entries are skipped).`
+          }
+        />
       ) : viewMode === "grid" ? (
         <VirtualizedGrid
           items={sorted}

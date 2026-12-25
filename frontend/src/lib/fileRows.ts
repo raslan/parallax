@@ -19,7 +19,15 @@ export function sortByValue<T extends { id: number }>(
   });
 }
 
+// NFC on both sides: names written by macOS are decomposed, what a keyboard types is not.
+const folded = (text: string) => text.normalize("NFC").toLowerCase();
+
+/** The "Filter by name…" box's matching. A blank search returns `items` itself. */
+export function searchNames<T>(items: T[], search: string, nameOf: (item: T) => string): T[] {
+  const needle = folded(search.trim());
+  return needle ? items.filter((i) => folded(nameOf(i)).includes(needle)) : items;
+}
+
 export function searchByName<T extends { filename: string }>(items: T[], search: string): T[] {
-  const needle = search.trim().toLowerCase();
-  return needle ? items.filter((i) => i.filename.toLowerCase().includes(needle)) : items;
+  return searchNames(items, search, (i) => i.filename);
 }

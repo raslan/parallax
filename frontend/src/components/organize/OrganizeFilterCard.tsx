@@ -1,20 +1,11 @@
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { QueryBuilder } from "@/components/QueryBuilder";
 import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
 import { Tip } from "@/components/Tip";
 import { NameGroupChips } from "@/components/organize/NameGroupChips";
-import type { useOrganizeFilters } from "@/hooks/useOrganizeFilters";
-import { organizeFields } from "@/lib/organizeSearch";
 
-type Filters = ReturnType<typeof useOrganizeFilters>;
-
+/** What View & Filter has no place for: the common-name chips and the selection shortcuts. */
 export function OrganizeFilterCard({
-  clauses,
-  fieldsByKey,
-  onAdd,
-  onRemove,
-  onUpdate,
   stillLoading,
   redact,
   fileNames,
@@ -24,14 +15,7 @@ export function OrganizeFilterCard({
   hasSelection,
   onInvert,
   onClear,
-  registry = organizeFields,
 }: {
-  registry?: typeof organizeFields;
-  clauses: Filters["clauses"];
-  fieldsByKey: Filters["fieldsByKey"];
-  onAdd: Filters["addClause"];
-  onRemove: Filters["removeClause"];
-  onUpdate: Filters["updateClause"];
   stillLoading: number;
   redact: boolean;
   fileNames: string[];
@@ -44,14 +28,6 @@ export function OrganizeFilterCard({
 }) {
   return (
     <div className="space-y-3 rounded-lg border bg-card p-4">
-      <QueryBuilder
-        registry={registry}
-        clauses={clauses}
-        fieldsByKey={fieldsByKey}
-        onAdd={onAdd}
-        onRemove={onRemove}
-        onUpdate={onUpdate}
-      />
       {stillLoading > 0 && (
         <p
           role="status"

@@ -1,7 +1,7 @@
 import type { ViewMode } from "@/components/DataToolbar";
 import { QueryError } from "@/components/QueryError";
 import { StatPanel } from "@/components/StatPanel";
-import { BrowseControls } from "@/components/organize/BrowseControls";
+import { OrganizeControls } from "@/components/organize/OrganizeControls";
 import { FileBrowser } from "@/components/organize/FileBrowser";
 import { FolderBrowser } from "@/components/organize/FolderBrowser";
 import { OrganizeFilterCard } from "@/components/organize/OrganizeFilterCard";
@@ -68,7 +68,7 @@ export function AudioControlsBrowser({
   scroller: HTMLElement | null;
 }) {
   const { folderQ, filesQ, hasFiles, detailsProgress, linkTo } = browse;
-  const { multi, hidden, showFilters, filtered, registry, filters, selection } = list;
+  const { multi, hidden, filtered, registry, filters, selection } = list;
   const folder = folderQ.data;
   const videos = filesQ.data?.length ?? folder?.direct.videos;
   // Until a multi-track video turns up, an unfinished probe is not "none".
@@ -87,33 +87,19 @@ export function AudioControlsBrowser({
           { label: "Folders", value: folder?.subfolders.length.toLocaleString() ?? "—" },
         ]}
       />
-      <BrowseControls
+      <OrganizeControls
         viewMode={viewMode}
         onViewMode={onViewMode}
         size={cardSize}
         onSize={onCardSize}
         folderSort={
           folder && folder.subfolders.length > 0
-            ? {
-                label: "Sort folders",
-                options: FOLDER_SORT_OPTIONS,
-                value: folderSort.sortKey,
-                dir: folderSort.sortDir,
-                onSort: folderSort.toggleSort,
-              }
+            ? { options: FOLDER_SORT_OPTIONS, state: folderSort }
             : undefined
         }
-        fileSort={
-          multi.length > 0
-            ? {
-                label: "Sort files",
-                options: FILE_SORTS,
-                value: fileSort.sortKey,
-                dir: fileSort.sortDir,
-                onSort: fileSort.toggleSort,
-              }
-            : undefined
-        }
+        fileSort={multi.length > 0 ? { options: FILE_SORTS, state: fileSort } : undefined}
+        filters={filters}
+        registry={registry}
       />
       <FolderBrowser
         folder={folder}
@@ -124,6 +110,7 @@ export function AudioControlsBrowser({
         sortDir={folderSort.sortDir}
         onSort={folderSort.toggleSort}
         linkTo={linkTo}
+        search={filters.search}
         emptyDescription={`${folder?.name} has no files or subfolders (hidden entries are skipped).`}
       />
       {hasFiles &&
@@ -131,14 +118,8 @@ export function AudioControlsBrowser({
           <QueryError error={filesQ.error} onRetry={() => void filesQ.refetch()} />
         ) : (
           <>
-            {showFilters && (
+            {multi.length > 0 && (
               <OrganizeFilterCard
-                registry={registry}
-                clauses={filters.clauses}
-                fieldsByKey={filters.fieldsByKey}
-                onAdd={filters.addClause}
-                onRemove={filters.removeClause}
-                onUpdate={filters.updateClause}
                 stillLoading={filters.stillLoading}
                 redact={false}
                 fileNames={filters.fileNames}

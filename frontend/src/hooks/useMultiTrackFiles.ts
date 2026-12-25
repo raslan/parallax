@@ -53,11 +53,8 @@ export function useMultiTrackFiles({
     currentPath,
     visibleFiles: filters.visibleFiles,
     visiblePaths: filters.visiblePaths,
-    filtered: filters.clauses.length > 0,
+    filtered: filters.filtered,
   });
-  // Filters outlive a folder change, so their card stays wherever one could be hiding rows.
-  const hasClauses = filters.clauses.length > 0;
-  const showFilters = multi.length > 0 || hasClauses;
-  const filtered = multi.length > 0 && hasClauses;
-  return { multi, hidden, showFilters, filtered, registry: FIELDS, filters, selection };
+  const filtered = multi.length > 0 && filters.filtered;
+  return { multi, hidden, filtered, registry: FIELDS, filters, selection };
 }

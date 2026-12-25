@@ -46,4 +46,11 @@ describe("searchByName", () => {
     expect(searchByName(items, " HOLI ")).toHaveLength(1);
     expect(searchByName(items, "  ")).toBe(items);
   });
+
+  it("matches a decomposed name against a composed search and back", () => {
+    const nfd = [catalogueToVideoFile(row("Café.mp4".normalize("NFD")), "/m")];
+    const nfc = [catalogueToVideoFile(row("Café.mp4".normalize("NFC")), "/m")];
+    expect(searchByName(nfd, "café".normalize("NFC"))).toHaveLength(1);
+    expect(searchByName(nfc, "café".normalize("NFD"))).toHaveLength(1);
+  });
 });

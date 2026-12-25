@@ -3,7 +3,7 @@ import { isConflict, isMissing } from "@/lib/api/client";
 import { organizeSource } from "@/lib/browseSource";
 import { formatSize, sumSizeOf } from "@/lib/format";
 import { invertSelection } from "@/lib/organizeSelect";
-import { clauseSignature } from "@/lib/organizeScroll";
+import { organizeFields } from "@/lib/organizeSearch";
 import {
   FILE_SORT_OPTIONS,
   FOLDER_SORT_OPTIONS,
@@ -18,7 +18,7 @@ import { PageSkeleton } from "@/components/Skeletons";
 import { StatPanel } from "@/components/StatPanel";
 import { WorkingState } from "@/components/WorkingState";
 import type { ViewMode } from "@/components/DataToolbar";
-import { BrowseControls } from "@/components/organize/BrowseControls";
+import { OrganizeControls } from "@/components/organize/OrganizeControls";
 import { FileBrowser } from "@/components/organize/FileBrowser";
 import { FolderBrowser } from "@/components/organize/FolderBrowser";
 import { MoveToFolderDialog } from "@/components/organize/MoveToFolderDialog";
@@ -85,7 +85,7 @@ export function Organize() {
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [cardSize, setCardSize] = useGridSize(240);
   const [scroller, pageRef] = useScrollParent();
-  const [redact, setRedact] = useState(false);
+  const [redact, setRedacted] = useState(false);
   const folderSort = useSort<FolderSortKey>("files", folderSortDefaultDir);
   const fileSort = useSort<FileSortKey>("name", fileSortDefaultDir);
   const [tagColumns, setTagColumns] = useTagColumns();
@@ -97,7 +97,12 @@ export function Organize() {
     wanted: viewMode === "list" && tagColumns.length > 0,
   });
   const { tags, done: tagsDone } = filters.tagsProgress;
-  const { clauses, visiblePaths } = filters;
+  const { visiblePaths, setSearch } = filters;
+  const setRedact = (on: boolean) => {
+    setRedacted(on);
+    // What was typed before may be a real name.
+    if (on) setSearch("");
+  };
   const {
     selected,
     setSelected,
@@ -112,9 +117,9 @@ export function Organize() {
     currentPath,
     visibleFiles: filters.visibleFiles,
     visiblePaths,
-    filtered: clauses.length > 0,
+    filtered: filters.filtered,
   });
-  useScrollTopOnChange(scroller, `${currentPath}|${clauseSignature(clauses)}`);
+  useScrollTopOnChange(scroller, `${currentPath}|${filters.signature}`);
   const panel = useOrganizeTagPanel({
     folderPath: currentPath ?? "",
     files: actionFiles,
@@ -224,7 +229,7 @@ export function Organize() {
               { label: "Folders", value: folderQ.data?.subfolders.length.toLocaleString() ?? "—" },
             ]}
           />
-          <BrowseControls
+          <OrganizeControls
             viewMode={viewMode}
             onViewMode={setViewMode}
             size={cardSize}
@@ -232,26 +237,16 @@ export function Organize() {
             tagColumns={{ selected: tagColumns, onChange: setTagColumns }}
             folderSort={
               folderQ.data && folderQ.data.subfolders.length > 0
-                ? {
-                    label: "Sort folders",
-                    options: FOLDER_SORT_OPTIONS,
-                    value: folderSort.sortKey,
-                    dir: folderSort.sortDir,
-                    onSort: folderSort.toggleSort,
-                  }
+                ? { options: FOLDER_SORT_OPTIONS, state: folderSort }
                 : undefined
             }
             fileSort={
               filesQ.data && filesQ.data.length > 0
-                ? {
-                    label: "Sort files",
-                    options: FILE_SORT_OPTIONS,
-                    value: fileSort.sortKey,
-                    dir: fileSort.sortDir,
-                    onSort: fileSort.toggleSort,
-                  }
+                ? { options: FILE_SORT_OPTIONS, state: fileSort }
                 : undefined
             }
+            filters={filters}
+            registry={organizeFields}
           />
           <FolderBrowser
             folder={folderQ.data}
@@ -276,6 +271,7 @@ export function Organize() {
             }
             leaving={exit.leavingFolders}
             redact={redact}
+            search={filters.search}
           />
           {hasFiles &&
             (filesQ.isError ? (
@@ -284,11 +280,6 @@ export function Organize() {
               <>
                 {filesQ.data && (
                   <OrganizeFilterCard
-                    clauses={clauses}
-                    fieldsByKey={filters.fieldsByKey}
-                    onAdd={filters.addClause}
-                    onRemove={filters.removeClause}
-                    onUpdate={filters.updateClause}
                     stillLoading={filters.stillLoading}
                     redact={redact}
                     fileNames={filters.fileNames}
@@ -310,7 +301,7 @@ export function Organize() {
                   selected={selected}
                   leaving={exit.leavingFiles}
                   onToggleSelect={(f) => toggle(f.path)}
-                  filtered={clauses.length > 0}
+                  filtered={filters.filtered}
                   viewMode={viewMode}
                   cardSize={cardSize}
                   scrollElement={scroller}

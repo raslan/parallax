@@ -47,6 +47,10 @@ vi.mock("@/components/VirtualizedGrid", () => ({
     </div>
   ),
 }));
+const media = vi.hoisted(() => ({ desktop: false }));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  useMediaQuery: (q: string) => (q.includes("min-width") ? media.desktop : false),
+}));
 vi.mock("@/components/organize/OrganizeFolderPicker", () => ({
   OrganizeFolderPicker: ({ open, onSelect }: { open: boolean; onSelect: (p: string) => void }) =>
     open ? (
@@ -72,11 +76,13 @@ class WorkerStub {
 vi.stubGlobal("Worker", WorkerStub);
 const scrollTo = vi.fn();
 Element.prototype.scrollTo = scrollTo as unknown as Element["scrollTo"];
+Element.prototype.scrollIntoView = vi.fn();
 
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Organize } from "./Organize";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { closeViewOptions, openViewOptions } from "@/test/viewOptions";
 import type { OrganizeFile, OrganizeFolder, ScanState } from "@/types/organize";
 
 const ZERO = { files: 0, images: 0, videos: 0, audio: 0, other: 0, bytes: 0 };
@@ -406,6 +412,132 @@ describe("Organize file actions", () => {
   });
 });
 
+async function listView() {
+  await openViewOptions();
+  fireEvent.click(screen.getByTestId("view-list"));
+  closeViewOptions();
+}
+
+describe("Organize name box", () => {
+  const FILES = ["Beach trip.mp4", "Notes.txt"].map((name) => ({
+    name,
+    path: `/r/a/${name}`,
+    kind: name.endsWith("mp4") ? ("video" as const) : ("other" as const),
+    size: 10,
+    mtime: 0,
+  }));
+
+  beforeEach(() => {
+    media.desktop = true;
+    vi.mocked(api.getOrganizeFolder).mockImplementation(async (p: string) =>
+      p === "/r/a" ? { ...folder(p), direct: { ...ZERO, files: 2, bytes: 20 } } : folder(p),
+    );
+    vi.mocked(api.getOrganizeFiles).mockResolvedValue(FILES);
+    vi.mocked(api.getOrganizeDetails).mockResolvedValue({ details: {} });
+  });
+  afterEach(() => {
+    media.desktop = false;
+  });
+
+  const box = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Filter by name…" });
+  const type = (value: string) => fireEvent.change(box(), { target: { value } });
+
+  it("narrows the subfolders of a folder that holds no files", async () => {
+    renderAt(["/organize"]);
+    await screen.findByText("Folders · 2");
+    scrollTo.mockClear();
+    type("사진");
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    expect(screen.getByText("Folders · 1")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /사진/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^a/ })).toBeNull();
+
+    type("zzz");
+    expect(screen.getByText("No folders match")).toBeTruthy();
+    expect(screen.queryByText("This folder is empty")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByText("Folders · 2")).toBeTruthy();
+  });
+
+  it("narrows folders and files together, and says so when either has no match", async () => {
+    renderAt(["/organize?path=/r/a"]);
+    await screen.findByText("Notes.txt");
+    type("BEACH");
+    expect(screen.getByText("Beach trip.mp4")).toBeTruthy();
+    expect(screen.queryByText("Notes.txt")).toBeNull();
+    expect(screen.getByText("No folders match the name you typed.")).toBeTruthy();
+
+    type("b");
+    expect(screen.getByRole("link", { name: /^b/ })).toBeTruthy();
+    expect(screen.getByText("Files · 1")).toBeTruthy();
+
+    type("zzz");
+    expect(screen.getByText("No files match")).toBeTruthy();
+  });
+
+  it("applies the filter conditions to files only", async () => {
+    renderAt(["/organize?path=/r/a"]);
+    await screen.findByText("Notes.txt");
+    await openViewOptions();
+    fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+    fireEvent.click(screen.getByRole("option", { name: "Type" }));
+    closeViewOptions();
+    expect(screen.queryByText("Notes.txt")).toBeNull();
+    expect(screen.getByText("Beach trip.mp4")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^b/ })).toBeTruthy();
+  });
+
+  it("drops a picked file it hides, for good", async () => {
+    renderAt(["/organize?path=/r/a"]);
+    fireEvent.click(await screen.findByText("Beach trip.mp4"));
+    fireEvent.click(screen.getByText("Notes.txt"));
+    await screen.findByText(/2 selected/);
+    type("notes");
+    expect(await screen.findByText(/1 selected/)).toBeTruthy();
+    type("");
+    expect(screen.getByText("Beach trip.mp4")).toBeTruthy();
+    expect(screen.getByText(/1 selected/)).toBeTruthy();
+  });
+
+  it("stays filled in on entering another folder, as on the Files pages", async () => {
+    renderAt(["/organize"]);
+    await screen.findByText("Folders · 2");
+    type("a");
+    fireEvent.click(screen.getByRole("link", { name: /^a/ }));
+    await current("a");
+    expect(box().value).toBe("a");
+    expect(await screen.findByText("Files · 1")).toBeTruthy();
+  });
+
+  it("empties when names are redacted, and shows no real name when nothing matches", async () => {
+    renderAt(["/organize?path=/r/a"]);
+    await screen.findByText("Notes.txt");
+    type("Beach trip");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Redact names" }));
+    expect(box().value).toBe("");
+    expect(screen.getAllByText("Redacted file")).toHaveLength(2);
+
+    type("zzz");
+    expect(screen.getByText("No files match")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Beach|Notes|zzz/);
+  });
+
+  it("sits in the View & Filter sheet on a phone", async () => {
+    media.desktop = false;
+    renderAt(["/organize"]);
+    await screen.findByText("Folders · 2");
+    expect(screen.queryByRole("textbox", { name: "Filter by name…" })).toBeNull();
+    await openViewOptions();
+    scrollTo.mockClear();
+    type("사진");
+    expect(scrollTo).not.toHaveBeenCalled();
+    closeViewOptions();
+    expect(screen.getByText("Folders · 1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "View & Filter, 1 active" })).toBeTruthy();
+  });
+});
+
 describe("Organize tag columns", () => {
   const FILES = [
     { name: "x.mp3", path: "/r/a/x.mp3", kind: "audio" as const, size: 10, mtime: 0 },
@@ -439,7 +571,7 @@ describe("Organize tag columns", () => {
 
   it("shows no tag column and reads no tags in the list view until columns are picked", async () => {
     await open();
-    fireEvent.click(screen.getByTestId("view-list"));
+    await listView();
     await screen.findByRole("button", { name: /Columns/ });
     await new Promise((r) => setTimeout(r, 50));
     expect(api.getOrganizeTags).not.toHaveBeenCalled();
@@ -448,7 +580,7 @@ describe("Organize tag columns", () => {
   it("fetches tags and shows them as columns once the list view is on and a column is chosen", async () => {
     localStorage.setItem("parallax-organize-tag-columns", '["description"]');
     await open();
-    fireEvent.click(screen.getByTestId("view-list"));
+    await listView();
     await waitFor(() => expect(api.getOrganizeTags).toHaveBeenCalledTimes(1));
     expect(await screen.findByText("desc of /r/a/x.mp3")).toBeTruthy();
   });

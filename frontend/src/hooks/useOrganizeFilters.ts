@@ -1,7 +1,11 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { searchNames } from "@/lib/fileRows";
+import { clauseSignature } from "@/lib/organizeScroll";
 import { organizeFields } from "@/lib/organizeSearch";
 import { sortFiles, type FileSortKey } from "@/lib/organizeSort";
+import { activeFilterCount } from "@/lib/viewFilter";
 import type { SortDir } from "@/components/FileSelectGrid";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useOrganizeTags } from "@/hooks/useOrganizeTags";
 import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import type { FileDetails, OrganizeFile } from "@/types/organize";
@@ -10,8 +14,9 @@ import type { FileDetails, OrganizeFile } from "@/types/organize";
 const ENRICHED = new Set(["duration", "resolution", "orientation", "codec", "bitrate"]);
 
 /**
- * The filtered and sorted view of the open folder's files: the query builder over
- * `organizeFields`, the rows it keeps (rows carry their streamed details so enriched
+ * The filtered and sorted view of the open folder's files: the name box (`search`, which
+ * `FolderBrowser` applies to the subfolders too), the query builder over `organizeFields`
+ * (files only), the rows they keep (rows carry their streamed details so enriched
  * fields can test them), the order they are shown in, and how many details are still
  * loading while an enriched or tag clause waits on them.
  *
@@ -42,12 +47,13 @@ export function useOrganizeFilters(
   );
   const { details } = detailsProgress;
   const { tags } = tagsProgress;
+  const [search, setSearch] = useState("");
+  const desktop = useIsDesktop();
   const visibleFiles = useMemo(() => {
-    if (clauses.length === 0) return fileList;
-    return fileList.filter((f) =>
-      evaluate({ ...f, details: details[f.path], tags: tags?.[f.path] }),
-    );
-  }, [clauses.length, fileList, details, tags, evaluate]);
+    const named = searchNames(fileList, search, (f) => f.name);
+    if (clauses.length === 0) return named;
+    return named.filter((f) => evaluate({ ...f, details: details[f.path], tags: tags?.[f.path] }));
+  }, [clauses.length, fileList, search, details, tags, evaluate]);
   // Sorting never changes membership; shift-range selection follows this order.
   const sortedFiles = useMemo(
     () => sortFiles(visibleFiles, details, sort.sortKey, sort.sortDir, tags),
@@ -81,6 +87,12 @@ export function useOrganizeFilters(
   );
 
   return {
+    search,
+    setSearch,
+    filtered: activeFilterCount(search, clauses.length) > 0,
+    // The page scrolls to the top when this changes. Not for a name typed on a phone: its box
+    // floats over the page, and the jump would take the results off the screen.
+    signature: `${desktop ? search.trim() : ""}|${clauseSignature(clauses)}`,
     clauses,
     fieldsByKey,
     addClause,

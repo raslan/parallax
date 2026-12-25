@@ -60,6 +60,7 @@ Element.prototype.scrollIntoView = vi.fn();
 
 import { api } from "@/lib/api";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { closeViewOptions, openViewOptions } from "@/test/viewOptions";
 import { AudioControls } from "./AudioControls";
 import type { AudioTrackInfo, FileDetails, ScanState } from "@/types/organize";
 import type { Job } from "@/types/job";
@@ -225,18 +226,52 @@ describe("AudioControls", () => {
     }));
     renderPage();
     await screen.findByText("a.mkv");
+    await openViewOptions();
     fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
     fireEvent.click(screen.getByRole("option", { name: "Name" }));
+    closeViewOptions();
     fireEvent.click(screen.getByRole("link", { name: /solo/ }));
     expect(await screen.findByText("No multi-track videos here")).toBeTruthy();
     expect(screen.queryByText("No files match")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Remove Name filter" }));
-    expect(screen.queryByRole("button", { name: "Add filter" })).toBeNull();
+    await openViewOptions();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    closeViewOptions();
+    expect(screen.getByRole("button", { name: "View & Filter" })).toBeTruthy();
+  });
+
+  it("narrows folders and videos with the name box, dropping a pick it hides", async () => {
+    vi.mocked(api.getAudioControlsFolder).mockResolvedValue({
+      path: "/r",
+      name: "r",
+      parent: null,
+      breadcrumbs: [{ name: "r", path: "/r" }],
+      direct: COUNTS,
+      total: COUNTS,
+      subfolders: ["Season 1", "Extras"].map((name) => ({
+        name,
+        path: `/r/${name}`,
+        direct: COUNTS,
+        total: COUNTS,
+      })),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByText("two.mkv"));
+    expect(screen.getByText(/1 selected/)).toBeTruthy();
+    await openViewOptions();
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter by name…" }), {
+      target: { value: "season" },
+    });
+    closeViewOptions();
+    expect(screen.getByRole("link", { name: /Season 1/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Extras/ })).toBeNull();
+    expect(screen.getByText("No files match")).toBeTruthy();
+    expect(screen.queryByText(/1 selected/)).toBeNull();
   });
 
   it("offers no Type filter, since every file here is a video", async () => {
     renderPage();
     await screen.findByText("two.mkv");
+    await openViewOptions();
     fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
     expect(screen.getByRole("option", { name: "Name" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Type" })).toBeNull();
@@ -245,7 +280,9 @@ describe("AudioControls", () => {
   it("shows the same chips in a Tracks column in list view", async () => {
     renderPage();
     await screen.findByText("two.mkv");
+    await openViewOptions();
     fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    closeViewOptions();
     expect(screen.getByText("Tracks")).toBeTruthy();
     expect(chips()).toEqual(["JPNENG ★ (default)"]);
   });
@@ -261,7 +298,8 @@ describe("AudioControls", () => {
   it("offers no tag sorts and never reads tags", async () => {
     renderPage();
     await screen.findByText("two.mkv");
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort files" }), { key: "Enter" });
+    await openViewOptions();
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "Enter" });
     expect(screen.getByRole("option", { name: "Duration" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /Tag:/ })).toBeNull();
     expect(api.getOrganizeTags).not.toHaveBeenCalled();

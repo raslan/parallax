@@ -6,7 +6,6 @@ import { getErrorMessage, isConflict, isMissing } from "@/lib/api/client";
 import { confirmLine, mixWarning } from "@/lib/audioTracks";
 import { audioControlsSource as source } from "@/lib/browseSource";
 import { sumSizeOf } from "@/lib/format";
-import { clauseSignature } from "@/lib/organizeScroll";
 import {
   fileSortDefaultDir,
   folderSortDefaultDir,
@@ -58,7 +57,7 @@ export function AudioControls() {
   const fileSort = useSort<FileSortKey>("name", fileSortDefaultDir);
   const list = useMultiTrackFiles({ currentPath, fileList, detailsProgress, sort: fileSort });
   const { actionFiles, selectedPaths, selectNone } = list.selection;
-  useScrollTopOnChange(scroller, `${currentPath}|${clauseSignature(list.filters.clauses)}`);
+  useScrollTopOnChange(scroller, `${currentPath}|${list.filters.signature}`);
 
   const { details, forget } = detailsProgress;
   const tracks = useEditTracks(actionFiles, details);

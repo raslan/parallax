@@ -2,7 +2,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 
-vi.mock("@/components/QueryBuilder", () => ({ QueryBuilder: () => <div>query-builder</div> }));
 vi.mock("@/components/SmartSelect", () => ({ SmartSelect: () => <div>smart-select</div> }));
 vi.mock("@/components/organize/NameGroupChips", () => ({
   NameGroupChips: () => <div>name-chips</div>,
@@ -13,11 +12,6 @@ import { OrganizeFilterCard } from "./OrganizeFilterCard";
 afterEach(cleanup);
 
 const base = {
-  clauses: [],
-  fieldsByKey: {},
-  onAdd: vi.fn(),
-  onRemove: vi.fn(),
-  onUpdate: vi.fn(),
   stillLoading: 0,
   redact: false,
   fileNames: ["a.txt"],
