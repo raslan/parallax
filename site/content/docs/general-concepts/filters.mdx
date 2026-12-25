@@ -21,7 +21,7 @@ Most conditions have two parts after the name, which is how to compare and what 
 - **Dates** use **is after** or **is before**. You can say "30 days ago" or pick a date from the calendar.
 - **Names** use **contains**, **doesn't contain**, **roughly matches**, **starts with**, **ends with**, **is** or **matches regex**. Roughly matches also catches names that are spelled a little differently.
 - **Choices** like codec, picture format, audio channels or orientation are picked from a short list. Most can be turned around with **is not**, for example every video whose codec **is not** HEVC.
-- **Languages** of a video's audio tracks and embedded subtitles are typed, as a name (`Japanese`, or just `jap`) or a code (`jpn`). **is** means at least one track has it, and **is not** means none has. Type `untagged` for tracks that name no language.
+- **Languages** of a video's audio tracks and embedded subtitles are typed, as a name (`Japanese`, or just `jap`) or a code (`jpn`). **is** means at least one track has it, and **is not** means none has. Type `untagged` for tracks that name no language. If videos you added long ago never match, use **Rescan** on the folder's card in **Settings → Libraries**, because older versions did not record tracks.
 - **Observatory favorite** is **is** or **is not**, so you can limit what you are about to do to your [favorites](/docs/observatory/favorites), or to everything but them. It is on every page that filters a library, not on Organize.
 - **Percentages**, used by detection labels on the Images page, use **at least** or **under** a confidence level.
 
