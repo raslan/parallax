@@ -4,8 +4,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -14,10 +14,15 @@ from app.models.settings import get_setting
 from app.services import artwork as artwork_service
 from app.services import nfo, renamer
 from app.services import tmdb as tmdb_service
+from app.services.protected_folders import ProtectedFolder, check_renamable
 
 router = APIRouter(prefix="/identify", tags=["identify"])
 
 _thumb_cache: dict[str, bytes] = {}
+
+
+def protected_folder_error_handler(request: Request | None, exc: ProtectedFolder) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=400)
 
 
 class SearchRequest(BaseModel):
@@ -157,6 +162,7 @@ def get_thumbnail(path: str = Query(...)):
 def list_files(path: str = Query(...), db: Session = Depends(get_db)):
     if not os.path.isdir(path):
         raise HTTPException(404, "Path not found or is not a directory")
+    check_renamable(db, path)
     files = renamer.list_video_files(path)
     guess = renamer.guess_media(path, files)
     file_guesses = renamer.guess_file_episodes(files)
@@ -218,6 +224,7 @@ def get_season(tmdb_id: int, season_number: int, db: Session = Depends(get_db)):
 
 @router.post("/preview", response_model=PreviewResponse)
 def preview(body: PreviewRequest, db: Session = Depends(get_db)):
+    check_renamable(db, body.folder_path)
     tmdb_data = {
         "title": body.title,
         "year": body.year,

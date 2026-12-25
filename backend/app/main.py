@@ -27,6 +27,7 @@ from app.api.folder_ops import router as folder_ops_router
 from app.api.galleries import router as galleries_router
 from app.api.hardware import router as hardware_router
 from app.api.health import router as health_router
+from app.api.identify import protected_folder_error_handler
 from app.api.identify import router as identify_router
 from app.api.image_compress import router as image_compress_router
 from app.api.image_libraries import router as image_libraries_router
@@ -69,6 +70,7 @@ from app.services.common import spawn
 from app.services.encoder import detect_encoder
 from app.services.folder_ops import FolderOpError
 from app.services.folder_ops import recover as recover_folder_change
+from app.services.protected_folders import ProtectedFolder
 from app.services.sandbox_common import SandboxError
 from app.services.subtitle_files import SubtitleFileError
 
@@ -510,6 +512,7 @@ for _observatory_error in OBSERVATORY_ERRORS:
 app.add_exception_handler(AuthError, auth_error_handler)
 app.add_exception_handler(SubtitleFileError, subtitle_file_error_handler)
 app.exception_handler(FolderOpError)(folder_op_error_handler)
+app.exception_handler(ProtectedFolder)(protected_folder_error_handler)
 
 app.include_router(health_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")

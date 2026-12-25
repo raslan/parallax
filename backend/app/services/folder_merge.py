@@ -5,7 +5,6 @@ import contextlib
 import errno
 import logging
 import os
-import re
 import shutil
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
@@ -13,7 +12,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from app.services.audio_scanner import AUDIO_EXTENSIONS
-from app.services.common import is_ignored_dir
+from app.services.common import is_ignored_dir, mount_points
 from app.services.file_props import copy_props
 from app.services.image_scanner import SUPPORTED_EXTENSIONS
 from app.services.scanner import VIDEO_EXTENSIONS
@@ -189,13 +188,6 @@ def _raise(error: OSError) -> None:
     raise error
 
 
-def _mount_points(table: str = "/proc/self/mountinfo") -> list[str]:
-    with open(table, encoding="utf-8", errors="surrogateescape") as fh:
-        return [
-            re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), line.split()[4]) for line in fh
-        ]
-
-
 def _mount_of(path: str, mounts: set[str]) -> str:
     while path not in mounts and path != os.path.dirname(path):
         path = os.path.dirname(path)
@@ -244,7 +236,7 @@ def plan_merge(src: str, dest: str, mounts: Sequence[str] | None = None) -> Merg
     return MergePlan(
         moves=moves,
         renamed=sum(os.path.basename(old) != os.path.basename(new) for old, new in moves),
-        copies=_crosses(moves, _mount_points() if mounts is None else mounts),
+        copies=_crosses(moves, mount_points() if mounts is None else mounts),
         folders=folders,
         fresh=frozenset(d for d in folders.values() if not os.path.isdir(d)),
         groups=groups,

@@ -6,6 +6,7 @@ from app.models.file import File
 from app.models.library import Library
 from app.services.observatory_repath import follow_moves
 from app.services.path_map import PathMap
+from app.services.protected_folders import check_renamable
 from app.services.scanner import VIDEO_EXTENSIONS
 from app.services.subtitle_adopt import build_subs_index
 
@@ -209,8 +210,13 @@ def apply_ops(
     Execute rename operations in order: files first, then folders, then any
     .nfo sidecar writes (paths already point at the post-move location).
     Updates File.path, File.filename, and Library.path in the DB.
-    Returns (successes, failures).
+    Returns (successes, failures). Raises ProtectedFolder, with nothing moved, when an
+    operation would move a folder that must stay where it is.
     """
+    # shutil.move takes a folder in file_ops too, so those are checked as well.
+    for op in [*folder_ops, *(op for op in file_ops if os.path.isdir(op["old_path"]))]:
+        check_renamable(db, op["old_path"])
+
     successes: list[str] = []
     failures: list[dict] = []
 

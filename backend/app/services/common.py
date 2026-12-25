@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -80,6 +81,14 @@ def library_overlap(existing_paths, path: str) -> str | None:
         if candidate.startswith(other) or other.startswith(candidate):
             return existing
     return None
+
+
+def mount_points(table: str = "/proc/self/mountinfo") -> list[str]:
+    """Every mount, bind mounts of one filesystem included, which `os.path.ismount` misses."""
+    with open(table, encoding="utf-8", errors="surrogateescape") as fh:
+        return [
+            re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), line.split()[4]) for line in fh
+        ]
 
 
 # Held while a job checks that its output name is free and puts the file there, so two jobs

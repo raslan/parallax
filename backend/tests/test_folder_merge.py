@@ -840,7 +840,7 @@ def test_cross_mount_merge_queues_a_job(lib_env, obs, monkeypatch):
         folder, _ = _library(db, obs, root)
         url = f"/api/library-folders/{folder.id}/merge-folder"
         folder_id = folder.id
-    monkeypatch.setattr(folder_merge, "_mount_points", lambda: ["/", str(root / "new")])
+    monkeypatch.setattr(folder_merge, "mount_points", lambda: ["/", str(root / "new")])
     tree = _tree(root)
     body = {"source": "old", "dest": "new"}
     job_id = lib_env.client.post(url, json=body).json()["job_id"]
@@ -914,7 +914,7 @@ def _fail_the_second_commit(monkeypatch):
 
 def test_recovery_keeps_a_star_the_batches_already_moved(db, obs, tmp_path, monkeypatch):
     folder, _ = _library(db, obs, tmp_path / "m")
-    monkeypatch.setattr(folder_merge, "_mount_points", lambda: [str(tmp_path / "m" / "new")])
+    monkeypatch.setattr(folder_merge, "mount_points", lambda: [str(tmp_path / "m" / "new")])
     _fail_the_second_commit(monkeypatch)
     assert _run(db, _job(db, folder)).status == JobStatus.FAILED
     folder_ops.recover(db)

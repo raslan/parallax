@@ -122,6 +122,7 @@ export function Identify() {
       }
     } catch (e: unknown) {
       setError(getErrorMessage(e, "Failed to load files"));
+      setFolderPath((current) => (current === path ? "" : current));
     } finally {
       setLoadingFiles(false);
     }

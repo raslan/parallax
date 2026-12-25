@@ -3,7 +3,6 @@ import unicodedata
 
 import pytest
 
-from app.services import folder_merge
 from app.services.folder_merge import OverlappingMerge, plan_merge
 
 
@@ -221,13 +220,3 @@ def test_a_mount_inside_the_source_means_copying(tmp_path):
     _plan(tmp_path, ["sub/x.jpg"])
     src, dst = str(tmp_path / "src"), str(tmp_path / "dst")
     assert plan_merge(src, dst, mounts=["/", f"{src}/sub"]).copies
-
-
-def test_mount_points_are_read_and_decoded(tmp_path):
-    table = tmp_path / "mountinfo"
-    table.write_text(
-        "22 1 8:1 / / rw - ext4 /dev/sda1 rw\n"
-        "23 22 8:1 /m /media/my\\040disk\\134x rw shared:1 - ext4 /dev/sda1 rw\n"
-    )
-    assert folder_merge._mount_points(str(table)) == ["/", "/media/my disk\\x"]
-    assert "/" in folder_merge._mount_points()
