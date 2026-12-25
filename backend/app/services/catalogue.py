@@ -94,6 +94,23 @@ def _track_facts(audio: list[dict] | None, subtitles: list[dict] | None) -> dict
     return facts
 
 
+# File id -> (hash of its stored tracks, facts). Every catalogue read asks for every video, and
+# parsing the lists is most of the work. Callers must not change the facts.
+_facts_seen: dict[int, tuple[int, dict]] = {}
+_shared_facts: dict[str, dict] = {}
+
+
+def _facts_of(file_id: int, audio: str | None, subtitles: str | None) -> dict:
+    key = hash((audio, subtitles))
+    seen = _facts_seen.get(file_id)
+    if seen and seen[0] == key:
+        return seen[1]
+    facts = _track_facts(_tracks(audio), _tracks(subtitles))
+    facts = _shared_facts.setdefault(json.dumps(facts), facts)
+    _facts_seen[file_id] = (key, facts)
+    return facts
+
+
 def _video_rows(db: Session, lib: Library) -> list[dict]:
     have = thumbs.present("video")
     rows = []
@@ -131,7 +148,7 @@ def _video_rows(db: Session, lib: Library) -> list[dict]:
             fps=f.file_fps,
             status=f.status,
             scanned=f.scanned,
-            **_track_facts(_tracks(f.audio_tracks), _tracks(f.subtitle_tracks)),
+            **_facts_of(f.id, f.audio_tracks, f.subtitle_tracks),
             **_flags(
                 byte_hash=f.byte_hash,
                 phash=f.phash,
