@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 import app.api.downloads as mod
 from app.models.download import Download, DownloadStatus
 from app.services import ytdlp
-from app.services.downloader import build_ytdlp_cmd
+from app.services.downloader import build_ytdlp_cmd, output_stem
 
 SITE = "https://www.youtube.com"
 CHANNEL_ID = "UCpaperlantern"
@@ -172,11 +172,81 @@ def test_same_titled_videos_get_different_names(paste, site):
     assert suffixes == ["", " (1)"]
 
 
-def test_a_channel_pasted_again_names_its_files_the_same(paste, tmp_path):
-    paste(ROOT)
-    for title in ("Folding", "Glue", "Quick fold"):
-        (tmp_path / "Paper Lantern" / f"{title}.mp4").touch()
-    assert {json.loads(r.options)["_output_title_suffix"] for r in paste(ROOT)} == {""}
+@pytest.fixture
+def finish(engine):
+    """Complete the queued rows, each with its file on disk."""
+
+    def _finish(rows: list[Download]) -> None:
+        with Session(engine) as s:
+            for r in rows:
+                path = f"{r.output_dir}/{output_stem(r)}.mp4"
+                open(path, "w").close()
+                row = s.get(Download, r.id)
+                row.status, row.output_path = DownloadStatus.COMPLETED, path
+            s.commit()
+
+    return _finish
+
+
+def _name(row: Download) -> str:
+    return output_stem(row) or ""
+
+
+def test_a_channel_pasted_again_queues_only_what_is_new(paste, finish, site):
+    finish(paste(ROOT))
+    assert paste(ROOT) == []
+    site["dumps"][f"{ROOT}/videos"] = _tab("Videos", _video("v3", "Cutting"), *VIDEOS["entries"])
+    assert [r.title for r in paste(f"{ROOT}/videos")] == ["Cutting"]
+
+
+def test_a_channel_does_not_queue_a_video_that_is_still_waiting(paste):
+    assert len(paste(ROOT, f"{ROOT}/videos")) == 3
+    assert paste(ROOT) == []
+
+
+@pytest.mark.parametrize("done", [True, False])
+def test_a_new_video_with_a_used_title_gets_its_own_name(paste, finish, site, done):
+    rows = paste(ROOT)
+    if done:
+        finish(rows)
+    site["dumps"][f"{ROOT}/videos"] = _tab("Videos", _video("v3", "Glue"), *VIDEOS["entries"])
+    assert [(r.url, _name(r)) for r in paste(f"{ROOT}/videos")] == [
+        (f"{SITE}/watch?v=v3", "Glue (1)")
+    ]
+
+
+def test_a_deleted_video_is_fetched_again_and_a_converted_one_is_not(paste, finish, tmp_path):
+    finish(paste(ROOT))
+    folder = tmp_path / "Paper Lantern"
+    (folder / "Glue.mp4").unlink()
+    (folder / "Folding.mp4").rename(folder / "Folding.mkv")
+    assert [_name(r) for r in paste(ROOT)] == ["Glue"]
+
+
+def test_the_sound_of_a_channel_can_be_fetched_beside_its_videos(paste, finish):
+    finish(paste(ROOT))
+    assert len(paste(ROOT, audio_only=True)) == 3
+
+
+def test_a_failed_video_is_queued_again(paste, engine):
+    rows = paste(ROOT)
+    with Session(engine) as s:
+        s.get(Download, rows[0].id).status = DownloadStatus.FAILED
+        s.commit()
+    assert [r.title for r in paste(ROOT)] == ["Folding"]
+
+
+def test_a_folder_filled_by_an_older_version_is_not_fetched_again(paste, engine, tmp_path):
+    folder = tmp_path / "Paper Lantern"
+    folder.mkdir()
+    (folder / "Folding.mp4").touch()
+    with Session(engine) as s:
+        old = Download(url=f"{ROOT}/videos", output_dir=str(folder))
+        old.status, old.output_path = DownloadStatus.COMPLETED, str(folder / "Folding.mp4")
+        old.playlist_id, old.playlist_title = "@paperlantern", "Paper Lantern"
+        s.add(old)
+        s.commit()
+    assert [r.title for r in paste(ROOT)] == ["Glue", "Quick fold"]
 
 
 @pytest.mark.parametrize("url", [ROOT, f"{ROOT}/videos", ROOT.removeprefix("https://")])

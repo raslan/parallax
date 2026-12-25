@@ -119,6 +119,63 @@ def _name_suffixes(claims: set[str], titles: list[str | None]) -> list[str | Non
     return suffixes
 
 
+def _is_audio(options_json: str | None) -> bool:
+    try:
+        return bool(json.loads(options_json or "{}").get("audio_only"))
+    except ValueError:
+        return False
+
+
+def _new_in_channel(
+    rows: list, entries: list[dict], folder: str, audio_only: bool
+) -> tuple[list[dict], set[str]]:
+    """The entries a channel's folder does not have yet, and the names already taken in it.
+
+    *rows* are the folder's queued, running and completed downloads. A video is known by its link,
+    because a channel can use one title for many videos. Its sound alone is a separate download.
+    """
+    names = _names_on_disk(folder)
+
+    def on_disk(title: str | None) -> bool:
+        return bool(title and resolve_collision_suffix(names, title))
+
+    had: set[str] = set()
+    queued: set[str] = set()
+    whole_tabs = False  # rows of older versions hold a whole tab, so only titles tell what it got
+    for row in rows:
+        stem = output_stem(row)
+        waiting = row.status != DownloadStatus.COMPLETED
+        if waiting and stem:
+            queued.add(sanitize_collision_name(stem) + ".")
+        if _is_audio(row.options) != audio_only:
+            continue
+        if waiting:
+            had.add(row.url)
+            continue
+        whole_tabs = whole_tabs or folder_kind(row.url) == "channel"
+        if (row.output_path and os.path.isfile(row.output_path)) or on_disk(stem):
+            had.add(row.url)
+
+    new = []
+    for entry in entries:
+        if entry["url"] in had or (whole_tabs and on_disk(entry.get("title"))):
+            continue
+        had.add(entry["url"])
+        new.append(entry)
+    return new, names | queued
+
+
+def _folder_rows(db: Session, folder: str) -> list:
+    kept = (DownloadStatus.PENDING, DownloadStatus.RUNNING, DownloadStatus.COMPLETED)
+    return (
+        db.query(
+            Download.url, Download.title, Download.options, Download.status, Download.output_path
+        )
+        .filter(Download.output_dir == folder, Download.status.in_(kept))
+        .all()
+    )
+
+
 @router.post("")
 async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db)):
     output_dir = req.output_dir
@@ -181,14 +238,19 @@ async def enqueue_downloads(req: DownloadRequest, db: Session = Depends(get_db))
                 )
             await asyncio.to_thread(os.makedirs, playlist_output_dir, exist_ok=True)
 
-            if playlist_output_dir not in dir_claims:
-                # A channel pasted again skips the files it already has, so it claims none of them.
-                dir_claims[playlist_output_dir] = (
-                    set()
-                    if playlist_info["is_channel"]
-                    else await asyncio.to_thread(_names_on_disk, playlist_output_dir)
-                )
             entries = playlist_info["entries"]
+            if playlist_info["is_channel"]:
+                entries, dir_claims[playlist_output_dir] = await asyncio.to_thread(
+                    _new_in_channel,
+                    _folder_rows(db, playlist_output_dir),
+                    entries,
+                    playlist_output_dir,
+                    req.audio_only,
+                )
+            elif playlist_output_dir not in dir_claims:
+                dir_claims[playlist_output_dir] = await asyncio.to_thread(
+                    _names_on_disk, playlist_output_dir
+                )
             suffixes = await asyncio.to_thread(
                 _name_suffixes, dir_claims[playlist_output_dir], [e.get("title") for e in entries]
             )
