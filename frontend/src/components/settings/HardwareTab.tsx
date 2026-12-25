@@ -6,6 +6,7 @@ import { hardwareApi, qk } from "@/lib/api";
 import { errorDetail } from "@/lib/api/client";
 import { formatSize } from "@/lib/format";
 import { hardwareSchema, seedHardware } from "@/lib/schemas/settings";
+import { useConfirm } from "@/hooks/useConfirm";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import type { GpuCheck } from "@/types/hardware";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { useSettingsForm } from "./useSettingsForm";
 
 export function HardwareTab() {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const { data, isLoading } = useQuery({
     queryKey: qk.hardware(),
     queryFn: () => hardwareApi.get(),
@@ -65,6 +67,18 @@ export function HardwareTab() {
       setError(errorDetail(e, "Could not start the install"));
       setBusy(false);
     }
+  };
+
+  const askInstall = async () => {
+    if (pkg?.nvidia_gpus === 0) {
+      const ok = await confirm({
+        title: "Install without an NVIDIA card?",
+        description: `Parallax found no NVIDIA card. The package is a large download, about ${formatSize(pkg.expected_bytes)}, and does nothing without one. If this machine does have an NVIDIA card, check that it is passed through to the container.`,
+        confirmText: "Install anyway",
+      });
+      if (!ok) return;
+    }
+    await install();
   };
 
   const remove = async () => {
@@ -176,7 +190,7 @@ export function HardwareTab() {
                 <Button
                   size="sm"
                   className="h-7 text-xs gap-1 pointer-coarse:h-11"
-                  onClick={install}
+                  onClick={askInstall}
                   disabled={busy || isLoading}
                 >
                   <Download className="h-3 w-3" />
