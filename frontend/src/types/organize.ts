@@ -109,6 +109,8 @@ export interface ScanState {
   status: "idle" | "running" | "done" | "error";
   folders_scanned: number;
   root: string | null;
+  /** Running, but the folders of the last finished scan can still be read. */
+  refreshing: boolean;
 }
 
 export interface OrganizeDeleteResult {

@@ -74,7 +74,8 @@ def write_root(body: OrganizeRootBody, db: Session = Depends(get_db)):
 
 @router.post("/scan", response_model=OrganizeScanState)
 def start_scan(force: bool = False, db: Session = Depends(get_db)):
-    """Scan the folder; without ``force`` a finished scan of the same folder is reused."""
+    """Scan the folder. Without ``force`` a finished scan of the same folder stays readable
+    until this one replaces it (``refreshing``)."""
     _scan.start(_root(db), force=force)
     return _scan.state()
 

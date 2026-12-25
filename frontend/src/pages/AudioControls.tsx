@@ -48,8 +48,8 @@ const JOB_LABELS = {
 
 export function AudioControls() {
   const rootState = useOrganizeRoot({ source, onReset: () => list.selection.selectNone() });
-  const { rootQ, root, scan, scanDone, unavailable, startScan, saveRoot, setPicking } = rootState;
-  const browse = useOrganizeBrowse(root, { scanDone, unavailable }, source);
+  const { rootQ, root, scan, treeReady, unavailable, startScan, saveRoot, setPicking } = rootState;
+  const browse = useOrganizeBrowse(root, { treeReady, unavailable }, source);
   const { currentPath, badPath, atRoot, folderQ, fileList, detailsProgress } = browse;
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [cardSize, setCardSize] = useGridSize(240);
@@ -177,7 +177,7 @@ export function AudioControls() {
         <GoneState />
       ) : folderQ.isError ? (
         <QueryError error={folderQ.error} onRetry={() => void folderQ.refetch()} />
-      ) : scanDone ? (
+      ) : treeReady ? (
         <AudioControlsBrowser
           browse={browse}
           list={list}

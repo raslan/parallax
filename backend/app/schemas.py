@@ -306,6 +306,8 @@ class OrganizeScanState(BaseModel):
     status: Literal["idle", "running", "done", "error"]
     folders_scanned: int
     root: str | None = None
+    # The running scan replaces a finished one, whose folders can still be read meanwhile.
+    refreshing: bool = False
 
 
 class OrganizeCrumb(BaseModel):

@@ -53,7 +53,7 @@ export function Organize() {
     rootQ,
     root,
     scan,
-    scanDone,
+    treeReady,
     unavailable,
     startScan,
     saveRoot,
@@ -79,7 +79,7 @@ export function Organize() {
     detailsProgress,
     linkTo,
     replaceFolder,
-  } = useOrganizeBrowse(root, { scanDone, unavailable }, organizeSource);
+  } = useOrganizeBrowse(root, { treeReady, unavailable }, organizeSource);
   // One view mode + card size for folders and files; both grids virtualise against
   // the page's own scroll (the layout's main area) so there is a single scroller.
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
@@ -211,7 +211,7 @@ export function Organize() {
         <GoneState />
       ) : folderQ.isError ? (
         <QueryError error={folderQ.error} onRetry={() => void folderQ.refetch()} />
-      ) : scanDone ? (
+      ) : treeReady ? (
         <div className="animate-slide-up-fade space-y-4">
           <StatPanel
             stats={[

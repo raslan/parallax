@@ -1,10 +1,13 @@
 import os
+import threading
 import time
 
 import pytest
 
-from app.services import organize_scan
+from app.services import organize_files, organize_scan
 from app.services.organize_scan import Counts
+
+RealThread = threading.Thread
 
 
 @pytest.fixture(autouse=True)
@@ -181,7 +184,12 @@ def test_invalidate_clears(tmp_path):
     scan(root)
     organize_scan.invalidate()
     assert organize_scan.get_node(root) is None
-    assert organize_scan.scan_state() == {"status": "idle", "folders_scanned": 0, "root": None}
+    assert organize_scan.scan_state() == {
+        "status": "idle",
+        "folders_scanned": 0,
+        "root": None,
+        "refreshing": False,
+    }
 
 
 def test_start_scan_idempotent_while_running(tmp_path, monkeypatch):
@@ -190,25 +198,6 @@ def test_start_scan_idempotent_while_running(tmp_path, monkeypatch):
     monkeypatch.setattr(organize_scan.threading, "Thread", lambda **kw: started.append(kw))
     organize_scan.start_scan(str(tmp_path))
     assert started == []
-
-
-def test_start_scan_reuses_done_cache_for_same_root(tmp_path, monkeypatch):
-    root = str(make_tree(tmp_path).resolve())
-    scan(root)
-    started = []
-
-    class FakeThread:
-        def __init__(self, **kw):
-            started.append(kw)
-
-        def start(self):
-            pass
-
-    monkeypatch.setattr(organize_scan.threading, "Thread", FakeThread)
-    organize_scan.start_scan(root)
-    assert started == [] and organize_scan.scan_state()["status"] == "done"
-    organize_scan.start_scan(root, force=True)
-    assert len(started) == 1
 
 
 @pytest.fixture
@@ -261,7 +250,12 @@ def test_stale_scan_cannot_report_progress_or_swap_result(tmp_path, threads, on_
     _run(threads[0])
     assert on_scandir.calls == []
     state = organize_scan.scan_state()
-    assert state == {"status": "running", "folders_scanned": 0, "root": str(other)}
+    assert state == {
+        "status": "running",
+        "folders_scanned": 0,
+        "root": str(other),
+        "refreshing": False,
+    }
     assert organize_scan.get_node(root) is None
     _run(threads[1])
     assert organize_scan.scan_state()["status"] == "done"
@@ -280,7 +274,12 @@ def test_scan_invalidated_mid_walk_stops_early(tmp_path, threads, on_scandir):
     on_scandir(sub, supersede)
     _run(threads[0])
     assert os.path.join(sub, "deep") not in on_scandir.calls
-    assert organize_scan.scan_state() == {"status": "running", "folders_scanned": 0, "root": sub}
+    assert organize_scan.scan_state() == {
+        "status": "running",
+        "folders_scanned": 0,
+        "root": sub,
+        "refreshing": False,
+    }
     assert organize_scan.get_node(root) is None
 
 
@@ -336,3 +335,114 @@ def test_dirty_rescans_are_bounded(tmp_path, threads, on_scandir):
     assert organize_scan.scan_state()["status"] == "done"
     assert len(hits) == organize_scan._MAX_PASSES
     assert organize_scan.get_node(root) is not None
+
+
+@pytest.fixture
+def scanned(tmp_path, threads):
+    """A finished scan of ``make_tree``; ``threads`` is empty again."""
+    root = str(make_tree(tmp_path).resolve())
+    organize_scan.start_scan(root)
+    _run(threads.pop())
+    assert organize_scan.scan_state()["status"] == "done"
+    return root
+
+
+def test_unforced_scan_walks_again_and_serves_the_old_tree_meanwhile(scanned, threads):
+    os.mkdir(os.path.join(scanned, "new"))
+    organize_scan.start_scan(scanned)
+    state = organize_scan.scan_state()
+    assert state["status"] == "running" and state["refreshing"]
+    assert set(organize_scan.get_node(scanned).children) == {"sub"}
+    _run(threads[0])
+    state = organize_scan.scan_state()
+    assert state["status"] == "done" and not state["refreshing"]
+    assert set(organize_scan.get_node(scanned).children) == {"sub", "new"}
+
+
+def test_only_an_unforced_scan_of_the_same_root_is_a_refresh(scanned, threads):
+    organize_scan.start_scan(scanned, force=True)
+    assert not organize_scan.scan_state()["refreshing"]
+    _run(threads[0])
+    organize_scan.start_scan(os.path.join(scanned, "sub"))
+    assert not organize_scan.scan_state()["refreshing"]
+
+
+def test_a_failed_refresh_is_an_error(scanned, threads, monkeypatch):
+    organize_scan.start_scan(scanned)
+    monkeypatch.setattr(organize_scan.organize_tree, "_build", lambda *a: 1 / 0)
+    _run(threads[0])
+    state = organize_scan.scan_state()
+    assert state["status"] == "error" and not state["refreshing"]
+
+
+def test_opening_again_during_a_refresh_adds_one_walk_not_a_scan(scanned, threads, on_scandir):
+    organize_scan.start_scan(scanned)
+
+    def add_to_a_walked_folder_and_open_again():
+        with open(os.path.join(scanned, "late.jpg"), "wb") as fh:
+            fh.write(b"x")
+        organize_scan.start_scan(scanned)
+        organize_scan.start_scan(scanned)
+
+    on_scandir(os.path.join(scanned, "sub", "deep"), add_to_a_walked_folder_and_open_again)
+    _run(threads[0])
+    assert len(threads) == 1
+    assert on_scandir.calls.count(scanned) == 2
+    assert organize_scan.get_node(scanned).direct.images == 2
+
+
+def test_changes_during_a_refresh_show_at_once_and_stay(scanned, threads, on_scandir):
+    sub = os.path.join(scanned, "sub")
+    organize_scan.start_scan(scanned)
+    seen = []
+
+    def rename_walked_folder():
+        organize_files.rename_folder(scanned, os.path.join(sub, "deep"), "renamed")
+        seen.append(set(organize_scan.get_node(sub).children))
+
+    on_scandir(os.path.join(sub, "deep"), rename_walked_folder)
+    _run(threads[0])
+    assert seen == [{"renamed"}]
+    assert set(organize_scan.get_node(sub).children) == {"renamed"}
+    assert organize_scan.get_node(sub).total.files == 3
+
+
+def test_a_walk_ending_inside_a_delete_is_not_swapped_in(scanned, threads, on_scandir, monkeypatch):
+    deep = os.path.join(scanned, "sub", "deep")
+    with open(os.path.join(deep, "kept.txt"), "wb") as fh:
+        fh.write(b"x")
+    organize_scan.start_scan(scanned)
+    first_gone = threading.Event()
+    real_delete = organize_files._delete_one
+
+    def slow_delete(root, path):
+        if first_gone.is_set():
+            deadline = time.monotonic() + 0.3
+            while organize_scan.scan_state()["status"] == "running":
+                if time.monotonic() > deadline:
+                    break
+                time.sleep(0.01)
+        done = real_delete(root, path)
+        first_gone.set()
+        return done
+
+    monkeypatch.setattr(organize_files, "_delete_one", slow_delete)
+    paths = [os.path.join(deep, n) for n in ("s.mp3", "b.jpg")]
+    deleting = RealThread(target=organize_files.delete_files, args=(scanned, paths))
+
+    def delete_begins():
+        deleting.start()
+        assert first_gone.wait(5)
+
+    on_scandir(deep, delete_begins)
+    _run(threads[0])
+    deleting.join(5)
+    assert organize_scan.scan_state()["status"] == "done"
+    assert organize_scan.get_node(deep).direct == Counts(files=1, other=1, bytes=1)
+
+
+def test_a_stuck_change_does_not_hold_up_a_new_root(tmp_path):
+    root = make_tree(tmp_path).resolve()
+    with organize_scan.changing():
+        organize_scan.invalidate()
+        scan(root / "sub")

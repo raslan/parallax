@@ -10,9 +10,12 @@ import type { ScanState } from "@/types/organize";
  * state, the start-scan and save-root mutations, and the "folder unavailable" flag
  * (any 409, or a call the page saw answered 409 via `markGone`).
  *
- * `onReset` is what the page does when the tree it was showing is replaced (a forced
- * rescan, a new root): it clears the selection and any staged tag edits. It only runs inside callbacks, so the
- * page may pass a function declared further down.
+ * Opening the page scans the root again; while that refreshes a finished scan, `treeReady`
+ * stays true, and the listings are read again once it ends.
+ *
+ * `onReset` is what the page does on a Rescan or a new root, never on the scan of an
+ * opening: it clears the selection and any staged tag edits. It only runs inside callbacks,
+ * so the page may pass a function declared further down.
  */
 export function useOrganizeRoot({
   source,
@@ -32,16 +35,25 @@ export function useOrganizeRoot({
   const rootQ = useQuery({ queryKey: source.rootKey, queryFn: () => source.getRoot() });
   const root = rootQ.data?.root ?? null;
 
+  const refreshListings = () => {
+    void qc.invalidateQueries({ queryKey: source.folderKey() });
+    void qc.invalidateQueries({ queryKey: source.filesKey() });
+  };
+
   const scanQ = useQuery({
     queryKey: source.scanKey,
-    queryFn: () => source.getScan(),
+    queryFn: async () => {
+      const next = await source.getScan();
+      const last = qc.getQueryData<ScanState>(source.scanKey);
+      if (last?.status === "running" && next.status !== "running") refreshListings();
+      return next;
+    },
     enabled: !!root,
     retry: false,
     refetchInterval: (q) => (q.state.data?.status === "running" ? 500 : false),
   });
 
-  // `force` = Rescan: always re-walk. Otherwise the backend reuses a finished scan
-  // of the same root, so revisiting the page keeps listings and selection.
+  // `force` = Rescan: the page starts over. Otherwise it keeps what it shows meanwhile.
   const startScan = useMutation({
     mutationFn: (force: boolean) => source.startScan(force),
     meta: { skipErrorToast: true },
@@ -55,6 +67,8 @@ export function useOrganizeRoot({
     onSuccess: (state: ScanState) => {
       qc.setQueryData(source.scanKey, state);
       void qc.invalidateQueries({ queryKey: source.scanKey });
+      // A small folder is scanned before the answer, so no poll ever sees it running.
+      if (state.status !== "running") refreshListings();
     },
   });
 
@@ -72,8 +86,7 @@ export function useOrganizeRoot({
     },
   });
 
-  // Ensure a scan exists whenever a (new) root is known: on mount and after
-  // Change folder. Non-forced, so a cached scan of this root is reused as is.
+  // Once per opening and per new root. The ref also holds StrictMode's second mount to one.
   const scannedRoot = useRef<string | null>(null);
   const { mutate: runScan } = startScan;
   useEffect(() => {
@@ -84,7 +97,7 @@ export function useOrganizeRoot({
   }, [root, runScan]);
 
   const scan = scanQ.data;
-  const scanDone = scan?.status === "done";
+  const treeReady = scan?.status === "done" || !!scan?.refreshing;
   const unavailable =
     !!root &&
     (isConflict(scanQ.error) ||
@@ -96,7 +109,7 @@ export function useOrganizeRoot({
     rootQ,
     root,
     scan,
-    scanDone,
+    treeReady,
     unavailable,
     startScan,
     saveRoot,

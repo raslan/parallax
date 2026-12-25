@@ -283,3 +283,17 @@ def test_folder_409_while_scanning_and_404_uncached(client, tmp_path):
     audio_controls._scan._state["status"] = "running"
     r = client.get(f"{AC}/folder", params=params)
     assert r.status_code == 409 and r.json()["detail"] == "scanning"
+
+
+def test_opening_again_scans_again_and_serves_the_last_scan_meanwhile(client, tmp_path):
+    from app.api import audio_controls
+
+    params = {"path": str(tmp_path.resolve())}
+    _put_root(client, tmp_path)
+    _scan(client)
+    (tmp_path / "new").mkdir()
+    _scan(client)
+    folder = client.get(f"{AC}/folder", params=params).json()
+    assert [s["name"] for s in folder["subfolders"]] == ["new"]
+    audio_controls._scan._state.update(status="running", refreshing=True)
+    assert client.get(f"{AC}/folder", params=params).status_code == 200

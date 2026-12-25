@@ -1,6 +1,6 @@
 import { useNavigate, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { isScanningConflict } from "@/lib/api/client";
+import { isMissing, isScanningConflict } from "@/lib/api/client";
 import type { BrowseSource } from "@/lib/browseSource";
 import { folderSearch, resolveOpenFolder } from "@/lib/organizeNav";
 import { useOrganizeDetails } from "@/hooks/useOrganizeDetails";
@@ -21,7 +21,7 @@ const NO_FILES: OrganizeFile[] = [];
  */
 export function useOrganizeBrowse(
   root: string | null,
-  gate: { scanDone: boolean; unavailable: boolean },
+  gate: { treeReady: boolean; unavailable: boolean },
   source: BrowseSource,
 ) {
   const qc = useQueryClient();
@@ -50,13 +50,13 @@ export function useOrganizeBrowse(
       try {
         return await source.getFolder(currentPath ?? "");
       } catch (e) {
-        // The page can hold a stale "scan done" (a rescan just began): refresh the scan
-        // state so it shows the scanning panel, and let the retry below wait it out.
+        // A Rescan just began elsewhere, or the folder is newer than the last scan: refresh
+        // the scan state so the page shows it, and let the retry below wait it out.
         if (isScanningConflict(e)) void qc.invalidateQueries({ queryKey: source.scanKey });
         throw e;
       }
     },
-    enabled: !!currentPath && gate.scanDone && !gate.unavailable,
+    enabled: !!currentPath && gate.treeReady && !gate.unavailable,
     // "scanning" is a wait, not a failure: retry for up to a minute, any other error shows.
     retry: (count, e) => isScanningConflict(e) && count < SCAN_RETRIES,
     retryDelay: SCAN_RETRY_MS,
@@ -70,7 +70,8 @@ export function useOrganizeBrowse(
     enabled: !!currentPath && hasFiles && !gate.unavailable,
     retry: false,
   });
-  const fileList = filesQ.data ?? NO_FILES;
+  // A folder that vanished keeps its last listing cached; its files must not stay selected.
+  const fileList = isMissing(folderQ.error) ? NO_FILES : (filesQ.data ?? NO_FILES);
   const detailsProgress = useOrganizeDetails(currentPath ?? "", fileList, source);
 
   return {

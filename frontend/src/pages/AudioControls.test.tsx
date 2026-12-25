@@ -61,7 +61,7 @@ Element.prototype.scrollIntoView = vi.fn();
 import { api } from "@/lib/api";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { AudioControls } from "./AudioControls";
-import type { AudioTrackInfo, FileDetails } from "@/types/organize";
+import type { AudioTrackInfo, FileDetails, ScanState } from "@/types/organize";
 import type { Job } from "@/types/job";
 
 const track = (language: string | null, isDefault = false): AudioTrackInfo => ({
@@ -95,7 +95,12 @@ beforeEach(() => {
   root = "/r";
   vi.mocked(api.getJobs).mockResolvedValue([]);
   vi.mocked(api.getAudioControlsRoot).mockImplementation(async () => ({ root }));
-  const done = async () => ({ status: "done" as const, folders_scanned: 1, root });
+  const done = async () => ({
+    status: "done" as const,
+    folders_scanned: 1,
+    root,
+    refreshing: false,
+  });
   vi.mocked(api.startAudioControlsScan).mockImplementation(done);
   vi.mocked(api.getAudioControlsScan).mockImplementation(done);
   vi.mocked(api.getAudioControlsFolder).mockResolvedValue({
@@ -125,9 +130,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function renderPage() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+function renderPage(
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } }),
+) {
+  return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/audio-controls"]}>
         <ConfirmProvider>
@@ -524,5 +530,69 @@ describe("AudioControls, Edit tracks", () => {
     );
     renderPage();
     expect(await screen.findByText("Changing: a.mkv")).toBeTruthy();
+  });
+
+  it("keeps the edits being made when the scan of an opening ends", async () => {
+    let scan: ScanState = { status: "running", folders_scanned: 1, root: "/r", refreshing: true };
+    vi.mocked(api.startAudioControlsScan).mockImplementation(async () => scan);
+    vi.mocked(api.getAudioControlsScan).mockImplementation(async () => scan);
+    await openSheet();
+    fireEvent.click(screen.getByRole("button", { name: "Default: English" }));
+    const listed = vi.mocked(api.getAudioControlsFiles).mock.calls.length;
+    vi.mocked(api.getAudioControlsFiles).mockResolvedValue(
+      ["a.mkv", "b.mkv", "c.mkv"].map((name) => ({
+        name,
+        path: `/r/${name}`,
+        kind: "video" as const,
+        size: 10,
+        mtime: 0,
+      })),
+    );
+    scan = { status: "done", folders_scanned: 9, root: "/r", refreshing: false };
+    await waitFor(() =>
+      expect(vi.mocked(api.getAudioControlsFiles).mock.calls.length).toBeGreaterThan(listed),
+    );
+    await screen.findByText("9 folders indexed");
+    expect(screen.getByText("Edit tracks · 2 files")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Apply to/ }).textContent).toBe("Apply to 1 file");
+  });
+});
+
+describe("AudioControls scans again when opened", () => {
+  it("lists a new video and the tracks files have now, once the scan ends", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    });
+    const first = renderPage(qc);
+    await screen.findByText("two.mkv");
+    expect(chips()).toEqual(["JPNENG ★ (default)"]);
+    first.unmount();
+
+    let scan: ScanState = { status: "running", folders_scanned: 1, root: "/r", refreshing: true };
+    vi.mocked(api.startAudioControlsScan).mockImplementation(async () => scan);
+    vi.mocked(api.getAudioControlsScan).mockImplementation(async () => scan);
+    vi.mocked(api.getAudioControlsFiles).mockResolvedValue(
+      ["two.mkv", "new.mkv"].map((name) => ({
+        name,
+        path: `/r/${name}`,
+        kind: "video" as const,
+        size: 10,
+        mtime: 0,
+      })),
+    );
+    vi.mocked(api.getAudioControlsDetails).mockResolvedValue({
+      details: {
+        "/r/two.mkv": details([track("fre"), track("eng", true)]),
+        "/r/new.mkv": details([track("ger"), track("eng", true)]),
+      },
+    });
+    renderPage(qc);
+    await waitFor(() => expect(chips()).toEqual(["FREENG ★ (default)"]));
+    expect(await screen.findByText(/Scanning/)).toBeTruthy();
+    expect(screen.queryByText("new.mkv")).toBeNull();
+
+    scan = { status: "done", folders_scanned: 9, root: "/r", refreshing: false };
+    expect(await screen.findByText("new.mkv")).toBeTruthy();
+    expect(api.startAudioControlsScan).toHaveBeenCalledTimes(2);
   });
 });

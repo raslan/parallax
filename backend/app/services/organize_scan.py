@@ -11,8 +11,10 @@ while a scan runs marks it dirty, and a dirty scan walks again on completion
 (status stays ``running``), so the result never counts deleted entries.
 """
 
+import contextlib
 import os
 import threading
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field, fields
 
 from app.services.sandbox_common import is_hidden, kind_of
@@ -56,7 +58,12 @@ class TreeScan:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._tree: FolderNode | None = None
-        self._state: dict = {"status": "idle", "folders_scanned": 0, "root": None}
+        self._state: dict = {
+            "status": "idle",
+            "folders_scanned": 0,
+            "root": None,
+            "refreshing": False,
+        }
         # Bumped by invalidate(): a scan carries the generation it started under and only
         # reports progress / swaps in its tree while that is still current; a superseded
         # walk stops at the next folder.
@@ -64,6 +71,10 @@ class TreeScan:
         # Set by a delete while a scan runs: the walk may have counted the deleted entries,
         # so the finished tree is not trusted and the scan walks again (bounded).
         self._dirty = False
+        # File operations between their first disk change and their count update: a walk that
+        # ends inside one is not swapped in, or the update would subtract from it twice.
+        self._changes: set[object] = set()
+        self._settled = threading.Condition(self._lock)
 
     def state(self) -> dict:
         with self._lock:
@@ -79,20 +90,38 @@ class TreeScan:
             self._generation += 1
             self._dirty = False
             self._tree = None
-            self._state.update(status="idle", folders_scanned=0, root=None)
+            self._state.update(status="idle", folders_scanned=0, root=None, refreshing=False)
+            # An operation stuck on a dead mount must not hold up the next root's scan.
+            self._changes.clear()
+            self._settled.notify_all()
+
+    @contextlib.contextmanager
+    def changing(self) -> Iterator[None]:
+        """Held around a file operation, from before it touches the disk until its counts
+        are applied."""
+        token = object()
+        with self._lock:
+            self._changes.add(token)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._changes.discard(token)
+                self._settled.notify_all()
 
     def start(self, root: str, force: bool = False) -> None:
-        """Start a background scan unless one is running, or (without ``force``) a
-        finished tree for this same root is already cached."""
+        """Start a background scan. Without ``force`` a finished tree of the same root stays
+        readable until the new one replaces it (state ``refreshing``). While a scan runs no
+        second one starts: a refresh walks once more instead, since it may already have
+        passed what changed."""
         with self._lock:
             state = self._state
             if state["status"] == "running":
+                self._dirty = self._dirty or state["refreshing"]
                 return
-            cached = state["status"] == "done" and state["root"] == root and self._tree is not None
-            if cached and not force:
-                return
+            keep = not force and self._tree is not None and self._tree.path == root
             gen = self._generation
-            state.update(status="running", folders_scanned=0, root=root)
+            state.update(status="running", folders_scanned=0, root=root, refreshing=keep)
         threading.Thread(target=self._run, args=(root, gen), daemon=True).start()
 
     def _run(self, root: str, gen: int) -> None:
@@ -101,6 +130,7 @@ class TreeScan:
         across passes."""
         for attempt in range(1, _MAX_PASSES + 1):
             with self._lock:
+                self._settled.wait_for(lambda: not self._changes)
                 if gen != self._generation:
                     return
                 self._dirty = False
@@ -112,16 +142,16 @@ class TreeScan:
             except Exception:
                 with self._lock:
                     if gen == self._generation:
-                        self._state["status"] = "error"
+                        self._state.update(status="error", refreshing=False)
                 return
             with self._lock:
                 if gen != self._generation:
                     return
-                if self._dirty and attempt < _MAX_PASSES:
+                if (self._dirty or self._changes) and attempt < _MAX_PASSES:
                     continue
                 self._dirty = False
                 self._tree = tree
-                self._state["status"] = "done"
+                self._state.update(status="done", refreshing=False)
                 return
 
     def _build(self, path: str, gen: int) -> FolderNode:
@@ -234,6 +264,7 @@ organize_tree = TreeScan()
 scan_state = organize_tree.state
 get_node = organize_tree.get_node
 invalidate = organize_tree.invalidate
+changing = organize_tree.changing
 start_scan = organize_tree.start
 snapshot = organize_tree.snapshot
 folder_view = organize_tree.folder_view

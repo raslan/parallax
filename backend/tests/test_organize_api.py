@@ -153,6 +153,28 @@ def test_folder_endpoint_409_while_scanning(client, tmp_path, _scan_reset):
     assert r.json()["detail"] == "scanning"
 
 
+def test_folder_is_served_from_the_last_scan_while_refreshing(client, tmp_path, _scan_reset):
+    from app.services import organize_scan
+
+    root = tmp_path.resolve()
+    for name in ("kept", "gone"):
+        (root / name).mkdir()
+    client.put("/api/organize/root", json={"path": str(root)})
+    _scan_via_api(client)
+    (root / "gone").rmdir()
+    (root / "new").mkdir()
+    organize_scan.organize_tree._state.update(status="running", refreshing=True)
+
+    def folder(path):
+        return client.get("/api/organize/folder", params={"path": str(path)})
+
+    assert client.get("/api/organize/scan").json()["refreshing"] is True
+    assert folder(root / "kept").status_code == 200
+    assert folder(root / "gone").status_code == 404
+    waiting = folder(root / "new")
+    assert waiting.status_code == 409 and waiting.json()["detail"] == "scanning"
+
+
 def test_folder_not_cached_404(client, tmp_path, _scan_reset):
     client.put("/api/organize/root", json={"path": str(tmp_path)})
     r = client.get("/api/organize/folder", params={"path": str(tmp_path)})
@@ -420,7 +442,7 @@ def test_audio_endpoint_only_for_non_native_extension(client, tmp_path):
     )
 
 
-def test_scan_reuses_cache_unless_forced_or_root_changed(client, engine, tmp_path, _scan_reset):
+def test_scan_walks_again_whether_or_not_forced(client, engine, tmp_path, _scan_reset):
     from app.models.settings import set_setting
 
     a, b = tmp_path / "a", tmp_path / "b"
@@ -434,12 +456,12 @@ def test_scan_reuses_cache_unless_forced_or_root_changed(client, engine, tmp_pat
     def total(root):
         return client.get("/api/organize/folder", params={"path": str(root)}).json()["total"]
 
-    r = client.post("/api/organize/scan")
-    assert r.json()["status"] == "done"
-    assert total(a)["files"] == 1
-
-    assert _scan_via_api(client, force="true")["status"] == "done"
+    assert _scan_via_api(client)["status"] == "done"
     assert total(a)["files"] == 2
+
+    (a / "z.jpg").write_bytes(b"x")
+    assert _scan_via_api(client, force="true")["status"] == "done"
+    assert total(a)["files"] == 3
 
     with Session(engine) as s:
         set_setting(s, "organize_root", str(b))

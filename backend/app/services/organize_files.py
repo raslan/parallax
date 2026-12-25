@@ -245,6 +245,7 @@ def _delete_one(root: str, path: str) -> tuple[str, Counts]:
     return os.path.dirname(real), organize_scan.file_counts(os.path.basename(real), st.st_size)
 
 
+@organize_scan.changing()
 def delete_files(root: str, paths: list[str]) -> dict:
     deleted: list[str] = []
     failed: list[dict] = []
@@ -339,6 +340,7 @@ def _move_one(root: str, folder: str, dest: str, path: str) -> int:
     return st.st_size
 
 
+@organize_scan.changing()
 def move_to_subfolder(root: str, folder: str, paths: list[str], name: str) -> dict:
     """Move ``paths`` (direct files of ``folder``) into ``folder/name``, creating it.
 
@@ -357,6 +359,7 @@ def move_to_subfolder(root: str, folder: str, paths: list[str], name: str) -> di
     return {"folder": dest, "moved": moved, "failed": failed}
 
 
+@organize_scan.changing()
 def move_to_folder(root: str, folder: str, paths: list[str], destination: str) -> dict:
     """Move ``paths`` (direct files of ``folder``) into the existing folder ``destination``
     anywhere inside the root. Same collision rule as ``move_to_subfolder``."""
@@ -436,6 +439,7 @@ def _rename_one(root: str, folder: str, path: str, new_name: str) -> str:
     return target
 
 
+@organize_scan.changing()
 def rename_files(root: str, folder: str, items: list[tuple[str, str]]) -> dict:
     """Rename direct files of ``folder``: ``items`` are ``(path, new_name)`` pairs.
 
@@ -469,6 +473,7 @@ def rename_files(root: str, folder: str, items: list[tuple[str, str]]) -> dict:
     return {"renamed": renamed, "failed": failed}
 
 
+@organize_scan.changing()
 def rename_folder(root: str, path: str, new_name: str) -> str:
     """Rename a folder in place (never the root, never a symlink); returns its new path."""
     new_name = _validate_name(new_name)
@@ -493,6 +498,7 @@ def rename_folder(root: str, path: str, new_name: str) -> str:
     return target
 
 
+@organize_scan.changing()
 def delete_folder(root: str, path: str, only_if_empty: bool = False) -> None:
     """Recursively delete a folder inside ``root`` (never the root, never a symlink).
 

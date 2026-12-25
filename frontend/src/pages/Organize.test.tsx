@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from "react";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -76,7 +77,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Organize } from "./Organize";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
-import type { OrganizeFolder } from "@/types/organize";
+import type { OrganizeFile, OrganizeFolder, ScanState } from "@/types/organize";
 
 const ZERO = { files: 0, images: 0, videos: 0, audio: 0, other: 0, bytes: 0 };
 const SOME = { ...ZERO, files: 1, other: 1, bytes: 10 };
@@ -125,7 +126,12 @@ beforeEach(() => {
     root = p;
     return { root };
   });
-  const done = async () => ({ status: "done" as const, folders_scanned: 4, root });
+  const done = async () => ({
+    status: "done" as const,
+    folders_scanned: 4,
+    root,
+    refreshing: false,
+  });
   vi.mocked(api.startOrganizeScan).mockImplementation(done);
   vi.mocked(api.getOrganizeScan).mockImplementation(done);
   vi.mocked(api.getOrganizeFolder).mockImplementation(async (p: string) => {
@@ -163,11 +169,17 @@ function Probe() {
       <button type="button" onClick={() => void navigate(-1)}>
         browser back
       </button>
+      <button type="button" onClick={() => void navigate(1)}>
+        browser forward
+      </button>
     </>
   );
 }
 
-function renderAt(entries: string[]) {
+function renderAt(
+  entries: string[],
+  wrapper?: React.JSXElementConstructor<React.PropsWithChildren>,
+) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   render(
     <QueryClientProvider client={qc}>
@@ -181,6 +193,7 @@ function renderAt(entries: string[]) {
         </MemoryRouter>
       </ConfirmProvider>
     </QueryClientProvider>,
+    { wrapper },
   );
 }
 
@@ -661,4 +674,146 @@ describe("Organize while a scan is running", () => {
     expect(screen.queryByText(/409|scanning/i)).toBeNull();
     expect(screen.queryByText("This folder is gone")).toBeNull();
   }, 10_000);
+});
+
+describe("Organize scans again when opened", () => {
+  const mp3 = (name: string) => ({
+    name,
+    path: `/r/a/${name}`,
+    kind: "audio" as const,
+    size: 10,
+    mtime: 0,
+  });
+  let scan: ScanState;
+  let subfolders: string[];
+  let files: OrganizeFile[];
+  let gone: boolean;
+
+  beforeEach(() => {
+    scan = { status: "running", folders_scanned: 1, root: "/r", refreshing: true };
+    subfolders = ["b"];
+    files = [mp3("x.mp3"), mp3("y.mp3")];
+    gone = false;
+    vi.mocked(api.startOrganizeScan).mockImplementation(async () => scan);
+    vi.mocked(api.getOrganizeScan).mockImplementation(async () => scan);
+    vi.mocked(api.getOrganizeFolder).mockImplementation(async (p: string) => {
+      if (p !== "/r/a") return folder(p);
+      if (gone) throw new Error("404: Path does not exist");
+      return {
+        ...folder(p),
+        direct: { ...ZERO, files: files.length, audio: files.length, bytes: 20 },
+        subfolders: subfolders.map((name) => ({
+          name,
+          path: `/r/a/${name}`,
+          direct: ZERO,
+          total: SOME,
+        })),
+      };
+    });
+    vi.mocked(api.getOrganizeFiles).mockImplementation(async () => {
+      if (gone) throw new Error("404: Path does not exist");
+      return files;
+    });
+    vi.mocked(api.getOrganizeDetails).mockResolvedValue({ details: {} });
+    vi.mocked(api.getOrganizeTags).mockImplementation(async (paths: string[]) => ({
+      tags: Object.fromEntries(
+        paths.map((p) => [p, { fields: { title: p }, raw: {}, streams: [], truncated: false }]),
+      ),
+    }));
+  });
+
+  const finish = () => {
+    scan = { status: "done", folders_scanned: 9, root: "/r", refreshing: false };
+  };
+  const finished = () => screen.findByText("9 folders indexed");
+
+  it("shows the last listing while it scans, then what is on disk now", async () => {
+    renderAt(["/before", "/organize?path=/r/a"]);
+    await screen.findByText("x.mp3");
+    finish();
+    await finished();
+    fireEvent.click(screen.getByText("browser back"));
+    await waitFor(() => expect(screen.queryByText("x.mp3")).toBeNull());
+
+    scan = { status: "running", folders_scanned: 1, root: "/r", refreshing: true };
+    subfolders = ["b", "fresh"];
+    files = [mp3("x.mp3"), mp3("z.mp3")];
+    fireEvent.click(screen.getByText("browser forward"));
+    await screen.findByText("y.mp3");
+    expect(await screen.findByText(/Scanning/)).toBeTruthy();
+    expect(api.startOrganizeScan).toHaveBeenCalledTimes(2);
+    expect(api.startOrganizeScan).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByText("Mapping your folder")).toBeNull();
+    expect(screen.queryByText("fresh")).toBeNull();
+
+    finish();
+    expect(await screen.findByText("fresh")).toBeTruthy();
+    expect(await screen.findByText("z.mp3")).toBeTruthy();
+    expect(screen.queryByText("y.mp3")).toBeNull();
+    expect(loc()).toBe("/organize?path=/r/a");
+  });
+
+  it("refreshes a small folder whose scan ended before the first answer", async () => {
+    finish();
+    renderAt(["/before", "/organize?path=/r/a"]);
+    await screen.findByText("x.mp3");
+    fireEvent.click(screen.getByText("browser back"));
+    await waitFor(() => expect(screen.queryByText("x.mp3")).toBeNull());
+    subfolders = ["b", "fresh"];
+    fireEvent.click(screen.getByText("browser forward"));
+    expect(await screen.findByText("fresh")).toBeTruthy();
+  });
+
+  it("shows the mapping panel when there is no earlier scan to show", async () => {
+    scan = { ...scan, refreshing: false };
+    renderAt(["/organize?path=/r/a"]);
+    expect(await screen.findByText("Mapping your folder")).toBeTruthy();
+    expect(api.getOrganizeFolder).not.toHaveBeenCalled();
+    finish();
+    await screen.findByText("x.mp3");
+  });
+
+  it("keeps the selection, the staged edits and an open dialog when the scan ends", async () => {
+    renderAt(["/organize?path=/r/a"]);
+    fireEvent.click(await screen.findByText("x.mp3"));
+    fireEvent.click(await screen.findByText("y.mp3"));
+    fireEvent.click(await screen.findByRole("button", { name: /Tags/ }));
+    const title = await screen.findByLabelText("Title");
+    await waitFor(() => expect((title as HTMLInputElement).disabled).toBe(false));
+    fireEvent.change(title, { target: { value: "Same title" } });
+    fireEvent.blur(title);
+    const tagsButton = () => screen.getByRole("button", { name: /Tags/ }).textContent;
+    await waitFor(() => expect(tagsButton()).toContain("2 edited"));
+    fireEvent.click(screen.getByRole("button", { name: /^Rename$/ }));
+    fireEvent.change(await screen.findByLabelText("Find"), { target: { value: "typed" } });
+
+    files = [...files, mp3("z.mp3")];
+    finish();
+    await screen.findByText("z.mp3");
+    expect(screen.getByText("Rename 2 files")).toBeTruthy();
+    expect((screen.getByLabelText("Find") as HTMLInputElement).value).toBe("typed");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText(/2 selected/)).toBeTruthy();
+    expect(tagsButton()).toContain("2 edited");
+  });
+
+  it("says the open folder is gone, with none of its files still selected", async () => {
+    renderAt(["/organize?path=/r/a"]);
+    fireEvent.click(await screen.findByText("x.mp3"));
+    await screen.findByText(/1 selected/);
+    gone = true;
+    finish();
+    expect(await screen.findByText("This folder is gone")).toBeTruthy();
+    expect(screen.queryByText(/1 selected/)).toBeNull();
+  });
+
+  it("starts one scan under StrictMode, and none when it ends or a folder is opened", async () => {
+    renderAt(["/organize?path=/r/a"], StrictMode);
+    await screen.findByText("x.mp3");
+    finish();
+    await finished();
+    fireEvent.click(screen.getByRole("link", { name: /^b/ }));
+    await current("b");
+    expect(api.startOrganizeScan).toHaveBeenCalledTimes(1);
+  });
 });

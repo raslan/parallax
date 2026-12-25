@@ -60,11 +60,12 @@ def saved_root(db: Session, key: str) -> str:
 
 
 def cached_folder(scan: TreeScan, root: str, real: str) -> dict:
-    if scan.state()["status"] == "running":
-        raise HTTPException(409, "scanning")
-    view = scan.folder_view(root, real)
+    state = scan.state()
+    running = state["status"] == "running"
+    view = None if running and not state["refreshing"] else scan.folder_view(root, real)
     if view is None:
-        raise HTTPException(404, "Folder not found")
+        # ``real`` is on disk, so during a scan it is only missing from the older tree.
+        raise HTTPException(409, "scanning") if running else HTTPException(404, "Folder not found")
     return view
 
 
