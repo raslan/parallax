@@ -3,6 +3,95 @@
 All notable changes to this project will be documented in this file.
 Commits follow the [Conventional Commits](https://www.conventionalcommits.org/) spec.
 
+## [5.2.0](https://github.com/raslan/parallax/compare/v5.1.0...v5.2.0) (2026-12-26)
+
+
+### Features
+
+* **browse:** filter images by format ([0629bd8](https://github.com/raslan/parallax/commit/0629bd810924d98ff8f2d178fdd1c9d568deff03))
+* **browse:** filter videos and audio by codec ([5718223](https://github.com/raslan/parallax/commit/5718223d0a41ff55855f82a2375389343515b830))
+* **browse:** offer the same filters and sorts on every file page ([81b19d8](https://github.com/raslan/parallax/commit/81b19d850149d0b08222258bc97bba23ecaf47e4))
+* **compress:** add combine audio tracks ([d98233a](https://github.com/raslan/parallax/commit/d98233a7aefb55b55ba61cd21a9f318c31fb4f4a))
+* **libraries:** filter files by observatory favorite ([3eb7479](https://github.com/raslan/parallax/commit/3eb74793f9b3ccbc1d7203237051ac141254939d))
+* **libraries:** mark observatory favorites in file lists ([f808cb7](https://github.com/raslan/parallax/commit/f808cb7db28657cf412e03089b2ddb5b6ac350e6))
+* **libraries:** merge one library folder into another ([8421883](https://github.com/raslan/parallax/commit/84218834dd7af5253fe6349be2e0680b5972be85))
+* **libraries:** plan a folder merge ([8e61320](https://github.com/raslan/parallax/commit/8e61320fc56e9d9f486538dee6549ecde9fd8623))
+* **libraries:** rename a folder inside a library ([57e01de](https://github.com/raslan/parallax/commit/57e01de606ee3ba13003a18319cb9abda5a3fc0c))
+* **libraries:** rename and merge buttons on folder cards ([44f4aed](https://github.com/raslan/parallax/commit/44f4aedb4122ea0852615c39a2524ce5e1d23625))
+* **libraries:** rewrite stored paths when a folder moves ([81baca6](https://github.com/raslan/parallax/commit/81baca66473192fb8d3fcd806f44ff40b335ac3e))
+* **libraries:** warn before deleting observatory favorites ([a1b054a](https://github.com/raslan/parallax/commit/a1b054a8c866edb0b17124939a780a6c3ec66d73))
+* **observatory:** find favorites again after outside renames ([fe49011](https://github.com/raslan/parallax/commit/fe49011237bfc77a68f533baababad00fbb245ba))
+* **observatory:** move favorites, names and covers with a folder ([a97da5b](https://github.com/raslan/parallax/commit/a97da5b27e993c56a0872eb2e14e291934e6a2fe))
+* **observatory:** option to sort favorites first ([6f39fe0](https://github.com/raslan/parallax/commit/6f39fe08509697f8ba8f032115b9ed8fa7500be9))
+* **observatory:** record a fingerprint for each favorite ([8387d30](https://github.com/raslan/parallax/commit/8387d30396e0070770929d914ba7efa3d3118410))
+* **organize:** add a name box and the View & Filter sheet ([f430616](https://github.com/raslan/parallax/commit/f430616b4d2cbd49ebae6fc9553b96d657c1ef30))
+* **settings:** confirm nvidia install when no card is found ([35d5d75](https://github.com/raslan/parallax/commit/35d5d758bdf0baedfa2b0a035ed1aadd01b9e162))
+* **splice:** choose the audio track of each file ([6ff1e73](https://github.com/raslan/parallax/commit/6ff1e738bc54aad0e54c148c56e965dba846d1bb))
+* **splice:** join subtitles into the merged video ([c09cf2a](https://github.com/raslan/parallax/commit/c09cf2af1ddaf608da66f9edb8d8157538542019))
+* **tools:** add Audio Controls browsing routes ([9d5902e](https://github.com/raslan/parallax/commit/9d5902e105821e01a0a1cfb21a1ca80a173cafc7))
+* **tools:** add the Audio Controls page ([48796b7](https://github.com/raslan/parallax/commit/48796b70c5185ea361da5faf01c143808f9289ee))
+* **tools:** add the audio track engine ([af8408e](https://github.com/raslan/parallax/commit/af8408edc8173bef025946ef4ee3fd6e3ddc9c65))
+* **tools:** change default and remove audio tracks in bulk ([ff27b77](https://github.com/raslan/parallax/commit/ff27b771cee0e49a3b9dc8251566c566f27f9a4e))
+* **tools:** combine audio tracks into one ([58bf800](https://github.com/raslan/parallax/commit/58bf8000e9361a669779f6919ac49fee0b2b2175))
+* **tools:** detect the language of audio tracks ([e1f2f41](https://github.com/raslan/parallax/commit/e1f2f418e1e2751a6b52b8ce5cb0bd7b531cc108))
+* **tools:** sample and tag audio tracks ([bb48951](https://github.com/raslan/parallax/commit/bb4895169fd2434d74be03b8f5d723e2ab09ac56))
+
+
+### Bug Fixes
+
+* **browse:** speed up language filters and find MPO photos ([bdc0572](https://github.com/raslan/parallax/commit/bdc0572754badb8d3ac4aed9566ffbbe3208b401))
+* **compress:** fail fast on unwritable folders and report failures ([38a05d4](https://github.com/raslan/parallax/commit/38a05d46fbf28e90e869e08b9b021857b031c25f))
+* **compress:** keep sync and retries when combining audio ([e170fdb](https://github.com/raslan/parallax/commit/e170fdb7cf2a53bd01565d22363c7a69c2ab97c7))
+* **downloads:** put a channel's videos in one folder named after it ([0faacbc](https://github.com/raslan/parallax/commit/0faacbc7a7264a5e1464f25dceffc6d76dfd6026))
+* **downloads:** say when a channel has nothing new ([d02ecdb](https://github.com/raslan/parallax/commit/d02ecdbea9b37190bf5b6990df5fbdaadb4f83a2))
+* **downloads:** skip files a channel already has when pasted again ([9598ffd](https://github.com/raslan/parallax/commit/9598ffd545bd329c02d0471aba469f826dc7e25f))
+* **downloads:** tell a channel's videos apart by link, not title ([43893a5](https://github.com/raslan/parallax/commit/43893a57c092cad6233e869297b43899a86a4392))
+* **files:** keep file names readable in the list on narrow windows ([bf5258b](https://github.com/raslan/parallax/commit/bf5258b39111e9382ae4af1ea126692d50aa92b4))
+* **identify:** refuse to rename media roots and app folders ([d15caf1](https://github.com/raslan/parallax/commit/d15caf1a46382bb92a1eb46b59bef9b9a7ecb983))
+* **libraries:** harden the folder rename and merge dialogs ([a37ebe4](https://github.com/raslan/parallax/commit/a37ebe44acd76b18fbc9373d91f65636d038fbd5))
+* **libraries:** keep a merge safe through scans, cancel and power loss ([3f6cc48](https://github.com/raslan/parallax/commit/3f6cc486672cbf6cf49de5b60ce9453b163a3929))
+* **libraries:** keep live records when stored paths are rewritten ([0e02529](https://github.com/raslan/parallax/commit/0e025297fee621ab279ff36dd07ae788941f7452))
+* **libraries:** keep merged names apart on case-insensitive mounts ([0845c68](https://github.com/raslan/parallax/commit/0845c680dafdb9fb21bc5ef6185e61e92fee15d3))
+* **libraries:** keep records and favorites through an interrupted rename ([548bbae](https://github.com/raslan/parallax/commit/548bbae20274e4d8eeab20c791cf3253d153e04d))
+* **libraries:** keep shows, downloads and stars safe in folder changes ([ecbf6ad](https://github.com/raslan/parallax/commit/ecbf6ad1378e93d96032ade287c4b4c904d3608e))
+* **libraries:** never delete a source that changed while it was copied ([b41e5ad](https://github.com/raslan/parallax/commit/b41e5ad58b2efae7dce37621c0c6b7c32a9b40df))
+* **libraries:** never delete on a stale favorite answer ([4c28e7c](https://github.com/raslan/parallax/commit/4c28e7cfd4edf456d8a2d56e4a743772a5315c30))
+* **libraries:** never drop a moved favorite in recovery ([887dab0](https://github.com/raslan/parallax/commit/887dab071f55a8b543d98d6d19dab4f41afec2a6))
+* **libraries:** never leave a rename stuck unfinished ([6fe1a58](https://github.com/raslan/parallax/commit/6fe1a58246f7ee3d754309326a2eeb96fd51b07b))
+* **libraries:** never treat unknown favorites as unstarred ([1f3d1e4](https://github.com/raslan/parallax/commit/1f3d1e4f5e25a48009e5aa1be364a489d1825b5d))
+* **libraries:** show an error when the library list cannot be read ([045f50d](https://github.com/raslan/parallax/commit/045f50d828a5445f402adf9a1eef61b4eee7681d))
+* **observatory:** a deleted favorite never passes its star on ([6af19c0](https://github.com/raslan/parallax/commit/6af19c07b15ad6dd6aed78b7b5fc9290cf994f4d))
+* **observatory:** follow stars through reorders and library moves ([d997d9f](https://github.com/raslan/parallax/commit/d997d9ffc2cceb8facfbc7380eb8eae5cbd00d45))
+* **observatory:** keep favorites when parallax renames files ([5c1ced3](https://github.com/raslan/parallax/commit/5c1ced3c9fb5c526ce036b8c559d1d7c7a742022))
+* **observatory:** keep your place when starring in the viewer ([621e083](https://github.com/raslan/parallax/commit/621e083a1349ecdd2b06a11c7922b1ab3db45ee3))
+* **observatory:** let a renamed folder keep its own name and cover ([136abed](https://github.com/raslan/parallax/commit/136abedaef1aa69006fcec6d0002b3bfbba01828))
+* **observatory:** only relink a favorite that is really gone ([152d8d4](https://github.com/raslan/parallax/commit/152d8d4661157dd2ef288ecc5a8cace951f11a0a))
+* **observatory:** retry held favorite relinks and tell open pages ([2c30ae2](https://github.com/raslan/parallax/commit/2c30ae244b682795cd50e36e6083d17da98ca693))
+* **organize:** say folder rename does not keep library data ([721d213](https://github.com/raslan/parallax/commit/721d213dfaf2ec443af00ba5786b4d3eb7c0c244))
+* **organize:** say when favorites are found again after a rename ([492eecf](https://github.com/raslan/parallax/commit/492eecf7724e0dfde01afaa6ffe0746ea5b6766c))
+* **site:** correct comment contrast and clip video role ([44250cf](https://github.com/raslan/parallax/commit/44250cfe7e2640bef9f1f961008c07122b1a37aa))
+* **splice:** skip unstated stream lengths ([1a37206](https://github.com/raslan/parallax/commit/1a37206d6c4f81ef654496d92f60572fc974b799))
+* **subtitles:** keep the page drawn while favorite marks reload ([8f36579](https://github.com/raslan/parallax/commit/8f3657941dd5e62cdf36fff4bd685969d55f7005))
+* **tools:** check the whole track before calling it silent ([76064fa](https://github.com/raslan/parallax/commit/76064fa5e9e8d6171bacc7103184d20a5665d945))
+* **tools:** correct the audio and splice problems found in review ([3502ecd](https://github.com/raslan/parallax/commit/3502ecd04eeee1e466aac39cf086c2ca4e031b3f))
+* **tools:** keep a language picked while detection runs ([063972c](https://github.com/raslan/parallax/commit/063972cd82eef38db3adf0bd60a6368eba39ef27))
+* **tools:** keep edits valid when a tag changes under a rule ([6e25f19](https://github.com/raslan/parallax/commit/6e25f19b07d27db50a1981ca957a754f61fd59fc))
+* **tools:** keep every channel and level when combining tracks ([53ce4dd](https://github.com/raslan/parallax/commit/53ce4dd463682f7c7af2e2c96a2269efa6c550e9))
+* **tools:** keep every speaker when combining unlike layouts ([57acb6b](https://github.com/raslan/parallax/commit/57acb6be51493cdbb011d124c070cc1bca5d6147))
+* **tools:** keep every stream and tag when editing audio tracks ([120050e](https://github.com/raslan/parallax/commit/120050e2b7f6f294929200efd421572fd876b3f8))
+* **tools:** keep MP4 metadata boxes when editing tracks ([4e4682e](https://github.com/raslan/parallax/commit/4e4682e05ac5244897a5690a8e2c16f14baf3a00))
+* **tools:** limit sample runs and keep the all-files rule current ([0657ce4](https://github.com/raslan/parallax/commit/0657ce4cc3f4e13a07e6629af34b8b035a132906))
+* **tools:** read each audio language as one code ([3614d5a](https://github.com/raslan/parallax/commit/3614d5a5ea6d224062025c3595ebd72a5ed11701))
+* **tools:** refuse a track change when titles no longer match ([5415e75](https://github.com/raslan/parallax/commit/5415e754e8ca3e781b60815c3ebf9ae81a63d0be))
+* **tools:** rescan when Organize or Audio Controls is opened ([a9695f1](https://github.com/raslan/parallax/commit/a9695f160a55b4550d94a2e4d0b3e36eefb86b7e))
+* **tools:** show hidden videos, keep filters removable in Audio Controls ([4630714](https://github.com/raslan/parallax/commit/4630714cd1e25c9d35dd7e9975d3e7344718d2fe))
+* **tools:** state default changes and skip files changed since opening ([95fad39](https://github.com/raslan/parallax/commit/95fad39dfc1adf8f1f896edc8a8404702352d76d))
+
+
+### Performance
+
+* **browse:** read stored tracks once when listing videos ([1bd9478](https://github.com/raslan/parallax/commit/1bd9478f106afa1b8139c637dbceaa32fe8aedd8))
+
 ## [5.1.0](https://github.com/raslan/parallax/compare/v5.0.0...v5.1.0) (2026-12-19)
 
 
